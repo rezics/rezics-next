@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ContentSection } from '@rezics/ui/content-section';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -12,7 +13,6 @@ import { PreviewHeading } from './preview-heading';
 export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: string }) {
   const heading = useId();
   const page = realm.discussions?.state === 'current' ? realm.discussions : null;
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const numbers = new Intl.NumberFormat(locale);
   const title = m.rw_discover_latest();
   return (
@@ -29,7 +29,6 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
         <FeedRows aria-label={title}>
           {page.threads.map((thread) => {
             const count = thread.comments;
-            const time = Date.parse(thread.createdAt ?? '');
             return (
               <ContentItem
                 key={thread.id}
@@ -41,7 +40,7 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
                 state={thread.pinned ? <Badge variant="secondary">{m.board_pin_badge()}</Badge> : undefined}
                 metadata={
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {Number.isFinite(time) ? <time dateTime={thread.createdAt}>{dates.format(time)}</time> : null}
+                    {thread.createdAt ? <ActivityTime value={thread.createdAt} locale={locale} inspect /> : null}
                     {count.state === 'current' ? (
                       <span className="tabular-nums">
                         {count.kind === 'lower-bound'

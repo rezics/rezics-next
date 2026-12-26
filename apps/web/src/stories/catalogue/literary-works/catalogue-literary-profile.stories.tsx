@@ -178,6 +178,26 @@ export const Create: Story = {
   ),
 };
 export const CurrentBook: Story = { args: { editing: true } };
+export const AddMissingField: Story = {
+  args: { editing: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const property = 'schema:inLanguage';
+    const name = pickText(literaryRelease.properties[property]!.labels, getLocale()).text;
+    const picker = await canvas.findByText(m.facts_add_field(), { selector: 'summary' });
+    await expect(canvas.queryByRole('region', { name })).toBeNull();
+    await userEvent.click(picker);
+    const filter = within(picker.closest('details')!).getByRole('searchbox');
+    await userEvent.type(filter, property + '{Enter}');
+    const language = within(await canvas.findByRole('region', { name }));
+    await expect(language.getByRole('heading', { level: 3, name })).toHaveFocus();
+    await expect(language.getByText(m.facts_private())).toBeVisible();
+    const remove = m.album_remove_draft({ field: name });
+    await userEvent.click(language.getByRole('button', { name: remove }));
+    await userEvent.click(language.getByRole('button', { name: remove }));
+    await expect(language.getByRole('button', { name: m.facts_edit_field() })).toHaveFocus();
+  },
+};
 export const CurrentBookSeries: Story = { args: { editing: true, type: 'schema:BookSeries' } };
 export const CreateOriginalLanguageWork: Story = {
   ...Create,
@@ -197,20 +217,20 @@ export const ReviewInitialTerms: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await enterWork(canvasElement);
     const description = canvas.getByRole('textbox', { name: m.catalogue_create_description() });
-    await userEvent.type(description, '初版用の説明');
+    await userEvent.type(description, '地図職人が、町の忘れた一日を路地で見つける。');
     await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
     const review = within(await canvas.findByRole('region', { name: m.literary_review_terms() }));
-    await expect(review.getByText('初版用の説明')).toHaveAttribute('lang', 'ja');
+    await expect(review.getByText('地図職人が、町の忘れた一日を路地で見つける。')).toHaveAttribute('lang', 'ja');
     const edit = review.getByRole('button', {
       name: `${m.facts_review_open_field()} · ${m.catalogue_create_description()}`,
     });
     await userEvent.click(edit);
     await expect(description).toHaveFocus();
     await userEvent.clear(description);
-    await userEvent.type(description, '訂正した説明');
+    await userEvent.type(description, '地図職人が、港町の忘れた一日を路地で見つける。');
     await expect(canvas.getByText(m.literary_review_stale())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
-    await expect(review.getByText('訂正した説明')).toBeVisible();
+    await expect(review.getByText('地図職人が、港町の忘れた一日を路地で見つける。')).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     await userEvent.click(
       review.getByRole('button', {
@@ -219,6 +239,7 @@ export const ReviewInitialTerms: Story = {
     );
     await expect(description).toHaveFocus();
     await userEvent.keyboard('{Enter}');
+    await expect(description).toHaveValue('地図職人が、港町の忘れた一日を路地で見つける。');
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(

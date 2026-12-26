@@ -67,9 +67,13 @@ function artwork(context: Context, preview: HTMLElement, width: number): Panel |
   }
   const [w, h] = (cover.dataset.ratio ?? '5:7').split(':').map(Number);
   const height = Math.round((width * h!) / w!);
+  const ratio = Number(image.closest('picture')?.dataset.cropRatio);
+  const frame = ratio
+    ? { width: Math.min(width, height * ratio), height: Math.min(height, width / ratio) }
+    : { width, height };
   const crop = imagePlacement(
     { width: image.naturalWidth, height: image.naturalHeight },
-    { width, height },
+    frame,
     image.style.objectFit,
     image.style.objectPosition,
     image.style.transform,
@@ -84,7 +88,12 @@ function artwork(context: Context, preview: HTMLElement, width: number): Panel |
       context.clip();
       context.fillStyle = muted;
       context.fillRect(x, y, width, height);
-      context.drawImage(image, x + crop.x, y + crop.y, crop.width, crop.height);
+      const left = x + (width - frame.width) / 2;
+      const top = y + (height - frame.height) / 2;
+      context.beginPath();
+      context.rect(left, top, frame.width, frame.height);
+      context.clip();
+      context.drawImage(image, left + crop.x, top + crop.y, crop.width, crop.height);
       context.restore();
     },
   };

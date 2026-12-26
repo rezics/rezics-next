@@ -86,6 +86,7 @@ export type ShelfPreferences = {
   recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
   layouts?: Record<string, (typeof shelfPreferenceLayouts)[number]>;
   sorts?: Partial<Record<ShelfPreferenceTab, ShelfPreferenceSort>>;
+  bookAction?: 'read' | 'details' | 'contents';
   gridSize?: 'small' | 'medium' | 'large';
   tableColumns?: (typeof shelfPreferenceColumns)[number][];
 };
@@ -99,6 +100,7 @@ export type ShelfPreferencePatch = {
     >
   > | null;
   gridSize?: ShelfPreferences['gridSize'] | null;
+  bookAction?: ShelfPreferences['bookAction'] | null;
   tableColumns?: ShelfPreferences['tableColumns'] | null;
 };
 

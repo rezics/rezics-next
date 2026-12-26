@@ -33,7 +33,7 @@ test('a Book directory continuation cannot also execute or replace an assertion 
   expect(preview.reads[preview.nodes['related-works']!]).toEqual({
     kind: 'relatedWorks',
     id: subject,
-    limit: 3,
+    limit: 12,
     preview: true,
   });
   expect(preview.nodes['side-stories']).toBeUndefined();
@@ -56,9 +56,9 @@ test('a Book directory continuation cannot also execute or replace an assertion 
 });
 
 test('collapse aliases and preserve every disclosed holder before reserving one spot per reason', () => {
-  function row(id: string, property: string, holder: string, type = 'schema:Book') {
+  function row(id: string, property: string, holder: string, type = 'schema:Book', title: string | null = 'One title') {
     return {
-      summary: { id, type, creativeWork: true, label: { value: 'One title' } },
+      summary: { id, type, creativeWork: true, label: title === null ? null : { value: title } },
       reason: {
         property,
         holder,
@@ -75,6 +75,8 @@ test('collapse aliases and preserve every disclosed holder before reserving one 
       row('b', 'rezics:sideStoryOf', 'b'),
       row('c', 'rezics:crossMediaCounterpart', 'c'),
       row('chapter', 'wdt:P155', 'chapter', 'schema:Chapter'),
+      row('unlabelled', 'wdt:P155', 'unlabelled', 'schema:Book', null),
+      row('blank', 'wdt:P155', 'blank', 'schema:Book', '  '),
       row('d', 'wdt:P155', 'd'),
       row('edition', 'rezics:sameSetting', subject, 'bf:Instance'),
       row('parent', 'rezics:sideStoryOf', subject),

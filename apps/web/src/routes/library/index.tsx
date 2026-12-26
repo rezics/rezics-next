@@ -15,7 +15,13 @@ import { labelUndoRevisionParam } from '../../library/labels-address';
 import { resolveShelfPresentation } from '../../library/shelf-preferences';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import type { SessionEnv } from '../../session/client';
-import { shelfAddressIssues, shelfCursor, validateShelfSearch, type ShelfSearch } from '../../library/shelf-params';
+import {
+  shelfAddressIssues,
+  shelfTitleFilter,
+  shelfCursor,
+  validateShelfSearch,
+  type ShelfSearch,
+} from '../../library/shelf-params';
 import { LibraryPresentationBoundary } from '../../library/shelf-preferences-current';
 import { AssetLibrary } from '../../library/asset-library';
 import { readCurrentShelfPreferences } from '../../settings/shelf-preferences-current';
@@ -144,7 +150,8 @@ export const Route = createFileRoute('/library/')({
   // there; reading through the validator again keeps only the documented values.
   // Columns, layout and size are display state; native reads and keysets depend only on the source below.
   loaderDeps: ({ search }) => {
-    const { state, page, cursor, label, titlePrefix, orderBy, direction, type } = validateShelfSearch(search);
+    const selection = validateShelfSearch(search);
+    const { state, page, cursor, label, orderBy, direction, type } = selection;
     const undoRevision = labelUndoRevisionParam(search.undoRevision);
     const assets = search.assets === 1;
     const addressIssues = shelfAddressIssues(search);
@@ -156,7 +163,7 @@ export const Route = createFileRoute('/library/')({
     return {
       assets,
       addressIssues,
-      titlePrefix,
+      ...shelfTitleFilter(selection),
       state,
       type,
       cursor,
@@ -196,7 +203,7 @@ export const Route = createFileRoute('/library/')({
         return { ...page, shelfSnapshot };
       }
       const requested = {
-        ...(deps.titlePrefix ? { titlePrefix: deps.titlePrefix } : {}),
+        ...shelfTitleFilter(deps),
         ...(deps.state ? { state: deps.state } : {}),
         ...(deps.type ? { type: deps.type } : {}),
         ...(deps.page ? { page: deps.page } : {}),
@@ -210,7 +217,7 @@ export const Route = createFileRoute('/library/')({
       if (resolvedIssues.length) return { addressRecovery: resolvedIssues };
       const page = await readPersonalLibraryCurrent({
         data: {
-          ...(resolved.search.titlePrefix ? { titlePrefix: resolved.search.titlePrefix } : {}),
+          ...shelfTitleFilter(resolved.search),
           orderBy: resolved.search.orderBy,
           direction: resolved.search.direction,
           ...(resolved.search.state ? { state: resolved.search.state } : {}),

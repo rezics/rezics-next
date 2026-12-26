@@ -87,7 +87,7 @@ export function useFavoriteCommand(
 
   async function execute(
     command: FavoriteCommand,
-    onSuccess?: () => void,
+    onSuccess?: (savedId?: string) => void,
     moves?: FavoriteMoveBatch,
     expected?: FavoriteEntry,
   ) {
@@ -113,6 +113,7 @@ export function useFavoriteCommand(
     setFailed(false);
     if (moves) setBatch(moves);
     let confirmed = moves?.confirmed ?? 0;
+    let savedId: string | undefined;
     function refreshLinks() {
       void client.invalidateQueries({ queryKey: favoritesKey });
       if (command.kind === 'visibility' || command.kind === 'remove' || command.kind === 'save')
@@ -166,7 +167,10 @@ export function useFavoriteCommand(
           refreshLinks();
           return;
         }
-        if (!moves) break;
+        if (!moves) {
+          savedId = result.savedId;
+          break;
+        }
         confirmed++;
         const next = moves.ids[confirmed];
         if (next === undefined) break;
@@ -184,10 +188,10 @@ export function useFavoriteCommand(
     }
     if (moves) setBatch(null);
     refreshLinks();
-    onSuccess?.();
+    onSuccess?.(savedId);
   }
 
-  function run(command: FavoriteCommand, onSuccess?: () => void, expected?: FavoriteEntry) {
+  function run(command: FavoriteCommand, onSuccess?: (savedId?: string) => void, expected?: FavoriteEntry) {
     if (batch) return;
     return execute(command, onSuccess, undefined, expected);
   }

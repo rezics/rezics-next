@@ -1,6 +1,6 @@
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { pillClass } from '../pill-class';
-import { BookmarkIcon, LibraryIcon } from 'lucide-react';
+import { LibraryIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
@@ -36,7 +36,7 @@ export function WorkLibraryAction({
             data-slot="feed-library-action"
             className={cn(pillClass, 'h-auto max-w-full whitespace-normal')}
           >
-            <BookmarkIcon aria-hidden />
+            <LibraryIcon aria-hidden />
             <span>{label}</span>
           </Button>
         }
@@ -59,11 +59,7 @@ export function WorkLibraryAction({
       aria-label={`${action}: ${title}`}
       data-slot="feed-library-action"
     >
-      {saved || entry === 'absent' ? (
-        <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
-      ) : (
-        <LibraryIcon aria-hidden />
-      )}
+      <LibraryIcon aria-hidden />
       <span>{action}</span>
     </a>
   );

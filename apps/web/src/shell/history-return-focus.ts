@@ -1,3 +1,4 @@
+import { focusWithoutResourcePreview } from '@rezics/ui/resource-preview';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { browserSessionOwner } from '../session/browser-state';
@@ -14,6 +15,7 @@ type ReturnScope =
   | 'author-writing'
   | 'visual-novel'
   | 'book-relations'
+  | 'book-directory'
   | 'series-overview'
   | 'screen-series'
   | 'screen-season'
@@ -83,6 +85,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['author-writing', new WeakMap()],
   ['visual-novel', new WeakMap()],
   ['book-relations', new WeakMap()],
+  ['book-directory', new WeakMap()],
   ['series-overview', new WeakMap()],
   ['screen-series', new WeakMap()],
   ['screen-season', new WeakMap()],
@@ -162,6 +165,8 @@ export function rememberHistoryReturnTarget(
         scope === 'subject-community' ||
         scope === 'subject-conversation' ||
         scope === 'book-relations' ||
+        scope === 'book-directory' ||
+        scope === 'series-overview' ||
         scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
@@ -204,7 +209,11 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   // Reader preferences can replace a Subject overview after its first public render.
   // Follow the same destination only until the next input or navigation.
   const remounts =
-    origin.scope === 'book-relations' || origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
+    origin.scope === 'book-relations' ||
+    origin.scope === 'book-directory' ||
+    origin.scope === 'series-overview' ||
+    origin.scope === 'work-rating-band' ||
+    origin.scope === 'subject-community';
   let restoredLink: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {
@@ -241,7 +250,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
       const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement) && !restoredLink?.isConnected) {
         if (remounts) restoredLink = target;
-        target.focus({ preventScroll: true });
+        focusWithoutResourcePreview(target, { preventScroll: true });
         if (viewportTop !== undefined && target === document.activeElement) {
           const delta = target.getBoundingClientRect().top - viewportTop;
           document.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
@@ -253,7 +262,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
       (link) => link.dataset.historyReturnKey === linkKey,
     );
-    (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
+    if (opener) focusWithoutResourcePreview(opener);
+    else page.querySelector<HTMLElement>('[data-history-return-heading]')?.focus();
   }
 
   return {

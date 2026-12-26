@@ -1383,8 +1383,10 @@ function subjectRoutes(
                           role: t.Unsafe<(typeof artworkRoles)[number]>(
                             t.Union(artworkRoles.map((role) => t.Literal(role))),
                           ),
-                          cover: CoverSummarySchema.anyOf[0],
-                          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
+                          cover: t.Object(
+                            { ...CoverSummarySchema.anyOf[0].properties, statement: t.String({ format: 'uuid' }) },
+                            { additionalProperties: false },
+                          ),
                         },
                         { additionalProperties: false },
                       ),

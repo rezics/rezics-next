@@ -41,12 +41,14 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
     documentPosition: { blockId: 'private-anchor', offset: 42 },
   };
   let admitted = true;
+  let failed = false;
   const paths: string[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input) => {
       const { pathname } = new URL(input instanceof Request ? input.url : String(input));
       paths.push(pathname);
       if (pathname === '/v1/libraryHostedReading/metadata') {
+        if (failed) return new Response(null, { status: 503 });
         return Response.json({
           state: 'saved',
           subjectId: ids.author,
@@ -79,6 +81,8 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
   });
   expect(paths).toEqual(['/v1/libraryHostedReading/metadata']);
   admitted = false;
+  expect(await action()).toEqual({ chapter: null, resume: false });
+  failed = true;
   expect(await action()).toEqual({ chapter: null, resume: false });
   expect(paths.at(-1)).toBe(`/v1/subjects/${ids.author}/hostedCatalogues`);
 });

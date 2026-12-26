@@ -169,7 +169,7 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
         body: {
           type: 'schema:Book',
           labels: separate.title,
-          descriptions: separate.synopsis,
+          descriptions: separate.descriptions,
         },
       },
       201,

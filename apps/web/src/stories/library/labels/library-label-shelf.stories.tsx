@@ -2,6 +2,7 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
@@ -33,11 +34,13 @@ function LabelShelfStory({
   labelId = firstLabelId,
   search = '',
   scenario = 'default',
+  bookAction,
 }: {
   count: number;
   labelId?: string;
   search?: string;
   scenario?: 'classic' | 'default' | 'sparse';
+  bookAction?: 'read' | 'details' | 'contents';
 }) {
   setFakeAdmitted(['personal_library', 'reading_progress', 'library_label.assignment_list', 'library_label.unassign']);
   setLibraryLabelStorySizes({ subject: 3, shelf: count, scenario });
@@ -45,7 +48,19 @@ function LabelShelfStory({
     <PageStory
       {...(scenario === 'classic'
         ? {
-            prepareFixture: prepareClassicBookFixture,
+            prepareFixture: () => {
+              const release = prepareClassicBookFixture();
+              const preferences = bookAction
+                ? prepareRoutedReadingFixture(
+                    accounts.accounts[0]!.id,
+                    readingFixture('default', { shelf: { bookAction } }),
+                  )
+                : undefined;
+              return () => {
+                preferences?.();
+                release();
+              };
+            },
             accountId: accounts.accounts[0]!.id,
             credentialMode: 'session' as const,
             audienceFixture: 'classic' as const,
@@ -84,6 +99,52 @@ export const ThreeWorks: Story = {
     await expect(actions.left).toBeGreaterThanOrEqual(bounds.left);
     await expect(actions.right).toBeLessThanOrEqual(bounds.right);
     await expect(bounds.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  },
+};
+
+export const OpenContents: Story = {
+  name: 'Shelf preference · contents',
+  render: () => <LabelShelfStory count={3} scenario="classic" bookAction="contents" />,
+  play: async (context) => {
+    await shelfReady(context, 3, 'Reading list');
+    const canvas = within(context.canvasElement);
+    const title = canvas.getByRole('link', { name: 'Dream of the Red Chamber' });
+    await expect(title).toHaveAttribute('href', expect.stringMatching(/\/contents#book-contents$/));
+    await userEvent.click(title);
+    const tab = await canvas.findByRole('tab', { name: m.book_contents_chapters(), selected: true });
+    await waitFor(() => expect(tab).toHaveFocus());
+  },
+};
+
+export const ReadAndReturn: Story = {
+  name: 'Return to the exact shelf book after reading',
+  tags: ['!dev', 'interaction'],
+  render: () => <LabelShelfStory count={3} scenario="classic" />,
+  play: async (context) => {
+    await shelfReady(context, 3, 'Reading list');
+    const canvas = within(context.canvasElement);
+    const name = 'Dream of the Red Chamber';
+    const title = canvas.getByRole('link', { name });
+    await expect(title).toHaveAttribute('href', expect.stringMatching(/\?open=read$/));
+    title.focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await canvas.findByRole('link', { name: m.library_hosted_return_shelf() });
+    await userEvent.click(back);
+    await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveFocus());
+  },
+};
+
+export const OpenDetails: Story = {
+  name: 'Shelf preference · details',
+  render: () => <LabelShelfStory count={3} scenario="classic" bookAction="details" />,
+  play: async (context) => {
+    await shelfReady(context, 3, 'Reading list');
+    const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByRole('link', { name: 'Dream of the Red Chamber' }));
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await expect(resume).toHaveAttribute('href', expect.stringMatching(/\/books\/[^/]+\/read\?/));
+    await userEvent.click(resume);
+    await expect(await canvas.findByRole('link', { name: m.publication_back() })).toBeVisible();
   },
 };
 
@@ -189,7 +250,7 @@ export const SparseContinued: Story = {
 
 export const ReadMeaningfulMembers: Story = {
   name: 'Check progress and return to the work',
-  render: () => <LabelShelfStory count={3} scenario="classic" />,
+  render: () => <LabelShelfStory count={3} scenario="classic" bookAction="details" />,
   play: async (context) => {
     await shelfReady(context, 3, 'Reading list');
     const view = within(context.canvasElement);

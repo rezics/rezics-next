@@ -61,6 +61,7 @@ const shelfAdvice = {
     sortFields: ['last_activity', 'added', 'finished', 'title', 'rating', 'release_date', 'progress'],
     sortDirections: ['asc', 'desc'],
     gridSizes: ['small', 'medium', 'large'],
+    bookActions: ['read', 'details', 'contents'],
     tableColumns: [
       'cover',
       'title',
@@ -80,7 +81,7 @@ const shelfAdvice = {
     scopeMaxLength: 256,
     scopePattern: '^(?:all|[A-Za-z][A-Za-z0-9+.-]*:\\S+)$',
   },
-  effective: { layouts: { all: 'list' as const }, gridSize: 'large' as const },
+  effective: { layouts: { all: 'list' as const }, gridSize: 'large' as const, bookAction: 'contents' as const },
   defaults: {},
 };
 

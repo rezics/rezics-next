@@ -1,5 +1,5 @@
 import type { PreviewStyle } from '@rezics/document';
-import { Cover } from '@rezics/ui/cover';
+import { artworkFrame, Cover } from '@rezics/ui/cover';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Choice, Range, artworkRoleLabels } from '../../subject/artwork-controls';
@@ -126,7 +126,12 @@ export function Settings({
   const single = entry !== undefined && changeEntry !== undefined;
   const appearance = previewAppearance(placement, { ...defaults, ...style }, record ?? undefined);
   function chooseImage(upload: string) {
-    patch({ ...clearCrop, artwork: undefined, upload, ...(appearance.mode === 'text' ? { mode: 'inline' } : {}) });
+    patch({
+      ...clearCrop,
+      artworkStatement: undefined,
+      upload,
+      ...(appearance.mode === 'text' ? { mode: 'inline' } : {}),
+    });
   }
   const labels = artworkRoleLabels();
   const automatic = previewAppearance(
@@ -212,41 +217,53 @@ export function Settings({
           options={roles}
           value={style.upload ? undefined : (style.role ?? 'auto')}
           onChange={(v) =>
-            patch({ ...clearCrop, role: v === 'auto' ? undefined : v, artwork: undefined, upload: undefined })
+            patch({ ...clearCrop, role: v === 'auto' ? undefined : v, artworkStatement: undefined, upload: undefined })
           }
         />
       ) : null}
       {single ? (
         <div className="flex flex-wrap items-center gap-2">
-          {record?.artwork.map(({ role, cover }, index) => (
-            <Button
-              key={role + cover.media + index}
-              type="button"
-              variant="ghost"
-              className="size-14 rounded-lg p-1"
-              title={roles[role]}
-              aria-label={roles[role]}
-              aria-pressed={style.artwork === cover.media && style.role === role}
-              onClick={() =>
-                patch({
-                  ...clearCrop,
-                  role,
-                  artwork: cover.media,
-                  upload: undefined,
-                  ...(appearance.mode === 'text' ? { mode: 'inline' } : {}),
-                })
-              }
-            >
-              <Cover
-                subject={record}
-                cover={cover.withheld ? null : cover}
-                size="xs"
-                ratio="1:1"
-                src={coverSrc}
-                decorative
-              />
-            </Button>
-          ))}
+          {record?.artwork.map(({ role, cover }, index) => {
+            const frame = cover.aspectRatio ? artworkFrame(cover) : cover.width + ' × ' + cover.height;
+            const pinned = style.artworkStatement === cover.statement;
+            const selected = !style.upload && appearance.cover?.statement === cover.statement;
+            const label = [roles[role], frame, m.facts_selected_value({ number: index + 1 })].join(' · ');
+            return (
+              <Button
+                key={cover.statement}
+                type="button"
+                className="grid h-auto w-20 grid-cols-[minmax(0,1fr)] justify-items-stretch gap-1 rounded-lg p-1 text-xs aria-pressed:ring-2 aria-pressed:ring-primary"
+                title={label}
+                aria-label={label}
+                aria-pressed={pinned}
+                variant={selected ? 'secondary' : 'ghost'}
+                onClick={() =>
+                  patch({
+                    ...clearCrop,
+                    role,
+                    artworkStatement: pinned ? undefined : cover.statement,
+                    upload: undefined,
+                    ...(appearance.mode === 'text' ? { mode: 'inline' } : {}),
+                  })
+                }
+              >
+                <span className="flex h-14 w-full items-center justify-center">
+                  <Cover
+                    subject={record}
+                    cover={cover.withheld ? null : cover}
+                    size="fill"
+                    maxBlockSize={56}
+                    ratio="artwork"
+                    src={coverSrc}
+                    inline
+                    decorative
+                  />
+                </span>
+                <span className="block min-w-0 truncate">{roles[role]}</span>
+                <span className="text-muted-foreground tabular-nums">{frame}</span>
+              </Button>
+            );
+          })}
           <UploadButton files={files} onAdd={chooseImage} />
           {files.enabled ? <small className="text-muted-foreground">{m.board_preview_drop()}</small> : null}
         </div>
@@ -254,7 +271,15 @@ export function Settings({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Choice
           label={m.board_preview_ratio()}
-          options={{ auto: auto(), '1:1': '1:1', '5:7': '5:7', '16:9': '16:9' }}
+          options={{
+            auto: auto(),
+            '1:1': '1:1',
+            '5:7': '5:7',
+            '2:3': '2:3',
+            '4:3': '4:3',
+            '16:9': '16:9',
+            '3:1': '3:1',
+          }}
           value={style.ratio ?? 'auto'}
           onChange={(v) => patch({ ratio: v === 'auto' ? undefined : v })}
         />

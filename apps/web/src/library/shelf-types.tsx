@@ -1,5 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
+import { ChevronDownIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -124,13 +125,28 @@ function OwnerShelfTypes({
       }}
     >
       <DialogTrigger
-        render={<Button variant="outline" className="ui-control" />}
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm min-w-0 max-w-full gap-1 px-1.5 whitespace-normal max-[23rem]:gap-px max-[23rem]:px-1 max-[23rem]:text-[13px]"
+          />
+        }
+        aria-label={m.library_type_action({ type: selectionLabel })}
         disabled={!hydrated}
         onClick={() => {
           if (currentChoice() && !page && !busy) void read();
         }}
       >
-        {m.library_type_action({ type: selectionLabel })}
+        {view.type ? (
+          <span className="min-w-0 wrap-anywhere">{selectionLabel}</span>
+        ) : (
+          <>
+            <span className="md:hidden">{m.library_shelf_address_type()}</span>
+            <span className="max-md:hidden">{selectionLabel}</span>
+          </>
+        )}
+        <ChevronDownIcon aria-hidden />
       </DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>

@@ -13,14 +13,20 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
+import { literaryAddress } from '../catalogue/literary-reader/navigation';
 import { useLiteraryVisitLocation } from '../catalogue/literary-visit/location';
 import { literaryFocusId } from '../catalogue/literary-visit/navigation';
 import { nativePageMessage, PageReadState } from './page-read-state';
-import { OverviewSection, useOverview } from './overview-section';
+import { OverviewHeading, OverviewSection, useOverview } from './overview-section';
+import { CoverList } from './cover-list';
+import type { Item } from './overview';
 import { usePanelAnchor } from './overview-context';
 import { isRecord } from './shared';
 import { subjectStreamHref } from './subject-streams';
 import { nativeSummary } from './type-list-page-admission';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
+
+const directoryFocus = 'related:directory';
 
 function reason(value: unknown): value is RelatedWorkReason {
   return (
@@ -28,8 +34,34 @@ function reason(value: unknown): value is RelatedWorkReason {
     (value.direction === 'in' || value.direction === 'out') &&
     relatedWorkProperties.some((property) => property === value.property) &&
     typeof value.holder === 'string' &&
-    typeof value.statement === 'string'
+    !!value.holder.trim() &&
+    typeof value.statement === 'string' &&
+    !!value.statement.trim()
   );
+}
+
+function relatedItem(row: unknown) {
+  if (
+    !isRecord(row) ||
+    typeof row.target !== 'string' ||
+    !isRecord(row.summary) ||
+    typeof row.summary.type !== 'string' ||
+    !nativeSummary(row.summary, row.target, row.summary.type) ||
+    !row.summary.label ||
+    typeof row.summary.label === 'string' ||
+    !row.summary.label.value.trim() ||
+    !reason(row.reason)
+  )
+    return [];
+  return [
+    {
+      target: row.target,
+      summary: row.summary,
+      label: { text: row.summary.label.value, lang: row.summary.label.language },
+      reason: row.reason,
+      additional: Array.isArray(row.additional) ? row.additional.filter(reason) : [],
+    },
+  ];
 }
 
 function address(href: string, node: string, cursor?: string) {
@@ -50,7 +82,7 @@ export function BookRelatedWorks({
 }) {
   const state = useOverview(node);
   const id = usePanelAnchor(node);
-  const open = useRelatedBookOpen(state?.value.cacheReader);
+  const open = useRelatedBookOpen(state?.value.cacheReader, directory ? 'book-directory' : 'book-relations');
   const list = useRef<HTMLUListElement>(null);
   const location = useLiteraryVisitLocation();
   const router = useRouter({ warn: false });
@@ -65,7 +97,7 @@ export function BookRelatedWorks({
         ? (item.querySelector<HTMLAnchorElement>('a[href]') ?? undefined)
         : undefined;
     };
-    if (router && restoreHistoryReturnFocus(router, 'book-relations', list.current, cacheReader, find)) return;
+    if (router && restoreHistoryReturnFocus(router, 'book-directory', list.current, cacheReader, find)) return;
     if (
       !location.invalid &&
       location.focus?.startsWith('related:') &&
@@ -89,8 +121,25 @@ export function BookRelatedWorks({
   const { value } = state;
   const options = { locale: value.locale as never };
   const title = m.work_franchise_title({}, options);
-  const headingId = id + '-title';
+  const headingId = directory ? id + '-title' : literaryFocusId(directoryFocus);
   const Link = value.link;
+  const directoryHref =
+    !directory && href
+      ? withSubjectVisitReturn(
+          href,
+          literaryAddress({
+            id: state.value.subject,
+            label: value.subjectLabel ?? '',
+            view: 'overview',
+            locale: value.locale,
+            realm:
+              value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined),
+            context: value.context,
+            focus: directoryFocus,
+          }),
+          value.locale,
+        )
+      : undefined;
   const body =
     section?.ok &&
     section.read.kind === 'relatedWorks' &&
@@ -105,11 +154,45 @@ export function BookRelatedWorks({
         ? (new URL(href, 'https://rezics.invalid').searchParams.get('cursor') ?? undefined)
         : undefined;
   const restart = cursor && section && !section.ok && (section.status === 409 || section.status === 400);
-  const items = body && Array.isArray(body.items) ? body.items : undefined;
+  const items = body && Array.isArray(body.items) ? body.items.flatMap(relatedItem) : undefined;
   if (items?.length === 0 && !directory) return null;
   const next = typeof body?.next === 'string' ? body.next : undefined;
   const previous = typeof body?.previous === 'string' ? body.previous : undefined;
-  const showAll = !directory && href && (body?.more === true || !items);
+  function reasonLabel(entry: RelatedWorkReason) {
+    const property = value.relations[entry.property];
+    return (
+      (entry.direction === 'in' ? property?.label : property?.forwardLabel) ||
+      m.subject_relation_group_association({}, options)
+    );
+  }
+  if (!directory && items) {
+    return (
+      <section
+        id={id}
+        aria-labelledby={headingId}
+        data-slot="book-related-works"
+        className="min-w-0 scroll-mt-32"
+        onClickCapture={open}
+      >
+        <CoverList
+          items={items.map(({ target, label, summary, reason }): Item => ({
+            id: target,
+            label,
+            summary,
+            statement: reason.statement,
+            notes: [reasonLabel(reason)],
+            gated: false,
+          }))}
+          label={title}
+          value={value}
+          discovery={{
+            heading: <OverviewHeading headingId={headingId} title={title} link={Link} href={directoryHref} />,
+          }}
+          itemVisit={(item) => relatedBookVisit(value, item)}
+        />
+      </section>
+    );
+  }
   return (
     <OverviewSection
       id={id}
@@ -118,7 +201,7 @@ export function BookRelatedWorks({
       data-slot="book-related-works"
       className="scroll-mt-32"
       link={Link}
-      href={showAll ? href : undefined}
+      href={directoryHref}
     >
       {restart && section && !section.ok ? (
         <p role="alert" className="text-sm text-muted-foreground">
@@ -136,26 +219,14 @@ export function BookRelatedWorks({
       ) : (
         <ul ref={list} onClickCapture={open} className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((row) => {
-            if (
-              !isRecord(row) ||
-              typeof row.target !== 'string' ||
-              !isRecord(row.summary) ||
-              typeof row.summary.type !== 'string' ||
-              !nativeSummary(row.summary, row.target, row.summary.type) ||
-              !row.summary.label ||
-              typeof row.summary.label === 'string' ||
-              !reason(row.reason)
-            )
-              return null;
-            const summary = row.summary;
-            const label = { text: row.summary.label.value, lang: row.summary.label.language };
+            const { summary, label } = row;
             const visit = relatedBookVisit(
               value,
               { id: row.target, label, statement: row.reason.statement, gated: false },
               directory ? { node, cursor } : undefined,
             );
             if (!visit) return null;
-            const reasons = [row.reason, ...(Array.isArray(row.additional) ? row.additional.filter(reason) : [])];
+            const reasons = [row.reason, ...row.additional];
             return (
               <li
                 key={row.target}
@@ -183,10 +254,7 @@ export function BookRelatedWorks({
                   </Link>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm leading-snug wrap-anywhere text-muted-foreground">
                     {reasons.map((entry) => {
-                      const property = value.relations[entry.property];
-                      const text =
-                        (entry.direction === 'in' ? property?.label : property?.forwardLabel) ||
-                        m.subject_relation_group_association({}, options);
+                      const text = reasonLabel(entry);
                       const stream = directory?.entries.find(
                         (item) =>
                           item.property === entry.property &&

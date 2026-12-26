@@ -9,8 +9,9 @@ import { likeVisit } from '../../support/like-visit';
 import { openReadingStatus } from '../../support/book-showcase-story';
 import { m } from '../../../paraglide/messages.js';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { SubjectPage, subjectBody, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
+import { SubjectPage, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
 import { fromMarkdown } from '@rezics/document';
+import { subjectRead } from '../../../features/pages/subject-read';
 import { RatingsView } from '../../../features/pages/subject-ratings-view';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import subjectPageRecording from '../../../kernel/recorded/subject-page.json';
@@ -114,36 +115,49 @@ export const SignedOut: Story = {
 };
 
 /** Illustrative passage fixtures on the recorded composition, not new native evidence. */
-function ReadingPassageStory({ rich = false }: { rich?: boolean }) {
+function ReadingPassageStory({ rich = false, spoiler = false }: { rich?: boolean; spoiler?: boolean }) {
   const [page] = useState(() => {
     const page = structuredClone(subjectPageRecording) as unknown as SubjectPageData;
-    const read = subjectBody(page);
+    const read = subjectRead(page);
     if (!read) throw new Error('The recorded subject read is missing.');
     const passage = [
-      'A traveller follows a trail of handwritten maps through a city whose libraries stay open all night. ' +
-        'Each chapter pauses with a different reader, keeping the small details of their daily lives in view. '.repeat(
-          4,
-        ),
-      'The journey continues beside the river, where neighbours exchange stories in many languages. ' +
-        '星空の下で、旅は続く。 👩🏽‍🚀 é '.repeat(18),
-      'The final paragraph remains available only after the reader chooses to expand the complete passage.',
+      'An engine failure leaves a pilot alone in the Sahara with water for barely a week. While he works on the plane, a child appears and asks him to draw a sheep. The visitor offers no explanation of how he crossed the desert. Little by little his stories reveal the small planet he left behind and the rose he cared for there.',
+      'On his way to Earth the prince has met a solitary king, a lamplighter and a geographer. Each has a different idea of what makes a life worthwhile. A friendship with a fox helps him understand why one particular rose matters to him.',
+      'As the pilot works to get home, the prince begins to plan a journey of his own.',
     ].join('\n\n');
     if (rich) {
+      read.subject.descriptions = {
+        en: 'An aviator stranded in the desert meets a visitor from a tiny planet.',
+        'zh-Hant': '一名受困沙漠的飛行員，遇見了來自小行星的旅人。',
+        ja: '砂漠に不時着した飛行士が、小さな星から来た旅人と出会う。',
+      };
       const statement = read.subject.statements['schema:abstract']?.[0];
       if (!statement || statement.value.type !== 'value') throw new Error('The recorded summary is missing.');
-      statement.value.content = {
-        language: 'en',
-        document: fromMarkdown(
-          `${passage}\n\n[Reading notes](https://example.test/notes) and >!the hidden ending!<.`,
-          'text',
-        ),
-      };
-      statement.qualifiers = [
-        {
-          property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
-          value: { type: 'value', content: { amount: '+1', unit: '1' } },
+      const document = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
+      const digest = 'a'.repeat(64);
+      statement.value.content = { language: 'en', document, digest };
+      read.body.documents = {
+        [statement.id]: {
+          id: document,
+          subjectId: read.subject.id,
+          candidateId: statement.id,
+          language: 'en',
+          digest,
+          availability: 'available',
+          body: fromMarkdown(
+            `${passage}\n\n[Reading notes](https://example.test/notes) and >!the hidden ending!<.`,
+            'text',
+          ),
         },
-      ];
+      };
+      statement.qualifiers = spoiler
+        ? [
+            {
+              property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+              value: { type: 'value', content: { amount: '+1', unit: '1' } },
+            },
+          ]
+        : [];
       read.subject.statements['schema:abstract'] = [statement];
     } else {
       delete read.subject.statements['schema:abstract'];
@@ -172,9 +186,14 @@ export const LongFallbackDescription: Story = {
   render: () => <ReadingPassageStory />,
 };
 
+export const SummaryWithSynopsis: Story = {
+  name: 'One-sentence summary and full synopsis',
+  render: () => <ReadingPassageStory rich />,
+};
+
 export const SpoilerLongSummary: Story = {
   name: 'Spoiler with long summary',
-  render: () => <ReadingPassageStory rich />,
+  render: () => <ReadingPassageStory rich spoiler />,
 };
 
 const currentLike = likeVisit(true);

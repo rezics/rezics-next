@@ -61,11 +61,17 @@ test('the four classic subjects use the installed Book route and serve their sou
       Object.values(page.reads).find(({ body }) => body && typeof body === 'object' && 'documents' in body);
     expect(leaf?.status).toBe(200);
     const body = leaf?.body as {
-      subject: { sourceRecords: { url: string }[]; statements: Record<string, unknown[]> };
-      summary: { label: { value: string } };
+      subject: {
+        sourceRecords: { url: string }[];
+        statements: Record<string, unknown[]>;
+        descriptions: Record<string, string>;
+      };
+      summary: { label: { value: string }; description?: { language: string; value: string } };
       documents: Record<string, { id: string; language: string; digest: string }>;
     };
     expect(body.summary.label.value).toBe(book.title['zh-Hant']);
+    expect(body.subject.descriptions).toEqual(book.descriptions);
+    expect(body.summary.description).toEqual({ language: 'zh-Hant', value: book.descriptions['zh-Hant'] });
     expect(body.subject.sourceRecords).toEqual(expect.arrayContaining([expect.objectContaining({ url: book.source })]));
     expect(body.subject.statements['schema:character']).toHaveLength(book.characters.length);
     const synopsis = Object.values(body.documents).find(

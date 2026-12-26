@@ -51,6 +51,8 @@ export function DraftFinder({
           label,
           scopeLabel: m.nav_drafts({}, { locale }),
           clearLabel,
+          compactPlaceholder: label,
+          spellCheck: false,
           query,
           onSubmit(value: string) {
             if (value === query) {

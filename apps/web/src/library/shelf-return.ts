@@ -1,5 +1,8 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useLayoutEffect, type MouseEvent, type RefObject } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useLayoutEffect, type MouseEvent, type RefObject } from 'react';
+import { browserObservation } from '../reader/lifetime';
+import { rememberSavedChapter } from './hosted-checkpoint-return';
 import { useSession } from '../session';
 import {
   rememberHistoryReturnFocus,
@@ -25,6 +28,7 @@ export function useShelfReturn(
   sort?: ShelfSort,
 ) {
   const router = useRouter({ warn: false });
+  const client = useContext(QueryClientContext);
   const session = useSession();
   const viewer = session.state === 'signed-in' ? session.subject : undefined;
   const owner = JSON.stringify([viewer, sort?.orderBy, sort?.direction]);
@@ -70,7 +74,23 @@ export function useShelfReturn(
       if (!router || !viewer || !link || !key || link.origin !== location.origin || (current && !current())) return;
       if (!rememberHistoryReturnFocus(router, 'library-shelf', event, owner, { link, key })) return;
       event.preventDefault();
-      void router.navigate({ href: link.getAttribute('href')! });
+      const href = link.getAttribute('href')!;
+      const origin = router.history.location.state.__TSR_key;
+      if (client && origin && link.search === '?open=read') {
+        const session = browserObservation(client);
+        const captured = session.getSnapshot();
+        const locale = link.pathname.split('/')[1];
+        if (captured.state === 'signed-in' && captured.observation.subject === viewer)
+          rememberSavedChapter(router, href, {
+            key: origin,
+            subjectId: key,
+            preview: true,
+            page: null,
+            current: (cache, language, subject) =>
+              cache === client && language === locale && subject === viewer && session.getSnapshot() === captured,
+          });
+      }
+      void router.navigate({ href });
     },
     remember(subjectId: string, entry = false) {
       if (!router || !viewer || !region.current || (current && !current())) return;

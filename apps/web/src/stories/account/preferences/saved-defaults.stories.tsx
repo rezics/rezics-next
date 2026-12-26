@@ -4,10 +4,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { defaultAudienceQuery } from '../../../library/record-audience';
+import { favoritesKey } from '../../../favorites/current';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
-import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
+import { prepareFavoriteChoices, savePublicLinkElsewhere, savedAudience } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import {
@@ -172,29 +173,67 @@ export const ExistingCollection: Story = {
   },
 };
 export const PrivateSave: Story = { render: () => render(book) };
+async function bookActions(canvasElement: HTMLElement) {
+  const page = within(canvasElement);
+  const body = within(canvasElement.ownerDocument.body);
+  const more = () => page.getByRole('button', { name: m.report_more() });
+  // The public page can paint before the signed-in menu has replaced its initial trigger.
+  await waitFor(() => {
+    const states = current?.queryClient.getQueriesData({ queryKey: favoritesKey });
+    expect(states).toContainEqual([
+      [...favoritesKey, expect.anything(), 'single', { family: 'subject', id: subject.id }],
+      expect.objectContaining({ kind: 'states' }),
+    ]);
+    expect(more()).toBeEnabled();
+  });
+  async function choose(label: string, beforePress?: () => void) {
+    await userEvent.click(more());
+    const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+      ? await body.findByRole('dialog', { name: m.report_more() })
+      : await body.findByRole('menu');
+    const action = await within(menu).findByText(label);
+    if (menu.getAttribute('role') === 'dialog')
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await waitFor(() => {
+      const button = action.closest('button, [role=menuitem]');
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    beforePress?.();
+    await userEvent.click(action);
+  }
+  return { more, body, choose };
+}
+export const SavedElsewhere: Story = {
+  ...PrivateSave,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const { more, body, choose } = await bookActions(canvasElement);
+    await choose(m.favorites_save(), savePublicLinkElsewhere);
+    await expect(
+      await body.findByText([m.favorites_heading(), m.library_visibility_public()].join(' · ')),
+    ).toBeVisible();
+    await expect(savedAudience()).toBe('public');
+    await waitFor(() => expect(more()).toHaveFocus());
+  },
+};
 const existing = () => prepare(false, false, storyViewerId, true);
 export const ExistingSave: Story = { render: () => render(book, existing) };
 export const ProtectPrivateNote: Story = {
   ...ExistingSave,
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
-    const page = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const more = await page.findByRole('button', { name: m.report_more() });
+    const { more, body, choose } = await bookActions(canvasElement);
     for (const action of [m.action_cancel(), m.favorites_remove()]) {
-      await userEvent.click(more);
-      const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
-        ? await body.findByRole('dialog', { name: m.report_more() })
-        : await body.findByRole('menu');
-      const saved = await within(menu).findByText(m.favorites_saved());
-      if (menu.getAttribute('role') === 'dialog')
-        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      await userEvent.click(saved);
+      await choose(m.favorites_unsave_link());
       const dialog = within(await body.findByRole('alertdialog'));
-      await expect(dialog.getByText(m.rw_personal_remove_note())).toBeVisible();
+      await waitFor(() => {
+        expect(dialog.getByText(m.rw_personal_remove_note())).toBeVisible();
+        expect(dialog.getByText([m.favorites_heading(), m.library_visibility_public()].join(' · '))).toBeVisible();
+      });
       await expect(savedAudience()).toBe('public');
       await userEvent.click(dialog.getByRole('button', { name: action }));
-      await waitFor(() => expect(more).toHaveFocus());
+      await waitFor(() => expect(more()).toHaveFocus());
     }
     await waitFor(() => expect(savedAudience()).toBeUndefined());
   },

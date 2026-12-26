@@ -102,18 +102,24 @@ export function ShelfTable({
   columns,
   sort,
   actionsLabel,
+  narrowDates,
   selection,
   onSort,
 }: {
   rows: ShelfTableRow[];
   columns: ShelfColumn[];
   actionsLabel?: string;
+  /** A surrounding sort control and per-row details supply the remaining dates on narrow shelves. */
+  narrowDates?: 'current' | 'all';
   /** Checkbox-only selection keeps the title and adjacent controls independent. */
   selection?: { label: string; trigger: 'row' | 'checkbox' };
   sort?: { field: ShelfColumnId; direction: Direction };
   onSort: (field: ShelfColumnId, direction: Direction) => void;
 }) {
   const visible = columns.filter((column) => column.visible);
+  const dates = visible.filter(({ id }) => isDate(id));
+  const comparison =
+    dates.find(({ id }) => id === sort?.field) ?? dates.find(({ id }) => id === 'lastActivity') ?? dates[0];
   const hasSelection = rows.some((row) => row.selectable);
   const hasActions = rows.some((row) => row.actions != null);
   const table = useRef<HTMLTableElement>(null);
@@ -134,7 +140,10 @@ export function ShelfTable({
       <Table ref={table} role="table" className="@max-[58rem]/shelf:block">
         <TableHeader
           role="rowgroup"
-          className="sticky top-[var(--shelf-header-top,0px)] z-30 bg-background shadow-[0_1px_var(--border)] @max-[58rem]/shelf:static @max-[58rem]/shelf:block"
+          className={cn(
+            'sticky top-[var(--shelf-header-top,0px)] z-30 bg-background shadow-[0_1px_var(--border)]',
+            narrowDates ? '@max-[58rem]/shelf:sr-only' : '@max-[58rem]/shelf:static @max-[58rem]/shelf:block',
+          )}
         >
           <TableRow role="row" className="@max-[58rem]/shelf:flex @max-[58rem]/shelf:flex-wrap">
             {hasSelection && (
@@ -158,25 +167,29 @@ export function ShelfTable({
                 }
               >
                 {column.sortable ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn(
-                      'ui-touch-target h-auto min-h-8 gap-1 px-1.5 py-1 text-[13px] whitespace-nowrap',
-                      sort?.field === column.id && '@max-[58rem]/shelf:bg-muted',
-                    )}
-                    onClick={() =>
-                      onSort(column.id, sort?.field === column.id && sort.direction === 'asc' ? 'desc' : 'asc')
-                    }
-                  >
-                    {column.label}
-                    {sort?.field === column.id && (
-                      <span data-slot="shelf-sort-direction" data-direction={sort.direction} aria-hidden="true">
-                        {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}
-                      </span>
-                    )}
-                  </Button>
+                  <>
+                    {narrowDates && <span className="hidden @max-[58rem]/shelf:inline">{column.label}</span>}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className={cn(
+                        'ui-touch-target h-auto min-h-8 gap-1 px-1.5 py-1 text-[13px] whitespace-nowrap',
+                        narrowDates && '@max-[58rem]/shelf:hidden',
+                        sort?.field === column.id && '@max-[58rem]/shelf:bg-muted',
+                      )}
+                      onClick={() =>
+                        onSort(column.id, sort?.field === column.id && sort.direction === 'asc' ? 'desc' : 'asc')
+                      }
+                    >
+                      {column.label}
+                      {sort?.field === column.id && (
+                        <span data-slot="shelf-sort-direction" data-direction={sort.direction} aria-hidden="true">
+                          {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}
+                        </span>
+                      )}
+                    </Button>
+                  </>
                 ) : (
                   column.label
                 )}
@@ -240,6 +253,18 @@ export function ShelfTable({
                     className={cn(
                       'min-w-0 max-w-sm px-1.5 py-2 whitespace-normal @max-[58rem]/shelf:max-w-none @max-[58rem]/shelf:py-1',
                       cellClass(id),
+                      narrowDates === 'current' &&
+                        isDate(id) &&
+                        (id === comparison?.id
+                          ? '@max-[58rem]/shelf:order-2 @max-[58rem]/shelf:flex-none @max-[58rem]/shelf:basis-auto @max-[22rem]/shelf:order-4 @max-[22rem]/shelf:basis-full @max-[22rem]/shelf:[&>span]:inline'
+                          : '@max-[58rem]/shelf:hidden'),
+                      narrowDates &&
+                        (id === 'type' || id === 'status' || id === 'progress') &&
+                        '@max-[34rem]/shelf:basis-0',
+                      narrowDates && id === 'type' && '@max-[34rem]/shelf:flex-[0.7] @max-[34rem]/shelf:text-xs',
+                      narrowDates &&
+                        id === 'status' &&
+                        'min-w-30 @max-[58rem]/shelf:min-w-[min(100%,7.5rem)] @max-[34rem]/shelf:flex-[1.45]',
                       independentControlsClassName,
                     )}
                   >

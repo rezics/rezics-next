@@ -65,7 +65,7 @@ export function CharacterCreateReview({
       )}
       <CreateTermsReview
         terms={item}
-        heading={m.character_create_review_terms({}, o)}
+        heading={m.specialist_identity_names({}, o)}
         locale={locale}
         editTerm={editTerm}
       />

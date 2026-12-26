@@ -52,7 +52,7 @@ export const Empty: Story = {
     await expect(main.getByText(m.library_summary_first_use_guidance())).toBeVisible();
     await expect(main.queryByText(m.library_sort_denied())).toBeNull();
     await expect(main.queryByRole('link', { name: m.library_entries_first_page() })).toBeNull();
-    await expect(main.queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
+    await expect(main.queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(main.getByRole('link', { name: m.library_browse() })).toHaveAttribute(
       'href',
       `/${getLocale()}/catalogue`,
@@ -96,10 +96,10 @@ export const FirstSave: Story = {
     await waitFor(() => {
       const shelf = canvas.getByRole('main');
       expect(shelf.querySelector(`a[href="${href}"]`)).toHaveTextContent(title);
-      expect(shelf.querySelector(`a[href*="state=${planned}"]`)).toBeVisible();
+      expect(shelf.querySelector(`[data-shelf-entry-status="${planned}"]`)).toBeVisible();
     });
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
-    await expect(main().queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
+    await expect(main().queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
   },
 };
 
@@ -165,7 +165,8 @@ export const ChapterWithoutEntries: Story = {
     expect(url.searchParams.get('release')).toBe(address.publication.releaseRevisionId);
     expect(url.searchParams.get('bodyLanguage')).toBe('fr');
     expect(url.searchParams.get('occurrence')).toBe(address.selection.occurrenceId);
-    await expect(await main.findByRole('heading', { name: m.library_empty_title() })).toBeVisible();
+    await expect(await main.findByText(m.library_shelf_no_entries())).toBeVisible();
+    expect(main.queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     expect(main.queryByText(m.library_continue_empty())).toBeNull();
   },
 };
@@ -188,7 +189,7 @@ export const ContinuePresent: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('heading', { name: m.home_continue_heading() })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: m.library_progress_index_list_heading() })).toBeVisible();
     const progressLink = (await canvas.findAllByRole('link')).find((link) =>
       link.getAttribute('href')?.startsWith(`/${getLocale()}/library/progress/`),
     );

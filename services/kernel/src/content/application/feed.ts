@@ -417,14 +417,16 @@ export function createFeedApplication(
           await publishDiscovery();
         };
 
+        const recommendations = ports.finish.prepareRecommendations(feedItems, actor, languages, deadline);
         const cards = enrichCards();
         const [enriched, viewer, admission] = await Promise.allSettled([
           cards,
           viewerRead,
-          cards.then(async ({ advice }) => {
+          Promise.all([cards, recommendations]).then(async ([{ advice }, publishRecommendations]) => {
             const publishCurators = await ports.followingCurators?.prepare(feedItems, languages, deadline);
             if (viewerRead || (stream === 'home' && advice.hasTargets) || publishCurators) await reopenSelected();
             if (publishCurators) feedItems = publishCurators(feedItems);
+            if (publishRecommendations) feedItems = await publishRecommendations(feedItems);
           }),
           selectedDiscovery,
         ]);

@@ -62,6 +62,9 @@ const presentationCover = t.Union([
             ),
             { maxItems: 12 },
           ),
+          statement: t.Optional(t.String({ format: 'uuid' })),
+          aspectRatio: t.Optional(t.Number({ minimum: 1 / 64, maximum: 64 })),
+          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
           focalPoint: t.Union([t.Object({ x: t.Number(), y: t.Number() }, closed), t.Null()]),
           credit: t.Object(
             {

@@ -1,14 +1,12 @@
-import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
-import { defaultCoverRatio } from '@rezics/ui/cover';
+import { CoverCard } from '@rezics/ui/cover-card';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { useRouter } from '@tanstack/react-router';
-import { useContext, useId, type MouseEvent } from 'react';
-import { rememberHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { useContext, useId } from 'react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
 import type { Reader } from '../../../subject/reader';
-import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
+import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';
+import { WorkShelf, workDescription } from '../../pages/work-shelf';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText, type PageLink } from '../../pages/shared';
 import { SeriesMembershipContext } from '../../pages/series-membership';
@@ -18,6 +16,7 @@ import { subjectBody } from '../../pages/subject-read';
 import { literaryFocusId } from '../literary-visit/navigation';
 import { literaryGrain, type LiteraryRow } from './model';
 import { literaryAddress, literaryDestination } from './navigation';
+import { useRelatedBookOpen } from './overview';
 import { LiteraryStatus } from './sections';
 
 /** The series preview reuses the current inverse membership page. Contents owns chapter traversal. */
@@ -35,7 +34,7 @@ export function LiterarySeriesPreview({
   returnTo?: string | undefined;
 }) {
   const headingId = useId();
-  const router = useRouter({ warn: false });
+  const open = useRelatedBookOpen(page.requestedReader, 'series-overview');
   const catalogue = page.catalogue;
   const membership = useContext(SeriesMembershipContext);
   if (!membership || !catalogue?.definitions) return null;
@@ -48,59 +47,12 @@ export function LiterarySeriesPreview({
   const realm = subjectPageRealm(page);
   const address = { id: root.id, label: pageText(root.labels, locale).text, context: page.context, realm, locale };
   const focusFor = (row: LiteraryRow) => `series:${native.node}:${row.statement.id}:${row.id}`;
-  const open = (event: MouseEvent<HTMLAnchorElement>) => {
-    const href = event.currentTarget.getAttribute('href');
-    if (
-      !router ||
-      !href ||
-      !rememberHistoryReturnFocus(router, 'series-overview', event, page.requestedReader ?? undefined)
-    )
-      return;
-    event.preventDefault();
-    void router.navigate({ href });
-  };
   const title =
     rows.length && rows.every((row) => literaryGrain(row.type, catalogue.definitions) === 'work')
       ? m.book_contents_published_volumes({}, o)
       : m.subject_works({}, o);
-  const list = (
-    <CoverRow
-      key={membership.key}
-      ratio={defaultCoverRatio}
-      label={[title, address.label].filter(Boolean).join(' · ')}
-      layout="container"
-      navigation={{ previous: m.book_contents_previous_works({}, o), next: m.book_contents_next_works({}, o) }}
-    >
-      {rows.map((row) => {
-        const name = row.label.text || m.subject_value_unlabelled({}, o);
-        const notes = qualifiedNotes(row.statement, row.related, locale);
-        const focus = focusFor(row);
-        const back = literaryAddress({ ...address, view: 'overview', focus });
-        return (
-          <div key={row.key} id={literaryFocusId(focus)} className="min-w-0 scroll-my-24">
-            <CoverCard
-              link={(props) => <Link {...props} data-history-return-key={focus} />}
-              href={literaryDestination(row.id, name, locale, back, realm, page.context)}
-              onClick={open}
-              title={name}
-              {...(row.label.lang ? { titleLang: row.label.lang } : {})}
-              cover={{
-                subject: { id: row.id, title: name, types: [row.type] },
-                cover: row.cover ?? null,
-                suitability: reader.suitability,
-                src: coverSrc,
-                decorative: true,
-              }}
-              secondary={notes.length ? <MetaLine items={notes.map((note) => note.text)} /> : null}
-            />
-          </div>
-        );
-      })}
-    </CoverRow>
-  );
-  return (
-    <OverviewSection
-      data-slot="literary-series-preview"
+  const heading = (
+    <OverviewHeading
       headingId={headingId}
       title={title}
       count={!withheld && state === 'ready' && <OverviewSectionCount count={native.count} locale={locale} />}
@@ -110,9 +62,56 @@ export function LiterarySeriesPreview({
           ? withSubjectVisitReturn(literaryAddress({ ...address, view: 'contents' }), returnTo ?? '', locale)
           : undefined
       }
+    />
+  );
+  const list = (
+    <WorkShelf
+      key={membership.key}
+      locale={locale}
+      label={[title, address.label].filter(Boolean).join(' · ')}
+      heading={state === 'ready' ? heading : undefined}
     >
+      {rows.map((row) => {
+        const name = row.label.text || m.subject_value_unlabelled({}, o);
+        const notes = qualifiedNotes(row.statement, row.related, locale);
+        const focus = focusFor(row);
+        const back = literaryAddress({ ...address, view: 'overview', focus });
+        return (
+          <div key={row.key} role="listitem" id={literaryFocusId(focus)} className="min-w-0 scroll-my-24">
+            <CoverCard
+              link={Link}
+              href={literaryDestination(row.id, name, locale, back, realm, page.context)}
+              title={name}
+              {...(row.label.lang ? { titleLang: row.label.lang } : {})}
+              cover={{
+                subject: { id: row.id, title: name, types: [row.type] },
+                cover: row.cover ?? null,
+                suitability: reader.suitability,
+                src: coverSrc,
+                decorative: true,
+              }}
+              secondary={
+                <>
+                  {notes.length > 0 && <MetaLine items={notes.map((note) => note.text)} />}
+                  {workDescription(row.description, name)}
+                </>
+              }
+            />
+          </div>
+        );
+      })}
+    </WorkShelf>
+  );
+  return (
+    <section
+      data-slot="literary-series-preview"
+      className={sectionClass}
+      aria-labelledby={headingId}
+      onClickCapture={open}
+    >
+      {state !== 'ready' && heading}
       {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
       {rows.length > 0 && list}
-    </OverviewSection>
+    </section>
   );
 }

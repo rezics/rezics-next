@@ -166,6 +166,7 @@ function GlobalWindow() {
     () => !updating && state === 'ready',
   );
 
+  const rowLinks = 'a[data-content-item-link="discussion"], a[data-history-return-key^="accepted-"]';
   const pages =
     state === 'ready' && page.state === 'ready'
       ? {
@@ -181,8 +182,12 @@ function GlobalWindow() {
     const returning = hash.startsWith('discussion-');
     if (!cursorChanged) {
       const restored = restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
-        const rows = region.current?.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
-        return (rows && Array.from(rows).find((link) => link.closest('li')?.id === id)) ?? region.current ?? undefined;
+        const rows = region.current?.querySelectorAll<HTMLElement>(rowLinks);
+        return (
+          (rows && Array.from(rows).find((link) => (link.dataset.historyReturnKey ?? link.closest('li')?.id) === id)) ??
+          region.current ??
+          undefined
+        );
       });
       if (restored || !returning) return;
     }
@@ -276,8 +281,8 @@ function GlobalWindow() {
         ref={region}
         onClick={(event) => {
           if (updating || !(event.target instanceof Element)) return;
-          const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="discussion"]');
-          const id = link?.closest('li')?.id;
+          const link = event.target.closest<HTMLAnchorElement>(rowLinks);
+          const id = link?.dataset.historyReturnKey ?? link?.closest('li')?.id;
           const href = link?.getAttribute('href');
           if (
             !link ||
@@ -341,6 +346,7 @@ function GlobalWindow() {
               <DiscussionRows
                 key={returnHref}
                 page={page}
+                answeredOnly={search.questionStatus === 'answered'}
                 returnHref={returnHref}
                 verification={data.verification}
                 actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}

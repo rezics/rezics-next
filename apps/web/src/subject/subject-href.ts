@@ -55,11 +55,11 @@ export function accountLookupHref(locale: string, handle: unknown): string | und
   return isMentionHandle(handle) ? accountHref(locale, handle) : undefined;
 }
 
-/** Paths are already encoded. Preserve the caller's query bytes and browser fragment. */
+/** A route can forward its search and fragment together. Keep a fragment-only return free of an empty query. */
 export function keepSearch(href: string, search = '', hash = ''): string {
   const fragment = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
   const path = href.replace(/[^\x21-\x7e]/gu, (character) => encodeURIComponent(character));
-  const target = `${path}${search ? (search.startsWith('?') ? search : `?${search}`) : ''}`;
+  const target = path + (search && !/^[?#]/.test(search) ? `?${search}` : search);
   return fragment ? `${target.split('#', 1)[0]}${fragment}` : target;
 }
 

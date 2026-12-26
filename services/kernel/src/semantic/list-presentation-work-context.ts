@@ -4,6 +4,8 @@ import {
   type Release,
   type ReleasedRelationDirectionResolver,
 } from '@rezics/definitions';
+import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
+import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
 import { isPointQuantity } from './search-quantity.ts';
@@ -14,12 +16,19 @@ import type {
   CopyWorkWorkQualifier,
   CopyWorkWorkStatement,
   CopyWorkWorkValue,
+  WorkIntroduction,
 } from './copy-work-reader-port.ts';
 import type { FactRow } from './item.ts';
 
 export type WorkGroup = 'creators' | 'relations' | 'dates';
 type CurrentWorkContext = Extract<CopyWorkWorkContext, { state: 'current' }>;
-export type WorkPlan = { kind: CopyWorkWorkKind; creators: string[]; relations: string[]; dates: string[] };
+export type WorkPlan = {
+  kind: CopyWorkWorkKind;
+  creators: string[];
+  relations: string[];
+  dates: string[];
+  introduction?: string[];
+};
 const association = new Set(['order', 'derivation', 'world', 'membership', 'association']);
 const verifiedDirections = new WeakMap<Release, ReleasedRelationDirectionResolver>();
 
@@ -64,13 +73,58 @@ export function listWorkPlan(
 }
 
 /** Reuse release-derived property selections throughout the original and final reads of one visit. */
-export function createListWorkPlanner(release: Release, digest: string, evidence: CopyWorkSearchEvidencePort) {
+export function createListWorkPlanner(
+  release: Release,
+  digest: string,
+  evidence: CopyWorkSearchEvidencePort,
+  recommendation = false,
+) {
   const resolver = workDirections(release, digest);
   const plans = new Map<string, WorkPlan | undefined>();
   return (type: string) => {
-    if (!plans.has(type)) plans.set(type, listWorkPlan(release, type, evidence, resolver));
+    if (!plans.has(type)) {
+      const plan = listWorkPlan(release, type, evidence, resolver);
+      if (plan && recommendation) {
+        const properties = release.types[type]!.properties;
+        const about = release.properties[ABOUT_POST];
+        plan.creators = plan.creators.filter((id) => id === 'schema:author');
+        plan.relations = [];
+        plan.dates = [];
+        plan.introduction =
+          about?.datatype === 'monolingualtext' && about.multivalued && properties.includes(ABOUT_POST)
+            ? [ABOUT_POST, 'schema:name', 'schema:inLanguage'].filter((id) => properties.includes(id))
+            : [];
+      }
+      plans.set(type, plan);
+    }
     return plans.get(type);
   };
+}
+
+/** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */
+export function workIntroduction(
+  facts: readonly FactRow[],
+  withheld: ReadonlySet<string>,
+  languages: readonly string[] | undefined,
+): WorkIntroduction | undefined {
+  if (withheld.has(ABOUT_POST)) return;
+  const translations = aboutTranslations(
+    facts.flatMap((fact) =>
+      fact.property === ABOUT_POST ? [{ candidate: fact.statement_id, statement: fact.body }] : [],
+    ),
+  );
+  if (!translations?.size) return;
+  const rows = (property: string) =>
+    withheld.has(property) ? [] : facts.filter((fact) => fact.property === property).map((fact) => fact.body);
+  const original = subjectOriginalLanguage({
+    'schema:name': rows('schema:name'),
+    'schema:inLanguage': rows('schema:inLanguage'),
+  });
+  const available = new Set([...translations.keys()].map((tag) => tag.split('-')[0]!.toLowerCase()));
+  const locale = languages?.find((tag) => available.has(tag.split('-')[0]!.toLowerCase())) ?? languages?.[0] ?? 'en';
+  const language = pickLanguage(translations.keys(), locale, original);
+  const target = language && translations.get(language);
+  if (target) return { postId: target.postId, revisionId: target.revisionId, language: target.language };
 }
 
 /** Released selected outgoing credit properties. Credit search uses this list, never a role roster. */

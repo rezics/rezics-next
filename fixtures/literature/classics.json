@@ -105,6 +105,11 @@
           "zh-Hans": "曹雪芹"
         }
       },
+      "descriptions": {
+        "en": "A family’s decline threatens a young couple’s future in the gardens of the Jia estate.",
+        "zh-Hant": "賈府由盛轉衰，大觀園裡寶玉與黛玉的情意也面臨考驗。",
+        "zh-Hans": "贾府由盛转衰，大观园里宝玉与黛玉的情意也面临考验。"
+      },
       "synopsis": {
         "en": "Jia Baoyu grows up among the women of the Jia household. Lin Daiyu and Xue Baochai enter from different branches of the family as the household’s prosperity begins to falter.",
         "zh-Hant": "賈寶玉在賈府的女眷之間長大。林黛玉與薛寶釵從不同的親族來到賈府，而這個家族的繁華也開始衰落。"
@@ -431,6 +436,11 @@
           "ru": "Лев Толстой"
         }
       },
+      "descriptions": {
+        "en": "Napoleon’s invasion changes the fortunes of three Russian families.",
+        "zh-Hant": "拿破崙揮軍入俄，三個俄國家族的命運從此改變。",
+        "zh-Hans": "拿破仑挥军入俄，三个俄国家族的命运从此改变。"
+      },
       "synopsis": {
         "en": "During the Napoleonic wars, the Rostov and Bolkonsky families and Pierre Bezukhov move between drawing rooms, country estates and battlefields. Their private hopes unfold alongside the invasion of Russia and its aftermath."
       },
@@ -711,6 +721,11 @@
           "zh-Hans": "维克多·雨果"
         }
       },
+      "descriptions": {
+        "en": "A former prisoner risks his freedom to keep a promise to a dying mother.",
+        "zh-Hant": "一名出獄的苦役犯冒著再度失去自由的風險，履行對一位臨終母親的承諾。",
+        "zh-Hans": "一名出狱的苦役犯冒着再度失去自由的风险，履行对一位临终母亲的承诺。"
+      },
       "synopsis": {
         "en": "Jean Valjean tries to build a new life after prison while Inspector Javert pursues him. His promise to Fantine ties his future to her daughter Cosette, whose story carries the novel into the streets and barricades of Paris."
       },
@@ -946,6 +961,11 @@
           "zh-Hant": "詹姆斯・喬伊斯",
           "zh-Hans": "詹姆斯·乔伊斯"
         }
+      },
+      "descriptions": {
+        "en": "Two wanderers cross paths on a single June day in Dublin.",
+        "zh-Hant": "六月的一天，兩名漫遊者在都柏林街頭相遇。",
+        "zh-Hans": "六月的一天，两名漫游者在都柏林街头相遇。"
       },
       "synopsis": {
         "en": "Over a single day in Dublin, Stephen Dedalus and Leopold Bloom follow different routes through the city. Their paths converge before Leopold returns home, where Molly Bloom reflects on her life and marriage."

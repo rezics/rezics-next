@@ -80,6 +80,7 @@ export function SubjectPassage({
     <p
       ref={preview}
       lang={language}
+      dir="auto"
       className={cn(
         'leading-7 wrap-anywhere',
         // A blank paragraph separator must not become the entire last line of a clamped preview.
@@ -140,7 +141,7 @@ export function DescriptionPassage({
 }) {
   return (
     <SubjectPassage book={book} excerpt={descriptionExcerpt(text)} language={language} locale={locale}>
-      <p lang={language} className="text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <p lang={language} dir="auto" className="text-pretty leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {text}
       </p>
     </SubjectPassage>

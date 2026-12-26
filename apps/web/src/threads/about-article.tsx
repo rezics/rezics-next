@@ -13,11 +13,16 @@ import { readExactRevision } from './exact-revision-read';
 import { historicalReaderSource } from './historical-reader-provenance';
 import { RevisionArticle } from './exact-revision-view';
 
-type Props = {
-  selection: AboutPlacement;
-  title: string | undefined;
-  children?: ReactNode;
-};
+type Props = { children?: ReactNode } & (
+  | { selection: AboutPlacement; title: string | undefined; bodyOnly?: false }
+  | {
+      selection: Pick<AboutPlacement, 'postId' | 'revisionId' | 'language'> & {
+        owner: { kind: 'subject'; id: string };
+      };
+      title?: never;
+      bodyOnly: true;
+    }
+);
 
 export default function AboutArticle(props: Props) {
   const session = useSession();
@@ -39,6 +44,7 @@ function ArticleVisit({
   selection,
   title,
   children,
+  bodyOnly,
   locale,
   credentialMode,
 }: Props & {
@@ -75,7 +81,7 @@ function ArticleVisit({
   if (failure || visit?.page.state === 'problem')
     return (
       <div className="min-w-0 space-y-3">
-        {children}
+        {!bodyOnly && children}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">{m.exact_revision_problem()}</p>
           <Button type="button" className="ui-control" variant="outline" onClick={retryRead}>
@@ -102,8 +108,9 @@ function ArticleVisit({
           page.revision.revisionId !== revisionId ||
           (owner.kind === 'subject' && !page.revision.subjectIds.includes(owner.id))
         )
-          return children ?? null;
+          return bodyOnly ? <p role="status">{m.exact_revision_unavailable()}</p> : (children ?? null);
         const article = { identity, page, readingIdentity: visit, isReadingCurrent: current, language };
+        if (bodyOnly) return <RevisionArticle {...article} renderTools={() => null} />;
         if (owner.kind === 'subject' && title !== undefined)
           return <SubjectPostArticle {...article} headingLevel={2} placement={{ kind: 'about', title }} />;
         return (

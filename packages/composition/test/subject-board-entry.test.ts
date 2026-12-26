@@ -52,7 +52,7 @@ test('authored thread and review nodes cannot override a publication place or ch
   }
 });
 
-test('only admitted literary overviews widen the review read in either population', () => {
+test('only admitted literary overviews request three reviews in either population', () => {
   const documentWithReviews = {
     ...document,
     content: [...document.content, { type: 'ReviewList', props: { id: 'reviews' } }],
@@ -80,7 +80,7 @@ test('only admitted literary overviews widen the review read in either populatio
       const place = context.population.kind === 'realm' ? realm : PAGE_GLOBAL_CONTEXT;
       expect(reads[nodes.discussion!]).toMatchObject({ limit: ordinaryLimit, place });
       expect(reads[nodes.reviews!]).toMatchObject({
-        limit: expected ? 10 : ordinaryLimit,
+        limit: expected ? 3 : ordinaryLimit,
         place,
       });
     }

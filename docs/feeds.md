@@ -372,6 +372,29 @@ manufactured. Every requested source independently reports `ready`, `preparing` 
 `unavailable`; only ready empty means known empty. One failed source leaves the others
 usable. Raw dependency errors, reason counts and hidden references are not returned.
 
+### Work recommendations
+
+Discovery and Following can present a selected creative work as a post on Home. The work supplies the title,
+the credited authors and the cover. The selected Global About Post supplies the body. A reader opens the
+official revision in place using the ordinary post disclosure above the picture. Links on names open their
+Subjects. The title, image, votes, discussion and Library actions keep the original work destination. Continue
+keeps its reading state. These choices leave membership, deduplication, rank and cursor positions unchanged.
+
+The optional `summary.authors` lists up to three disclosed `schema:author` items in credit order. The optional
+`summary.about` contains the selected language and an opening paragraph of up to 160 Unicode code points,
+with marked spoilers withheld and grapheme boundaries intact. A complete plain paragraph needs no further
+request. Longer or rich documents carry the exact Post and revision IDs. A Post with images or concealed
+content alone can still open without preview text. Opening one reads that revision with the native article
+reader. The public work description supplies an independent localized fallback when the
+opening is missing. Web can still show the title without any of these fields.
+
+Composition runs on at most 20 selected rows, shared by work ID. One Subject summary observation requests
+a 16:9 cover in the cover role. A second bounded Semantic observation selects author credits and one About
+placement per work. The publisher closes both observations before returning their fields. Content uses the
+same two exact publication observations as rules, with up to 32 parents for each selected Post. It reads body
+bytes in a final authorized revision batch and verifies their digest and work association. A changed or denied
+placement cannot supply text. No candidate expansion or per-card browser lookup is needed.
+
 ## Page positions and cost
 
 The merge is deterministic round-robin in Continue, Following, discovery order, with

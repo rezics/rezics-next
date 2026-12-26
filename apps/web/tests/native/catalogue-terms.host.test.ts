@@ -1,4 +1,5 @@
 import { describe, expect } from 'bun:test';
+import type { SubjectRead } from '@rezics/client';
 import { nativeSuite } from './native-suite.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select';
@@ -15,16 +16,6 @@ const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_0
   fixture = await startCatalogueTermsFixture();
 });
 
-type SubjectRead = {
-  subject: {
-    id: string;
-    revision: number;
-    labels: Record<string, string>;
-    descriptions: Record<string, string>;
-    aliases: Record<string, string[]>;
-    statements?: Record<string, unknown>;
-  };
-};
 type TermsPatch = {
   labels?: Record<string, string | null>;
   descriptions?: Record<string, string | null>;
@@ -184,6 +175,10 @@ describe('native catalogue terms', () => {
     expect(current.subject.revision).toBeGreaterThan(original.subject.revision);
     expect(current.subject.labels).toEqual({ ...corrected.labels, en: name });
     expect(current.subject.descriptions).toEqual({ ...corrected.descriptions, en: description });
+    expect(current.summary).toMatchObject({
+      label: { language: 'en', value: name },
+      description: { language: 'en', value: description },
+    });
     expect(current.subject.aliases).toEqual({ ...corrected.aliases, en: ['Corrected alias', 'Second alias'] });
     await page.getByText(name, { exact: true }).waitFor({ state: 'visible' });
     await page.getByText(corrected.labels.ja, { exact: true }).waitFor({ state: 'visible' });

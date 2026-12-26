@@ -318,6 +318,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             <DiscussionRows
               key={returnHref}
               realm
+              answeredOnly={filters.questionStatus === 'answered'}
               page={page}
               returnHref={returnHref}
               actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}

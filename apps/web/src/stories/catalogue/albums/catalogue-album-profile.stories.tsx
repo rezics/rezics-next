@@ -265,7 +265,6 @@ export const LanguageRowRecovery: Story = {
     await expect(artist.queryByRole('textbox', { name: fieldName('wdt:P1932') })).toBeNull();
     await expect(artist.getByRole('combobox', { name: m.subject_credit_role() })).toHaveValue('');
     const observed = args.onCreate as ReturnType<typeof createObserver>;
-    await userEvent.click(canvas.getByText(m.album_other_names()));
     const terms = await recoverLanguageRow(
       canvasElement,
       m.album_create_review(),

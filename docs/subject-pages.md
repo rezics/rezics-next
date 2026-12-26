@@ -66,9 +66,11 @@ separately discussed step before it has a published method.
 
 Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
 artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
-Use the selected content language for the text. Let a single short description serve as the introduction
-when it is the only passage. Omit an absent introduction. Keep real language or version choices, spoiler
-controls and unavailable-document recovery with the passage.
+Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
+has its own `description` term of up to 250 characters. Select it independently of the title using the same
+language preferences. Show that sentence once with the identity, in its actual language, including when a
+longer synopsis or an official About post exists. Omit a missing Summary. Keep language and version choices,
+spoiler controls and unavailable-document recovery with the longer passage.
 Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
@@ -652,11 +654,13 @@ title beside Open Work and keep the full title in the accessible name.
 Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
 and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
 
-Show **Related works** once after the introduction and author, before commentary. Show up to
-three titles, each with its own cover or the shared fallback and a reason from the released relation
-in the reader’s direction. Link the heading to the start of Relations when more are available.
-Omit an empty preview. Keep a failure local to the section. A side story identifies its disclosed
-parent by the byline and can omit that parent from its preview.
+Show **Related works** once after the introduction and author, before commentary. Let readers browse up
+to twelve titled works in one horizontal shelf by touch, keyboard or scroll controls. Show each title with
+its cover or the shared fallback and the opening sentence of its localized description. When the description
+is missing or repeats the title, give the released relation in the reader’s direction. Keep the heading
+linked to the start of Relations even when every work fits. Omit an empty preview and keep a failure local
+to the section. A side story identifies its disclosed parent by the byline and can omit that parent from
+its preview.
 
 Prefer explicit predecessors, successors, sources and independent spin-offs and side stories.
 Reserve space for other disclosed reasons before filling from one group. A shared series alone
@@ -664,7 +668,8 @@ proves no sequel. A catalogue association gives no evidence of readership. Colla
 authorized identity before paging. Keep all disclosed reasons, holders and statement identities
 in Relations. Chapters, episodes, editions, tracks, people and scenes keep their own destinations.
 Returning to a title restores its statement and target in the source context and directory window,
-even when two titles match.
+even when two titles match. Reveal the selected card as the overview loads. Returning from the
+directory restores its opening link.
 
 Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
@@ -688,7 +693,7 @@ only publication, checkpoint and first-window metadata before the reader opens a
 content, lead with the shelf-state control. Keep the progress link beside the selector in either case.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
-and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
+and synopsis without changing the interface locale. Book Overview shows the first three admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. The compact public score and the link after the review window open the canonical Reviews view.
 Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place.
@@ -1549,10 +1554,9 @@ keeps the existing Schema.org `HowToStep` projection and uses the same selected 
 HTML and JSON-LD cannot select different candidates.
 
 Titles, short descriptions and admitted facts render without JavaScript. Validated document bodies in the page's
-aggregate response use the existing document renderer; a document locator alone is not prose. Select the reader's summary
-language before deciding whether its body is available. If the selected body is unavailable, About retains a real
-short description when present and explicitly offers a document retry. No summary is different from an unreadable
-summary, and a failed dependency is different from an empty successful section. Retry keeps the current query and
+aggregate response use the existing document renderer. Select the reader's synopsis language before deciding
+whether its body is available. If the selected body is unavailable, preserve the short Summary and offer a
+document retry. A missing synopsis differs from an unreadable one. Retry keeps the current query and
 view. Raw document IDs and fixture bodies never establish successful native summary delivery.
 
 Library state, reader preferences, own reactions, own ratings and imported suggestions begin only after viewer
@@ -2576,10 +2580,10 @@ even when the link is hidden.
    Public reaction counts include both audiences. The overflow menu carries copy link and report.
    Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
-2. **About.** The summary (spoiler-safe by default), a short set of key facts chosen by the type's template, genres
-   and the most-used tags, and content warnings.
-   When a subject has no summary, About shows its short description instead, and the header never shows one.
-   Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
+2. **About.** Show the synopsis, key facts chosen by the type's template, genres, the most-used tags
+   and content warnings. A standalone About section can show the short Summary if it has no synopsis or
+   identity header.
+   Long synopses start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
    controls without clipping focusable content. While other sections load, the same reader keeps the selected
    synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that

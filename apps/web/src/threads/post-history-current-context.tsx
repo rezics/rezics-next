@@ -49,6 +49,7 @@ export function HistoryCurrentContext({
         </NativeDisclosureSummary>
         <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
         <Byline
+          historical
           publishedByDelegate={conversation.publishedByDelegate}
           author={authors?.[conversation.authorId]}
           createdAt={conversation.createdAt}

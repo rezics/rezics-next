@@ -1,5 +1,5 @@
 import { nameLibraryPage } from './shelf-page-labels';
-import { validateShelfSearch, type ShelfSearch } from './shelf-params';
+import { shelfAddressIssues, shelfTitleFilter, validateShelfSearch, type ShelfSearch } from './shelf-params';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -75,17 +75,18 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function validateRead(
   input: unknown,
-): Pick<ShelfSearch, 'titlePrefix' | 'type' | 'state' | 'cursor' | 'page' | 'orderBy' | 'direction'> {
+): Pick<ShelfSearch, 'titleContains' | 'titlePrefix' | 'type' | 'state' | 'cursor' | 'page' | 'orderBy' | 'direction'> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-  const { titlePrefix, type, state, cursor, page, orderBy, direction } = validateShelfSearch(
-    input as Record<string, unknown>,
-  );
+  const raw = input as Record<string, unknown>;
+  if (shelfAddressIssues(raw).length) throw new Error('Invalid shelf address');
+  const search = validateShelfSearch(raw);
+  const { type, state, cursor, page, orderBy, direction } = search;
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
     ...(cursor ? { cursor } : {}),
     ...(page ? { page } : {}),
-    ...(titlePrefix ? { titlePrefix } : {}),
+    ...shelfTitleFilter(search),
     ...(orderBy ? { orderBy } : {}),
     ...(direction ? { direction } : {}),
   };

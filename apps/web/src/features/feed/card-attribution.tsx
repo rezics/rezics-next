@@ -1,9 +1,9 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { AccountPreview } from '../../accounts/preview/account-preview';
 import { LanguageTag, SpoilerBlur } from '../pages/values';
 import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
-import { fullDateTime } from '../../threads/byline-time';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
@@ -13,7 +13,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
 import { feedCardKind, feedCardKindLabel, feedCardLinkClassName } from './card-presentation';
 
-/** An explicit UTC zone keeps server and client rendering stable across midnight. */
+// Action labels and jump menus must still distinguish two posts in the same thread by the same author.
 export function feedCardTime(
   value: string | null | undefined,
   locale: string,
@@ -56,7 +56,35 @@ export function feedPostByline(item: FeedItem, locale: string) {
   return [feedCardKindLabel(feedCardKind(item), locale), name, time?.text, attribution].filter(Boolean).join(' · ');
 }
 
-export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
+export function WorkByline({ item, locale }: { item: FeedItem; locale: string }) {
+  if (!('label' in item.summary)) return null;
+  const authors = item.summary.authors;
+  if (!authors?.length) return null;
+  const parts = new Intl.ListFormat(locale, { type: 'conjunction', style: 'narrow' }).formatToParts(
+    authors.map(({ label }) => label.value),
+  );
+  let next = 0;
+  return (
+    <span data-feed-work-authors className="min-w-0 wrap-anywhere">
+      {parts.map((part) => {
+        if (part.type === 'literal') return part.value;
+        const { id, label } = authors[next++]!;
+        return (
+          <a
+            key={id}
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            href={subjectHref({ id, label: label.value }, locale).href}
+            lang={label.language}
+          >
+            <bdi>{label.value}</bdi>
+          </a>
+        );
+      })}
+    </span>
+  );
+}
+
+export function FeedCardByline({ item, locale, now }: { item: FeedItem; locale: string; now?: string | undefined }) {
   const { name, time, author, attribution } = feedCardByline(item, locale);
   const href = accountLookupHref(locale, author?.handle);
   const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
@@ -101,9 +129,7 @@ export function FeedCardByline({ item, locale }: { item: FeedItem; locale: strin
       </span>
       {attribution && <span>{attribution}</span>}
       {time ? (
-        <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
-          {time.text}
-        </time>
+        <ActivityTime data-feed-card-time="created" value={time.value} now={now} locale={locale} inspect />
       ) : null}
     </>
   );

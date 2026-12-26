@@ -39,6 +39,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const OpenSavedBook: Story = {
+  name: 'Open the saved book from a direct reading link',
+  render: () => <ClassicBookStory query="open=read" />,
+};
+
+export const LocateContents: Story = {
+  name: 'Open the table of contents from the shelf',
+  render: () => <ClassicBookStory view="contents" fragment="book-contents" />,
+};
+
 export const SignedOut: Story = {
   name: 'Book',
   render: () => <ClassicBookStory member={false} />,
@@ -147,23 +157,21 @@ export const Home: Story = {
     const reviews = within(community);
     await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
-    await expect(articles).toHaveLength(10);
+    await expect(articles).toHaveLength(3);
     const count = new Intl.NumberFormat(getLocale()).format(1 + chamberReviewExamples.length);
     await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
       m.subject_review_profile_reviews({ count }),
     );
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
-      m.subject_book_review_window({ first: '1', last: '10', count }),
+      m.subject_book_review_window({ first: '1', last: '3', count }),
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const first = within(articles[0]!);
     await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
     await expect(first.getByText(m.disclosure_show_more(), { exact: true })).toBeVisible();
     await expect(first.getByRole('button', { name: `${m.report_more()}: ${openingReview}` })).toBeVisible();
-    const short = reviews.getByRole('link', { name: 'A slower second reading helped' }).closest('article')!;
-    await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
-    await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(articles.at(-1)!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 };
 
@@ -350,6 +358,9 @@ export const CommunityReviewStars: Story = {
     await atView(context, 'reviews');
     const short = await canvas.findByRole('link', { name: 'A slower second reading helped' });
     await expect(short).toBeVisible();
+    await expect(
+      within(short.closest('article')!).getByText(m.disclosure_show_more(), { exact: true }),
+    ).not.toBeVisible();
     await expect(canvas.queryByRole('link', { name: openingReview })).toBeNull();
     await waitFor(() => expect(band(7)).toHaveAttribute('aria-current', 'true'));
     expect(new URL((band(7) as HTMLAnchorElement).href).searchParams.has('stars')).toBe(false);
@@ -630,6 +641,10 @@ export const ChangeBookLanguage: Story = {
     await userEvent.click(language);
     await userEvent.click(canvas.getByRole('button', { name: languageName('zh-Hant', getLocale()) ?? 'zh-Hant' }));
     await expect(await canvas.findByRole('heading', { level: 1, name: '紅樓夢' })).toBeVisible();
+    await expect(canvas.getByText(classicBook(frontPageClassic).descriptions['zh-Hant']!)).toHaveAttribute(
+      'lang',
+      'zh-Hant',
+    );
     const about = context.canvasElement.querySelector('[data-slot="subject-summary"]')!;
     await expect(about).toHaveTextContent(classicBook(frontPageClassic).synopsis['zh-Hant']!);
     await expect(about).not.toHaveTextContent(/English \(en\)|\(zh-Hant\)/);

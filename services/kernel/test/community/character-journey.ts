@@ -60,7 +60,7 @@ export async function createCharacterWork(driver: CommunityDriver, contributor: 
   const work = await create({
     type: 'schema:Book',
     labels: book.title,
-    descriptions: book.synopsis,
+    descriptions: book.descriptions,
     statements: {
       'schema:character': [cited('schema:character', subject.id, book.source)],
       'schema:inLanguage': [cited('schema:inLanguage', book.language, book.source)],

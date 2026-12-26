@@ -87,7 +87,7 @@ test('the served Changes route explains native terms and recorded adoption indep
   expect(beforeCorrectionResponse.status).toBe(200);
   const beforeCorrection = (await beforeCorrectionResponse.json()) as { subject: { revision: number } };
   await correctionLink.click();
-  await pageExpect(page.getByRole('heading', { name: 'Edit names and descriptions', exact: true })).toBeVisible();
+  await pageExpect(page.getByRole('heading', { name: 'Edit names and summaries', exact: true })).toBeVisible();
   await pageExpect(page.getByRole('link', { name: m.changes_return_to_changes() })).toBeVisible();
   const revisedName = `Current correction ${crypto.randomUUID().slice(0, 8)}`;
   await replaceTermsName(page, revisedName);

@@ -318,8 +318,11 @@ export const SaveAsGuest: Story = {
         if (!article) throw new Error('Waiting for the post');
         return article;
       });
-      const save = await within(row).findByRole('button', { name: m.favorites_save() });
-      await userEvent.click(save);
+      const opening = post.id === conversationDiscussion.firstPost.id;
+      const trigger = opening
+        ? await within(row).findByRole('button', { name: m.favorites_save() })
+        : await openConversationTool(row, m.favorites_save());
+      if (opening) await userEvent.click(trigger);
       const dialog = within(
         await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.favorites_save() }),
       );
@@ -329,7 +332,7 @@ export const SaveAsGuest: Story = {
         websiteSignInHref(postAddress),
       );
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(save).toHaveFocus());
+      await waitFor(() => expect(trigger).toHaveFocus());
     }
   },
 };

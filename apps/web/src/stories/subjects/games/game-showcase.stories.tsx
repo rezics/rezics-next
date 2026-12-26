@@ -121,9 +121,11 @@ function GameShowcase({
       {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
       credentialMode={signedIn ? 'session' : 'anonymous'}
       path={
-        entry === 'release' && view === 'overview'
-          ? subjectUrlForView(address, 'release')
-          : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
+        state === 'covers'
+          ? address.href + '/edit?property=schema:image'
+          : entry === 'release' && view === 'overview'
+            ? subjectUrlForView(address, 'release')
+            : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
       }
       audienceFixture={state === 'rich' ? 'game' : undefined}
       ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
@@ -495,6 +497,10 @@ export const MissingSharedMedia: Story = {
   args: { entry: 'visitor', view: 'gallery', media: gameId(99999) },
 };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
+export const CoverCrops: Story = {
+  name: 'Choose artwork for different frames',
+  args: { state: 'covers' },
+};
 export const GalleryCorrection: Story = {
   name: 'Correct a late screenshot after a preview failure',
   args: {

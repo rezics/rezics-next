@@ -10,7 +10,8 @@ import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import {
-  GalleryProposal,
+  ArtworkProposal,
+  ArtworkStatementPreview,
   GalleryProposalImage,
   SubjectArtworkEditor,
   artworkQualifiers,
@@ -1658,6 +1659,13 @@ function StatementEditorLive({
       <a className={buttonVariants({ variant: 'ghost', className: actionClassName })} href={galleryHref}>
         {m.subject_gallery({}, o)}
       </a>
+    ) : href && original?.property.id === 'schema:image' ? (
+      <a
+        className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+        href={href + '/edit?' + new URLSearchParams({ property: 'schema:image' })}
+      >
+        {m.editor_media_image_properties({}, o)}
+      </a>
     ) : undefined);
   const field = draft?.property.id ?? current?.source?.property.id;
   const definition = field && current ? current.release.properties[field] : undefined;
@@ -1668,6 +1676,7 @@ function StatementEditorLive({
         ? presentStatementViolations(failure?.errors ?? [], draft, current.release, locale, feedbackId)
         : [],
   };
+  const image = field === 'schema:image' && definition?.datatype === 'media';
   const galleryImage = field === 'rezics:galleryImage' && definition?.datatype === 'media';
   const proposalSummary = current && draft && !cleared && (
     <div className="min-w-0 space-y-1 wrap-anywhere">
@@ -1678,6 +1687,8 @@ function StatementEditorLive({
       <div className="font-semibold">
         {galleryImage && draft.value.type === 'value' ? (
           <GalleryProposalImage media={draft.value.content} locale={locale} />
+        ) : image ? (
+          <ArtworkStatementPreview statement={draft} locale={locale} />
         ) : (
           <PartValue part={draft} read={current} locale={locale} />
         )}
@@ -1801,6 +1812,8 @@ function StatementEditorLive({
         </div>
         {galleryImage && current.source.value.type === 'value' ? (
           <GalleryProposalImage current media={current.source.value.content} locale={locale} />
+        ) : image ? (
+          <ArtworkStatementPreview statement={current.source} locale={locale} />
         ) : (
           <PartValue part={current.source} read={current} locale={locale} />
         )}
@@ -2071,15 +2084,17 @@ function StatementEditorLive({
       )}
     </article>
   );
-  return galleryImage && subject && current?.source ? (
-    <GalleryProposal
+  return (galleryImage || image) && subject && current?.source ? (
+    <ArtworkProposal
       subject={subject.id}
       locale={locale}
-      statement={current.source.id}
-      suitability={current.artworkSuitability ?? defaultReader.suitability}
+      {...(galleryImage && {
+        statement: current.source.id,
+        suitability: current.artworkSuitability ?? defaultReader.suitability,
+      })}
     >
       {editor}
-    </GalleryProposal>
+    </ArtworkProposal>
   ) : (
     editor
   );

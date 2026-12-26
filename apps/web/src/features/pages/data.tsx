@@ -8,6 +8,7 @@ import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
 import { SubjectDetailLead } from './subject-detail-lead';
+import { DescriptionPassage } from './subject-passage';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
@@ -499,6 +500,7 @@ export function SubjectCoverCorrection({ read, title, locale }: { read: SubjectR
           (statement) =>
             statement.value.type === 'value' &&
             statement.value.content === summary.cover?.media &&
+            (!summary.cover?.statement || statement.id === summary.cover.statement) &&
             statement.qualifiers.every(
               (part) =>
                 part.property.id !== 'rezics:imageRole' ||
@@ -534,6 +536,20 @@ function subjectHeader(
     ? { text: selected.text, lang: selected.lang === options.locale ? undefined : (selected.lang ?? undefined) }
     : pageText(subject.labels, options.locale, original);
   const title = label.text || options.messages.unlabelled;
+  const description = pickText(subject.descriptions, options.contentLanguage ?? options.locale, original);
+  const introduction = description.text && (
+    <div
+      data-slot="subject-introduction"
+      className="max-w-prose text-pretty text-sm sm:text-base [&_p]:leading-relaxed"
+    >
+      <DescriptionPassage
+        book
+        text={description.text}
+        language={description.lang ?? undefined}
+        locale={options.locale}
+      />
+    </div>
+  );
   const first = originalTitle(subject);
   const quiet = first && label.text && foldName(first.text) !== foldName(label.text) ? first : undefined;
   // The title and the original title are shown already, so an alternate name equal to either is left out.
@@ -652,6 +668,7 @@ function subjectHeader(
                 {quiet.text}
               </p>
             )}
+            {introduction}
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
@@ -773,6 +790,7 @@ function subjectHeader(
             ) : (
               heading
             )}
+            {introduction}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
             {!detail.workPublication && (facts.length > 0 || detail.eventPlaces) && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">

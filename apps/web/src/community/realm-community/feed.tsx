@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
@@ -145,13 +146,11 @@ export function RealmDiscussionFeed({
   const empty = !rows.length && !partial && !unavailable && origin.publicRealm;
   const home = realmViewHref(path, 'home');
   const navigation = useDiscoveryNavigation(JSON.stringify([realm.id, origin.reader]), sourceOrigin.isCurrent);
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
 
   function itemPresentation(thread: RealmBoardRecentThread) {
     const boardHref = home;
-    const date = thread.createdAt && Date.parse(thread.createdAt);
     const pinRow = pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
     const pinStatus = pins.rowStatuses[thread.id];
     return realmDiscussionRow({
@@ -178,9 +177,7 @@ export function RealmDiscussionFeed({
       context: (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <BoardPinBadge pinned={thread.pinned === true} />
-          {typeof date === 'number' && Number.isFinite(date) ? (
-            <time dateTime={thread.createdAt}>{dates.format(date)}</time>
-          ) : null}
+          {thread.createdAt ? <ActivityTime value={thread.createdAt} locale={locale} inspect /> : null}
         </div>
       ),
     });

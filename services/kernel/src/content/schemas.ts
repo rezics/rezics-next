@@ -842,6 +842,9 @@ function historyCover() {
             ),
             { maxItems: 12 },
           ),
+          statement: t.Optional(t.String({ format: 'uuid' })),
+          aspectRatio: t.Optional(t.Number({ minimum: 1 / 64, maximum: 64 })),
+          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
           focalPoint: t.Union([
             t.Object({ x: t.Number({ minimum: 0, maximum: 1 }), y: t.Number({ minimum: 0, maximum: 1 }) }, closed),
             t.Null(),
@@ -865,6 +868,9 @@ function historySubjectSummary() {
           t.Object({ value: t.String({ maxLength: 4096 }), language: t.String({ maxLength: 64 }) }, closed),
           t.Null(),
         ]),
+        description: t.Optional(
+          t.Object({ value: t.String({ maxLength: 250 }), language: t.String({ maxLength: 64 }) }, closed),
+        ),
         creativeWork: t.Boolean(),
         cover: historyCover(),
       },
@@ -1208,7 +1214,14 @@ export function MediaImportPollSchema() {
   );
 }
 const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
-const boardQuestion = t.Object({ threadId: ContentIdSchema, status: boardQuestionStatus }, closed);
+const boardQuestion = t.Object(
+  {
+    threadId: ContentIdSchema,
+    status: boardQuestionStatus,
+    answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
+  },
+  closed,
+);
 
 export const BoardThreadsQuerySchema = t.Object(
   {

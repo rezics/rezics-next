@@ -473,6 +473,18 @@ function SettingsSections({
     hydrated && requestedManagedTarget !== undefined,
   );
   const selected = current.id;
+  useLayoutEffect(() => {
+    if (hash !== 'shelf' || selected !== 'shelf') return;
+    const heading = document.getElementById('settings-shelf-heading');
+    if (!heading) return;
+    const frame = requestAnimationFrame(() => {
+      if (!heading.isConnected || heading.closest('[hidden], [inert]')) return;
+      if (document.activeElement !== document.body && document.activeElement !== heading) return;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, selected, location.state.__TSR_key]);
   // Only a deliberate selection can claim focus. History and access changes never replay an old activation.
   const activeSelection = selection?.id === selected && selection.search === location.searchStr ? selection : null;
   useLayoutEffect(() => {
@@ -520,7 +532,7 @@ function SettingsSections({
     const target =
       panel.querySelector<HTMLElement>('[role="alert"]') ??
       panel.querySelector<HTMLElement>(
-        '#settings-editor-heading, #settings-reading-heading, #settings-notifications-heading',
+        '#settings-editor-heading, #settings-reading-heading, #settings-shelf-heading, #settings-notifications-heading',
       );
     if (target) {
       target.tabIndex = -1;
@@ -588,9 +600,7 @@ function SettingsSections({
           <ContentSection>
             <ContentSectionHeader>
               <ContentSectionTitle>
-                <h2>
-                  {m.editor_preferences_heading()} · {m.settings_shelf_heading()}
-                </h2>
+                <h2>{m.editor_preferences_heading()}</h2>
               </ContentSectionTitle>
             </ContentSectionHeader>
             <ContentSectionBody>
@@ -598,6 +608,10 @@ function SettingsSections({
             </ContentSectionBody>
           </ContentSection>
         )}
+      </div>
+    ),
+    shelf: (
+      <section id="shelf" aria-labelledby="settings-shelf-heading" className="scroll-mt-20">
         {'preferences' in page ? (
           <ShelfCard
             initial={page.preferences}
@@ -606,8 +620,21 @@ function SettingsSections({
             io={io.shelf}
             onVersionChange={io.notifications.confirmed}
           />
-        ) : null}
-      </div>
+        ) : (
+          <ContentSection>
+            <ContentSectionHeader>
+              <ContentSectionTitle>
+                <h2 id="settings-shelf-heading" tabIndex={-1}>
+                  {m.settings_shelf_heading()}
+                </h2>
+              </ContentSectionTitle>
+            </ContentSectionHeader>
+            <ContentSectionBody>
+              <SettingsRecovery state={page.state} failure={page.failure} {...recovery} />
+            </ContentSectionBody>
+          </ContentSection>
+        )}
+      </section>
     ),
     search: <SearchPreferences />,
     notifications:

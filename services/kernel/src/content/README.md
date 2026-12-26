@@ -934,6 +934,11 @@ Accounts summary batch supplies at most 20 current identities with its own final
 omits `author`; withheld or empty text omits `excerpt`. No author IDs, ratings or per-row enrichment are added.
 Excerpts collapse native document whitespace and count at most 160 Unicode code points, stopping before a
 whole grapheme would exceed the cap. Home uses these fields without a second content or identity request.
+Selected creative works can add [work recommendations](../../../../docs/feeds.md#work-recommendations).
+`prepareFeedRecommendations` combines current author and artwork observations with the exact About revision
+using the shared Post publication reader. Body checks include the selected work in the revision's Subject IDs.
+Only the requested revision can supply a body. An unavailable optional field leaves the work and its actions usable.
+
 The [feed contract](../../../../docs/feeds.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.
 Decision: mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: ['upvote', 'downvote']}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.
@@ -2288,7 +2293,10 @@ the operand. Questions and replies must pass current anonymous disclosure. `answ
 reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
 native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
 contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
-read. The status payload carries the thread ID and status.
+read. Mixed lists carry the thread ID and status. Only an explicit `questionStatus=answered` window
+also carries `answer` with the selected Post and revision IDs from the final anonymous confirmation.
+No answer body, spoiler text, writer advice or selection token travels with that link. The exact revision
+reader checks current access again on arrival.
 
 The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
 same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search

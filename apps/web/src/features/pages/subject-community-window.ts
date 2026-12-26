@@ -169,7 +169,7 @@ export function useCommunityWindow(
     review,
     compact,
     state,
-    href,
+    href: subjectReviews && !paged && region.request?.sort ? links.ordered(order) : href,
     selection,
     links,
     order,
