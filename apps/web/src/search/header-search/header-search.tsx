@@ -1126,6 +1126,17 @@ export function HeaderSearchView({
   );
 }
 
+// A list's match picker can move focus and pointer events to its popup outside the form.
+function ownsSearchTarget(form: HTMLFormElement | null, target: EventTarget | null) {
+  if (!form || !(target instanceof Node)) return false;
+  if (form.contains(target)) return true;
+  for (const trigger of form.querySelectorAll('[role="combobox"][aria-expanded="true"][aria-controls]')) {
+    const popup = form.ownerDocument.getElementById(trigger.getAttribute('aria-controls')!);
+    if ((popup?.closest('[data-slot="select-content"]') ?? popup)?.contains(target)) return true;
+  }
+  return false;
+}
+
 function HeaderSearchController({
   locale,
   session,
@@ -1635,7 +1646,7 @@ function HeaderSearchController({
   useEffect(() => {
     if (!state.expanded || editorOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!form.current?.contains(event.target as Node)) closeOutside();
+      if (!ownsSearchTarget(form.current, event.target)) closeOutside();
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -2262,7 +2273,7 @@ function HeaderSearchController({
           if (
             !editorOpen &&
             (!state.phoneSheet || (local && !local.subjects)) &&
-            !event.currentTarget.contains(event.relatedTarget as Node | null)
+            !ownsSearchTarget(event.currentTarget, event.relatedTarget)
           )
             close('outside');
         },

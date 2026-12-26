@@ -693,6 +693,29 @@ export const MemberTitlePages: Story = {
     />
   ),
 };
+export const MemberTitleMatching: Story = {
+  ...MemberTitlePages,
+  name: 'Owner, change how a shelf title matches',
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const searchName = (mode: string) => m.library_title_scope() + ' · ' + mode;
+    const field = await canvas.findByRole('searchbox', { name: searchName(m.library_title_contains()) });
+    await userEvent.click(field);
+    const mode = await canvas.findByRole('combobox', { name: m.library_title_mode() });
+    // The mode popup lives outside the header form. Choosing a row must keep the draft open.
+    await chooseSelectValue(mode, 'titlePrefix');
+    await expect(field).toHaveValue('Water');
+    await expect(field).toHaveAccessibleName(searchName(m.library_title_prefix()));
+    await userEvent.click(mode);
+    await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.library_title_prefix() });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(mode).toHaveFocus());
+    await userEvent.click(canvas.getByRole('heading', { name: m.library_tracked_entries() }));
+    await waitFor(() => expect(canvas.queryByRole('combobox', { name: m.library_title_mode() })).toBeNull());
+  },
+};
+
 export const MemberFiltered: Story = {
   name: 'Owner, status and type selected',
   beforeEach: () => memberShelf('populated'),
