@@ -20,6 +20,7 @@ import type { HomeTopics, reservationPreview } from './tuning';
 type Target = { id: string; phrase: string };
 
 export function HomeReservations({
+  review,
   current,
   title,
   elsewhere,
@@ -29,6 +30,7 @@ export function HomeReservations({
   release,
   edit,
 }: {
+  review: boolean;
   current: string;
   title: string;
   elsewhere: HomeTopics[];
@@ -109,7 +111,11 @@ export function HomeReservations({
           </>
         )}
       </div>
-      {elsewhere.length > 0 && <NativeDisclosure label={m.feeds_tune_elsewhere()}>{rules(elsewhere)}</NativeDisclosure>}
+      {elsewhere.length > 0 && (
+        <NativeDisclosure open={review} label={m.feeds_tune_elsewhere()}>
+          {rules(elsewhere)}
+        </NativeDisclosure>
+      )}
       <AlertDialog open={!!target} onOpenChange={(open) => !open && setTarget(undefined)}>
         <AlertDialogContent initialFocus={cancel}>
           <AlertDialogHeader>

@@ -202,6 +202,7 @@ export function ItemSchema() {
         release: t.String(),
         context: t.String({ format: 'uuid' }),
         resolution: t.Record(t.String(), t.Any()),
+        statementSelections: t.Optional(t.Record(t.String(), t.Union([t.Literal('inherit'), t.Literal('replace')]))),
         relationCounts: t.Record(t.String(), t.Integer({ minimum: 0 })),
         labels: t.Record(t.String(), t.String()),
         descriptions: t.Record(t.String(), t.String()),

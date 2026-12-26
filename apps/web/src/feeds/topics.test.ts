@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseBookSelection, typeListFilter } from '@rezics/composition';
 import { appliesBookFilters } from '../zones/visit';
 import { bookPreview, type PreviewPosition } from './book-directions';
+import { topicFeedName } from './interest-label';
 import {
   bookSearch,
   bookPlans,
@@ -22,6 +23,16 @@ const concept = '019344aa-bbbb-7ccc-8ddd-000000000002';
 const zone = { id: '019344aa-bbbb-7ccc-8ddd-000000000003', route: 'works', node: 'latest', group: 'shelves' };
 const tag: Interest = { property: 'schema:keywords', label: 'Travel', scheme, concept };
 const genre: Interest = { ...tag, property: 'schema:genre' };
+
+test('a suggested Zone feed title keeps the list that distinguishes the same interests', () => {
+  const topic = { terms: [tag], zone };
+  expect(topicFeedName({ terms: [tag] }, 'Catalogue')).toBe('Travel');
+  expect(topicFeedName(topic, '2026 releases')).toBe('2026 releases · Travel');
+  const long = topicFeedName(topic, '2025 releases · ' + '文'.repeat(130), '🌍'.repeat(80));
+  expect(long.startsWith('2025 releases')).toBe(true);
+  expect(long.isWellFormed()).toBe(true);
+  expect([...long]).toHaveLength(80);
+});
 
 function zoneChoices(interests: Interest[], available = interests, hidden: Interest[] = []) {
   const choices = bookPlans({ interests, hidden, facets: [genre], host: { zone, available, revision: '1' }, day: 0 });

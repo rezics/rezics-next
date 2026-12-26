@@ -9,6 +9,8 @@ import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 import { ownVoteChangedAt, ownVoteValue, ownVoteSubjectLabel } from './presentation';
 import { votePairKey } from './inventory';
+import { ownVoteControls } from './intent';
+import { OwnVoteQuestion } from './question';
 
 /** One original pair per row, even when two summaries open the same merged Subject. */
 export function OwnVotesInspection({
@@ -42,6 +44,7 @@ export function OwnVotesInspection({
     <ol className="@container/ratings min-w-0 divide-y border-y" aria-label={m.library_my_ratings_heading()}>
       {entries.map((entry, index) => {
         const references = byRow[index]!;
+        const { editable, canClear } = ownVoteControls(entry);
         const pair = votePairKey(entry);
         const selected = selectedPair === pair;
         const destination = subjectHref({ id: entry.subject.id, label: ownVoteSubjectLabel(entry, locale) }, locale);
@@ -85,14 +88,19 @@ export function OwnVotesInspection({
                 id={editorId + '-question'}
                 className="col-span-full row-start-2 leading-snug wrap-anywhere @min-[34rem]/ratings:col-span-1"
               >
-                {entry.question.label}
-                <VoteReference references={references} question={entry.questionId} locale={locale} />
+                <OwnVoteQuestion entry={entry} references={references} locale={locale} />
               </p>
 
-              <div className="col-start-1 row-start-3 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm">
-                {entry.actions.state === 'retired' ? (
+              <div
+                id={editorId + '-status'}
+                className="col-start-1 row-start-3 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm"
+              >
+                {entry.actions.state === 'retired' || entry.question.lifecycle?.state === 'retired' ? (
                   <span className="text-sm font-medium">{m.library_my_ratings_retired_label()}</span>
-                ) : entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
+                ) : null}
+                {!editable && canClear ? (
+                  <span className="font-medium">{m.library_my_ratings_clear_only()}</span>
+                ) : !editable ? (
                   <span className="text-sm font-medium">{m.library_my_ratings_read_only_label()}</span>
                 ) : null}
                 <span>{audienceLabel(entry.own.audience)}</span>
@@ -105,7 +113,15 @@ export function OwnVotesInspection({
               </div>
               <Button
                 className="ui-control col-start-2 row-start-3 justify-self-end @min-[34rem]/ratings:col-start-3 @min-[34rem]/ratings:row-span-3 @min-[34rem]/ratings:row-start-1"
-                aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}
+                aria-describedby={
+                  editorId +
+                  '-title ' +
+                  editorId +
+                  '-question ' +
+                  (!editable ? editorId + '-status ' : '') +
+                  editorId +
+                  '-value'
+                }
                 variant={selected ? 'secondary' : 'outline'}
                 aria-pressed={selected}
                 aria-expanded={selected}
@@ -120,7 +136,7 @@ export function OwnVotesInspection({
                   panel?.querySelector<HTMLElement>('input:enabled, button:enabled, summary')?.focus();
                 }}
               >
-                {m.library_my_ratings_inspect()}
+                {editable ? m.library_my_ratings_inspect() : m.library_my_ratings_view()}
               </Button>
             </div>
             {selected ? (

@@ -46,6 +46,11 @@ to the author's draft. Both the attachment picker and public passage links show 
 reader can distinguish repeated beginnings. Editing, opening and inspection
 share one row per reference and retain separate controls for each action.
 
+For a [selected catalogue fact](../../../../docs/knowledge/references.md), Review fact to add checks the incoming
+assertion before Apply reference can add it. Each attached fact has its own numbered check. The private editor
+uses the same visible draft text as Attach to. Opening a fact for editing retires any previous inspection.
+Only a fresh check can display the edition, field, value and sources.
+
 When reading, a numbered marker identifies the attached paragraph or heading as a whole. There is no
 phrase range. Follow it to the source row and use Back to passage to focus that marker, even when titles
 repeat. Trailing standalone labels for these references keep their block addresses on the corresponding

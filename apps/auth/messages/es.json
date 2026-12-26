@@ -438,7 +438,7 @@
   "auth_login_departure_description": "Lo que has introducido se borrará. Salir no puede cancelar un inicio de sesión ya enviado.",
   "auth_login_departure_heading": "¿Salir del inicio de sesión?",
   "auth_login_email": "Correo electrónico",
-  "auth_login_exit_website": "Volver al inicio de REZICS",
+  "auth_login_exit_website": "Volver a REZICS",
   "auth_login_heading": "Iniciar sesión",
   "auth_login_help": "Ayuda para iniciar sesión",
   "auth_login_invalid_credentials": "El correo electrónico o la contraseña es incorrecto.",

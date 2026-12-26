@@ -103,6 +103,7 @@ export type LocalImportContribution<Api> = {
 
 export type LaunchSetup = {
   issue?: string | undefined;
+  playLabel?: string | undefined;
   blocked: boolean;
   revision: string | null | undefined;
   refresh: () => void;
@@ -112,6 +113,7 @@ export type LaunchSetup = {
 export type LaunchSetupProps = {
   api: DesktopApi;
   instance: Instance;
+  instanceUnavailable: boolean;
   children: (setup: LaunchSetup) => ReactNode;
 };
 

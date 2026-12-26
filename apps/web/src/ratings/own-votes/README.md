@@ -64,14 +64,17 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 
 ## Answer presentation
 
-Decision: lead each row with its supplied Subject identity and exact original question, show the question’s display score including
-zero, and keep saved visibility and time together. Mark retired and read-only answers before opening the editor.
+Lead each row with its supplied Subject identity and exact original question, show the question’s display score including
+zero, and keep saved visibility and time together. Show **Manage answer** for editable pairs and **View answer**
+for other records. Mark a retired answer **Clear only** when both Clear and readback address its original pair.
 If different Subjects or questions share the same visible title and caption, show a short copyable reference
 for the differing part of the pair. Public records use the public Subject. A private vote retains its original
-target even when two Subject links now reach the same page. Return focus to Manage answer.
+target even when two Subject links now reach the same page. For a private question collision, also show the
+disclosed [meaning excerpt](../question-presentation.ts), rated object and scale in both the row and clear
+confirmation. Expand a shortened meaning on inspection. Return focus to the current row action.
 Keep unsaved edits separate from the saved score. Repeat the work, question, distinguishing reference,
 saved value and audience in clear confirmation. Show the scale beside the score input. Outside editing,
-keep the scale in the original answer details with labelled copies of the Subject and question references.
+include the scale in the original answer details with labelled copies of the Subject and question references.
 Selection mounts a fresh editor, so confirmation never moves to another pair. Show order guidance below
 populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries
