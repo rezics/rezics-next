@@ -31,6 +31,7 @@ export type PageActiveRelease = {
 
 /** Presentation-owned Semantic document and metadata producers. Adapters bind public native leaves. */
 export type PageSemanticPort = Readonly<{
+  readRelatedWorks: typeof import('../semantic/related-works.ts').readRelatedWorks;
   characterDocumentProperties(
     release: PageDocumentRelease | undefined,
     type: string,

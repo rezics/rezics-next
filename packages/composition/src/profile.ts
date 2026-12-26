@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import canonicalize from 'canonicalize';
 import type { FilterRelease } from '@rezics/filter';
+import { projectRelatedWorks } from './related-works.ts';
 import { documentFilterValidator } from './filter.ts';
 import type {
   CompositionDocument,
@@ -346,9 +347,22 @@ function candidates(profile: PresentationProfile, target: TemplateTarget): Candi
  * next in the resolution order, and the generic page is last; `null` when none defines the view.
  */
 export function resolveView(profile: PresentationProfile, target: TemplateTarget, view: View): ResolvedTemplate | null {
-  for (const { scope, key, template } of candidates(profile, target)) {
+  const chain = candidates(profile, target);
+  for (const { scope, key, template } of chain) {
     const document = templateViews(template)[view];
-    if (document !== undefined) return { scope, key, document };
+    if (!document) continue;
+    if (!document.content.some((node) => node.type === 'RelatedWorks')) return { scope, key, document };
+    // A preview may replace native groups only when the same profile supplies their full directory.
+    const directory = chain.map(({ template }) => templateViews(template).relations).find((view) => view !== undefined);
+    const book = target.type === 'schema:Book' || !!target.bases?.includes('schema:Book');
+    return {
+      scope,
+      key,
+      document: projectRelatedWorks(
+        document,
+        book && !!directory?.content.some((node) => node.type === 'RelatedWorks' && node.props.paged === true),
+      ),
+    };
   }
   return null;
 }

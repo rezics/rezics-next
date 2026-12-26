@@ -583,9 +583,9 @@ documents cannot name or reorder tabs.
 
 Each view document has its own read budget (16 reads, cost 128). A view's reads are planned only when that view is
 requested, so the overview never pays for a full credits list. The data components that preview a list
-(`RelationGroups`, `Appearances`, `Credits`, `SubjectList`, `CollectionList`, `ThreadList`, `ReviewList`,
+(`RelationGroups`, `RelatedWorks`, `Appearances`, `Credits`, `SubjectList`, `CollectionList`, `ThreadList`, `ReviewList`,
 `AccountThreads`, `AccountPosts`, `AccountCollections`) take `paged`: a full view sets it to read one page at the component's own `limit` and renders no "See all" link. The page
-read accepts one `{node,cursor}` continuation for a current paged links, relations or subject-threads node;
+read accepts one `{node,cursor}` continuation for a current paged links, relations, related works or subject-threads node;
 configured `TypeList` continuation follows its native Search contract.
 The native opaque cursor is substituted before deduplication; unrelated list streams return 204 and retain
 independent restart links. A component never infers a continuation or total from preview length.
@@ -616,6 +616,15 @@ release defines, in this order: `schema:author`, `schema:illustrator`, `schema:t
 `schema:publisher`, `schema:datePublished`, `schema:inLanguage`, `schema:genre`,
 `schema:isPartOf`. The series template uses contents not editions: series works (`wdt:P179`), parts (`schema:isPartOf`)
 and inverse `rezics:crossMediaCounterpart`.
+
+For a Book with a `RelatedWorks` directory in Relations, `resolveView` replaces the individual
+work groups in Overview with the installed three-title preview. The outgoing side-story parent
+remains available for the byline. Other types and Books without this directory keep the native
+groups. One `relatedWorks` read names the subject, optional context, preview flag and limit.
+The paged directory defaults to twelve titles. The existing node and opaque cursor select one
+directory window or one original directed stream at a time. Native stream addresses remain
+usable when aggregation fails. The [page reader](../../services/kernel/src/presentation/README.md#book-related-works)
+owns coverage and continuation.
 
 `types` includes dedicated templates for software applications and software releases, each with
 its own forward Credits preview and full directory. The release includes translators. Recipe

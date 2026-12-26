@@ -10,6 +10,7 @@ import {
   singleCreditStream,
   subjectStreams,
   selectSubjectStream,
+  relatedWorkDirectory,
   parseTypeDirectoryFrame,
   type TypeDirectoryFrame,
   pickText,
@@ -870,9 +871,14 @@ async function answerPage(
         input.continuation?.node,
         isRecord(subjectBody) ? (subjectBody.relationCounts as Record<string, number> | undefined) : undefined,
         singleCreditStream(document),
+        relatedWorkDirectory(document),
       )
     : undefined;
-  if (input.stream && !streams?.entries.some(({ node }) => node === input.stream))
+  if (
+    input.stream &&
+    input.stream !== relatedWorkDirectory(document) &&
+    !streams?.entries.some(({ node }) => node === input.stream)
+  )
     reject([{ pointer: '/stream', code: 'invalid_format' }]);
   const plan = (() => {
     try {
@@ -915,6 +921,7 @@ async function answerPage(
       readKey !== continuedKey &&
       (descriptor.kind === 'links' ||
         descriptor.kind === 'relations' ||
+        descriptor.kind === 'relatedWorks' ||
         descriptor.kind === 'members' ||
         descriptor.kind === 'search' ||
         descriptor.kind === 'subjectThreads')
@@ -1006,6 +1013,25 @@ async function answerPage(
     releaseGuard = input.finalGuard ? input.budget.reserve(1, 1) : undefined;
     page = await ports.pageRead.readPage({
       dispatch: input.execution.dispatch,
+      relatedWorks: async (read, language, seen) => {
+        if (
+          read.id !== input.subject ||
+          !input.subjectType ||
+          !isRecord(subjectBody) ||
+          subjectBody.context !== (read.context ?? PAGE_GLOBAL_CONTEXT)
+        )
+          return;
+        const parents = isRecord(subjectBody.statements) && subjectBody.statements['rezics:sideStoryOf'];
+        const book = {
+          type: input.subjectType,
+          parentStatements: Array.isArray(parents)
+            ? parents.flatMap((entry) =>
+                isRecord(entry) && typeof entry.id === 'string' && entry.rank !== 'deprecated' ? [entry.id] : [],
+              )
+            : [],
+        };
+        return input.execution.run(() => ports.semantic.readRelatedWorks(input.execution, read, book, language, seen));
+      },
       ...(input.bookCatalogue ? { bookCatalogue: input.bookCatalogue } : {}),
       deadline: input.execution.deadline,
       resolveBuiltin: async (key) => {
