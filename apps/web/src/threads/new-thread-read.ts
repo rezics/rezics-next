@@ -18,6 +18,7 @@ export type SubjectPublicationInput = SubjectPublicationScope & {
 export type ThreadComposerDestination = {
   id: string;
   realmId: string | null;
+  visibility?: 'public' | 'protected';
   title: string | null;
   purpose: 'discussion' | 'reviews';
   community: CommunityPresentation | null;
@@ -186,6 +187,7 @@ export async function loadDiscussionPublicationPage(
       ...destination,
       title: result.data.realm.title,
       realmId: placeId,
+      visibility: result.data.realm.visibility,
       community: community?.state === 'available' ? community.value : null,
     };
   }

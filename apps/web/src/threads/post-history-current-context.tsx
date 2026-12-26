@@ -48,7 +48,12 @@ export function HistoryCurrentContext({
           {m.post_history_current_context()}
         </NativeDisclosureSummary>
         <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
-        <Byline author={authors?.[conversation.authorId]} createdAt={conversation.createdAt} now={now} />
+        <Byline
+          publishedByDelegate={conversation.publishedByDelegate}
+          author={authors?.[conversation.authorId]}
+          createdAt={conversation.createdAt}
+          now={now}
+        />
       </details>
       {context.authors.state === 'current' && context.authors.items.some((item) => item.state === 'concealed') ? (
         <p>{m.post_history_author_concealed()}</p>

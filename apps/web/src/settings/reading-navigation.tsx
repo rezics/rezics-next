@@ -18,6 +18,7 @@ import { sameReading, type ReadingValues } from './reading-preferences';
 import { SettingsSessionContext, useSettingsCurrent, useSettingsSessionOwner } from './settings-session-owner';
 
 export type DraftKind =
+  | 'publishing'
   | 'watches'
   | 'reading'
   | 'profile'
@@ -171,6 +172,7 @@ export function useSettingsNavigationDraft(
 }
 
 const leaveTitles = {
+  publishing: m.access_leave_title,
   reading: m.settings_reading_leave_title,
   profile: m.settings_profile_leave_title,
   'public-activity': m.rwunsavedprefs_activity_leave,

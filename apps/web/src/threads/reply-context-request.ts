@@ -15,6 +15,7 @@ export async function replyToThreadRequest(
     const result = await client.threads({ id: data.threadId }).posts.post(
       {
         body: data.body,
+        ...(data.publishingAs ? { publishingAs: data.publishingAs } : {}),
         licence: 'LicenseRef-rezics-terms',
         ...(data.parentId === undefined ? {} : { parentId: data.parentId }),
         ...(data.mediaIds?.length ? { mediaIds: data.mediaIds } : {}),
