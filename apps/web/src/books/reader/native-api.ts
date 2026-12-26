@@ -69,6 +69,7 @@ const revision = {
 };
 const revisionSchema = v.strictObject({
   ...revision,
+  gamebookEntryId: v.exactOptional(hostedId),
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
 });
 const pageSchema = v.strictObject({
@@ -116,7 +117,7 @@ const resolutionSchema = v.strictObject({
 type CatalogueResource = ReturnType<KernelClient['hostedCatalogues']>;
 type OccurrenceResource = ReturnType<CatalogueResource['occurrences']>;
 export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['get']>>['data']>;
-type CatalogueRevision = HostedRevision & { hasPublicOpening?: true };
+type CatalogueRevision = HostedRevision & { hasPublicOpening?: true; gamebookEntryId?: string };
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
 export type HostedResolution = NonNullable<Awaited<ReturnType<OccurrenceResource['get']>>['data']>;
