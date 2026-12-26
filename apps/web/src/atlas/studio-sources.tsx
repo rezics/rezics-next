@@ -6,7 +6,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeftRight, Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { parseAtlasPost, useAtlasPost } from './sources';
-import { actionSize, ChoiceField, fieldStyle } from './studio-fields';
+import { actionSize, AtlasKeyField, fieldStyle } from './studio-fields';
 import { sameSource, sheetLimit } from './studio-model';
 
 type Post = Pick<AtlasSource, 'postId' | 'revisionId'>;
@@ -136,7 +136,7 @@ function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
         </Button>
       ) : null}
       {posts.length > 1 ? (
-        <ChoiceField
+        <AtlasKeyField
           label={m.atlas_studio_post()}
           value={String(index)}
           options={posts.map((_, i) => ({

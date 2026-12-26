@@ -263,6 +263,7 @@ Use `label` for a complete field. With an existing label, pass its target `id`, 
 accessible name on the trigger. Use `defaultValue` for an uncontrolled form. It defaults to the first enabled
 item. Resetting that form restores the default value and its label. An explicit empty item clears to `''` and submits
 that string. It fails `required` validation.
+Use `wrap` when the end of a long label distinguishes two records, as in [Atlas sheets](../../apps/web/src/atlas/studio-fields.tsx).
 Keep a retained unavailable value in the list with its label and `disabled`. The caller owns availability,
 validation, saving and the route. [Gallery](src/components/gallery.tsx) updates its media immediately
 while retaining the choice.

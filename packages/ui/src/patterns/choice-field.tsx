@@ -34,6 +34,8 @@ export type ChoiceFieldProps<Value extends string = string> = {
   id?: string | undefined;
   ref?: Ref<HTMLButtonElement> | undefined;
   className?: string | undefined;
+  /** Keep the full selected label visible when the distinction may occur at the end. */
+  wrap?: boolean | undefined;
 } & Pick<AriaAttributes, 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-invalid'> &
   ({ label: NonNullable<ReactNode> } | { id: string } | { 'aria-label': string } | { 'aria-labelledby': string });
 
@@ -54,6 +56,7 @@ export function ChoiceField<Value extends string>({
   id,
   ref,
   className,
+  wrap,
   ...aria
 }: ChoiceFieldProps<Value>) {
   const generatedId = useId();
@@ -104,11 +107,14 @@ export function ChoiceField<Value extends string>({
         {...aria}
         className={cn(
           'w-full min-w-0 max-w-full',
+          wrap && 'ui-control data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none',
           !required && items.some((item) => item.value === '' && !item.disabled) && 'data-placeholder:text-foreground',
           className,
         )}
       >
-        <SelectValue className="block! min-w-0 truncate" />
+        <SelectValue
+          className={cn('block! min-w-0 text-start', wrap ? 'whitespace-normal wrap-anywhere' : 'truncate')}
+        />
       </SelectTrigger>
       <SelectContent align="start" alignItemWithTrigger={false} className="max-w-(--available-width)">
         <SelectGroup>
