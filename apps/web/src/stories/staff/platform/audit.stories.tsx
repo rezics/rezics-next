@@ -21,7 +21,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Activity: Story = {};
+export const Activity: Story = {
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.staff_audit_open(), { selector: 'li span' });
+  },
+};
 
 export const NarrowHistory: Story = {
   tags: ['interaction'],
@@ -29,10 +33,23 @@ export const NarrowHistory: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: m.av_next_page() }));
     await page.findByText(m.staff_audit_suspend(), { selector: 'li span' });
-    await userEvent.type(page.getByLabelText(m.staff_audit_target_id()), 'collections');
+    await userEvent.type(page.getByLabelText(m.staff_audit_target_filter()), 'collections');
     await userEvent.click(page.getByRole('button', { name: m.collection_filter_apply() }));
     await page.findByText(m.staff_audit_open(), { selector: 'li span' });
     await expect(page.queryByText(m.staff_audit_suspend(), { selector: 'li span' })).toBeNull();
     await expect(page.queryByRole('button', { name: m.av_previous_page() })).toBeNull();
+  },
+};
+
+export const AccountHistory: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.type(await page.findByLabelText(m.staff_audit_target_filter()), '@mira_atlas');
+    await userEvent.click(page.getByRole('button', { name: m.collection_filter_apply() }));
+    const selected = await page.findByRole('group', { name: m.staff_audit_target_filter() });
+    await expect(within(selected).getByText('Mira Alvarez')).toBeVisible();
+    await page.findByText(m.staff_audit_suspend(), { selector: 'li span' });
+    await expect(page.queryByText(m.staff_audit_open(), { selector: 'li span' })).toBeNull();
   },
 };

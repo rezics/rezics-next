@@ -122,7 +122,8 @@ function reference(host: HTMLElement, row = report) {
     row.target.id,
     row.revisionId,
   ]);
-  expect(details.querySelector('button, a, form, time')).toBeNull();
+  expect(details.querySelector('a, form, time')).toBeNull();
+  expect(details.querySelectorAll('dd button[type=button]')).toHaveLength(3);
   expect(summary.tabIndex).toBe(0);
   summary.focus();
   expect(summary.ownerDocument.activeElement).toBe(summary);

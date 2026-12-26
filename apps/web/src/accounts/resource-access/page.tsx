@@ -172,6 +172,12 @@ function GrantForm({
       retained ?? (staff ? { recipient: 'account', handle: staff.recipient } : undefined),
       !!staff,
     );
+  // An untouched Staff handoff still resolves by immutable ID, including after an alias change.
+  const addressed =
+    staff && handle === staff.recipient && handle
+      ? (identity ?? page.identities.find((entry) => entry.id === handle))
+      : null;
+  const displayedHandle = addressed?.state === 'active' && addressed.handle ? '@' + addressed.handle : handle;
   const [groupRole, setGroupRole] = useState<'owner' | 'member'>(retained?.groupRole ?? 'member');
   const [startsAt, setStartsAt] = useState(retained?.startsAt ?? localDate(grant?.startsAt ?? null));
   const [endsAt, setEndsAt] = useState(retained?.endsAt ?? localDate(grant?.endsAt ?? null));
@@ -378,7 +384,7 @@ function GrantForm({
                         <Input
                           id="access-handle"
                           className="min-w-32 flex-1"
-                          value={handle}
+                          value={displayedHandle}
                           onChange={(event) => changeHandle(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;

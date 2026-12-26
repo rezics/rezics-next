@@ -29,7 +29,7 @@ import { accountHref } from '../../subject/subject-href';
 import { staffHref } from '../address';
 import { useStaffDuty } from '../workspace';
 import { readStaffAccount } from './actions';
-import { accountSelector } from '../../accounts/identity-lookup';
+import { accountSelector, routedId } from '../../accounts/identity-lookup';
 import type { AccountDetail, AccountResult } from './data';
 
 const views = {
@@ -150,6 +150,7 @@ function AccountSearch({
   const session = source.read();
   const viewerId = session?.state === 'signed-in' ? session.subject : null;
   const csrf = session?.csrfToken ?? null;
+  const exact = routedId(initialQuery.toLowerCase());
   const searching = !!initialQuery && !!accountSelector(initialQuery) && input === initialQuery;
   useLoadingFeedback(searching && !result);
   useEffect(() => {
@@ -197,12 +198,14 @@ function AccountSearch({
           label: m.staff_accounts_query(),
           scopeLabel: m.staff_nav_account(),
           placeholder: m.staff_nav_lookup(),
-          query: initialQuery,
+          query: exact ? '' : initialQuery,
+          draftKey: initialQuery,
           maxLength: 65,
           spellCheck: false,
           onDraftChange(draft: string) {
-            setInput(draft);
-            if (draft !== initialQuery) setResult(null);
+            const address = exact && !draft ? initialQuery : draft;
+            setInput(address);
+            if (address !== initialQuery) setResult(null);
           },
           onSubmit(query: string) {
             if (query && !accountSelector(query)) return;
@@ -219,7 +222,7 @@ function AccountSearch({
           },
         },
       }),
-      [initialQuery, source, revision, router],
+      [exact, initialQuery, source, revision, router],
     ),
   );
   const invalid = !!input.trim() && !accountSelector(input);

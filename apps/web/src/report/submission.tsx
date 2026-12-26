@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -42,14 +43,7 @@ export function ReportTime({ instant }: { instant: string }) {
   );
 }
 
-/** Match the tail of the reporter's receipt, never a target or account identifier. */
-export function ReportMarker({ id }: { id: string }) {
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1 text-sm text-muted-foreground">
-      {m.reporter_status_report_id()}{' '}
-      <bdi dir="ltr" className="font-mono text-foreground">
-        …{id.slice(-8)}
-      </bdi>
-    </span>
-  );
+/** A receipt links to the report itself. Copying it must never navigate or select the reported item. */
+export function ReportMarker({ id, peers }: { id: string; peers?: readonly string[] }) {
+  return <ResourceIdentifier value={id} peers={peers} label={m.reporter_status_report_id()} />;
 }

@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { AccountPicker, type AccountChoice } from '../accounts/account-picker';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { ReportTime } from '../report/submission';
@@ -20,11 +20,13 @@ export function Assignment({
   viewer,
   peers = [],
   summary = false,
+  offered,
 }: {
   state?: Triage | undefined;
   viewer?: string | undefined;
   peers?: readonly string[];
   summary?: boolean;
+  offered?: AccountChoice | null;
 }) {
   const { assigneeId, offeredTo } = state ?? {};
   const compared = [...peers, assigneeId, offeredTo, viewer].filter((id): id is string => !!id);
@@ -57,7 +59,8 @@ export function Assignment({
       </div>
       {offeredTo && offeredTo !== viewer && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-1">
-          {m.staff_triage_offered()} {reference(offeredTo)}
+          {m.staff_triage_offered()}{' '}
+          {offered?.id === offeredTo && offered.handle ? <bdi>@{offered.handle}</bdi> : reference(offeredTo)}
         </div>
       )}
     </div>
@@ -80,7 +83,10 @@ export function TriagePanel({
 }) {
   const [observation, setObservation] = useState<{ record: TriageCase; canWrite: boolean } | null>(null);
   const [status, setStatus] = useState<Status>('ready');
-  const [recipient, setRecipient] = useState('');
+  const [recipientChoice, setRecipientChoice] = useState<AccountChoice | null>(null);
+  const [offered, setOffered] = useState<AccountChoice | null>(null);
+  const recipient = recipientChoice?.id ?? '';
+  const [recipientDraft, setRecipientDraft] = useState('');
   const [note, setNote] = useState('');
   const retry = useRef<Command | null>(null);
   const sending = useRef(false);
@@ -100,9 +106,9 @@ export function TriagePanel({
 
   const pending = status === 'busy' || status === 'uncertain';
   useAuthoringDeparture(
-    pending || !!note.trim() || !!recipient.trim(),
+    pending || !!note.trim() || !!recipient || !!recipientDraft.trim(),
     pending,
-    JSON.stringify([report.id, status, note, recipient]),
+    JSON.stringify([report.id, status, note, recipient, recipientDraft]),
     undefined,
     undefined,
     undefined,
@@ -128,7 +134,14 @@ export function TriagePanel({
       retry.current = null;
       setObservation(result);
       if (command?.change.action === 'note') setNote('');
-      if (command?.change.action === 'offer') setRecipient('');
+      const confirmed = result.record.triage?.offeredTo;
+      setOffered((previous) =>
+        confirmed && confirmed === recipientChoice?.id ? recipientChoice : previous?.id === confirmed ? previous : null,
+      );
+      if (result.record.triage?.assigneeId !== origin.subject || result.record.triage?.offeredTo || !result.canWrite) {
+        setRecipientChoice(null);
+        setRecipientDraft('');
+      }
       setStatus(command ? 'saved' : 'ready');
     } catch {
       if (isCurrent()) setStatus(command ? 'uncertain' : 'unavailable');
@@ -143,7 +156,7 @@ export function TriagePanel({
   return (
     <section className="min-w-0 space-y-3 border-y py-4 text-sm wrap-anywhere">
       <h2 className="font-semibold">{m.staff_triage_team()}</h2>
-      <Assignment state={state} viewer={origin.subject} peers={peers} />
+      <Assignment state={state} viewer={origin.subject} peers={peers} offered={offered} />
       {writable ? (
         <fieldset disabled={disabled} className="flex min-w-0 flex-wrap items-center gap-2">
           {!state?.assigneeId || incoming ? (
@@ -170,21 +183,33 @@ export function TriagePanel({
               ) : (
                 <form
                   className="flex w-full flex-wrap items-end gap-2"
+                  onInput={(event) => {
+                    if (event.target instanceof HTMLInputElement) setRecipientDraft(event.target.value);
+                  }}
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (caseId.test(recipient) && recipient !== origin.subject)
+                    if (
+                      caseId.test(recipient) &&
+                      recipient !== origin.subject &&
+                      new FormData(event.currentTarget).get('recipient') === recipient
+                    )
                       change({ action: 'offer', accountId: recipient, revision });
                   }}
                 >
-                  <Field className="min-w-0 flex-1 basis-64">
-                    <FieldLabel htmlFor={`transfer-${report.id}`}>{m.staff_triage_recipient()}</FieldLabel>
-                    <Input
-                      id={`transfer-${report.id}`}
-                      value={recipient}
-                      maxLength={36}
-                      onChange={(event) => setRecipient(event.target.value.trim())}
+                  <div className="min-w-0 flex-1 basis-64">
+                    <AccountPicker
+                      viewer={origin.subject}
+                      name="recipient"
+                      required
+                      label={m.staff_triage_recipient()}
+                      disabled={disabled}
+                      exclude={[origin.subject]}
+                      onChange={(account) => {
+                        setRecipientChoice(account);
+                        setRecipientDraft('');
+                      }}
                     />
-                  </Field>
+                  </div>
                   <Button
                     type="submit"
                     className="ui-control"
@@ -205,7 +230,12 @@ export function TriagePanel({
             <li key={entry.revision}>
               <p className="whitespace-pre-wrap">{entry.text}</p>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                <ResourceIdentifier value={entry.actorId} peers={peers} /> <ReportTime instant={entry.writtenAt} />
+                {entry.actorId === origin.subject ? (
+                  m.shell_you()
+                ) : (
+                  <ResourceIdentifier value={entry.actorId} peers={peers} />
+                )}{' '}
+                <ReportTime instant={entry.writtenAt} />
               </div>
             </li>
           ))}
