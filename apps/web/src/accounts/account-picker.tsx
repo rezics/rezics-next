@@ -45,6 +45,9 @@ type Props = {
   kind?: AccountChoice['kind'];
   exclude?: readonly string[];
   onChange?: (account: AccountChoice | null) => void;
+  /** A private resource can require a narrower lookup bound to its reviewed version. */
+  lookup?: (input: string, signal: AbortSignal) => Promise<AccountChoice | null>;
+  missing?: string;
 };
 
 export function AccountPicker(props: Props) {
@@ -61,6 +64,8 @@ function ExactAccountField({
   disabled,
   exclude = [],
   onChange,
+  lookup,
+  missing,
 }: Props) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -115,11 +120,12 @@ function ExactAccountField({
     const group = field.current?.closest('[role=group]');
     try {
       const account = await reviewWithin(
-        (signal) => findAccountChoice({ data: { viewer, input: input.trim() }, signal }),
+        (signal) =>
+          lookup ? lookup(input.trim(), signal) : findAccountChoice({ data: { viewer, input: input.trim() }, signal }),
         request.signal,
       );
       if (request.signal.aborted) return;
-      if (!account || (kind && kind !== account.kind)) return setError(m.access_lookup_failed());
+      if (!account || (kind && kind !== account.kind)) return setError(missing ?? m.access_lookup_failed());
       if (current.current.exclude.includes(account.id)) return setError(m.messaging_start_already_selected());
       setChoice(account);
       current.current.onChange?.(account);
@@ -173,7 +179,7 @@ function ExactAccountField({
             disabled={disabled}
             value={input}
             maxLength={65}
-            placeholder={m.staff_accounts_query()}
+            placeholder={label === m.staff_accounts_query() ? undefined : m.staff_accounts_query()}
             aria-invalid={!!problem}
             aria-describedby={problem ? id + '-error' : undefined}
             onChange={(event) => {

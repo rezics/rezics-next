@@ -256,9 +256,8 @@ read. Retain at most 20 previous cursors in memory. A fresh visit starts on the 
 `/library/media` reads one native `GET /v1/media` page for the admitted account and its opaque cursor. Sparse empty
 pages retain their continuation; each cursor replaces the current page instead of accumulating history. The page
 shows only the native purpose, state, admitted type and sizes, timestamps, disclosed container kind and action
-advice. It never fetches image bodies for inventory. A media destination appears only for a native-advised variant
-and still passes through the Worker download authorization at use. Erasure uses the current `media.erase` owner
-command; uncertain results keep the original same-key intent and current readback never turns it into a receipt.
+advice. Listing uploads makes no automatic image requests. See the [private media visit](../media/own-inventory/README.md)
+for file inspection, optional image checks before removal and recovery of an unconfirmed request.
 
 Inventory resume stays guidance unless the original browser composer still owns the matching reservation
 identity and file; the Library never recreates or reuploads either one.
