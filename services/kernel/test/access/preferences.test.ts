@@ -159,9 +159,17 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const topic = { id: Bun.randomUUIDv7(), title: 'History books', terms: [keyword, genre], pinned: false };
   const zone = { id: Bun.randomUUIDv7(), route: '', node: 'recent', group: 'books' };
   const local = { ...topic, id: Bun.randomUUIDv7(), zone };
+  const catalogue = {
+    id: Bun.randomUUIDv7(),
+    title: 'History shelf',
+    pinned: false,
+    query: `f.schema%3Akeywords=${keyword.concept}&language=en&type=schema%3ABook`,
+  };
   const sidebar: SidebarSettings = {
     interests: [keyword, genre],
     topicFeeds: [topic, local],
+    searchFeeds: [catalogue],
+    bookShelfPins: [topic.id, catalogue.id],
     feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id],
     feedMixes: [mix],
     feedTuning: [rule],
@@ -175,6 +183,14 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   expect(saved.value).toEqual(shown({ version: 1, sidebar }));
   for (const change of [
     { sections: [section, { ...section, visible: false }] },
+    { bookShelfPins: [feed.id] },
+    { bookShelfPins: [mix.id] },
+    { bookShelfPins: [topic.id, topic.id] },
+    { bookShelfPins: [topic.id, local.id, catalogue.id] },
+    { bookShelfPins: [Bun.randomUUIDv7()] },
+    { searchFeeds: [] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&type=schema%3AMovie' }] },
     { feedTabs: [mix.id, mix.id] },
     { feedTabs: [Bun.randomUUIDv7()] },
     { feedMixes: [{ ...mix, id: feed.id }], feedTuning: [], feedTabs: [feed.id] },
@@ -188,7 +204,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { topicFeeds: [{ ...topic, terms: [keyword, genre, { ...keyword, concept: Bun.randomUUIDv7() }] }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, route: 'subjects/history' } }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, group: 'books/top' } }] },
-    { feeds: [feed, ...Array.from({ length: 29 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
+    { feeds: [feed, ...Array.from({ length: 28 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
     { feedTuning: [{ ...rule, id: topic.id }] },
     { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
     { feedTuning: [rule, rule] },

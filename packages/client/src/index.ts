@@ -125,7 +125,12 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { feedEventsBySource, isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
+export {
+  bookShelfSearch,
+  feedEventsBySource,
+  isSidebarSettings,
+  type SidebarSettings,
+} from './kernel/access/sidebar-settings.ts';
 export {
   applicationDataLimits,
   isApplicationDataKey,

@@ -141,6 +141,7 @@ export const sidebarSettingsSchema = Type.Object(
     hiddenBookInterests: Type.Optional(Type.Array(hiddenTerm, { maxItems: 16 })),
     topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
     searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
+    bookShelfPins: Type.Optional(Type.Array(uuid, { maxItems: 2, uniqueItems: true })),
     feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
     feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
   },
@@ -188,6 +189,26 @@ function validSearch(query: string) {
     if (value.trim() && (field || ['q', 'type', 'kinds', 'condition', 'filter', 'geo'].includes(key))) intent = true;
   }
   return intent;
+}
+
+type BookShelfSearch =
+  | { kind: 'all' | 'rating'; language: string }
+  | { kind: 'facet'; language: string; property: 'schema:keywords' | 'schema:genre'; concept: string };
+
+/** Only a complete, exactly reproducible catalogue predicate can occupy a Books shelf. */
+export function bookShelfSearch(query: string): BookShelfSearch | undefined {
+  const params = new URLSearchParams(query);
+  params.sort();
+  if (params.toString() !== query || params.get('type') !== 'schema:Book') return;
+  const language = params.get('language');
+  if (!language || !/^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/.test(language)) return;
+  if (params.size === 2) return { kind: 'all', language };
+  if (params.size !== 3) return;
+  if (params.get('sort') === 'rating') return { kind: 'rating', language };
+  for (const property of ['schema:keywords', 'schema:genre'] as const) {
+    const concept = params.get('f.' + property);
+    if (concept && Value.Check(uuid, concept)) return { kind: 'facet', language, property, concept };
+  }
 }
 
 export function isSidebarSettings(value: unknown): value is SidebarSettings {
@@ -263,6 +284,11 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
       return false;
     searches.add(query);
     feedIds.add(id);
+  }
+  for (const id of value.bookShelfPins ?? []) {
+    if (value.topicFeeds?.some((feed) => feed.id === id)) continue;
+    const search = value.searchFeeds?.find((feed) => feed.id === id);
+    if (!search || !bookShelfSearch(search.query)) return false;
   }
   if (value.feedTabs?.some((id) => !feedIds.has(id))) return false;
   if (!value.favorites.every(validText) || !value.hidden.every(validText)) return false;
