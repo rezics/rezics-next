@@ -10,6 +10,7 @@ import {
   type GuestRoute,
 } from '@rezics/narrata';
 import * as v from 'valibot';
+import type { HostedBookSearch } from '../books/reader/address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { hostedId } from '../books/reader/native-api';
 import type { Locale } from '../paraglide/runtime';
@@ -19,6 +20,7 @@ export type Edition = { catalogueId: string; release: string };
 export type ReaderScope = Edition & {
   gamebookEntryId: string;
   locale: Locale;
+  readerOrigin?: HostedBookSearch | undefined;
   preference?: BookLanguagePreference | undefined;
 };
 const language = v.pipe(

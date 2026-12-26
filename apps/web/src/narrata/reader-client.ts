@@ -1,5 +1,6 @@
 import type { Locale } from '../paraglide/runtime';
 import { savedEditions, type SavesTransport } from './saved-editions';
+import { freeReadingHref } from './reading-address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { isSavePage, isSaveReceipt } from '@rezics/narrata';
 import * as v from 'valibot';
@@ -91,34 +92,36 @@ export function savedStories(viewer: Viewer, locale: Locale, preview: boolean): 
   };
 }
 export function narrataReaderClient(
-  { catalogueId, release, locale }: ReaderScope,
+  scope: ReaderScope,
   viewer: Viewer | undefined,
   signal: AbortSignal,
   onDenied?: () => void,
 ): GamebookSource {
+  const { catalogueId, release, locale } = scope;
   const base = narrataApiPrefix + catalogueId + '/' + release + '/';
   const request = transport(base, locale, viewer, signal, onDenied);
-  async function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
-    const data = await request(action, {
+  function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
+    return request(action, {
       occurrence,
       ...(preference?.language && { language: preference.language }),
       ...(preference?.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
     });
-    const resource = v.parse(v.object({ occurrenceId: v.string(), href: v.string() }), data);
+  }
+  function admitted<T extends { occurrenceId: string; href: string }>(occurrence: string, resource: T) {
     if (
       resource.occurrenceId !== occurrence ||
       !resource.href.startsWith('/' + locale + '/books/' + catalogueId + '/read?')
     )
       throw new ReaderFailure('unavailable');
-    return data;
+    return { ...resource, href: freeReadingHref(scope, resource.href) };
   }
   return {
     anchorKey: storyAnchor(viewer?.subject ?? 'trial', catalogueId, release),
     async chapter(occurrence, preference) {
-      return v.parse(chapterData, await load('chapter', occurrence, preference));
+      return admitted(occurrence, v.parse(chapterData, await load('chapter', occurrence, preference)));
     },
     async program(occurrence, preference) {
-      return v.parse(chapterProgram, await load('program', occurrence, preference));
+      return admitted(occurrence, v.parse(chapterProgram, await load('program', occurrence, preference)));
     },
     async languages(occurrence, cursor) {
       return v.parse(languagePage, await request('languages', { occurrence, ...(cursor && { cursor }) }));

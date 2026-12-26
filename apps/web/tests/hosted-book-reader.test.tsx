@@ -1364,9 +1364,10 @@ test('canonical reader links preserve native occurrence, frozen release and boun
 });
 
 test('interactive reading returns only to the exact local chapter and its originating contents window', async () => {
-  const { hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
+  const { hostedBookHref, hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
   const { narrataPlayHref } = await import('../src/narrata/book');
-  const { parsePlaySearch, playReadingLinks } = await import('../src/narrata/reading-address');
+  const { freeReadingHref, parsePlaySearch, playReadingLinks, trialReturnHref } =
+    await import('../src/narrata/reading-address');
   const { withBookCatalogueReturn } = await import('../src/books/reader/catalogue-navigation');
   const book = createIllustrativeHostedBook();
   const origin = book.contents(ids.nested, illustrativeBookCursor);
@@ -1394,6 +1395,33 @@ test('interactive reading returns only to the exact local chapter and its origin
   };
   const chooser = { subject: ids.author, catalogueReturn: '1', catalogueCursor: illustrativeBookLastCursor };
   expect(returns(links.chapter!)).toEqual({ ...reading, ...chooser });
+  const scope = { catalogueId: ids.catalogue, release: ids.release, locale: 'fr' as const, readerOrigin: search };
+  const resume = new URL(trialReturnHref(scope, 'zh-Hans'), 'https://reader.test');
+  expect(resume.pathname).toBe(play.pathname);
+  expect(Object.fromEntries(resume.searchParams)).toEqual({ ...reading, ...chooser });
+  const current = hostedBookSearch(chapter);
+  const admitted = hostedBookHref(ids.catalogue, 'fr', current);
+  expect(returns(freeReadingHref(scope, admitted))).toEqual({ ...reading, ...chooser });
+  const next = { ...current, occurrence: ids.first, language: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', next)))).toEqual({ ...next, ...chooser });
+  const translated = { ...current, bodyRevision: ids.harborRevision, bodyLanguage: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', translated)))).toEqual({
+    ...reading,
+    ...translated,
+    ...chooser,
+  });
+  const workReturn = '/fr/subjects/' + ids.author;
+  const firstPage = parsePlaySearch({ release: ids.release, subject: ids.author, catalogueReturn: '1', workReturn });
+  const viaWork = freeReadingHref({ ...scope, readerOrigin: firstPage }, admitted);
+  expect(Object.fromEntries(new URL(viaWork, 'https://reader.test').searchParams)).toEqual({
+    ...current,
+    ...firstPage,
+  });
+  const viaContents = playReadingLinks(ids.catalogue, 'fr', firstPage).contents;
+  expect(Object.fromEntries(new URL(viaContents, 'https://reader.test').searchParams)).toEqual({
+    ...firstPage,
+    view: 'contents',
+  });
   const contents = returns(links.contents);
   expect(contents).toEqual({
     ...hostedBookSearch({ ...origin, selection: chapter.selection, languagePreference: chapter.languagePreference }),
@@ -1402,6 +1430,10 @@ test('interactive reading returns only to the exact local chapter and its origin
   const fromContents = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch(contents));
   expect(fromContents.chapter).toBeNull();
   expect(returns(fromContents.contents)).toEqual(contents);
+  expect(returns(freeReadingHref({ ...scope, readerOrigin: parsePlaySearch(contents) }, admitted))).toEqual({
+    ...reading,
+    ...chooser,
+  });
   const direct = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch({ release: ids.release }));
   expect(direct.chapter).toBeNull();
   expect(returns(direct.contents)).toEqual({ release: ids.release, view: 'contents' });

@@ -822,6 +822,15 @@ export function HostedBookVisitView({
           release,
           gamebookEntryId: visit.gamebookEntryId,
           playHref: visit.narrataPlayHref,
+          readerOrigin: {
+            ...hostedBookSearch(visit.address),
+            subject: catalogueReturn?.subjectId ?? subjectId,
+            workReturn,
+            ...(catalogueReturn && {
+              catalogueReturn: '1' as const,
+              catalogueCursor: catalogueReturn.cursor ?? undefined,
+            }),
+          },
           locale,
           preference,
         }

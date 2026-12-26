@@ -2,7 +2,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { websiteSignInHref } from '../session/return-target';
-import { narrataPlayHref } from './book';
+import { trialReturnHref } from './reading-address';
 import { useReading } from './browser-session';
 import { storyAccountCopy } from './account-copy';
 import { narrataReaderCopy } from './reader-copy';
@@ -45,14 +45,14 @@ export function StoryAccountActions({ session, onClose }: { session: GamebookSes
     };
   }, [session, offer]);
   if (!reading || (!trial && !offer)) return null;
-  const { catalogueId, release, locale } = session.scope;
+  const { locale } = session.scope;
   const copy = storyAccountCopy(locale);
   const reader = narrataReaderCopy(locale);
   const page = reading.timeline.page;
   const disabled = !!busy || !!refresh;
   if (trial) {
     const language = reading.chapter.language;
-    const href = narrataPlayHref(catalogueId, release, locale, language ? { language } : {});
+    const href = trialReturnHref(session.scope, language);
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
         <span>{trial === 'page' ? copy.page : problem === 'limit' ? copy.exhausted : copy.trial}</span>

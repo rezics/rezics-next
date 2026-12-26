@@ -4,6 +4,7 @@ import { narrataPlayHref, storySavesHref } from './book';
 import { storyAccountCopy } from './account-copy';
 import { useReading } from './browser-session';
 import { narrataReaderCopy } from './reader-copy';
+import { discoveryReturn } from './reading-address';
 import type { GamebookSession } from './session';
 
 export function OtherEdition({ session }: { session: GamebookSession }) {
@@ -13,6 +14,7 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
   if (!last || last === release) return null;
   const preference = reading?.preference;
   const href = narrataPlayHref(catalogueId, last, locale, {
+    ...discoveryReturn(session.scope.readerOrigin),
     ...(preference && {
       language: preference.language ?? 'automatic',
       ...(preference.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),

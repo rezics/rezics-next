@@ -69,6 +69,7 @@ function NarrataPlayRoute() {
           release={search.release}
           locale={locale}
           gamebookEntryId={gamebookEntryId}
+          readerOrigin={search}
           preference={preference}
           selectLanguage={({ language, preferredLanguages }) => {
             void navigate({

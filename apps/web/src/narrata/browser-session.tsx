@@ -33,6 +33,7 @@ export function BrowserSession({ scope, children, contents = false }: Props) {
         scope.gamebookEntryId,
         scope.locale,
         scope.preference,
+        scope.readerOrigin,
         viewer,
       ])}
       scope={scope}

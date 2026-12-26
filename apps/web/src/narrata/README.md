@@ -17,7 +17,9 @@ A guest can try publicly readable chapters in one tab. When tab storage is unava
 the page ends the trial. Signing in offers a choice to add the trial to the account and continue it
 or keep the account route. The play URL contains only public reader coordinates. The release selects
 the program. Chapter, language, catalogue and work return information restores the original reader
-destination. **Read full chapter** opens the currently displayed chapter at its exact native body.
+destination through sign-in. **Read full chapter** opens the currently displayed chapter at its exact
+native body. It returns to the original Contents window only for the same placement. A different
+chapter or edition retains the work and catalogue returns independently.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
 default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
 does not apply a rule. A passage bookmark retains the authored block. A device quotation also
