@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
+import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/library-checkpoint-story';
 import { prepareBookTopics } from '../../../kernel/fake/book-topics';
 import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { prepareInterestPicker } from '../../../kernel/fake/interest-picker';
@@ -80,6 +84,87 @@ export const Choose: StoryObj<typeof meta> = {
 export const Zone: StoryObj<typeof meta> = {
   name: 'Themes on the current light novel shelf',
   render: () => member('/zones/' + novelZoneId),
+};
+export const GuestZone: StoryObj<typeof meta> = {
+  name: 'Try native Zone topics before signing in',
+  render: () => (
+    <PageStory visitor="Signed Out" path={'/zones/' + novelZoneId} prepareFixture={prepareStoryServerRequests} />
+  ),
+};
+export const FirstVisit: StoryObj<typeof meta> = {
+  name: 'Discover topics before signing in',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/books"
+      prepareFixture={() => {
+        const requests = prepareStoryServerRequests();
+        const topics = prepareBookTopics();
+        return () => {
+          topics();
+          requests();
+        };
+      }}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const change = await canvas.findByRole('button', { name: m.books_discovery_shuffle() });
+    await userEvent.click(change);
+    const reset = await canvas.findByRole('button', { name: m.books_discovery_reset() });
+    await userEvent.click(reset);
+    await expect(canvas.queryByRole('button', { name: m.books_discovery_reset() })).toBeNull();
+  },
+};
+export const EmptyShelf: StoryObj<typeof meta> = {
+  name: 'Find a first book from the empty Book shelf',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/library?type=schema%3ABook"
+      prepareFixture={() => {
+        const requests = prepareStoryServerRequests();
+        const topics = prepareBookTopics();
+        setLibraryEntriesStoryMode('type-empty');
+        return () => {
+          setLibraryEntriesStoryMode('recorded');
+          topics();
+          requests();
+        };
+      }}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const button = await canvas.findByRole('button', { name: m.book_curate_find() });
+    await userEvent.click(button);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(await canvas.findByRole('button', { name: m.books_discovery_shuffle() })).toBeVisible();
+  },
+};
+export const ContinueReading: StoryObj<typeof meta> = {
+  name: 'Return to a saved chapter from Books',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/books"
+      prepareFixture={() => {
+        const requests = prepareStoryServerRequests();
+        const topics = prepareBookTopics();
+        const reading = prepareReadingShelf(false, 'short');
+        return () => {
+          reading();
+          topics();
+          requests();
+        };
+      }}
+    />
+  ),
+};
+export const NewReader: StoryObj<typeof meta> = {
+  name: 'Choose interests after trying the public shelves',
+  render: () => member('/books', 'start'),
 };
 export const Books: StoryObj<typeof meta> = {
   name: 'Explore across the catalogue',

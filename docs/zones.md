@@ -650,13 +650,20 @@ The `/discover` shortcut opens this Zone after a current public metadata read, o
 standalone index when no eligible binding exists. The Zone reader checks the exact admitted public
 home again before displaying the catalogue. Subpages retain their own authored composition.
 
+[Books is a Zone](book-discovery.md#visiting-the-books-zone) with a direct public entrance at
+`/books`. With `BOOKS_ZONE_ID` set, the entrance resolves its current public identity and opens
+its authored home. Losing that identity withholds the bound content. A direct shortcut never adds
+a Zone to a reader’s follow list.
+
 The default public directories have separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
 first few entries from its own public window in the [featured carousel](../apps/web/src/discovery/featured-carousel.tsx).
 The remaining cards follow in disclosure order. One entry needs no slide controls. An empty window
 uses the native empty or continuation state. The homes keep their existing public visibility checks,
 including for signed-in readers. The carousel neither reorders the results nor implies a ranking.
 
-**All Zones** and **All Realms** open the full catalogue at `?view=all` on the same home. A Zone language
+On those public directory pages, **All Zones** and **All Realms** open the full public catalogue
+at `?view=all`. The sidebar’s **All Zones** belongs to the signed-in reader’s followed Zones.
+Guests have no such sidebar item. A Zone language
 or cursor and a Realm ranking also open the catalogue. Discover returns to the unfiltered home.
 Direct visits retain these choices when redirected to the configured Zone identity. Only native listing
 criteria reach each API. [Realm browsing](../apps/web/src/community/realm-discovery/README.md#public-directory)

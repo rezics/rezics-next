@@ -691,7 +691,10 @@ export function HostedBookVisitView({
     savedExit && hostedBookSessionSubject(visit) ? (
       <a
         className={linkClass}
-        href={localizeHref(savedExit.preview ? '/library' : '/library/continue', { locale })}
+        href={localizeHref(
+          savedExit.preview === 'books' ? '/books' : savedExit.preview ? '/library' : '/library/continue',
+          { locale },
+        )}
         onClick={(event) => {
           if (!ordinaryActivation(event)) return;
           event.preventDefault();
@@ -700,7 +703,11 @@ export function HostedBookVisitView({
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         <span className={exitLabel}>
-          {savedExit.preview ? m.library_hosted_return_shelf({}, options) : m.library_hosted_return({}, options)}
+          {savedExit.preview === 'books'
+            ? m.books_discovery_return({}, options)
+            : savedExit.preview
+              ? m.library_hosted_return_shelf({}, options)
+              : m.library_hosted_return({}, options)}
         </span>
       </a>
     ) : null;

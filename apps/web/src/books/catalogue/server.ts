@@ -6,7 +6,7 @@ import { getLocale, locales } from '../../paraglide/runtime.js';
 import { normalizeBookIsbn, type ReadBookIsbn } from './isbn-intake';
 import { readBookCatalogue } from './model';
 
-/** Three finite metadata reads; no Subject, Search or private Library reads on this entry. */
+/** Admit catalogue destinations before the Books Zone loads its reader-specific shelves. */
 export const loadBookCatalogue = createServerFn({ method: 'GET' }).handler(() =>
   readBookCatalogue(getLocale(), readTypeDescriptor),
 );
@@ -36,3 +36,15 @@ const readIsbnWithLocale = createServerFn({ method: 'GET' })
 
 export const readBookIsbn: ReadBookIsbn = (isbn, locale, signal) =>
   readIsbnWithLocale({ data: { isbn, locale }, signal });
+
+/** A Library reader may ask for Books from an empty shelf. No other type is needed on that path. */
+export const loadShelfBookDestination = createServerFn({ method: 'GET' }).handler(async () => {
+  setResponseHeader('cache-control', 'private, no-store');
+  const locale = getLocale();
+  const { signal } = getRequest();
+  const { resolveBooksZone } = await import('../../zones/directory/server');
+  const host = await resolveBooksZone(locale, signal);
+  if (host.kind !== 'builtin') return host;
+  const book = await readTypeDescriptor('schema:Book', locale);
+  return book.ok ? host : { kind: 'unavailable' as const };
+});

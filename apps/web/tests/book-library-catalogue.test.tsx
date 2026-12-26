@@ -492,7 +492,7 @@ test.each(locales)(
     expect(nav.find((entry) => entry.id === 'books.catalogue')).toMatchObject({
       href: `/${locale}/books`,
       current: true,
-      label: m.books_catalogue_title({}, { locale }),
+      label: m.rw_home_books({}, { locale }),
     });
     client.setQueryData(['session'], viewer('A'));
     await render(<BookCataloguePage locale={locale} choices={readyChoices} />);

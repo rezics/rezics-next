@@ -1,6 +1,6 @@
 import { isSidebarSettings } from '@rezics/client';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -13,14 +13,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, feedPath, removeFeedPreferences } from './model';
-import { interestKey, topicKey, type Interest, type Topic, type TopicFeed } from './topics';
+import { interestKey, topicKey, type DiscoveryTerm, type Interest, type Topic, type TopicFeed } from './topics';
 
 const Picker = lazy(async () => ({ default: (await import('./interest-picker')).InterestPicker }));
 
-export function InterestEditor({ choices }: { choices?: Interest[] | undefined }) {
+export function InterestEditor({ choices, compact }: { choices?: Interest[] | undefined; compact?: boolean }) {
   const { settings, save, busy } = useContext(SidebarContext);
   const [open, setOpen] = useState(false);
-  const label = settings.interests?.length ? m.feeds_topic_edit() : m.feeds_topic_add();
+  const label =
+    settings.interests?.length || settings.hiddenBookInterests?.length ? m.feeds_topic_edit() : m.feeds_topic_add();
   if (!save) return null;
   return (
     <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
@@ -28,13 +29,15 @@ export function InterestEditor({ choices }: { choices?: Interest[] | undefined }
         render={
           <Button
             variant={settings.interests?.length ? 'ghost' : 'outline'}
-            size="sm"
+            size={compact ? 'icon' : 'sm'}
+            aria-label={label}
+            title={label}
             className="ui-touch-target h-auto whitespace-normal py-2"
           />
         }
       >
         <SlidersHorizontal aria-hidden />
-        {label}
+        {!compact && label}
       </DialogTrigger>
       {open && <InterestForm choices={choices} close={() => setOpen(false)} />}
     </Dialog>
@@ -43,11 +46,13 @@ export function InterestEditor({ choices }: { choices?: Interest[] | undefined }
 
 function InterestForm({ choices, close }: { choices: Interest[] | undefined; close: () => void }) {
   const { settings, busy, save } = useContext(SidebarContext);
-  const [original] = useState(() => JSON.stringify(settings.interests ?? []));
+  const current = JSON.stringify([settings.interests ?? [], settings.hiddenBookInterests ?? []]);
+  const [original] = useState(current);
+  const [hidden, setHidden] = useState<DiscoveryTerm[]>(settings.hiddenBookInterests ?? []);
   const [draft, setDraft] = useState(settings.interests ?? []);
   const [error, setError] = useState(false);
-  const stale = original !== JSON.stringify(settings.interests ?? []);
-  const next = { ...settings, interests: draft };
+  const stale = original !== current;
+  const next = { ...settings, interests: draft, hiddenBookInterests: hidden };
   const valid = isSidebarSettings(next);
   const locked = busy || stale;
   const selected = new Set(draft.map(interestKey));
@@ -127,6 +132,26 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
         })}
         <span className="ms-auto text-sm tabular-nums text-muted-foreground">{draft.length} / 16</span>
       </div>
+      {!!hidden.length && (
+        <div className="flex flex-wrap gap-1.5">
+          <h3 className="w-full text-sm font-medium">{m.books_discovery_hidden()}</h3>
+          {hidden.map((item) => (
+            <Button
+              key={interestKey(item)}
+              variant="outline"
+              size="sm"
+              disabled={locked}
+              className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
+              onClick={() => setHidden(hidden.filter((other) => other !== item))}
+            >
+              <bdi className="min-w-0 wrap-anywhere">
+                {item.label} · {item.property === 'schema:genre' ? m.feeds_topic_genre() : m.feeds_topic_tag()}
+              </bdi>
+              <span className="text-muted-foreground">{m.books_discovery_unhide()}</span>
+            </Button>
+          ))}
+        </div>
+      )}
       {!!settings.topicFeeds?.length && <p className="text-sm text-muted-foreground">{m.feeds_topic_retained()}</p>}
       {(error || stale || !valid) && (
         <p role="alert">{stale ? m.sidebar_conflict() : !valid ? m.feeds_topic_space() : m.sidebar_save_error()}</p>
@@ -136,7 +161,7 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
           {m.action_cancel()}
         </Button>
         <Button
-          disabled={locked || !valid || original === JSON.stringify(draft)}
+          disabled={locked || !valid || original === JSON.stringify([draft, hidden])}
           onClick={async () => {
             if (await save?.(next, 'inline')) close();
             else setError(true);
@@ -149,7 +174,19 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
   );
 }
 
-export function TopicAction({ topic, source, edit }: { topic: Topic; source: string; edit?: TopicFeed }) {
+export function TopicAction({
+  topic,
+  source,
+  edit,
+  compact,
+  signInHref,
+}: {
+  topic: Topic;
+  source: string;
+  edit?: TopicFeed;
+  compact?: boolean;
+  signInHref?: string | undefined;
+}) {
   const { settings, busy, save } = useContext(SidebarContext);
   const saved = settings.topicFeeds?.find((feed) => topicKey(feed) === topicKey(topic));
   const [open, setOpen] = useState(false);
@@ -166,6 +203,15 @@ export function TopicAction({ topic, source, edit }: { topic: Topic; source: str
     return () => cancelAnimationFrame(frame);
   }, [open, saved?.id]);
   const label = edit ? m.feeds_edit() : m.feeds_tune_new();
+  const action = {
+    className: buttonVariants({
+      variant: compact ? 'outline' : 'ghost',
+      size: compact ? 'icon' : 'sm',
+      className: 'ui-control',
+    }),
+    title: label,
+    'aria-label': label,
+  };
   if (saved && !edit && !open) {
     const path = feedPath(saved.id);
     return (
@@ -173,22 +219,42 @@ export function TopicAction({ topic, source, edit }: { topic: Topic; source: str
         <ShellPathLink
           path={path}
           href={'/' + getLocale() + path}
-          className="ui-touch-target inline-flex items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+          className={action.className}
+          title={m.feeds_topic_open()}
+          aria-label={m.feeds_topic_open()}
         >
           <Rss className="size-4" aria-hidden />
-          {m.feeds_topic_open()}
+          {!compact && m.feeds_topic_open()}
         </ShellPathLink>
       </span>
     );
   }
-  if (!save) return null;
+  const content = (
+    <>
+      {!edit && <Rss aria-hidden />}
+      {!compact && label}
+    </>
+  );
+  if (!save)
+    return signInHref ? (
+      <a href={signInHref} {...action}>
+        {content}
+      </a>
+    ) : null;
   return (
     <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
       <DialogTrigger
-        render={<Button variant="ghost" size="sm" className="ui-touch-target h-auto whitespace-normal py-2" />}
+        render={
+          <Button
+            variant={compact ? 'outline' : 'ghost'}
+            size={compact ? 'icon' : 'sm'}
+            className="ui-control"
+            aria-label={label}
+            title={label}
+          />
+        }
       >
-        {!edit && <Plus aria-hidden />}
-        {label}
+        {content}
       </DialogTrigger>
       {open && (
         <TopicForm
