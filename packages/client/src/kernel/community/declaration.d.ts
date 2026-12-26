@@ -28,20 +28,9 @@ export declare function createCommunityDeclaration(ambient: CommunityAmbient): R
                 reservationId: string;
                 transactionId: string;
             } | null>;
-            readChange: (client: import("../request/access.ts").AccessClient, input: import("../access/membership-inverse.ts").MembershipBootstrapStep) => Promise<{
-                accountId: string;
-                principal: {
-                    kind: 'realm';
-                    id: string;
-                };
-                key: string;
-                sourceTransactionId: string;
-                reservationId: string;
-            } | null>;
             readTransition: (client: import("../request/access.ts").AccessClient, input: import("../access/realm-membership-transition.ts").RealmMembershipTransition) => Promise<import("../access/realm-membership-transition.ts").RealmMembershipProof | null>;
         };
         cancel: (reservation: import("../access/realm-membership-transition.ts").RealmMembershipTransition, key: string) => Promise<import("../command/command.ts").CommandOutcome<unknown> | import("../access/realm-membership-transition.ts").RealmMembershipProof>;
-        certifyLegacy: (reservation: import("../access/realm-membership-transition.ts").RealmMembershipTransition, key: string) => Promise<"cancelled" | "published">;
         authorize: (reference: string, input: import("@rezics/auth-contract").MembershipWorkInput) => Promise<import("../access/lifecycle.ts").LifecycleRequest>;
         publish: (request: import("../access/lifecycle.ts").LifecycleRequest, input: {
             kind: 'membership';

@@ -117,7 +117,7 @@ export interface StandardQuery {
  *           additional_measures AS "additionalMeasures";
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const progressStoreSessionUpdate: Query<{
     amount?: string | null;

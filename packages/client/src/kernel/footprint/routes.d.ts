@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import { type AccessCheck, type AccountActor, type Actor } from '../request/access.ts';
 import { type KeyRing } from '../tokens/seal.ts';
 import type { SteamPlaytimeLookup } from './steam.ts';
@@ -487,17 +487,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                         detail: unknown;
                         errors: unknown;
                     };
-                    429: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
                     503: Response | {
                         type: unknown;
                         title: unknown;
@@ -631,17 +620,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                             detail: unknown;
                             errors: unknown;
                         };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
                         503: Response | {
                             type: unknown;
                             title: unknown;
@@ -758,17 +736,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                                 errors: unknown;
                             };
                             422: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            429: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;
@@ -1008,17 +975,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                         detail: unknown;
                         errors: unknown;
                     };
-                    429: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
                     503: Response | {
                         type: unknown;
                         title: unknown;
@@ -1135,17 +1091,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                         errors: unknown;
                     };
                     422: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    429: Response | {
                         type: unknown;
                         title: unknown;
                         status: number;
@@ -1329,20 +1274,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         200: import("typebox").TObject<{
             id: import("typebox").TString;
         }>;
@@ -1358,7 +1289,10 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
             bearerAuth: never[];
         }[];
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
     };
 }, {}, "/v1/footprintProviderTotals/:id">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, params: { id }, headers, set, admission, job, authorizeCommand, session }: {
     server: import("elysia").Server | null;
@@ -1469,17 +1403,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
             detail: unknown;
             errors: unknown;
         };
-        429: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
         200: {
             id: string;
         };
@@ -1574,17 +1497,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
             errors: unknown;
         };
         422: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1733,20 +1645,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             200: import("typebox").TObject<{
                 id: import("typebox").TString;
             }>;
@@ -1762,7 +1660,10 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                 bearerAuth: never[];
             }[];
             'x-body-limit'?: number;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
         };
     }, {}, "/v1/footprintProviderTotals/:id">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
@@ -1950,20 +1851,6 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         200: import("typebox").TObject<{
             id: import("typebox").TString;
         }>;
@@ -1979,7 +1866,10 @@ export declare function footprintRoutes(app: ReturnType<typeof createApp>, confi
             bearerAuth: never[];
         }[];
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
     };
 }>;
 export {};

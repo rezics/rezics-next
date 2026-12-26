@@ -2,7 +2,7 @@ import type { WorkContext } from '../work/registry.ts';
 import type { Pool } from 'pg';
 import { agentIdentityCopyRetention } from './shared-history-agent-identity.ts';
 import { type CommandTransaction } from '../command/command.ts';
-import type { IdentityNativeReceipt, IdentityReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt, IdentityReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from '../semantic/identity-source-consumer-custody.ts';
 import { type AccountIdentitySource } from './agent-verification-identity.ts';
 import { type AgentIdentitySourceKey, type HistoryBarrier } from '../history/contract/index.ts';

@@ -3116,33 +3116,6 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
 } & {
     v1: {
         subjects: {
-            graph: {
-                get: {
-                    body: unknown;
-                    params: {};
-                    query: unknown;
-                    headers: unknown;
-                    response: {
-                        400: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                    };
-                    error: never;
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        subjects: {
             ":id": {
                 graph: {
                     get: {

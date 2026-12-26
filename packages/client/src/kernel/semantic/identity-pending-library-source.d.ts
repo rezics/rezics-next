@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import type { WorkAllowance } from '../library/contract/work-dimensions.ts';
 import type { NativeSourceFrontier, NativeSourceIdentity } from '../library/native-source-custody.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 export type PendingLibrarySourceLocator = Readonly<{
     job: IdentityJobRef;
     sourceIdentity: NativeSourceIdentity;

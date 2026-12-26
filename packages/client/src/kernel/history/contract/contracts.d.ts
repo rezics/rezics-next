@@ -162,7 +162,6 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.handle-transition-released.v1': EventClassification;
     'com.rezics.access.membership-changed.v1': EventClassification;
     'com.rezics.access.membership-coordination-released.v1': EventClassification;
-    'com.rezics.access.membership-inverse-bootstrapped.v1': EventClassification;
     'com.rezics.access.membership-inverse-released.v1': EventClassification;
     'com.rezics.access.membership-inverse-reserved.v1': EventClassification;
     'com.rezics.access.membership-terminalized.v1': EventClassification;

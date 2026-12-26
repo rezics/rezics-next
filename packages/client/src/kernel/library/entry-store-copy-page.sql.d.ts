@@ -1,4 +1,4 @@
-import type { Json, Query, QueryColumns } from "reylo";
+import type { Query, QueryColumns } from "reylo";
 export type Params = {
     route: number;
     account_id: string;
@@ -11,8 +11,7 @@ export type Row = {
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
-    libraryProfilePin: Json;
+    kind: string;
     status: string;
     platformId: string | null;
     externalItemId: string | null;
@@ -28,8 +27,8 @@ export type Row = {
     transactionId: string;
 };
 export type QueryError = import("reylo").PostgresQueryError<{}>;
-export declare const sql: "SELECT copy.route,\n       copy.copy_id AS id,\n       copy.account_id AS \"accountId\",\n       copy.subject_id AS \"subjectId\",\n       copy.kind,\n       copy.library_profile_pin AS \"libraryProfilePin\",\n       copy.status,\n       copy.platform_id AS \"platformId\",\n       copy.external_item_id AS \"externalItemId\",\n       copy.platform_account AS \"platformAccount\",\n       copy.location,\n       copy.source,\n       copy.acquired_on::text AS \"acquiredOn\",\n       copy.disposed_on::text AS \"disposedOn\",\n       copy.note,\n       copy.revision,\n       copy.created_at::text AS \"createdAt\",\n       copy.updated_at::text AS \"updatedAt\",\n       copy.transaction_id AS \"transactionId\"\nFROM library.copy AS copy\nWHERE copy.route = $1::integer\n  AND copy.deletion_id IS NULL\n  AND copy.account_id = $2::uuid\n  AND (copy.created_at, copy.copy_id) > (\n    COALESCE($3::timestamptz, '-infinity'::timestamptz),\n    COALESCE($4::uuid, '00000000-0000-0000-0000-000000000000'::uuid)\n  )\nORDER BY copy.created_at, copy.copy_id\nLIMIT $5::integer;";
-export declare const raw: "SELECT copy.route,\n       copy.copy_id AS id,\n       copy.account_id AS \"accountId\",\n       copy.subject_id AS \"subjectId\",\n       copy.kind,\n       copy.library_profile_pin AS \"libraryProfilePin\",\n       copy.status,\n       copy.platform_id AS \"platformId\",\n       copy.external_item_id AS \"externalItemId\",\n       copy.platform_account AS \"platformAccount\",\n       copy.location,\n       copy.source,\n       copy.acquired_on::text AS \"acquiredOn\",\n       copy.disposed_on::text AS \"disposedOn\",\n       copy.note,\n       copy.revision,\n       copy.created_at::text AS \"createdAt\",\n       copy.updated_at::text AS \"updatedAt\",\n       copy.transaction_id AS \"transactionId\"\nFROM library.copy AS copy\nWHERE copy.route = :route::integer\n  AND copy.deletion_id IS NULL\n  AND copy.account_id = :account_id::uuid\n  AND (copy.created_at, copy.copy_id) > (\n    COALESCE(:after_created_at::nullable(timestamptz), '-infinity'::timestamptz),\n    COALESCE(:after_copy_id::nullable(uuid), '00000000-0000-0000-0000-000000000000'::uuid)\n  )\nORDER BY copy.created_at, copy.copy_id\nLIMIT :limit::integer;\n";
+export declare const sql: "SELECT copy.route,\n       copy.copy_id AS id,\n       copy.account_id AS \"accountId\",\n       copy.subject_id AS \"subjectId\",\n       copy.kind,\n       copy.status,\n       copy.platform_id AS \"platformId\",\n       copy.external_item_id AS \"externalItemId\",\n       copy.platform_account AS \"platformAccount\",\n       copy.location,\n       copy.source,\n       copy.acquired_on::text AS \"acquiredOn\",\n       copy.disposed_on::text AS \"disposedOn\",\n       copy.note,\n       copy.revision,\n       copy.created_at::text AS \"createdAt\",\n       copy.updated_at::text AS \"updatedAt\",\n       copy.transaction_id AS \"transactionId\"\nFROM library.copy AS copy\nWHERE copy.route = $1::integer\n  AND copy.deletion_id IS NULL\n  AND copy.account_id = $2::uuid\n  AND (copy.created_at, copy.copy_id) > (\n    COALESCE($3::timestamptz, '-infinity'::timestamptz),\n    COALESCE($4::uuid, '00000000-0000-0000-0000-000000000000'::uuid)\n  )\nORDER BY copy.created_at, copy.copy_id\nLIMIT $5::integer;";
+export declare const raw: "SELECT copy.route,\n       copy.copy_id AS id,\n       copy.account_id AS \"accountId\",\n       copy.subject_id AS \"subjectId\",\n       copy.kind,\n       copy.status,\n       copy.platform_id AS \"platformId\",\n       copy.external_item_id AS \"externalItemId\",\n       copy.platform_account AS \"platformAccount\",\n       copy.location,\n       copy.source,\n       copy.acquired_on::text AS \"acquiredOn\",\n       copy.disposed_on::text AS \"disposedOn\",\n       copy.note,\n       copy.revision,\n       copy.created_at::text AS \"createdAt\",\n       copy.updated_at::text AS \"updatedAt\",\n       copy.transaction_id AS \"transactionId\"\nFROM library.copy AS copy\nWHERE copy.route = :route::integer\n  AND copy.deletion_id IS NULL\n  AND copy.account_id = :account_id::uuid\n  AND (copy.created_at, copy.copy_id) > (\n    COALESCE(:after_created_at::nullable(timestamptz), '-infinity'::timestamptz),\n    COALESCE(:after_copy_id::nullable(uuid), '00000000-0000-0000-0000-000000000000'::uuid)\n  )\nORDER BY copy.created_at, copy.copy_id\nLIMIT :limit::integer;\n";
 export declare const params: readonly ["route", "account_id", "after_created_at", "after_copy_id", "limit"];
 export interface StandardQuery {
     readonly query: {
@@ -48,9 +47,6 @@ export interface StandardQuery {
         }, {
             readonly name: "kind";
             decode(value: string): string;
-        }, {
-            readonly name: "libraryProfilePin";
-            decode(value: string): Json;
         }, {
             readonly name: "status";
             decode(value: string): string;
@@ -100,7 +96,6 @@ export interface StandardQuery {
  *        copy.account_id AS "accountId",
  *        copy.subject_id AS "subjectId",
  *        copy.kind,
- *        copy.library_profile_pin AS "libraryProfilePin",
  *        copy.status,
  *        copy.platform_id AS "platformId",
  *        copy.external_item_id AS "externalItemId",
@@ -126,7 +121,7 @@ export interface StandardQuery {
  * LIMIT :limit::integer;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const entryStoreCopyPage: Query<{
     route: number;
@@ -139,8 +134,7 @@ declare const entryStoreCopyPage: Query<{
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
-    libraryProfilePin: Json;
+    kind: string;
     status: string;
     platformId: string | null;
     externalItemId: string | null;
@@ -162,7 +156,6 @@ declare const entryStoreCopyPage: Query<{
      *        copy.account_id AS "accountId",
      *        copy.subject_id AS "subjectId",
      *        copy.kind,
-     *        copy.library_profile_pin AS "libraryProfilePin",
      *        copy.status,
      *        copy.platform_id AS "platformId",
      *        copy.external_item_id AS "externalItemId",

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 export declare function profileContributionSearchRoutes(app: ReturnType<typeof createApp>, dependencies: {
@@ -175,6 +175,7 @@ export declare function profileContributionSearchRoutes(app: ReturnType<typeof c
     };
     detail: {
         operationId: string;
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-private-response': boolean;
         'x-action': string;
@@ -469,6 +470,7 @@ export declare function profileContributionSearchRoutes(app: ReturnType<typeof c
         };
         detail: {
             operationId: string;
+            'x-read-only': boolean;
             'x-exposure': string;
             'x-private-response': boolean;
             'x-action': string;
@@ -650,6 +652,7 @@ export declare function profileContributionSearchRoutes(app: ReturnType<typeof c
     };
     detail: {
         operationId: string;
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-private-response': boolean;
         'x-action': string;

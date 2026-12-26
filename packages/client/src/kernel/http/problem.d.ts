@@ -26,7 +26,7 @@ export declare function logDeadlineExceeded(context: {
 export declare function problemResponse(error: unknown, context: {
     method: string;
     id: string;
-    action?: string;
+    readOnly?: boolean;
     route?: string | undefined;
     observeWalkSubject?: boolean;
 }): Response;

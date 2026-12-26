@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import { type IdentityBindingData } from './identity-adapters/identity-epoch-binding.ts';
-import type { IdentityAdmissionInput, IdentityJobRef, IdentityNativeReceipt, IdentityReceipt } from './identity-epoch-contract.ts';
+import type { IdentityAdmissionInput, IdentityJobRef, IdentityNativeReceipt, IdentityReceipt } from './identity-adapters/identity-epoch-contract.ts';
 export type OriginalAccountAgentIdentitySelection = Readonly<{
     account: string;
     direction: Exclude<IdentityReceipt, {

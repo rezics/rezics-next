@@ -1,6 +1,6 @@
 import type { CommandTransaction } from '../../command/command.ts';
 import type { AccessWorkDeclaration } from '../contract/index.ts';
-import type { IdentityEpochStore, IdentityJob } from '../../semantic/identity-epoch-contract.ts';
+import type { IdentityEpochStore, IdentityJob } from '../../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityBindingData } from '../../semantic/identity-adapters/identity-epoch-binding.ts';
 import type { IdentitySourceConsumerReference } from '../../semantic/identity-source-consumer-custody.ts';
 type Binding = typeof import('../../semantic/identity-adapters/identity-epoch-binding.ts');
@@ -14,12 +14,12 @@ export type AgentIdentityMaintenancePort = Readonly<{
     accountAgentId: typeof import('../../semantic/agents.ts').accountAgentId;
     activeRelease: typeof import('../../semantic/definitions.ts').activeRelease;
     withReadTransaction: typeof import('../../semantic/read.ts').withReadTransaction;
-    verifyAccountAgent: import('../../semantic/identity-epoch-contract.ts').VerifyAccountAgent;
-    unverifyAccountAgent: import('../../semantic/identity-epoch-contract.ts').UnverifyAccountAgent;
+    verifyAccountAgent: import('../../semantic/identity-adapters/identity-epoch-contract.ts').VerifyAccountAgent;
+    unverifyAccountAgent: import('../../semantic/identity-adapters/identity-epoch-contract.ts').UnverifyAccountAgent;
     store(): Pick<IdentityEpochStore, 'prepareAdmission' | 'bindReceipt' | 'findJob' | 'readJob' | 'reconcileStepReceipt'>;
     jobPartition: typeof import('../../semantic/identity-adapters/index.ts').identityJobPartition;
-    resume: import('../../semantic/identity-epoch-contract.ts').ResumeIdentityEpochJob;
-    waitPublished: import('../../semantic/identity-epoch-contract.ts').WaitIdentityEpochPublished;
+    resume: import('../../semantic/identity-adapters/identity-epoch-contract.ts').ResumeIdentityEpochJob;
+    waitPublished: import('../../semantic/identity-adapters/identity-epoch-contract.ts').WaitIdentityEpochPublished;
     readOriginal: typeof import('../../semantic/account-agent-identity-recovery.ts').readOriginalAccountAgentIdentity;
     readUndo: Binding['readAccountIdentityUndo'];
     lookupBinding: Binding['lookupIdentityBinding'];

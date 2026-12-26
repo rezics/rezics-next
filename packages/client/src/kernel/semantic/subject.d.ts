@@ -1,7 +1,7 @@
 import type { Source } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
-import { type CommandAuthorization, type CommandTransaction, type LegacyCommandOptions } from '../command/command.ts';
+import { type CommandAuthorization, type CommandTransaction, type CommandOptions } from '../command/command.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
 import { type Item } from './item.ts';
@@ -39,7 +39,7 @@ export declare function createSubject(pool: Pool, options: {
     authorization?: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
-    waitForContentionRetry?: LegacyCommandOptions['waitForContentionRetry'];
+    waitForContentionRetry?: CommandOptions['waitForContentionRetry'];
 }): Promise<CreateSubjectResult>;
 type SubjectWriteOptions = Pick<Parameters<typeof createSubject>[1], 'target' | 'item' | 'release'> & {
     source?: Source | AgentSelfSource;

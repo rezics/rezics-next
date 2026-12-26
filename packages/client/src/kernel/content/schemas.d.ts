@@ -1,5 +1,5 @@
 import { type DocumentSnapshot } from '@rezics/document';
-import type { Static, TSchema } from 'typebox';
+import type { Static, TSchema, TProperties } from 'typebox';
 import type { ContributedPostEntry } from './contribution-present.ts';
 export { CommunityPresentationSchema } from './community-presentation-model.ts';
 import { REACTION_KINDS } from './events.ts';
@@ -3318,7 +3318,7 @@ export declare function ContentEditionRevisionSchema(): import("typebox").TObjec
     revisionId: import("typebox").TString;
     sha256: import("typebox").TString;
     licence: import("typebox").TString;
-    body: import("typebox").TUnion<[TSchema, TSchema]>;
+    body: import("typebox").TUnion<[import("typebox").TCyclic<TProperties, string>, import("typebox").TCyclic<TProperties, string>]>;
 }>;
 export declare const ContentEditionCommandSchema: import("typebox").TObject<{
     editionId: import("typebox").TString;

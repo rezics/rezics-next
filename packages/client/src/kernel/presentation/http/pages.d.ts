@@ -1,3 +1,6 @@
+import { type PresentationProfile } from '@rezics/composition';
+import type { Static } from 'typebox';
+import type { OpenAPIV3 } from 'openapi-types';
 import type { Pool } from 'pg';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import type { SearchServiceContract } from '../../search/service-contract.ts';
@@ -72,7 +75,63 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     response: {};
     error: [];
 }, "post", Path, import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<Draft extends true ? {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    } : {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -183,7 +242,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -403,6 +479,16 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({
@@ -527,7 +613,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -762,7 +865,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -891,7 +1011,7 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
             headers: {
                 readonly 'cache-control': import("typebox").TString;
             };
-        } ? T extends import("elysia/types").TypeBoxSchema ? import("typebox").StaticEncode<T> extends import("elysia/types").ElysiaFormData<any> ? import("elysia/types").ElysiaFormData<{ [K in keyof Extract<T extends infer T_1 ? T_1 extends T ? T_1 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"]]: import("typebox").Static<Extract<T extends infer T_1 ? T_1 extends T ? T_1 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"][K] & import("typebox").TSchema>; }> : T extends {
+        } ? T extends import("elysia/types").TypeBoxSchema ? import("typebox").StaticEncode<T> extends import("elysia/types").ElysiaFormData<any> ? import("elysia/types").ElysiaFormData<{ [K in keyof Extract<T extends infer T_1 ? T_1 extends T ? T_1 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"]]: Static<Extract<T extends infer T_1 ? T_1 extends T ? T_1 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"][K] & import("typebox").TSchema>; }> : T extends {
             '~optional': true;
         } ? T extends {
             '~elyTyp': 8;
@@ -1068,7 +1188,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -1303,7 +1440,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -1432,7 +1586,7 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
             headers: {
                 readonly 'cache-control': import("typebox").TString;
             };
-        } ? T_2 extends import("elysia/types").TypeBoxSchema ? import("typebox").StaticEncode<T_2> extends import("elysia/types").ElysiaFormData<any> ? import("elysia/types").ElysiaFormData<{ [K in keyof Extract<T_2 extends infer T_3 ? T_3 extends T_2 ? T_3 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"]]: import("typebox").Static<Extract<T_2 extends infer T_4 ? T_4 extends T_2 ? T_4 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"][K] & import("typebox").TSchema>; }> : T_2 extends {
+        } ? T_2 extends import("elysia/types").TypeBoxSchema ? import("typebox").StaticEncode<T_2> extends import("elysia/types").ElysiaFormData<any> ? import("elysia/types").ElysiaFormData<{ [K in keyof Extract<T_2 extends infer T_3 ? T_3 extends T_2 ? T_3 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"]]: Static<Extract<T_2 extends infer T_4 ? T_4 extends T_2 ? T_4 extends import("typebox").TIntersect<infer Members extends import("typebox").TSchema[]> ? Members[number] : never : never : never, import("typebox").TObject<import("typebox").TProperties>>["properties"][K] & import("typebox").TSchema>; }> : T_2 extends {
             '~optional': true;
         } ? T_2 extends {
             '~elyTyp': 8;
@@ -1503,7 +1657,63 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-        body: import("typebox").TAny;
+        body: import("typebox").TUnsafe<Draft extends true ? {
+            target: {
+                subject: string;
+                realm?: string;
+                board?: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                sort?: "newest" | "oldest";
+                reviewQuery?: {
+                    q?: string;
+                    reviewTagId?: string;
+                    ratingQuestionId?: string;
+                    stars?: never;
+                };
+            } | {
+                route: string;
+            } | {
+                account: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            };
+            languages?: string[];
+            continuation?: {
+                node: string;
+                cursor: string;
+            };
+            stream?: string;
+            profile: PresentationProfile;
+        } : {
+            target: {
+                subject: string;
+                realm?: string;
+                board?: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                sort?: "newest" | "oldest";
+                reviewQuery?: {
+                    q?: string;
+                    reviewTagId?: string;
+                    ratingQuestionId?: string;
+                    stars?: never;
+                };
+            } | {
+                route: string;
+            } | {
+                account: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            };
+            languages?: string[];
+            continuation?: {
+                node: string;
+                cursor: string;
+            };
+            stream?: string;
+            overviewAddress?: {
+                locale: string;
+                slug: string;
+                unlabelled: string;
+            };
+        }>;
         query: import("typebox").TObject<{
             target: import("typebox").TOptional<import("typebox").TString>;
         }>;
@@ -1614,7 +1824,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
             } & {
                 draft: import("typebox").TObject<{
                     digest: import("typebox").TString;
-                    target: import("typebox").TAny;
+                    target: import("typebox").TUnion<[import("typebox").TObject<{
+                        subject: import("typebox").TString;
+                        realm: import("typebox").TOptional<import("typebox").TString>;
+                        board: import("typebox").TOptional<import("typebox").TString>;
+                        view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                        sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                        reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                            q: import("typebox").TOptional<import("typebox").TString>;
+                            reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                            ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                            stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                        }>>;
+                    }>, import("typebox").TObject<{
+                        route: import("typebox").TString;
+                    }>, import("typebox").TObject<{
+                        account: import("typebox").TString;
+                        view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    }>]>;
                     advice: import("typebox").TLiteral<"allowed">;
                 }>;
             }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -1834,6 +2061,16 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         };
         detail: {
             operationId: string;
+            summary: string;
+            requestBody: {
+                required: true;
+                content: {
+                    'application/json': {
+                        schema: OpenAPIV3.SchemaObject;
+                    };
+                };
+            };
+            'x-read-only': boolean;
             'x-exposure': string;
             'x-action': string;
             security: ({
@@ -1867,11 +2104,123 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     rid?: string;
     request: Request;
     store: {};
-    body: unknown;
+    body: import("elysia/types").IntersectIfObject<import("typebox").StaticDecode<import("typebox").TUnsafe<Draft extends true ? {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    } : {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>>, unknown> extends infer T_4 ? T_4 extends import("elysia/types").IntersectIfObject<import("typebox").StaticDecode<import("typebox").TUnsafe<Draft extends true ? {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    } : {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>>, unknown> ? T_4 extends object ? { [K in keyof T_4]: T_4[K]; } : T_4 : never : never;
     query: {
         target?: string;
     };
-    params: undefined extends import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> ? Record<string, string> : import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> extends infer T_4 ? T_4 extends import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> ? T_4 extends object ? { [K in keyof T_4]: T_4[K]; } : T_4 : never : never;
+    params: undefined extends import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> ? Record<string, string> : import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> extends infer T_5 ? T_5 extends import("elysia/types").IntersectIfObject<import("elysia/types").ResolvePath<import("elysia/types").JoinPath<"", Path>>, unknown> ? T_5 extends object ? { [K in keyof T_5]: T_5[K]; } : T_5 : never : never;
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../../http/admission.ts").Admission;
@@ -1891,7 +2240,63 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<Response>, {
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<Draft extends true ? {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    } : {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -2002,7 +2407,24 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> : import("typebox").TUnion<[import("typebox").TObject<{
@@ -2222,6 +2644,16 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({
@@ -2287,7 +2719,33 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     response: {};
     error: [];
 }, "post", "/v1/pages/$previewDraft", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<{
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -2398,7 +2856,24 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> & {
@@ -2496,6 +2971,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({
@@ -2619,7 +3104,24 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
             };
             draft: {
                 digest: string;
-                target: any;
+                target: {
+                    subject: string;
+                    realm?: string;
+                    board?: string;
+                    view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                    sort?: "newest" | "oldest";
+                    reviewQuery?: {
+                        q?: string;
+                        reviewTagId?: string;
+                        ratingQuestionId?: string;
+                        stars?: never;
+                    };
+                } | {
+                    route: string;
+                } | {
+                    account: string;
+                    view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                };
                 advice: "allowed";
             };
         };
@@ -2794,7 +3296,24 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
             };
             draft: {
                 digest: string;
-                target: any;
+                target: {
+                    subject: string;
+                    realm?: string;
+                    board?: string;
+                    view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                    sort?: "newest" | "oldest";
+                    reviewQuery?: {
+                        q?: string;
+                        reviewTagId?: string;
+                        ratingQuestionId?: string;
+                        stars?: never;
+                    };
+                } | {
+                    route: string;
+                } | {
+                    account: string;
+                    view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                };
                 advice: "allowed";
             };
         };
@@ -2864,7 +3383,33 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-        body: import("typebox").TAny;
+        body: import("typebox").TUnsafe<{
+            target: {
+                subject: string;
+                realm?: string;
+                board?: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                sort?: "newest" | "oldest";
+                reviewQuery?: {
+                    q?: string;
+                    reviewTagId?: string;
+                    ratingQuestionId?: string;
+                    stars?: never;
+                };
+            } | {
+                route: string;
+            } | {
+                account: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            };
+            languages?: string[];
+            continuation?: {
+                node: string;
+                cursor: string;
+            };
+            stream?: string;
+            profile: PresentationProfile;
+        }>;
         query: import("typebox").TObject<{
             target: import("typebox").TOptional<import("typebox").TString>;
         }>;
@@ -2975,7 +3520,24 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
             } & {
                 draft: import("typebox").TObject<{
                     digest: import("typebox").TString;
-                    target: import("typebox").TAny;
+                    target: import("typebox").TUnion<[import("typebox").TObject<{
+                        subject: import("typebox").TString;
+                        realm: import("typebox").TOptional<import("typebox").TString>;
+                        board: import("typebox").TOptional<import("typebox").TString>;
+                        view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                        sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                        reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                            q: import("typebox").TOptional<import("typebox").TString>;
+                            reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                            ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                            stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                        }>>;
+                    }>, import("typebox").TObject<{
+                        route: import("typebox").TString;
+                    }>, import("typebox").TObject<{
+                        account: import("typebox").TString;
+                        view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    }>]>;
                     advice: import("typebox").TLiteral<"allowed">;
                 }>;
             }> & {
@@ -3073,6 +3635,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         };
         detail: {
             operationId: string;
+            summary: string;
+            requestBody: {
+                required: true;
+                content: {
+                    'application/json': {
+                        schema: OpenAPIV3.SchemaObject;
+                    };
+                };
+            };
+            'x-read-only': boolean;
             'x-exposure': string;
             'x-action': string;
             security: ({
@@ -3106,7 +3678,33 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     rid?: string;
     request: Request;
     store: {};
-    body: unknown;
+    body: {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    };
     query: {
         target?: string;
     };
@@ -3130,7 +3728,33 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<Response>, {
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<{
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        profile: PresentationProfile;
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -3241,7 +3865,24 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         } & {
             draft: import("typebox").TObject<{
                 digest: import("typebox").TString;
-                target: import("typebox").TAny;
+                target: import("typebox").TUnion<[import("typebox").TObject<{
+                    subject: import("typebox").TString;
+                    realm: import("typebox").TOptional<import("typebox").TString>;
+                    board: import("typebox").TOptional<import("typebox").TString>;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+                    reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
+                        q: import("typebox").TOptional<import("typebox").TString>;
+                        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
+                        ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+                        stars: import("typebox").TOptional<import("typebox").TUnion<import("typebox").TLiteral<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10>[]>>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    route: import("typebox").TString;
+                }>, import("typebox").TObject<{
+                    account: import("typebox").TString;
+                    view: import("typebox").TOptional<import("typebox").TUnsafe<"appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works">>;
+                }>]>;
                 advice: import("typebox").TLiteral<"allowed">;
             }>;
         }> & {
@@ -3339,6 +3980,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({
@@ -3402,7 +4053,37 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     response: {};
     error: [];
 }, "post", "/v1/pages/$read", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<{
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -3624,6 +4305,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({
@@ -4018,7 +4709,37 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
-        body: import("typebox").TAny;
+        body: import("typebox").TUnsafe<{
+            target: {
+                subject: string;
+                realm?: string;
+                board?: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+                sort?: "newest" | "oldest";
+                reviewQuery?: {
+                    q?: string;
+                    reviewTagId?: string;
+                    ratingQuestionId?: string;
+                    stars?: never;
+                };
+            } | {
+                route: string;
+            } | {
+                account: string;
+                view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            };
+            languages?: string[];
+            continuation?: {
+                node: string;
+                cursor: string;
+            };
+            stream?: string;
+            overviewAddress?: {
+                locale: string;
+                slug: string;
+                unlabelled: string;
+            };
+        }>;
         query: import("typebox").TObject<{
             target: import("typebox").TOptional<import("typebox").TString>;
         }>;
@@ -4240,6 +4961,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
         };
         detail: {
             operationId: string;
+            summary: string;
+            requestBody: {
+                required: true;
+                content: {
+                    'application/json': {
+                        schema: OpenAPIV3.SchemaObject;
+                    };
+                };
+            };
+            'x-read-only': boolean;
             'x-exposure': string;
             'x-action': string;
             security: ({
@@ -4273,7 +5004,37 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     rid?: string;
     request: Request;
     store: {};
-    body: unknown;
+    body: {
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    };
     query: {
         target?: string;
     };
@@ -4297,7 +5058,37 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<import("../../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<Response>, {
-    body: import("typebox").TAny;
+    body: import("typebox").TUnsafe<{
+        target: {
+            subject: string;
+            realm?: string;
+            board?: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+            sort?: "newest" | "oldest";
+            reviewQuery?: {
+                q?: string;
+                reviewTagId?: string;
+                ratingQuestionId?: string;
+                stars?: never;
+            };
+        } | {
+            route: string;
+        } | {
+            account: string;
+            view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
+        };
+        languages?: string[];
+        continuation?: {
+            node: string;
+            cursor: string;
+        };
+        stream?: string;
+        overviewAddress?: {
+            locale: string;
+            slug: string;
+            unlabelled: string;
+        };
+    }>;
     query: import("typebox").TObject<{
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
@@ -4519,6 +5310,16 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
     };
     detail: {
         operationId: string;
+        summary: string;
+        requestBody: {
+            required: true;
+            content: {
+                'application/json': {
+                    schema: OpenAPIV3.SchemaObject;
+                };
+            };
+        };
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-action': string;
         security: ({

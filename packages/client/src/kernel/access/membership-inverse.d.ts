@@ -15,17 +15,10 @@ export type MembershipAdmission = {
 export type MembershipRelease = MembershipReservation & {
     key: string;
 };
-/** A source membership transaction is the resumable item cursor, not a claim of
- * whole-stream completeness. The coordinator persists its outer source cursor
- * only after this command commits; repeats return the same native receipt. */
-export type MembershipBootstrapStep = MembershipAdmission & {
-    sourceTransactionId: string;
-};
 export declare class MembershipLimitError extends Error {
     readonly code = "membership_limit";
     constructor();
 }
-export declare const MEMBERSHIP_INVERSE_DEPLOYMENT_BARRIER = "Stop all old membership writers before migration; backfill each authoritative membership change through stable source cursors, reconcile outstanding reservations, then certify each actor anchor complete before enabling inverse reads. Mixed-version writers are forbidden.";
 export declare function MembershipInverseIncompleteError(): {
     new (): {
         readonly code: "membership_inverse_incomplete";
@@ -42,7 +35,7 @@ export declare function MembershipInverseIncompleteError(): {
     stackTraceLimit: number;
 };
 export type MembershipInverseIncompleteError = InstanceType<ReturnType<typeof MembershipInverseIncompleteError>>;
-/** Point-read the same registration/cut barrier without expanding the inverse.
+/** Point-read the same account coverage flag without expanding the inverse.
  * A bounded personal inventory must check this even when its raw page is empty.
  */
 export declare function requireMembershipInverseReady(client: AccessClient, input: {
@@ -60,15 +53,12 @@ export declare function readMembershipInverse(client: AccessClient, input: {
 /** Trusted, deployment-owned Realm authority port. It must read exactly the
  * supplied Realm/member/reservation slot on this released connection and return
  * only committed, immutable terminal evidence; no timeout or missing row proves
- * termination. A Realm module must install this adapter before Realm release or
- * bootstrap is available. Reserve itself needs no Realm checkout or placement.
+ * termination. A Realm module must install this adapter before Realm release.
+ * Reserve itself needs no Realm checkout or placement.
  */
 export type RealmMembershipAuthority = Partial<RealmTransitionAuthority> & {
     readTerminal(client: AccessClient, input: MembershipReservation): Promise<(MembershipReservation & {
         transactionId: string;
-    }) | null>;
-    readChange(client: AccessClient, input: MembershipBootstrapStep): Promise<(MembershipBootstrapStep & {
-        reservationId?: string | null;
     }) | null>;
 };
 /** INTERNAL service capability, like createLifecycleInternals; never mount this
@@ -84,11 +74,7 @@ export type RealmMembershipAuthority = Partial<RealmTransitionAuthority> & {
  * even across role changes. Only the first admission spends a slot. Following a
  * Realm has no entry point here. All proof reads finish before actor checkout.
  *
- * bootstrapStep is one verified source change per command, resumable by its
- * stable source transaction/key. It does NOT mark completeness. Existing actors
- * stay closed until the separately deployed backfill coordinator satisfies
- * MEMBERSHIP_INVERSE_DEPLOYMENT_BARRIER. New accounts start complete only after
- * that deployment writer barrier. There is no request-time membership scan.
+ * Both reserve and permission reads require complete inverse coverage.
  */
 export declare function createMembershipInverseCommands(config: {
     pool: Pool;
@@ -97,9 +83,7 @@ export declare function createMembershipInverseCommands(config: {
     /** Preserve the existing lifecycle coordinator's receipt/event contract. */
     releaseCommandKind?: 'membership-coordination-released';
 }): {
-    reserve(input: MembershipAdmission): Promise<import("../command/command.ts").CommandOutcome<MembershipWorkReservation & {
-        sourceTransactionId?: string;
-    }>>;
+    reserve(input: MembershipAdmission): Promise<import("../command/command.ts").CommandOutcome<MembershipWorkReservation>>;
     release(input: MembershipRelease, cleanup?: MembershipBanFollowRemoval & {
         removeFollow: RemoveMembershipFollow;
     }): Promise<import("../command/command.ts").CommandOutcome<{
@@ -112,8 +96,5 @@ export declare function createMembershipInverseCommands(config: {
         };
         reservationId: string;
         proofTransactionId: string;
-    }>>;
-    bootstrapStep(input: MembershipBootstrapStep): Promise<import("../command/command.ts").CommandOutcome<MembershipWorkReservation & {
-        sourceTransactionId?: string;
     }>>;
 };

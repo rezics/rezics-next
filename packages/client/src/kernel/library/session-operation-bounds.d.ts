@@ -63,7 +63,7 @@ export declare const sessionInsertPlan: (input: Input<typeof sessionInsert>) => 
         time: string;
         last_changed_at: string;
         transaction_id: string;
-        library_profile_pin?: import("reylo").JsonInput;
+        library_profile_pin: import("reylo").JsonInput;
         additional_measures: import("reylo").JsonInput;
         hosted_source?: import("reylo").JsonInput;
     }>;
@@ -477,6 +477,5 @@ export declare function sessionActivityWork(input: {
     completed: boolean;
 }): Bound;
 export declare function sessionShelfWork(route: number, accountId: string, counters: boolean): Bound;
-export declare function sessionProfileMigrationWork(route: number, accountId: string): Bound;
 export declare function sessionReadTimeWork(): Bound;
 export declare function sessionReadOperationPlan(kind: SessionReadKind, accountId: string, input: SessionReadInput): SessionReadPlan;

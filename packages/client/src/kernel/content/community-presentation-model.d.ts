@@ -117,7 +117,7 @@ export declare function CommunityPresentationSchema(): import("typebox").TObject
         value: import("typebox").TObject<{
             postId: import("typebox").TString;
             revisionId: import("typebox").TString;
-            body: import("typebox").TUnion<[import("typebox").TSchema, import("typebox").TSchema]>;
+            body: import("typebox").TUnion<[import("typebox").TCyclic<import("typebox").TProperties, string>, import("typebox").TCyclic<import("typebox").TProperties, string>]>;
             licence: import("typebox").TString;
             sha256: import("typebox").TString;
         }>;

@@ -11,7 +11,7 @@ export type Row = {
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;
@@ -104,7 +104,7 @@ export interface StandardQuery {
  *           created_at::text AS "createdAt", updated_at::text AS "updatedAt", transaction_id AS "transactionId";
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const entryStoreCopyDelete: Query<{
     time: string;
@@ -117,7 +117,7 @@ declare const entryStoreCopyDelete: Query<{
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;

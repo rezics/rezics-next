@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import type { Admission, AdmissionYield } from '../http/request.ts';
 import { type AccessCheck, type Resource } from '../request/access.ts';
 import { type AchievementProfilePublicationReader } from './read.ts';
@@ -169,17 +169,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                             [key: string]: unknown;
                         }[];
                     };
-                    429: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
                     503: Response | {
                         type: unknown;
                         title: unknown;
@@ -296,17 +285,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -400,17 +378,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                             errors: unknown;
                         };
                         413: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        429: Response | {
                             type: unknown;
                             title: unknown;
                             status: number;
@@ -548,17 +515,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                         [key: string]: unknown;
                                     }[];
                                 };
-                                429: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
                                 503: Response | {
                                     type: unknown;
                                     title: unknown;
@@ -675,17 +631,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                 message?: string;
                                 [key: string]: unknown;
                             }[];
-                        };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
                         };
                         503: Response | {
                             type: unknown;
@@ -815,17 +760,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                 message?: string;
                                 [key: string]: unknown;
                             }[];
-                        };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
                         };
                         503: Response | {
                             type: unknown;
@@ -974,17 +908,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -1112,17 +1035,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -1242,17 +1154,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -1369,17 +1270,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -1495,17 +1385,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     message?: string;
                                     [key: string]: unknown;
                                 }[];
-                            };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
                             };
                             503: Response | {
                                 type: unknown;
@@ -1641,20 +1520,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -1681,7 +1546,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
         'x-authority-resource-types': string[];
         'x-authority-resource-id': "00000000-0000-8000-8000-000000000000";
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];
@@ -1693,7 +1561,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];
@@ -1764,17 +1635,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
             errors: unknown;
         };
         413: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1857,17 +1717,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
             errors: unknown;
         };
         413: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1986,20 +1835,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             503: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -2026,7 +1861,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
             'x-authority-resource-types': string[];
             'x-authority-resource-id': "00000000-0000-8000-8000-000000000000";
             'x-body-limit'?: number;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             security: {
                 bearerAuth: never[];
             }[];
@@ -2038,7 +1876,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
             'x-authority-resource-types': string[];
             'x-account-authority': string;
             'x-body-limit'?: number;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             security: {
                 bearerAuth: never[];
             }[];
@@ -2190,20 +2031,6 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -2230,7 +2057,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
         'x-authority-resource-types': string[];
         'x-authority-resource-id': "00000000-0000-8000-8000-000000000000";
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];
@@ -2242,7 +2072,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];

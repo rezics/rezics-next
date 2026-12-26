@@ -25,7 +25,7 @@ export type Row = {
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;
@@ -132,7 +132,7 @@ export interface StandardQuery {
  *           media_condition AS "mediaCondition", packaging_condition AS "packagingCondition";
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const entryStoreCopyUpdate: Query<{
     status: string;
@@ -159,7 +159,7 @@ declare const entryStoreCopyUpdate: Query<{
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;

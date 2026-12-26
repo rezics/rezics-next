@@ -40,7 +40,7 @@ export type EntryPage = {
 export type CopyRow = {
     route: number;
     copyId: string;
-    kind?: string | null;
+    kind: string;
     accountId: string;
     subjectId: string;
     status: string;

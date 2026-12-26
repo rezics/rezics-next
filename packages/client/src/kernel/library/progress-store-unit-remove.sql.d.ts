@@ -29,7 +29,7 @@ export interface StandardQuery {
  * SELECT count(*)::integer AS removed FROM removed;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const progressStoreUnitRemove: Query<{
     route: number;

@@ -15,7 +15,7 @@ export interface CopyNativeTypes {
         subjectId: string;
         revision: number;
         createdAt: string;
-        kind?: string | null;
+        kind: string;
         status: string;
         platformId?: string | null;
         location: string | null;
@@ -99,10 +99,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
         copy: N['copy'];
     }) | null>;
     noOpenLoan(tx: N['transaction'], route: number, accountId: string, copyId: string): Promise<void>;
-    insert(tx: N['transaction'], command: N['command'], route: number, accountId: string, copyId: string, input: CopyInput & {
-        kind: string;
-        status: string;
-    }, source: NonNullable<N['source']>): Promise<N['copy']>;
+    insert(tx: N['transaction'], command: N['command'], route: number, accountId: string, copyId: string, input: CopyInput, source: NonNullable<N['source']>): Promise<N['copy']>;
     update(tx: N['transaction'], command: N['command'], route: number, copyId: string, patch: CopyPatch, fact: N['fact'], source: NonNullable<N['source']>): Promise<N['copy'] | null>;
     delete(tx: N['transaction'], command: N['command'], route: number, copyId: string, revision: number): Promise<boolean>;
     privateRead(tx: N['transaction'], route: number, accountId: string, copyId: string): Promise<N['retained'] | null>;

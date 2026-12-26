@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import type { AccountIdentityReversalSettlement, AccountIdentitySource } from '../access/agent-verification-identity.ts';
-import type { CommandAuthorization, CommandBasis, CommandResult, CommandTransaction, CurrentCommand } from '../command/command.ts';
+import type { CommandOptions, CommandResult, CommandTransaction, CurrentCommand } from '../command/command.ts';
 import type { RatingReviewPort } from './contract/domain-ports.ts';
 import type { IdentityAdmissionInput, IdentityEpochStore, IdentityIntent, IdentityJobRef, IdentityReceipt, IdentityReceiptBinding, ReviewedPersonEndpoint, ReviewedPersonExpectation, ReviewedPersonSource } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from './identity-source-consumer-custody.ts';
@@ -24,12 +24,8 @@ export type NativeIdentityRead = Readonly<{
     withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline?: number): Promise<T>;
 }>;
 /** Narrow command executor used by binding, admission, reviewed Person and Rating participants. */
-export type NativeIdentityCommandOptions = Readonly<{
-    partition: number;
-    deadline?: number;
-    basis?: CommandBasis;
-    authorization?: CommandAuthorization;
-    clock?: () => Date;
+export type NativeIdentityCommandOptions = Readonly<CommandOptions & {
+    receipt?: never;
 }>;
 export type NativeIdentityCommand = Readonly<{
     currentCommand(tx: CommandTransaction): CurrentCommand;

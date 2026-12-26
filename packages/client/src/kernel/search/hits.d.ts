@@ -30,6 +30,7 @@ export type SearchHit = {
     facts?: Record<string, Fact[]>;
     matchEvidence?: MatchEvidence;
 };
+export declare const LANGUAGE: RegExp;
 /** Shared result-slot admission for the legacy and opt-in discovery representations. */
 export declare function validateSearchLimit(value: unknown): number;
 /** Checks the opt-in hit fields; reports the first failing element only. */

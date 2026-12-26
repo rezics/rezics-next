@@ -3,7 +3,7 @@ import { type CommandTransaction, type AuthoritativeTime } from '../command/comm
 import type { NativePublicOutputApplication, PublicOutputCommandContext, LockPublicOutputDisposition } from '../library/contract/native-public-output.ts';
 type NativePublicOutputPort = NativePublicOutputApplication<CommandTransaction, Pool, AuthoritativeTime>;
 import type { PublicFilterSourceFactory } from './public-filter-source-contract.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
 import type * as T from './identity-public-output-types.ts';
 /** Every call owns one finite frame. Command retries are surrendered; continuation is persisted. */

@@ -13,7 +13,7 @@ type PositionedSession = {
     cursorStartedAt: string;
 };
 export type ProgressDiscoveryFact = PositionedSession & {
-    profilePin: LibraryProfilePin | null;
+    profilePin: LibraryProfilePin;
 };
 export type ProgressDiscoveryFilter = {
     subjectId?: string;
@@ -25,7 +25,7 @@ export type ProgressDiscoveryAfter = {
     startedAt: string;
     sessionId: string;
 };
-export declare function insertSession(client: Client, route: number, session: ProgressSessionDraft, context: WriteContext, pin?: LibraryProfilePin, meaningDescriptors?: readonly Readonly<{
+export declare function insertSession(client: Client, route: number, session: ProgressSessionDraft, context: WriteContext, pin: LibraryProfilePin, meaningDescriptors?: readonly Readonly<{
     mode: ProgressMode;
     descriptor: LibraryProgressUnitDescriptor;
 }>[], sourceTimes?: {
@@ -35,7 +35,7 @@ export declare function insertSession(client: Client, route: number, session: Pr
 export declare function readSession(client: Client, route: number, sessionId: string): Promise<ProgressSession | null>;
 export declare function readSessionFact(client: Client, route: number, sessionId: string): Promise<{
     session: ProgressSession;
-    pin: LibraryProfilePin | null;
+    pin: LibraryProfilePin;
     hostedSource?: HostedProgressSource;
 } | null>;
 export declare function readSessionJournal(client: Client, route: number, accountId: string, sessionId: string): Promise<ProgressSessionJournal | null>;

@@ -24,23 +24,7 @@ type RealmRulesOpening = Readonly<{
 type ThreadCreationInput = (ThreadInput & Readonly<{
     mediaIds?: readonly string[];
 }>) | RealmRulesOpening;
-export declare class ContentNotFoundError extends Error {
-    constructor();
-}
-export declare class ContentUndisclosedError extends ContentNotFoundError {
-    constructor();
-}
-export declare class ContentForbiddenError extends Error {
-    constructor();
-}
-export declare class RevisionPreconditionError extends Error {
-    constructor();
-}
-export declare class ReviewConflictError extends Error {
-    readonly placeId?: string | undefined;
-    readonly subjectId?: string | undefined;
-    constructor(placeId?: string | undefined, subjectId?: string | undefined);
-}
+export { ContentNotFoundError, ContentUndisclosedError, ContentForbiddenError, RevisionPreconditionError, ReviewConflictError, } from './command-errors.ts';
 export declare function threadTarget(routeKey: Uint8Array, accountId: string, idempotencyKey: string): Resource;
 /** Hosted structure edits share the ordinary Post owner and container admission.
  * They do not create a Post, publish a body or reserve a posting interval. */

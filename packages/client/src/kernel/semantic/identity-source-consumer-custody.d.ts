@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
-import type { IdentityJobRef, IdentityNativeReceipt, IdentityReceipt, NativeStepWork } from './identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt, IdentityReceipt, NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import type { WorkAllowance, WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { LibraryExpectedEffectAfter, LibraryScopeEffectsPage, LibraryScopeEffectsKey } from '../library/identity-scope-effects.ts';
 import type { DBOSClient } from '@dbos-inc/dbos-sdk';

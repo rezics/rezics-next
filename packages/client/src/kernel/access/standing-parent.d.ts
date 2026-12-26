@@ -22,7 +22,6 @@ export declare function installStandingParentGrant(input: {
         id: string;
         authenticatedBenefit?: import("./authenticated-benefit.ts").AuthenticatedContentBenefit;
         eligibility?: import("./eligibility.ts").ResourceEligibility;
-        anonymousEligibility?: import("./eligibility.ts").ResourceEligibility;
     }>;
     actions: string[];
 }>>;

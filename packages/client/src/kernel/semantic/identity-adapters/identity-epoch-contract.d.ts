@@ -11,7 +11,7 @@ export type IdentityReceiptBinding = Readonly<{
     jobHome: number;
     job: IdentityJobRef;
 }>;
-import type { CommandBasis, CommandAuthorization, CommandReceipt, CommandResult, CommandTransaction } from '../../command/command.ts';
+import type { PrincipalCommandIdentity, CommandAuthorization, PrincipalCommandReceipt, CommandResult, CommandTransaction } from '../../command/command.ts';
 import type { mergeSubjects } from '../merges.ts';
 import type { verifyAccountAgent, unverifyAccountAgent } from '../account-agents.ts';
 import type { Release } from '@rezics/definitions';
@@ -39,7 +39,9 @@ export type UnverifyAccountAgent = typeof unverifyAccountAgent;
 export type AccountAgentSuccess = Awaited<ReturnType<VerifyAccountAgent>>;
 export type IdentityReceipt = Readonly<{
     kind: 'subject.merge';
-    command: Readonly<CommandReceipt>;
+    command: Readonly<PrincipalCommandReceipt & {
+        actorAccountId: string;
+    }>;
 }> | Readonly<{
     kind: 'account-agent.verify';
     account: string;
@@ -62,7 +64,7 @@ export type IdentityJob = Readonly<{
         'library-private-follow-counts': IdentityStepProgress | null;
     }>;
 }>;
-/** Native producer: semantic/identity-epoch-store.ts, export identityEpochStore.
+/** Native producer: semantic/identity-adapters/index.ts, export identityEpochStore.
  * Every mutation uses currentCommand(tx), its real owner and native time.
  * Pool methods release each home before acquiring another home or engine.
  */
@@ -81,8 +83,17 @@ export type IdentityAdmissionInput = Readonly<{
 /** The caller's authority. Every store command runs on one native partition.
  * Colocated callers keep a single `authorization`. HTTP merge supplies `authorizationFor`
  * because admission home and the redirected Subject partition can differ. */
-export type IdentityAdmissionAuthority = Readonly<{
-    basis?: CommandBasis;
+export type IdentityAdmissionAuthority = Readonly<({
+    maintenance: true;
+    principal?: never;
+    basis?: never;
+} | (Extract<PrincipalCommandIdentity, {
+    basis: {
+        clientId: string;
+    };
+}> & {
+    maintenance?: never;
+})) & {
     authorization?: CommandAuthorization;
     authorizationFor?: (partition: number) => Promise<CommandAuthorization>;
     deadline?: number;
@@ -91,7 +102,20 @@ export type IdentityAdmissionAuthority = Readonly<{
 /** Command options for one store command on `partition`, with the caller's authorization prepared for it. */
 export declare function commandAuthorityAt(authority: IdentityAdmissionAuthority, partition: number): Promise<{
     partition: number;
-    basis?: CommandBasis;
+    maintenance: true;
+    deadline?: number;
+    clock?: () => Date;
+    authorization?: CommandAuthorization;
+} | {
+    partition: number;
+    principal: Readonly<{
+        kind: 'account';
+        id: string;
+    }>;
+    basis: Readonly<{
+        clientId: string;
+        requestedBy: string | null;
+    }>;
     deadline?: number;
     clock?: () => Date;
     authorization?: CommandAuthorization;
@@ -108,8 +132,8 @@ export declare function identityReceiptValue(receipt: IdentityReceipt): Readonly
 }> | {
     kind: "subject.merge";
     command: {
-        digest: string;
         actorAccountId: string;
+        digest: string;
         kind: string;
         key: string;
     };

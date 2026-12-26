@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { type CheckInXpScope } from '../access/gates/contribution-admission.ts';
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import { requiresNativeAdmission, type Admission, type AdmissionYield, type JobContext } from '../http/request.ts';
 import type { Access, AccessCheck, Actor, Resource } from '../request/access.ts';
 declare const attendance: import("typebox").TObject<{
@@ -148,17 +148,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                             detail: unknown;
                             errors: unknown;
                         };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
                         503: Response | {
                             type: unknown;
                             title: unknown;
@@ -251,17 +240,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                                 [key: string]: unknown;
                             }[];
                         };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
                         503: Response | {
                             type: unknown;
                             title: unknown;
@@ -336,17 +314,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                                 errors: unknown;
                             };
                             404: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            429: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;
@@ -459,20 +426,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -521,7 +474,10 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];
@@ -571,17 +527,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -662,17 +607,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -779,20 +713,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             503: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -841,7 +761,10 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
             'x-authority-resource-types': string[];
             'x-account-authority': string;
             [requiresNativeAdmission]: boolean;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             'x-private-response': boolean;
             security: {
                 bearerAuth: never[];
@@ -967,20 +890,6 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -1029,7 +938,10 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];
@@ -1143,17 +1055,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                                     [key: string]: unknown;
                                 }[];
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -1249,17 +1150,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                                     message?: string;
                                     [key: string]: unknown;
                                 }[];
-                            };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
                             };
                             503: Response | {
                                 type: unknown;
@@ -1363,17 +1253,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                                         message?: string;
                                         [key: string]: unknown;
                                     }[];
-                                };
-                                429: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
                                 };
                                 503: Response | {
                                     type: unknown;
@@ -1481,20 +1360,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -1543,7 +1408,10 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];
@@ -1593,17 +1461,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1684,17 +1541,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1804,20 +1650,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             503: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -1866,7 +1698,10 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
             'x-authority-resource-types': string[];
             'x-account-authority': string;
             [requiresNativeAdmission]: boolean;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             'x-private-response': boolean;
             security: {
                 bearerAuth: never[];
@@ -1997,20 +1832,6 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -2059,7 +1880,10 @@ declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): im
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];
@@ -2155,17 +1979,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
                                     errors: unknown;
                                 };
                                 404: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                429: Response | {
                                     type: unknown;
                                     title: unknown;
                                     status: number;
@@ -2279,20 +2092,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -2327,7 +2126,10 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];
@@ -2377,17 +2179,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -2457,17 +2248,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
             errors: unknown;
         };
         404: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -2563,20 +2343,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             503: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -2611,7 +2377,10 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
             'x-authority-resource-types': string[];
             'x-account-authority': string;
             [requiresNativeAdmission]: boolean;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             'x-private-response': boolean;
             security: {
                 bearerAuth: never[];
@@ -2737,20 +2506,6 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -2785,7 +2540,10 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         [requiresNativeAdmission]: boolean;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         'x-private-response': boolean;
         security: {
             bearerAuth: never[];

@@ -70,13 +70,11 @@ export declare function ACCESS_EVENTS(): {
         tier: Type.TUnion<[Type.TLiteral<"ordinary">, Type.TLiteral<"trusted">, Type.TLiteral<"service">]>;
         receiptId: Type.TString;
     }>;
-    readonly 'com.rezics.access.grant.create.v1': Type.TUnion<[Type.TObject<{
+    readonly 'com.rezics.access.grant.create.v1': Type.TObject<{
         resource: Type.TObject<{
             route: Type.TInteger;
             id: Type.TString;
         }>;
-        actions: Type.TArray<Type.TString>;
-        valid: Type.TString;
         subject: Type.TUnion<[Type.TObject<{
             kind: Type.TLiteral<"active_accounts">;
         }>, Type.TObject<{
@@ -87,23 +85,14 @@ export declare function ACCESS_EVENTS(): {
             id: Type.TString;
             role: Type.TUnion<[Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
         }>]>;
-    }>, Type.TObject<{
+        actions: Type.TArray<Type.TString>;
+        valid: Type.TString;
+    }>;
+    readonly 'com.rezics.access.grant.change.v1': Type.TObject<{
         resource: Type.TObject<{
             route: Type.TInteger;
             id: Type.TString;
         }>;
-        actions: Type.TArray<Type.TString>;
-        valid: Type.TString;
-        subjectId: Type.TString;
-        subjectRole: Type.TUnion<[Type.TLiteral<"">, Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
-    }>]>;
-    readonly 'com.rezics.access.grant.change.v1': Type.TUnion<[Type.TObject<{
-        resource: Type.TObject<{
-            route: Type.TInteger;
-            id: Type.TString;
-        }>;
-        actions: Type.TArray<Type.TString>;
-        valid: Type.TString;
         subject: Type.TUnion<[Type.TObject<{
             kind: Type.TLiteral<"active_accounts">;
         }>, Type.TObject<{
@@ -114,23 +103,14 @@ export declare function ACCESS_EVENTS(): {
             id: Type.TString;
             role: Type.TUnion<[Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
         }>]>;
-    }>, Type.TObject<{
+        actions: Type.TArray<Type.TString>;
+        valid: Type.TString;
+    }>;
+    readonly 'com.rezics.access.grant.revoke.v1': Type.TObject<{
         resource: Type.TObject<{
             route: Type.TInteger;
             id: Type.TString;
         }>;
-        actions: Type.TArray<Type.TString>;
-        valid: Type.TString;
-        subjectId: Type.TString;
-        subjectRole: Type.TUnion<[Type.TLiteral<"">, Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
-    }>]>;
-    readonly 'com.rezics.access.grant.revoke.v1': Type.TUnion<[Type.TObject<{
-        resource: Type.TObject<{
-            route: Type.TInteger;
-            id: Type.TString;
-        }>;
-        actions: Type.TArray<Type.TString>;
-        valid: Type.TString;
         subject: Type.TUnion<[Type.TObject<{
             kind: Type.TLiteral<"active_accounts">;
         }>, Type.TObject<{
@@ -141,16 +121,9 @@ export declare function ACCESS_EVENTS(): {
             id: Type.TString;
             role: Type.TUnion<[Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
         }>]>;
-    }>, Type.TObject<{
-        resource: Type.TObject<{
-            route: Type.TInteger;
-            id: Type.TString;
-        }>;
         actions: Type.TArray<Type.TString>;
         valid: Type.TString;
-        subjectId: Type.TString;
-        subjectRole: Type.TUnion<[Type.TLiteral<"">, Type.TLiteral<"owner">, Type.TLiteral<"member">]>;
-    }>]>;
+    }>;
     readonly 'com.rezics.access.role-grant.create.v1': Type.TObject<{
         resource: Type.TObject<{
             route: Type.TInteger;
@@ -440,38 +413,6 @@ export declare function ACCESS_EVENTS(): {
         }>;
         proofTransactionId: Type.TString;
         outcome: Type.TUnion<[Type.TLiteral<"published">, Type.TLiteral<"cancelled">]>;
-    }>;
-    readonly 'com.rezics.access.realm-membership-legacy-adopted.v1': Type.TObject<{
-        accountId: Type.TString;
-        principal: Type.TObject<{
-            kind: Type.TUnion<[Type.TLiteral<"organization">, Type.TLiteral<"realm">]>;
-            id: Type.TString;
-        }>;
-        reservationId: Type.TString;
-        transition: Type.TObject<{
-            generationId: Type.TString;
-            operationId: Type.TString;
-        }>;
-    }>;
-    readonly 'com.rezics.access.realm-membership-legacy-recorded.v1': Type.TObject<{
-        accountId: Type.TString;
-        reservationId: Type.TString;
-        realmId: Type.TString;
-        holdTransactionId: Type.TString;
-        state: Type.TUnion<[Type.TUnion<[Type.TLiteral<"published">, Type.TLiteral<"cancelled">]>, Type.TLiteral<"pending">, Type.TLiteral<"uncertain">]>;
-    }>;
-    readonly 'com.rezics.access.realm-membership-legacy-page.v1': Type.TObject<{
-        afterId: Type.TUnion<[Type.TString, Type.TNull]>;
-        completed: Type.TBoolean;
-    }>;
-    readonly 'com.rezics.access.membership-inverse-bootstrapped.v1': Type.TObject<{
-        accountId: Type.TString;
-        principal: Type.TObject<{
-            kind: Type.TUnion<[Type.TLiteral<"organization">, Type.TLiteral<"realm">]>;
-            id: Type.TString;
-        }>;
-        reservationId: Type.TString;
-        sourceTransactionId: Type.TString;
     }>;
     readonly 'com.rezics.access.membership-inverse-released.v1': Type.TObject<{
         accountId: Type.TString;

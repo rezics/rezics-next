@@ -65,11 +65,7 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
     schemas: {};
     response: {};
     error: [];
-}, "get", "/health", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<import("elysia").InputSchema<never> & {
-    beforeHandle?: unknown;
-    afterHandle?: unknown;
-    error?: unknown;
-}, {}, "/health">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ admission: lanes, job }: {
+}, "get", "/health", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<import("elysia").InputSchema<never> & import("elysia/types").RouteHookCapture, {}, "/health">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ admission: lanes, job }: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -80,11 +76,7 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
     };
     status: <const Code extends number | keyof import("elysia").StatusMap, const T = import("elysia").StatusResponse<Code>>(code: Code, response?: T) => import("elysia").ElysiaStatus<Code, T, import("elysia").NumericStatus<Code>>;
     problem: typeof import("elysia").problem;
-    defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<import("elysia").InputSchema<never> & {
-        beforeHandle?: unknown;
-        afterHandle?: unknown;
-        error?: unknown;
-    }, {}, "/health">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<import("elysia").InputSchema<never> & import("elysia/types").RouteHookCapture, {}, "/health">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
@@ -132,8 +124,4 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
     readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<{
     status: 'ok';
-}>, import("elysia").InputSchema<never> & {
-    beforeHandle?: unknown;
-    afterHandle?: unknown;
-    error?: unknown;
-}>;
+}>, import("elysia").InputSchema<never> & import("elysia/types").RouteHookCapture>;

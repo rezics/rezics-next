@@ -1,7 +1,7 @@
 import { type CommandTransaction } from '../command/command.ts';
 import type { Partition } from '../partition/partition.ts';
 import { identityErasureRoles } from '../semantic/erasure-producer.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { type CanonicalStatementInput } from '../semantic/identity-search-index-statements.ts';
 import { type IndexAction, type SubjectDocument } from './document.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';

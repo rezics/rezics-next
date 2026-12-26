@@ -4,7 +4,7 @@ import type { DiscoverySearch } from '../discovery-service.ts';
 import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
 import type { AccessCheck, Resource } from '../../request/access.ts';
 import type { Pool } from 'pg';
-import type { createApp } from '../../http/app.ts';
+import { type createApp } from '../../http/route-metadata.ts';
 import { requiresNativeAdmission, type Admission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { createSearchService } from '../service.ts';
@@ -157,8 +157,17 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         subjects: {
             $search: {
                 post: {
-                    body: {
+                    body: ({
+                        text?: string | import("@rezics/search-text").TextNode;
+                        filter?: any;
+                        spoilerThreshold?: number;
+                        sort?: "collections" | "distance" | "id" | "name" | "rating" | "relevance";
+                        languages?: string[];
                         prepareShare?: boolean;
+                        limit?: number;
+                        descriptions?: boolean;
+                        properties?: string[];
+                        cursor?: string;
                         facetPreview?: {
                             query: {
                                 text?: string | import("@rezics/search-text").TextNode;
@@ -180,26 +189,22 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             keepType: boolean;
                             deferForCheckedBook?: true;
                         };
-                        representation?: "discovery-v1" | "release-groups-v1";
-                        kindPage?: {
-                            limit: number;
-                            metadataOnly?: true;
-                            cursor?: string;
-                        };
-                        kindCountLeaf?: number;
-                        collectionDirectory?: {
-                            presentationKind?: string;
-                            curator?: string;
-                            subject?: string;
-                            order: "popular" | "recent";
-                        };
-                        text?: string | import("@rezics/search-text").TextNode;
-                        textField?: "credited_creator";
-                        creditQualifiers?: {
+                        emptyRecovery?: false;
+                        emptyRecoveryActions?: ({
+                            kind: "edit-query";
+                        } | {
+                            kind: "remove-type";
+                        } | {
+                            kind: "remove-kind";
+                            value: string;
+                        } | {
+                            kind: "remove-facet";
                             property: string;
                             value: string;
-                        }[];
-                        filter?: any;
+                        } | {
+                            kind: "remove-range";
+                            property: string;
+                        })[];
                         geo?: {
                             window: {
                                 kind: "viewport";
@@ -225,25 +230,52 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 subjectId: string;
                             };
                         };
-                        geoClusters?: {
-                            viewport: [number, number, number, number];
-                            zoom: number;
-                            limit?: number;
-                            cursor?: string;
-                        };
                         population?: {
                             realm: string;
                         };
+                        kindCursor?: string;
+                    } & {
+                        childCursor?: never;
+                        collectionDirectory?: never;
+                        creditQualifiers?: never;
+                        geoClusters?: never;
+                        kindCountLeaf?: never;
+                        kindPage?: never;
+                        representation?: never;
+                        textField?: never;
+                        work?: never;
+                    }) | ({
+                        text?: string | import("@rezics/search-text").TextNode;
+                        filter?: any;
                         spoilerThreshold?: number;
                         sort?: "collections" | "distance" | "id" | "name" | "rating" | "relevance";
-                        limit?: number;
-                        cursor?: string;
-                        work?: string;
-                        childCursor?: string;
-                        kindCursor?: string;
-                        descriptions?: boolean;
                         languages?: string[];
+                        prepareShare?: boolean;
+                        limit?: number;
+                        descriptions?: boolean;
                         properties?: string[];
+                        cursor?: string;
+                        facetPreview?: {
+                            query: {
+                                text?: string | import("@rezics/search-text").TextNode;
+                                textField?: "credited_creator";
+                                creditQualifiers?: {
+                                    property: string;
+                                    value: string;
+                                }[];
+                                filter?: any;
+                                conditions?: any;
+                                kinds?: string[];
+                                languages?: string[];
+                                scope?: {
+                                    kind: "collection" | "realm";
+                                    id: string;
+                                };
+                            };
+                            properties: string[];
+                            keepType: boolean;
+                            deferForCheckedBook?: true;
+                        };
                         emptyRecovery?: false;
                         emptyRecoveryActions?: ({
                             kind: "edit-query";
@@ -260,7 +292,142 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             kind: "remove-range";
                             property: string;
                         })[];
-                    };
+                        representation: "discovery-v1";
+                        kindPage?: {
+                            limit: number;
+                            metadataOnly?: true;
+                            cursor?: string;
+                        };
+                        kindCountLeaf?: number;
+                        collectionDirectory?: {
+                            presentationKind?: string;
+                            curator?: string;
+                            subject?: string;
+                            order: "popular" | "recent";
+                        };
+                        textField?: "credited_creator";
+                        creditQualifiers?: {
+                            property: string;
+                            value: string;
+                        }[];
+                    } & {
+                        childCursor?: never;
+                        geo?: never;
+                        geoClusters?: never;
+                        kindCursor?: never;
+                        population?: never;
+                        work?: never;
+                    }) | ({
+                        text?: string | import("@rezics/search-text").TextNode;
+                        spoilerThreshold?: number;
+                        languages?: string[];
+                        prepareShare?: boolean;
+                        limit?: number;
+                        descriptions?: boolean;
+                        properties?: string[];
+                        representation: "release-groups-v1";
+                        filter: any;
+                        sort?: "name" | "relevance";
+                        cursor?: string;
+                    } & {
+                        childCursor?: never;
+                        collectionDirectory?: never;
+                        creditQualifiers?: never;
+                        emptyRecovery?: never;
+                        emptyRecoveryActions?: never;
+                        facetPreview?: never;
+                        geo?: never;
+                        geoClusters?: never;
+                        kindCountLeaf?: never;
+                        kindCursor?: never;
+                        kindPage?: never;
+                        population?: never;
+                        textField?: never;
+                        work?: never;
+                    }) | ({
+                        text?: string | import("@rezics/search-text").TextNode;
+                        spoilerThreshold?: number;
+                        languages?: string[];
+                        prepareShare?: boolean;
+                        limit?: number;
+                        descriptions?: boolean;
+                        properties?: string[];
+                        representation: "release-groups-v1";
+                        filter: any;
+                        sort?: "name" | "relevance";
+                        work: string;
+                        childCursor?: string;
+                    } & {
+                        collectionDirectory?: never;
+                        creditQualifiers?: never;
+                        cursor?: never;
+                        emptyRecovery?: never;
+                        emptyRecoveryActions?: never;
+                        facetPreview?: never;
+                        geo?: never;
+                        geoClusters?: never;
+                        kindCountLeaf?: never;
+                        kindCursor?: never;
+                        kindPage?: never;
+                        population?: never;
+                        textField?: never;
+                    }) | ({
+                        text?: string | import("@rezics/search-text").TextNode;
+                        filter?: any;
+                        spoilerThreshold?: number;
+                        sort?: "collections" | "distance" | "id" | "name" | "rating" | "relevance";
+                        languages?: string[];
+                        geo: {
+                            window: {
+                                kind: "viewport";
+                                bbox: [number, number, number, number];
+                            } | {
+                                kind: "radius";
+                                center: [number, number];
+                                radiusMeters: number;
+                            } | {
+                                kind: "contains";
+                                point: [number, number];
+                            } | {
+                                kind: "intersects";
+                                geometry: {
+                                    type: "Polygon";
+                                    coordinates: [number, number][][];
+                                } | {
+                                    type: "MultiPolygon";
+                                    coordinates: [number, number][][][];
+                                };
+                            } | {
+                                kind: "administrativeArea";
+                                subjectId: string;
+                            };
+                        };
+                        geoClusters: {
+                            viewport: [number, number, number, number];
+                            zoom: number;
+                            limit?: number;
+                            cursor?: string;
+                        };
+                    } & {
+                        childCursor?: never;
+                        collectionDirectory?: never;
+                        creditQualifiers?: never;
+                        cursor?: never;
+                        descriptions?: never;
+                        emptyRecovery?: never;
+                        emptyRecoveryActions?: never;
+                        facetPreview?: never;
+                        kindCountLeaf?: never;
+                        kindCursor?: never;
+                        kindPage?: never;
+                        limit?: never;
+                        population?: never;
+                        prepareShare?: never;
+                        properties?: never;
+                        representation?: never;
+                        textField?: never;
+                        work?: never;
+                    });
                     params: {};
                     query: unknown;
                     headers: unknown;
@@ -2112,8 +2279,19 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 reason: "currentness" | "identity" | "response_limit";
                                 retryable: boolean;
                             } | {
+                                state: "current";
+                                question: {
+                                    id: string;
+                                    revision: number;
+                                    grain: string;
+                                    scale: {
+                                        min: number;
+                                        max: number;
+                                        displayStep: number;
+                                    };
+                                    meaning: string;
+                                } | null;
                                 rows: {
-                                    resolvedSubjectId?: string;
                                     rowKey: string;
                                     subjectId: string;
                                     entry: {
@@ -2144,19 +2322,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         state: "unavailable";
                                         reason: "question" | "scope";
                                     };
+                                    resolvedSubjectId?: string;
                                 }[];
-                                state: "current";
-                                question: {
-                                    id: string;
-                                    revision: number;
-                                    grain: string;
-                                    scale: {
-                                        min: number;
-                                        max: number;
-                                        displayStep: number;
-                                    };
-                                    meaning: string;
-                                } | null;
                             } | null;
                             collectionFollows?: {
                                 state: "signed-out";

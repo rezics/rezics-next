@@ -6,7 +6,7 @@ import type { Pool, PoolClient } from 'pg';
 import { type IndexedSubject, type SubjectSnapshot, type SubjectSource } from '../search/source.ts';
 import { type CommandTransaction } from '../command/command.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type { PublicFilterCost, PublicFilterProjectionFrontier, PublicFilterProjectionPage, PublicFilterProjectionRequest, PublicFilterProjectionRetirement, PublicFilterSource, PublicFilterSourceFactory } from './public-filter-source-contract.ts';
 export { readPartition };
 type SubjectRow = {

@@ -1,8 +1,8 @@
 import type { Elysia, DefaultMetadata, DefaultSingleton } from 'elysia';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type DiaryPage, type DiaryQuery } from './diary-model.ts';
 /** Explicit wire contract keeps the client independent of database and private reader implementations. */
@@ -56,7 +56,7 @@ export type DiaryRouteModule = Elysia<'', 'local', DefaultSingleton, {
     error: [];
 }, DefaultMetadata, DiaryRoutes>;
 /** Web's existing cross-subject diary consumes these methods and the existing presented session detail. */
-export declare function diaryRoutes(app: ReturnType<typeof definitionRoutes>, deps: {
+export declare function diaryRoutes(app: ReturnType<typeof createApp>, deps: {
     pool: Pool;
     access: () => Access;
     tokens: KeyRing;

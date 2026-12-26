@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { WorkClient } from '../work/client.ts';
 import type { KernelClock } from '../clock.ts';
-import type { NativeStepWork } from './identity-epoch-contract.ts';
+import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import type { WorkDimensions, WorkAllowance } from '../library/contract/work-dimensions.ts';
 import { NativeCollectionWork } from '../library/collection-native-work.ts';
 import { type HistoryOriginalDependencies, type IdentityOriginalSourceContext } from '../access/identity-original-admission.ts';

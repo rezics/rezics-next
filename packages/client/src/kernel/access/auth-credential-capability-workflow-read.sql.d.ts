@@ -135,7 +135,7 @@ export interface StandardQuery {
  *   AND operation->>'kind' = 'credential' AND expires_at > t.at AND jwt_expires_at > t.at;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const authCredentialCapabilityWorkflowRead: Query<{
     at: string;

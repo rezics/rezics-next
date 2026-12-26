@@ -1,7 +1,7 @@
 import { DBOSClient, WorkflowRetirementBudgetError, type WorkflowRetirementInvocation, type WorkflowRetirementOutcome, type WorkflowWriterFence, type WorkflowWriterState } from '@dbos-inc/dbos-sdk';
 import type { CommandTransaction } from '../command/command.ts';
 import type { Pool } from 'pg';
-import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkRetirementInvocation } from './contract/index.ts';
 export { WorkflowRetirementBudgetError };
 export type SdkRetirementFence = WorkflowWriterFence;

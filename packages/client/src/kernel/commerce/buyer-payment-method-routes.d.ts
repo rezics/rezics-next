@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { type Access, type AccessCheck } from '../request/access.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import type { StripePaymentProfilePort } from './payment-profile-provider.ts';

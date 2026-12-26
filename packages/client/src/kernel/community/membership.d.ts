@@ -3,7 +3,7 @@ import type { MembershipWorkInput } from '@rezics/auth-contract';
 import type { RealmMembershipTransition, RealmMembershipProof } from '../access/realm-membership-transition.ts';
 import type { DurableInitiatorReader, DurableInitiatorRecord, DurableOperationAnchor, InitiatorRestorer } from '../access/durable-initiator.ts';
 import type { LifecycleRequest } from '../access/lifecycle.ts';
-import type { MembershipBootstrapStep, MembershipReservation } from '../access/membership-inverse.ts';
+import type { MembershipReservation } from '../access/membership-inverse.ts';
 import type { RealmMembershipCommands } from '../access/membership-work.ts';
 import type { RealmRoleReader } from '../access/permission.ts';
 import type { Access, AccessClient } from '../request/access.ts';
@@ -48,10 +48,6 @@ export type RealmMembershipDependencies = {
     /** Restores the initiator of a sealed workflow at every step. Without it, sealed steps fail closed. */
     restorer?: InitiatorRestorer;
 };
-export declare class LegacyMembershipPendingError extends Error {
-    readonly state: 'pending' | 'uncertain';
-    constructor(state: 'pending' | 'uncertain');
-}
 export type RealmMembership = RealmMembershipCommands & {
     roleReader: RealmRoleReader;
 };
@@ -69,20 +65,9 @@ export declare function createRealmMembership(config: RealmMembershipDependencie
             reservationId: string;
             transactionId: string;
         } | null>;
-        readChange: (client: AccessClient, input: MembershipBootstrapStep) => Promise<{
-            accountId: string;
-            principal: {
-                kind: 'realm';
-                id: string;
-            };
-            key: string;
-            sourceTransactionId: string;
-            reservationId: string;
-        } | null>;
         readTransition: (client: AccessClient, input: RealmMembershipTransition) => Promise<RealmMembershipProof | null>;
     };
     cancel: (reservation: RealmMembershipTransition, key: string) => Promise<import("../command/command.ts").CommandOutcome<unknown> | RealmMembershipProof>;
-    certifyLegacy: (reservation: RealmMembershipTransition, key: string) => Promise<"cancelled" | "published">;
     authorize: (reference: string, input: MembershipWorkInput) => Promise<LifecycleRequest>;
     publish: (request: LifecycleRequest, input: MembershipInput, reservation: MembershipReservation, key: string) => Promise<import("../command/command.ts").CommandOutcome<{
         realmId: string;

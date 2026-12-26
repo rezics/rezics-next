@@ -4,7 +4,7 @@ import type { Access, AccessCheck, AccessClient, Actor } from '../request/access
 import type { SessionComponent } from '../tokens/session.ts';
 import type { SourceFenceTuple } from '../content/index.ts';
 import type { CopyWorkDisclosureObservation, CopyWorkDisclosureState } from './copy-work-disclosure-contract.ts';
-import type { IdentityMapping } from './identity-epoch-contract.ts';
+import type { IdentityMapping } from './identity-adapters/identity-epoch-contract.ts';
 import type { SubjectSummary, SubjectSummaryObservation, SummaryDependencies } from './summaries.ts';
 import type { Statement } from './item.ts';
 import type { WorkReleaseCards } from './work-release-cards.ts';

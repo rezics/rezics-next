@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
-import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { ViewerFact, ViewerFactInput, ViewerFactsPage, ViewerQuestion } from './contract/index.ts';
 export type { ViewerEntryFact, ViewerFact, ViewerFactInput, ViewerFactsPage, ViewerQuestion, ViewerVoteFact, } from './contract/index.ts';
 export { MAX_VIEWER_FACTS_ROWS, MAX_VIEWER_FACTS_INPUT_BYTES, MAX_VIEWER_FACTS_RESPONSE_BYTES, viewerFactsResponseSchema, } from './viewer-facts-schema.ts';

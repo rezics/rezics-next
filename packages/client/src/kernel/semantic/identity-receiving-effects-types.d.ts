@@ -1,5 +1,5 @@
 import type { NativeLibrarySourceCustody, NativeSourceCaptureWork, NativeSourceFrontier, NativeSourceIdentity } from '../library/native-source-custody.ts';
-import type { IdentityEffect, IdentityJobRef, IdentityNativeReceipt, IdentityFrontier } from './identity-epoch-contract.ts';
+import type { IdentityEffect, IdentityJobRef, IdentityNativeReceipt, IdentityFrontier } from './identity-adapters/identity-epoch-contract.ts';
 export type IdentityReceivingEffect = Extract<IdentityEffect, {
     kind: 'receiving';
 }>;

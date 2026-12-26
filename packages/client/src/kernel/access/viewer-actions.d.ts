@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
 import { type Exposure } from './gates/declaration.ts';
 import { type AuthoritativeTime } from '../command/command.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { type MountedRoute } from '../http/request.ts';
 import { type Access, type AccessClient, type Actor, type AccountAuthorityKind } from './check.ts';
 import type { ActionCatalogue } from '../request/access.ts';
@@ -233,6 +233,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
     };
     detail: {
         operationId: string;
+        'x-read-only': boolean;
         'x-action': string;
         'x-exposure': string;
         security: ({
@@ -457,6 +458,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
         };
         detail: {
             operationId: string;
+            'x-read-only': boolean;
             'x-action': string;
             'x-exposure': string;
             security: ({
@@ -638,6 +640,7 @@ export declare function viewerActionsRoutes(app: ReturnType<typeof createApp>, d
     };
     detail: {
         operationId: string;
+        'x-read-only': boolean;
         'x-action': string;
         'x-exposure': string;
         security: ({

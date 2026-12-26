@@ -9,7 +9,7 @@ export type Row = {
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;
@@ -118,7 +118,7 @@ export interface StandardQuery {
  * FOR UPDATE;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const copyRetentionRead: Query<{
     time: string;
@@ -129,7 +129,7 @@ declare const copyRetentionRead: Query<{
     id: string;
     accountId: string;
     subjectId: string;
-    kind: string | null;
+    kind: string;
     status: string;
     location: string | null;
     source: string | null;

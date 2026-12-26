@@ -1,36 +1,15 @@
 import type { Pool } from 'pg';
-import { type CommandOutcome } from '../command/command.ts';
 import type { Access, Resource } from '../request/access.ts';
 import { type PublicGrantSubject } from './grant-subject.ts';
 import { type GrantCommandContext } from './grant-command.ts';
 export { GrantDeniedError } from './resource-access-errors.ts';
-export type GrantRecipient = {
-    subject: PublicGrantSubject;
-    subjectId?: never;
-    subjectRole?: never;
-} | {
-    subject?: never;
-    subjectId: string;
-    subjectRole: '' | 'owner' | 'member';
-};
-export type GrantInput = GrantRecipient & {
+export type GrantInput = {
     resource: Resource;
+    subject: PublicGrantSubject;
     actions: readonly string[];
     valid: string;
     key: string;
 };
-type GrantValue<Input extends GrantInput> = {
-    resource: Resource;
-    actions: string[];
-    valid: string;
-} & (Input extends {
-    subject: infer Subject extends PublicGrantSubject;
-} ? {
-    subject: Subject;
-} : {
-    subjectId: string;
-    subjectRole: '' | 'owner' | 'member';
-});
 export type GrantChangeInput = GrantInput & {
     previous: {
         actions: readonly string[];
@@ -67,7 +46,7 @@ export declare function createGrantCommands(config: {
     managementAction: string;
     clock?: (() => Date) | undefined;
 }): {
-    transferRealmOwner: (context: GrantCommandContext, body: RealmOwnerTransferInput) => Promise<CommandOutcome<{
+    transferRealmOwner: (context: GrantCommandContext, body: RealmOwnerTransferInput) => Promise<import("../command/command.ts").CommandOutcome<{
         resource: Resource;
         subject: {
             kind: 'account';
@@ -76,25 +55,40 @@ export declare function createGrantCommands(config: {
         role: string;
         valid: string;
     }>>;
-    createRole: (context: GrantCommandContext, input: RoleGrantInput) => Promise<CommandOutcome<{
+    createRole: (context: GrantCommandContext, input: RoleGrantInput) => Promise<import("../command/command.ts").CommandOutcome<{
         resource: Resource;
         subject: PublicGrantSubject;
         role: string;
         valid: string;
     }>>;
-    changeRole: (context: GrantCommandContext, input: RoleGrantChangeInput) => Promise<CommandOutcome<{
+    changeRole: (context: GrantCommandContext, input: RoleGrantChangeInput) => Promise<import("../command/command.ts").CommandOutcome<{
         resource: Resource;
         subject: PublicGrantSubject;
         role: string;
         valid: string;
     }>>;
-    revokeRole: (context: GrantCommandContext, input: RoleGrantInput) => Promise<CommandOutcome<{
+    revokeRole: (context: GrantCommandContext, input: RoleGrantInput) => Promise<import("../command/command.ts").CommandOutcome<{
         resource: Resource;
         subject: PublicGrantSubject;
         role: string;
         valid: string;
     }>>;
-    create: <Input extends GrantInput>(context: GrantCommandContext, input: Input) => Promise<CommandOutcome<GrantValue<Input>>>;
-    change: <Input extends GrantChangeInput>(context: GrantCommandContext, input: Input) => Promise<CommandOutcome<GrantValue<Input>>>;
-    revoke: <Input extends GrantInput>(context: GrantCommandContext, input: Input) => Promise<CommandOutcome<GrantValue<Input>>>;
+    create: (context: GrantCommandContext, input: GrantInput) => Promise<import("../command/command.ts").CommandOutcome<{
+        resource: Resource;
+        subject: PublicGrantSubject;
+        actions: string[];
+        valid: string;
+    }>>;
+    change: (context: GrantCommandContext, input: GrantChangeInput) => Promise<import("../command/command.ts").CommandOutcome<{
+        resource: Resource;
+        subject: PublicGrantSubject;
+        actions: string[];
+        valid: string;
+    }>>;
+    revoke: (context: GrantCommandContext, input: GrantInput) => Promise<import("../command/command.ts").CommandOutcome<{
+        resource: Resource;
+        subject: PublicGrantSubject;
+        actions: string[];
+        valid: string;
+    }>>;
 };

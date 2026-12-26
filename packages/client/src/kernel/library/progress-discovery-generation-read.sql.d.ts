@@ -27,7 +27,7 @@ export interface StandardQuery {
  * ) AS generation;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const progressDiscoveryGenerationRead: Query<{
     route: number;

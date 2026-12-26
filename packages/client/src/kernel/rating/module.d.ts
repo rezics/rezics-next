@@ -205,7 +205,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -565,7 +568,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1068,7 +1074,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1196,7 +1205,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1321,7 +1333,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1492,7 +1507,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1621,7 +1639,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1751,7 +1772,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -1860,7 +1884,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -2252,7 +2279,10 @@ export declare function createRatingDefinition(): {
                         'x-action': string;
                         'x-exposure': string;
                         'x-resource-types': string[];
-                        'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit': Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                         security: {
                             bearerAuth: never[];
                         }[];
@@ -2421,7 +2451,10 @@ export declare function createRatingDefinition(): {
                         'x-action': string;
                         'x-exposure': string;
                         'x-resource-types': string[];
-                        'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit': Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                         security: {
                             bearerAuth: never[];
                         }[];
@@ -2587,7 +2620,10 @@ export declare function createRatingDefinition(): {
                         'x-action': string;
                         'x-exposure': string;
                         'x-resource-types': string[];
-                        'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit': Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                         security: {
                             bearerAuth: never[];
                         }[];
@@ -2753,7 +2789,10 @@ export declare function createRatingDefinition(): {
                         'x-action': string;
                         'x-exposure': string;
                         'x-resource-types': string[];
-                        'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit': Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                         security: {
                             bearerAuth: never[];
                         }[];
@@ -3454,7 +3493,11 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
+                        'x-read-only': boolean;
                     };
                 };
             };
@@ -3667,7 +3710,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -3818,7 +3864,10 @@ export declare function createRatingDefinition(): {
                         } | {
                             bearerAuth?: never;
                         })[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -4301,7 +4350,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -4481,7 +4533,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -4764,7 +4819,10 @@ export declare function createRatingDefinition(): {
                         security: {
                             bearerAuth: never[];
                         }[];
-                        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                        'x-rate-limit'?: Readonly<{
+                            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                            units: 1 | 'commands';
+                        }>;
                     };
                 };
             };
@@ -4957,7 +5015,11 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
+                'x-read-only': boolean;
             };
         };
     } | {
@@ -5169,7 +5231,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -5319,7 +5384,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -5495,7 +5563,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -5853,7 +5924,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -6352,7 +6426,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -6479,7 +6556,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -6603,7 +6683,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -6773,7 +6856,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -6901,7 +6987,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -7030,7 +7119,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -7138,7 +7230,10 @@ export declare function createRatingDefinition(): {
                 } | {
                     bearerAuth?: never;
                 })[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -7528,7 +7623,10 @@ export declare function createRatingDefinition(): {
                 'x-action': string;
                 'x-exposure': string;
                 'x-resource-types': string[];
-                'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit': Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
                 security: {
                     bearerAuth: never[];
                 }[];
@@ -7696,7 +7794,10 @@ export declare function createRatingDefinition(): {
                 'x-action': string;
                 'x-exposure': string;
                 'x-resource-types': string[];
-                'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit': Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
                 security: {
                     bearerAuth: never[];
                 }[];
@@ -7861,7 +7962,10 @@ export declare function createRatingDefinition(): {
                 'x-action': string;
                 'x-exposure': string;
                 'x-resource-types': string[];
-                'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit': Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
                 security: {
                     bearerAuth: never[];
                 }[];
@@ -8026,7 +8130,10 @@ export declare function createRatingDefinition(): {
                 'x-action': string;
                 'x-exposure': string;
                 'x-resource-types': string[];
-                'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit': Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
                 security: {
                     bearerAuth: never[];
                 }[];
@@ -9009,7 +9116,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -9188,7 +9298,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     } | {
@@ -9470,7 +9583,10 @@ export declare function createRatingDefinition(): {
                 security: {
                     bearerAuth: never[];
                 }[];
-                'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                'x-rate-limit'?: Readonly<{
+                    family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                    units: 1 | 'commands';
+                }>;
             };
         };
     })[];
@@ -9897,7 +10013,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -10257,7 +10376,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -10760,7 +10882,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -10888,7 +11013,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11013,7 +11141,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11184,7 +11315,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11313,7 +11447,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11443,7 +11580,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11552,7 +11692,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -11944,7 +12087,10 @@ export declare function createRatingModule(options: {
                             'x-action': string;
                             'x-exposure': string;
                             'x-resource-types': string[];
-                            'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit': Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                             security: {
                                 bearerAuth: never[];
                             }[];
@@ -12113,7 +12259,10 @@ export declare function createRatingModule(options: {
                             'x-action': string;
                             'x-exposure': string;
                             'x-resource-types': string[];
-                            'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit': Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                             security: {
                                 bearerAuth: never[];
                             }[];
@@ -12279,7 +12428,10 @@ export declare function createRatingModule(options: {
                             'x-action': string;
                             'x-exposure': string;
                             'x-resource-types': string[];
-                            'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit': Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                             security: {
                                 bearerAuth: never[];
                             }[];
@@ -12445,7 +12597,10 @@ export declare function createRatingModule(options: {
                             'x-action': string;
                             'x-exposure': string;
                             'x-resource-types': string[];
-                            'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit': Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                             security: {
                                 bearerAuth: never[];
                             }[];
@@ -13146,7 +13301,11 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
+                            'x-read-only': boolean;
                         };
                     };
                 };
@@ -13359,7 +13518,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -13510,7 +13672,10 @@ export declare function createRatingModule(options: {
                             } | {
                                 bearerAuth?: never;
                             })[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -13993,7 +14158,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -14173,7 +14341,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -14456,7 +14627,10 @@ export declare function createRatingModule(options: {
                             security: {
                                 bearerAuth: never[];
                             }[];
-                            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                            'x-rate-limit'?: Readonly<{
+                                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                                units: 1 | 'commands';
+                            }>;
                         };
                     };
                 };
@@ -14649,7 +14823,11 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
+                    'x-read-only': boolean;
                 };
             };
         } | {
@@ -14861,7 +15039,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -15011,7 +15192,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -15187,7 +15371,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -15545,7 +15732,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16044,7 +16234,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16171,7 +16364,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16295,7 +16491,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16465,7 +16664,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16593,7 +16795,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16722,7 +16927,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -16830,7 +17038,10 @@ export declare function createRatingModule(options: {
                     } | {
                         bearerAuth?: never;
                     })[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -17220,7 +17431,10 @@ export declare function createRatingModule(options: {
                     'x-action': string;
                     'x-exposure': string;
                     'x-resource-types': string[];
-                    'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit': Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                     security: {
                         bearerAuth: never[];
                     }[];
@@ -17388,7 +17602,10 @@ export declare function createRatingModule(options: {
                     'x-action': string;
                     'x-exposure': string;
                     'x-resource-types': string[];
-                    'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit': Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                     security: {
                         bearerAuth: never[];
                     }[];
@@ -17553,7 +17770,10 @@ export declare function createRatingModule(options: {
                     'x-action': string;
                     'x-exposure': string;
                     'x-resource-types': string[];
-                    'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit': Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                     security: {
                         bearerAuth: never[];
                     }[];
@@ -17718,7 +17938,10 @@ export declare function createRatingModule(options: {
                     'x-action': string;
                     'x-exposure': string;
                     'x-resource-types': string[];
-                    'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit': Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                     security: {
                         bearerAuth: never[];
                     }[];
@@ -18701,7 +18924,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -18880,7 +19106,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         } | {
@@ -19162,7 +19391,10 @@ export declare function createRatingModule(options: {
                     security: {
                         bearerAuth: never[];
                     }[];
-                    'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+                    'x-rate-limit'?: Readonly<{
+                        family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                        units: 1 | 'commands';
+                    }>;
                 };
             };
         })[];

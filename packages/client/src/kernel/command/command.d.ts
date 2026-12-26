@@ -67,35 +67,49 @@ export type PrincipalCommandReceipt = {
     key: string;
     digest: Uint8Array;
 };
-export type PrincipalCommandOptions = PrincipalCommandIdentity & {
+type CommandSettings = {
     partition: number;
     deadline?: number;
-    receipt?: PrincipalCommandReceipt;
+    /** Ordinary callers may release their admission during backoff after the attempt has closed. */
+    waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
     authorization?: CommandAuthorization | undefined;
     /** Trusted service configuration only, never a request timestamp. */
     clock?: (() => Date) | undefined;
 };
-/** Union-valued callers may assemble these fields separately; normalization
- * checks their correlation before acquiring a connection or reading a receipt. */
-type PrincipalCommandInput = Omit<PrincipalCommandOptions, 'principal' | 'basis'> & {
+export type PrincipalCommandOptions = CommandSettings & PrincipalCommandIdentity & {
+    maintenance?: never;
+    receipt?: PrincipalCommandReceipt;
+};
+/** Trusted work without actor attribution. Only a receipt may need an account namespace. */
+export type MaintenanceCommandOptions = CommandSettings & {
+    maintenance: true;
+    basis?: never;
+} & ({
+    principal?: never;
+    receipt?: never;
+} | {
+    principal: Readonly<Extract<CommandPrincipal, {
+        kind: 'account';
+    }>>;
+    receipt: PrincipalCommandReceipt;
+});
+/** Union-valued callers may assemble the principal and basis separately.
+ * Validate their correlation before acquiring a connection or reading a receipt. */
+export type CommandOptions = MaintenanceCommandOptions | (CommandSettings & {
+    maintenance?: never;
     principal: Readonly<CommandPrincipal>;
     basis: Readonly<{
         clientId: string | null;
         requestedBy: string | null;
     }>;
-};
-export type CommandReceipt = {
-    actorAccountId: string;
-    kind: string;
-    key: string;
-    digest: Uint8Array;
-};
+    receipt?: PrincipalCommandReceipt;
+});
 export type CommandBasis = {
     actorAccountId: string;
     clientId: string;
     requestedBy: string | null;
 };
-/** Anonymous attribution never supplies a legacy account identity. */
+/** The transaction exposes account identity to Access only for attributed writes. */
 export type CommandAttribution = CommandBasis | {
     principal: Readonly<Extract<CommandPrincipal, {
         kind: 'anonymous';
@@ -236,21 +250,12 @@ export declare class TooManyEventsError extends Error {
     readonly count: number;
     constructor(partition: number, count: number);
 }
-export type LegacyCommandOptions = {
-    partition: number;
-    deadline?: number;
-    /** Ordinary callers may release their admission during backoff after the attempt has closed. */
-    waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
-    basis?: CommandBasis;
-    receipt?: CommandReceipt;
-    authorization?: CommandAuthorization | undefined;
-    /** Trusted service configuration only, never a request timestamp. */
-    clock?: (() => Date) | undefined;
-};
-export declare function runCommand<T>(pool: Pool, options: LegacyCommandOptions, body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
-export declare function runCommand<T>(pool: Pool, options: PrincipalCommandInput, body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
+export declare function runCommand<T>(pool: Pool, input: CommandOptions, body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
 /** Read a mechanical command's inputs on its bounded checkout before the write snapshot. */
-export declare function runCommandWithPreparation<Preparation, T>(pool: Pool, options: Pick<LegacyCommandOptions, 'partition' | 'deadline' | 'basis' | 'clock'>, read: (client: CommandTransaction) => Promise<Preparation>, body: (tx: CommandTransaction, context: CommandContext, prepared: Preparation) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
+export declare function runCommandWithPreparation<Preparation, T>(pool: Pool, options: CommandOptions & {
+    receipt?: never;
+    authorization?: never;
+}, read: (client: CommandTransaction) => Promise<Preparation>, body: (tx: CommandTransaction, context: CommandContext, prepared: Preparation) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
 /**
  * Settle an existing receipt before a command owner performs expensive validation.
  * `undefined` means authorization succeeded and the key is absent; that read-only
@@ -258,8 +263,7 @@ export declare function runCommandWithPreparation<Preparation, T>(pool: Pool, op
  * must validate and use `runCommand` for a subsequent write, which reauthorizes
  * and rechecks the receipt.
  */
-export declare function preflightCommandReceipt<T>(pool: Pool, options: LegacyCommandOptions): Promise<CommandOutcome<T> | undefined>;
-export declare function preflightCommandReceipt<T>(pool: Pool, options: PrincipalCommandInput): Promise<CommandOutcome<T> | undefined>;
+export declare function preflightCommandReceipt<T>(pool: Pool, input: CommandOptions): Promise<CommandOutcome<T> | undefined>;
 export declare function projectionSettlementAttempt(error: unknown): Readonly<{
     kind: 'settlement';
     partition: number;

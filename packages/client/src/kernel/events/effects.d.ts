@@ -62,8 +62,8 @@ type WorkOptions = {
     systemDatabasePool?: Pool;
 };
 export declare function effectWorkflowId(envelope: Envelope, eventSeq: number, name: string): string;
-export declare function registerEffects(effects: RegisteredEffect[], pool?: Pool): RegisteredEffects;
-/** Compatibility for tests that register effects before launching the shared executor. */
+export declare function registerEffects(effects: RegisteredEffect[], pool: Pool): RegisteredEffects;
+/** Start the DBOS executor. Effect handlers are already bound to their owning application pool. */
 export declare function launchWork(options: WorkOptions): Promise<void>;
 export declare function shutdownWork(): Promise<void>;
 export type EffectsRelayProgress = ProjectionProgress | {

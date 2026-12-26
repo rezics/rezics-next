@@ -28,7 +28,6 @@ export type NativeCopyTypes = {
     retained: NonNullable<Awaited<ReturnType<ReturnType<typeof copyPrivateReadStatementPlan>['run']>>>;
     detail: {
         copy: Copy;
-        compatibilityPin: ReturnType<typeof decodeLibraryProfilePin>;
         kindPin: ReturnType<typeof decodeLibraryProfilePin>;
         statusPin: ReturnType<typeof decodeLibraryProfilePin>;
     };

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { type CommandCallback, type CommandResult, type CommandTransaction, type LegacyCommandOptions } from '../command/command.ts';
+import { type CommandCallback, type CommandResult, type CommandTransaction, type CommandOptions } from '../command/command.ts';
 import { type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 export { SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
 /** Explicit account input of a native platform producer, in the producer's own home/transaction.
@@ -37,7 +37,7 @@ export declare function bindSearchIdentityJobRoles(tx: CommandTransaction, job: 
  */
 export declare function recordSemanticSourceCommit(tx: CommandTransaction, transactionId: string): Promise<void>;
 /** Fence newly received copies under their own transaction, leaving inherited origins intact. */
-export declare function runSemanticCopyCommand<T>(pool: Pool, options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & {
+export declare function runSemanticCopyCommand<T>(pool: Pool, options: Pick<CommandOptions, 'partition' | 'clock'> & {
     clientId: string;
     roleSources?: readonly {
         subjectId: string;

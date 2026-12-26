@@ -1,7 +1,7 @@
 import type { CommandTransaction } from '../command/command.ts';
 import type { Pool } from 'pg';
 import type { IdentityRatingEpochObservation } from './contract/domain-ports.ts';
-import type { IdentityEpochState } from './identity-epoch-contract.ts';
+import type { IdentityEpochState } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityRatingAdmissionResult } from './contract/index.ts';
 export type { IdentityRatingAdmissionReason, IdentityRatingAdmissionResult } from './contract/index.ts';
 export type IdentityRatingEpochWitness = IdentityRatingEpochObservation;

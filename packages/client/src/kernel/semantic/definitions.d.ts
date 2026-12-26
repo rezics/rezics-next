@@ -26,18 +26,19 @@ export declare function commandOptions(options: WriteOptions, kind: string, acti
     partition: number;
     deadline?: number;
     receipt: {
-        actorAccountId: string;
         kind: string;
         key: string;
         digest: Uint8Array<ArrayBufferLike>;
     };
-    basis: {
-        actorAccountId: string;
-        clientId: string;
-        requestedBy: string | null;
-    };
     authorization: CommandAuthorization;
     clock: (() => Date) | undefined;
+    principal: Readonly<Extract<import("../command/key.ts").CommandPrincipal, {
+        kind: 'account';
+    }>>;
+    basis: Readonly<{
+        clientId: string;
+        requestedBy: string | null;
+    }>;
 };
 export declare function publishRelease(pool: Pool, options: WriteOptions & {
     release: unknown;

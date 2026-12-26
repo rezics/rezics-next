@@ -36,9 +36,7 @@ export type ExpectedProgressIdentity = {
     };
 };
 type ExpectedProgressBinding = ExpectedProgressIdentity & {
-    profilePin: Extract<LibraryProfilePin, {
-        provenance: 'profile';
-    }>;
+    profilePin: LibraryProfilePin;
 };
 type ArchiveSessionStart = {
     sourceTimes: {
@@ -72,7 +70,7 @@ export declare function createSessionCommands(config: Dependencies): {
     readSession: (actor: Actor, sessionId: string) => Promise<ProgressSession>;
     inspectSession: (actor: Actor, sessionId: string) => Promise<{
         session: ProgressSession;
-        pin: LibraryProfilePin | null;
+        pin: LibraryProfilePin;
         hostedSource?: HostedProgressSource;
     }>;
     readSessionJournal: (actor: Actor, sessionId: string) => Promise<Readonly<{

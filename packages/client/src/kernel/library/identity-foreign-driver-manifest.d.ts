@@ -1,4 +1,4 @@
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityReceivingDisposition } from '../semantic/identity-receiving-effects-types.ts';
 declare const drivers: readonly ['member', 'entry', 'label', 'session', 'copy', 'output'];
 type Driver = (typeof drivers)[number];

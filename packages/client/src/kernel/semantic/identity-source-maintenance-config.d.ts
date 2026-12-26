@@ -1,4 +1,4 @@
-import type { NativeStepWork } from './identity-epoch-contract.ts';
+import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 type Environment = Readonly<Record<string, string | undefined>>;
 export { IDENTITY_SOURCE_ORIGINAL_SCHEDULE } from './contract/identity-source-schedule.ts';

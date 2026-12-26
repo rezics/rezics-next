@@ -1,3 +1,4 @@
+import type { OperationCatalogue } from '@rezics/operations';
 export { idempotencyKeyOf } from './idempotency-key.ts';
 export { requestDigest, anonymousCommandTarget, anonymousRequestDigest } from '../command/request.ts';
 import type { ActionCatalogue } from '../request/access.ts';
@@ -29,6 +30,8 @@ type RouteApp = {
 export declare function bindKernelActionCatalogue(app: RouteApp, actions: ActionCatalogue): void;
 /** Composes mounted routes with trusted native declarations, checking their agreement. */
 export declare function actionCatalogue(app: RouteApp, nativeActions?: ActionCatalogue): ActionCatalogue;
+/** The sealed application and the generated manifest share the same action composition rules. */
+export declare function declaredActions(operations: OperationCatalogue, nativeActions: ActionCatalogue): ActionCatalogue;
 /** A snapshot of server declarations, indexed by native method and matched template.
  * Construct only after composition; Elysia's routes getter composes hook views.
  * Request paths are never matched here: Elysia has already selected the route.

@@ -1,4 +1,4 @@
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import type { GeoReader } from './reader.ts';
 export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: GeoReader): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
@@ -327,6 +327,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
     detail: {
         operationId: "geo.batch_get" | "geo.query";
         'x-action': string;
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-private-response': boolean;
         'x-body-limit': number;
@@ -629,6 +630,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
         detail: {
             operationId: "geo.batch_get" | "geo.query";
             'x-action': string;
+            'x-read-only': boolean;
             'x-exposure': string;
             'x-private-response': boolean;
             'x-body-limit': number;
@@ -794,6 +796,7 @@ export declare function geoRoutes(app: ReturnType<typeof createApp>, reader?: Ge
     detail: {
         operationId: "geo.batch_get" | "geo.query";
         'x-action': string;
+        'x-read-only': boolean;
         'x-exposure': string;
         'x-private-response': boolean;
         'x-body-limit': number;

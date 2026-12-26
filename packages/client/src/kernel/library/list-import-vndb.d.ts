@@ -401,12 +401,7 @@ export declare function createVndbImport(config: Config): {
             profileSupported: boolean;
             profile: import("@rezics/definitions").LibraryProfile | null;
             profileBinding: {
-                pin: {
-                    provenance: 'profile';
-                    releaseDigest: string;
-                    acceptingType: string;
-                    profileId: string;
-                };
+                pin: import("@rezics/definitions").LibraryProfilePin;
                 epoch: string;
                 acceptingType: string;
             } | null;

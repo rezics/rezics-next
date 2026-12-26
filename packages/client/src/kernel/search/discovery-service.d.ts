@@ -1,4 +1,4 @@
-import { type FilterRelease } from '@rezics/filter';
+import type { FilterRelease } from '@rezics/filter';
 import { type TextNode } from './text.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';

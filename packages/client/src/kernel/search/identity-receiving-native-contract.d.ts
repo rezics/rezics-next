@@ -1,5 +1,5 @@
 import type { CommandTransaction } from '../command/command.ts';
-import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt, NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt, NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { NativeIdentityReceivingBinding, NativeIdentityReceivingRecord } from '../semantic/identity-receiving-effects-types.ts';
 import type { SearchWriterBarrierLocator } from './writer-guard.ts';
 /** An operational locator. Resolving it must read committed native custody. */

@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import { NativeCollectionWork } from './collection-native-work.ts';
 import type { ForeignLibraryPlanClaim, LibraryIdentityPlan } from './identity-native-planner-types.ts';
-import type { IdentityJobRef, IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityReceivingSelection, IdentityReceivingDisposition } from '../semantic/identity-receiving-effects-types.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';

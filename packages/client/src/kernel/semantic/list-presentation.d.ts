@@ -48,13 +48,13 @@ type SubjectObservation = {
 };
 declare function observeListMappings(deps: Dependencies, ids: readonly string[]): Promise<{
     basis: string;
-    mappings: import("./identity-epoch-contract.ts").IdentityMapping[];
+    mappings: import("./contract/identity-values.ts").IdentityMapping[];
 } | {
     basis: null;
-    mappings: import("./identity-epoch-contract.ts").IdentityMapping[];
+    mappings: import("./contract/identity-values.ts").IdentityMapping[];
 } | {
     basis: null;
-    mappings: import("./identity-epoch-contract.ts").IdentityMapping[];
+    mappings: import("./contract/identity-values.ts").IdentityMapping[];
 }>;
 type ListMappingObservation = Awaited<ReturnType<typeof observeListMappings>>;
 type ListCloseObservation = {

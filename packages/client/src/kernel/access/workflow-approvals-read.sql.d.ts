@@ -84,7 +84,7 @@ export interface StandardQuery {
  *   AND expires_at > i.at AND jwt_expires_at > i.at;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const workflowApprovalsRead: Query<{
     at: string;

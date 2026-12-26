@@ -17,7 +17,6 @@ import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
 import type { ReactionFamily } from './reaction-resource.ts';
 import readBoardBatch from './read-board-batch.sql.d.ts';
-declare const subjectReactionKinds: readonly ["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"];
 export type RealmDisclosureScope = {
     realmId?: string | null;
     realmResource?: AccessResource;
@@ -206,9 +205,7 @@ export declare function threadPostSelectionWitness(page: Page<PostEntry>): Threa
 export declare class InvalidThreadPostCursorError extends TypeError {
     constructor();
 }
-export declare class ContentNotFoundError extends Error {
-    constructor();
-}
+export { ContentNotFoundError } from './read-errors.ts';
 /** All pool preparation happens outside this boundary. Uncertain native reads
  * discard their connection instead of queueing cleanup behind expired I/O. */
 export declare function snapshot<T>(dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>, id: string, context: Pick<RealmSubjectReadContext, 'deadline' | 'work'>, work: (client: AccessClient) => Promise<T>): Promise<Anchored<T>>;
@@ -309,7 +306,7 @@ export type ReactionCountFreshness = Readonly<{
     position: string;
 }>;
 type ReactionCountMap = Partial<Record<ViewerReactionKind, number>>;
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type SubjectReactionKind = ViewerReactionKind;
 export type SubjectReactionCount = Readonly<{
     kind: SubjectReactionKind;
     count: number;

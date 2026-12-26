@@ -187,8 +187,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
     }>;
 }>;
 /** Snapshot-bound readers for one publication point command. Each lookup names
- * only its expected immutable version and requested occurrence; compatibility
- * manifests are deliberately not expanded into an ordered candidate here. */
+ * only its expected immutable version and requested occurrence. */
 export declare function hostedPublicationPointSelectionReads(deps: HostedDependencies, catalogueId: string, context: ReadContext): HostedPointSelectionReads;
 export declare function resolveHostedOccurrence(deps: HostedDependencies, catalogueId: string, occurrenceId: string, selection: HostedReadSelection & HostedBodyLanguageQuery, context: ReadContext): Promise<{
     value: HostedResolutionView;

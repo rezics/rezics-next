@@ -90,15 +90,6 @@ export type HostedDraftPointUpdateInput = Readonly<{
     target: HostedChapterTarget | null;
     chapterRole?: HostedChapterRole | null;
 }>;
-/** Exactly one sealed legacy base and one immutable prefix; never a chain.
- * The base revision also identifies the append stream. Empty prefixes use -1. */
-export type HostedAppendDescriptor = Readonly<{
-    revisionId: string;
-    baseRevisionId: string;
-    basePlacementCount: bigint;
-    baseRootCount: bigint;
-    highWater: bigint;
-}>;
 export type HostedPublishInput = Readonly<{
     expectedRevisionId: string;
     expectedPublicationId: string | null;

@@ -1,7 +1,7 @@
 import type { DurableOperationAnchor } from './durable-initiator.ts';
 import type { Pool } from 'pg';
 import type { Actor } from '../request/access.ts';
-export type WriteRateFamily = 'write' | 'upload' | 'report' | 'correspondence' | 'search' | 'provider' | 'address';
+export type WriteRateFamily = import('./write-rate-budgets.ts').RateLimitFamily;
 export type AccountRateClass = 'anonymous' | 'new-account' | 'member' | 'trusted' | 'service';
 export type WriteRateContext = {
     pool: Pool;

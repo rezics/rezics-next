@@ -23,9 +23,7 @@ export type ProgressAdoptionInput = {
     }[];
 };
 export type ProgressProfileBinding = {
-    pin: Extract<LibraryProfilePin, {
-        provenance: 'profile';
-    }>;
+    pin: LibraryProfilePin;
     epoch: string;
     acceptingType: string;
 };

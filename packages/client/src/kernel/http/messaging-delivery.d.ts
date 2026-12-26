@@ -117,17 +117,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
                                 [key: string]: unknown;
                             }[];
                         };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
                         503: Response | {
                             type: unknown;
                             title: unknown;
@@ -215,20 +204,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -255,7 +230,10 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("./rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];
@@ -293,17 +271,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
             errors: unknown;
         };
         403: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -353,17 +320,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
             errors: unknown;
         };
         403: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -436,20 +392,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             503: import("typebox").TObject<{
                 type: import("typebox").TSchema;
                 title: import("typebox").TSchema;
@@ -476,7 +418,10 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
             'x-authority-resource-types': string[];
             'x-account-authority': string;
             'x-body-limit'?: number;
-            'x-rate-limit'?: Readonly<import("./rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
             security: {
                 bearerAuth: never[];
             }[];
@@ -578,20 +523,6 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("./problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         503: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
@@ -618,7 +549,10 @@ export declare function messagingDeliveryRoutes(app: ReturnType<typeof createApp
         'x-authority-resource-types': string[];
         'x-account-authority': string;
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("./rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
         security: {
             bearerAuth: never[];
         }[];

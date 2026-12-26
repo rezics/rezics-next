@@ -65,6 +65,12 @@ export declare function contentDeclaration(): Readonly<{
         replayAuthorization?: 'self-account-read';
         authority?: import("@rezics/operations").OperationAuthority;
         rateLimit?: import("@rezics/operations").OperationRateLimit;
+        readOnly?: true;
+        privateResponse?: true;
+        bodyMode?: 'raw';
+        requiresMount?: string;
+        requiredActions?: readonly string[];
+        requiredExposures?: readonly string[];
         contracts: import("@rezics/operations").OperationContractReferences;
     }>[];
     permissions: import("../access/viewer-actions.ts").ViewerActionResources;

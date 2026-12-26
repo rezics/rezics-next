@@ -22,9 +22,7 @@ export type LibraryProfileAnchor = Source & {
 };
 export type LibraryProfileSource = (Source & {
     kind: 'supported';
-    pin: Extract<LibraryProfilePin, {
-        provenance: 'profile';
-    }>;
+    pin: LibraryProfilePin;
     profile: LibraryProfileDescriptor;
 }) | (Source & {
     kind: 'unsupported';
@@ -50,4 +48,3 @@ export declare function readLibraryProfileAnchorObservation(deps: LibraryProfile
     securityRevision: string;
 } | null>;
 export { sameCopyProfileAnchor as sameLibraryProfileAnchor } from './copy-model.ts';
-export { assertPreProfileLibraryRead } from './profile-read-gate.ts';

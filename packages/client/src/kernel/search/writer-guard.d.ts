@@ -5,7 +5,7 @@ import type { PublicFilterConsumer } from '../semantic/public-filter-source-cont
 import type { PublicFilterConsumerContext, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
 import { type ProjectionSettlement, type CommandTransaction } from '../command/command.ts';
 import type { StoredSource } from './identity-receiving-native-internal.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import repairWriters from './public-filter-custody-repair-writers.sql.d.ts';
 import { type IndexAction, type SubjectDocument } from './document.ts';
 import type { PreparedIdentityIndexDocument } from './identity-search-writer-document.ts';

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { type FirstPostViewPorts } from './receipt-view.ts';
 export declare const contributionProgressGate = "contribution_progress";
 /** The composition supplies a private admission and owner reads only for an explicitly installed trial. */

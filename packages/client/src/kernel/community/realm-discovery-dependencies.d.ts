@@ -1,9 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 export declare const REALM_DISCOVERY_DEPENDENCY_PAGE = 50;
-export declare const REALM_DISCOVERY_DEPENDENCY_BASIS: {
-    actorAccountId: string;
-    clientId: string;
-    requestedBy: null;
+export declare const REALM_DISCOVERY_DEPENDENCY_IDENTITY: {
+    readonly principal: {
+        readonly kind: 'account';
+        readonly id: '00000000-0000-8000-8000-000000000001';
+    };
+    readonly basis: {
+        readonly clientId: 'internal-community';
+        readonly requestedBy: null;
+    };
 };
 type SourceFenceCapability = 'preparing' | 'unavailable' | 'connected';
 type DependencyCapabilities<T extends SourceFenceCapability> = Readonly<{

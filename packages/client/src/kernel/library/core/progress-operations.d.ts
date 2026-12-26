@@ -54,7 +54,6 @@ export declare function createProgressOperationBounds(catalog: ProgressOperation
         completed: boolean;
     }) => Bound;
     sessionShelfWork: (route: number, accountId: string, counters: boolean) => Bound;
-    sessionProfileMigrationWork: (route: number, accountId: string) => Bound;
     sessionReadTimeWork: () => Bound;
     sessionReadOperationPlan: (kind: SessionReadKind, accountId: string, input: SessionReadInput) => {
         kind: SessionReadKind;

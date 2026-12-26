@@ -1,7 +1,7 @@
 /** Library-owned declarations. A declaration prices dispatch; it is never run authority. */
 import { type Bound } from '@rezics/bounds';
 import type { Pool, PoolClient } from 'pg';
-import type { LegacyCommandOptions, PrincipalCommandOptions } from '../command/command.ts';
+import type { CommandOptions } from '../command/command.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import type { PreparationSourceExecution } from './preparation-source.ts';
 import { shelfMaintenanceStatementPlan } from './shelf-maintenance-statement-bounds.ts';
@@ -33,7 +33,7 @@ export declare function shelfMaintenanceEnqueuePlan(input: unknown): ShelfMainte
 /** Core's complete one-attempt scaffold, disjoint from Access (which uses its own native sink) and
  * the phase SQL above. Reserve before checkout; the held terminal terms settle only after dispatch
  * has drained/released, including a failed COMMIT followed by expired ROLLBACK. */
-export declare function shelfMaintenanceCommandPlan(pool: Pool, options: LegacyCommandOptions | PrincipalCommandOptions): ShelfMaintenanceOperation;
+export declare function shelfMaintenanceCommandPlan(pool: Pool, options: CommandOptions): ShelfMaintenanceOperation;
 /** Released observation costs keep the original snapshot/client. Full input length is obtained by a
  * scalar size point before its projection, never from a result rowCount or retransferred text. */
 export declare const shelfMaintenanceSourceExecution: PreparationSourceExecution;

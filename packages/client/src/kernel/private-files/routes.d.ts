@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { createApp } from '../http/app.ts';
+import { type createApp } from '../http/route-metadata.ts';
 import { type Admission } from '../http/request.ts';
 import { type AccessCheck } from '../request/access.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -266,17 +266,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                                 detail: unknown;
                                 errors: unknown;
                             };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
                             503: Response | {
                                 type: unknown;
                                 title: unknown;
@@ -399,17 +388,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                                             errors: unknown;
                                         };
                                         422: Response | {
-                                            type: unknown;
-                                            title: unknown;
-                                            status: number;
-                                            code: unknown;
-                                            retryable: unknown;
-                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                            request_id: string;
-                                            detail: unknown;
-                                            errors: unknown;
-                                        };
-                                        429: Response | {
                                             type: unknown;
                                             title: unknown;
                                             status: number;
@@ -658,17 +636,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                                         detail: unknown;
                                         errors: unknown;
                                     };
-                                    429: Response | {
-                                        type: unknown;
-                                        title: unknown;
-                                        status: number;
-                                        code: unknown;
-                                        retryable: unknown;
-                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                        request_id: string;
-                                        detail: unknown;
-                                        errors: unknown;
-                                    };
                                     503: Response | {
                                         type: unknown;
                                         title: unknown;
@@ -732,7 +699,10 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
             bearerAuth: never[];
         }[];
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
     };
     response: {
         400: import("typebox").TObject<{
@@ -861,20 +831,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        429: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
         200: import("typebox").TObject<{
             done: import("typebox").TBoolean;
         }>;
@@ -978,17 +934,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
             errors: unknown;
         };
         422: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
-        429: {
             type: unknown;
             title: unknown;
             status: number;
@@ -1103,17 +1048,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
             detail: unknown;
             errors: unknown;
         };
-        429: {
-            type: unknown;
-            title: unknown;
-            status: number;
-            code: unknown;
-            retryable: unknown;
-            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-            request_id: string;
-            detail: unknown;
-            errors: unknown;
-        };
         200: {
             done: boolean;
         };
@@ -1138,7 +1072,10 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                 bearerAuth: never[];
             }[];
             'x-body-limit'?: number;
-            'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+            'x-rate-limit'?: Readonly<{
+                family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+                units: 1 | 'commands';
+            }>;
         };
         response: {
             400: import("typebox").TObject<{
@@ -1267,20 +1204,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            429: import("typebox").TObject<{
-                type: import("typebox").TSchema;
-                title: import("typebox").TSchema;
-                status: import("typebox").TLiteral<number>;
-                code: import("typebox").TSchema;
-                retryable: import("typebox").TSchema;
-                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-                request_id: import("typebox").TString;
-                detail?: import("typebox").TOptional<import("typebox").TString>;
-                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                    pointer: import("typebox").TString;
-                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-                }>>>;
-            }>;
             200: import("typebox").TObject<{
                 done: import("typebox").TBoolean;
             }>;
@@ -1358,7 +1281,10 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
             bearerAuth: never[];
         }[];
         'x-body-limit'?: number;
-        'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
+        'x-rate-limit'?: Readonly<{
+            family: (typeof import("@rezics/operations").RATE_LIMIT_FAMILIES)[number];
+            units: 1 | 'commands';
+        }>;
     };
     response: {
         400: import("typebox").TObject<{
@@ -1474,20 +1400,6 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
             }>>>;
         }>;
         422: import("typebox").TObject<{
-            type: import("typebox").TSchema;
-            title: import("typebox").TSchema;
-            status: import("typebox").TLiteral<number>;
-            code: import("typebox").TSchema;
-            retryable: import("typebox").TSchema;
-            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
-            request_id: import("typebox").TString;
-            detail?: import("typebox").TOptional<import("typebox").TString>;
-            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-                pointer: import("typebox").TString;
-                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
-            }>>>;
-        }>;
-        429: import("typebox").TObject<{
             type: import("typebox").TSchema;
             title: import("typebox").TSchema;
             status: import("typebox").TLiteral<number>;

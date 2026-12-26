@@ -89,7 +89,7 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
     kind: string;
     input: Readonly<{
         time: string;
-        library_profile_pin?: import("reylo").JsonInput;
+        library_profile_pin: import("reylo").JsonInput;
         route: number;
         copy_id: string;
         account_id: string;
@@ -101,7 +101,7 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         disposed_on?: string | null;
         note?: string | null;
         transaction_id: string;
-        kind?: string | null;
+        kind: string;
         media_condition?: import("reylo").JsonInput;
         packaging_condition?: import("reylo").JsonInput;
         platform_id?: string | null;
@@ -114,7 +114,7 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         id: string;
         accountId: string;
         subjectId: string;
-        kind: string | null;
+        kind: string;
         status: string;
         location: string | null;
         source: string | null;
@@ -157,7 +157,7 @@ export declare function copyReadStatementPlan(input: Parameters<typeof copyRead.
         createdAt: string;
         updatedAt: string;
         transactionId: string;
-        kind: string | null;
+        kind: string;
         libraryProfilePin: import("reylo").Json;
         mediaCondition: import("reylo").Json;
         packagingCondition: import("reylo").Json;
@@ -190,7 +190,7 @@ export declare function copyUpdateStatementPlan(input: Parameters<typeof copyUpd
         id: string;
         accountId: string;
         subjectId: string;
-        kind: string | null;
+        kind: string;
         status: string;
         location: string | null;
         source: string | null;
@@ -223,7 +223,7 @@ export declare function copyDeleteStatementPlan(input: Parameters<typeof copyDel
         id: string;
         accountId: string;
         subjectId: string;
-        kind: string | null;
+        kind: string;
         status: string;
         location: string | null;
         source: string | null;
@@ -251,7 +251,7 @@ export declare function copyDetailReadStatementPlan(input: Parameters<typeof cop
         id: string;
         accountId: string;
         subjectId: string;
-        kind: string | null;
+        kind: string;
         status: string;
         location: string | null;
         source: string | null;
@@ -265,7 +265,6 @@ export declare function copyDetailReadStatementPlan(input: Parameters<typeof cop
         createdAt: string;
         updatedAt: string;
         transactionId: string;
-        libraryProfilePin: import("reylo").Json;
         kindProfilePin: import("reylo").Json;
         statusProfilePin: import("reylo").Json;
         mediaCondition: import("reylo").Json;
@@ -285,7 +284,7 @@ export declare function copyRetentionReadStatementPlan(input: Parameters<typeof 
         id: string;
         accountId: string;
         subjectId: string;
-        kind: string | null;
+        kind: string;
         status: string;
         location: string | null;
         source: string | null;
@@ -309,9 +308,9 @@ export declare function copyRetentionReadStatementPlan(input: Parameters<typeof 
 export declare function copyRetentionRestoreStatementPlan(input: Parameters<typeof copyRetentionRestore.run>[1]): Readonly<{
     kind: string;
     input: Readonly<{
+        transaction_id: string;
         route: number;
         account_id: string;
-        transaction_id: string;
         copy_id: string;
         deletion_id: string;
         revision: number;
@@ -329,9 +328,8 @@ export type CopyPrivateReadInput = {
 };
 export type CopyPrivateReadRow = {
     subject_id: string;
-    kind: string | null;
+    kind: string;
     status: string;
-    library_profile_pin: unknown;
     kind_profile_pin: unknown;
     status_profile_pin: unknown;
 };
@@ -355,4 +353,3 @@ export declare const copyAccountGatePlan: ReturnType<typeof createCopyOperationP
 export declare const copyReadOperationPlan: ReturnType<typeof createCopyOperationPlans>['read'];
 export declare const copyPresentationOperationPlan: ReturnType<typeof createCopyOperationPlans>['presentation'];
 export declare const copyInventoryOperationPlan: ReturnType<typeof createCopyOperationPlans>['inventory'];
-export declare const copyProfileMigrationWork: CopyOperationWork['sessionProfileMigrationWork'];

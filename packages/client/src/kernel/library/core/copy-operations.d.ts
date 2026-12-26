@@ -7,7 +7,6 @@ export declare function copyAccountPlan(route: number, accountId: string, floor:
 export declare function copyReadPlan(route: number, accountId: string, copyId: string, work: Readonly<{
     read: Bound;
     transaction: Bound;
-    migration: Bound;
     partition: Bound;
     response: Bound;
 }>): CopyOperationPlan;
@@ -21,7 +20,6 @@ export declare function copyInventoryPlan(input: CopyInventoryOperationInput, wo
     readonly: Bound;
     page: Bound;
     sentinel: Bound;
-    migration: Bound;
     options: Bound;
     pins: Bound;
     cursor: Bound;

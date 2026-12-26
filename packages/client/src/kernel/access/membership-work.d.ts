@@ -23,7 +23,6 @@ export type MembershipAuthorization = (reference: string, input: MembershipWorkI
 export type RealmMembershipCommands = {
     authority: RealmMembershipAuthority;
     cancel?(reservation: RealmMembershipTransition, key: string): Promise<unknown>;
-    certifyLegacy?(reservation: RealmMembershipTransition, key: string): Promise<'published' | 'cancelled'>;
     /** Enqueue check and later step resolution for a Realm principal. */
     authorize(reference: string, input: MembershipWorkInput): Promise<LifecycleRequest>;
     publish(context: LifecycleRequest, input: Extract<MembershipWorkInput, {

@@ -65,10 +65,9 @@ export type CopyFields = {
     disposedOn: string | null;
     note: string | null;
 };
-export type CopyInput = Omit<CopyFields, 'status'> & CopyConditionPatch & {
+export type CopyInput = CopyFields & CopyConditionPatch & {
     subjectId: string;
-    kind?: string;
-    status?: string;
+    kind: string;
 };
 export type CopyPatch = {
     revision: number;

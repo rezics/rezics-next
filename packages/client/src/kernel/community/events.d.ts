@@ -65,19 +65,6 @@ export declare function COMMUNITY_EVENTS(): {
         }>;
         at: Type.TString;
     }>;
-    readonly 'com.rezics.community.realm.membership.certified.v1': Type.TObject<{
-        realmId: Type.TString;
-        accountId: Type.TString;
-        reservationId: Type.TString;
-        transactionId: Type.TString;
-        publicationTransactionId: Type.TUnion<[Type.TString, Type.TNull]>;
-        transition: Type.TObject<{
-            generationId: Type.TString;
-            operationId: Type.TString;
-            outcome: Type.TUnion<[Type.TLiteral<"published">, Type.TLiteral<"cancelled">]>;
-        }>;
-        state: Type.TUnion<[Type.TLiteral<"published">, Type.TLiteral<"cancelled">]>;
-    }>;
     readonly 'com.rezics.community.party-locator.projected.v1': Type.TObject<{
         accountId: Type.TString;
     }>;

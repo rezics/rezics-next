@@ -124,7 +124,7 @@ export interface StandardQuery {
  *   AND p.partition_no = input.partition_no;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const readSubjectIdentity: Query<{
     route: number;

@@ -82,7 +82,7 @@ export interface StandardQuery {
  * WHERE q.id = :question_id::uuid;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const questionRead: Query<{
     question_id: string;

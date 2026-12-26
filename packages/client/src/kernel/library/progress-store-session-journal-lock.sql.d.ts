@@ -82,7 +82,7 @@ export interface StandardQuery {
  * FOR UPDATE;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const progressStoreSessionJournalLock: Query<{
     route: number;

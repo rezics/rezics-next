@@ -2,7 +2,7 @@
 import type { FilterDocument, FilterRelease } from '@rezics/filter';
 import { type OperationalTransaction } from '../command/operational.ts';
 import type { CollectionRuleSource } from './collection-rules.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import type { CollectionPublicationCreation, CollectionPublicationInputRef, CollectionPublicationPhase, CollectionPublicationRuleRef, CollectionPublicationTargetRef } from './collection-publication-episode-contract.ts';
 import type { CollectionSourceObservation } from './collection-source.ts';

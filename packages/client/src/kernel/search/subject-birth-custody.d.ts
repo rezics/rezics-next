@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { runProjectionReservation } from '../command/command.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IndexAction } from './document.ts';
 export type SubjectBirthObservation = Readonly<{
     epoch: number;

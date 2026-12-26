@@ -143,13 +143,11 @@ export declare function EVENT_TYPES(): Readonly<{
         tier: import("typebox").TUnion<[import("typebox").TLiteral<"ordinary">, import("typebox").TLiteral<"trusted">, import("typebox").TLiteral<"service">]>;
         receiptId: import("typebox").TString;
     }>;
-    readonly 'com.rezics.access.grant.create.v1': import("typebox").TUnion<[import("typebox").TObject<{
+    readonly 'com.rezics.access.grant.create.v1': import("typebox").TObject<{
         resource: import("typebox").TObject<{
             route: import("typebox").TInteger;
             id: import("typebox").TString;
         }>;
-        actions: import("typebox").TArray<import("typebox").TString>;
-        valid: import("typebox").TString;
         subject: import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"active_accounts">;
         }>, import("typebox").TObject<{
@@ -160,23 +158,14 @@ export declare function EVENT_TYPES(): Readonly<{
             id: import("typebox").TString;
             role: import("typebox").TUnion<[import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
         }>]>;
-    }>, import("typebox").TObject<{
+        actions: import("typebox").TArray<import("typebox").TString>;
+        valid: import("typebox").TString;
+    }>;
+    readonly 'com.rezics.access.grant.change.v1': import("typebox").TObject<{
         resource: import("typebox").TObject<{
             route: import("typebox").TInteger;
             id: import("typebox").TString;
         }>;
-        actions: import("typebox").TArray<import("typebox").TString>;
-        valid: import("typebox").TString;
-        subjectId: import("typebox").TString;
-        subjectRole: import("typebox").TUnion<[import("typebox").TLiteral<"">, import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
-    }>]>;
-    readonly 'com.rezics.access.grant.change.v1': import("typebox").TUnion<[import("typebox").TObject<{
-        resource: import("typebox").TObject<{
-            route: import("typebox").TInteger;
-            id: import("typebox").TString;
-        }>;
-        actions: import("typebox").TArray<import("typebox").TString>;
-        valid: import("typebox").TString;
         subject: import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"active_accounts">;
         }>, import("typebox").TObject<{
@@ -187,23 +176,14 @@ export declare function EVENT_TYPES(): Readonly<{
             id: import("typebox").TString;
             role: import("typebox").TUnion<[import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
         }>]>;
-    }>, import("typebox").TObject<{
+        actions: import("typebox").TArray<import("typebox").TString>;
+        valid: import("typebox").TString;
+    }>;
+    readonly 'com.rezics.access.grant.revoke.v1': import("typebox").TObject<{
         resource: import("typebox").TObject<{
             route: import("typebox").TInteger;
             id: import("typebox").TString;
         }>;
-        actions: import("typebox").TArray<import("typebox").TString>;
-        valid: import("typebox").TString;
-        subjectId: import("typebox").TString;
-        subjectRole: import("typebox").TUnion<[import("typebox").TLiteral<"">, import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
-    }>]>;
-    readonly 'com.rezics.access.grant.revoke.v1': import("typebox").TUnion<[import("typebox").TObject<{
-        resource: import("typebox").TObject<{
-            route: import("typebox").TInteger;
-            id: import("typebox").TString;
-        }>;
-        actions: import("typebox").TArray<import("typebox").TString>;
-        valid: import("typebox").TString;
         subject: import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"active_accounts">;
         }>, import("typebox").TObject<{
@@ -214,16 +194,9 @@ export declare function EVENT_TYPES(): Readonly<{
             id: import("typebox").TString;
             role: import("typebox").TUnion<[import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
         }>]>;
-    }>, import("typebox").TObject<{
-        resource: import("typebox").TObject<{
-            route: import("typebox").TInteger;
-            id: import("typebox").TString;
-        }>;
         actions: import("typebox").TArray<import("typebox").TString>;
         valid: import("typebox").TString;
-        subjectId: import("typebox").TString;
-        subjectRole: import("typebox").TUnion<[import("typebox").TLiteral<"">, import("typebox").TLiteral<"owner">, import("typebox").TLiteral<"member">]>;
-    }>]>;
+    }>;
     readonly 'com.rezics.access.role-grant.create.v1': import("typebox").TObject<{
         resource: import("typebox").TObject<{
             route: import("typebox").TInteger;
@@ -514,38 +487,6 @@ export declare function EVENT_TYPES(): Readonly<{
         proofTransactionId: import("typebox").TString;
         outcome: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"cancelled">]>;
     }>;
-    readonly 'com.rezics.access.realm-membership-legacy-adopted.v1': import("typebox").TObject<{
-        accountId: import("typebox").TString;
-        principal: import("typebox").TObject<{
-            kind: import("typebox").TUnion<[import("typebox").TLiteral<"organization">, import("typebox").TLiteral<"realm">]>;
-            id: import("typebox").TString;
-        }>;
-        reservationId: import("typebox").TString;
-        transition: import("typebox").TObject<{
-            generationId: import("typebox").TString;
-            operationId: import("typebox").TString;
-        }>;
-    }>;
-    readonly 'com.rezics.access.realm-membership-legacy-recorded.v1': import("typebox").TObject<{
-        accountId: import("typebox").TString;
-        reservationId: import("typebox").TString;
-        realmId: import("typebox").TString;
-        holdTransactionId: import("typebox").TString;
-        state: import("typebox").TUnion<[import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"cancelled">]>, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"uncertain">]>;
-    }>;
-    readonly 'com.rezics.access.realm-membership-legacy-page.v1': import("typebox").TObject<{
-        afterId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-        completed: import("typebox").TBoolean;
-    }>;
-    readonly 'com.rezics.access.membership-inverse-bootstrapped.v1': import("typebox").TObject<{
-        accountId: import("typebox").TString;
-        principal: import("typebox").TObject<{
-            kind: import("typebox").TUnion<[import("typebox").TLiteral<"organization">, import("typebox").TLiteral<"realm">]>;
-            id: import("typebox").TString;
-        }>;
-        reservationId: import("typebox").TString;
-        sourceTransactionId: import("typebox").TString;
-    }>;
     readonly 'com.rezics.access.membership-inverse-released.v1': import("typebox").TObject<{
         accountId: import("typebox").TString;
         principal: import("typebox").TObject<{
@@ -776,19 +717,6 @@ export declare function EVENT_TYPES(): Readonly<{
             outcome: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"cancelled">]>;
         }>;
         at: import("typebox").TString;
-    }>;
-    readonly 'com.rezics.community.realm.membership.certified.v1': import("typebox").TObject<{
-        realmId: import("typebox").TString;
-        accountId: import("typebox").TString;
-        reservationId: import("typebox").TString;
-        transactionId: import("typebox").TString;
-        publicationTransactionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-        transition: import("typebox").TObject<{
-            generationId: import("typebox").TString;
-            operationId: import("typebox").TString;
-            outcome: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"cancelled">]>;
-        }>;
-        state: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"cancelled">]>;
     }>;
     readonly 'com.rezics.community.party-locator.projected.v1': import("typebox").TObject<{
         accountId: import("typebox").TString;

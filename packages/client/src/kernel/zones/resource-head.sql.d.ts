@@ -110,7 +110,7 @@ export interface StandardQuery {
  * WHERE route = :route::integer AND zone_id = :id::uuid;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-26
  */
 declare const resourceHead: Query<{
     route: number;

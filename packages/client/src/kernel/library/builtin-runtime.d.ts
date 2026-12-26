@@ -46,5 +46,5 @@ export declare function readBuiltinOriginalInputs(pool: Pool, accountId: string,
             pin: import("@rezics/definitions").LibraryProfilePin | null;
         } | null;
     };
-    mapping: import("../semantic/identity-epoch-contract.ts").IdentityMapping;
+    mapping: import("../semantic/contract/identity-values.ts").IdentityMapping;
 }[]>;

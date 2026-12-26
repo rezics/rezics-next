@@ -2,7 +2,6 @@ import type { HostedChapterTarget, HostedChapterLanguages } from './hosted-chapt
 export declare const HOSTED_PUBLICATION_STAGING_STEP_LIMIT = 20;
 export declare const HOSTED_PUBLICATION_STAGING_BATCH_LIMIT = 1024;
 export type HostedPublicationStagingMode = 'whole' | 'selection';
-export type HostedPublicationStagingSourceKind = 'snapshot' | 'prefix' | 'ordered';
 export type HostedPublicationStagingState = 'collecting' | 'building' | 'closing' | 'ready' | 'sealed' | 'cancelled' | 'expired' | 'failed';
 export type HostedPublicationStagingLocator = Readonly<{
     catalogueId: string;
@@ -64,7 +63,6 @@ export type HostedPublicationStagedCandidate = Readonly<{
     occurrenceId: string;
     parentId: string | null;
     position: string;
-    sourceSegment: 'snapshot' | 'base' | 'append' | 'ordered';
     kind: 'part' | 'chapter';
     title: string | null;
     target: HostedChapterTarget | null;
@@ -92,9 +90,6 @@ export declare class HostedPublicationStagingNotFoundError extends Error {
     constructor();
 }
 export declare class HostedPublicationStagingExpiredError extends Error {
-    constructor();
-}
-export declare class HostedPublicationStagingCheckpointUnavailableError extends Error {
     constructor();
 }
 export declare function requireSafeSourceOrder(value: string): number;
