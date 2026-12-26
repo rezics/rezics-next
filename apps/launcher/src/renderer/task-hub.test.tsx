@@ -1,3 +1,4 @@
+import { manualModFixture } from './stories/manual-mods';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import type { TaskHubApi, TaskSnapshot } from '../shared/task-hub';
@@ -12,6 +13,10 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     const openGame = mock(() => {});
     const open = () => {};
     const api = {
+      ...manualModFixture([]),
+      reviewPortableModList: async () => null,
+      applyPortableModList: async () => null,
+      workbenchContext: async () => ({ libraries: [], games: [], loaders: [], commands: [], views: [] }),
       readTasks: () => initial.promise,
       onTasksChanged(listener: typeof publish) {
         publish = listener;

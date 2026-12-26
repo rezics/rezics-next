@@ -2,7 +2,7 @@ import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { InstallationPicker } from './installation-picker';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { forCloudAccount } from '../shared/cloud';
@@ -12,7 +12,7 @@ import { CloudPanel as Sources } from './library-cloud';
 import { CloudPanel as Profiles } from './profiles-cloud';
 import { CloudPanel as Saves } from './saves-cloud';
 import { CloudPanel as Sync } from './sync-cloud';
-import { GameIcon, instanceMetadata } from './installed-games';
+import { instanceMetadata } from './installed-games';
 import type { CloudProps } from './cloud-props';
 
 const destinations = [
@@ -24,48 +24,6 @@ const destinations = [
   { id: 'sync', label: 'Data and sync', Panel: Sync },
 ] as const;
 type Destination = (typeof destinations)[number]['id'];
-
-function InstallationPicker({ games, choose }: { games: Instance[]; choose(id: string): void }) {
-  const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(24);
-  const needle = query.trim().toLowerCase();
-  const matches = needle ? games.filter((game) => (game.name + ' ' + game.id).toLowerCase().includes(needle)) : games;
-  if (!games.length) return <p className="muted">Add a game to your local Library to connect an installation.</p>;
-  return (
-    <div className="grid min-w-0 gap-2">
-      <Input
-        type="search"
-        aria-label="Find a local installation"
-        placeholder="Find an installation by name or ID"
-        value={query}
-        onChange={(event) => {
-          setLimit(24);
-          setQuery(event.target.value);
-        }}
-      />
-      {!matches.length && <p role="status">No matching installations.</p>}
-      {matches.slice(0, limit).map((game) => (
-        <Button
-          key={game.id}
-          variant="outline"
-          className="h-auto justify-start whitespace-normal text-left"
-          onClick={() => choose(game.id)}
-        >
-          <GameIcon instance={game} />
-          <span className="grid min-w-0 gap-1 wrap-anywhere">
-            {game.name}
-            <span className="muted text-xs">{[...instanceMetadata(game), game.id].join(' · ')}</span>
-          </span>
-        </Button>
-      ))}
-      {limit < matches.length && (
-        <Button variant="ghost" onClick={() => setLimit(limit + 24)}>
-          Show more installations
-        </Button>
-      )}
-    </div>
-  );
-}
 
 export function CloudWorkspace({
   accountId,

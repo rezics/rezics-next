@@ -32,7 +32,7 @@ import { MinecraftFolderImport } from './folder';
 import { MinecraftContentPanel } from './content';
 import { MinecraftPacks, PackImport, type PackImportApi } from './packs';
 import type { LaunchProfileApi } from './launch-profiles';
-import { MinecraftPreparationPanel } from './preparation';
+import { MinecraftPreparationPanel, type ReadPreparationApi } from './preparation';
 import { MinecraftVersionPage } from './upgrade';
 import { MinecraftSettingsPanel } from './settings';
 import './journey.css';
@@ -245,7 +245,8 @@ function CreateMinecraftInstance({
 
 type MinecraftOverviewApi = MinecraftAccountApi &
   LaunchProfileApi &
-  Pick<DesktopApi, 'startMinecraftPreparation' | 'readMinecraftPreparation' | 'cancelMinecraftPreparation'>;
+  ReadPreparationApi &
+  Pick<DesktopApi, 'startMinecraftPreparation'>;
 
 function MinecraftOverview({
   api,

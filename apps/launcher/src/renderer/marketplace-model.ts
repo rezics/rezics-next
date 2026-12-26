@@ -28,6 +28,21 @@ export function extensionStatus(extension: WorkbenchExtension, safeMode: boolean
   ];
 }
 
+// Derive the runtime from the validated provider. Changing languages does not grant new permissions.
+export function extensionProviders({ id, contributes }: ExtensionManifest) {
+  const commands = (contributes.commands ?? []).map((item) => ({ ...item, kind: 'Command' }));
+  const loaders = (contributes.loaders ?? []).flatMap((item) =>
+    item.strategy === 'script' ? [{ ...item, kind: 'Mod loader' }] : [],
+  );
+  return [...commands, ...loaders].map((item) => ({
+    target: id + '/' + item.id,
+    title: item.title,
+    kind: item.kind,
+    game: item.game ?? 'Library',
+    runtime: typeof item.script === 'string' ? 'JavaScript' : 'WebAssembly',
+  }));
+}
+
 export function describeExtension(manifest: ExtensionManifest) {
   const { games, libraries, loaders, commands, views, surfaces, resources } = manifest.contributes;
   const kinds: string[] = [];
@@ -57,6 +72,9 @@ export function describeExtension(manifest: ExtensionManifest) {
     manifest.version,
     ...kinds,
     ...targets,
+    ...extensionProviders(manifest).map(({ runtime }) =>
+      runtime === 'WebAssembly' ? 'WebAssembly wasm' : 'JavaScript',
+    ),
     ...(manifest.dependencies?.flatMap(({ id, version, github }) => [id, version, github]) ?? []),
     ...Object.values(manifest.contributes).flatMap((entries) => entries.flatMap((entry) => [entry.title, entry.id])),
     ...(games?.flatMap((game) => [

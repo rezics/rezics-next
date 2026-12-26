@@ -3,7 +3,8 @@
 From **Installed**, open an [imported local game](local-game.md) and choose **Protected play**.
 This desktop prototype works without signing in. **Play** keeps the game's ordinary access and
 [tracking options](local-game.md#when-another-program-starts-the-game). A refused protected run
-never starts ordinary play.
+never starts ordinary play. Finish [BepInEx recovery](thunderstore.md#files-and-recovery) and choose
+**Mod profiles → Switch to original game** before reviewing a protected run.
 
 ## Review one run
 

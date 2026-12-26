@@ -1205,7 +1205,7 @@ function GameWorkspace({
               <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
             </Button>
           )}
-          {canLaunch && !session && instance.kind === 'local' && !instance.openSource && (
+          {canLaunch && !session && instance.kind === 'local' && !instance.openSource && !instance.modProfile && (
             <ProtectedPlay
               key={instance.id}
               api={api}
@@ -1232,7 +1232,7 @@ function GameWorkspace({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    if (setup)
+                    if (setup && !instance.openSource)
                       await api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
                     else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);

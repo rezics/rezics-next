@@ -19,6 +19,7 @@ clears it. Removing a package removes its settings and contributions while keepi
 
 Type a name, extension ID, publisher, executable, file suffix, command or target in **Search extensions**.
 Words can match different fields. The filters apply to included examples and installed extensions.
+Search for `JavaScript`, `WebAssembly` or `wasm` to find scripted commands and loaders by runtime.
 Search also includes declared dependency IDs, version ranges and GitHub hints. For Minecraft ZIP
 resource providers, use **Resources** and search by mod ID, folder or format. Select **Favorites** to
 find starred items or **Clear filters** to return to the full list.
@@ -28,6 +29,8 @@ searchable. Missing favorites have a separate list.
 **Show all examples** expands the [included catalogue](../../examples/launcher/extensions).
 The desktop bundles the reviewed source examples with the application.
 
+- Review **Fabric mod guide** for an offline [WebAssembly command](extension-sdk.md#webassembly-providers).
+  Expand **Code · WebAssembly** to check the target and command ID before installing.
 - Try **Local shelves** to add layouts to Library without writing scripts.
 - Search for `.pak` to compare two loader implementations. **Starlight** supplies the
   `example.starlight/game` target for **Starlight Loader** and **Starlight folders**.

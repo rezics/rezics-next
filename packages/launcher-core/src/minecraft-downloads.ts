@@ -1,3 +1,4 @@
+import { minecraftDownloadSummary } from '@rezics/launcher-contract';
 import { checksum, type MinecraftFolder, Version } from '@xmcl/core';
 import { download } from '@xmcl/file-transfer';
 import {
@@ -66,13 +67,12 @@ export class MinecraftDownloads {
   constructor(
     connection: Dispatcher,
     readonly signal: AbortSignal,
+    readonly summary = minecraftDownloadSummary('official'),
+    private readonly report?: () => Promise<void>,
   ) {
     const redirect = interceptors.redirect({ maxRedirections: 5 });
     this.dispatcher = connection.compose(redirect);
-    const profile = process.env.REZICS_MINECRAFT_MIRROR;
-    if (!profile || profile === 'official') return;
-    if (profile !== 'bmclapi') throw new Error('Set REZICS_MINECRAFT_MIRROR to official or bmclapi.');
-    this.mirror = connection;
+    if (summary.preferred === 'bmclapi') this.mirror = connection;
   }
 
   private mirrorDispatcher(connection: Dispatcher, source: string, sha1: string) {
@@ -113,7 +113,7 @@ export class MinecraftDownloads {
     // Only the original version document supplies the client location and checksum.
     const sha1 = /^\/v1\/packages\/([a-f\d]{40})\//u.exec(new URL(listed.url).pathname)?.[1];
     if (!sha1) throw new Error('Minecraft did not supply a version document checksum.');
-    await this.install({ url: listed.url, sha1 }, folder.getVersionJson(listed.id));
+    await this.install({ url: listed.url, sha1 }, folder.getVersionJson(listed.id), { metadata: true });
     this.signal.throwIfAborted();
     const version = await Version.parse(folder, listed.id);
     const client = version.downloads.client;
@@ -122,7 +122,11 @@ export class MinecraftDownloads {
     return version;
   }
 
-  async install({ url, sha1, size }: Download, destination: string, fallbacks: string[] = []) {
+  async install(
+    { url, sha1, size }: Download,
+    destination: string,
+    { fallbacks = [], metadata = false }: { fallbacks?: string[]; metadata?: boolean } = {},
+  ) {
     this.signal.throwIfAborted();
     if (!/^[a-f\d]{40}$/u.test(sha1)) throw new Error('Minecraft supplied an invalid file checksum.');
     const file = await fileInfo(destination);
@@ -131,10 +135,13 @@ export class MinecraftDownloads {
       file?.isFile() &&
       (expectedSize === undefined || file.size === expectedSize) &&
       (await checksum(destination, 'sha1')) === sha1
-    )
+    ) {
+      if (!metadata) this.summary.cached++;
       return;
+    }
 
-    const alternatives = this.mirror ? mirrorUrls(url) : [];
+    const alternatives = !metadata && this.mirror ? mirrorUrls(url) : [];
+    let mirrorMismatch = false;
     const staged = join(dirname(destination), `.rezics-${randomUUID()}.part`);
     let failure: unknown;
     try {
@@ -142,6 +149,10 @@ export class MinecraftDownloads {
         if (!source) continue;
         this.signal.throwIfAborted();
         const mirrored = alternatives.includes(source);
+        // Publish the first request and fallback promptly. Later counts travel with batch progress.
+        if (source === alternatives[0] && ++this.summary.mirrorAttempts === 1) await this.report?.();
+        if (alternatives.length && source === url && ++this.summary.mirrorFallbacks === 1) await this.report?.();
+        this.signal.throwIfAborted();
         try {
           // Use a fresh file handle per source so a shorter retry cannot retain bytes from a failed response.
           await download({
@@ -152,11 +163,15 @@ export class MinecraftDownloads {
             signal: this.signal,
             expectedTotal: expectedSize,
           });
-          if ((await checksum(staged, 'sha1')) !== sha1) {
-            throw new Error('Minecraft file checksum differs from its published checksum.');
-          }
-          if (expectedSize !== undefined && (await fileInfo(staged))?.size !== expectedSize) {
-            throw new Error('Minecraft file size differs from its published size.');
+          if (
+            (await checksum(staged, 'sha1')) !== sha1 ||
+            (expectedSize !== undefined && (await fileInfo(staged))?.size !== expectedSize)
+          ) {
+            if (mirrored && !mirrorMismatch) {
+              mirrorMismatch = true;
+              this.summary.mirrorMismatches++;
+            }
+            throw new Error('Minecraft file differs from its published checksum or size.');
           }
         } catch (error) {
           this.signal.throwIfAborted();
@@ -165,14 +180,18 @@ export class MinecraftDownloads {
         }
         this.signal.throwIfAborted();
         await rename(staged, destination);
+        if (metadata) return;
+        const verified = mirrored ? 'bmclapi' : source === url ? 'official' : 'mavenCentral';
+        this.summary[verified]++;
         if (alternatives.length) {
           this.receipts.push({
             officialUrl: url,
             requestedUrl: source,
-            source: mirrored ? 'bmclapi' : source === url ? 'official' : 'maven-central',
+            source: verified === 'mavenCentral' ? 'maven-central' : verified,
             sha1,
           });
         }
+        if (this.summary[verified] === 1) await this.report?.();
         return;
       }
       throw new Error('A Minecraft file could not be downloaded with its published checksum.', { cause: failure });
@@ -189,7 +208,8 @@ export class MinecraftDownloads {
         batch.map(({ download, destination }) => this.install(download, destination)),
       );
       for (const result of results) if (result.status === 'rejected') throw result.reason;
-      await report?.(start + batch.length);
+      if (report) await report(start + batch.length);
+      else await this.report?.();
     }
   }
 
