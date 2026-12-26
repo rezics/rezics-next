@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { choiceCopy } from '../../../studio/narrata-choice-copy';
 import { authorCopy } from '../../../studio/narrata-author-copy';
+import { trialMenuCopy } from '../../../studio/narrata-trial-menu';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { sourceHash } from '../../../studio/narrata-source-address';
 import { PageStory } from '../../page';
@@ -31,6 +33,30 @@ export const Draft: StoryObj<typeof meta> = {
       accountId={author.accountId}
       credentialMode="session"
       prepareFixture={prepareTrial}
+    />
+  ),
+};
+
+const opening = prepareManuscript('trial-opening');
+export const DelayedOpening: StoryObj<typeof meta> = {
+  name: 'Retry the published opening at the rail junction',
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const locale = getLocale();
+    const copy = trialMenuCopy(locale);
+    await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
+    await userEvent.click(await page.findByText(copy.play, {}, ready));
+    const retry = await page.findByRole('button', { name: m.studio_workspace_retry({}, { locale }) }, ready);
+    await userEvent.click(retry);
+    await page.findByRole('button', { name: 'Wait for another whistle' }, ready);
+  },
+  render: () => (
+    <PageStory
+      path={placedChapterPath}
+      visitor="Signed In"
+      accountId={author.accountId}
+      credentialMode="session"
+      prepareFixture={opening}
     />
   ),
 };

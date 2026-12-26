@@ -66,6 +66,7 @@ type Scenario =
   | 'first-save-changed'
   | 'many'
   | 'trial'
+  | 'trial-opening'
   | 'trial-review'
   | 'trial-problems'
   | 'translation'
@@ -88,7 +89,9 @@ async function manuscriptResponses(scenario: Scenario) {
   const review = scenario === 'trial-review';
   const problems = scenario === 'trial-problems';
   let interruptedQuay = problems;
-  const bilingual = problems || scenario === 'trial' || scenario === 'translation' || review;
+  const configuredOpening = scenario === 'trial-opening';
+  let openingRead: 'editor' | 'trial' | 'retry' = 'editor';
+  const bilingual = problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
@@ -130,7 +133,12 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        (scenario === 'published' || scenario === 'release' || review || correction || scenario === 'endings') &&
+        (scenario === 'published' ||
+          scenario === 'release' ||
+          configuredOpening ||
+          review ||
+          correction ||
+          scenario === 'endings') &&
           documentId === catalogueId
           ? 'published'
           : 'draft',
@@ -352,6 +360,7 @@ async function manuscriptResponses(scenario: Scenario) {
     return Response.json({ catalogueId, revisionId: publicationId });
   }
   if (scenario === 'release') release([id(74)]);
+  if (configuredOpening) release([id(74), id(77), id(79)], id(79));
   if (correction) {
     const write = (document: number, title: string, text: string, interactive = false) => {
       const body = fromPlainText(text, 'blocks');
@@ -480,7 +489,10 @@ async function manuscriptResponses(scenario: Scenario) {
         interruptedQuay = false;
         return Response.json({}, { status: 503 });
       }
-      if (endpoint === 'metadata') return Response.json({ ...revision, occurrence });
+      if (endpoint === 'metadata') {
+        if (configuredOpening && openingRead === 'editor') openingRead = 'trial';
+        return Response.json({ ...revision, occurrence });
+      }
       if (endpoint === 'languages')
         return Response.json({
           ...revision,
@@ -534,6 +546,10 @@ async function manuscriptResponses(scenario: Scenario) {
       if (searchParams.get('kind') === 'publication') {
         const frozen = releases.get(selected ?? publicationId ?? '');
         if (!frozen) return missing();
+        if (openingRead === 'trial' && selected && pathname === catalogue) {
+          openingRead = 'retry';
+          return Response.json({}, { status: 503 });
+        }
         const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
         return Response.json(
           pathname === catalogue

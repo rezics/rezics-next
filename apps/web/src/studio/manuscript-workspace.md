@@ -96,7 +96,8 @@ Confirming removes just that occurrence from the draft. Earlier releases keep th
 
 Open a chapter from its placement in the table of contents. Choose **Play draft** →
 **Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
-is still available, or the first accessible chapter. To try a different opening, choose
+is still available, or the first accessible chapter. If Studio cannot reach the current
+release, choose **Retry the same operation** to check its opening again. To try a different opening, choose
 **Route inspector**, find the chapter and choose **Use as trial opening**. This changes only
 the trial in this editor.
 

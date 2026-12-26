@@ -564,7 +564,8 @@ the group, row and field within the option. The
 own release acceptance for direct, prepared and single-chapter changes.
 
 The [Play a draft stories](../stories/content/studio/narrata-trial.stories.tsx) cover two routes
-through a shared chapter, an interrupted read, a blocked return, an unlinked appendix, a loop and
+through a shared chapter, a [delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)
+at the third placement, an interrupted read, a blocked return, an unlinked appendix, a loop and
 a bilingual release with an omitted destination and a changed rule.
 
 ## Working preview

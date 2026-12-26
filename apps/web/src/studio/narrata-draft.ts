@@ -4,6 +4,7 @@ import type { StudioResult } from './contract';
 import {
   hostedBookNative,
   hostedOutlineWindowNative,
+  hostedPublicationPointNative,
   readHostedDraftBody,
   readHostedDraftLanguages,
 } from './hosted-actions';
@@ -36,7 +37,7 @@ export type DraftBinding = {
   locale: Locale;
 };
 
-/** Metadata is paged, bodies are read by exact private placement. No reader progress or publication lookup. */
+/** The current release supplies only the optional entry. Every body is read by exact private placement. */
 export function createDraftSource({ outline, viewer, current, locale }: DraftBinding) {
   const { catalogueId, revision: revisionId } = outline;
   const address = { catalogueId, revisionId, expectedViewer: viewer, locale };
@@ -58,6 +59,16 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
     if (result?.error.kind === 'denied') throw new DraftIssue('retired');
     if (result?.error.kind === 'invalid') throw new DraftIssue('invalid');
     throw new DraftIssue(result?.error.notFound ? 'missing' : 'unavailable');
+  }
+
+  async function publishedEntry(publicationId: string, signal: AbortSignal) {
+    const publication = await request(signal, () =>
+      hostedPublicationPointNative.readMetadata(
+        { catalogueId, kind: 'publication', revisionId: publicationId },
+        signal,
+      ),
+    );
+    return publication.gamebookEntryId;
   }
 
   async function page(cursor: string | null, signal: AbortSignal): Promise<DraftPage> {
@@ -136,5 +147,5 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
     const body = await request(signal, () => readHostedDraftBody({ data, signal }));
     return { body, target };
   }
-  return { page, chapter, languages, read };
+  return { page, chapter, languages, read, publishedEntry };
 }

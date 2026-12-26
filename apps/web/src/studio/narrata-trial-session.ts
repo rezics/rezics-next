@@ -20,7 +20,6 @@ import {
 import { sameBookDocument, sameBookSource, type BookDocument } from './contract';
 import { createDraftSource, DraftIssue, type DraftBinding, type DraftChapter } from './narrata-draft';
 import { sameHostedTarget } from './hosted-contract';
-import { hostedPublicationPointNative } from './hosted-actions';
 
 export type TrialBinding = DraftBinding & {
   publicationId?: string | null | undefined;
@@ -81,22 +80,17 @@ export class TrialBook {
   }
 
   async opening(signal: AbortSignal) {
-    const { publicationId, outline, current } = this.binding;
+    const { publicationId } = this.binding;
     if (publicationId) {
-      const result = await hostedPublicationPointNative.readMetadata(
-        { catalogueId: outline.catalogueId, kind: 'publication', revisionId: publicationId },
-        signal,
-      );
-      signal.throwIfAborted();
-      if (!current() || (!result.ok && result.error.kind === 'denied')) throw new DraftIssue('retired');
-      const configured = result.ok && result.value.gamebookEntryId;
-      if (configured) {
-        try {
+      try {
+        const configured = await this.source.publishedEntry(publicationId, signal);
+        if (configured) {
           await this.verify(configured, signal);
           return configured;
-        } catch (error) {
-          if (!(error instanceof DraftIssue && error.kind === 'missing')) throw error;
         }
+      } catch (error) {
+        // A delayed metadata read can still point at a later chapter. Retry it before choosing an opening.
+        if (!(error instanceof DraftIssue && error.kind === 'missing')) throw error;
       }
     }
     while (!this.directory.size && this.more) await this.next(signal);
