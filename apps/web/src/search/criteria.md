@@ -88,6 +88,23 @@ plain Book search, offer an explicit link that removes them, preserving text, ex
 ordered display languages. Keep individual removal available without metadata. Leave scopes,
 operators, saved conditions and other refinements to their existing controls.
 
+## Find a creative asset
+
+[Browse](../discovery/browse.tsx) submits CreativeAsset and AssetVersion together in one
+Type alternative. Keep that group editable in the released picker. Every selected statement
+and the text constrain the hit itself. A parent cannot supply a version's missing property.
+
+[Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
+for a single model or sprite kind. Share the Filters draft, option recovery and submission.
+Keep the original code when a value has no label. The [artist stories](../stories/discover/search/creative-assets.stories.tsx)
+check the submitted request and the return to the selected result.
+
+Only an explicit square tile size, column count and row count on a tight grid can produce
+the four exact quantity ranges. Show the calculated whole sheet before Apply. Group removal
+clears those four predicates together. Keep partial or incompatible sheet ranges in More
+filters and preserve the unit from the release. Never infer a commercial grant, file identity
+or a per-cell predicate from Search results.
+
 ## Label the exact selection
 
 The [bounded preview](search-application.ts) gives resource language and Type the first slots,

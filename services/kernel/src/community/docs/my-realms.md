@@ -8,6 +8,10 @@
 
 The Realm home exposes membership and following as independent actions. Public self-join and manager add-member
 return `202 { workflowId }`. Protected Realms require manager admission via `POST /v1/realms/{realmId}/members`.
+The initiator must be a different account from the target in a protected Realm. Adding yourself
+through management is a self-join and requires public visibility. The roster checks the final Realm read.
+New commands check the existing active Realm read before writing a workflow receipt. The workflow repeats
+the check at authorization and under the existing publication lock.
 The durable join step can add the corresponding Realm follow. An explicit unfollow takes precedence over an
 implied follow when a later join settles. Leaving or manager removal preserves the existing follow. A ban can remove a membership-implied follow without altering an explicit follow.
 Roles alone create neither membership nor a My Realms entry.

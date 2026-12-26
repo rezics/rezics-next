@@ -166,7 +166,9 @@ grants, protected non-member and guest.
    joining it are independent.
 2. Check the directory card, address, ID route, Home and sitemap before and after protection
    or removal. A protected outsider receives the same 404 as for a missing Realm. A manager
-   can add a member. Follow alone supplies no read permission. Leave and rejoin while a
+   can review a profile from the creation receipt, cancel a namesake and add the intended reader.
+   Check the original link, discussion and Your Realms with the reader's own session. Remove them
+   and repeat without another read grant. Follow alone supplies no read permission. Leave and rejoin while a
    previous operation is retrying. Apply only the follow change owned by that episode.
    Preserve an explicit follow and a newer membership.
 3. Exercise all six membership steps, including finalization, cancellation, replay and
@@ -195,7 +197,8 @@ grants, protected non-member and guest.
 [Protected ban](../../services/kernel/test/community/ban-protected-http.test.ts) ·
 [Independent grants](../../services/kernel/test/access/ban-precedence-outcomes.test.ts) ·
 [Subject discussion](../../services/kernel/test/content/realm-subject-discussion.test.ts) ·
-[Served Realms](../../apps/web/tests/native/native-realms-spaces.host.test.ts)
+[Served Realms](../../apps/web/tests/native/native-realms-spaces.host.test.ts) ·
+[First protected reader](../../apps/web/tests/native/protected-realm-members.host.test.ts)
 
 ## Home and discovery
 

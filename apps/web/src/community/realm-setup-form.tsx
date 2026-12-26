@@ -13,6 +13,7 @@ import {
   type AuthoringLocation,
 } from '../threads/authoring-departure';
 import { IdentifierDetail } from '../resource-identifier';
+import { RealmMembersLink } from './members/entry';
 import { ManagementReferences } from './members/management-ui';
 import { isRealmContextId } from './realm-context';
 import { ContextIdentity, SetupContextPickerField } from './setup-context-picker-field';
@@ -273,7 +274,7 @@ function RealmSetupFormVisit({
         <div className="space-y-2">
           {created && (
             <p role="status" className="text-sm font-medium">
-              {m.realm_setup_saved_hint()}
+              {m.realm_setup_created()}
             </p>
           )}
           <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
@@ -293,7 +294,13 @@ function RealmSetupFormVisit({
             {m.realm_setup_visibility()} ·{' '}
             {realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
           </p>
-          <div className="flex flex-wrap gap-x-4">
+          {created && canReturn && (
+            <p className="text-sm leading-6">
+              {realm.visibility === 'protected' ? m.realm_setup_created_protected() : m.realm_setup_created_public()}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {created && canReturn && <RealmMembersLink realmId={realm.id} label={m.realm_members_add_member()} />}
             {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
               <Link
                 ref={catalogueLink}
@@ -399,7 +406,11 @@ function RealmSetupFormVisit({
                       {value === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
                     </span>
                     <span id={`${controlsId}-${value}-hint`} className="block text-sm text-muted-foreground">
-                      {value === 'public' ? m.realm_setup_public_hint() : m.realm_setup_protected_hint()}
+                      {value === 'public'
+                        ? m.realm_setup_public_hint()
+                        : realm
+                          ? m.realm_setup_protected_hint()
+                          : m.realm_setup_protected_create_hint()}
                     </span>
                   </span>
                 </label>
@@ -462,7 +473,11 @@ function RealmSetupFormVisit({
           </div>
           {!realm && (
             <div className="flex items-center gap-2 text-sm">
-              <p>{m.realm_setup_membership_hint()}</p>
+              <p>
+                {visibility === 'protected'
+                  ? m.realm_setup_protected_membership_hint()
+                  : m.realm_setup_membership_hint()}
+              </p>
               {caller.binding.subject && (
                 <ManagementReferences>
                   <IdentifierDetail value={caller.binding.subject} label={m.lifecycle_account_id()} />

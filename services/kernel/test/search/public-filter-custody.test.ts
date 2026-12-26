@@ -1,3 +1,4 @@
+import interruptedOpenPit from '../../src/search/interrupted-open-pit.sql';
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
 import { encodePageWork, tree } from '../../src/search/public-filter-codec.ts';
@@ -119,6 +120,37 @@ async function append(
   }
   return execution;
 }
+
+test('a lost opening can recover only its unique expired unclaimed receipt at this exact cut', async () => {
+  const f = await setup(undefined, 0);
+  const expired = Date.now() + 600_000;
+  const find = (now: number, covered = f.covered) =>
+    interruptedOpenPit.run(pool, {
+      partition_no: 0,
+      registration: f.registration.id,
+      covered: JSON.stringify(tree(covered, 'value')),
+      now_ms: String(now),
+    });
+  try {
+    expect(await find(Date.now())).toBeFalsy();
+    expect(await find(expired, cut())).toBeFalsy();
+    expect((await find(expired))?.observation).toBe(f.queried.snapshot.observation);
+    const second = await registry.openPit(
+      { registration: f.registration, covered: f.covered, keepAliveMs: 300_000 },
+      search,
+      context(),
+    );
+    if (second.status !== 'retained') throw new Error(second.reason);
+    try {
+      expect(await find(expired)).toBeFalsy();
+    } finally {
+      await registry.closeObservation(second.queried, search, context());
+    }
+  } finally {
+    await registry.closeObservation(f.queried, search, context());
+  }
+  expect(await find(expired)).toBeFalsy();
+});
 
 test('publication retires only confirmed, expired, childless PIT receipts on its registration', async () => {
   const f = await setup(undefined, 0);

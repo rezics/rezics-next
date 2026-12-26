@@ -53,6 +53,7 @@ import {
   readNativePublicFilterPublicationCompletion,
   readNativePublicFilterRepairStart,
 } from './native-bindings.ts';
+import interruptedOpenPit from './interrupted-open-pit.sql';
 import repairSave from './public-filter-custody-repair-save.sql';
 import repairCurrent from './public-filter-custody-repair-current.sql';
 import repairEffectSave from './public-filter-custody-repair-effect-save.sql';
@@ -4566,7 +4567,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       }
       if (old?.consumer_work && !attached) {
-        const retained = decodeWork(old.consumer_work);
+        let encoded = old.consumer_work;
+        const retained = decodeWork(encoded);
+        if (
+          !publication &&
+          !config.discoveryTarget &&
+          retained.bootstrap.coveragePublication &&
+          retained.bootstrap.snapshot === 'pit' &&
+          isDeepStrictEqual(retained.bootstrap.consumer, registered.consumer) &&
+          isDeepStrictEqual(retained, initialCaptureWork(registration, retained.bootstrap))
+        ) {
+          // An interrupted opener can leave a retained PIT before its work CAS.
+          // Recover only the original expired receipt. The normal Source fence
+          // and physical close below still decide whether the claim can retire.
+          reservePageWork({ m }, { points: 2, keys: 4, writes: 0 });
+          const original = await interruptedOpenPit.run(m.pool, {
+            partition_no: registration.partition,
+            registration: registration.id,
+            covered: encodeNative(retained.bootstrap.covered),
+            now_ms: String(Date.now()),
+          });
+          if (original) {
+            const q = decodeNative<PublicFilterQueriedObservation>(original.queried);
+            if (
+              q.snapshot.kind !== 'pit' ||
+              q.snapshot.observation !== original.observation ||
+              !isDeepStrictEqual(q.consumer, registered.consumer) ||
+              encodeNative(q) !== original.queried
+            )
+              return m.unavailable('observation_lost');
+            retained.queried = q;
+            encoded = await save(retained, encoded, true, m);
+          }
+        }
         // A previous request may have ended between physical adoption and the Search handoff.
         const releaseAdopted = bootstrapBinding(binding) && binding.releaseAdoptedRegistration;
         const claim =
@@ -4575,7 +4608,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 bootstrap: retained.bootstrap.id,
                 registration: registration.id,
                 observation: retained.queried.snapshot.observation,
-                work: old.consumer_work,
+                work: encoded,
               }
             : undefined;
         let handoff;
@@ -4598,7 +4631,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           bootstrapBinding(binding) &&
           binding.fenceExpiredRegistration
         ) {
-          const claim = { bootstrap: retained.bootstrap.id, registration: registration.id, work: old.consumer_work };
+          const claim = { bootstrap: retained.bootstrap.id, registration: registration.id, work: encoded };
           const fence = m.takePreparation(await binding.fenceExpiredRegistration(claim, context));
           if (fence.status === 'fenced') {
             const observations = retained.materializing
@@ -4650,15 +4683,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           // segment behind. Fund the same bounded progress when resuming that cut.
           const resumeSubjectPreparation =
             page !== undefined && !config.discoveryTarget && !publication && retained.bootstrap.snapshot === 'prepared';
-          return await advanceCapture(
-            retained,
-            old.consumer_work,
-            m,
-            context,
-            page,
-            publication,
-            resumeSubjectPreparation,
-          );
+          return await advanceCapture(retained, encoded, m, context, page, publication, resumeSubjectPreparation);
         }
       }
       if (config.discoveryPreparation === 'enrollment') {
