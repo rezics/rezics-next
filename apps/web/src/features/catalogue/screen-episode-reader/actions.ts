@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient } from '../../../kernel/client';
-import { screenSeriesId } from '../screen-episode-membership';
+import { screenSeriesId } from '../screen-episode-membership.ts';
 import { isScreenType, readScreenProfile } from '../screen-profile';
 import { readScreenProfileForReader } from './read';
 

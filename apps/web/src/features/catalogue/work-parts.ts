@@ -1,5 +1,5 @@
 import { workLinkProperty } from './work-lists';
-import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership';
+import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership.ts';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';

@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { WorkPartsSession } from '../../features/catalogue/work-parts-session';
-import { screenSeriesId } from '../../features/catalogue/screen-episode-membership';
+import { screenSeriesId } from '../../features/catalogue/screen-episode-membership.ts';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';

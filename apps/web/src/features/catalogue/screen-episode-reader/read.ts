@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
-import { episodeMembershipProperty } from '../screen-episode-membership';
+import { episodeMembershipProperty } from '../screen-episode-membership.ts';
 import { readScreenProfile, type ScreenRead } from '../screen-profile';
 import { WORK_PARTS_PAGE_CAP, partStreams } from '../work-parts';
 

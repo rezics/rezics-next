@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { createScreenPartHref, episodeType, seasonType, seriesPartsHref } from './screen-episode-membership';
+import { createScreenPartHref, episodeType, seasonType, seriesPartsHref } from './screen-episode-membership.ts';
 
 const action =
   'ui-touch-target inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-destination hover:underline';

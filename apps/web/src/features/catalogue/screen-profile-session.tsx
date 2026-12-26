@@ -19,7 +19,7 @@ import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelati
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { createCatalogueScreen, loadScreenProfile } from './screen-profile-actions';
-import type { ScreenPartType } from './screen-episode-membership';
+import type { ScreenPartType } from './screen-episode-membership.ts';
 import { ScreenProfile } from './screen-profile-view';
 import { ScreenProfileReader } from './screen-profile-reader';
 import {
