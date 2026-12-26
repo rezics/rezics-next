@@ -94,7 +94,7 @@ beforeAll(async () => {
     ...native,
     command: (pool, input, execute) => {
       executions++;
-      return 'principal' in input ? native.command(pool, input, execute) : native.command(pool, input, execute);
+      return native.command(pool, input, execute);
     },
     projectBatch: (pool, input) => {
       projections++;

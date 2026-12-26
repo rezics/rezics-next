@@ -55,7 +55,7 @@ async function append(
   previousKind: 'upvote' | 'downvote' | 'like' | null,
   kind: 'upvote' | 'downvote' | 'like' | null,
 ) {
-  return runCommand(db.pool, { partition: partitionOf(actorRoute) }, async () => ({
+  return runCommand(db.pool, { maintenance: true, partition: partitionOf(actorRoute) }, async () => ({
     value: null,
     events: [
       {

@@ -106,7 +106,8 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
       f.pool,
       {
         partition: store.controlPartition,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       (tx) =>
@@ -158,7 +159,7 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
   expect((await store.readJob(f.pool, job))?.mapping?.frontier).toEqual(saved?.mapping?.frontier);
   // No fake Search/Library implementation: STORE/mapping acceptance remains independently runnable.
   await expect(
-    runCommand(f.pool, { partition: store.controlPartition }, (tx) => store.publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: store.controlPartition }, (tx) => store.publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
 });

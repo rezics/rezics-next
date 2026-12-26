@@ -69,7 +69,7 @@ test('links projection work grows with changed links and stays flat in in-degree
             order_key: '0name',
           }));
         }).flat();
-        await runCommand(db.pool, { partition: (route + 16) >>> 4 }, async () => ({
+        await runCommand(db.pool, { maintenance: true, partition: (route + 16) >>> 4 }, async () => ({
           value: null,
           events: [
             {
@@ -158,7 +158,7 @@ test('one inbound page keeps direct credits and forwards only current redirects 
     order_key: '1',
   }));
   const partition = (route + 16) >>> 4;
-  const command = await runCommand(db.pool, { partition }, async () => ({
+  const command = await runCommand(db.pool, { maintenance: true, partition }, async () => ({
     value: null,
     events: [
       { type: LINKS_CHANGED, subject: holder, data: { subject: holder, revision: 2, security_revision: 0, changes } },

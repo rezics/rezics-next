@@ -54,7 +54,7 @@ const drive = (partition: number, after?: ContextRoleOccurrence) =>
     { partition, ...(after === undefined ? {} : { after }) },
   );
 const deliver = (source: ContextRoleOccurrence) =>
-  runCommand(f.pool, { partition: partitionOf(source.route) }, async (tx) =>
+  runCommand(f.pool, { maintenance: true, partition: partitionOf(source.route) }, async (tx) =>
     noEffect(await deliverContextRoleProvenance(tx, source)),
   );
 
@@ -78,7 +78,9 @@ test('A failed native History dispatch rejects replay and foreign handles withou
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: home }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { maintenance: true, partition: home }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,
     next_run='-infinity' WHERE job_id=$1`,
@@ -140,7 +142,7 @@ test('A failed native History dispatch rejects replay and foreign handles withou
     routeOf(other),
     other,
   ]);
-  await runCommand(f.pool, { partition: partitionOf(routeOf(other)!) }, async (tx) =>
+  await runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(other)!) }, async (tx) =>
     noEffect(await admitSharedHistory(tx, other, otherJob)),
   );
   await f.admin.query(
@@ -336,7 +338,8 @@ async function unresolvedContextRoles(route: number, count: number) {
     f.pool,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId: 'internal-access', requestedBy: null },
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+      basis: { clientId: 'internal-access', requestedBy: null },
     },
     async (tx, command) => {
       const events: CommandEvent[] = [];
@@ -438,7 +441,7 @@ test('source identity is immutable, unavailable delivery cannot be forged, and n
       ]),
     ).rejects.toThrow();
   await expect(
-    runCommand(f.pool, { partition: partitionOf(source.route) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: partitionOf(source.route) }, async (tx) => {
       await deliverContextRoleProvenance(tx, source);
       throw new Error('native transaction failed');
     }),
@@ -472,7 +475,9 @@ test('selected History retries a local abort on one debit and retains progress a
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: home }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { maintenance: true, partition: home }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,
     scan_partition=4096,next_run='-infinity' WHERE job_id=$1`,

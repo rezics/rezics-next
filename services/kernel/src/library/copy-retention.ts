@@ -46,6 +46,7 @@ export async function registerCopyRetention({ pool, client, clock }: WorkContext
       const result = await runCommand(
         pool,
         {
+          maintenance: true,
           partition: partitionOf(key.route),
           deadline: workStepDeadline(),
           clock,

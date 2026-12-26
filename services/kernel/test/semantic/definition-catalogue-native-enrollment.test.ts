@@ -226,7 +226,7 @@ test('Catalogue root closure serializes enrollment and final publication require
       ]),
     );
     const enroll = (key: string) =>
-      runCommand(f.database.pool, { partition: 0 }, async (tx) => ({
+      runCommand(f.database.pool, { maintenance: true, partition: 0 }, async (tx) => ({
         value: await enrollCatalogueConsumer(tx, first.rootDigest, {
           consumer: { source: 'native-test-source', key },
           provenance: { ownerGeneration: '1', restoreGeneration: '1' },
@@ -284,7 +284,7 @@ test('Catalogue root closure serializes enrollment and final publication require
     }));
     expect((await p.activate(next, head)).status).toBe(503);
     // The native Source's old-owner/restore receipt is durably present but no longer current.
-    await runCommand(f.database.pool, { partition: 0 }, async (tx) => {
+    await runCommand(f.database.pool, { maintenance: true, partition: 0 }, async (tx) => {
       for (const capture of captures)
         await tx.query(
           `INSERT INTO semantic.catalogue_test_source
@@ -305,7 +305,7 @@ test('Catalogue root closure serializes enrollment and final publication require
       catalogueConsumerCaptureDigest(captures[0]!),
     ]);
     expect((await p.activate(next, head)).status).toBe(503);
-    await runCommand(f.database.pool, { partition: 0 }, async (tx) => {
+    await runCommand(f.database.pool, { maintenance: true, partition: 0 }, async (tx) => {
       for (const capture of captures)
         await tx.query('UPDATE semantic.catalogue_test_source SET capture_digest=$2,receipt=$3 WHERE id=$1', [
           capture.id,

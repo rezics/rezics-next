@@ -133,8 +133,10 @@ export async function prepareRecordPurgeAuthority(
   const partition = partitionOf(
     routeOf('subjectId' in copied ? copied.subjectId : copied.kind === 'context' ? copied.contextId : copied.zoneId)!,
   );
-  const read = await runCommand(deps.pool, { partition, deadline: context.deadline, clock: deps.clock }, async (tx) =>
-    noEffect(await source(tx, copied)),
+  const read = await runCommand(
+    deps.pool,
+    { maintenance: true, partition, deadline: context.deadline, clock: deps.clock },
+    async (tx) => noEffect(await source(tx, copied)),
   );
   if (!read.value) return null;
   const authority = Object.freeze(Object.create(null)) as RecordPurgeAuthority;
@@ -149,7 +151,7 @@ export async function readRecordPurgeAuthoritySource(
   const saved = binding(authority);
   const read = await runCommand(
     deps.pool,
-    { partition: saved.partition, deadline: context.deadline, clock: deps.clock },
+    { maintenance: true, partition: saved.partition, deadline: context.deadline, clock: deps.clock },
     async (tx) => noEffect(await lockRecordPurgeAuthoritySource(tx, authority)),
   );
   if (read.epoch !== saved.epoch) throw new CommandUnavailableError('moved', saved.partition);

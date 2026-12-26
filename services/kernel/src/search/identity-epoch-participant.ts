@@ -308,7 +308,7 @@ export function createSearchIdentityEpochParticipant(options: {
           const roles = await identityErasureRoles(pool, ref.jobId);
           const staged = await runCommand(
             pool,
-            { partition: identityJobPartition(ref), deadline, clock: configuration.clock },
+            { maintenance: true, partition: identityJobPartition(ref), deadline, clock: configuration.clock },
             async (tx) => {
               await requireCurrentSearchIdentityDirectory(tx, ref, directory);
               const change = await readSearchIdentityDirectoryOriginal(tx, ref, directory);
@@ -376,7 +376,7 @@ export function createSearchIdentityEpochParticipant(options: {
             const roles = await identityErasureRoles(pool, ref.jobId);
             const staged = await runCommand(
               pool,
-              { partition: identityJobPartition(ref), deadline, clock: configuration.clock },
+              { maintenance: true, partition: identityJobPartition(ref), deadline, clock: configuration.clock },
               async (tx) => {
                 await requireCurrentSearchIdentityDirectory(tx, ref, directory);
                 bindSearchIdentityJobRoles(tx, ref, roles);
@@ -477,7 +477,7 @@ export function createSearchIdentityEpochParticipant(options: {
         // A lost response reuses the still-selected original or reads the committed checkpoint.
         const progress = await runCommand(
           pool,
-          { partition: identityJobPartition(ref), deadline, clock: configured.configuration.clock },
+          { maintenance: true, partition: identityJobPartition(ref), deadline, clock: configured.configuration.clock },
           async (tx) => {
             await requireCurrentSearchIdentityDirectory(tx, ref, directory);
             const retired = await tx.query(advanceSearchIdentityOriginalSql, [

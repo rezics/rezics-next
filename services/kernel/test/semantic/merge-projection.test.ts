@@ -33,7 +33,7 @@ async function subjects(count: number) {
     const route = nextRoute;
     nextRoute += 16;
     const id = newId(route);
-    await runCommand(pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx, { transactionId }) => {
       await tx.query(
         `INSERT INTO semantic.subject (route, subject_id, type, current_release, recorded_transaction_id)
          VALUES ($1, $2, 'schema:Person', $3, $4)`,
@@ -52,7 +52,7 @@ async function subjects(count: number) {
 }
 
 async function merge(id: string, survivor: string) {
-  return runCommand(pool, { partition: partition(id) }, async (tx, { transactionId }) => {
+  return runCommand(pool, { maintenance: true, partition: partition(id) }, async (tx, { transactionId }) => {
     const latest = await tx.query(
       'SELECT revision, release FROM semantic.revision WHERE route=$1 AND subject_id=$2 ORDER BY revision DESC LIMIT 1',
       [routeOf(id), id],
@@ -82,7 +82,7 @@ async function seedSources(id: string, route: number, count: number) {
     if (!fact?.statement_id) throw new Error('Expected a routed author statement');
     return { source, statement: fact.statement_id, slot: fact.slot_id, body: fact.body };
   });
-  await runCommand(pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx, { transactionId }) => {
     const values = [route, rows.map(({ source }) => source), bundledDigest, transactionId];
     await tx.query(
       `INSERT INTO semantic.subject (route, subject_id, type, current_facts, current_release, recorded_transaction_id)
@@ -117,7 +117,7 @@ async function seedLinks(id: string, count: number) {
   const route = nextRoute;
   nextRoute += 16;
   const rows = await seedSources(id, route, count);
-  await runCommand(pool, { partition: partition(id) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partition(id) }, async (tx, { transactionId }) => {
     await tx.query(
       `INSERT INTO semantic.inbound_link
        (route, subject_id, property, source_subject_id, statement_id, source_type, source_revision, present, recorded_transaction_id)
@@ -139,7 +139,7 @@ async function seedOutboundRelations(id: string, count: number) {
     slot: randomUUID(),
     order_key: String(index).padStart(8, '0'),
   }));
-  await runCommand(pool, { partition: partition(id) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partition(id) }, async (tx, { transactionId }) => {
     const values = JSON.stringify(rows);
     await tx.query(
       `INSERT INTO semantic.outbound_link
@@ -311,7 +311,7 @@ test('link changes reaching a redirected target are forwarded and a newer remova
     { subject: seeded!.source, property: 'schema:author', statement: seeded!.statement },
   ]);
   await merge(id, survivor);
-  await runCommand(pool, { partition: partition(source) }, async () => ({
+  await runCommand(pool, { maintenance: true, partition: partition(source) }, async () => ({
     value: null,
     events: [
       {

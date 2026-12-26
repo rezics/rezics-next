@@ -273,7 +273,7 @@ test.serial(
       // Board takedown is no longer mounted. Its retained event still needs
       // the decision committed in the same transaction for the party locator.
       const invalidated = await world.capture(boardHome, () =>
-        runCommand(world.pool, { partition: boardHome }, async (tx, { transactionId }) => {
+        runCommand(world.pool, { maintenance: true, partition: boardHome }, async (tx, { transactionId }) => {
           await insertDecision.run(tx, {
             route: boardRoute,
             decision_id: newId(boardRoute),

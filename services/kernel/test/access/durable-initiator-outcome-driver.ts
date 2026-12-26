@@ -747,8 +747,8 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
             {
               partition: partitionOf(resource.route),
               deadline: context.deadline,
+              principal: { kind: 'account', id: authorActor.accountId },
               basis: {
-                actorAccountId: authorActor.accountId,
                 clientId: authorActor.clientId,
                 requestedBy: authorActor.requestedBy,
               },

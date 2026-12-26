@@ -99,7 +99,7 @@ async function prepare(
   if (work.kind !== 'candidate') {
     const context = work.kind === 'context';
     const metadata = (
-      await runCommand(pool, { partition: partitionOf(work.route), clock, deadline }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: partitionOf(work.route), clock, deadline }, async (tx) =>
         noEffect(
           await tx.query<{ deletion_generation: string | null }>(
             `SELECT deletion_generation FROM ${context ? 'semantic.context' : 'zones.zone'}
@@ -124,7 +124,7 @@ async function prepare(
     return { authority, document: null, documentId: null, history };
   }
   const metadata = (
-    await runCommand(pool, { partition: partitionOf(work.route), clock, deadline }, async (tx) =>
+    await runCommand(pool, { maintenance: true, partition: partitionOf(work.route), clock, deadline }, async (tx) =>
       noEffect(
         await tx.query<{ revision: number; deletion_generation: string; document_id: string | null }>(
           `SELECT l.revision,l.deletion_generation,d.document_id FROM semantic.record_lifecycle l
@@ -170,8 +170,10 @@ export function semanticRetention(pool: Pool, options: Readonly<{ clock?: () => 
       for (;;) {
         if (Date.now() >= deadline) throw new CommandUnavailableError('deadline', input.partition);
         const observed = (
-          await runCommand(pool, { partition: input.partition, deadline, clock: options.clock }, async (tx) =>
-            noEffect(await select(tx, input)),
+          await runCommand(
+            pool,
+            { maintenance: true, partition: input.partition, deadline, clock: options.clock },
+            async (tx) => noEffect(await select(tx, input)),
           )
         ).value;
         if (observed.receipt) return observed.receipt;
@@ -180,7 +182,7 @@ export function semanticRetention(pool: Pool, options: Readonly<{ clock?: () => 
         try {
           const result = await runCommand(
             pool,
-            { partition: input.partition, deadline, clock: options.clock },
+            { maintenance: true, partition: input.partition, deadline, clock: options.clock },
             async (tx, command) => {
               await tx.query(
                 `INSERT INTO semantic.record_retention_home(partition_no) VALUES($1) ON CONFLICT DO NOTHING`,

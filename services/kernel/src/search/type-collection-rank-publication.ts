@@ -48,7 +48,7 @@ async function readBuild(tx: CommandTransaction, allocation: Allocation, lock = 
 }
 
 async function admitBuild(pool: Pool, allocation: Allocation, deadline: number): Promise<void> {
-  await runCommand(pool, { partition: 0, deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
     // Only trusted, activated native Subject publications establish the population.
     await tx.query(lockPublicationFence, [allocation.physicalTarget]);
     const inserted = await tx.query(
@@ -161,7 +161,7 @@ async function saveBaseline(
   effects: readonly TypeCollectionRankEffect[],
   deadline: number,
 ): Promise<boolean> {
-  const saved = await runCommand(pool, { partition: 0, deadline }, async (tx) => {
+  const saved = await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
     const current = await readBuild(tx, allocation, true);
     if (
       !current ||
@@ -218,7 +218,7 @@ async function drainDirty(
   deadline: number,
 ): Promise<void> {
   const home = rows[0]!.partition_no;
-  await runCommand(pool, { partition: 0, deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
     const build = await readBuild(tx, allocation, true);
     if (!build) throw new SearchUnavailableError('Collection rank allocation changed before settlement');
     await settleTypeCollectionRank(
@@ -233,7 +233,7 @@ async function drainDirty(
     );
     return noEffect(undefined);
   });
-  await runCommand(pool, { partition: home, deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: home, deadline }, async (tx) => {
     // A producer can replace the processed version before this acknowledgement.
     await tx.query(
       `DELETE FROM search.type_collection_rank_dirty d
@@ -266,18 +266,23 @@ export async function settleTypeCollectionRankErasure(
     if (route === null) throw new TypeError('Invalid Collection rank erasure Subject');
     return partitionOf(route);
   });
-  const dirty = await withBoundedReadConnection(pool, deadline, async (tx) => {
-    if (!(await readBuild(tx, allocation))) return null;
-    const result = await tx.query<DirtyWriter>(
-      `SELECT d.partition_no,d.subject::text,d.owner_epoch,d.source_position::text,d.rank
+  const dirty = await withBoundedReadConnection(
+    pool,
+    deadline,
+    async (tx) => {
+      if (!(await readBuild(tx, allocation))) return null;
+      const result = await tx.query<DirtyWriter>(
+        `SELECT d.partition_no,d.subject::text,d.owner_epoch,d.source_position::text,d.rank
        FROM unnest($3::integer[],$4::uuid[]) AS k(home,subject)
        JOIN search.type_collection_rank_dirty d
          ON (d.partition_no,d.physical_target,d.incarnation,d.subject)=(k.home,$1,$2,k.subject)
        ORDER BY d.partition_no,d.subject`,
-      [...target(allocation), homes, subjects],
-    );
-    return result.rows;
-  }, readOptions);
+        [...target(allocation), homes, subjects],
+      );
+      return result.rows;
+    },
+    readOptions,
+  );
   if (dirty === null) return true;
   if (dirty.length) {
     // Each durable source acknowledgement has its own native home.
@@ -285,9 +290,12 @@ export async function settleTypeCollectionRankErasure(
     await drainDirty(pool, allocation, batch, deadline);
     return false;
   }
-  return withBoundedReadConnection(pool, deadline, async (tx) => {
-    const unsettled = await tx.query(
-      `SELECT 1
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (tx) => {
+      const unsettled = await tx.query(
+        `SELECT 1
        FROM unnest($3::integer[],$4::uuid[]) AS k(home,subject)
        LEFT JOIN search.identity_writer w
          ON (w.partition_no,w.physical_target,w.original_id,w.incarnation)=(k.home,$1,k.subject,$2)
@@ -296,10 +304,12 @@ export async function settleTypeCollectionRankErasure(
        WHERE w.writer_token IS NOT NULL OR w.source_position IS NULL OR r.source_position IS NULL
          OR (w.owner_epoch,w.source_position)<>(r.owner_epoch,r.source_position)
        LIMIT 1`,
-      [...target(allocation), homes, subjects],
-    );
-    return !unsettled.rowCount;
-  }, readOptions);
+        [...target(allocation), homes, subjects],
+      );
+      return !unsettled.rowCount;
+    },
+    readOptions,
+  );
 }
 
 async function publish(pool: Pool, allocation: Allocation, previous: Build, deadline: number): Promise<void> {
@@ -307,7 +317,7 @@ async function publish(pool: Pool, allocation: Allocation, previous: Build, dead
   if (!meaning || previous.release_digest === meaning.digest) return;
   const types = Object.keys(meaning.release.types);
   if (types.length > 2048) throw new SearchUnavailableError('Collection rank definition exceeds its type bound');
-  await runCommand(pool, { partition: 0, deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
     const build = await readBuild(tx, allocation, true);
     if (!build || !build.backfill_complete || build.publication_job !== previous.publication_job)
       return noEffect(undefined);

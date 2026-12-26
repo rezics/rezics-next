@@ -2,6 +2,7 @@ import { jsonParameter } from '../database/json.ts';
 import { publicationLimits, releaseAdmission, releaseDigest, validateRelease, type Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   preflightCommandReceipt,
   runCommand,
   type CommandAuthorization,
@@ -71,16 +72,11 @@ export function commandOptions(
     partition: target.partition,
     ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
     receipt: {
-      actorAccountId: options.actor.accountId,
       kind,
       key: options.idempotencyKey,
       digest: options.digest,
     },
-    basis: {
-      actorAccountId: options.actor.accountId,
-      clientId: options.actor.clientId,
-      requestedBy: options.actor.requestedBy,
-    },
+    ...principalCommandIdentity(options.actor),
     authorization:
       options.authorization ??
       ({
@@ -237,40 +233,44 @@ export async function bootstrapRelease(pool: Pool, release: Release, clock: () =
   const body = validated(release);
   const digest = releaseDigest(body);
   try {
-    const command = await runCommand(pool, { partition: 0, clock }, async (tx, { transactionId }) => {
-      const active = await pointer.run(tx, { route: resource.route });
-      if (active) throw new AlreadyActive(active.digest);
-      await publish.run(tx, {
-        route: resource.route,
-        digest,
-        body: jsonParameter(body),
-        transaction_id: transactionId,
-      });
-      await stageReleaseTypeDirectory(tx, digest, body);
-      await lockDefinitionActivation(tx, 'write');
-      const activated = await activate.run(tx, {
-        route: resource.route,
-        digest,
-        expected_head: 0,
-        transaction_id: transactionId,
-      });
-      if (!activated) throw new StaleEditorialHeadError();
-      return {
-        value: digest,
-        events: [
-          {
-            type: 'com.rezics.definitions.published.v1',
-            subject: GLOBAL_CONTEXT,
-            data: { digest },
-          },
-          {
-            type: 'com.rezics.definitions.activated.v1',
-            subject: GLOBAL_CONTEXT,
-            data: { digest, head: 1 },
-          },
-        ],
-      };
-    });
+    const command = await runCommand(
+      pool,
+      { maintenance: true, partition: 0, clock },
+      async (tx, { transactionId }) => {
+        const active = await pointer.run(tx, { route: resource.route });
+        if (active) throw new AlreadyActive(active.digest);
+        await publish.run(tx, {
+          route: resource.route,
+          digest,
+          body: jsonParameter(body),
+          transaction_id: transactionId,
+        });
+        await stageReleaseTypeDirectory(tx, digest, body);
+        await lockDefinitionActivation(tx, 'write');
+        const activated = await activate.run(tx, {
+          route: resource.route,
+          digest,
+          expected_head: 0,
+          transaction_id: transactionId,
+        });
+        if (!activated) throw new StaleEditorialHeadError();
+        return {
+          value: digest,
+          events: [
+            {
+              type: 'com.rezics.definitions.published.v1',
+              subject: GLOBAL_CONTEXT,
+              data: { digest },
+            },
+            {
+              type: 'com.rezics.definitions.activated.v1',
+              subject: GLOBAL_CONTEXT,
+              data: { digest, head: 1 },
+            },
+          ],
+        };
+      },
+    );
     return command.value;
   } catch (error) {
     if (error instanceof AlreadyActive) return error.digest;

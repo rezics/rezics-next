@@ -257,7 +257,7 @@ test('installed hold keeps the partition owner through COMMIT; omitted factory p
     const page = await isolated.select(voter, ref);
     const partition = partitionOf(isolated.route);
     const producer = identityRatingRepairProducer();
-    await runCommand(isolated.db.pool, { partition }, async (tx) => {
+    await runCommand(isolated.db.pool, { maintenance: true, partition }, async (tx) => {
       const authority = await producer.hold(tx, page);
       expect(authority.status).toBe('current');
       await expect(

@@ -106,8 +106,8 @@ for (const origin of ['original', 'native'] as const)
           f.pool,
           {
             partition: value.partition,
+            principal: { kind: 'account', id: value.actor.accountId },
             basis: {
-              actorAccountId: value.actor.accountId,
               clientId: value.actor.clientId,
               requestedBy: value.actor.requestedBy,
             },
@@ -209,8 +209,8 @@ for (const width of [1, 10, 100])
       f.pool,
       {
         partition: value.partition,
+        principal: { kind: 'account', id: value.actor.accountId },
         basis: {
-          actorAccountId: value.actor.accountId,
           clientId: value.actor.clientId,
           requestedBy: value.actor.requestedBy,
         },
@@ -277,8 +277,8 @@ test('a late native copy invalidates complete funding and atomically rolls back 
         f.pool,
         {
           partition: value.partition,
+          principal: { kind: 'account', id: value.actor.accountId },
           basis: {
-            actorAccountId: value.actor.accountId,
             clientId: value.actor.clientId,
             requestedBy: value.actor.requestedBy,
           },

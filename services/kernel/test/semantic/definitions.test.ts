@@ -447,7 +447,7 @@ test('rolled back composite registration cannot authorize a later write', async 
   const pending = Promise.withResolvers<string>();
   const abort = Promise.withResolvers<void>();
   const failure = new Error('roll back registration');
-  const first = runCommand(pool, { partition: 0 }, async (tx) => {
+  const first = runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
     try {
       const held = (await activeGlobalRelease(tx, true))!;
       expect(held.global.digest).not.toBe(held.active.digest);

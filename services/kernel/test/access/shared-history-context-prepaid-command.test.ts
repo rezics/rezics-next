@@ -89,7 +89,9 @@ async function authentic<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: 0 }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { maintenance: true, partition: 0 }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,next_run='-infinity'
      WHERE job_id=$1`,

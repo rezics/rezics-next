@@ -26,13 +26,17 @@ export async function acknowledgeRatingErasurePage(
 ): Promise<void> {
   const route = routeOf(voterId);
   if (route === null || routeOf(pageId) === null) throw new TypeError('Invalid rating erasure page');
-  const outcome = await (capabilities?.command ?? runCommand)(pool, { partition: partitionOf(route) }, async (tx) => {
-    const removed = await acknowledgePage.run(tx, { route, voter_id: voterId, page_id: pageId });
-    if (removed === null) return noEffect(null);
-    return {
-      value: null,
-      events: [{ type: 'com.rezics.rating.erasure-page.applied.v1', subject: voterId, data: { voterId, pageId } }],
-    };
-  });
+  const outcome = await (capabilities?.command ?? runCommand)(
+    pool,
+    { maintenance: true, partition: partitionOf(route) },
+    async (tx) => {
+      const removed = await acknowledgePage.run(tx, { route, voter_id: voterId, page_id: pageId });
+      if (removed === null) return noEffect(null);
+      return {
+        value: null,
+        events: [{ type: 'com.rezics.rating.erasure-page.applied.v1', subject: voterId, data: { voterId, pageId } }],
+      };
+    },
+  );
   if (!outcome) throw new Error('Voter partition is unavailable while acknowledging rating erasure');
 }

@@ -217,7 +217,9 @@ export async function lockSelectedHistoryOriginalPosition(
 
 function native<T>(pool: Pool, partition: number, deadline: number, body: (tx: CommandTransaction) => Promise<T>) {
   return withSingleCommandAttempt(
-    async () => (await runCommand(pool, { partition, deadline }, async (tx) => noEffect(await body(tx)))).value,
+    async () =>
+      (await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => noEffect(await body(tx))))
+        .value,
   );
 }
 

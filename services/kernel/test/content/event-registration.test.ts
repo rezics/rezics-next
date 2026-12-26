@@ -254,7 +254,7 @@ const entries = Object.entries(fixtures);
 let nextPartition = 1400;
 const consumer = 'content_registration';
 const append = (partition: number, events: CommandEvent[]) =>
-  runCommand(pool, { partition }, async () => ({ value: null, events }));
+  runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events }));
 
 async function insertOutboxEvent(partition: number, event: CommandEvent): Promise<void> {
   const result = await admin.query(

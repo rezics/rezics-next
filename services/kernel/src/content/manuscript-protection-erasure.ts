@@ -62,10 +62,11 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
   const { value } = await runCommand<Page | null>(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(route),
       deadline: deadline(),
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.manuscripts',
         key: `${accountId}:${step}`,
         digest: createHash('sha256').update(JSON.stringify(cursor)).digest(),
@@ -147,7 +148,7 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
       )
         throw new TypeError('Invalid manuscript erasure source');
       const partition = source.partition;
-      const verified = await runCommand(pool, { partition, deadline: deadline() }, async (tx) => {
+      const verified = await runCommand(pool, { maintenance: true, partition, deadline: deadline() }, async (tx) => {
         const rows = await sourceEvent.run(tx, {
           partition_no: partition,
           epoch: source.epoch,
@@ -170,48 +171,57 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
       let selected: string | null = documentId;
       while (selected !== null) {
         const current: string = selected;
-        const page = await runCommand<string | null>(pool, { partition, deadline: deadline() }, async (tx) => {
-          const target = await tx.query<{ availability: string }>(
-            `SELECT d.availability FROM content.manuscript d
+        const page = await runCommand<string | null>(
+          pool,
+          { maintenance: true, partition, deadline: deadline() },
+          async (tx) => {
+            const target = await tx.query<{ availability: string }>(
+              `SELECT d.availability FROM content.manuscript d
              JOIN content.manuscript root USING (route,catalogue_id,author_account_id)
              WHERE d.route=$1 AND d.catalogue_id=$2 AND d.author_account_id=$3 AND d.document_id=$4
                AND root.document_id=$5 AND root.availability='erased' AND ($4=$5 OR $5=$2)
              FOR UPDATE OF root,d`,
-            [route, catalogueId, author, current, documentId],
-          );
-          if (!target.rows[0]) throw new Error('Manuscript erasure lost its terminal source');
-          const terminal = target.rows[0].availability === 'erased';
-          if (!terminal)
-            await tx.query(
-              `UPDATE content.manuscript SET availability='erased',security_revision=security_revision+1,
-               updated_at=transaction_timestamp() WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
-              [route, catalogueId, current],
+              [route, catalogueId, author, current, documentId],
             );
-          const result = await redactPage(tx, route, catalogueId, current);
-          const media = await eraseManuscriptMediaPage(tx, route, catalogueId, current);
-          let next: string | null = result.more || media.more ? current : null;
-          if (!next && documentId === catalogueId) {
-            const { rows } = await tx.query<{ document_id: string }>(
-              `SELECT document_id FROM content.manuscript
+            if (!target.rows[0]) throw new Error('Manuscript erasure lost its terminal source');
+            const terminal = target.rows[0].availability === 'erased';
+            if (!terminal)
+              await tx.query(
+                `UPDATE content.manuscript SET availability='erased',security_revision=security_revision+1,
+               updated_at=transaction_timestamp() WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
+                [route, catalogueId, current],
+              );
+            const result = await redactPage(tx, route, catalogueId, current);
+            const media = await eraseManuscriptMediaPage(tx, route, catalogueId, current);
+            let next: string | null = result.more || media.more ? current : null;
+            if (!next && documentId === catalogueId) {
+              const { rows } = await tx.query<{ document_id: string }>(
+                `SELECT document_id FROM content.manuscript
                WHERE route=$1 AND catalogue_id=$2 AND author_account_id=$3 AND document_id<>$2
                  AND document_id > $4 ORDER BY document_id LIMIT 1`,
-              [route, catalogueId, author, current === catalogueId ? '00000000-0000-0000-0000-000000000000' : current],
-            );
-            next = rows[0]?.document_id ?? null;
-          }
-          if (terminal && !result.changed && !media.events.length) return noEffect(next);
-          return {
-            value: next,
-            events: [
-              {
-                type: 'com.rezics.content.manuscript.erased.v1',
-                subject: current,
-                data: { catalogueId, documentId: current },
-              },
-              ...media.events,
-            ],
-          };
-        });
+                [
+                  route,
+                  catalogueId,
+                  author,
+                  current === catalogueId ? '00000000-0000-0000-0000-000000000000' : current,
+                ],
+              );
+              next = rows[0]?.document_id ?? null;
+            }
+            if (terminal && !result.changed && !media.events.length) return noEffect(next);
+            return {
+              value: next,
+              events: [
+                {
+                  type: 'com.rezics.content.manuscript.erased.v1',
+                  subject: current,
+                  data: { catalogueId, documentId: current },
+                },
+                ...media.events,
+              ],
+            };
+          },
+        );
         selected = page.value;
       }
       if (catalogueId === documentId)

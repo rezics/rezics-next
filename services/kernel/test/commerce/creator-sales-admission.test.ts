@@ -87,7 +87,8 @@ async function seed(
     db.pool,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: buyerAccountId, clientId: 'creator-sale-admission-fixture', requestedBy },
+      principal: { kind: 'account', id: buyerAccountId },
+      basis: { clientId: 'creator-sale-admission-fixture', requestedBy },
     },
     async (tx, command) => ({
       value: await insertOrder(

@@ -279,7 +279,7 @@ export function createSearchIdentityWriterPreparation(
                   };
                   await runCommand(
                     pool,
-                    { partition, deadline: context.deadline, clock: configuration.clock },
+                    { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                     async (tx) => {
                       if (canonical) {
                         const current = await tx.query(recheckSearchIdentityWriterAdmissionSql, [
@@ -396,7 +396,7 @@ export function createSearchIdentityWriterPreparation(
                 const roles = await searchIdentityWriterCheckpointRoles(pool, job, partition);
                 const committed = await runCommand(
                   pool,
-                  { partition, deadline: context.deadline, clock: configuration.clock },
+                  { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                   async (tx) => {
                     if (!(await admitted(tx))) throw unavailable('Search writer lost its retained admission');
                     const frontier = snapshotSearchIdentityReceivingFrontier(await support.advance(tx));
@@ -432,7 +432,7 @@ export function createSearchIdentityWriterPreparation(
               const roles = await searchIdentityWriterCheckpointRoles(pool, job, partition);
               const committed = await runCommand<string | null>(
                 pool,
-                { partition, deadline: context.deadline, clock: configuration.clock },
+                { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                 async (tx) => {
                   const prior = await admitted(tx);
                   if (prior) return noEffect(prior.transactionId);

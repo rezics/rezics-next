@@ -10,11 +10,10 @@ import remove from './account-erasure-revisions-delete.sql';
 
 type Key = { kind: string; owner_route: number; owner_id: string; revision_id: string };
 const zero = '00000000-0000-0000-0000-000000000000';
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-community-erasure',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-community-erasure', requestedBy: null },
+} as const;
 
 function cursor(after: string | null): Key {
   if (after === null) return { kind: '', owner_route: 0, owner_id: zero, revision_id: zero };
@@ -58,7 +57,7 @@ export async function eraseAccountRevisionsPage(
     partitions.set(partition, group);
   }
   for (const [partition, group] of partitions) {
-    await runCommand(pool, { partition, basis }, async (tx) => {
+    await runCommand(pool, { partition, ...serviceIdentity }, async (tx) => {
       // This transaction-local exception permits only empty archive text, never head or provenance changes.
       await tx.query("SELECT set_config('community.erasure_account', $1, true)", [accountId]);
       let changed = 0;
@@ -89,7 +88,7 @@ export async function eraseAccountRevisionsPage(
       };
     });
   }
-  await runCommand(pool, { partition: partitionOf(route), basis }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(route), ...serviceIdentity }, async (tx) => {
     let changed = 0;
     for (const key of keys) {
       const parameters = { route, account_id: accountId, ...key };

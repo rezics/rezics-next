@@ -357,7 +357,8 @@ test('native account context reads the exact published agent graph and withholds
         pool,
         {
           partition: store.controlPartition,
-          basis: { actorAccountId: merger.accountId, clientId: merger.clientId, requestedBy: merger.requestedBy },
+          principal: { kind: 'account', id: merger.accountId },
+          basis: { clientId: merger.clientId, requestedBy: merger.requestedBy },
           authorization: await accessCommandAuthorization(
             access,
             merger,

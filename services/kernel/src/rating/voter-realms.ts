@@ -89,9 +89,10 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
       await (capabilities?.command ?? runCommand)(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: voterId },
           partition: partitionOf(route),
           receipt: {
-            actorAccountId: voterId,
             kind: 'rating.voter-realm.membership',
             key: createHash('sha256')
               .update(canonicalize([event.source, event.id])!)

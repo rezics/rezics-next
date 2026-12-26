@@ -357,7 +357,7 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
       const pool = nativePool(poolHandle);
       const settled = await runCommand<DispositionBinding | null>(
         pool,
-        { partition: source.receipt.partition, deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS) },
+        { maintenance: true, partition: source.receipt.partition, deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS) },
         async (tx) => {
           const committed = await sourceBarrier(tx, source.accountId, source.accountRoute);
           if (!committed) return noEffect(null);

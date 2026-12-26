@@ -47,7 +47,7 @@ async function native<T>(
   schedule = false,
 ) {
   return withSingleCommandAttempt(() =>
-    runCommand(pool, { partition }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition }, async (tx) => {
       bindSemanticProducerRoles(tx, []);
       const value = await body(tx);
       recordIdentityEpochNativeCommit(tx, 'bootstrap');

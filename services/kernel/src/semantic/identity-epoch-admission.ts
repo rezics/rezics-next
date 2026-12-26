@@ -704,7 +704,10 @@ export function createIdentityAdmissionOperations(
     measured?: Work,
     authority?: IdentityAdmissionAuthority,
   ) {
-    const command = authority === undefined ? { partition: home } : await commandAuthorityAt(authority, home);
+    const command =
+      authority === undefined
+        ? { maintenance: true as const, partition: home }
+        : await commandAuthorityAt(authority, home);
     const roles = await identityErasureRoles(pool, ref.jobId);
     try {
       if (stage === 'prepared') {
@@ -795,7 +798,7 @@ export function createIdentityAdmissionOperations(
 
   /** Job-home CAS chooses cancellation. It does not release any slot or claim by itself. */
   async function cancelIdentityEpochAdmission(pool: Pool, ref: IdentityJobRef): Promise<void> {
-    await cmd().runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+    await cmd().runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
       const saved = (await tx.query(lockJob.sql, [identityJobPartition(ref), ref.jobId, ref.epoch.toString()])).rows[0];
       if (!saved) throw unavailable();
       if (saved.state === 'cancelling' || saved.state === 'cancelled') return cmd().noEffect(null);
@@ -822,7 +825,7 @@ export function createIdentityAdmissionOperations(
         async (tx) => await readPartition(tx, sourceHome),
       );
       if (!active || active.writeState !== 'active' || active.epoch !== base.source_owner_epoch) return false;
-      const held = await cmd().runCommand(pool, { partition: sourceHome }, async (tx) => {
+      const held = await cmd().runCommand(pool, { maintenance: true, partition: sourceHome }, async (tx) => {
         await measuredQuery(
           tx,
           `SELECT original FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2 FOR UPDATE`,
@@ -882,7 +885,7 @@ export function createIdentityAdmissionOperations(
           ).rows[0],
       );
       if (!received) return false;
-      await cmd().runCommand(pool, { partition: home }, async (tx) => {
+      await cmd().runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
         const prior = (
           await measuredQuery(
             tx,
@@ -945,7 +948,7 @@ export function createIdentityAdmissionOperations(
   }
   async function releaseSourceHolds(pool: Pool, ref: IdentityJobRef, bases: readonly Record<string, unknown>[]) {
     for (const home of [...new Set(bases.map((b) => Number(b.route) >> 4))]) {
-      await cmd().runCommand(pool, { partition: home }, async (tx) => {
+      await cmd().runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
         const changed = await tx.query(
           `UPDATE semantic.identity_epoch_admission_source_hold SET closed=true WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT closed RETURNING original`,
           [home, ref.jobId, ref.epoch.toString()],
@@ -1023,7 +1026,7 @@ export function createIdentityAdmissionOperations(
         received = await receivingReceipt(pool, ref, next.resource_home, stage, measured);
       }
       if (!received || received.scope_digest !== saved.scope_digest) throw stale();
-      await cmd().runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+      await cmd().runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
         const current = (await query(tx, lockJob.sql, [identityJobPartition(ref), ref.jobId, ref.epoch.toString()]))
           .rows[0];
         if (!current || current.state !== saved.state || current.scope_digest !== received.scope_digest) throw stale();
@@ -1063,7 +1066,7 @@ export function createIdentityAdmissionOperations(
     // Lifecycle inverse removal; this command has no editorial write-basis of its own.
     const finalized = await cmd().runCommand<IdentityAdmissionProgress['state']>(
       pool,
-      { partition: identityJobPartition(ref) },
+      { maintenance: true, partition: identityJobPartition(ref) },
       async (tx) => {
         const current = (await query(tx, lockJob.sql, [identityJobPartition(ref), ref.jobId, ref.epoch.toString()]))
           .rows[0];
@@ -1089,7 +1092,7 @@ export function createIdentityAdmissionOperations(
 
   /** Native release wakes retained waiters through the existing bounded outbox/effect runner. No new queue or timer. */
   async function wakeIdentityEpochAdmissionWaiters(pool: Pool, partition: number, after: string): Promise<void> {
-    await cmd().runCommand(pool, { partition }, async (tx) => {
+    await cmd().runCommand(pool, { maintenance: true, partition }, async (tx) => {
       const pending = (await tx.query(waiters.sql, [partition, after])).rows;
       if (!pending.length) return cmd().noEffect(null);
       return {

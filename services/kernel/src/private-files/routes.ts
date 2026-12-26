@@ -2,7 +2,13 @@ import { shareAccount } from '../access/account-share.ts';
 import { createHmac } from 'node:crypto';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
@@ -146,9 +152,8 @@ async function write(
         clock: config.clock,
         deadline: ctx.job.deadline,
         authorization,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        ...principalCommandIdentity(actor),
         receipt: {
-          actorAccountId: actor.accountId,
           kind: 'access.private_file.change',
           key: idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]),
           digest,

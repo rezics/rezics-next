@@ -269,10 +269,10 @@ test('No-effect command stays within its bound as receipt and partition history 
       db.pool,
       {
         partition: anchorPartition,
-        basis,
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
         authorization: auth,
         receipt: {
-          actorAccountId: actor,
           kind,
           key: `${prefix}no-effect-${scale}-${repetition}`,
           digest,
@@ -285,7 +285,12 @@ test('No-effect command stays within its bound as receipt and partition history 
     );
     const withoutReceipt = await runCommand(
       db.pool,
-      { partition: anchorPartition, basis, authorization: auth },
+      {
+        partition: anchorPartition,
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+        authorization: auth,
+      },
       async () => {
         bodies++;
         return noEffect({ ok: true });
@@ -352,9 +357,10 @@ async function waitingCommand(scale: number, repetition: number, auth: CommandAu
     db.pool,
     {
       partition: anchorPartition,
-      basis,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
       authorization: auth,
-      receipt: { actorAccountId: actor, kind, key: `${prefix}wait-${scale}-${repetition}`, digest },
+      receipt: { kind, key: `${prefix}wait-${scale}-${repetition}`, digest },
       ...(deadline === undefined ? {} : { deadline }),
     },
     async () => ({ value: { ok: true }, events: event() }),

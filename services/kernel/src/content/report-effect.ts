@@ -95,7 +95,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
   );
   // The source connection is released before checking out the target partition.
   try {
-    await runCommand(pool, { partition: partitionOf(targetRoute), deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(targetRoute), deadline }, async (tx) => {
       const parameters = {
         route: targetRoute,
         target_kind: report.targetKind,
@@ -126,7 +126,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
   }
   // Also runs after exact-target replay: a crash between the two partition writes is repairable.
   if (['subject', 'realm', 'account', 'manuscript'].includes(report.targetKind)) {
-    await runCommand(pool, { partition: partitionOf(0), deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(0), deadline }, async (tx) => {
       const added = await catalogueUpsert.run(tx, {
         report_route: reportRoute,
         report_id: data.reportId,
@@ -189,7 +189,7 @@ async function projectBoardCandidate(
   );
   if (!boardId) return;
   const route = routeOf(boardId)!;
-  await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx) => {
     const added = await boardUpsert.run(tx, {
       route,
       board_id: boardId,

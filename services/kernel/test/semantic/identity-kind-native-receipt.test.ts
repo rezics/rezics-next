@@ -145,7 +145,8 @@ async function committedScope(repaired: boolean) {
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       {

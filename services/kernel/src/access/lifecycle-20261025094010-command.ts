@@ -54,11 +54,11 @@ export function lifecycleExecutor(pool: Pool, clock?: () => Date) {
       {
         partition: partitionOf(options.route),
         ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
-        basis,
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
         clock,
         authorization: options.authorization,
         receipt: {
-          actorAccountId: basis.actorAccountId,
           kind: `access.${options.kind}`,
           key: `${options.route}:${options.key}`,
           digest,

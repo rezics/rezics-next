@@ -33,7 +33,7 @@ test('management and multiple delegated actions use exactly the transaction poli
   const prepared = await checks(context);
   const result = await runCommand(
     f.pool,
-    { partition: partitionOf(f.resource.route), deadline: context.deadline },
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: context.deadline },
     async (tx) => {
       await tx.query(
         `UPDATE access.resource_grant SET valid=tstzrange(transaction_timestamp(),
@@ -64,7 +64,7 @@ test('one attempt cannot combine permissions on opposite sides of an exclusive b
   const prepared = await checks(context);
   const result = await runCommand(
     f.pool,
-    { partition: partitionOf(f.resource.route), deadline: context.deadline },
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: context.deadline },
     async (tx) => {
       await tx.query(
         `UPDATE access.resource_grant SET valid=CASE WHEN action='subject:update'
@@ -94,7 +94,7 @@ test('a real serialization retry gets a fresh transaction policy time and rechec
   );
   const result = await runCommand(
     f.pool,
-    { partition: partitionOf(f.resource.route), deadline: context.deadline },
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: context.deadline },
     async (tx) => {
       await tx.query('SELECT version FROM access.grant_time_probe WHERE route=$1', [f.resource.route]);
       const at = (await tx.query('SELECT transaction_timestamp()::text AS at')).rows[0].at;
@@ -122,40 +122,48 @@ test('a real serialization retry gets a fresh transaction policy time and rechec
 test('policy time at an exact exclusive end denies management and every delegated action', async () => {
   const context = await f.context();
   const prepared = await checks(context);
-  await runCommand(f.pool, { partition: partitionOf(f.resource.route), deadline: context.deadline }, async (tx) => {
-    await tx.query(
-      `UPDATE access.resource_grant SET valid=tstzrange(NULL,transaction_timestamp(),'[)')
+  await runCommand(
+    f.pool,
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: context.deadline },
+    async (tx) => {
+      await tx.query(
+        `UPDATE access.resource_grant SET valid=tstzrange(NULL,transaction_timestamp(),'[)')
       WHERE route=$1 AND resource_id=$2 AND subject_id=$3`,
-      [f.resource.route, f.resource.id, f.actor],
-    );
-    for (const check of prepared) expect(await check(tx)).toBe(false);
-    return { value: null, events: [event] };
-  });
+        [f.resource.route, f.resource.id, f.actor],
+      );
+      for (const check of prepared) expect(await check(tx)).toBe(false);
+      return { value: null, events: [event] };
+    },
+  );
 });
 
 test('transaction policy time cannot extend an elapsed real database evidence deadline', async () => {
   const context = await f.context();
   const prepared = await checks(context);
-  await runCommand(f.pool, { partition: partitionOf(f.resource.route), deadline: context.deadline }, async (tx) => {
-    expect(await prepared[0]!(tx)).toBe(true);
-    const deadline = (await tx.query("SELECT (clock_timestamp()+interval '50 milliseconds')::text AS at")).rows[0].at;
-    await tx.query('SELECT pg_sleep(0.08)');
-    // This isolates the production SQL budget guard from the additional JS guard.
-    const result = await permission.run(tx, {
-      route: f.resource.route,
-      resource_ids: [f.resource.id],
-      include_global: false,
-      action: actions[0]!,
-      actor_id: f.actor,
-      principal_id: '',
-      anonymous: false,
-      roles: [],
-      deadline,
-    });
-    expect(result).toHaveLength(1);
-    expect(result[0]?.allowed).toBe(false);
-    return { value: null, events: [event] };
-  });
+  await runCommand(
+    f.pool,
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: context.deadline },
+    async (tx) => {
+      expect(await prepared[0]!(tx)).toBe(true);
+      const deadline = (await tx.query("SELECT (clock_timestamp()+interval '50 milliseconds')::text AS at")).rows[0].at;
+      await tx.query('SELECT pg_sleep(0.08)');
+      // This isolates the production SQL budget guard from the additional JS guard.
+      const result = await permission.run(tx, {
+        route: f.resource.route,
+        resource_ids: [f.resource.id],
+        include_global: false,
+        action: actions[0]!,
+        actor_id: f.actor,
+        principal_id: '',
+        anonymous: false,
+        roles: [],
+        deadline,
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0]?.allowed).toBe(false);
+      return { value: null, events: [event] };
+    },
+  );
 });
 
 test('expired prepared evidence is unavailable within a still live command and leaves no receipt or effect', async () => {
@@ -167,10 +175,11 @@ test('expired prepared evidence is unavailable within a still live command and l
     runCommand(
       f.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: f.actor },
         partition: partitionOf(f.resource.route),
         deadline: context.deadline,
         receipt: {
-          actorAccountId: f.actor,
           kind: 'access.time-probe',
           key: Bun.randomUUIDv7(),
           digest: new Uint8Array(32),

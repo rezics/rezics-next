@@ -170,7 +170,12 @@ export function applySearchIdentityWriterStep(
   roles: Awaited<ReturnType<typeof identityErasureRoles>>,
 ) {
   const { pool, clock, consumer, index } = configuration;
-  const command = { partition: effect.receipt.partition, deadline: context.deadline, clock };
+  const command = {
+    maintenance: true as const,
+    partition: effect.receipt.partition,
+    deadline: context.deadline,
+    clock,
+  };
   return runCommand<IdentityNativeReceipt | null>(pool, command, async (tx) => {
     const applied = await applySearchIdentityReceivingEffect(
       tx,
@@ -308,7 +313,7 @@ async function advanceSearchIdentityDispatch(
       throw unavailable('Search physical allocation changed during identity dispatch');
     return actual;
   };
-  const command = { partition: source.receivingHome, deadline, clock };
+  const command = { maintenance: true as const, partition: source.receivingHome, deadline, clock };
   const remaining = () => {
     const allowance = identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
     if (!allowance) throw unavailable('Search writer lost its admitted Source work');

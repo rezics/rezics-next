@@ -103,7 +103,7 @@ test("the content worker's Access sees a grant written at a command's T on a clo
 
     const written = await runCommand(
       pool,
-      { partition: partitionOf(route), clock, deadline: Date.now() + 5_000 },
+      { maintenance: true, partition: partitionOf(route), clock, deadline: Date.now() + 5_000 },
       async (tx, command) => {
         const at = authoritativeTimeValue(command.time);
         await tx.query(

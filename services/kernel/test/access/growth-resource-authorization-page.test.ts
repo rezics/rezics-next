@@ -217,9 +217,9 @@ for (const series of ['page size', 'unrelated population', 'grants', 'unrelated 
             partition: partitionOf(page.route),
             deadline,
             authorization,
-            basis: { actorAccountId: f.actorId, clientId: f.delegated.clientId, requestedBy: f.delegated.requestedBy },
+            principal: { kind: 'account', id: f.actorId },
+            basis: { clientId: f.delegated.clientId, requestedBy: f.delegated.requestedBy },
             receipt: {
-              actorAccountId: f.actorId,
               kind: 'test.page.growth',
               key: `${series}-${scale}-${repetition}`,
               digest: Buffer.alloc(32),

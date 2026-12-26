@@ -77,7 +77,7 @@ async function selected<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: partitionOf(route) }, async (tx) =>
+  await runCommand(f.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) =>
     noEffect(await admitSharedHistory(tx, account, job)),
   );
   await f.admin.query(

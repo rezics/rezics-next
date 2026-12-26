@@ -1,6 +1,12 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { withBoundedReadOnlyTransaction, partitionReadClient } from '../database/pool.ts';
 import type { createApp } from '../http/route-metadata.ts';
@@ -180,9 +186,8 @@ function command<T>(
       clock: config.clock,
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: operation,
         key: idempotencyKeyOf(rawKey),
         digest: requestDigest(operation, actor, input),

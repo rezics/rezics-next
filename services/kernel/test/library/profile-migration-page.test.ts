@@ -17,9 +17,10 @@ async function page(kind: 'entry' | 'session' | 'copy', after: string | null, li
   return runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: id(1) },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: id(1),
         kind: 'fixture.legacy-pin-page',
         key,
         digest: createHash('sha256').update(key).digest(),

@@ -226,7 +226,7 @@ async function pageRoles(pool: Pool, ref: IdentityJobRef, page: Page, work: Work
 
 async function exportPage(pool: Pool, ref: IdentityJobRef, home: number, generation: string, work: Work) {
   const roles = await identityErasureRoles(pool, ref.jobId);
-  await runCommand(pool, { partition: home }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
     const d = (
       await query(
         tx,
@@ -306,7 +306,7 @@ async function acceptPage(
   work: Work,
 ) {
   const roles = await pageRoles(pool, ref, page, work);
-  await runCommand(pool, { partition: page.partition_no }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: page.partition_no }, async (tx) => {
     const d = (
       await query(
         tx,
@@ -378,7 +378,7 @@ async function copyPage(pool: Pool, ref: IdentityJobRef, page: Page, work: Work)
     page.disposition_position,
   );
   const roles = await pageRoles(pool, ref, page, work);
-  await runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
     const job = (
       await query(
         tx,
@@ -464,7 +464,7 @@ export async function stepIdentityEpochPrearm(pool: Pool, ref: IdentityJobRef, w
   );
   if (!next) {
     const roles = await identityErasureRoles(pool, ref.jobId);
-    await runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
       const job = (
         await query(
           tx,
@@ -573,7 +573,7 @@ export async function receiveIdentityPrearmClaim(pool: Pool, ref: IdentityJobRef
   if (!seal) throw unavailable();
   const native = receipt(identityJobPartition(ref), seal.transaction_id, seal.epoch, seal.position);
   const roles = await identityErasureRoles(pool, ref.jobId);
-  await runCommand(pool, { partition: home }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
     const a = (
       await query(
         tx,
@@ -828,7 +828,7 @@ export async function stepIdentityPrearmCancellation(
       return 'more';
     }
     const roles = await identityErasureRoles(pool, ref.jobId);
-    await runCommand(pool, { partition: home }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
       const d = (
         await query(
           tx,
@@ -872,7 +872,7 @@ export async function stepIdentityPrearmCancellation(
     if (!c) throw unavailable();
     return receipt(home, c.transaction_id, c.epoch, c.position);
   });
-  await runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
     const j = (
       await query(
         tx,
@@ -915,7 +915,7 @@ export async function releaseIdentityPrearmHome(pool: Pool, ref: IdentityJobRef,
   if (!terminal || !(terminal.state === 'published' || (terminal.state === 'cancelling' && terminal.cancelled)))
     throw stale();
   const roles = await identityErasureRoles(pool, ref.jobId);
-  await runCommand(pool, { partition: home }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
     bindSemanticProducerRoles(tx, roles);
     await query(
       tx,
@@ -980,7 +980,7 @@ export async function releaseIdentityPrearmHome(pool: Pool, ref: IdentityJobRef,
       ],
     };
   });
-  await runCommand(pool, { partition: identityJobPartition(ref) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: identityJobPartition(ref) }, async (tx) => {
     await query(
       tx,
       `UPDATE semantic.identity_epoch_admission_plan SET released=true

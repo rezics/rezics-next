@@ -824,7 +824,7 @@ test('native Book Detail closes a single label before independently admitting it
       // A harmless, unconsumed position must not make one Book pay for
       // reconstruction on every visit. No worker or checkpoint runs here.
       const maintenance = (id: string) =>
-        runCommand(fixture.pool, { partition: partitionOf(routeOf(id)!) }, async () => ({
+        runCommand(fixture.pool, { maintenance: true, partition: partitionOf(routeOf(id)!) }, async () => ({
           value: null,
           events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
         }));

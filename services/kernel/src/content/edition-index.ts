@@ -177,7 +177,7 @@ export function createCreatorEditionIndexEffect(pool: Pool, clock: () => Date): 
       const creator = original.value.creator_account_id;
       const home = routeOf(creator);
       if (home === null) throw new TypeError('Invalid edition creator');
-      await runCommand(pool, { partition: partitionOf(home) }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
         if (await lockErasureFence(tx, creator)) return noEffect(null);
         const parameters = { route: home, creator_account_id: creator, edition_id: data.editionId };
         const added = await tx.query(

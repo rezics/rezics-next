@@ -392,7 +392,11 @@ async function compose(
       if (!(await withReadStatement(db, exists, deadline))) {
         await runCommand(
           db,
-          { partition: partitionOf(input.extension_route), ...(deadline === undefined ? {} : { deadline }) },
+          {
+            maintenance: true,
+            partition: partitionOf(input.extension_route),
+            ...(deadline === undefined ? {} : { deadline }),
+          },
           async (tx) => {
             const owner = await activeExtension(tx, extension.context);
             if (!owner || owner.digest !== digest) {

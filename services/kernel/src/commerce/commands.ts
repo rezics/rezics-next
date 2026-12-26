@@ -913,11 +913,12 @@ export function createCommerceCommands(config: {
     const result = await runCommand<CheckoutCreationAdmission>(
       pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: order.buyerAccountId },
         partition: partitionOf(r),
         deadline: deadlineFor(WORK_STEP_DEADLINE_MS),
         authorization: sale.authorization,
         receipt: {
-          actorAccountId: order.buyerAccountId,
           kind: 'commerce.checkout.create',
           key: attemptId,
           digest: digest({ id }),
@@ -1070,11 +1071,12 @@ export function createCommerceCommands(config: {
         return await runCommand(
           pool,
           {
+            maintenance: true,
+            principal: { kind: 'account', id: order.buyerAccountId },
             partition: partitionOf(r),
             deadline: expiresAt,
             authorization: creationAuthorization(order),
             receipt: {
-              actorAccountId: order.buyerAccountId,
               kind: 'commerce.checkout.record',
               key: `${prefix}${counts.count}`,
               digest: digest(outcome),
@@ -1198,10 +1200,11 @@ export function createCommerceCommands(config: {
       const command = await runCommand<CheckoutRefreshClaim>(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: order.buyerAccountId },
           partition: partitionOf(r),
           authorization: refreshAuthorization(order, sessionId, intent, true),
           receipt: {
-            actorAccountId: order.buyerAccountId,
             kind: 'commerce.checkout.refresh',
             key: attemptId,
             digest: digest({
@@ -1287,10 +1290,11 @@ export function createCommerceCommands(config: {
       const result = await runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: order.buyerAccountId },
           partition: partitionOf(r),
           authorization: sale.authorization,
           receipt: {
-            actorAccountId: order.buyerAccountId,
             ...intent,
           },
         },

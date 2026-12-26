@@ -102,7 +102,7 @@ test('A native expected Source selection resolves its actual committed receiving
   const { selection, members } = await capturedSelection();
   expect(await readIdentityReceivingSelection(f.pool, selection, context())).toBeNull();
   const effect = await prepareIdentityReceivingEffect(f.pool, selection);
-  const expected = await runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) =>
+  const expected = await runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) =>
     noEffect(await lookupIdentityReceivingEffect(tx, effect)),
   );
   const before = await members();
@@ -185,7 +185,7 @@ test('missing native capture and released retained custody stay unavailable with
   expect(record).not.toBeNull();
   const { createNativeLibrarySourceCustody } = await import('../../src/library/native-source-custody.ts');
   const { currentCommand, currentCommandResources } = await import('../../src/command/command.ts');
-  await runCommand(f.pool, { partition: record!.receipt.partition }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: record!.receipt.partition }, async (tx) => {
     const released = await createNativeLibrarySourceCustody({ pool: f.pool }).releaseHold({
       client: tx,
       at: currentCommand(tx).time,

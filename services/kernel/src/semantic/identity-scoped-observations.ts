@@ -129,7 +129,11 @@ export async function readIdentityScopeConsumerWork(
             await withIdentitySourceNoEffectCommand(pool, context.deadline, () =>
               runCommand(
                 pool,
-                { partition: identityScopeAddress(ticket.scope).partition, deadline: context.deadline },
+                {
+                  maintenance: true,
+                  partition: identityScopeAddress(ticket.scope).partition,
+                  deadline: context.deadline,
+                },
                 async (tx) => {
                   const cost = scopeConsumerFootprint(consumerWork.sql, values);
                   if (
@@ -660,7 +664,7 @@ async function enroll(
   if (dep.directory_home === null) {
     const admission = prepayIdentityScopeNativeAssociation(pool, deadline);
     const retained = await withSingleCommandAttempt(() =>
-      runCommand(pool, { partition: k.partition, deadline: admission.deadline }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition: k.partition, deadline: admission.deadline }, async (tx) => {
         bindIdentityScopeNativeAssociation(tx, admission);
         const locked = await head(tx, key, measured, true);
         if (
@@ -695,7 +699,7 @@ async function enroll(
   const admission = prepayIdentityScopeNativeAssociation(pool, deadline);
   const refused = new Error('Native enrollment directory closed');
   const issued = await withSingleCommandAttempt(() =>
-    runCommand(pool, { partition: home, deadline: admission.deadline }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: home, deadline: admission.deadline }, async (tx) => {
       bindIdentityScopeNativeAssociation(tx, admission);
       if (dep.original) {
         const g = (
@@ -1227,7 +1231,7 @@ async function releaseDirectory(
     row.registration,
     row.capture_id,
   ];
-  const issued = await runCommand(pool, { partition: home, deadline }, async (tx) => {
+  const issued = await runCommand(pool, { maintenance: true, partition: home, deadline }, async (tx) => {
     const prior = await query(
       tx,
       measured,
@@ -1359,22 +1363,25 @@ async function rerouteLibraryEnrollment(
   }
   const admission = prepayIdentityScopeNativeAssociation(pool, deadline);
   const committed = await withSingleCommandAttempt(() =>
-    runCommand(pool, { partition: identityScopeAddress(key).partition, deadline: admission.deadline }, async (tx) => {
-      bindIdentityScopeNativeAssociation(tx, admission);
-      const locked = await head(tx, key, measured, true);
-      if (
-        !locked ||
-        (locked.state !== 'enrolling' && locked.state !== 'repair') ||
-        locked.active !== 0 ||
-        locked.registration !== row.registration ||
-        locked.capture_id !== row.capture_id ||
-        !same(locked.source, key.source)
-      )
-        return noEffect(false);
-      const changed = await query(
-        tx,
-        measured,
-        `UPDATE semantic.identity_scope_forward
+    runCommand(
+      pool,
+      { maintenance: true, partition: identityScopeAddress(key).partition, deadline: admission.deadline },
+      async (tx) => {
+        bindIdentityScopeNativeAssociation(tx, admission);
+        const locked = await head(tx, key, measured, true);
+        if (
+          !locked ||
+          (locked.state !== 'enrolling' && locked.state !== 'repair') ||
+          locked.active !== 0 ||
+          locked.registration !== row.registration ||
+          locked.capture_id !== row.capture_id ||
+          !same(locked.source, key.source)
+        )
+          return noEffect(false);
+        const changed = await query(
+          tx,
+          measured,
+          `UPDATE semantic.identity_scope_forward
         SET directory_reroute=NOT $9::boolean,
             directory_home=CASE WHEN $9 THEN NULL ELSE directory_home END,
             directory_generation=CASE WHEN $9 THEN NULL ELSE directory_generation END,
@@ -1382,24 +1389,25 @@ async function rerouteLibraryEnrollment(
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5
           AND (directory_home,directory_generation,directory_group)=($6,$7,$8)
           AND directory_reroute=$9 AND ticket IS NULL AND sending_known`,
-        [
-          ...params(key),
-          row.registration,
-          dep.dependency,
-          dep.directory_home,
-          dep.directory_generation,
-          dep.directory_group,
-          dep.directory_reroute,
-        ],
-      );
-      if (changed.rowCount !== 1) return noEffect(false);
-      return {
-        value: true,
-        events: [
-          recordIdentityScopeNativeAssociation(tx, admission, key, 'enrollment', { dependency: dep.dependency }),
-        ],
-      };
-    }),
+          [
+            ...params(key),
+            row.registration,
+            dep.dependency,
+            dep.directory_home,
+            dep.directory_generation,
+            dep.directory_group,
+            dep.directory_reroute,
+          ],
+        );
+        if (changed.rowCount !== 1) return noEffect(false);
+        return {
+          value: true,
+          events: [
+            recordIdentityScopeNativeAssociation(tx, admission, key, 'enrollment', { dependency: dep.dependency }),
+          ],
+        };
+      },
+    ),
   );
   return committed.value ? committed.transactionId : undefined;
 }
@@ -1451,45 +1459,49 @@ export function createIdentityScopedObservations(
         const prior = row;
         const nativeAssociation1 = prepayIdentityScopeNativeAssociation(pool, deadline);
         const committed = await withSingleCommandAttempt(() =>
-          runCommand(pool, { partition: k.partition, deadline: nativeAssociation1.deadline }, async (tx) => {
-            bindIdentityScopeNativeAssociation(tx, nativeAssociation1);
-            const locked = await head(tx, key, measured, true);
-            if (
-              !locked ||
-              locked.state === 'retiring' ||
-              locked.state === 'retired' ||
-              locked.registration !== prior.registration ||
-              locked.capture.kind !== 'public-locator' ||
-              !(await verifyPublicIdentitySourceCaptureLocator(tx, locked.capture))
-            )
-              throw unavailable();
-            const native = (
+          runCommand(
+            pool,
+            { maintenance: true, partition: k.partition, deadline: nativeAssociation1.deadline },
+            async (tx) => {
+              bindIdentityScopeNativeAssociation(tx, nativeAssociation1);
+              const locked = await head(tx, key, measured, true);
+              if (
+                !locked ||
+                locked.state === 'retiring' ||
+                locked.state === 'retired' ||
+                locked.registration !== prior.registration ||
+                locked.capture.kind !== 'public-locator' ||
+                !(await verifyPublicIdentitySourceCaptureLocator(tx, locked.capture))
+              )
+                throw unavailable();
+              const native = (
+                await query(
+                  tx,
+                  measured,
+                  `SELECT home FROM semantic.identity_public_capture_home WHERE partition_no=$1 AND capture_id=$2 AND home=$3 AND complete`,
+                  [k.partition, locked.capture_id, locked.enrollment_home],
+                )
+              ).rows[0];
+              if (!native) throw unavailable();
               await query(
                 tx,
                 measured,
-                `SELECT home FROM semantic.identity_public_capture_home WHERE partition_no=$1 AND capture_id=$2 AND home=$3 AND complete`,
-                [k.partition, locked.capture_id, locked.enrollment_home],
-              )
-            ).rows[0];
-            if (!native) throw unavailable();
-            await query(
-              tx,
-              measured,
-              `INSERT INTO semantic.identity_scope_forward(partition_no,source_key,scope_id,registration,dependency,dependency_home)
+                `INSERT INTO semantic.identity_scope_forward(partition_no,source_key,scope_id,registration,dependency,dependency_home)
             VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-              [...params(key), locked.registration, `home:${String(native.home).padStart(4, '0')}`, native.home],
-            );
-            await query(
-              tx,
-              measured,
-              `UPDATE semantic.identity_scope_summary SET enrollment_home=enrollment_home+1,scan_complete=enrollment_home=4095 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND enrollment_home=$4`,
-              [...params(key), locked.enrollment_home],
-            );
-            return {
-              value: null,
-              events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation1, key, 'capture')],
-            };
-          }),
+                [...params(key), locked.registration, `home:${String(native.home).padStart(4, '0')}`, native.home],
+              );
+              await query(
+                tx,
+                measured,
+                `UPDATE semantic.identity_scope_summary SET enrollment_home=enrollment_home+1,scan_complete=enrollment_home=4095 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND enrollment_home=$4`,
+                [...params(key), locked.enrollment_home],
+              );
+              return {
+                value: null,
+                events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation1, key, 'capture')],
+              };
+            },
+          ),
         );
         return { status: 'pending', progressTransaction: committed.transactionId, work: measured };
       }
@@ -1515,83 +1527,87 @@ export function createIdentityScopedObservations(
       const prior = row;
       const nativeAssociation2 = prepayIdentityScopeNativeAssociation(pool, deadline);
       const committed = await withSingleCommandAttempt(() =>
-        runCommand(pool, { partition: k.partition, deadline: nativeAssociation2.deadline }, async (tx) => {
-          bindIdentityScopeNativeAssociation(tx, nativeAssociation2);
-          const locked = await head(tx, key, measured, true);
-          if (
-            !locked ||
-            locked.state === 'retiring' ||
-            locked.state === 'retired' ||
-            locked.registration !== prior.registration ||
-            !same(locked.source, prior.source)
-          )
-            throw unavailable();
-          if (
-            captured.status === 'complete' &&
-            locked.scan_complete &&
-            locked.capture_id === captured.capture.captureId
-          )
-            return noEffect(false);
-          if (!same(locked.frontier ?? {}, prior.frontier ?? {})) {
+        runCommand(
+          pool,
+          { maintenance: true, partition: k.partition, deadline: nativeAssociation2.deadline },
+          async (tx) => {
+            bindIdentityScopeNativeAssociation(tx, nativeAssociation2);
+            const locked = await head(tx, key, measured, true);
             if (
-              captured.status === 'pending' &&
-              locked.capture_id === captured.frontier.captureId &&
-              locked.frontier !== null &&
-              same(locked.frontier, captured.frontier)
+              !locked ||
+              locked.state === 'retiring' ||
+              locked.state === 'retired' ||
+              locked.registration !== prior.registration ||
+              !same(locked.source, prior.source)
+            )
+              throw unavailable();
+            if (
+              captured.status === 'complete' &&
+              locked.scan_complete &&
+              locked.capture_id === captured.capture.captureId
             )
               return noEffect(false);
-            throw unavailable();
-          }
-          if (captured.status === 'pending') {
-            const originals = [...new Set(captured.rows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])))];
-            await query(
-              tx,
-              measured,
-              `INSERT INTO semantic.identity_scope_forward(partition_no,source_key,scope_id,registration,dependency,original)
+            if (!same(locked.frontier ?? {}, prior.frontier ?? {})) {
+              if (
+                captured.status === 'pending' &&
+                locked.capture_id === captured.frontier.captureId &&
+                locked.frontier !== null &&
+                same(locked.frontier, captured.frontier)
+              )
+                return noEffect(false);
+              throw unavailable();
+            }
+            if (captured.status === 'pending') {
+              const originals = [...new Set(captured.rows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])))];
+              await query(
+                tx,
+                measured,
+                `INSERT INTO semantic.identity_scope_forward(partition_no,source_key,scope_id,registration,dependency,original)
             SELECT $1,$2,$3,$4,o::text,o FROM unnest($5::uuid[]) o ON CONFLICT DO NOTHING`,
-              [...params(key), row!.registration, originals],
-            );
-            await query(
-              tx,
-              measured,
-              `UPDATE semantic.identity_scope_summary SET capture_id=$4,frontier=$5 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-              [...params(key), captured.frontier.captureId, json(captured.frontier)],
-            );
-          } else {
-            // Source owner resolves the committed native capture and final writer fence on this command.
-            const held = await owner.readAndHold({
-              client: tx,
-              at: currentCommand(tx).time,
-              identity,
-              captureId: captured.capture.captureId,
-              holdId: locked.registration,
-              allowance: captureAllowance,
-              deadline,
-            });
-            charge(measured, held.work);
-            if (held.status !== 'held') throw unavailable();
-            await query(
-              tx,
-              measured,
-              `UPDATE semantic.identity_scope_summary SET scan_complete=true,state='enrolling',capture_id=$4,capture=$5
+                [...params(key), row!.registration, originals],
+              );
+              await query(
+                tx,
+                measured,
+                `UPDATE semantic.identity_scope_summary SET capture_id=$4,frontier=$5 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
+                [...params(key), captured.frontier.captureId, json(captured.frontier)],
+              );
+            } else {
+              // Source owner resolves the committed native capture and final writer fence on this command.
+              const held = await owner.readAndHold({
+                client: tx,
+                at: currentCommand(tx).time,
+                identity,
+                captureId: captured.capture.captureId,
+                holdId: locked.registration,
+                allowance: captureAllowance,
+                deadline,
+              });
+              charge(measured, held.work);
+              if (held.status !== 'held') throw unavailable();
+              await query(
+                tx,
+                measured,
+                `UPDATE semantic.identity_scope_summary SET scan_complete=true,state='enrolling',capture_id=$4,capture=$5
             WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-              [
-                ...params(key),
-                captured.capture.captureId,
-                json({
-                  kind: 'library',
-                  capture: captured.capture,
-                  frontier: prior.frontier,
-                  allowance: captureAllowance,
-                }),
-              ],
-            );
-          }
-          return {
-            value: true,
-            events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation2, key, 'capture')],
-          };
-        }),
+                [
+                  ...params(key),
+                  captured.capture.captureId,
+                  json({
+                    kind: 'library',
+                    capture: captured.capture,
+                    frontier: prior.frontier,
+                    allowance: captureAllowance,
+                  }),
+                ],
+              );
+            }
+            return {
+              value: true,
+              events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation2, key, 'capture')],
+            };
+          },
+        ),
       );
       return {
         status: 'pending',
@@ -1620,43 +1636,47 @@ export function createIdentityScopedObservations(
       }
       const nativeAssociation3 = prepayIdentityScopeNativeAssociation(pool, deadline);
       const committed = await withSingleCommandAttempt(() =>
-        runCommand(pool, { partition: k.partition, deadline: nativeAssociation3.deadline }, async (tx) => {
-          bindIdentityScopeNativeAssociation(tx, nativeAssociation3);
-          const locked = await head(tx, key, measured, true);
-          if (
-            !locked ||
-            locked.state === 'retiring' ||
-            locked.state === 'retired' ||
-            locked.registration !== row!.registration ||
-            locked.capture_id !== row!.capture_id
-          )
-            throw unavailable();
-          const enrolled = await query(
-            tx,
-            measured,
-            `UPDATE semantic.identity_scope_forward SET ticket=$6
+        runCommand(
+          pool,
+          { maintenance: true, partition: k.partition, deadline: nativeAssociation3.deadline },
+          async (tx) => {
+            bindIdentityScopeNativeAssociation(tx, nativeAssociation3);
+            const locked = await head(tx, key, measured, true);
+            if (
+              !locked ||
+              locked.state === 'retiring' ||
+              locked.state === 'retired' ||
+              locked.registration !== row!.registration ||
+              locked.capture_id !== row!.capture_id
+            )
+              throw unavailable();
+            const enrolled = await query(
+              tx,
+              measured,
+              `UPDATE semantic.identity_scope_forward SET ticket=$6
             WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5
               AND ticket IS NULL AND NOT directory_reroute AND (directory_home,directory_generation,directory_group)=($7,$8,$9)`,
-            [
-              ...params(key),
-              row!.registration,
-              dep.dependency,
-              json(ticket.ticket),
-              ticket.home,
-              ticket.generation,
-              ticket.group,
-            ],
-          );
-          if (enrolled.rowCount === 0) return noEffect(false);
-          return {
-            value: true,
-            events: [
-              recordIdentityScopeNativeAssociation(tx, nativeAssociation3, key, 'enrollment', {
-                dependency: dep.dependency,
-              }),
-            ],
-          };
-        }),
+              [
+                ...params(key),
+                row!.registration,
+                dep.dependency,
+                json(ticket.ticket),
+                ticket.home,
+                ticket.generation,
+                ticket.group,
+              ],
+            );
+            if (enrolled.rowCount === 0) return noEffect(false);
+            return {
+              value: true,
+              events: [
+                recordIdentityScopeNativeAssociation(tx, nativeAssociation3, key, 'enrollment', {
+                  dependency: dep.dependency,
+                }),
+              ],
+            };
+          },
+        ),
       );
       return {
         status: 'pending',
@@ -1669,7 +1689,7 @@ export function createIdentityScopedObservations(
       await withSingleCommandAttempt(() =>
         runCommand<S.IdentityScopeRegistrationResult>(
           pool,
-          { partition: k.partition, deadline: nativeAssociation4.deadline },
+          { maintenance: true, partition: k.partition, deadline: nativeAssociation4.deadline },
           async (tx) => {
             bindIdentityScopeNativeAssociation(tx, nativeAssociation4);
             const locked = await head(tx, key, measured, true);
@@ -1725,7 +1745,11 @@ export function createIdentityScopedObservations(
     const snapshot = await withSingleCommandAttempt(() =>
       runCommand(
         pool,
-        { partition: identityScopeAddress(input.key).partition, deadline: nativeAssociation5.deadline },
+        {
+          maintenance: true,
+          partition: identityScopeAddress(input.key).partition,
+          deadline: nativeAssociation5.deadline,
+        },
         async (tx) => {
           bindIdentityScopeNativeAssociation(tx, nativeAssociation5);
           const row = await head(tx, input.key, measured, true);
@@ -1774,7 +1798,11 @@ export function createIdentityScopedObservations(
       await withSingleCommandAttempt(() =>
         runCommand(
           pool,
-          { partition: identityScopeAddress(input.key).partition, deadline: nativeAssociation6.deadline },
+          {
+            maintenance: true,
+            partition: identityScopeAddress(input.key).partition,
+            deadline: nativeAssociation6.deadline,
+          },
           async (tx) => {
             bindIdentityScopeNativeAssociation(tx, nativeAssociation6);
             const locked = await head(tx, input.key, measured, true);
@@ -1901,7 +1929,11 @@ export function createIdentityScopedObservations(
       await withSingleCommandAttempt(() =>
         runCommand(
           pool,
-          { partition: identityScopeAddress(input.key).partition, deadline: nativeAssociation7.deadline },
+          {
+            maintenance: true,
+            partition: identityScopeAddress(input.key).partition,
+            deadline: nativeAssociation7.deadline,
+          },
           async (tx) => {
             bindIdentityScopeNativeAssociation(tx, nativeAssociation7);
             const locked = await head(tx, input.key, measured, true);
@@ -2003,7 +2035,11 @@ export function createIdentityScopedObservations(
       await withSingleCommandAttempt(() =>
         runCommand<S.IdentityScopeFinishResult>(
           pool,
-          { partition: identityScopeAddress(input.key).partition, deadline: nativeAssociation8.deadline },
+          {
+            maintenance: true,
+            partition: identityScopeAddress(input.key).partition,
+            deadline: nativeAssociation8.deadline,
+          },
           async (tx) => {
             bindIdentityScopeNativeAssociation(tx, nativeAssociation8);
             const locked = await head(tx, input.key, measured, true);
@@ -2169,7 +2205,7 @@ export function createIdentityScopedObservations(
       return fail('custody_missing', measured);
     if ((input.receiving?.length ?? 0) > 8) throw new RangeError('Retirement receiving hints must be bounded');
     if (Date.now() >= input.deadline) return fail('deadline', measured);
-    const snapshot = await runCommand(pool, { partition, deadline: input.deadline }, async (tx) => {
+    const snapshot = await runCommand(pool, { maintenance: true, partition, deadline: input.deadline }, async (tx) => {
       if (input.replacement && !(await replacementCurrent(tx, input.replacement, budget, measured, input.deadline)))
         return noEffect(null);
       const row = await head(tx, input.key, measured, true);
@@ -2234,74 +2270,82 @@ export function createIdentityScopedObservations(
     if (dependency) {
       const released = await releaseDirectory(pool, input.key, row, dependency, input.deadline, measured);
       if (!released) return { status: 'pending', work: measured };
-      const removedDependency = await runCommand(pool, { partition, deadline: input.deadline }, async (tx) => {
-        const locked = await head(tx, input.key, measured, true);
-        if (!locked || locked.registration !== row.registration || locked.state !== 'retiring') throw unavailable();
-        const removed = await query(
-          tx,
-          measured,
-          `DELETE FROM semantic.identity_scope_forward
+      const removedDependency = await runCommand(
+        pool,
+        { maintenance: true, partition, deadline: input.deadline },
+        async (tx) => {
+          const locked = await head(tx, input.key, measured, true);
+          if (!locked || locked.registration !== row.registration || locked.state !== 'retiring') throw unavailable();
+          const removed = await query(
+            tx,
+            measured,
+            `DELETE FROM semantic.identity_scope_forward
           WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5`,
-          [...params(input.key), row.registration, dependency.dependency],
-        );
-        return removed.rowCount
-          ? { value: true, events: [retirementEvent(tx, input.key, locked, 'dependency-removed')] }
-          : noEffect(false);
-      });
+            [...params(input.key), row.registration, dependency.dependency],
+          );
+          return removed.rowCount
+            ? { value: true, events: [retirementEvent(tx, input.key, locked, 'dependency-removed')] }
+            : noEffect(false);
+        },
+      );
       if (removedDependency.value) onProgress?.();
       return { status: 'pending', work: measured };
     }
     return (
-      await runCommand<S.IdentityScopeRetireResult>(pool, { partition, deadline: input.deadline }, async (tx) => {
-        if (input.replacement && !(await replacementCurrent(tx, input.replacement, budget, measured, input.deadline)))
-          return noEffect(fail('source_unready', measured, 'stale'));
-        const locked = await head(tx, input.key, measured, true);
-        if (
-          !locked ||
-          !same(locked.source, input.key.source) ||
-          locked.registration !== row.registration ||
-          (input.expectedCaptureId !== undefined && locked.capture_id !== input.expectedCaptureId) ||
-          locked.state !== 'retiring' ||
-          locked.active !== 0
-        )
-          return noEffect({ status: 'pending', work: measured });
-        const outstanding = await query(
-          tx,
-          measured,
-          `SELECT 1 FROM semantic.identity_scope_forward
+      await runCommand<S.IdentityScopeRetireResult>(
+        pool,
+        { maintenance: true, partition, deadline: input.deadline },
+        async (tx) => {
+          if (input.replacement && !(await replacementCurrent(tx, input.replacement, budget, measured, input.deadline)))
+            return noEffect(fail('source_unready', measured, 'stale'));
+          const locked = await head(tx, input.key, measured, true);
+          if (
+            !locked ||
+            !same(locked.source, input.key.source) ||
+            locked.registration !== row.registration ||
+            (input.expectedCaptureId !== undefined && locked.capture_id !== input.expectedCaptureId) ||
+            locked.state !== 'retiring' ||
+            locked.active !== 0
+          )
+            return noEffect({ status: 'pending', work: measured });
+          const outstanding = await query(
+            tx,
+            measured,
+            `SELECT 1 FROM semantic.identity_scope_forward
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 LIMIT 1`,
-          [...params(input.key), row.registration],
-        );
-        if (outstanding.rowCount) return noEffect({ status: 'pending', work: measured });
-        // Old cursor bases already fail the retiring summary. No caller hint can release a native hold.
-        if (input.key.source.kind === 'library' && locked.capture.kind === 'library' && locked.scan_complete) {
-          const identity = input.key.source.identity;
-          const released = await budget.compose((allowance) =>
-            nativeCustody(currentCommandResources(tx)).releaseHold({
-              client: tx,
-              at: currentCommand(tx).time,
-              identity,
-              captureId: locked.capture_id,
-              holdId: locked.registration,
-              allowance,
-              deadline: input.deadline,
-            }),
+            [...params(input.key), row.registration],
           );
-          charge(measured, released.work);
-          if (released.status !== 'released') return noEffect(fail('custody_missing', measured));
-        }
-        await query(
-          tx,
-          measured,
-          `UPDATE semantic.identity_scope_summary SET state='retired',revision=revision+1
+          if (outstanding.rowCount) return noEffect({ status: 'pending', work: measured });
+          // Old cursor bases already fail the retiring summary. No caller hint can release a native hold.
+          if (input.key.source.kind === 'library' && locked.capture.kind === 'library' && locked.scan_complete) {
+            const identity = input.key.source.identity;
+            const released = await budget.compose((allowance) =>
+              nativeCustody(currentCommandResources(tx)).releaseHold({
+                client: tx,
+                at: currentCommand(tx).time,
+                identity,
+                captureId: locked.capture_id,
+                holdId: locked.registration,
+                allowance,
+                deadline: input.deadline,
+              }),
+            );
+            charge(measured, released.work);
+            if (released.status !== 'released') return noEffect(fail('custody_missing', measured));
+          }
+          await query(
+            tx,
+            measured,
+            `UPDATE semantic.identity_scope_summary SET state='retired',revision=revision+1
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-          params(input.key),
-        );
-        return {
-          value: { status: 'retired', work: measured },
-          events: [retirementEvent(tx, input.key, locked, 'retired')],
-        };
-      })
+            params(input.key),
+          );
+          return {
+            value: { status: 'retired', work: measured },
+            events: [retirementEvent(tx, input.key, locked, 'retired')],
+          };
+        },
+      )
     ).value;
   }
 
@@ -2496,71 +2540,75 @@ export function createIdentityScopedObservations(
       let registrationAllowance = input.capture.kind === 'library' ? input.capture.allowance : undefined;
       const nativeAssociation = prepayIdentityScopeNativeAssociation(pool, input.deadline);
       await withSingleCommandAttempt(() =>
-        runCommand(pool, { partition: k.partition, deadline: nativeAssociation.deadline }, async (tx) => {
-          bindIdentityScopeNativeAssociation(tx, nativeAssociation);
-          if (!(await ownerCurrent(tx, input.key))) throw unavailable();
-          if (
-            input.replaces &&
-            input.key.source.kind === 'library' &&
-            input.key.source.identity.scope !== 'public_output' &&
-            input.capture.kind === 'library'
-          ) {
-            const budget = new NativeCollectionWork(input.capture.allowance, input.deadline);
+        runCommand(
+          pool,
+          { maintenance: true, partition: k.partition, deadline: nativeAssociation.deadline },
+          async (tx) => {
+            bindIdentityScopeNativeAssociation(tx, nativeAssociation);
+            if (!(await ownerCurrent(tx, input.key))) throw unavailable();
             if (
-              !(await replacementCurrent(
-                tx,
-                { identity: input.key.source.identity, captureId },
-                budget,
-                measured,
-                input.deadline,
-              ))
-            )
+              input.replaces &&
+              input.key.source.kind === 'library' &&
+              input.key.source.identity.scope !== 'public_output' &&
+              input.capture.kind === 'library'
+            ) {
+              const budget = new NativeCollectionWork(input.capture.allowance, input.deadline);
+              if (
+                !(await replacementCurrent(
+                  tx,
+                  { identity: input.key.source.identity, captureId },
+                  budget,
+                  measured,
+                  input.deadline,
+                ))
+              )
+                throw unavailable();
+              const remaining = { ...input.capture.allowance.remaining };
+              const used = budget.receipt().used;
+              for (const axis of Object.keys(remaining) as (keyof WorkDimensions)[]) remaining[axis] -= used[axis];
+              registrationAllowance = { reservationId: input.capture.allowance.reservationId, remaining };
+            }
+            if (capture.kind === 'public-locator' && !(await verifyPublicIdentitySourceCaptureLocator(tx, capture)))
               throw unavailable();
-            const remaining = { ...input.capture.allowance.remaining };
-            const used = budget.receipt().used;
-            for (const axis of Object.keys(remaining) as (keyof WorkDimensions)[]) remaining[axis] -= used[axis];
-            registrationAllowance = { reservationId: input.capture.allowance.reservationId, remaining };
-          }
-          if (capture.kind === 'public-locator' && !(await verifyPublicIdentitySourceCaptureLocator(tx, capture)))
-            throw unavailable();
-          const inserted = await query(
-            tx,
-            measured,
-            `INSERT INTO semantic.identity_scope_summary(partition_no,source_key,scope_id,source,capture_id,capture,scan_complete,state)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-            [
-              ...params(input.key),
-              json(input.key.source),
-              captureId,
-              json(capture),
-              false,
-              capture.kind === 'public-locator' ? 'enrolling' : 'capturing',
-            ],
-          );
-          const locked = await head(tx, input.key, measured, true);
-          if (!locked || locked.state === 'retiring') throw unavailable();
-          if (locked.state === 'retired') {
-            await query(
+            const inserted = await query(
               tx,
               measured,
-              `UPDATE semantic.identity_scope_summary SET source=$4,capture_id=$5,capture=$6,
-            registration=gen_random_uuid(),state=$7,revision=revision+1,active=0,frontier=NULL,
-            scan_complete=false,enrollment_home=0,maintenance_allowance=NULL WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
+              `INSERT INTO semantic.identity_scope_summary(partition_no,source_key,scope_id,source,capture_id,capture,scan_complete,state)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
               [
                 ...params(input.key),
                 json(input.key.source),
                 captureId,
                 json(capture),
+                false,
                 capture.kind === 'public-locator' ? 'enrolling' : 'capturing',
               ],
             );
-          } else if (!same(locked.source, input.key.source)) throw unavailable();
-          else if (inserted.rowCount === 0) return noEffect(null);
-          return {
-            value: null,
-            events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation, input.key, 'registration')],
-          };
-        }),
+            const locked = await head(tx, input.key, measured, true);
+            if (!locked || locked.state === 'retiring') throw unavailable();
+            if (locked.state === 'retired') {
+              await query(
+                tx,
+                measured,
+                `UPDATE semantic.identity_scope_summary SET source=$4,capture_id=$5,capture=$6,
+            registration=gen_random_uuid(),state=$7,revision=revision+1,active=0,frontier=NULL,
+            scan_complete=false,enrollment_home=0,maintenance_allowance=NULL WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
+                [
+                  ...params(input.key),
+                  json(input.key.source),
+                  captureId,
+                  json(capture),
+                  capture.kind === 'public-locator' ? 'enrolling' : 'capturing',
+                ],
+              );
+            } else if (!same(locked.source, input.key.source)) throw unavailable();
+            else if (inserted.rowCount === 0) return noEffect(null);
+            return {
+              value: null,
+              events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation, input.key, 'registration')],
+            };
+          },
+        ),
       );
       return advance(input.key, nativeAssociation.deadline, measured, registrationAllowance);
     },
@@ -2574,10 +2622,7 @@ export function createIdentityScopedObservations(
       return (
         await runCommand<S.IdentityScopeArmResult>(
           pool,
-          {
-            partition: identityScopeAddress(input.key).partition,
-            deadline: input.deadline,
-          },
+          { maintenance: true, partition: identityScopeAddress(input.key).partition, deadline: input.deadline },
           async (tx) => {
             const row = await head(tx, input.key, measured, true);
             if (
@@ -2847,7 +2892,7 @@ export async function receiveScopePreparation(
     );
     if (!terminal) throw unavailable();
   }
-  await runCommand(pool, { partition: k.partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: k.partition }, async (tx) => {
     const row = await head(tx, key, measured, true);
     if (
       !row ||

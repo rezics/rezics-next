@@ -24,7 +24,8 @@ export async function admittedReceivingJob(f: EpochFixture, options: { pending?:
   const job = await store().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
     },
     {

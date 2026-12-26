@@ -266,7 +266,7 @@ test('Original documented privacy, replay and raw growth bounds remain strict: n
     async function operation(target: GrowthDatabase) {
       if (!prepared) throw new Error('Native physical cleanup page was not prepared');
       const page = prepared;
-      await runCommand(target.pool, { partition: partitionOf(scope.route) }, async (tx) => {
+      await runCommand(target.pool, { maintenance: true, partition: partitionOf(scope.route) }, async (tx) => {
         const posts = await pageAuthorErasurePosts(tx, {
           route: scope.route,
           partition_no: partitionOf(scope.route),

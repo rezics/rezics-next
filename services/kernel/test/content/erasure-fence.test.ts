@@ -103,8 +103,10 @@ async function erase(person: Person) {
 
 async function closeFence(accountId: string): Promise<string> {
   const home = routeOf(accountId)!;
-  const result = await runCommand(system.database.pool, { partition: partitionOf(home) }, async (tx) =>
-    noEffect(await closeErasureFence(tx, accountId)),
+  const result = await runCommand(
+    system.database.pool,
+    { maintenance: true, partition: partitionOf(home) },
+    async (tx) => noEffect(await closeErasureFence(tx, accountId)),
   );
   return result.value;
 }

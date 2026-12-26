@@ -95,7 +95,7 @@ for (const [caseNumber, [name, corrupt]] of corruptions.entries()) {
     const refreshes: string[] = [];
     const facts: Record<string, unknown> = { name, partition, consumer, index };
     async function append(events: CommandEvent[]) {
-      const result = await runCommand(pool, { partition }, async () => ({ value: null, events }));
+      const result = await runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events }));
       positions.push(result.position);
       return result.position;
     }

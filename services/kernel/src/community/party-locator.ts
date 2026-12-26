@@ -1,5 +1,4 @@
-import { COMMUNITY_PLATFORM_BASIS } from './contract/index.ts';
-export { COMMUNITY_PLATFORM_BASIS } from './contract/index.ts';
+import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
 import type { Pool } from 'pg';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Value } from 'typebox/value';
@@ -85,7 +84,7 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
         const locator = `${row.kind}:${row.owner_route}:${row.owner_id}:${row.key}`;
         const result = await runCommand<{ late: boolean }>(
           pool,
-          { partition: partitionOf(accountRoute), basis: COMMUNITY_PLATFORM_BASIS },
+          { partition: partitionOf(accountRoute), ...COMMUNITY_PLATFORM_IDENTITY },
           async (tx) => {
             if (await lockErasureFence(tx, row.account_id)) {
               await recordLateErasureItem(tx, { accountId: row.account_id, participant: 'community', locator });

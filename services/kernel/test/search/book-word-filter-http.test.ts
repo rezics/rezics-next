@@ -887,7 +887,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const movingNext = send(1, movedRank.next!);
     try {
       await reach(parentBarrier.reached.promise, 'Next did not observe its current Book parent', 2_000);
-      await runCommand(parentWriter, { partition: 0 }, async () => ({
+      await runCommand(parentWriter, { maintenance: true, partition: 0 }, async () => ({
         value: null,
         events: searchIdentityWriterChanged(),
       }));

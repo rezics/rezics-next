@@ -108,7 +108,7 @@ export async function recordDiscussionPost(
   const post = newId(route);
   const revision = newId(route);
   const body = Buffer.from(JSON.stringify(fromPlainText(text)));
-  await runCommand(pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx, { transactionId }) => {
     if (!replyTo) {
       await tx.query(
         `INSERT INTO content.thread

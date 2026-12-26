@@ -299,7 +299,7 @@ test('live Subject replay batches foreign creator identities and reaches later c
     ).rows[0]!;
   const receipt = (await writerState()).visible_transaction_id;
   expect(receipt).toBeString();
-  await runCommand(f.pool, { partition: t.partition }, async () => ({
+  await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
     value: null,
     events: [{ type: 'com.rezics.subject.created.v1', subject: id, data: { id } }],
   }));
@@ -494,7 +494,7 @@ test('original Subject relay cancels a committed dispatch when its COMMIT respon
   await relay.run(t.partition);
   const { source_position, visible_transaction_id, visible_position } = await row();
   const previous = await checkpoint(t);
-  await runCommand(f.pool, { partition: t.partition }, async () => ({
+  await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
     value: null,
     events: [{ type: 'com.rezics.subject.created.v1', subject: t.id, data: { id: t.id } }],
   }));
@@ -573,7 +573,7 @@ test('native Subject settlement coalesces its exact normalized rank and preserve
     rows: [owner],
   } = await f.admin.query<{ epoch: number }>('SELECT epoch FROM core.partition WHERE partition_no=$1', [t.partition]);
   const apply = (epoch: number, source: bigint, del: boolean) =>
-    runCommand(f.pool, { partition: t.partition }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: t.partition }, async (tx) => {
       await retainTypeCollectionRankActions(tx, t.index, uuid, epoch, [
         del
           ? { op: 'delete', id: t.id, version: source }
@@ -684,7 +684,7 @@ test.each(['intent', 'legacy', 'mismatch'])(
     };
     await relay().run(t.partition);
     const previous = await checkpoint(t);
-    await runCommand(f.pool, { partition: t.partition }, async () => ({
+    await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.subject.created.v1', subject: t.id, data: { id: t.id } }],
     }));
@@ -869,7 +869,7 @@ test('two distinct creations behind a receipt each retain native custody and an 
     writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
   });
   expect((await relay.run(t.partition)).status).toBe('read');
-  const notice = await runCommand(f.pool, { partition: t.partition }, async () => ({
+  const notice = await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
     value: null,
     events: searchIdentityWriterChanged(),
   }));
@@ -2849,7 +2849,7 @@ test.each(['Person', 'hidden Book', 'cancellation rollback', 'cancellation reply
 // the former reservation clock, origin or reset revision.
 async function verifyPositionedReplacement(t: Awaited<ReturnType<typeof target>>, settled: boolean) {
   const rollback = new Error('Discard identity writer probe');
-  const probe = runCommand(f.pool, { partition: t.partition }, async (tx, context) => {
+  const probe = runCommand(f.pool, { maintenance: true, partition: t.partition }, async (tx, context) => {
     const original = [t.partition, t.index, t.id];
     const {
       rows: [row],
@@ -3069,7 +3069,7 @@ test.each([
         }
         if (mode === 'advanced after launch') {
           // The original engine version must survive a later active cut.
-          const other = await runCommand(f.pool, { partition: t.partition }, async () => ({
+          const other = await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
             value: undefined,
             events: searchIdentityWriterChanged(),
           }));
@@ -3679,7 +3679,7 @@ test.each([
         .slice(beforeShutdown)
         .find((event) => event.kind === 'reset' && event.consumer === t.consumer && event.session === claim.session);
       if (!reset) throw new Error('Subject schedule did not reset when shutdown began');
-      const queued = await runCommand(f.pool, { partition: t.partition }, async () => ({
+      const queued = await runCommand(f.pool, { maintenance: true, partition: t.partition }, async () => ({
         value: null,
         events: [{ type: 'com.rezics.subject.created.v1', subject: t.id, data: { id: t.id } }],
       }));

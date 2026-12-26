@@ -129,7 +129,7 @@ test('reference identity and Access share one RR client and preserve native acce
   // reference read forwards it to Access on the reference's own RR client.
   const result = await runCommand(
     admin,
-    { partition: partitionOf(f.resource.route), deadline: Date.now() + 5_000, clock: () => ahead },
+    { maintenance: true, partition: partitionOf(f.resource.route), deadline: Date.now() + 5_000, clock: () => ahead },
     async (_, command) => {
       acceptanceAt = authoritativeTimeValue(command.time);
       expect(Date.parse(acceptanceAt)).toBeGreaterThan(databaseAt.getTime() + 20_000);

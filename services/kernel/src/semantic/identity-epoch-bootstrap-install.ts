@@ -35,7 +35,7 @@ export async function installIdentityEpochBootstrap(pool: Pool): Promise<Identit
       throw error;
     }
   });
-  await runCommand(pool, { partition: 0 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
     const existing = (await tx.query(installation.sql)).rows[0];
     if (existing) {
       if (!existing.valid) throw unavailable();

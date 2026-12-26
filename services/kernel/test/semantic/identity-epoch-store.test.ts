@@ -51,7 +51,8 @@ async function admission(intent: IdentityIntent, key = randomUUID(), receiptDige
   const execute = async (next = intent, persona: 'editor' | 'outsider' = 'editor') => {
     const current = await f.actor(persona);
     const authority = {
-      basis: { actorAccountId: current.accountId, clientId: current.clientId, requestedBy: current.requestedBy },
+      principal: { kind: 'account' as const, id: current.accountId },
+      basis: { clientId: current.clientId, requestedBy: current.requestedBy },
       authorization: await f.authorization('subject:merge', persona),
     };
     const binding = await store().bindReceipt(f.pool, authority, { intent: next, receipt });
@@ -137,18 +138,20 @@ test('stale home effect and fabricated step receipt cannot publish identity epoc
   const job: IdentityJobRef = { jobId: newId(routeOf(original)!), epoch: 1n };
   const before = await storeSnapshot([original, destination]);
   await expect(
-    runCommand(f.pool, { partition: home(destination) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(destination) }, async (tx) => {
       await store().admitHomeEffect(tx, { kind: 'follow-count', original, terminal: destination, epoch: 0n });
       return noEffect(null);
     }),
   ).rejects.toMatchObject({ code: 'identity_effect_stale' });
   await expect(
-    runCommand(f.pool, { partition: home(original) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(original) }, async (tx) => {
       await store().admitHomeEffect(tx, { kind: 'structural', original, job });
       return noEffect(null);
     }),
   ).rejects.toMatchObject({ code: 'identity_effect_stale' });
-  const noEffectOutcome = await runCommand(f.pool, { partition: home(original) }, async () => noEffect(null));
+  const noEffectOutcome = await runCommand(f.pool, { maintenance: true, partition: home(original) }, async () =>
+    noEffect(null),
+  );
   for (const native of [
     noEffectOutcome,
     { ...noEffectOutcome, transactionId: randomUUID() },
@@ -159,7 +162,7 @@ test('stale home effect and fabricated step receipt cannot publish identity epoc
     ).rejects.toMatchObject({ code: 'identity_step_receipt_invalid' });
   }
   await expect(
-    runCommand(f.pool, { partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   expect(await storeSnapshot([original, destination])).toEqual(before);
   const missingHomeId = newId(0xfff0);
@@ -246,12 +249,12 @@ test('native cross-home redirect withdraws its old group before the Library curr
   expect(copies).toEqual([{ terminal, partition_no: home(terminal) }]);
   const mapping = await store().readMapping(f.pool, original);
   if (mapping.state !== 'mapped') throw new Error('Expected the actual current bootstrap mapping');
-  await runCommand(f.pool, { partition: home(terminal) }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: home(terminal) }, async (tx) => {
     await store().admitHomeEffect(tx, { kind: 'follow-count', original, terminal, epoch: mapping.epoch });
     return noEffect(null);
   });
   await expect(
-    runCommand(f.pool, { partition: home(original) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(original) }, async (tx) => {
       await store().admitHomeEffect(tx, { kind: 'follow-count', original, terminal: original, epoch: mapping.epoch });
       return noEffect(null);
     }),
@@ -284,11 +287,8 @@ test('native identity store admits one capped durable job with no early publicat
   expect((await execute()).value).toEqual(job);
   const lookupActor = await f.actor();
   const lookupAuthority = {
-    basis: {
-      actorAccountId: lookupActor.accountId,
-      clientId: lookupActor.clientId,
-      requestedBy: lookupActor.requestedBy,
-    },
+    principal: { kind: 'account' as const, id: lookupActor.accountId },
+    basis: { clientId: lookupActor.clientId, requestedBy: lookupActor.requestedBy },
     authorization: await f.authorization('subject:merge'),
   };
   const lookupBinding = await store().bindReceipt(f.pool, lookupAuthority, { intent, receipt });
@@ -316,7 +316,7 @@ test('native identity store admits one capped durable job with no early publicat
   const stable = await store().pageChanges(f.pool, job, null);
   expect(await store().pageChanges(f.pool, job, null)).toEqual(stable);
   await expect(
-    runCommand(f.pool, { partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   const snapshot = await storeSnapshot([survivor, redirected]);
   await f.real.revoke(globalResource, 'editor', 'subject:merge');
@@ -363,8 +363,9 @@ test('same native creation transaction initializes exact self and rolls back wit
   const key = randomUUID();
   const options = {
     partition: home(original),
-    receipt: { kind: CREATE_SUBJECT, actorAccountId: actor.accountId, key, digest: digest(key) },
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    receipt: { kind: CREATE_SUBJECT, key, digest: digest(key) },
+    principal: { kind: 'account' as const, id: actor.accountId },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     authorization: await f.authorization('subject:create'),
   };
   const create = async (rollback: boolean) =>
@@ -423,7 +424,7 @@ test('partition P=1 refuses a second local reservation without effects while dis
   expect((await store().readJob(f.pool, job))?.state).toBe('pending');
   for (const pending of [job, second])
     await expect(
-      runCommand(f.pool, { partition: home(pending.jobId) }, (tx) => store().publish(tx, pending)),
+      runCommand(f.pool, { maintenance: true, partition: home(pending.jobId) }, (tx) => store().publish(tx, pending)),
     ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
@@ -445,7 +446,7 @@ test('complete resulting group of exactly 4096 originals is admitted and remains
   expect(total).toBe(4096);
   expect(await store().readMapping(f.pool, redirected)).toEqual({ state: 'pending', original: redirected, job });
   await expect(
-    runCommand(f.pool, { partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 }, 600_000);
 
@@ -495,7 +496,8 @@ test('ordered PREPARING recovery and cancellation keep P=1 local, including unce
   const create = async (label: string, route: number) => (await f.create(label, route)).subject.id;
   const actor = await f.actor();
   const authority = {
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    principal: { kind: 'account' as const, id: actor.accountId },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     authorization: await f.authorization('subject:merge'),
   };
   const prepare = async (survivor: string, redirected: string) => {
@@ -567,7 +569,7 @@ test('ordered PREPARING recovery and cancellation keep P=1 local, including unce
   // This is the actual native receiving operation a delivery already in flight would execute.
   for (const resource of [home(highA), home(highB)])
     await expect(
-      runCommand(f.pool, { partition: resource }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: resource }, async (tx) => {
         await tx.query(acquireAdmission.sql, [resource, high.job.jobId, high.job.epoch.toString(), scope]);
         return noEffect(null);
       }),
@@ -601,7 +603,7 @@ test('ordered PREPARING recovery and cancellation keep P=1 local, including unce
     ).rows[0].n,
   ).toBe('1');
   await expect(
-    runCommand(f.pool, { partition: home(low.job.jobId) }, (tx) => store().publish(tx, low.job)),
+    runCommand(f.pool, { maintenance: true, partition: home(low.job.jobId) }, (tx) => store().publish(tx, low.job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
@@ -612,7 +614,8 @@ test('same-transaction native births retain independent immutable group generati
     f.pool,
     {
       partition: home(originals[0]!),
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:create'),
     },
     async (tx, { transactionId }) => {

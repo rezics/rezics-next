@@ -1,7 +1,12 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
 import { hasQueryAccounting } from '../database/pool.ts';
-import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { itemFacts } from './item.ts';
@@ -110,16 +115,11 @@ export async function createContext(
       partition: partitionOf(route),
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: CREATE_CONTEXT,
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization ?? {
         action: 'context:create',
         resource: options.target,

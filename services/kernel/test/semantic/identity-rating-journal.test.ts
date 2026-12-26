@@ -31,7 +31,7 @@ const scope = (): IdentityRatingRepairScope => ({
   securityRevision: '9',
 });
 const write = <T>(body: (tx: CommandTransaction) => Promise<T>) =>
-  runCommand(f.pool, { partition }, async (tx) => ({
+  runCommand(f.pool, { maintenance: true, partition }, async (tx) => ({
     value: await body(tx),
     events: [
       {
@@ -41,7 +41,7 @@ const write = <T>(body: (tx: CommandTransaction) => Promise<T>) =>
     ],
   }));
 const read = async <T>(body: (tx: CommandTransaction) => Promise<T>) =>
-  (await runCommand(f.pool, { partition }, async (tx) => noEffect(await body(tx)))).value;
+  (await runCommand(f.pool, { maintenance: true, partition }, async (tx) => noEffect(await body(tx)))).value;
 async function page(index: number, count: number): Promise<IdentityRatingSelectedPage> {
   const native = (await f.admin.query('SELECT node,epoch FROM core.partition WHERE partition_no=$1', [partition]))
     .rows[0];

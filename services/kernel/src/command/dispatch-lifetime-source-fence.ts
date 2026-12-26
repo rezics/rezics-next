@@ -154,7 +154,7 @@ export function sourceFenceResponse<T>(
   return Object.freeze({ value: result.value!.value as T, events: Object.freeze([Object.freeze(selected)]) });
 }
 
-/** Only partition and the exact absolute deadline; inspect before normal option spreading. */
+/** Inspect the mechanical command selector, partition and deadline before spreading options. */
 export function assertSourceFenceOptions(options: object): void {
-  fields(options, ['partition', 'deadline']);
+  if (fields(options, ['maintenance', 'partition', 'deadline']).maintenance!.value !== true) reject();
 }

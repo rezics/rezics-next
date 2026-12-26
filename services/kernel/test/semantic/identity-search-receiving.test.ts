@@ -549,7 +549,8 @@ test('Search receiving uses exact native plan and held original provenance throu
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       {
@@ -831,7 +832,7 @@ test.each(['event', 'no-effect'] as const)(
       const result = await withSearchReceivingWork(pool, context, declaration, commonSearchReceivingStatements(), () =>
         runCommand(
           pool,
-          { partition: 4095, deadline: context.deadline, clock: () => new Date(timestamp) },
+          { maintenance: true, partition: 4095, deadline: context.deadline, clock: () => new Date(timestamp) },
           async (_tx, { time }) => {
             const value = authoritativeTimeValue(time);
             return kind === 'no-effect'

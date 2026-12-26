@@ -87,9 +87,10 @@ async function projectHostedLocator(pool: Pool, catalogueId: string) {
   const outcome = await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: projector },
       partition: partitionOf(authorRoute),
       receipt: {
-        actorAccountId: projector,
         kind: 'content.hosted-catalogue.locator',
         key: digest.toString('hex'),
         digest,
@@ -166,9 +167,10 @@ async function projectHostedLocator(pool: Pool, catalogueId: string) {
   const acknowledged = await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: projector },
       partition: partitionOf(sourceRoute),
       receipt: {
-        actorAccountId: projector,
         kind: 'content.hosted-catalogue.locator-acknowledge',
         key: digest.toString('hex'),
         digest,
@@ -226,9 +228,10 @@ export async function repairHostedCataloguePage(pool: Pool): Promise<{ complete:
     await runCommand(
       pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: projector },
         partition: 0,
         receipt: {
-          actorAccountId: projector,
           kind: 'content.hosted-catalogue.locator-progress',
           key,
           digest: createHash('sha256')

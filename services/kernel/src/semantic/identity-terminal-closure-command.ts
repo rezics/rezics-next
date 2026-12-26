@@ -8,7 +8,7 @@ import {
   runCommand,
   DEFAULT_REQUEST_DEADLINE_MS,
   type CommandTransaction,
-  type LegacyCommandOptions,
+  type CommandOptions,
   type CommandOutcome,
   type CommandResult,
 } from '../command/command.ts';
@@ -109,22 +109,11 @@ export async function admitIdentityTerminalCapture(
  * then a newly authorized source attempt consuming that exact drain. Core owns
  * contention policy, including any enclosing single-attempt maintenance scope.
  */
-type PrincipalOptions = Parameters<typeof runCommand>[1];
 type Context = Parameters<Parameters<typeof runCommand>[2]>[1];
 type Body<T> = (tx: CommandTransaction, context: Context) => Promise<CommandResult<T>>;
-export function runIdentityTerminalCommand<T>(
-  pool: Pool,
-  options: LegacyCommandOptions,
-  body: Body<T>,
-): Promise<CommandOutcome<T>>;
-export function runIdentityTerminalCommand<T>(
-  pool: Pool,
-  options: PrincipalOptions,
-  body: Body<T>,
-): Promise<CommandOutcome<T>>;
 export async function runIdentityTerminalCommand<T>(
   pool: Pool,
-  options: LegacyCommandOptions | PrincipalOptions,
+  options: CommandOptions,
   body: Body<T>,
 ): Promise<CommandOutcome<T>> {
   const scope: Scope = {
@@ -135,7 +124,7 @@ export async function runIdentityTerminalCommand<T>(
   const attempt = () => {
     return scopes.run(scope, () => {
       const selected = { ...options, deadline: scope.deadline };
-      return 'principal' in selected ? runCommand(pool, selected, body) : runCommand(pool, selected, body);
+      return runCommand(pool, selected, body);
     });
   };
   try {

@@ -671,7 +671,7 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
       // Source home is released. No caller-supplied completion or frontier enters the control transaction.
       const result = await cmd().runCommand<IdentityStepProgress>(
         pool,
-        { partition: identityJobPartition(receipt.job) },
+        { maintenance: true, partition: identityJobPartition(receipt.job) },
         async (tx) => {
           control(tx, true);
           const job = (

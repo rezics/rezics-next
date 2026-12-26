@@ -183,7 +183,7 @@ async function checkPopulationPriorEpoch(
   const identity = ratingQuestionIdentity(question);
   const threshold = question.grain === 'work' || question.grain === 'release' ? 5 : 10;
   try {
-    await (capabilities?.command ?? runCommand)(pool, { partition }, async (tx) => {
+    await (capabilities?.command ?? runCommand)(pool, { maintenance: true, partition }, async (tx) => {
       const [totals] = await lockPriorEpochTotals.run(tx, {
         route: populationRoute,
         question_id: population.questionId,
@@ -331,30 +331,34 @@ async function markPriorEpochRepublishPage(
   const hasMore = candidates.length > limit;
   const afterSubjectId = page.at(-1)?.subjectId ?? null;
   try {
-    await (capabilities?.command ?? runCommand)(pool, { partition: partitionOf(populationRoute) }, async (tx) => {
-      const rows =
-        hasMore && afterSubjectId !== null
-          ? await advancePriorRepublish.run(tx, {
-              route: populationRoute,
-              question_id: job.questionId,
-              population_id: job.populationId,
-              generation: job.generation,
-              after_subject_id: afterSubjectId,
-              expected_after_subject_id: job.afterSubjectId,
-            })
-          : await deletePriorRepublish.run(tx, {
-              route: populationRoute,
-              question_id: job.questionId,
-              population_id: job.populationId,
-              generation: job.generation,
-              expected_after_subject_id: job.afterSubjectId,
-            });
-      if (!returnedRows(rows)) throw new NoPriorRepublishAdvance();
-      return {
-        value: undefined,
-        events: [priorEpochWorkEvent('advance', job.questionId, job.populationId, job.generation, page.length)],
-      };
-    });
+    await (capabilities?.command ?? runCommand)(
+      pool,
+      { maintenance: true, partition: partitionOf(populationRoute) },
+      async (tx) => {
+        const rows =
+          hasMore && afterSubjectId !== null
+            ? await advancePriorRepublish.run(tx, {
+                route: populationRoute,
+                question_id: job.questionId,
+                population_id: job.populationId,
+                generation: job.generation,
+                after_subject_id: afterSubjectId,
+                expected_after_subject_id: job.afterSubjectId,
+              })
+            : await deletePriorRepublish.run(tx, {
+                route: populationRoute,
+                question_id: job.questionId,
+                population_id: job.populationId,
+                generation: job.generation,
+                expected_after_subject_id: job.afterSubjectId,
+              });
+        if (!returnedRows(rows)) throw new NoPriorRepublishAdvance();
+        return {
+          value: undefined,
+          events: [priorEpochWorkEvent('advance', job.questionId, job.populationId, job.generation, page.length)],
+        };
+      },
+    );
   } catch (error) {
     if (!(error instanceof NoPriorRepublishAdvance)) throw error;
   }
@@ -383,7 +387,7 @@ export async function markPublicFigurePriorPage(
   )
     throw new TypeError('Invalid rating prior subject page');
   if (input.subjectIds.length === 0 || BigInt(input.prior.generation) < BigInt(input.requiredGeneration)) return;
-  await (capabilities?.command ?? runCommand)(pool, { partition: input.partition }, async (tx) => {
+  await (capabilities?.command ?? runCommand)(pool, { maintenance: true, partition: input.partition }, async (tx) => {
     await writeSubjectPriorInputs.run(tx, { partition_no: input.partition, inputs: [input.prior] });
     const position = await publicFigurePosition.run(tx, { partition_no: input.partition });
     if (!position) throw new Error('Rating figure partition is unavailable');
@@ -451,7 +455,7 @@ async function drainFigurePage(
   await drainPendingPriorEpochChecks(pool, capabilities);
   const priorInputs = await capturePublicFigurePriorInputs(pool, keys);
   try {
-    const outcome = await (capabilities?.command ?? runCommand)(pool, { partition }, async (tx) => {
+    const outcome = await (capabilities?.command ?? runCommand)(pool, { maintenance: true, partition }, async (tx) => {
       const current = await readPopulationTotalClock(tx, partition);
       if (current.pending !== '0' || current.generation !== clock.generation) throw new NoPendingFigures();
       await writeSubjectPriorInputs.run(tx, { partition_no: partition, inputs: priorInputs });

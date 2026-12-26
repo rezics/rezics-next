@@ -120,7 +120,8 @@ export function createAuthenticatorAccess(config: {
           partition: partitionOf(route),
           clock,
           deadline,
-          basis: { actorAccountId: accountId, clientId: proof.client_id, requestedBy: null },
+          principal: { kind: 'account', id: accountId },
+          basis: { clientId: proof.client_id, requestedBy: null },
           authorization: {
             action: 'authenticator-floor',
             resource: { route, id: accountId },
@@ -144,7 +145,6 @@ export function createAuthenticatorAccess(config: {
             },
           },
           receipt: {
-            actorAccountId: accountId,
             kind: 'access.authenticator-floor',
             key: `${route}:${operationId}`,
             digest,

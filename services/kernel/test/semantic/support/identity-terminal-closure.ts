@@ -70,19 +70,23 @@ export async function historicalEdge(db: Deployment, original: string, target: s
 export async function appendEdge(db: Deployment, original: string, target: string) {
   const writer = createPool(db.url);
   try {
-    await runIdentityTerminalCommand(writer, { partition: home(original) }, async (tx, { transactionId }) => {
-      await admitIdentityTerminalCapture(tx, [original]);
-      await tx.query(
-        `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
+    await runIdentityTerminalCommand(
+      writer,
+      { maintenance: true, partition: home(original) },
+      async (tx, { transactionId }) => {
+        await admitIdentityTerminalCapture(tx, [original]);
+        await tx.query(
+          `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
          SELECT $1,$2,coalesce(max(sequence),0)+1,$3,$4 FROM semantic.redirect
          WHERE route=$1 AND subject_id=$2`,
-        [routeOf(original), original, target, transactionId],
-      );
-      return {
-        value: null,
-        events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: home(original), generation: '1' } }],
-      };
-    });
+          [routeOf(original), original, target, transactionId],
+        );
+        return {
+          value: null,
+          events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: home(original), generation: '1' } }],
+        };
+      },
+    );
   } finally {
     await writer.end();
   }
@@ -91,7 +95,7 @@ export async function appendEdge(db: Deployment, original: string, target: strin
 export async function appendMember(db: Deployment, terminal: string, member: string) {
   const writer = createPool(db.url);
   try {
-    await runIdentityTerminalCommand(writer, { partition: home(terminal) }, async (tx) => {
+    await runIdentityTerminalCommand(writer, { maintenance: true, partition: home(terminal) }, async (tx) => {
       await admitIdentityTerminalCapture(tx, [terminal]);
       await tx.query(
         `INSERT INTO semantic.merge_member(route,subject_id,member_id,phase,cursor)

@@ -733,6 +733,7 @@ test.serial("inside a command both checks use the command's time", async () => {
   await runCommand(
     pool,
     {
+      maintenance: true,
       partition: partitionOf(resource.route),
       deadline: Date.now() + 30_000,
       clock: () => fixed,

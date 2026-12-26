@@ -638,7 +638,7 @@ async function locateAccount(
   key: DiscoveryKey,
   createsCopy: boolean,
 ): Promise<boolean> {
-  const result = await runCommand(pool, { partition: discoveryPartition(key.id) }, async (tx) => {
+  const result = await runCommand(pool, { maintenance: true, partition: discoveryPartition(key.id) }, async (tx) => {
     // The account-home row serializes first registration with terminal deletion. Erasure's record is permanent.
     await tx.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
       key.route,
@@ -1779,7 +1779,7 @@ export async function eraseDiscoveryAccount(
 
 /** A physically deleted generation may still own an open erasure locator. */
 export async function registerRetiredErasure(pool: Pool, target: DiscoveryTarget, accountId: string) {
-  return runCommand(pool, { partition: discoveryPartition(accountId) }, async (tx) => {
+  return runCommand(pool, { maintenance: true, partition: discoveryPartition(accountId) }, async (tx) => {
     await tx.query('INSERT INTO search.discovery_erasure(route,account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
       routeOf(accountId),
       accountId,

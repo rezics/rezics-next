@@ -261,7 +261,9 @@ export async function recoverMissingAccountIdentitySource(
     return true;
   }
   const original = (
-    await runCommand(pool, { partition, deadline }, async (tx) => noEffect(await reversal(tx, receipt)))
+    await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) =>
+      noEffect(await reversal(tx, receipt)),
+    )
   ).value;
   let undo: Awaited<ReturnType<typeof publishedAccountIdentityUndo>>;
   try {
@@ -296,10 +298,11 @@ export async function recoverMissingAccountIdentitySource(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: original.principal_id },
       partition,
       deadline,
       receipt: {
-        actorAccountId: original.principal_id,
         kind: 'access.agent-identity.recover',
         key: keyOf(receipt),
         digest: digest([
@@ -464,7 +467,7 @@ async function recoverOriginalSource(
   // This checkout independently stages the original Accounts command. All Source
   // foreign reads have already finished, including the prior fixed-three publication.
   const staged = (
-    await runCommand(pool, { partition, deadline }, async (tx) =>
+    await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) =>
       noEffect({
         pending: decision ? await pending(tx, receipt, decision) : null,
         reversal: decision ? null : await reversal(tx, receipt),
@@ -517,10 +520,11 @@ async function recoverOriginalSource(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: original.principal_id },
       partition,
       deadline,
       receipt: {
-        actorAccountId: original.principal_id,
         kind: 'access.agent-identity.recover',
         key: keyOf(receipt),
         digest: requestDigest,

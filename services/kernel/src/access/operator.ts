@@ -164,12 +164,12 @@ function executor(pool: Pool, clock: () => Date) {
       pool,
       {
         partition: partitionOf(anchorRoute),
-        basis,
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
         clock,
         authorization: options.authorization,
         ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
         receipt: {
-          actorAccountId: basis.actorAccountId,
           kind: `access.operator.${options.kind}`,
           key: `${anchorRoute}:${options.key}`,
           digest,

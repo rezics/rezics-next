@@ -1,6 +1,6 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
+import { principalCommandIdentity, authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ContextNotFoundError } from './context.ts';
 import {
@@ -68,8 +68,8 @@ export async function changeContextLifecycle(
       partition: partitionOf(route),
       deadline: options.deadline,
       clock: options.clock,
-      receipt: { actorAccountId: actor.accountId, kind: action, key: options.idempotencyKey, digest: options.digest },
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      receipt: { kind: action, key: options.idempotencyKey, digest: options.digest },
+      ...principalCommandIdentity(actor),
       authorization,
     },
     async (tx, { time, transactionId }) => {

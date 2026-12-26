@@ -94,9 +94,9 @@ async function createAndReplay(k: number) {
     partition: partitionOf(route),
     deadline,
     authorization,
-    basis: { actorAccountId: f.actor, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    principal: { kind: 'account' as const, id: f.actor },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     receipt: {
-      actorAccountId: f.actor,
       kind: 'fixture.manifest.growth',
       key: Bun.randomUUIDv7(),
       digest: Buffer.alloc(32),

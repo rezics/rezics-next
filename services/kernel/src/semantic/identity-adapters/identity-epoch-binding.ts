@@ -589,7 +589,7 @@ export function createIdentityBindingOperations(capabilities: NativeIdentityCapa
     receipt: Extract<IdentityAdmissionInput['receipt'], { kind: 'account-agent.verify' }>,
   ) {
     return (
-      await cmd().runCommand(pool, { partition: identityReceiptPartition(receipt) }, async (tx) => {
+      await cmd().runCommand(pool, { maintenance: true, partition: identityReceiptPartition(receipt) }, async (tx) => {
         const guard = (
           await tx.query<{ consumer_terminal_custody: string | null }>(consumerGuard.sql, [
             identityReceiptPartition(receipt),

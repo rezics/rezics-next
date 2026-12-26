@@ -137,11 +137,12 @@ function commandFrame(
   clock?: () => Date,
 ) {
   return {
+    maintenance: true as const,
+    principal: { kind: 'account' as const, id: actorAccountId },
     partition,
     deadline,
     ...(clock ? { clock } : {}),
     receipt: {
-      actorAccountId,
       kind,
       key: receiptKey(event, envelope),
       digest: receiptDigest(event, envelope),

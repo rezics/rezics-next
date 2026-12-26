@@ -1,6 +1,12 @@
 import type { Pool } from 'pg';
 import type { Source } from '@rezics/definitions/bulk';
-import { runCommand, noEffect, type CommandAuthorization, type CommandEvent } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  runCommand,
+  noEffect,
+  type CommandAuthorization,
+  type CommandEvent,
+} from '../command/command.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { initializeRevisionAuthorship } from './authorship.ts';
@@ -137,16 +143,11 @@ export async function correctTerms(
       partition: partitionOf(route),
       deadline: input.deadline,
       receipt: {
-        actorAccountId: input.actor.accountId,
         kind: 'subject.terms',
         key: input.idempotencyKey,
         digest: input.digest,
       },
-      basis: {
-        actorAccountId: input.actor.accountId,
-        clientId: input.actor.clientId,
-        requestedBy: input.actor.requestedBy,
-      },
+      ...principalCommandIdentity(input.actor),
       authorization: {
         ...authorization,
         async prepare(attempt) {

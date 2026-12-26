@@ -351,16 +351,11 @@ export function createSourceStatisticCommands(config: CommandDependencies) {
         ...(config.clock === undefined ? {} : { clock: config.clock }),
         authorization: input.authorization,
         receipt: {
-          actorAccountId: input.actor.accountId,
           kind: SOURCE_STATISTIC_OPERATION,
           key: input.idempotencyKey,
           digest: digest(input.subjectId, input.source, input.value),
         },
-        basis: {
-          actorAccountId: input.actor.accountId,
-          clientId: input.actor.clientId,
-          requestedBy: input.actor.requestedBy,
-        },
+        ...principalCommandIdentity(input.actor),
       },
       async (tx, command) => {
         if (input.subjectAvailable === false) throw new SourceStatisticNotFoundError();

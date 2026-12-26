@@ -102,7 +102,7 @@ async function post(path: string, body: unknown, key = randomUUID()) {
 }
 async function createAt(route: number, type = 'schema:Book') {
   const id = newId(route);
-  await runCommand(db.pool, { partition: partitionOf(route) }, (tx, { transactionId }) =>
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, (tx, { transactionId }) =>
     writeSubject(tx, transactionId, {
       target: { route, id },
       item: {
@@ -250,7 +250,7 @@ test('facet rebuild relay work per page is independent of tuple fanout and event
         hotPartition: home,
         hotShare: 1,
         write: async () => {
-          await runCommand(db.pool, { partition: home }, async () => ({
+          await runCommand(db.pool, { maintenance: true, partition: home }, async () => ({
             value: null,
             events: [
               {

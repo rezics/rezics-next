@@ -108,7 +108,8 @@ test('terminal anchors use released same-client RR Access and native preparation
       {
         partition: homeOf(source),
         deadline: deadline(),
-        basis: { actorAccountId: f.editor.accountId, clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
+        principal: { kind: 'account', id: f.editor.accountId },
+        basis: { clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
         authorization: {
           ...authorization,
           async prepare(attempt) {

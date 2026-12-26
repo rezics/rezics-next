@@ -156,7 +156,7 @@ export async function prepareRecordPurgeReceivingHold(
   // This command fully commits and releases its checkout before the receiver is entered.
   const saved = await runCommand(
     deps.pool,
-    { partition: id.partition, clock: deps.clock, deadline: context.deadline },
+    { maintenance: true, partition: id.partition, clock: deps.clock, deadline: context.deadline },
     async (tx) => {
       const current = await lockRecordPurgeAuthoritySource(tx, authority);
       if (!current || !sameSource(current, source)) return noEffect(false);
@@ -203,7 +203,7 @@ async function acceptCommittedHold(
   const id = identity(ref);
   const read = await runCommand(
     deps.pool,
-    { partition: id.partition, clock: deps.clock, deadline: context.deadline },
+    { maintenance: true, partition: id.partition, clock: deps.clock, deadline: context.deadline },
     async (tx) => {
       const source = await lockRecordPurgeAuthoritySource(tx, authority);
       if (!source) return noEffect(null);
@@ -219,7 +219,7 @@ async function acceptCommittedHold(
   if (!hold) return null;
   const accepted = await runCommand(
     deps.pool,
-    { partition: target.partition, clock: deps.clock, deadline: context.deadline },
+    { maintenance: true, partition: target.partition, clock: deps.clock, deadline: context.deadline },
     async (tx) => {
       const receiverEpoch = await epoch(tx);
       if (create)
@@ -363,7 +363,7 @@ export async function releaseRecordPurgeReceivingHold(
     id = identity(ref);
   const completed = await runCommand(
     deps.pool,
-    { partition: target.partition, clock: deps.clock, deadline: context.deadline },
+    { maintenance: true, partition: target.partition, clock: deps.clock, deadline: context.deadline },
     async (tx) => {
       const receiverEpoch = await epoch(tx);
       const row = (
@@ -388,7 +388,7 @@ export async function releaseRecordPurgeReceivingHold(
   const receipt = completed.value;
   const result = await runCommand(
     deps.pool,
-    { partition: id.partition, clock: deps.clock, deadline: context.deadline },
+    { maintenance: true, partition: id.partition, clock: deps.clock, deadline: context.deadline },
     async (tx) => {
       // Release shares the native writer gate even after an unrelated source becomes ineligible.
       await lockNativeResource(tx, original(ref));
@@ -503,7 +503,7 @@ export async function sealRecordPurgeSourceInventory(
   const id = identity(source.reference);
   const result = await runCommand<{ id: string | null; frontier: string | null; examined: number }>(
     deps.pool,
-    { partition: id.partition, deadline: context.deadline, clock: deps.clock },
+    { maintenance: true, partition: id.partition, deadline: context.deadline, clock: deps.clock },
     async (tx) => {
       const current = await lockRecordPurgeAuthoritySource(tx, authority);
       if (!current) return noEffect({ id: null, frontier: null, examined: 0 });

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { runCommand, type CommandReceipt } from '../command/command.ts';
+import { runCommand, type PrincipalCommandReceipt } from '../command/command.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -120,8 +120,7 @@ async function applyChange(pool: Pool, event: CloudEvent, change: Change): Promi
     const subjectId = affected[0];
     if (!subjectId) continue;
     const digest = createHash('sha256').update(`${identity}\n${partition}`).digest();
-    const receipt: CommandReceipt = {
-      actorAccountId: projectorId,
+    const receipt: PrincipalCommandReceipt = {
       kind: 'content.subject-thread.project',
       key: `${event.id}:${partition}`,
       digest,
@@ -142,32 +141,36 @@ async function applyChange(pool: Pool, event: CloudEvent, change: Change): Promi
       source_position: change.position.toString(),
     }));
     try {
-      await runCommand(pool, { partition, receipt }, async (tx) => {
-        let changed = 0;
-        for (const parameters of updates) {
-          const result = await tx.query<{ changed: string | number }>(
-            upsert.sql,
-            upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-          );
-          changed += Number(result.rows[0]?.changed ?? 0);
-        }
-        if (changed === 0) throw new UnchangedSubjectThread();
-        return {
-          value: null,
-          events: [
-            {
-              type: projected,
-              subject: subjectId,
-              data: {
-                subjectId,
-                threadId: change.data.threadId,
-                sourceEpoch: change.epoch,
-                sourcePosition: change.position.toString(),
+      await runCommand(
+        pool,
+        { maintenance: true, principal: { kind: 'account', id: projectorId }, partition, receipt },
+        async (tx) => {
+          let changed = 0;
+          for (const parameters of updates) {
+            const result = await tx.query<{ changed: string | number }>(
+              upsert.sql,
+              upsert.params.map((name) => parameters[name as keyof typeof parameters]),
+            );
+            changed += Number(result.rows[0]?.changed ?? 0);
+          }
+          if (changed === 0) throw new UnchangedSubjectThread();
+          return {
+            value: null,
+            events: [
+              {
+                type: projected,
+                subject: subjectId,
+                data: {
+                  subjectId,
+                  threadId: change.data.threadId,
+                  sourceEpoch: change.epoch,
+                  sourcePosition: change.position.toString(),
+                },
               },
-            },
-          ],
-        };
-      });
+            ],
+          };
+        },
+      );
     } catch (error) {
       if (!(error instanceof UnchangedSubjectThread)) throw error;
     }

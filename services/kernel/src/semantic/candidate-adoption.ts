@@ -5,7 +5,7 @@ import {
   sealSemanticRecordSourceSet,
 } from './record-source-set.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
-import { currentCommand, runCommand } from '../command/command.ts';
+import { principalCommandIdentity, currentCommand, runCommand } from '../command/command.ts';
 import type { Pool } from 'pg';
 import type { CandidateAdoptionOptions } from './candidate-contract.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -53,16 +53,11 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: 'subject.adopt',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },

@@ -107,7 +107,7 @@ const stale = () =>
 const unavailable = (detail: string) => new IdentityEpochStoreError('identity_epoch_unavailable', detail);
 function runCommand<T>(
   pool: Pool,
-  options: Readonly<{ partition: number; deadline?: number }>,
+  options: Readonly<{ maintenance: true; partition: number; deadline?: number }>,
   body: (tx: CommandTransaction) => Promise<CommandResult<T>>,
 ) {
   const scope = searchContexts.getStore();
@@ -355,7 +355,7 @@ function selected(selection: NativeIdentityReceivingSelection) {
 }
 async function jobBasis(pool: Pool, selection: NativeIdentityReceivingSelection) {
   const home = identityJobPartition(selection.job);
-  const data = await runCommand(pool, { partition: home }, async (tx) => {
+  const data = await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
     const job = (await tx.query(receivingJob.sql, [home, selection.job.jobId, selection.job.epoch.toString()])).rows[0];
     if (!job || job.state !== 'pending') throw stale();
     const inputs = (await tx.query(receivingStatements.inputBasis, [home, selection.job.jobId])).rows;
@@ -451,7 +451,7 @@ async function prepareLibraryReceivingBinding(
   const sourceSealDigest = foreign ? foreignLibraryReceivingSealDigest(foreign.seal) : undefined;
   // A committed accepted record retains native custody even when the business Source later changes.
   // Replay that exact record before asking the owner to finish a still-current capture again.
-  const replay = await runCommand(pool, { partition: partitionOf(identity.route) }, async (tx) => {
+  const replay = await runCommand(pool, { maintenance: true, partition: partitionOf(identity.route) }, async (tx) => {
     const prior = (
       await tx.query(receivingStatements.libraryReplay, [
         partitionOf(identity.route),
@@ -587,7 +587,7 @@ async function retainReceivingBindingPlan(
   if (Buffer.byteLength(json(binding)) > 3072) throw stale();
   const bindingDigest = digest(binding);
   const home = identityJobPartition(binding.job);
-  const committed = await runCommand<boolean>(pool, { partition: home }, async (tx) => {
+  const committed = await runCommand<boolean>(pool, { maintenance: true, partition: home }, async (tx) => {
     const job = (await tx.query(receivingJob.sql, [home, binding.job.jobId, binding.job.epoch.toString()])).rows[0];
     if (!job || job.state !== 'pending' || job.scope_digest !== scopeDigest) throw stale();
     const prior = (await tx.query(receivingStatements.existingPlan, [home, binding.job.jobId, binding.effectKey]))
@@ -648,7 +648,7 @@ async function acceptPreparedReceivingBinding(
   const bindingDigest = digest(binding);
   const accepted = await runCommand<IdentityNativeReceipt | null>(
     pool,
-    { partition: source.receivingHome },
+    { maintenance: true, partition: source.receivingHome },
     async (tx) => {
       const owner = await readPartition(tx, source.receivingHome);
       if (!owner || owner.writeState !== 'active' || owner.epoch !== source.receivingEpoch) throw stale();
@@ -873,50 +873,54 @@ export async function readIdentityReceivingSelection(
       (!logical || identityJobPartition(selection.job) === home || !/^[0-9a-f]{64}$/.test(context.sourceSealDigest!))
     )
       return null;
-    const result = await runCommand(pool, { partition: home, deadline: context.deadline }, async (tx) => {
-      const native = (
-        await tx.query(receivingSelection.sql, [
-          home,
-          selection.job.jobId,
-          selection.job.epoch.toString(),
-          selection.effectKey,
-          selection.original,
-          selection.owner,
-        ])
-      ).rows[0];
-      if (!native) return noEffect(null);
-      // Use the original committed receipt, never today's partition epoch/position.
-      const record = await lookupIdentityReceivingEffect(tx, {
-        kind: 'receiving',
-        job: selection.job,
-        original: selection.original,
-        effectKey: selection.effectKey,
-        receipt: receipt(home, native.transaction_id, native.epoch, native.position),
-      });
-      if (
-        !record ||
-        record.step !== step ||
-        record.owner !== selection.owner ||
-        record.source.id !== selection.sourceId ||
-        record.source.scope !== selection.scope ||
-        record.source.disposition !== selection.disposition ||
-        (record.source.native.proof !== undefined) !== logical ||
-        (record.source.native.proof &&
-          record.source.native.proof.frontierDigest !== captureFrontierDigest(hint.frontier)) ||
-        record.source.native.captureId !== hint.frontier.captureId ||
-        canonicalize(record.source.native.identity) !== canonicalize(identity)
-      )
-        return noEffect(null);
-      if (appliedForeign) {
-        // The Source finisher still proves the exact job-home custody after the receiving snapshot is released.
-        // Applied records remain readable after their individual capture hold has been disposed.
-        if (!record.applied || record.source.native.proof?.sourceSealDigest !== context.sourceSealDigest)
+    const result = await runCommand(
+      pool,
+      { maintenance: true, partition: home, deadline: context.deadline },
+      async (tx) => {
+        const native = (
+          await tx.query(receivingSelection.sql, [
+            home,
+            selection.job.jobId,
+            selection.job.epoch.toString(),
+            selection.effectKey,
+            selection.original,
+            selection.owner,
+          ])
+        ).rows[0];
+        if (!native) return noEffect(null);
+        // Use the original committed receipt, never today's partition epoch/position.
+        const record = await lookupIdentityReceivingEffect(tx, {
+          kind: 'receiving',
+          job: selection.job,
+          original: selection.original,
+          effectKey: selection.effectKey,
+          receipt: receipt(home, native.transaction_id, native.epoch, native.position),
+        });
+        if (
+          !record ||
+          record.step !== step ||
+          record.owner !== selection.owner ||
+          record.source.id !== selection.sourceId ||
+          record.source.scope !== selection.scope ||
+          record.source.disposition !== selection.disposition ||
+          (record.source.native.proof !== undefined) !== logical ||
+          (record.source.native.proof &&
+            record.source.native.proof.frontierDigest !== captureFrontierDigest(hint.frontier)) ||
+          record.source.native.captureId !== hint.frontier.captureId ||
+          canonicalize(record.source.native.identity) !== canonicalize(identity)
+        )
           return noEffect(null);
-      } else {
-        await holdSource(tx, record.source, 'revalidateHold');
-      }
-      return noEffect(record);
-    });
+        if (appliedForeign) {
+          // The Source finisher still proves the exact job-home custody after the receiving snapshot is released.
+          // Applied records remain readable after their individual capture hold has been disposed.
+          if (!record.applied || record.source.native.proof?.sourceSealDigest !== context.sourceSealDigest)
+            return noEffect(null);
+        } else {
+          await holdSource(tx, record.source, 'revalidateHold');
+        }
+        return noEffect(record);
+      },
+    );
     return result.value;
   } catch (error) {
     if (error instanceof IdentityEpochStoreError && error.code === 'identity_effect_stale') return null;
@@ -1063,7 +1067,7 @@ export async function reconcileIdentityReceivingEffect(
   pool: Pool,
   effect: IdentityReceivingEffect,
 ): Promise<IdentityNativeReceipt> {
-  const saved = await runCommand(pool, { partition: effect.receipt.partition }, async (tx) =>
+  const saved = await runCommand(pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) =>
     noEffect(await localRecord(tx, effect)),
   );
   const { row, record } = saved.value;
@@ -1084,53 +1088,57 @@ async function acknowledgeReceivingControl(
   roles: Awaited<ReturnType<typeof identityErasureRoles>>,
 ) {
   const home = identityJobPartition(effect.job);
-  const acknowledged = await runCommand<IdentityNativeReceipt | null>(pool, { partition: home }, async (tx) => {
-    const job = (await tx.query(receivingJob.sql, [home, effect.job.jobId, effect.job.epoch.toString()])).rows[0];
-    if (!job || job.scope_digest !== record.scopeDigest) throw stale();
-    const planned = (
-      await tx.query(receivingPlan.sql, [home, effect.job.jobId, effect.job.epoch.toString(), effect.effectKey])
-    ).rows[0];
-    if (
-      !planned ||
-      planned.binding_digest !== digest(record) ||
-      json(receipt(home, planned.transaction_id, planned.native_epoch, planned.native_position)) !== json(record.plan)
-    )
-      throw stale();
-    const expected = (
-      await tx.query(receivingStatements.expectedApplied, [home, effect.job.jobId, record.step, effect.effectKey])
-    ).rows[0];
-    if (!expected) throw stale();
-    if (expected.native_transaction_id) {
+  const acknowledged = await runCommand<IdentityNativeReceipt | null>(
+    pool,
+    { maintenance: true, partition: home },
+    async (tx) => {
+      const job = (await tx.query(receivingJob.sql, [home, effect.job.jobId, effect.job.epoch.toString()])).rows[0];
+      if (!job || job.scope_digest !== record.scopeDigest) throw stale();
+      const planned = (
+        await tx.query(receivingPlan.sql, [home, effect.job.jobId, effect.job.epoch.toString(), effect.effectKey])
+      ).rows[0];
       if (
-        expected.native_partition !== native.partition ||
-        expected.native_epoch !== native.epoch ||
-        BigInt(expected.native_position) !== native.position ||
-        expected.native_transaction_id !== native.transactionId
+        !planned ||
+        planned.binding_digest !== digest(record) ||
+        json(receipt(home, planned.transaction_id, planned.native_epoch, planned.native_position)) !== json(record.plan)
       )
         throw stale();
-      const custody = (await tx.query(receivingStatements.controlCustody, [home, effect.job.jobId, effect.effectKey]))
-        .rows[0];
-      if (!custody) throw stale();
-      return noEffect(receipt(home, custody.transaction_id, custody.epoch, custody.position));
-    }
-    if (job.state !== 'pending') throw stale();
-    await tx.query(receivingStatements.acknowledgeApplied, [
-      home,
-      effect.job.jobId,
-      record.step,
-      effect.effectKey,
-      native.partition,
-      native.epoch,
-      native.position.toString(),
-      native.transactionId,
-    ]);
-    bindReceivingRoles(tx, record, roles);
-    recordIdentityEpochNativeCommit(tx, 'identity-receiving-custody');
-    registerCommandCallback(tx, async (id) => {
-      await tx.query(receivingStatements.insertCustody, [home, effect.job.jobId, effect.effectKey, id]);
-    });
-    return { value: null, events: [wake(record)] };
-  });
+      const expected = (
+        await tx.query(receivingStatements.expectedApplied, [home, effect.job.jobId, record.step, effect.effectKey])
+      ).rows[0];
+      if (!expected) throw stale();
+      if (expected.native_transaction_id) {
+        if (
+          expected.native_partition !== native.partition ||
+          expected.native_epoch !== native.epoch ||
+          BigInt(expected.native_position) !== native.position ||
+          expected.native_transaction_id !== native.transactionId
+        )
+          throw stale();
+        const custody = (await tx.query(receivingStatements.controlCustody, [home, effect.job.jobId, effect.effectKey]))
+          .rows[0];
+        if (!custody) throw stale();
+        return noEffect(receipt(home, custody.transaction_id, custody.epoch, custody.position));
+      }
+      if (job.state !== 'pending') throw stale();
+      await tx.query(receivingStatements.acknowledgeApplied, [
+        home,
+        effect.job.jobId,
+        record.step,
+        effect.effectKey,
+        native.partition,
+        native.epoch,
+        native.position.toString(),
+        native.transactionId,
+      ]);
+      bindReceivingRoles(tx, record, roles);
+      recordIdentityEpochNativeCommit(tx, 'identity-receiving-custody');
+      registerCommandCallback(tx, async (id) => {
+        await tx.query(receivingStatements.insertCustody, [home, effect.job.jobId, effect.effectKey, id]);
+      });
+      return { value: null, events: [wake(record)] };
+    },
+  );
   const custody =
     acknowledged.value ??
     receipt(acknowledged.partition, acknowledged.transactionId, acknowledged.epoch, acknowledged.position);
@@ -1152,7 +1160,7 @@ async function releaseReceivingCustody(
   if (record.step === 'search-canonical-index') await revalidateSearchTerminal(pool, record, retained);
   // The released control transaction above verified the exact native effect, plan and immutable binding.
   // The gate stays held until all same-job scopes at this owner/original have durable custody.
-  return runCommand(pool, { partition: record.source.receivingHome }, async (tx) => {
+  return runCommand(pool, { maintenance: true, partition: record.source.receivingHome }, async (tx) => {
     // The original hold release fences this exact record against the live accepted
     // and applied rows. Reuse the record that authorized this owned turn.
     const local =
@@ -1212,7 +1220,7 @@ async function releaseReceivingCustody(
 async function requirePublishedReceivingCustody(pool: Pool, record: NativeIdentityReceivingRecord) {
   const { job: ref, effectKey } = record;
   const home = identityJobPartition(ref);
-  await runCommand(pool, { partition: home }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
     const job = (await tx.query(receivingJob.sql, [home, ref.jobId, ref.epoch.toString()])).rows[0];
     if (!job || job.state !== 'published') throw stale();
     if (!record.applied || job.scope_digest !== record.scopeDigest) throw stale();
@@ -1243,13 +1251,13 @@ async function requirePublishedReceivingCustody(pool: Pool, record: NativeIdenti
  * This is an exact-key handoff used by the owner, not a new scan, scheduler or ordinary disposition authority.
  */
 export async function releaseIdentityReceivingEffect(pool: Pool, effect: IdentityReceivingEffect): Promise<void> {
-  const observed = await runCommand(pool, { partition: effect.receipt.partition }, async (tx) =>
+  const observed = await runCommand(pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) =>
     noEffect((await localRecord(tx, effect)).record),
   );
   const record = observed.value;
   await requirePublishedReceivingCustody(pool, record);
   if (record.step === 'search-canonical-index') await revalidateSearchTerminal(pool, record);
-  await runCommand(pool, { partition: effect.receipt.partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
     const { record: local } = await localRecord(tx, effect);
     if (digest(local) !== digest(record) || searchJSON(local.applied) !== searchJSON(record.applied)) throw stale();
     if (local.step === 'search-canonical-index') {
@@ -1551,7 +1559,7 @@ export async function readSearchIdentityReceivingSelection(
   try {
     const result = await runCommand(
       pool,
-      { partition: selection.native.partition, deadline: context.deadline },
+      { maintenance: true, partition: selection.native.partition, deadline: context.deadline },
       async (tx) => {
         const saved = (
           await tx.query(receivingSelection.sql, [
@@ -1685,7 +1693,7 @@ async function releasePublishedSearchPredecessor(pool: Pool, binding: SearchIden
   if (!predecessor) return null;
   const { prior, record } = predecessor;
   await requirePublishedReceivingCustody(pool, record);
-  const released = await runCommand(pool, { partition: receivingHome }, async (tx) => {
+  const released = await runCommand(pool, { maintenance: true, partition: receivingHome }, async (tx) => {
     const current = await read(tx);
     if (!current) return noEffect(false);
     if (!isDeepStrictEqual(current, prior)) throw stale();
@@ -1777,12 +1785,16 @@ export async function advanceSearchIdentityReceivingAcceptance(
   const roles = await searchIdentityWriterCheckpointRoles(pool, selection.job, selection.native.partition);
   const resolved = await resolveSearchReceivingBinding(selection, installedSearch(pool), work, scopeDigest);
   if (digest(resolved) !== bindingDigest) throw stale();
-  const proof = await runCommand<string | null>(pool, { partition: selection.native.partition }, async (tx) => {
-    const prior = await verified(tx);
-    if (prior) return noEffect(prior);
-    retain(tx, frontier, roles);
-    return { value: null, events: [wake(binding)] };
-  });
+  const proof = await runCommand<string | null>(
+    pool,
+    { maintenance: true, partition: selection.native.partition },
+    async (tx) => {
+      const prior = await verified(tx);
+      if (prior) return noEffect(prior);
+      retain(tx, frontier, roles);
+      return { value: null, events: [wake(binding)] };
+    },
+  );
   return { state: 'progress', transactionId: proof.value ?? proof.transactionId } as const;
 }
 type SearchReceivingContinuation = Readonly<{
@@ -1818,7 +1830,7 @@ async function searchContinuation(
  */
 async function reconcileSearchOriginal(pool: Pool, record: SearchIdentityReceivingRecord) {
   const prior = (
-    await runCommand(pool, { partition: record.receipt.partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: record.receipt.partition }, async (tx) => {
       const local = (await localRecord(tx, effectOf(record))).record;
       if (local.step !== 'search-canonical-index' || searchJSON(local.applied) !== searchJSON(record.applied))
         throw stale();
@@ -1849,7 +1861,7 @@ async function advanceSearchOriginalPage(
     (next.state === 'progress' && (next.after === null || next.after === prior.after_key))
   )
     throw stale();
-  const committed = await runCommand(pool, { partition: record.receipt.partition }, async (tx) => {
+  const committed = await runCommand(pool, { maintenance: true, partition: record.receipt.partition }, async (tx) => {
     const local = (await localRecord(tx, effectOf(record))).record;
     if (
       local.step !== 'search-canonical-index' ||
@@ -1921,12 +1933,16 @@ async function revalidateSearchTerminal(
   const prior =
     retained ??
     (
-      await runCommand(pool, { partition: record.receipt.partition, deadline: work.deadline }, async (tx) => {
-        const local = (await localRecord(tx, effectOf(record))).record;
-        if (local.step !== 'search-canonical-index' || searchJSON(local.applied) !== searchJSON(record.applied))
-          throw stale();
-        return noEffect(await searchContinuation(tx, local));
-      })
+      await runCommand(
+        pool,
+        { maintenance: true, partition: record.receipt.partition, deadline: work.deadline },
+        async (tx) => {
+          const local = (await localRecord(tx, effectOf(record))).record;
+          if (local.step !== 'search-canonical-index' || searchJSON(local.applied) !== searchJSON(record.applied))
+            throw stale();
+          return noEffect(await searchContinuation(tx, local));
+        },
+      )
     ).value;
   if (prior.state !== 'settled' && prior.state !== 'released') throw stale();
   const result = await work.invoke<Awaited<ReturnType<SearchIdentityReceivingNative['reconcileOriginal']>>>(

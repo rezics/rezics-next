@@ -97,7 +97,8 @@ async function publish(source: Input) {
   const job = await store().prepareAdmission(
     nativePool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization,
       deadline: context.deadline,
     },

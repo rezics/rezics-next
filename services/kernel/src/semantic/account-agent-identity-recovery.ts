@@ -250,7 +250,7 @@ async function released(pool: Pool, selection: OriginalAccountAgentIdentitySelec
   const receipt = receiptOf(selection);
   if (!receipt) return null;
   return (
-    await runCommand(pool, { partition: partitionOf(routeOf(selection.account)!) }, async (tx) =>
+    await runCommand(pool, { maintenance: true, partition: partitionOf(routeOf(selection.account)!) }, async (tx) =>
       noEffect(await local(tx, selection)),
     )
   ).value;
@@ -396,7 +396,7 @@ export async function readOriginalAccountAgentIdentity(
       }
       // All foreign checkouts have ended. Revalidate both local originals before minting a read result.
       return (
-        await runCommand(pool, { partition: original.source.native.partition }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: original.source.native.partition }, async (tx) => {
           const final = await local(tx, selection);
           if (!final || final.signature !== original.signature) return noEffect(null);
           if (priorSelection && (await local(tx, priorSelection))?.signature !== prior!.signature)

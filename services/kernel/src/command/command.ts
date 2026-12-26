@@ -137,28 +137,38 @@ export function principalCommandIdentity(actor: Actor): PrincipalCommandIdentity
 }
 
 export type PrincipalCommandReceipt = { kind: string; key: string; digest: Uint8Array };
-export type PrincipalCommandOptions = PrincipalCommandIdentity & {
+type CommandSettings = {
   partition: number;
   deadline?: number;
-  receipt?: PrincipalCommandReceipt;
+  /** Ordinary callers may release their admission during backoff after the attempt has closed. */
+  waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
   authorization?: CommandAuthorization | undefined;
   /** Trusted service configuration only, never a request timestamp. */
   clock?: (() => Date) | undefined;
 };
 
-/** Union-valued callers may assemble these fields separately; normalization
- * checks their correlation before acquiring a connection or reading a receipt. */
-type PrincipalCommandInput = Omit<PrincipalCommandOptions, 'principal' | 'basis'> & {
-  principal: Readonly<CommandPrincipal>;
-  basis: Readonly<{ clientId: string | null; requestedBy: string | null }>;
-};
+export type PrincipalCommandOptions = CommandSettings &
+  PrincipalCommandIdentity & {
+    maintenance?: never;
+    receipt?: PrincipalCommandReceipt;
+  };
 
-export type CommandReceipt = {
-  actorAccountId: string;
-  kind: string;
-  key: string;
-  digest: Uint8Array;
-};
+/** Trusted work without actor attribution. Only a receipt may need an account namespace. */
+export type MaintenanceCommandOptions = CommandSettings & { maintenance: true; basis?: never } & (
+    | { principal?: never; receipt?: never }
+    | { principal: Readonly<Extract<CommandPrincipal, { kind: 'account' }>>; receipt: PrincipalCommandReceipt }
+  );
+
+/** Union-valued callers may assemble the principal and basis separately.
+ * Validate their correlation before acquiring a connection or reading a receipt. */
+export type CommandOptions =
+  | MaintenanceCommandOptions
+  | (CommandSettings & {
+      maintenance?: never;
+      principal: Readonly<CommandPrincipal>;
+      basis: Readonly<{ clientId: string | null; requestedBy: string | null }>;
+      receipt?: PrincipalCommandReceipt;
+    });
 
 export type CommandBasis = {
   actorAccountId: string;
@@ -166,7 +176,7 @@ export type CommandBasis = {
   requestedBy: string | null;
 };
 
-/** Anonymous attribution never supplies a legacy account identity. */
+/** The transaction exposes account identity to Access only for attributed writes. */
 export type CommandAttribution =
   | CommandBasis
   | {
@@ -177,7 +187,7 @@ export type CommandAttribution =
     };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function assertPrincipal(principal: CommandPrincipal): void {
+function assertPrincipal(principal: CommandPrincipal | undefined): asserts principal is CommandPrincipal {
   if (!principal || (principal.kind !== 'account' && principal.kind !== 'anonymous'))
     throw new TypeError('Invalid command principal');
   if (principal.kind === 'anonymous') {
@@ -625,112 +635,66 @@ async function waitForWritable(pool: Pool, partition: number, deadline: number):
   throw new CommandUnavailableError('fenced', partition);
 }
 
-export type LegacyCommandOptions = {
-  partition: number;
-  deadline?: number;
-  /** Ordinary callers may release their admission during backoff after the attempt has closed. */
-  waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
-  basis?: CommandBasis;
-  receipt?: CommandReceipt;
-  authorization?: CommandAuthorization | undefined;
-  /** Trusted service configuration only, never a request timestamp. */
-  clock?: (() => Date) | undefined;
-};
-
-type NormalizedOptions = Omit<LegacyCommandOptions, 'basis' | 'receipt'> & {
+type NormalizedOptions = CommandSettings & {
+  maintenance?: true;
   principal?: Readonly<CommandPrincipal>;
   basis?: CommandAttribution;
   receipt?: PrincipalCommandReceipt & { principal: Readonly<CommandPrincipal> };
 };
 
-function normalizeOptions(options: LegacyCommandOptions | PrincipalCommandInput): NormalizedOptions {
-  if (!('principal' in options)) {
-    const { basis, receipt, ...rest } = options;
-    if ((basis && 'principal' in basis) || (receipt && 'principal' in receipt))
-      throw new TypeError('Mixed command identity fields');
-    const principal: CommandPrincipal | undefined =
-      receipt || basis ? { kind: 'account', id: receipt?.actorAccountId ?? basis!.actorAccountId } : undefined;
-    if (principal) assertPrincipal(principal);
-    if (basis) assertPrincipal({ kind: 'account', id: basis.actorAccountId });
-    if (receipt && basis && receipt.actorAccountId !== basis.actorAccountId)
-      throw new TypeError('Receipt actor must match the command basis');
-    return {
-      ...rest,
-      ...(principal ? { principal: Object.freeze(principal) } : {}),
-      ...(basis ? { basis: { ...basis } } : {}),
-      ...(receipt
-        ? {
-            receipt: {
-              principal: Object.freeze(principal!),
-              kind: receipt.kind,
-              key: normalizeCommandKey(principal!, receipt.key),
-              digest: receipt.digest,
-            },
-          }
-        : {}),
-    };
-  }
-  const { principal: inputPrincipal, basis, receipt, ...rest } = options;
-  assertPrincipal(inputPrincipal);
-  const principal = Object.freeze({ ...inputPrincipal });
+function normalizeOptions(options: CommandOptions): NormalizedOptions {
+  const { principal: inputPrincipal, basis, receipt, ...settings } = options;
   if (
     'actorAccountId' in options ||
-    'actorAccountId' in inputPrincipal ||
-    !basis ||
-    'actorAccountId' in basis ||
-    'principal' in basis ||
-    (receipt && ('actorAccountId' in receipt || 'principal' in receipt))
+    (inputPrincipal && 'actorAccountId' in inputPrincipal) ||
+    (basis && ('actorAccountId' in basis || 'principal' in basis)) ||
+    (receipt !== undefined && (!receipt || 'actorAccountId' in receipt || 'principal' in receipt))
   )
     throw new TypeError('Mixed command identity fields');
+  if (settings.maintenance === true) {
+    if (basis !== undefined) throw new TypeError('Maintenance cannot carry actor attribution');
+    if (inputPrincipal === undefined && receipt === undefined) return settings;
+    if (inputPrincipal?.kind !== 'account' || !receipt)
+      throw new TypeError('Maintenance receipts require an account principal');
+  } else if ('maintenance' in options || !basis) {
+    throw new TypeError('A command requires attribution or explicit maintenance');
+  }
+  const principal = inputPrincipal && Object.freeze({ ...inputPrincipal });
+  assertPrincipal(principal);
+  let attribution: CommandAttribution | undefined;
   if (principal.kind === 'anonymous') {
-    if (principal.id !== ANONYMOUS_PRINCIPAL_ID || basis.clientId !== null || basis.requestedBy !== null)
+    if (basis?.clientId !== null || basis.requestedBy !== null)
       throw new TypeError('Anonymous commands require the kind marker and null attribution');
     if (!options.authorization) throw new TypeError('Anonymous commands require authorization');
     if (!receipt) throw new TypeError('Anonymous commands require a client-generated UUIDv4 key');
-    return {
-      ...rest,
-      principal,
-      basis: { principal, actorAccountId: null, clientId: null, requestedBy: null },
+    attribution = { principal, actorAccountId: null, clientId: null, requestedBy: null };
+  } else if (basis) {
+    if (
+      typeof basis.clientId !== 'string' ||
+      !basis.clientId.length ||
+      (basis.requestedBy !== null && typeof basis.requestedBy !== 'string')
+    )
+      throw new TypeError('Invalid account command identity');
+    attribution = { actorAccountId: principal.id, clientId: basis.clientId, requestedBy: basis.requestedBy };
+  }
+  return {
+    ...settings,
+    principal,
+    ...(attribution && { basis: attribution }),
+    ...(receipt && {
       receipt: {
         principal,
         kind: receipt.kind,
         key: normalizeCommandKey(principal, receipt.key),
         digest: receipt.digest,
       },
-    };
-  }
-  if (typeof basis.clientId !== 'string' || basis.clientId.length === 0)
-    throw new TypeError('Invalid account command identity');
-  return {
-    ...rest,
-    principal,
-    basis: { actorAccountId: principal.id, clientId: basis.clientId, requestedBy: basis.requestedBy },
-    ...(receipt
-      ? {
-          receipt: {
-            principal,
-            kind: receipt.kind,
-            key: normalizeCommandKey(principal, receipt.key),
-            digest: receipt.digest,
-          },
-        }
-      : {}),
+    }),
   };
 }
 
-export function runCommand<T>(
-  pool: Pool,
-  options: LegacyCommandOptions,
-  body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
-): Promise<CommandOutcome<T>>;
-export function runCommand<T>(
-  pool: Pool,
-  options: PrincipalCommandInput,
-  body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
-): Promise<CommandOutcome<T>>;
 export async function runCommand<T>(
   pool: Pool,
-  input: LegacyCommandOptions | PrincipalCommandInput,
+  input: CommandOptions,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
 ): Promise<CommandOutcome<T>> {
   const result = await runCommandLifetime(pool, input, body, false);
@@ -741,7 +705,7 @@ export async function runCommand<T>(
 /** Read a mechanical command's inputs on its bounded checkout before the write snapshot. */
 export async function runCommandWithPreparation<Preparation, T>(
   pool: Pool,
-  options: Pick<LegacyCommandOptions, 'partition' | 'deadline' | 'basis' | 'clock'>,
+  options: CommandOptions & { receipt?: never; authorization?: never },
   read: (client: CommandTransaction) => Promise<Preparation>,
   body: (tx: CommandTransaction, context: CommandContext, prepared: Preparation) => Promise<CommandResult<T>>,
 ): Promise<CommandOutcome<T>> {
@@ -775,17 +739,9 @@ export async function runCommandWithPreparation<Preparation, T>(
  * must validate and use `runCommand` for a subsequent write, which reauthorizes
  * and rechecks the receipt.
  */
-export function preflightCommandReceipt<T>(
-  pool: Pool,
-  options: LegacyCommandOptions,
-): Promise<CommandOutcome<T> | undefined>;
-export function preflightCommandReceipt<T>(
-  pool: Pool,
-  options: PrincipalCommandInput,
-): Promise<CommandOutcome<T> | undefined>;
 export async function preflightCommandReceipt<T>(
   pool: Pool,
-  input: LegacyCommandOptions | PrincipalCommandInput,
+  input: CommandOptions,
 ): Promise<CommandOutcome<T> | undefined> {
   const result = await runCommandLifetime<T>(
     pool,
@@ -819,7 +775,7 @@ export async function runProjectionCommand(pool: Pool, input: ProjectionInput): 
   try {
     const result = await runCommandLifetime(
       pool,
-      { partition },
+      { maintenance: true, partition },
       async () => ({ value: undefined, events: projection.events }),
       false,
       undefined,
@@ -842,7 +798,7 @@ export async function runProjectionReservation(pool: Pool, input: ReservationInp
   try {
     const result = await runCommandLifetime(
       pool,
-      { partition },
+      { maintenance: true, partition },
       async () => ({ value: undefined, events: projection.events }),
       false,
       undefined,
@@ -865,7 +821,7 @@ export async function runProjectionReservation(pool: Pool, input: ReservationInp
 
 async function runCommandLifetime<T>(
   pool: Pool,
-  input: LegacyCommandOptions | PrincipalCommandInput,
+  input: CommandOptions,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
   receiptPreflight: boolean,
   prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
@@ -900,7 +856,7 @@ async function runCommandLifetime<T>(
 
 async function executeCommand<T>(
   pool: Pool,
-  input: LegacyCommandOptions | PrincipalCommandInput,
+  input: CommandOptions,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
   dispatch?: CommandDispatchLifetime,
   publisher?: ReturnType<typeof claimPublisherCoordination>,
@@ -925,10 +881,7 @@ async function executeCommand<T>(
   )
     throw new TypeError('Invalid projection command scope');
   const waitForContentionRetry = dispatch || publisher || commandWork ? undefined : options.waitForContentionRetry;
-  if (
-    prepareBeforeBegin &&
-    (dispatch || publisher || commandWork || options.receipt || options.authorization || 'principal' in input)
-  )
+  if (prepareBeforeBegin && (dispatch || publisher || commandWork || options.receipt || options.authorization))
     throw new TypeError('Checkout preparation requires an ordinary receipt-free mechanical command');
   if (receiptPreflight && !options.receipt) throw new TypeError('Receipt preflight requires a command receipt');
   if (receiptPreflight && !options.authorization)

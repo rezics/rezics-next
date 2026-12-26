@@ -10,6 +10,18 @@ Decision: `timing.ts` is the public defining entry for request-local command tim
 
 ## Existing execution and receipts
 
+### Command identity
+
+For an attributed write, pass the `principal` and `basis` from `principalCommandIdentity(actor)`.
+A receipt carries only its kind, key and digest. Its namespace comes from that one principal.
+Access still authorizes each attempt before replay. Anonymous commands require authorization, null
+attribution and a client-generated UUIDv4 receipt key.
+
+Trusted service work with no write attribution passes `maintenance: true`. A maintenance command
+that needs a receipt also supplies its account principal. This preserves the account receipt namespace
+without creating an actor or client. Receipt-free maintenance takes neither principal nor basis.
+The same rules apply when the body returns `noEffect`.
+
 ### Ordinary command terminal lifetime
 
 An ordinary `runCommand` or receipt preflight keeps the original `Pool` and the earliest
@@ -237,8 +249,7 @@ policy's denial before lookup, minimized responses, and rejection of pooled/prep
 expired/copied/rolled-back/committed and identity-free contexts. Actual captured SQL selects only `request_digest`
 with the full receipt key; large and minimized stored responses return the same metadata bytes. Read-only helper
 commands use `noEffect` without a receipt and leave the partition head, receipts, events and write basis unchanged.
-Legacy account writers and principal callers share the receipt namespace, and ordinary replay retains its response
-and original transaction identity. Existing native replay, receipt-only and `noEffect` suites remain required.
+Ordinary replay retains its response and original transaction identity. Existing native replay, receipt-only and `noEffect` suites remain required.
 These core tests establish no Commerce claim, combined routing or cancellation-to-commit exclusion.
 
 Commerce's native default-worker/HTTP fixture proof must also cover completed A retry while newer B is admitted,
@@ -458,7 +469,7 @@ atomic reservation on that original, including the disjoint `allowance.cleanup`,
 Core revalidates on return. Reservations remain spent on error, expiry, rollback or lost responses. Core does
 not mint a grant, select another Pool, construct a finite payer, refund work or price a foreign child.
 
-Inside `body`, invoke the genuine `runCommand(pool, { partition, deadline }, ...)` once, optionally through
+Inside `body`, invoke the genuine `runCommand(pool, { maintenance: true, partition, deadline }, ...)` once, optionally through
 `withSingleCommandAttempt`, returning `noEffect` from its body. The exact native transaction alone has command,
 resource and callback association. The lifetime binds its raw checkout, controls, authoritative time, fence and
 commit, plus before/after-await liveness for Promise body queries. Body SQL remains charged by its genuine owner.
@@ -608,9 +619,9 @@ type SourceFenceCommandDispatchOwner = Readonly<{
 ```
 
 The callback returns its ordinary result unchanged, normally the genuine `CommandOutcome<T>` from one
-`runCommand(pool, { partition, deadline }, body)`. The selected account is an immutable primitive with the
+`runCommand(pool, { maintenance: true, partition, deadline }, body)`. The selected account is an immutable primitive with the
 **existing catalogue's full lowercase UUID domain**, including nil and every version. The only admitted command
-options are own data properties `partition` and the exact absolute `deadline`. The same original/Pool/deadline,
+options are own data properties `maintenance: true`, `partition` and the exact absolute `deadline`. The same original/Pool/deadline,
 synchronous validation and atomic pre-checkout reservation obligations above apply to this distinct owner type.
 The old `CommandDispatchOwner.reserve`, entrypoint and single-no-effect allowance retain their types and values;
 they never receive the Source allowance. Price declarations, casts and request data confer no original authority.

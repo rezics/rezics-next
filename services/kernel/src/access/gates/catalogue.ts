@@ -7,6 +7,7 @@ import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   runCommand,
   authoritativeTimeValue,
   withNativeReadTime,
@@ -355,12 +356,11 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
       config.pool,
       {
         partition: partitionOf(GLOBAL_CONTEXT.route),
-        basis,
+        ...principalCommandIdentity(actor),
         deadline: context.deadline,
         clock: config.clock,
         authorization,
         receipt: {
-          actorAccountId: actor.accountId,
           kind: `access.exposure.${operation}`,
           key: `${GLOBAL_CONTEXT.route}:${key}`,
           digest,

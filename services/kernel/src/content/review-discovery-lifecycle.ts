@@ -212,13 +212,16 @@ export async function openReviewDiscoveryWork(pool: Pool, event: CloudEvent): Pr
   const selected = scopes(event);
   if (selected.length === 0) return null;
   const ref = { route: origin.partition * 16, id: origin.id };
-  await runCommand(pool, { partition: origin.partition, deadline: Date.now() + 30_000 }, async (tx) => {
-    // A direct thread original can remove a missing document. Source fences have a separate
-    // Semantic cursor. A single dependency gate can finish here when its real directory is empty.
-    const scope = selected.length === 1 ? selected[0] : undefined;
-    const gate = scope && 'id' in scope && scope.kind !== 'thread' ? scope : undefined;
-    const inserted = await tx.query<{ complete: boolean; version: string }>(
-      `WITH opening AS MATERIALIZED (
+  await runCommand(
+    pool,
+    { maintenance: true, partition: origin.partition, deadline: Date.now() + 30_000 },
+    async (tx) => {
+      // A direct thread original can remove a missing document. Source fences have a separate
+      // Semantic cursor. A single dependency gate can finish here when its real directory is empty.
+      const scope = selected.length === 1 ? selected[0] : undefined;
+      const gate = scope && 'id' in scope && scope.kind !== 'thread' ? scope : undefined;
+      const inserted = await tx.query<{ complete: boolean; version: string }>(
+        `WITH opening AS MATERIALIZED (
          SELECT CASE WHEN $5::text IS NULL THEN false
            WHEN $5='resource' THEN NOT EXISTS (
              SELECT 1 FROM content.review_discovery_dependency WHERE gate_key=$6::uuid
@@ -231,23 +234,24 @@ export async function openReviewDiscoveryWork(pool: Pool, event: CloudEvent): Pr
        SELECT $1,$2,$3::jsonb,$4::jsonb,CASE WHEN complete THEN 1 ELSE 0 END,
               CASE WHEN complete THEN 2 ELSE 1 END,complete FROM opening
        ON CONFLICT DO NOTHING RETURNING complete,version::text`,
-      [ref.route, ref.id, JSON.stringify(origin), JSON.stringify(selected), gate?.kind ?? null, gate?.id ?? null],
-    );
-    const admitted = inserted.rows[0];
-    if (!admitted) return noEffect(null);
-    if (admitted.complete)
-      return {
-        value: null,
-        events: [
-          {
-            type: REVIEW_DISCOVERY_PROGRESS,
-            subject: ref.id,
-            data: { ...ref, version: admitted.version, complete: true },
-          },
-        ],
-      };
-    return { value: null, events: [{ type: REVIEW_DISCOVERY_OPENED, subject: ref.id, data: ref }] };
-  });
+        [ref.route, ref.id, JSON.stringify(origin), JSON.stringify(selected), gate?.kind ?? null, gate?.id ?? null],
+      );
+      const admitted = inserted.rows[0];
+      if (!admitted) return noEffect(null);
+      if (admitted.complete)
+        return {
+          value: null,
+          events: [
+            {
+              type: REVIEW_DISCOVERY_PROGRESS,
+              subject: ref.id,
+              data: { ...ref, version: admitted.version, complete: true },
+            },
+          ],
+        };
+      return { value: null, events: [{ type: REVIEW_DISCOVERY_OPENED, subject: ref.id, data: ref }] };
+    },
+  );
   return ref;
 }
 
@@ -368,55 +372,59 @@ async function deliver(pool: Pool, origin: ReviewDiscoveryOrigin, keys: readonly
   }
   let delivered = 0;
   for (const [partition, group] of groups) {
-    const outcome = await runCommand(pool, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
-      // Do not insert a frontier for a duplicate-only replay.
-      const pending = async () =>
-        (
-          await tx.query<Key>(
-            `SELECT k.route,k.id::text AS id FROM jsonb_to_recordset($1::jsonb) AS k(route integer,id uuid)
+    const outcome = await runCommand(
+      pool,
+      { maintenance: true, partition, deadline: Date.now() + 30_000 },
+      async (tx) => {
+        // Do not insert a frontier for a duplicate-only replay.
+        const pending = async () =>
+          (
+            await tx.query<Key>(
+              `SELECT k.route,k.id::text AS id FROM jsonb_to_recordset($1::jsonb) AS k(route integer,id uuid)
          WHERE NOT EXISTS (SELECT 1 FROM content.review_discovery_change c
            WHERE c.route=k.route AND c.thread_id=k.id AND c.origin_id=$2::uuid) ORDER BY k.route,k.id`,
-            [JSON.stringify(group), origin.id],
+              [JSON.stringify(group), origin.id],
+            )
+          ).rows;
+        if ((await pending()).length === 0) return noEffect(0);
+        await tx.query(`INSERT INTO content.review_discovery_frontier(route) VALUES($1) ON CONFLICT DO NOTHING`, [
+          partition * 16,
+        ]);
+        const frontier = (
+          await tx.query<{ position: string }>(
+            `SELECT position::text FROM content.review_discovery_frontier WHERE route=$1 FOR UPDATE`,
+            [partition * 16],
           )
-        ).rows;
-      if ((await pending()).length === 0) return noEffect(0);
-      await tx.query(`INSERT INTO content.review_discovery_frontier(route) VALUES($1) ON CONFLICT DO NOTHING`, [
-        partition * 16,
-      ]);
-      const frontier = (
-        await tx.query<{ position: string }>(
-          `SELECT position::text FROM content.review_discovery_frontier WHERE route=$1 FOR UPDATE`,
-          [partition * 16],
-        )
-      ).rows[0]!;
-      const current = await pending();
-      if (current.length === 0) return noEffect(0);
-      const through = BigInt(frontier.position) + BigInt(current.length);
-      await tx.query(
-        `INSERT INTO content.review_discovery_change(route,thread_id,partition_no,position,origin,origin_id)
+        ).rows[0]!;
+        const current = await pending();
+        if (current.length === 0) return noEffect(0);
+        const through = BigInt(frontier.position) + BigInt(current.length);
+        await tx.query(
+          `INSERT INTO content.review_discovery_change(route,thread_id,partition_no,position,origin,origin_id)
          SELECT k.route,k.id,$2::integer,$3::bigint + row_number() OVER (ORDER BY k.route,k.id),$4::jsonb,$5::uuid
          FROM jsonb_to_recordset($1::jsonb) AS k(route integer,id uuid)`,
-        [JSON.stringify(current), partition, frontier.position, JSON.stringify(origin), origin.id],
-      );
-      await tx.query(`UPDATE content.review_discovery_frontier SET position=$2 WHERE route=$1`, [
-        partition * 16,
-        through.toString(),
-      ]);
-      return {
-        value: current.length,
-        events: [
-          {
-            type: REVIEW_DISCOVERY_CHANGED,
-            data: {
-              partition,
-              through: through.toString(),
-              ids: current.map((key) => key.id),
-              origin,
+          [JSON.stringify(current), partition, frontier.position, JSON.stringify(origin), origin.id],
+        );
+        await tx.query(`UPDATE content.review_discovery_frontier SET position=$2 WHERE route=$1`, [
+          partition * 16,
+          through.toString(),
+        ]);
+        return {
+          value: current.length,
+          events: [
+            {
+              type: REVIEW_DISCOVERY_CHANGED,
+              data: {
+                partition,
+                through: through.toString(),
+                ids: current.map((key) => key.id),
+                origin,
+              },
             },
-          },
-        ],
-      };
-    });
+          ],
+        };
+      },
+    );
     delivered += outcome.value;
   }
   return delivered;
@@ -458,7 +466,7 @@ export async function processReviewDiscoveryPage(
   const complete = scopeNo === row.scopes.length;
   const outcome = await runCommand(
     pool,
-    { partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
+    { maintenance: true, partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
     async (tx) => {
       const result = await tx.query<{ version: string }>(
         `UPDATE content.review_discovery_work SET scope_no=$4,after_route=$5,after_id=$6,

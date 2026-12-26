@@ -2391,7 +2391,7 @@ test('native Source replays its original creation window after the same home adv
     const openHome = 40;
     const changedHomes = [openHome - 2, openHome - 1];
     const appendUnrelated = (partition: number) =>
-      runCommand(f.db.pool, { partition }, async () => ({
+      runCommand(f.db.pool, { maintenance: true, partition }, async () => ({
         value: null,
         events: [{ type: 'com.rezics.fixture.created.v1', data: null }],
       }));
@@ -2407,7 +2407,7 @@ test('native Source replays its original creation window after the same home adv
     expect(partitionOf(routeOf(book)!)).toBe(openHome);
     await runCommand(
       f.db.pool,
-      { partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
+      { maintenance: true, partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
       async () => ({ value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: null }] }),
     );
 
@@ -2499,7 +2499,7 @@ test('native Source replays its original creation window after the same home adv
         expect(window.next.bridge?.partition).toBe(openHome);
         await runCommand(
           f.db.pool,
-          { partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
+          { maintenance: true, partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
           async () => ({ value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: null }] }),
         );
         expect(await recovered.repairPage({ ...request, frontier: prefixPredecessor }, readContext())).toMatchObject({
@@ -2621,7 +2621,7 @@ test('native Source replays its original creation window after the same home adv
     const accountHome = firstMixedHome + 47;
     for (let home = firstMixedHome; home <= accountHome; home++) {
       const id = newId(home * 16);
-      const committed = await runCommand(f.db.pool, { partition: home }, async () => ({
+      const committed = await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
         value: null,
         events: [
           home === accountHome

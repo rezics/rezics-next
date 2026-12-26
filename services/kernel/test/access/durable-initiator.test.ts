@@ -328,9 +328,9 @@ export async function nativeModule(requestedAction = action) {
       {
         partition: partitionOf(operation.route),
         deadline: context().deadline,
-        basis: { actorAccountId: creator.accountId, clientId: creator.clientId, requestedBy: creator.requestedBy },
+        principal: { kind: 'account', id: creator.accountId },
+        basis: { clientId: creator.clientId, requestedBy: creator.requestedBy },
         receipt: {
-          actorAccountId: creator.accountId,
           kind: creation.commandKind,
           key: creation.idempotencyKey,
           digest: Buffer.from(creation.requestDigest, 'hex'),
@@ -426,9 +426,9 @@ export async function nativeModule(requestedAction = action) {
       {
         partition: partitionOf(f.target.route),
         deadline: ctx.deadline,
-        basis: { actorAccountId: f.id, clientId: f.clientId, requestedBy: f.creator.requestedBy },
+        principal: { kind: 'account', id: f.id },
+        basis: { clientId: f.clientId, requestedBy: f.creator.requestedBy },
         receipt: {
-          actorAccountId: f.id,
           kind: 'durable-test.step',
           key: options.key ?? Bun.randomUUIDv7(),
           digest: Buffer.alloc(32, 7),

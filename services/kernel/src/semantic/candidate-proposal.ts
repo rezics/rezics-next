@@ -10,7 +10,7 @@ import { disclosureAccount, keepStatementPrivate } from './statement-disclosure.
 import { checkStatementInput } from '@rezics/definitions/validate';
 import type { Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
-import { runCommand, type CommandTransaction } from '../command/command.ts';
+import { principalCommandIdentity, runCommand, type CommandTransaction } from '../command/command.ts';
 import type { ProposalStatementOptions, ProposalWriteOptions } from './candidate-contract.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { redirectOf } from './subject-redirect.ts';
@@ -91,16 +91,11 @@ export async function proposeStatement(pool: Pool, options: ProposalStatementOpt
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: 'subject.propose',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: authoredAuthorization(options.authorization, { route, id: options.subject }),
       clock: options.clock,
     },

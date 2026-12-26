@@ -107,7 +107,8 @@ async function seed(buyer = people.bob.accountId) {
     db.pool,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: buyer, clientId: 'native-live-copy-fixture', requestedBy: null },
+      principal: { kind: 'account', id: buyer },
+      basis: { clientId: 'native-live-copy-fixture', requestedBy: null },
     },
     async (tx, command) => ({
       value: await insertOrder(
@@ -161,7 +162,8 @@ async function librarySource(curator = people.alice.accountId, visibility: 'publ
     db.pool,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: curator, clientId: 'native-listing-source-fixture', requestedBy: null },
+      principal: { kind: 'account', id: curator },
+      basis: { clientId: 'native-listing-source-fixture', requestedBy: null },
     },
     async (tx, command) => {
       const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
@@ -193,7 +195,8 @@ async function removeListing(pair: { collectionId: string; subjectId: string }, 
     db.pool,
     {
       partition: partitionOf(routeOf(pair.collectionId)!),
-      basis: { actorAccountId: curator, clientId: 'native-listing-source-fixture', requestedBy: null },
+      principal: { kind: 'account', id: curator },
+      basis: { clientId: 'native-listing-source-fixture', requestedBy: null },
     },
     async (tx, command) => {
       await tombstoneCollection(tx, routeOf(pair.collectionId)!, pair.collectionId, {

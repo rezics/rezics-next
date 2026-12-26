@@ -89,9 +89,10 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(home),
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.start',
         key: accountId,
         digest: createHash('sha256').update(status.at).digest(),
@@ -222,9 +223,10 @@ async function persist(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(home),
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.progress',
         key,
         digest: createHash('sha256').update(JSON.stringify(next)).digest(),
@@ -336,10 +338,11 @@ async function step(
     const page = await runCommand(
       pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: accountId },
         partition: partitionOf(home),
         deadline: deadlineFor(120_000),
         receipt: {
-          actorAccountId: accountId,
           kind: 'content.account-erasure.knowledge',
           key: `${accountId}:${expectedStep}`,
           digest: createHash('sha256')

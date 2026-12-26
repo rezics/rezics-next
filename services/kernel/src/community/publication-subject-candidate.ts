@@ -7,7 +7,7 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { COMMUNITY_PLATFORM_BASIS, COMMUNITY_WORKER_STEP_MS, isCommunityUuid } from './contract/index.ts';
+import { COMMUNITY_PLATFORM_IDENTITY, COMMUNITY_WORKER_STEP_MS, isCommunityUuid } from './contract/index.ts';
 import { deadlineClient } from './domain-ports.ts';
 import { COMMUNITY_EVENTS } from './events.ts';
 import { acknowledgeAdoptedPublication } from './publication-subject-abort-ack.ts';
@@ -125,7 +125,7 @@ export async function projectPublicationSubjectCandidate(
 ): Promise<void> {
   const route = routeOf(subjectId);
   if (route === null || routeOf(realmId) === null) throw new TypeError('Invalid publication candidate key');
-  await runCommand(pool, { partition: partitionOf(route), basis: COMMUNITY_PLATFORM_BASIS, deadline }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(route), ...COMMUNITY_PLATFORM_IDENTITY, deadline }, async (tx) => {
     if (!(await insertPublicationSubjectCandidate(tx, route, subjectId, realmId))) return noEffect(null);
     return {
       value: null,

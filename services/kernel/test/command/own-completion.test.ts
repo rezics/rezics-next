@@ -109,21 +109,10 @@ async function options(resource: Resource, identity: Actor = actor, selected = a
     ),
   };
 }
-async function complete(resource: Resource, input = receipt(), legacy = false) {
+async function complete(resource: Resource, input = receipt()) {
   const native = await options(resource);
   const body = async () => ({ value: { secret: 'stored response' }, events: [event] });
-  const result = legacy
-    ? await runCommand(
-        db.pool,
-        {
-          partition: native.partition,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
-          authorization: native.authorization,
-          receipt: { ...input, actorAccountId: actor.accountId },
-        },
-        body,
-      )
-    : await runCommand(db.pool, { ...native, receipt: input }, body);
+  const result = await runCommand(db.pool, { ...native, receipt: input }, body);
   return { input, result };
 }
 async function lookup(resource: Resource, input: PrincipalCommandReceipt, identity: Actor = actor) {
@@ -148,7 +137,7 @@ const completionStatements = (statements: readonly string[]) =>
 
 test('metadata-only own completion is native principal partition digest and authorized live transaction scoped without response access or receipt-order changes', async () => {
   const resource = await target(3100);
-  const { input, result } = await complete(resource, receipt(), true);
+  const { input, result } = await complete(resource);
   const before = await snapshot(3100);
   const otherHome = await target(3101);
   const measured = await capture(db, async () => {
@@ -304,7 +293,11 @@ test('pooled, prepare, before authorization, copied, rolled back, committed and 
     // Legacy identity without authorization, and authorization without identity, carry no owner context.
     await runCommand(
       db.pool,
-      { partition: 3104, basis: { actorAccountId: actor.accountId, clientId: 'web', requestedBy: null } },
+      {
+        partition: 3104,
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: 'web', requestedBy: null },
+      },
       async (tx) => {
         await expect(hasOwnCommandCompletion(tx, input)).rejects.toBeInstanceOf(TypeError);
         return noEffect(null);
@@ -314,6 +307,7 @@ test('pooled, prepare, before authorization, copied, rolled back, committed and 
     await runCommand(
       db.pool,
       {
+        maintenance: true,
         partition: 3104,
         authorization: {
           action,

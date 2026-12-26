@@ -117,8 +117,8 @@ test('actual post-fence capture preserves original and native actor write bases 
     f.pool,
     {
       partition: value.partition,
+      principal: { kind: 'account', id: value.actor.accountId },
       basis: {
-        actorAccountId: value.actor.accountId,
         clientId: value.actor.clientId,
         requestedBy: value.actor.requestedBy,
       },
@@ -186,8 +186,8 @@ test('a native basis appearing after planning invalidates the reservation and ro
       f.pool,
       {
         partition: value.partition,
+        principal: { kind: 'account', id: value.actor.accountId },
         basis: {
-          actorAccountId: value.actor.accountId,
           clientId: value.actor.clientId,
           requestedBy: value.actor.requestedBy,
         },

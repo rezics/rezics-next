@@ -255,7 +255,7 @@ test('historical copied native role union requires actual receiving custody and 
     return { partition: home, epoch: rows[0]!.epoch, position: BigInt(rows[0]!.position) };
   }
   const before = await head();
-  await runCommand(f.db.pool, { partition: home, deadline: Date.now() + 30_000 }, async (tx) => {
+  await runCommand(f.db.pool, { maintenance: true, partition: home, deadline: Date.now() + 30_000 }, async (tx) => {
     expect(
       await minimizeHistoryReceipt(
         tx,

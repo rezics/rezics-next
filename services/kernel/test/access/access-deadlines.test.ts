@@ -103,7 +103,7 @@ test('an expired command deadline returns 503 before applying its body', async (
     '/expired',
     { detail },
     async () => {
-      await runCommand(pool, { partition: 0, deadline: Date.now() - 1 }, async () => {
+      await runCommand(pool, { maintenance: true, partition: 0, deadline: Date.now() - 1 }, async () => {
         applied = true;
         return { value: true, events: [] };
       });

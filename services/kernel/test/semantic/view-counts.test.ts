@@ -271,7 +271,7 @@ test('one view-count read omits unproved public aggregates while its stored coun
     [addedRoute, addedId, 'schema:exampleOfWork', NIL_UUID, addedStatement],
   );
   expect(rows).toHaveLength(1);
-  const countered = await runCommand(pool, { partition: partitionOf(addedRoute) }, async () => ({
+  const countered = await runCommand(pool, { maintenance: true, partition: partitionOf(addedRoute) }, async () => ({
     value: null,
     events: [
       {
