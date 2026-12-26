@@ -1,3 +1,4 @@
+import { applyFixtureCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -169,7 +170,7 @@ test('Different request keys cannot start a second unresolved or already-owned e
   });
   expect(await footprint()).toEqual(before);
   expect(provider.calls).toBe(1);
-  await commands.applyCheckoutSnapshot(paid(winner), requestKey());
+  await applyFixtureCheckout(commands, paid(winner), requestKey());
   const entitlement = await store.readOrderEntitlement(native.database.pool, routeOf(winner.id)!, winner.id);
   expect(entitlement?.revokedAt).toBeNull();
   const paidBefore = await footprint();
@@ -225,9 +226,10 @@ test('verified full refund releases only after pending obligations finish and la
   const provider = processor();
   const old = await provider.buy(a);
   const snapshot = paid(old);
-  await commands.applyCheckoutSnapshot(snapshot, requestKey());
+  await applyFixtureCheckout(commands, snapshot, requestKey());
   const refund = { id: `re_${old.id}`, status: 'pending', amountMinor: old.unitAmountMinor };
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     { ...snapshot, observedAt: new Date().toISOString(), refunds: [refund] },
     requestKey(),
   );
@@ -248,11 +250,12 @@ test('verified full refund releases only after pending obligations finish and la
       },
     ],
   };
-  await commands.applyCheckoutSnapshot(final, requestKey());
+  await applyFixtureCheckout(commands, final, requestKey());
   const next = await provider.buy(b);
-  await commands.applyCheckoutSnapshot(paid(next), requestKey());
+  await applyFixtureCheckout(commands, paid(next), requestKey());
   // A current reversal can restore old money truth, never a second active exact benefit.
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     {
       ...final,
       observedAt: new Date().toISOString(),
@@ -343,7 +346,7 @@ test('different exact native benefits remain independently purchasable and read 
     code: 'acquisition_pending',
     locators: {},
   });
-  await commands.applyCheckoutSnapshot(paid(first), requestKey());
+  await applyFixtureCheckout(commands, paid(first), requestKey());
   await expect(commands.createOrder(restricted.actor, one.b.id, one.b.revision, requestKey())).rejects.toMatchObject({
     code: 'benefit_already_owned',
     locators: {},
@@ -363,10 +366,11 @@ test('current cancelled no-charge native refresh releases while mere expired fai
     chargeAmountMinor: null,
     transactions: [],
   };
-  await commands.applyCheckoutSnapshot(terminal, requestKey());
+  await applyFixtureCheckout(commands, terminal, requestKey());
   expect((await commands.readOrderForAccount(old.buyerAccountId, old.id))?.settlement).toBe('failed');
   await expect(provider.buy(b)).rejects.toMatchObject({ code: 'acquisition_pending' });
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     { ...terminal, paymentIntentStatus: 'canceled', observedAt: new Date().toISOString() },
     requestKey(),
   );
@@ -379,7 +383,7 @@ test('lost final adverse native evidence releases only after the pending dispute
   const provider = processor();
   const old = await provider.buy(a);
   const snapshot = paid(old);
-  await commands.applyCheckoutSnapshot(snapshot, requestKey());
+  await applyFixtureCheckout(commands, snapshot, requestKey());
   const dispute = { id: `du_${old.id}`, status: 'under_review', amountMinor: old.unitAmountMinor };
   const adverse: CheckoutSnapshot = {
     ...snapshot,
@@ -397,9 +401,10 @@ test('lost final adverse native evidence releases only after the pending dispute
       },
     ],
   };
-  await commands.applyCheckoutSnapshot(adverse, requestKey());
+  await applyFixtureCheckout(commands, adverse, requestKey());
   await expect(provider.buy(b)).rejects.toMatchObject({ code: 'acquisition_pending' });
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     { ...adverse, disputes: [{ ...dispute, status: 'lost' }], observedAt: new Date().toISOString() },
     requestKey(),
   );
@@ -413,7 +418,8 @@ test('retained native cash prevents a later no-charge snapshot from releasing an
   const old = await provider.buy(a);
   const snapshot = paid(old);
   const amount = old.unitAmountMinor + 600;
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     {
       ...snapshot,
       amountSubtotalMinor: amount,
@@ -424,7 +430,8 @@ test('retained native cash prevents a later no-charge snapshot from releasing an
     requestKey(),
   );
   expect((await commands.readOrderForAccount(old.buyerAccountId, old.id))?.settlement).toBe('unknown');
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     {
       ...snapshot,
       observedAt: new Date().toISOString(),

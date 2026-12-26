@@ -830,8 +830,8 @@ Old responses retain their original UNKNOWN or mapped benefit and money provenan
 current owned order after replay; it does not return the receipt's pre-Checkout state or treat history as authority
 for a fresh charge. Existing immutable physical request/expiry and 23-hour retry guards still apply. Focused
 [historical replay cases](../../test/commerce/legacy-order-replay.test.ts) use real current Auth/Access and Content
-setup plus immutable historical order/receipt data only. These cases await controller-owned native/full proof;
-source implementation and local typing alone do not establish compatibility acceptance.
+setup plus immutable historical order and receipt data. Retire this receipt lookup only after accounting for every
+retained pre-consent order and its replay eligibility. Workflow retention alone says nothing about those records.
 
 The offer page displays the observed terms/revision and submits that revision once through CSRF/BFF/client.
 A revision conflict shows localized terms-changed copy and an explicit reload/review action. Reload obtains a
@@ -899,17 +899,23 @@ One combined physical attempt resolves, admits, reads fresh provider evidence an
    buyer order, named transactions, entitlement and receipt/outbox. Superseded apply rolls back without apply receipt;
    retry requires new admission/read. Business no-op rolls back apply but retains committed admission.
 
-`beginCheckoutRefresh` and `applyClaimedCheckoutSnapshot` in [commands](commands.ts) supply this native contract;
-legacy `applyCheckoutSnapshot` retains timestamp behavior for compatibility and is not the production guarantee.
-The local order lock ensures old evidence cannot commit after a newer admission, even when the newer apply fails,
-is cancelled or does nothing. `observedAt` and `event.created` are diagnostic, not authority.
+Every Checkout application uses `beginCheckoutRefresh` and `applyClaimedCheckoutSnapshot` in [commands](commands.ts).
+Use the committed claim on the executor that issued it. Native apply retries keep its captured order and intent.
+A restarted worker must begin again with the same workflow identity. A completed intent skips the provider read.
+The order lock fences earlier observations even when the newer attempt fails, is cancelled or does nothing.
+Keep `observedAt` and `event.created` as evidence. Only the admitted order revision determines precedence.
 
 DBOS `5.4.6-preview` recovery/cancellation may overlap live bodies; checkpoint ownership is not a native commit fence.
 Resume/fork/rewind must preserve `effects` and Session routing explicitly. Fork preserves the source; rewind requires
 terminal history and cannot undo native money/receipts. Cancellation is cooperative, not an atomic cancel-to-commit
-barrier. Physically drain old unfenced binaries before relying on admission. Retained old split-step adapters discard
-cached financial output and delegate with the original stable apply intent; supported function cuts and recorded
-application version must be preserved. No new queue/runtime/receipt engine is introduced.
+barrier. Physically drain old unfenced binaries before relying on admission.
+
+[Split-step recovery](work.ts) preserves the recorded application version and original step positions for interrupted
+event, reconciliation and expiry workflows. It accepts only a candidate Session and order locator from checkpoints,
+rechecks the native binding, and enqueues a combined refresh with the original apply intent and Session partition.
+It discards cached payment evidence. The [retention sweep](../work/contract/bounds.ts) covers terminal workflows only.
+Before retiring these registrations, account for nonterminal workflows, retained restartable histories, pending timers,
+delayed deliveries and repair work across every configured Stripe account and mode.
 
 Paid orders remain repairable through `enqueueKnownOrderRepair(orderId,name)` with a new bounded repair identity;
 reusing a name dedupes it. Initial/expiry paid/failed shortcuts are not late-payment recovery.
@@ -945,7 +951,7 @@ O(k) over bounded evidence and does not expand the existing transaction, request
 Missing/unexpanded required associations, foreign association/currency, unsupported adverse status, malformed,
 repeated, nonadvancing or capped pagination, and mixed/incomplete evidence are unavailable through the existing
 sanitized `StripeUnavailableError`. Nullable associations never prove adverse-none for a historically paid order.
-Both native apply ports validate after current authorization, receipt replay and claim fencing. Unavailable evidence
+The native apply command validates after current authorization, receipt replay and claim fencing. Unavailable evidence
 writes no settlement/entitlement/transaction decision or apply receipt: active stays active, revoked stays revoked,
 historical payment truth and committed admission remain, and durable retry/reconciliation debt stays visible.
 It grants/restores nothing and never speculatively classifies an unsupported dispute as active, lost, won or absent.

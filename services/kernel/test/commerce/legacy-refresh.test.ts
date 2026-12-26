@@ -29,7 +29,8 @@ for (const completed of [false, true])
     ]);
     expect(await f.receipts(event.child)).toHaveLength(completed ? 1 : 0);
     const before = fullReads(session);
-    expect(before).toBe(1);
+    // Seeding an interrupted commit makes its own admitted provider read.
+    expect(before).toBe(completed ? 2 : 1);
     const applicationVersion = (await f.client.getWorkflow(event.id))!.applicationVersion;
     expect(applicationVersion).toBeTruthy();
     // Stop this owned process, rather than pretending SDK cancellation kills its physical body.

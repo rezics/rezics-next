@@ -1,3 +1,4 @@
+import { applyFixtureCheckout } from './checkout-refresh.ts';
 import { expect } from 'bun:test';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createGrantCommands } from '../../../src/access/grant-commands.ts';
@@ -156,7 +157,7 @@ export async function payoutPageGrowthFixture() {
   }
   const usdCharges = Array.from({ length: NATIVE }, () => charge('usd'));
   const otherCharges = extraCurrencies.slice(0, NATIVE - 1).map((currency) => charge(currency));
-  await commands.applyCheckoutSnapshot(snapshot(order, [...usdCharges, ...otherCharges]), Bun.randomUUIDv7());
+  await applyFixtureCheckout(commands, snapshot(order, [...usdCharges, ...otherCharges]), Bun.randomUUIDv7());
   const payouts = createPayouts({ pool: db.pool, clock: () => new Date('2026-01-20T12:00:00Z') });
   const recorded = await payouts.recordTransactions(
     order.id,

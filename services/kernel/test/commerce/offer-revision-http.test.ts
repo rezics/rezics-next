@@ -1,3 +1,4 @@
+import { claimCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
@@ -179,8 +180,9 @@ test('seller price revision through HTTP binds target intent preserves captured 
     expect(fake.sessions.get(order.checkoutSessionId!)?.amount_subtotal).toBe(1200);
   }
   fake.pay(captured[1]!.checkoutSessionId!);
+  const payment = await claimCheckout(commands, captured[1]!.id, captured[1]!.checkoutSessionId!, entryKey());
   const paidSnapshot = await stripe.readCheckout(captured[1]!.checkoutSessionId!);
-  await commands.applyCheckoutSnapshot(paidSnapshot, entryKey());
+  await commands.applyClaimedCheckoutSnapshot(paidSnapshot, payment);
 
   const requestKey = entryKey();
   const laterKey = entryKey();

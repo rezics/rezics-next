@@ -1,3 +1,4 @@
+import { refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -276,7 +277,7 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(replay.contentPost).toEqual(postOffer.contentPost);
   expect(replay.contentEdition).toBeNull();
   fake.pay(postOrder.checkoutSessionId!);
-  await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+  await refreshCheckout(commands, postOrder, stripe, randomUUID());
   expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, orderId: postOrder.id }]);
 
   const fixedOfferResult = await json<{
@@ -312,7 +313,7 @@ test('one Post purchase covers eligible history and future revisions while fixed
   ).toBe(404);
   const fixedOrder = await buy(fixedOffer.id, fixedOffer.revision, buyer.bearer);
   fake.pay(fixedOrder.checkoutSessionId!);
-  await commands.applyCheckoutSnapshot(await stripe.readCheckout(fixedOrder.checkoutSessionId!), randomUUID());
+  await refreshCheckout(commands, fixedOrder, stripe, randomUUID());
 
   expect((await readPost(buyer.bearer, authored.postId, authored.revisionId)).status).toBe(200);
   expect((await readPost(foreign.bearer, authored.postId, authored.revisionId)).status).toBe(404);
@@ -392,7 +393,7 @@ test('one Post purchase covers eligible history and future revisions while fixed
       expect(matchesContentPostBuyerFact(current, input)).toBe(true);
       expect(matchesContentPostBuyerFact(current, { ...input, buyerAccountId: foreign.actor.accountId })).toBe(false);
       fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
-      await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+      await refreshCheckout(commands, postOrder, stripe, randomUUID());
       expect(await readBuyer(input)).toBeNull();
     });
     expect(usesPostListingBuyerPlan(listingTime)).toBe(false);

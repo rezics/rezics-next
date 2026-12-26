@@ -239,25 +239,19 @@ async function begin(order: Order, executor = commands, workflowId = `wf:${key()
   if (result.kind !== 'claimed') throw new Error('Expected new physical native claim');
   return result.command.value;
 }
-type Mode = 'claimed' | 'legacy';
-async function prepare(order: Order, mode: Mode, executor = commands) {
-  const claim = mode === 'claimed' ? await begin(order, executor) : undefined;
-  const workflowId = claim?.workflowId ?? `wf:${key()}`;
+async function prepare(order: Order, executor = commands) {
+  const claim = await begin(order, executor);
   const snapshot = await stripe.readCheckout(order.checkoutSessionId!);
   return {
-    claim,
     snapshot,
-    workflowId,
-    apply: () =>
-      claim
-        ? executor.applyClaimedCheckoutSnapshot(snapshot, claim)
-        : executor.applyCheckoutSnapshot(snapshot, workflowId),
+    workflowId: claim.workflowId,
+    apply: () => executor.applyClaimedCheckoutSnapshot(snapshot, claim),
   };
 }
 async function paid(buyer: Persona) {
   const order = await checkout(buyer);
   fake.pay(order.checkoutSessionId!);
-  const attempt = await prepare(order, 'claimed');
+  const attempt = await prepare(order);
   expect((await attempt.apply()).changed).toBe(true);
   return order;
 }
@@ -413,7 +407,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     await commands.reviseOffer(seller, offerId, { unitAmountMinor: 1500 }, key());
     try {
       fake.pay(order.checkoutSessionId!);
-      const paidApply = await prepare(order, 'claimed');
+      const paidApply = await prepare(order);
       expect((await paidApply.apply()).changed).toBe(true);
       const granted = await atomic(order, paidApply.workflowId, paidApply.snapshot);
       expect(granted.entitlements).toHaveLength(1);
@@ -426,7 +420,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
       expect(Number(granted.row.unit_amount_minor)).toBe(1200);
       expect(granted.row.target_subject_id).toBe(targetSubjectId);
       const refund = fake.refund(order.checkoutSessionId!, { amount: 1200 });
-      const refundApply = await prepare(order, 'claimed');
+      const refundApply = await prepare(order);
       expect((await refundApply.apply()).changed).toBe(true);
       const revoked = await atomic(order, refundApply.workflowId, refundApply.snapshot);
       expect(revoked.entitlements[0]).toMatchObject({
@@ -435,7 +429,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
       });
       expect(revoked.entitlements[0]!.revoked_at).not.toBeNull();
       fake.failRefund(refund);
-      const reversal = await prepare(order, 'claimed');
+      const reversal = await prepare(order);
       expect((await reversal.apply()).changed).toBe(true);
       const restored = await atomic(order, reversal.workflowId, reversal.snapshot);
       expect(restored.entitlements[0]).toMatchObject({
@@ -462,26 +456,24 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     }
   });
 
-  for (const mode of ['claimed', 'legacy'] as const) {
-    test(`fresh Auth T before late first paid ${mode} apply: financial truth commits without an entitlement or private benefit`, async () => {
-      const buyer = mode === 'claimed' ? first.bob : deletionBuyers.alice;
-      const order = await checkout(buyer);
-      fake.pay(order.checkoutSessionId!);
-      const attempt = await prepare(order, mode, scheduled);
-      const before = await state(order);
-      await terminal(buyer);
-      await fenced(buyer, order);
-      const start = trace.length;
-      expect((await attempt.apply()).changed).toBe(true);
-      const current = await atomic(order, attempt.workflowId, attempt.snapshot);
-      expect(current.events.filter((e) => /entitlement\.(granted|restored)/.test(e.type))).toHaveLength(0);
-      expect(current.entitlements).toHaveLength(0);
-      expect(current.grants).toEqual(before.grants);
-      accountBeforeOrder(trace.slice(start), buyer.accountId);
-      expect(await attempt.apply()).toMatchObject({ changed: true, replayed: true });
-      expect(await state(order)).toEqual(current);
-    });
-  }
+  test(`fresh Auth T before late first paid apply: financial truth commits without an entitlement or private benefit`, async () => {
+    const buyer = first.bob;
+    const order = await checkout(buyer);
+    fake.pay(order.checkoutSessionId!);
+    const attempt = await prepare(order, scheduled);
+    const before = await state(order);
+    await terminal(buyer);
+    await fenced(buyer, order);
+    const start = trace.length;
+    expect((await attempt.apply()).changed).toBe(true);
+    const current = await atomic(order, attempt.workflowId, attempt.snapshot);
+    expect(current.events.filter((e) => /entitlement\.(granted|restored)/.test(e.type))).toHaveLength(0);
+    expect(current.entitlements).toHaveLength(0);
+    expect(current.grants).toEqual(before.grants);
+    accountBeforeOrder(trace.slice(start), buyer.accountId);
+    expect(await attempt.apply()).toMatchObject({ changed: true, replayed: true });
+    expect(await state(order)).toEqual(current);
+  });
 
   for (const blocker of ['refund', 'dispute'] as const) {
     test(`fresh Auth T before ${blocker} reversal: named money reconciles once, revoked entitlement and private relations never restore`, async () => {
@@ -491,7 +483,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
         blocker === 'refund'
           ? fake.refund(order.checkoutSessionId!, { amount: 1200 })
           : fake.dispute(order.checkoutSessionId!);
-      const revocation = await prepare(order, 'claimed');
+      const revocation = await prepare(order);
       expect((await revocation.apply()).changed).toBe(true);
       const revoked = await state(order);
       const entitlement = revoked.entitlements[0]!;
@@ -499,7 +491,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
       await terminal(buyer);
       if (blocker === 'refund') fake.failRefund(id);
       else fake.updateDispute(id, 'won');
-      const reversal = await prepare(order, blocker === 'refund' ? 'legacy' : 'claimed');
+      const reversal = await prepare(order);
       expect((await reversal.apply()).changed).toBe(true);
       const current = await atomic(order, reversal.workflowId, reversal.snapshot);
       expect(current.transactions.filter((t) => t.kind === `${blocker}_reversal`)).toHaveLength(1);
@@ -529,7 +521,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     const buyer = deletionBuyers.bob;
     const order = await checkout(buyer);
     fake.pay(order.checkoutSessionId!);
-    const attempt = await prepare(order, 'claimed', scheduled);
+    const attempt = await prepare(order, scheduled);
     const start = trace.length;
     const pause = arm(order);
     const executeReady = Promise.withResolvers<void>();
@@ -601,7 +593,7 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     const buyer = second.staff;
     const order = await checkout(buyer);
     fake.pay(order.checkoutSessionId!);
-    const attempt = await prepare(order, 'claimed', scheduled);
+    const attempt = await prepare(order, scheduled);
     const start = trace.length;
     const pause = arm(order, true);
     const applying = attempt.apply();
@@ -629,10 +621,10 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     const buyer = first.delegated;
     const order = await paid(buyer);
     const refund = fake.refund(order.checkoutSessionId!, { amount: 1200 });
-    expect((await (await prepare(order, 'claimed')).apply()).changed).toBe(true);
+    expect((await (await prepare(order)).apply()).changed).toBe(true);
     await terminal(buyer);
     fake.failRefund(refund);
-    const reversal = await prepare(order, 'claimed');
+    const reversal = await prepare(order);
     expect((await reversal.apply()).changed).toBe(true);
     const old = await begin(order);
     const dispute = fake.dispute(order.checkoutSessionId!, { withdraw: false });
@@ -649,52 +641,50 @@ describe('fresh Auth account deletion fences native late paid and refund-reversa
     expect(await receipt(order, newer.workflowId)).toHaveLength(0);
   });
 
-  for (const mode of ['claimed', 'legacy'] as const) {
-    test(`real account-share database timeout in ${mode} apply is unavailable, not terminal suppression: entire financial apply rolls back and retries`, async () => {
-      const order = await checkout(first.alice);
-      fake.pay(order.checkoutSessionId!);
-      const attempt = await prepare(order, mode, scheduled);
-      const before = await state(order);
-      const lock = await pool.connect();
-      const start = trace.length;
-      let result: unknown;
-      let failure: unknown;
+  test(`real account-share database timeout in apply is unavailable, not terminal suppression: entire financial apply rolls back and retries`, async () => {
+    const order = await checkout(first.alice);
+    fake.pay(order.checkoutSessionId!);
+    const attempt = await prepare(order, scheduled);
+    const before = await state(order);
+    const lock = await pool.connect();
+    const start = trace.length;
+    let result: unknown;
+    let failure: unknown;
+    try {
+      await lock.query('BEGIN');
+      await lock.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
+        routeOf(first.alice.accountId),
+        first.alice.accountId,
+      ]);
+      failShare = true;
       try {
-        await lock.query('BEGIN');
-        await lock.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
-          routeOf(first.alice.accountId),
-          first.alice.accountId,
-        ]);
-        failShare = true;
-        try {
-          result = await attempt.apply();
-        } catch (error) {
-          failure = error;
-        }
-      } finally {
-        failShare = false;
-        await lock.query('ROLLBACK');
-        lock.release();
+        result = await attempt.apply();
+      } catch (error) {
+        failure = error;
       }
-      expect(trace.slice(start).filter((r) => accountShare(r.sql) && r.code === '57014')).toHaveLength(1);
-      expect(failure).not.toBeInstanceOf(LifecycleDeniedError);
-      expect(failure).toBeInstanceOf(CommandUnavailableError);
-      expect(result).toBeUndefined();
-      expect(await receipt(order, attempt.workflowId)).toHaveLength(0);
-      expect(await state(order)).toEqual(before);
-      expect((await attempt.apply()).changed).toBe(true);
-      await atomic(order, attempt.workflowId, attempt.snapshot);
-    });
-  }
+    } finally {
+      failShare = false;
+      await lock.query('ROLLBACK');
+      lock.release();
+    }
+    expect(trace.slice(start).filter((r) => accountShare(r.sql) && r.code === '57014')).toHaveLength(1);
+    expect(failure).not.toBeInstanceOf(LifecycleDeniedError);
+    expect(failure).toBeInstanceOf(CommandUnavailableError);
+    expect(result).toBeUndefined();
+    expect(await receipt(order, attempt.workflowId)).toHaveLength(0);
+    expect(await state(order)).toEqual(before);
+    expect((await attempt.apply()).changed).toBe(true);
+    await atomic(order, attempt.workflowId, attempt.snapshot);
+  });
 });
 
 // Additional physical schedules use the same owned Auth/kernel world and leave the existing cases unchanged.
-test('fresh Auth T before legacy service admission still permits late paid accounting without recreating entitlement role grants', async () => {
+test('fresh Auth T before refresh admission still permits late paid accounting without recreating entitlement role grants', async () => {
   const buyer = additional.bob;
   const order = await checkout(buyer);
   await terminal(buyer);
   fake.pay(order.checkoutSessionId!);
-  const attempt = await prepare(order, 'legacy', scheduled);
+  const attempt = await prepare(order, scheduled);
   const start = trace.length;
   expect((await attempt.apply()).changed).toBe(true);
   const current = await atomic(order, attempt.workflowId, attempt.snapshot);
@@ -725,12 +715,12 @@ test('real deletion race reversed for restoration: refund-failure bytes and clai
   const buyer = additional.alice;
   const order = await paid(buyer);
   const refund = fake.refund(order.checkoutSessionId!, { amount: 1200 });
-  expect((await (await prepare(order, 'claimed')).apply()).changed).toBe(true);
+  expect((await (await prepare(order)).apply()).changed).toBe(true);
   const revoked = await state(order);
   const entitlement = revoked.entitlements[0]!;
   expect(entitlement.revoked_at).not.toBeNull();
   fake.failRefund(refund);
-  const attempt = await prepare(order, 'claimed', scheduled);
+  const attempt = await prepare(order, scheduled);
   const start = trace.length;
   const pause = arm(order, true);
   const applying = attempt.apply();
@@ -766,7 +756,7 @@ test('account-share availability failure has an actual pg_blocking_pids witness 
   const buyer = additional.staff;
   const order = await checkout(buyer);
   fake.pay(order.checkoutSessionId!);
-  const attempt = await prepare(order, 'claimed', scheduled);
+  const attempt = await prepare(order, scheduled);
   const before = await state(order);
   const control = await pool.connect();
   const start = trace.length;

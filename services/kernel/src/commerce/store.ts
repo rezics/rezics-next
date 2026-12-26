@@ -615,7 +615,6 @@ export async function applyCheckoutDecision(
     amountTaxMinor?: number | null;
     recordFirstPaid?: boolean;
     paidDisposition?: PaidDisposition | null;
-    claimedRefresh?: boolean;
   },
 ): Promise<AppliedCheckoutDecision> {
   if (!decision.changed) return { changed: false };
@@ -657,7 +656,6 @@ export async function applyCheckoutDecision(
         amount_tax_minor: decision.settlement === 'paid' ? (context.amountTaxMinor ?? -1) : -1,
         record_first_paid: context.recordFirstPaid === true,
         paid_disposition: context.paidDisposition ?? '',
-        claimed_refresh: context.claimedRefresh === true,
         ...write(context),
       }),
     ),
