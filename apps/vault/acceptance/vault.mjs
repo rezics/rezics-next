@@ -289,7 +289,7 @@ await fixture(async (ctx) => {
   assert.equal(await button(c, 'Edit').count(), 0);
   await click(c, 'History');
   const history = c.locator('select').filter({ has: c.locator('option', { hasText: '#7 ·' }) });
-  await history.waitFor();
+  await history.waitFor({ state: 'attached' });
   assert.equal(await history.locator('option').count(), 1);
   await click(c, 'All items');
   await click(b, 'Lock');

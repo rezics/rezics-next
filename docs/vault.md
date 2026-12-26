@@ -140,21 +140,17 @@ show both item and vault IDs. Allow search terms to include either ID prefix sta
 at eight characters.
 
 Keep password results and undo attached to the selected item while its revision reloads.
-Immediate undo selects only the direct parent of the saved change. **Recover password**
-in unlocked login details or the empty password editor offers dated choices from the
-latest 50 history batches for that item. Use the same eligibility checks for both paths.
-A site request can open recovery for the selected login. Keep the choice local to that
-account if the page request ends. Recovery grants no site action. Follow only a continuous single-parent chain written by the owning profile with
-the same item, exact username and HTTPS origin. Stop at a merge, deletion, invalid, destroyed
-or unreadable revision. Dates describe item versions. Never compare or display historical
-passwords in this flow.
+Use the encrypted summary index to follow distinct credential versions, 25 at a time.
+An edit that keeps the same password and matching scope retains the opaque version ID. A rotation
+or explicit restore starts a new version. The index links directly to the previous visible version,
+even after hundreds of note edits. A hidden or erased parent, deletion, account change, different
+origin, author change or merge stops the shortcut. Discard derived pointers and rebuild them on a
+new visibility generation.
 
-Use summaries for selection. On explicit confirmation recheck the selected revision, date
-and distance, then read only the selected and current entries. Keep the current fields and
-append a password-only edit. Grant no website action. Require a writable personal login
-without other readers, standby access or delegation. Keep shared, older and conflicting
-versions in full History review. A member added without historical access could otherwise
-receive an old password through an ordinary update.
+**Recover password** offers dates for the selected account, without displaying old values. Resolve
+the exact current and earlier records only after confirmation. Update just the password, retain all
+other fields and offer no website action. Site shortcuts require a writable personal login with no
+other readers, standby access or delegation. Inspect other changes in History.
 
 Keep sign-up and returning-login consent separate. A new site login can offer sign-up for
 its initial saved revision during the same live document request. A rejected sign-up may
@@ -190,8 +186,22 @@ History covers complete item contents, relationships, folders and trash. List 50
 Use local delivery positions to index the set of live branches between successive edits to an item.
 Resolve each selected point against the accepted prefix and any applicable pending edits. Invalid
 edges cannot hide a verified parent. Erased markers keep their edges. A commit selection keeps its
-identity across sync. A time selection keeps its cutoff. Pending edits use their local creation time
-until the server assigns a recorded time. Review changes and restore by adding a new batch.
+identity across sync. A time selection keeps its cutoff. A date in a synced vault selects the latest
+accepted commit recorded at or before that instant. Show pending edits in a separate list and
+preserve their creation times after acceptance. An offline-only vault uses durable local order
+and the device's creation time. Each timeline covers one vault.
+
+Undo targets one operation. Restore its immediate parents or move its new items to trash. Preserve
+later edits, unresolved branches and unavailable items. Compare an entire earlier point to the current
+vault separately. Whole-vault restoration keeps items created later unless the user explicitly
+includes them. Never recover a passkey through ordinary item history. Adding a new commit leaves all
+available earlier versions intact.
+
+Show each destination and its current readers and standby recipients before publishing restored
+material. Anyone who might gain an old value requires explicit confirmation. Bind the decision to
+the source, scope, parent revisions, profile, owner, protection boundary and recipient keys. Include
+the accepted prefix for whole-vault decisions. Recheck after preview, before queue delivery and in
+the commit transaction. Stop a stale restore and retain its encrypted draft for private review.
 Current authorization, revocation, spent recovery codes, external validity and destruction always
 prevail. A new member gets current and future contents
 by default. Sharing history is a separate choice. No credential, title, URL or relationship is needed

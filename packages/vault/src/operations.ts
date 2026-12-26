@@ -1,14 +1,15 @@
 import { localCodeKey, separateCode } from './local-otp';
 import { identifier } from './content';
+import { credentialVersion } from './credentials';
 import { grantMessage } from './protocol';
 import { ownerOf, readContent, signContent } from './attestation';
 import type { Edit, Entry, View } from './client';
 import type { Platform } from './ports';
-import type { Attachment, Batch, Directory, Grant, Member } from './protocol';
+import type { Attachment, Batch, Directory, Grant, Member, Review } from './protocol';
 import { log, type Reader, type Replica, type Rows } from './storage';
 import type { Timeline } from './projection';
 import { writeAttachment } from './objects';
-import { at, context, ownBox, safeContent, type PreviewView } from './history';
+import { context, ownBox, safeContent } from './history';
 import { recipients, writable } from './sync';
 
 function byItem(entries: Entry[]) {
@@ -21,7 +22,7 @@ function byItem(entries: Entry[]) {
   return groups;
 }
 
-type Write = Edit & { restoredFrom?: string };
+type Write = Edit & { restoredFrom?: string; passwordOnly?: boolean };
 
 // Never let a caller attach an arbitrary historic key by naming a public
 // checksum. The parent, its signed descriptor and its matching scope must agree.
@@ -55,8 +56,9 @@ export async function encryptEdits(
   localCodes?: Rows,
   reader?: Reader,
   check = () => timeline?.check(),
+  review?: Review,
 ) {
-  const batch: Batch = { id: crypto.randomUUID(), created: new Date().toISOString(), revisions: [] };
+  const batch: Batch = { id: crypto.randomUUID(), created: new Date().toISOString(), revisions: [], review };
 
   const current = byItem(view?.heads ?? []);
   for (const edit of edits) {
@@ -83,7 +85,7 @@ export async function encryptEdits(
       const source = reader ?? timeline?.reader;
       if (!source) throw Error('Attachment storage unavailable.');
       const retained =
-        timeline && 'revision' in file && !restoredFrom
+        timeline && 'revision' in file && (!restoredFrom || edit.passwordOnly)
           ? await retainedFile(timeline, file, item, parents, revision.id)
           : undefined;
       const result = retained ?? (await writeAttachment(source.objects, d.id, revision, file, check, value.file?.id));
@@ -94,46 +96,24 @@ export async function encryptEdits(
     value = await separateCode(host, profile, d.id, revision, value, localCodes);
     value = timeline ? await timeline.withSpent(value, item) : safeContent(value, []);
     const aad = context(d.id, batch, revision);
-    const content = await signContent(host, d, profile, item, aad, JSON.stringify({ value, deleted }));
+    const previous =
+      !deleted && !restoredFrom && parents.length === 1 && (value.secret || value.otpSecret || value.localOtp)
+        ? await timeline?.entry(parents[0]!)
+        : undefined;
+    const version = credentialVersion(revision.id, value, previous);
+    const content = await signContent(
+      host,
+      d,
+      profile,
+      item,
+      aad,
+      JSON.stringify({ value, deleted, credentialVersion: version }),
+    );
     const sealed = await host.seal(aad, content, recipients(d, item));
     batch.revisions.push({ ...revision, ...sealed });
   }
   if (!batch.revisions.length) throw Error('Select at least one change.');
   return batch;
-}
-
-export function restorable(view: View, profile: string, item: string, target?: Entry[], current?: Entry[]) {
-  if (target?.some((e) => e.destroyed || e.invalid || e.redacted) || current?.some((e) => e.invalid)) return false;
-  // Only a reader with complete history can distinguish a later creation from hidden history.
-  return (
-    !!target?.length ||
-    view.directory.owner === profile ||
-    view.directory.members.some((m) => m.id === profile && m.history && (m.item === null || m.item === item))
-  );
-}
-
-export function restorePlan(view: PreviewView, profile: string, moment: string, expected: string[], items?: string[]) {
-  return planRestore(view, profile, at(view, moment), expected, items);
-}
-export function planRestore(view: View, profile: string, past: Entry[], expected: string[], items?: string[]) {
-  const seen = new Set(expected);
-  if (seen.size !== view.heads.length || view.heads.some((e) => !seen.has(e.id)))
-    throw Error('The preview changed. Check the differences again.');
-
-  const plan: Write[] = [];
-  const present = byItem(view.heads),
-    historical = byItem(past);
-  for (const item of new Set(items ?? [...past, ...view.heads].map((e) => e.item))) {
-    const current = present.get(item) ?? [],
-      target = historical.get(item) ?? [];
-    if (!restorable(view, profile, item, target, current)) continue;
-    const parents = current.map((e) => e.id);
-    if (target.length === current.length && target.every((t) => parents.includes(t.id))) continue;
-    if (!target.length) {
-      if (current.some((e) => !e.deleted)) plan.push({ item, parents, value: current[0]!.value, deleted: true });
-    } else for (const e of target) plan.push({ item, parents, restoredFrom: e.id, value: e.value, deleted: e.deleted });
-  }
-  return plan;
 }
 
 export async function makeGrant(host: Platform, r: Replica, member: Member, timeline: Timeline): Promise<Grant> {

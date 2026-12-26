@@ -16,7 +16,10 @@ import { localCodeKey, openCode } from './local-otp';
 import { decrypt } from './history';
 import { Timeline, type Summaries } from './projection';
 import { readAttachment } from './objects';
-import { encryptEdits, makeGrant, purgeLocal, planRestore } from './operations';
+import { encryptEdits, makeGrant, purgeLocal } from './operations';
+import { prepareRestore, restoreWrites } from './restore';
+import { passwordPage, validateLinks } from './credentials';
+import type { Review } from './protocol';
 import { identifier } from './content';
 import {
   askDevice,
@@ -30,7 +33,7 @@ import {
 export * from './client';
 export { comparisonCode } from './trusted';
 export { Refused } from './sync';
-export { restorable } from './operations';
+export { restorable } from './restore';
 
 function binding(d: Disk) {
   return JSON.stringify(['vault-sync-v1', d.server, d.account, d.device, d.profile!.id]);
@@ -518,7 +521,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     working = run();
     return working;
   }
-  async function mutate(id: string, changes: Parameters<typeof encryptEdits>[3]) {
+  async function mutate(id: string, changes: Parameters<typeof encryptEdits>[3], review?: Review) {
     const current = view(id);
     const source = store.state;
     if (!source.replicas.some((r) => r.directory === current.directory)) throw Error('Vault changed. Try again.');
@@ -526,6 +529,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     if (view(id) !== current || store.state !== source) throw Error('The preview changed. Review your edit again.');
     if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
     const history = timeline(id);
+    validateLinks(current, changes);
     const removed = new Set(changes.filter((edit) => edit.deleted).map((edit) => edit.item));
     if (removed.size) {
       const replaced = new Set(changes.flatMap((edit) => edit.parents));
@@ -536,7 +540,18 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
     }
     const rows: Rows = [];
-    const batch = await encryptEdits(host, active().id, current.directory, changes, current, history, rows);
+    const batch = await encryptEdits(
+      host,
+      active().id,
+      current.directory,
+      changes,
+      current,
+      history,
+      rows,
+      undefined,
+      undefined,
+      review,
+    );
     const { pending, append, next: projection } = await history.prepare(cache, batch);
     const next = {
       ...source,
@@ -1274,7 +1289,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const siteBlock = blocked ? { id: crypto.randomUUID(), previous: source.siteBlock?.id } : source.siteBlock;
       await persist(source, { ...source, siteExceptions: sealed, siteBlock });
     },
-    save: mutate,
+    async save(id, changes) {
+      const deleted = new Set(
+        view(id)
+          .heads.filter((row) => row.deleted)
+          .map((row) => row.id),
+      );
+      if (changes.some((change) => !change.deleted && change.parents.length === 1 && deleted.has(change.parents[0]!)))
+        throw Error('Review the readers before restoring a trashed item.');
+      await mutate(id, changes);
+    },
     async entries(id, ids) {
       return timeline(id).entries(ids);
     },
@@ -1287,20 +1311,23 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async history(id, query) {
       return timeline(id).history(query);
     },
-    async restore(id, moment, expected, items) {
+    async passwords(id, current, cursor) {
       const history = timeline(id);
-      const past = await history.at(moment);
-      const plan = planRestore(view(id), active().id, past, expected, items);
-      for (const edit of plan) {
-        if (edit.restoredFrom && !edit.deleted) {
-          const entry = await history.entry(edit.restoredFrom);
-          if (!entry || entry.redacted || entry.item !== edit.item)
-            throw Error('The preview changed. Check the differences again.');
-          edit.value = entry.value;
-        }
-      }
+      const page = await passwordPage(view(id), current, (revision) => history.describe(revision), cursor);
       history.check();
-      await mutate(id, plan);
+      return page;
+    },
+    async previewRestore(id, request) {
+      const history = timeline(id);
+      const { preview } = await prepareRestore(history, view(id), active().id, request);
+      history.check();
+      return preview;
+    },
+    async restore(id, preview, publishToReaders) {
+      const history = timeline(id);
+      const { plan, review } = await restoreWrites(history, view(id), active().id, preview, publishToReaders);
+      history.check();
+      await mutate(id, plan, review);
     },
     async person(id) {
       active();

@@ -1,4 +1,5 @@
 import type { Entry, State, View } from '@rezics/vault';
+import { passwordItem } from '@rezics/vault/view';
 import { group, itemAudience, writable } from './model';
 import { loginFields, origin } from './site-origin';
 import { blocked } from './site-exceptions';
@@ -28,7 +29,7 @@ function granted(view: View, profile: string, item: string) {
 }
 
 function currentLogin(row: Entry) {
-  return !row.deleted && !row.redacted && !row.destroyed && !row.invalid && row.value.kind === 'login';
+  return !row.deleted && !row.redacted && !row.destroyed && !row.invalid && passwordItem(row.value);
 }
 
 // A conflict belongs to the manual library. Keep its summary distinct from
@@ -93,8 +94,25 @@ function siteEntries(state: State, site: string, deleted: boolean) {
         current.invalid
       )
         return [];
-      const { kind, title, url, folder } = current.value;
-      if (kind !== 'login') return [];
+      const { title, url, folder } = current.value;
+      if (!passwordItem(current.value)) return [];
+      if (current.value.account) {
+        const account = groups.get(current.value.account);
+        const root = account?.[0];
+        if (
+          account &&
+          (account.length !== 1 ||
+            !root ||
+            root.deleted ||
+            root.invalid ||
+            root.redacted ||
+            root.destroyed ||
+            root.value.kind !== 'login' ||
+            root.value.username !== current.value.username ||
+            origin(root.value.url) !== origin(url))
+        )
+          return [];
+      }
       // A trash summary can identify an account without a recoverable password.
       const { username, hasSecret, site: address } = loginFields(url, current.value.username, current.hasSecret);
       if (!username || (!deleted && !hasSecret) || address !== site) return [];
@@ -126,6 +144,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
           prior: current.parents.length === 1 ? current.parents[0] : undefined,
           recorded: current.moment?.recorded,
           revision: current.id,
+          versionStart: current.versionStart ?? current.id,
           vaultId: view.directory.id,
           vault: view.name,
         },
@@ -154,7 +173,7 @@ export function matchesLogin(
     !entry.redacted &&
     !entry.destroyed &&
     !entry.invalid &&
-    entry.value.kind === 'login' &&
+    passwordItem(entry.value) &&
     !!entry.value.secret &&
     entry.value.username === login.username &&
     origin(entry.value.url) === site

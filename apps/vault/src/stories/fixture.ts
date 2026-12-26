@@ -1,5 +1,16 @@
 import type { Client, Content, Edit, Entry, Member, Moment, State as Snapshot, View as Preview } from '@rezics/vault';
-import { at, heads, restorePlan, safeContent, summary } from '@rezics/vault/view';
+import {
+  at,
+  heads,
+  prepareRestore,
+  previewSource,
+  restoreWrites,
+  credentialVersion,
+  indexVersion,
+  passwordPage,
+  safeContent,
+  summary,
+} from '@rezics/vault/view';
 
 type View = Preview & { history: Moment[] };
 type State = Omit<Snapshot, 'vaults'> & { vaults: View[] };
@@ -16,6 +27,8 @@ export type Scenario =
   | 'assisted'
   | 'takeover'
   | 'emergency'
+  | 'laterReader'
+  | 'undoImport'
   | 'studio'
   | 'similar'
   | 'siteAccounts'
@@ -149,6 +162,20 @@ function studio(scenario: Scenario): View {
       ),
       revision(24, id(19), { ...mailbox, username: 'other@example.invalid' }),
     );
+  }
+  if (scenario === 'rejectedLogin') {
+    let previous = 23;
+    for (let i = 0; i < 55; i++) {
+      edits.push(
+        revision(
+          2000 + i,
+          mail,
+          { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Delivery instructions ' + (i + 1) },
+          previous,
+        ),
+      );
+      previous = 2000 + i;
+    }
   }
   if (scenario === 'changingShare') {
     edits.push(
@@ -389,6 +416,33 @@ function codeVaults(scenario: Scenario) {
   return [work, codeVault(2, 'Home', personal, false, false), club];
 }
 
+function indexed(view: View): View {
+  const versions = new Map<string, Entry>();
+  const history = view.history.map((m) => ({
+    ...m,
+    entries: m.entries.map((row) => {
+      const previous = row.parents.length === 1 ? versions.get(row.parents[0]!) : undefined;
+      const entry = indexVersion(
+        {
+          ...row,
+          moment: { actor: m.actor, recorded: m.recorded },
+          credentialVersion: credentialVersion(row.id, row.value, row.restoredFrom ? undefined : previous),
+        },
+        previous,
+      );
+      versions.set(row.id, entry);
+      return entry;
+    }),
+  }));
+  return {
+    ...view,
+    history,
+    published: true,
+    queued: history.filter((m) => m.seq === null).length,
+    heads: view.heads.map((row) => versions.get(row.id) ?? row),
+  };
+}
+
 // Keep full synthetic revisions private to the fixture, just like a real session.
 function snapshot(state: State): Snapshot {
   return {
@@ -397,7 +451,7 @@ function snapshot(state: State): Snapshot {
     pairedAccount: state.locked ? undefined : state.pairedAccount,
     vaults: state.locked
       ? []
-      : state.vaults.map(({ history, heads, ...view }) => ({
+      : state.vaults.map(indexed).map(({ history, heads, ...view }) => ({
           ...view,
           total: history.length,
           latest: history.at(-1)?.id,
@@ -407,6 +461,43 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'laterReader' || scenario === 'undoImport') {
+    const state = initial('studio');
+    const current = state.vaults[0]!;
+    if (scenario === 'laterReader') {
+      current.directory.members.push({ ...identity(id(18)), item: mail, write: false, history: false });
+      current.directory.standby = [
+        { ...identity(id(19)), item: null, emergency: id(20), write: false, history: false },
+      ];
+    } else {
+      const rows = Array.from({ length: 300 }, (_, i) =>
+        revision(3000 + i, id(4000 + i), {
+          kind: 'note',
+          title: 'Supplier record ' + (i + 1),
+          notes: 'Imported from a team export.',
+        }),
+      );
+      const later = rows
+        .slice(0, 2)
+        .map((row, i) =>
+          revision(5000 + i, row.item, { ...row.value, title: row.value.title + ' · corrected' }, 3000 + i),
+        );
+      for (const entries of [rows, later]) {
+        const seq = ++current.directory.head;
+        current.history.push({
+          id: id(6000 + seq),
+          created: stamp(seq + 8),
+          recorded: stamp(seq + 9),
+          seq,
+          actor: profile,
+          device: desktop,
+          entries,
+        });
+      }
+      current.heads = heads([...current.heads, ...rows, ...later]);
+    }
+    return state;
+  }
   if (scenario === 'localProfile' || scenario === 'pausedProfile') {
     const paused = scenario === 'pausedProfile';
     const local = initial('empty');
@@ -809,6 +900,9 @@ export function previewClient(scenario: Scenario): Client {
         .filter(
           (m, index) =>
             (!query.before || index + 1 < query.before) &&
+            (query.stream !== 'accepted' || m.seq !== null) &&
+            (query.stream !== 'pending' || m.seq === null) &&
+            (query.cutoff === undefined || m.seq !== null) &&
             (!query.device || query.device === m.device) &&
             (!query.actor || query.actor === m.actor) &&
             (query.cutoff === undefined || Date.parse(m.recorded) <= query.cutoff) &&
@@ -824,8 +918,18 @@ export function previewClient(scenario: Scenario): Client {
       };
     },
     at: async (key, moment) => at(view(key), moment).map(summary),
-    async restore(key, moment, expected, items) {
-      append(key, restorePlan(view(key), state.profileId!, moment, expected, items));
+    async passwords(key, current, cursor) {
+      const v = indexed(view(key));
+      return passwordPage(v, current, previewSource(v).describe, cursor);
+    },
+    async previewRestore(key, request) {
+      const v = indexed(view(key));
+      return (await prepareRestore(previewSource(v), v, state.profileId!, request)).preview;
+    },
+    async restore(key, preview, publishToReaders) {
+      const v = indexed(view(key));
+      const { plan } = await restoreWrites(previewSource(v), v, state.profileId!, preview, publishToReaders);
+      append(key, plan);
     },
     async sync() {
       const vaults = state.vaults.length ? state.vaults : [studio('studio')];
@@ -895,6 +999,20 @@ export function previewClient(scenario: Scenario): Client {
       return { events, next: view(key).directory.head };
     },
     async person(key) {
+      if (scenario === 'rejectedLogin') {
+        let previous = 23;
+        for (let i = 0; i < 55; i++) {
+          edits.push(
+            revision(
+              2000 + i,
+              mail,
+              { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Delivery instructions ' + (i + 1) },
+              previous,
+            ),
+          );
+          previous = 2000 + i;
+        }
+      }
       if (scenario === 'changingShare') {
         const archive = view(vault).heads.find((row) => row.item === id(18));
         if (archive && archive.value.title === 'Studio mail')

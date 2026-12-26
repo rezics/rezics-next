@@ -1,3 +1,5 @@
+import { RestoreDialog } from './restore-dialog';
+import { passwordItem } from '@rezics/vault/view';
 import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
 import { useId, useRef, useState } from 'react';
@@ -225,6 +227,7 @@ export function Details({
 }) {
   const client = useClient();
   const { pending, error, run } = useTask();
+  const [restore, selectRestore] = useState<string>();
   const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
@@ -298,7 +301,7 @@ export function Details({
               follow={follow}
               canSpend={writable && !row.deleted && !conflict}
             />
-            {writable && !conflict && row.value.kind === 'login' && (
+            {writable && !conflict && passwordItem(row.value) && (
               <ManagePassword view={view} row={row} manage={manage} />
             )}
             <NativeDisclosure label={items.details}>
@@ -312,16 +315,18 @@ export function Details({
                   variant="outline"
                   disabled={pending || (occupied && (conflict || !row.deleted))}
                   onClick={() =>
-                    run(() =>
-                      client.save(view.directory.id, [
-                        {
-                          item: row.item,
-                          parents: rows.map((e) => e.id),
-                          value: row.value,
-                          deleted: conflict || !row.deleted,
-                        },
-                      ]),
-                    )
+                    row.deleted && !conflict
+                      ? selectRestore(row.id)
+                      : run(() =>
+                          client.save(view.directory.id, [
+                            {
+                              item: row.item,
+                              parents: rows.map((e) => e.id),
+                              value: row.value,
+                              deleted: conflict || !row.deleted,
+                            },
+                          ]),
+                        )
                   }
                 >
                   {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
@@ -333,6 +338,14 @@ export function Details({
         );
       })}
       <Failure message={error} />
+      {restore && (
+        <RestoreDialog
+          view={view}
+          request={{ mode: 'trash', source: restore }}
+          close={() => selectRestore(undefined)}
+          done={() => selectRestore(undefined)}
+        />
+      )}
       {occupied && <p className="text-sm text-muted-foreground">{items.folderOccupied}</p>}
       {owner && !occupied && (
         <NativeDisclosure label={items.trash}>

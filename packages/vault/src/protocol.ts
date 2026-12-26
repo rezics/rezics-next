@@ -67,7 +67,34 @@ export type Revision = {
   ciphertext: string;
   keys: Envelope[];
 };
-export type Batch = { id: string; created: string; revisions: Revision[] };
+// Reviewed writes are conditional until accepted. A full-vault decision also
+// fixes the accepted prefix. Item decisions allow unrelated work to continue.
+export type Review = { epoch: number; audience: string; through?: number };
+export type Batch = { id: string; created: string; revisions: Revision[]; review?: Review };
+
+export function audience(directory: Directory, items: Iterable<string>) {
+  const scope = new Set(items);
+  const members = (rows: Member[]) =>
+    rows
+      .filter((row) => row.item === null || scope.has(row.item))
+      .map((m) => JSON.stringify([m.id, m.publicKey, m.signingKey, m.item, m.write, m.history, m.emergency ?? null]))
+      .sort();
+  return checksum(
+    JSON.stringify([
+      'rezics-vault-audience-v1',
+      directory.id,
+      directory.owner,
+      directory.destroyKey,
+      directory.epoch,
+      [...scope].sort(),
+      members(directory.members),
+      members(directory.standby ?? []),
+    ]),
+  );
+}
+
+export const reviewFields = (review?: Review) =>
+  review ? [review.epoch, review.audience, review.through ?? null] : null;
 export const pushLimit = 32;
 export type Commit = Batch & { seq: number; recorded: string; actor: string; device: string };
 // Only a fresh insert binds this device's exact submission to a recorded time.

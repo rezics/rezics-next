@@ -51,7 +51,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
        FROM sizes WHERE visible_index>1 AND total>$5
      )
      SELECT boundary.last_seq::float8 AS next, c.seq::float8, c.id, c.actor, c.device, c.created,
-            c.recorded, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
+            c.recorded, c.review, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
             r.ciphertext, r.file_version AS "fileVersion", r.chunks, visible.box
      FROM boundary JOIN visible ON visible.seq<=boundary.last_seq
      JOIN vault_commits c ON c.vault=$1 AND c.seq=visible.seq
@@ -68,7 +68,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
     let current = commits.at(-1);
     if (current?.seq !== row.seq) {
       const { id, seq, recorded, created, actor, device } = row;
-      current = { id, seq, recorded, created, actor, device, revisions: [] };
+      current = { id, seq, recorded, created, actor, device, revisions: [], ...(row.review && { review: row.review }) };
       commits.push(current);
     }
     current.revisions.push({

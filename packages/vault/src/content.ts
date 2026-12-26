@@ -30,6 +30,12 @@ export function checkAttachment(value: Content, vault: string, row: Revision) {
 export function content(v: unknown): asserts v is Content {
   const invalid = () => Error('Unsupported item format.');
   if (!record(v) || !itemKinds.some((k) => k === v.kind) || !text(v.title) || !v.title.trim()) throw invalid();
+  if (
+    v.account !== undefined &&
+    (!identifier(v.account) ||
+      !['password', 'totp', 'passkey', 'recovery', 'api', 'ssh', 'key', 'certificate'].includes(String(v.kind)))
+  )
+    throw invalid();
   for (const field of ['username', 'secret', 'notes', 'url', 'otpSecret'])
     if (v[field] !== undefined && !text(v[field])) throw invalid();
   if (v.folder !== undefined && !identifier(v.folder)) throw invalid();

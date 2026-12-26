@@ -125,7 +125,9 @@ test('cached history preserves branches, erased edges and offline spending witho
     [pending, ...batches.slice().reverse()].map((p) => p.id),
   );
   expect((await reopened.history({ item: recovery })).moments.map((p) => p.id)).toEqual([pending.id, start.id]);
-  expect((await reopened.history({ cutoff: 501 })).moments.map((p) => p.id)).toEqual([pending.id]);
+  expect((await reopened.history({ cutoff: 501 })).moments).toEqual([]);
+  expect((await reopened.history({ stream: 'pending' })).moments.map((p) => p.id)).toEqual([pending.id]);
+  expect((await reopened.history({ cutoff: 1000 })).moments.map((p) => p.id)).toEqual([start.id]);
   expect(reads.filter((key) => key.includes('/b/'))).toEqual([]);
   expect((await reopened.entry(codes.id))?.value.spent).toEqual(['beta']);
   expect(reads.filter((key) => key.includes('/b/'))).toHaveLength(1);

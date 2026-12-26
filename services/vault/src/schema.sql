@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS vault_commits (
     device uuid NOT NULL,
     recorded timestamptz NOT NULL,
     created timestamptz NOT NULL,
+    review jsonb,
     digest bytea NOT NULL,
     PRIMARY KEY (vault, seq),
     UNIQUE (vault, id)

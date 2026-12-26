@@ -36,6 +36,9 @@ export type Kind = (typeof itemKinds)[number];
 export type Content = {
   kind: Kind;
   title: string;
+  // A credential keeps its own matching scope and grant even if the account
+  // that groups it is hidden from this reader.
+  account?: string;
   username?: string;
   secret?: string;
   url?: string;
@@ -55,6 +58,11 @@ export type Content = {
 export type Entry = {
   moment?: Pick<Moment, 'actor' | 'recorded'>;
   hasSecret?: boolean;
+  hasFile?: boolean;
+  credentialVersion?: string;
+  // Derived pointers in the encrypted local projection only.
+  versionStart?: string;
+  previousVersion?: string;
   redacted?: boolean;
   invalid?: boolean;
   destroyed?: boolean;
@@ -77,6 +85,8 @@ export type Moment = {
 export type View = {
   directory: Directory;
   name: string;
+  published?: boolean;
+  queued?: number;
   latest?: string;
   total?: number;
   heads: Entry[];
@@ -128,6 +138,7 @@ export type BrowserAccount = Pick<PairingAccount, 'current'> & { server: string 
 
 export type Edit = { attachment?: File; item: string; value: Content; deleted?: boolean; parents: string[] };
 export type HistoryQuery = {
+  stream?: 'accepted' | 'pending';
   item?: string;
   device?: string;
   actor?: string;
@@ -137,6 +148,27 @@ export type HistoryQuery = {
 };
 export type HistoryPage = { moments: Moment[]; next?: number; selected?: Moment };
 export type HistoryChoices = { actors: string[]; devices: string[] };
+export type PasswordVersion = { revision: string; recorded: string; distance: number };
+export type PasswordPage = { versions: PasswordVersion[]; next?: { revision: string; distance: number } };
+export type RestoreRequest =
+  | { mode: 'point'; source: string; items?: string[]; removeLater?: boolean }
+  | { mode: 'undo'; source: string; items?: string[] }
+  | { mode: 'password'; source: string; current: string }
+  | { mode: 'trash'; source: string };
+export type RestoreEffect = {
+  item: string;
+  title: string;
+  action: 'restore' | 'trash' | 'password';
+  readers: string[];
+  standby: string[];
+};
+export type RestorePreview = {
+  request: RestoreRequest;
+  token: string;
+  epoch: number;
+  changes: RestoreEffect[];
+  skipped: { item: string; title: string; reason: 'later' | 'conflict' | 'unavailable' | 'passkey' | 'read-only' }[];
+};
 export type BackupCheck = {
   vaults: number;
   passwordProtected: boolean;
@@ -193,8 +225,10 @@ export interface Client {
   history(vault: string, query: HistoryQuery): Promise<HistoryPage>;
   choices(vault: string): Promise<HistoryChoices>;
   at(vault: string, momentId: string): Promise<Entry[]>;
-  // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
-  restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
+  // Disclose only change dates until a single version is explicitly selected.
+  passwords(vault: string, current: string, cursor?: PasswordPage['next']): Promise<PasswordPage>;
+  previewRestore(vault: string, request: RestoreRequest): Promise<RestorePreview>;
+  restore(vault: string, preview: RestorePreview, publishToReaders?: boolean): Promise<void>;
   person(id: string): Promise<Recipient>;
   inviteEmergency(contact: Recipient, terms: EmergencyTerms): Promise<void>;
   emergency(row: Emergency, action: EmergencyAction, password?: string): Promise<void>;

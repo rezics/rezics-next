@@ -61,7 +61,8 @@ await fixture(async (ctx) => {
   const commits = b.locator('select').filter({ has: b.locator('option', { hasText: '#3 ·' }) });
   const third = await commits.locator('option', { hasText: '#3 ·' }).getAttribute('value');
   assert.equal(await commits.locator('option').count(), 5);
-  await commits.selectOption(third);
+  if (await commits.isVisible()) await commits.selectOption(third);
+  else await b.getByRole('navigation', { name: 'Saved changes' }).getByRole('button', { name: /#3 ·/ }).click();
   const pick = b.getByRole('checkbox', { name: 'Select for restore Shared login' });
   await click(b.getByRole('listitem').filter({ has: pick }), 'Compare versions');
   const column = (label) => b.getByRole('heading', { name: label, exact: true }).locator('..');
@@ -69,6 +70,9 @@ await fixture(async (ctx) => {
   await shown(column('Now'), 'Related account · In trash');
   await pick.click();
   await click(b, 'Restore selected (1)');
+  await dialog(b)
+    .getByRole('checkbox', { name: /Share the restored values/ })
+    .click();
   await click(dialog(b), 'Restore selected');
   await shown(b, 'Restored as a new commit.');
   await shown(b, 'Synced');
@@ -113,7 +117,7 @@ await fixture(async (ctx) => {
   assert.equal(await button(b, 'Edit').count(), 0);
   await click(b, 'History');
   const remaining = b.locator('select').filter({ has: b.locator('option', { hasText: '#6 ·' }) });
-  await remaining.waitFor();
+  await remaining.waitFor({ state: 'attached' });
   assert.equal(await remaining.locator('option').count(), 1);
   await recoverPrivately('Private draft');
   assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');

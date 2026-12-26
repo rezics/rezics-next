@@ -477,7 +477,7 @@ export const items = {
 export const timeline = {
   filters: 'Filter commits',
   details: 'Commit details',
-  differences: 'Changes since this commit',
+  differences: 'Compare this point with today',
   item: 'Changes to item',
   actor: 'Author',
   any: 'All',
@@ -486,7 +486,7 @@ export const timeline = {
   commit: 'Commit',
   local: 'Local',
   time: 'At or before local time',
-  description: 'Restoring creates a new commit and keeps later versions.',
+  description: 'Restore as a new version. Existing history stays available.',
   selected: 'At this commit',
   current: 'Now',
   change: 'Changed',
@@ -504,7 +504,7 @@ export const timeline = {
   restore: 'Restore selected',
   all: 'Restore whole vault',
   confirm:
-    'Items created later in the restored scope will move to trash. Used recovery codes stay used. This does not restore credentials at the issuing service.',
+    'Only the saved copy in Vault changes. Used recovery codes stay used. Passkeys and passwords at the website stay unchanged.',
   success: 'Restored as a new commit.',
   compare: 'Compare versions',
   hide: 'Hide versions',

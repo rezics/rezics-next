@@ -1,3 +1,4 @@
+import { within } from 'storybook/test';
 import type { Meta } from '@storybook/react-vite';
 import { VaultPreview, type Story } from './preview';
 
@@ -9,10 +10,43 @@ export default {
 } satisfies Meta<typeof VaultPreview>;
 
 export const PendingRevisions: Story = { name: 'Pending revisions', args: { scenario: 'offline' } };
+function chooseChange(sequence: number): NonNullable<Story['play']> {
+  return async ({ canvas, userEvent }) => {
+    const title = await canvas.findByText('Saved changes', { selector: 'h2' });
+    const name = new RegExp('#' + sequence + ' ·');
+    if (title.getClientRects().length) await userEvent.click(await canvas.findByRole('button', { name }));
+    else
+      await userEvent.selectOptions(
+        await canvas.findByRole('combobox', { name: /^Commit/ }),
+        canvas.getByRole('option', { name }),
+      );
+    await canvas.findByRole('button', { name: 'Review undo' });
+  };
+}
 export const BeforePasswordRotation: Story = {
   name: 'Before password rotation',
-  play: async ({ canvas, userEvent }) => {
-    const commit = await canvas.findByRole('combobox', { name: /^Commit/ });
-    await userEvent.selectOptions(commit, canvas.getByRole('option', { name: /^#8 ·/ }));
+  play: chooseChange(8),
+};
+
+export const LaterReader: Story = {
+  name: 'Review a restored value with new readers',
+  args: { scenario: 'laterReader' },
+  play: async (context) => {
+    await chooseChange(8)(context);
+    const { canvas, canvasElement, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /Select for restore Studio mail/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Restore selected/ }));
+    await within(canvasElement.ownerDocument.body).findByText('Who can read the restored values');
+  },
+};
+
+export const UndoImport: Story = {
+  name: 'Undo a batch after later edits',
+  args: { scenario: 'undoImport' },
+  play: async (context) => {
+    await chooseChange(11)(context);
+    await context.canvas.findByRole('heading', { name: '300 items changed' });
+    await context.userEvent.click(await context.canvas.findByRole('button', { name: 'Review undo' }));
+    await within(context.canvasElement.ownerDocument.body).findByText('Changes to save · 298');
   },
 };

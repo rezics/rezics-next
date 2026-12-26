@@ -1,5 +1,6 @@
-import { checkAttachment, content } from './content';
+import { checkAttachment, content, identifier } from './content';
 import { readContent } from './attestation';
+import { reviewFields } from './protocol';
 import type { Batch, Commit, Directory, Revision } from './protocol';
 import type { Platform } from './ports';
 
@@ -15,6 +16,7 @@ export const context = (
     vault,
     batch.id,
     batch.created,
+    reviewFields(batch.review),
     r.item,
     r.id,
     r.parents,
@@ -69,13 +71,15 @@ export async function decrypt(
   }
   try {
     const aad = context(directory.id, batch, r);
-    const { value, deleted } = JSON.parse(
+    const { value, deleted, credentialVersion } = JSON.parse(
       await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
     );
     content(value);
     checkAttachment(value, directory.id, r);
     if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
-    return { id, item, parents, restoredFrom, value, deleted, moment };
+    if (credentialVersion !== undefined && !identifier(credentialVersion)) throw Error('Invalid credential version.');
+    if (item === value.account) throw Error('Invalid credential account.');
+    return { id, item, parents, restoredFrom, value, deleted, moment, credentialVersion };
   } catch (error) {
     if (strict) throw error;
     // Never allow an unverified parent edge to hide a readable credential.
@@ -93,13 +97,15 @@ export async function decrypt(
 }
 
 export function summary(entry: Entry): Entry {
-  const { kind, title, username, url, links, tags, folder, otp, localOtp } = entry.value;
+  const { kind, title, account, username, url, links, tags, folder, otp, localOtp } = entry.value;
   return {
     ...entry,
     hasSecret: !!entry.value.secret,
+    hasFile: !!entry.value.file,
     value: {
       kind,
       title,
+      account,
       username,
       url,
       links,

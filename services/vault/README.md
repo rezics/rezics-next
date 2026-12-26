@@ -120,6 +120,12 @@ requester has a live key envelope for that exact committed revision. The same ru
 to historical, item-only and emergency grants. PostgreSQL stores the encrypted parts and
 their upload state alongside the history. Include both tables in database backups.
 
+An operation that republishes old contents carries a signed `review` with the access epoch,
+a digest covering all recipients and their keys, and an optional whole-vault sequence. Verify
+the complete set of affected heads under the write lock after checking idempotency. A failed
+precondition (412) keeps this operation and its descendants in private recovery. Never add new
+envelopes to a reviewed batch.
+
 Refresh the directory on an epoch conflict (409). With a current epoch, an unavailable parent
 or restore source is an access refusal (403). Keep those drafts private and continue independent uploads.
 Read pages through their returned cursor, including empty pages. Each page contains at most

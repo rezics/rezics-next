@@ -112,50 +112,33 @@ export function PasswordChange({
   function save(password: string) {
     run(async () => {
       if (candidate()?.id !== login.id) throw Error(stale);
-      const source = version?.revision;
       if (restore) {
-        if (!version || !personal) throw Error(stale);
-        const choices = await passwordVersions(client, login);
+        if (!personal || !version || !prior) throw Error(stale);
+        const preview = await client.previewRestore(login.vaultId, {
+          mode: 'password',
+          source: version.revision,
+          current: login.revision,
+        });
         if (fromSite && !(await client.siteAllowed(site))) throw Error(stale);
         if (!mounted.current || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
-        if (
-          candidate()?.id !== login.id ||
-          !choices.some(
-            (choice) =>
-              choice.revision === source &&
-              choice.recorded === version.recorded &&
-              choice.distance === version.distance,
-          )
-        )
-          throw Error(stale);
+        identity.check();
+        if (candidate()?.id !== login.id) throw Error(stale);
+        await client.restore(login.vaultId, preview);
+      } else {
+        const [entry] = await client.entries(login.vaultId, [login.revision]);
+        if (!matchesLogin(entry, login, site)) throw Error(stale);
+        if (fromSite && !(await client.siteAllowed(site))) throw Error(stale);
+        if (!mounted.current || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
+        identity.check();
+        if (!password || candidate()?.id !== login.id) throw Error(stale);
+        await client.save(login.vaultId, [
+          {
+            item: login.item,
+            parents: [login.revision],
+            value: { ...entry.value, secret: password },
+          },
+        ]);
       }
-      const ids = restore && source && personal ? [login.revision, source] : [login.revision];
-      const entries = await client.entries(login.vaultId, ids);
-      const entry = entries.find((e) => e.id === login.revision);
-      if (!matchesLogin(entry, login, site)) throw Error(stale);
-      if (restore) {
-        const previous = entries.find((e) => e.id === source);
-        if (
-          !personal ||
-          !source ||
-          entry.parents.length !== 1 ||
-          entry.parents[0] !== prior ||
-          !matchesLogin(previous, { ...login, revision: source }, site)
-        )
-          throw Error('No available previous password for this account and website. Review History in this vault.');
-        password = previous.value.secret;
-      }
-      if (fromSite && !(await client.siteAllowed(site))) throw Error(stale);
-      if (!mounted.current || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
-      identity.check();
-      if (!password || candidate()?.id !== login.id) throw Error(stale);
-      await client.save(login.vaultId, [
-        {
-          item: login.item,
-          parents: [login.revision],
-          value: { ...entry.value, secret: password },
-        },
-      ]);
       // Bind any offer to this exact saved child. A later update or undo cannot inherit it.
       const savedLogin = candidate();
       setSaved({ id: savedLogin?.prior === login.revision ? savedLogin.id : undefined, signup: generated && !restore });
@@ -211,7 +194,7 @@ export function PasswordChange({
               disabled={pending}
               onClick={() =>
                 run(async () => {
-                  const [previous] = await passwordVersions(client, undo);
+                  const [previous] = (await passwordVersions(client, undo)).versions;
                   if (
                     !mounted.current ||
                     document.hidden ||
@@ -219,7 +202,7 @@ export function PasswordChange({
                   )
                     return;
                   if (candidate()?.id !== undo.id) throw Error(stale);
-                  if (!previous || previous.revision !== login.revision)
+                  if (!previous || previous.revision !== login.versionStart)
                     throw Error('This version cannot be restored here. Review History in the original vault.');
                   select(undo);
                   setSaved(undefined);

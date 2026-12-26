@@ -1,3 +1,5 @@
+import { ledger } from './ledger';
+import { audience } from '../src/protocol';
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
 import { syncPassword } from '../src/password';
@@ -162,4 +164,48 @@ test('checking a backup requires the final verification, even with a matching pr
   for await (const part of backup(host, reader, () => {})) file += part;
   await expect(checkCopy(host, new Blob([file]), disk.profile!.id, () => true)).rejects.toThrow('Could not verify');
   expect(checked).toBe(true);
+});
+
+test('a changed audience isolates an offline restore and its descendants before rewrapping or upload', async () => {
+  const { store, host, profile, directory } = await ledger();
+  const item = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  const row = { id, item, parents: [], keys: [{ recipient: profile.id, box: 'local' }], ciphertext: 'sealed' };
+  const review = { epoch: directory.epoch, audience: await audience(directory, [item]) };
+  const pending = log();
+  const created = new Date().toISOString();
+  await store.reader().append(pending, [
+    { id: crypto.randomUUID(), created, review, revisions: [row] },
+    { id: crypto.randomUUID(), created, revisions: [{ ...row, id: crypto.randomUUID(), parents: [id] }] },
+  ]);
+  await store.put(store.state, {
+    ...store.state,
+    account: 'owner',
+    replicas: [{ directory, published: true, pending, commits: log(), cursor: 0 }],
+  });
+  const updated = {
+    ...directory,
+    epoch: directory.epoch + 1,
+    members: [
+      ...directory.members,
+      {
+        id: crypto.randomUUID(),
+        item,
+        write: false,
+        history: false,
+        publicKey: 'later',
+        signingKey: 'key',
+        proof: 'grant',
+      },
+    ],
+  };
+  const api = new (class extends Remote {
+    override async request<T>(path: string): Promise<T> {
+      if (path !== '/sync') throw Error('Unexpected network request ' + path);
+      return { profile: { ...profile, account: 'owner' }, directories: [updated], devices: [], emergency: [] } as T;
+    }
+  })('https://sync.example.org', store.state.device);
+  const { next } = await synchronize(host, api, store.state, true, store.reader());
+  expect(next.unsent?.[0]?.batches.length).toBe(2);
+  expect(next.replicas[0]?.pending.length).toBe(0);
 });

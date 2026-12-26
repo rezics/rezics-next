@@ -1,5 +1,5 @@
 import { proveSession } from './session-key';
-import { mutationMessage, pushLimit } from './protocol';
+import { audience, mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
 import type { Batch, Commit, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
@@ -20,6 +20,7 @@ export class Refused extends Error {
           404: 'No matching record.',
           409: 'The vault changed. Sync and try again.',
           410: 'This record was destroyed or the request expired.',
+          412: 'The reviewed versions changed. Recover the private draft to review it again.',
           413: 'This batch exceeds the server upload size.',
           423: 'This device was revoked. Approve a new pairing to reconnect.',
         } as Record<number, string>
@@ -218,6 +219,8 @@ export const writable = (d: Directory, profile: string, item: string) =>
   d.members.some((m) => m.id === profile && m.write && (m.item === null || m.item === item));
 
 async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch): Promise<Batch> {
+  // A restored value must never acquire new envelopes while waiting to upload.
+  if (b.review) return b;
   const revisions: Revision[] = [];
   for (const r of b.revisions) {
     const keys = [];
@@ -349,6 +352,16 @@ async function upload(
   }
   async function eligible(batch: Batch) {
     if (!batch.revisions.every((v) => writable(d, profile.id, v.item))) return false;
+    if (
+      batch.review &&
+      (batch.review.epoch !== d.epoch ||
+        batch.review.audience !==
+          (await audience(
+            d,
+            batch.revisions.map((v) => v.item),
+          )))
+    )
+      return false;
     if (!isolated.length) return true;
     const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
     return !(await reader.rows(dependencies.map((id) => blocked + id))).size;
@@ -362,7 +375,7 @@ async function upload(
       await uploadObjects(reader.objects, api, d.id, prepared, progress);
       receipts = await send(api, d, prepared);
     } catch (error) {
-      if (!(error instanceof Refused) || ![400, 403, 410, 413].includes(error.status)) throw error;
+      if (!(error instanceof Refused) || ![400, 403, 410, 412, 413].includes(error.status)) throw error;
       if (batches.length > 1) {
         for (const b of batches) {
           if (failure || (await eligible(b))) await publish([b]);

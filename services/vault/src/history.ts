@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
+  audience,
   grantMessage,
+  reviewFields,
   type Batch,
   type Directory,
   type Grant,
@@ -88,6 +90,7 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     .update(
       JSON.stringify([
         batch.created,
+        reviewFields(batch.review),
         revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.fileVersion, r.chunks]),
       ]),
     )
@@ -103,6 +106,23 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
   }
 
   requireThat(directory.epoch === epoch, 409);
+  if (batch.review) {
+    const { review } = batch;
+    const items = new Set(revisions.map((r) => r.item));
+    requireThat(review.epoch === epoch && review.audience === (await audience(directory, items)), 412);
+    if (review.through !== undefined) requireThat(review.through === directory.head, 412);
+    // Validate inside the same vault lock as the insert, after idempotency.
+    // Conflicting ordinary offline writes still branch, a restore must stop.
+    const heads = await s.tx.rows<{ id: string; item: string }>(
+      'SELECT id,item FROM vault_revisions WHERE vault=$1 AND is_head AND item=ANY($2::uuid[])',
+      id,
+      [...items],
+    );
+    const expected = new Map<string, string[]>();
+    for (const item of items) expected.set(item, []);
+    for (const row of heads) expected.get(row.item)!.push(row.id);
+    for (const r of revisions) requireThat(exactSet(new Set(expected.get(r.item)), r.parents), 412);
+  }
   for (const revision of revisions) {
     requireThat(revision.item !== id || s.actor === directory.owner, 403);
     const applicable = directory.members.filter((m) => !m.item || m.item === revision.item);
@@ -126,17 +146,19 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
          recorded=GREATEST(clock_timestamp()::timestamptz(3), recorded + interval '1 millisecond')
        WHERE id=$1 RETURNING head,recorded
      )
-     INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest)
-     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick RETURNING seq::float8,recorded`,
+     INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest,review)
+     SELECT $1,head,$2,$3,$4,recorded,$5,$6,$7::jsonb FROM tick RETURNING seq::float8,recorded`,
     id,
     batch.id,
     s.actor,
     s.device,
     batch.created,
     digest,
+    batch.review ? JSON.stringify(batch.review) : null,
   );
   requireThat(inserted, 409);
   const { seq } = inserted;
+  directory.head = seq;
   const parents = revisions.flatMap((r) => r.parents);
   if (parents.length)
     await s.tx.rows(

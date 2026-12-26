@@ -71,6 +71,7 @@ const batch = T.Object(
   {
     id: uuid,
     created: T.String(),
+    review: T.Optional(T.Object({ epoch: counter, audience: key, through: T.Optional(counter) }, closed)),
     revisions: T.Array(revision, { minItems: 1 }),
   },
   closed,
@@ -94,10 +95,11 @@ function validate<S extends TSchema>(schema: S) {
   };
 }
 
-function validateBatch({ created, revisions }: Batch) {
+function validateBatch({ created, revisions, review }: Batch) {
   // The exact timestamp is part of the authenticated message.
   const timestamp = new Date(created);
   requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === created);
+  requireThat(!!review || revisions.every((row) => !row.restoredFrom));
   for (const { ciphertext, chunks, fileVersion } of revisions) {
     requireThat(!!fileVersion === !!chunks);
     if (chunks) requireThat(chunks.every((digest) => Buffer.from(digest, 'base64').toString('base64') === digest));

@@ -362,8 +362,8 @@ export const RecoverPassword: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: /Studio mail.*mina@example.invalid/ }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Recover password' }));
     const history = within(await body.findByRole('dialog', { name: 'Recover password' }));
-    const older = await history.findByRole('button', { name: /2 versions ago/ });
-    await expect(history.getAllByRole('listitem')).toHaveLength(2);
+    const older = await history.findByRole('button', { name: /Previous password/ });
+    await expect(history.getAllByRole('listitem')).toHaveLength(1);
     await expect(history.queryByRole('button', { name: 'Restore password' })).toBeNull();
     await userEvent.click(older);
     const confirmation = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
@@ -383,8 +383,8 @@ export const SiteRecovery: Story = {
     await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
     await userEvent.click(await body.findByRole('button', { name: 'Recover password' }));
     const list = within(await body.findByRole('dialog', { name: 'Recover password' }));
-    const previous = await list.findByRole('button', { name: /2 versions ago/ });
-    await expect(list.getAllByRole('listitem')).toHaveLength(2);
+    const previous = await list.findByRole('button', { name: /Previous password/ });
+    await expect(list.getAllByRole('listitem')).toHaveLength(1);
     await userEvent.click(previous);
     canvasElement.querySelector('[data-site-fixture]')!.dispatchEvent(new Event('expire'));
     const review = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
