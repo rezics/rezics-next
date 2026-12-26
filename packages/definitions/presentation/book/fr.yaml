@@ -7,7 +7,9 @@ properties:
   rezics:chapterPlacement: 'Entrée du sommaire'
   rezics:chapter: 'chapitre'
   rezics:hostedChapter: 'Texte publié'
+  rezics:characterCount: 'nombre de caractères'
   schema:wordCount: 'nombre de mots'
+  rezics:chapterCount: 'nombre de chapitres'
   schema:exampleOfWork: édition ou traduction de
   schema:isbn: ISBN-13
   schema:publisher: publié par
@@ -76,7 +78,9 @@ propertyDescriptions:
   rezics:chapterPlacement: 'L’entrée précise du sommaire qui correspond à ce chapitre publié.'
   rezics:chapter: 'Un chapitre du sommaire de ce livre ou de cette édition.'
   rezics:hostedChapter: 'Lien de lecture REZICS vers la version publiée exacte du chapitre.'
-  schema:wordCount: 'Nombre exact de mots de l’œuvre, entier sans unité ; ni nombre de caractères ni pagination d’une édition.'
+  rezics:characterCount: 'Indiquez le nombre de caractères de cette œuvre ou de cette édition. Une estimation suffit.'
+  schema:wordCount: 'Indiquez le nombre de mots de cette œuvre ou de cette édition. Une estimation suffit.'
+  rezics:chapterCount: 'Indiquez le nombre de chapitres parus à ce jour pour cette œuvre ou cette édition. Une estimation suffit.'
   schema:exampleOfWork: 'L’œuvre dont cette édition est une réalisation ; relier l’œuvre elle-même, pas un exemplaire personnel.'
   schema:isbn: 'L’ISBN-13 de l’édition commence par 978 ou 979 ; les traits d’union sont facultatifs, par exemple 9780140328721 ou 978-0-14-032872-1.'
   schema:publisher: 'Une personne ou organisation créditée pour la publication de cette édition.'

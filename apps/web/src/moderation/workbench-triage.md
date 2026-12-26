@@ -19,7 +19,8 @@ and original timestamp in place. Selection stays beside those actions on eligibl
 | Target ID          | native                                                                                         | native                                        | —                              |
 | Created            | UTC readable time plus timezone name                                                           | same                                          | omitted                        |
 | Exact native time  | `createdAt` string in details                                                                  | same                                          | omitted when unreadable        |
-| Reason             | localized `spam` / `illegal` / `inappropriate` / `off_topic` / `other`, else the supplied text | omitted                                       | Reason unavailable             |
+| Reason             | localized report category including `realm_rule`, or the supplied text                         | omitted                                       | Reason unavailable             |
+| Rule references    | rules Post, revision and heading block IDs                                                     | omitted                                       | omitted                        |
 | Resolution         | Actioned, Dismissed, Withdrawn, or Pending review when `outcome` is null                       | omitted; never relabelled as a report outcome | Resolution outcome unavailable |
 | Report / appeal ID | report ID                                                                                      | appeal ID                                     | —                              |
 | Decision ID        | omitted                                                                                        | native decision reference                     | omitted                        |

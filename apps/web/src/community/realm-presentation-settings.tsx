@@ -38,6 +38,7 @@ import { realmAppearanceReference, type RealmAppearanceReference } from './realm
 import type { RealmAppearanceCallerLifetime } from './realm-appearance-caller-lifetime';
 import { RealmAppearanceDeparture } from './realm-appearance-departure';
 import { RealmRulesAuthoringPanel } from './realm-rules-authoring/panel';
+import { ReportChoices } from './realm-rules-authoring/report-choices';
 
 const appearanceButtonClass = 'ui-control shrink text-center leading-snug';
 
@@ -240,10 +241,15 @@ function RulesPreview({ rules }: { rules: RealmPresentationOptional<RealmRulesSu
   const href = rulesHref(rules.value.postId, rules.value.revisionId);
   return (
     <div className="min-w-0 space-y-1 wrap-anywhere" data-rules-preview-state="available">
-      <p id={id + '-title'} className="font-medium">
+      <p id={id + '-title'} className="font-medium" dir="auto">
         {rules.value.title}
       </p>
-      <p className="max-w-prose whitespace-pre-wrap text-muted-foreground">{rules.value.summary}</p>
+      {rules.value.summary && (
+        <p dir="auto" className="max-w-prose whitespace-pre-wrap text-muted-foreground">
+          {rules.value.summary}
+        </p>
+      )}
+      <ReportChoices key={href} sections={rules.value.sections} />
       <div className="flex min-w-0 flex-wrap items-start gap-x-5">
         <a
           href={href}
@@ -432,6 +438,7 @@ export function RealmAppearanceSettings({
       {children}
     </RealmAppearanceDeparture>
   );
+  const rulesGroup = useRef<HTMLDivElement>(null);
   const selectionGeneration = useRef(0);
   function setSelection(value: Selection | null) {
     if (value === null) {
@@ -1043,6 +1050,8 @@ export function RealmAppearanceSettings({
   function renderRulesSlot() {
     return (
       <div
+        ref={rulesGroup}
+        tabIndex={-1}
         role="group"
         aria-labelledby={ids + '-rules-heading'}
         className="min-w-0 space-y-3 border-t pt-3"
@@ -1163,6 +1172,7 @@ export function RealmAppearanceSettings({
             adapter={adapter}
             control={control}
             {...(lifetime ? { lifetime } : {})}
+            onAttached={() => rulesGroup.current?.focus()}
             onModeChange={(active) => setRulesAuthoringActive(active)}
           />
         </div>

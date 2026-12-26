@@ -330,7 +330,7 @@ test('tag assertions preserve exact provider meaning, duplicate rows, original i
   source.subject.statements['schema:genre']![0]!.rank = 'preferred';
   const html = tagMarkup(source);
   expect(html.match(/data-tag-index=/g)).toHaveLength(2);
-  expect(html).toContain('VNDB aggregate rating: 2.59999990463257 / 3');
+  expect(html).toContain('VNDB tag weight 2.59999990463257 / 3');
   expect(html).toContain('Spoiler level: 1');
   expect(html).not.toContain(id(799));
   expect(html).toContain(`/subjects/${id(701)}/`);

@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -15,6 +15,7 @@ export function ReceivedEntryReader({
   progressAdmitted,
   close,
   openProgress,
+  chapters,
 }: {
   id: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -24,6 +25,7 @@ export function ReceivedEntryReader({
   progressAdmitted: boolean;
   close: () => void;
   openProgress: () => void;
+  chapters?: ReactNode;
 }) {
   const titleId = `${id}-title`;
   const scopeId = `${id}-scope`;
@@ -79,6 +81,7 @@ export function ReceivedEntryReader({
         isCurrent={isCurrent}
         progressAdmitted={progressAdmitted}
         openProgress={openProgress}
+        chapters={chapters}
       />
     </section>
   );

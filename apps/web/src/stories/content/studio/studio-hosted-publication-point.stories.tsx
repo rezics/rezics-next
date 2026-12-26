@@ -23,7 +23,13 @@ async function prepare(scenario: Scenario, locale: Locale) {
     item: {
       catalogueId: id(1),
       ...(original
-        ? { threadId: null, documentRevisionId: id(3), visibility: 'published' as const }
+        ? {
+            threadId: null,
+            documentRevisionId: id(3),
+            publishedRevisionId: id(3),
+            openingChanged: false,
+            visibility: 'published' as const,
+          }
         : { threadId: id(2), postRevisionId: id(3), postVisibility: 'published' as const }),
       headRevisionId: id(4),
       publicationId: id(5),

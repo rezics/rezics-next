@@ -110,7 +110,8 @@ Show an admitted exact word count and named work forms. Keep those forms out of 
 Add Web when hosted reading is available. Keep the
 publication date at its supplied precision. Label a work’s publication separately from an edition’s date.
 Omit missing facts from this short line. Keep detailed unknown states with their owning fields.
-Place links to [Details and Editions](overview.md#details-and-editions) beside these facts when available.
+When a literary Work offers Editions, place Details and [Choose an edition](../../apps/web/src/features/catalogue/literary-reader/README.md#read-a-particular-edition)
+before the synopsis. Otherwise keep available [Details and Editions](overview.md#details-and-editions) beside the facts.
 The Details action in the book’s More menu still opens the short bibliography and edition preview.
 Closing that dialog returns focus to More.
 

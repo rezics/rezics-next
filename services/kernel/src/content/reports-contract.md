@@ -3,6 +3,36 @@
 Follow [a submitted report](reports.ts) into [private reporter history](reporter-history.ts). Withdrawal, staff
 handling and the reporter’s current access to the target are independent facts.
 
+## Report a Realm rule violation
+
+For a Post or thread, `POST /v1/reports` accepts `reason: "realm_rule"` with one required
+`ruleRef: { postId, revisionId, blockId }`. Other reasons omit the reference. The top-level
+`revisionId` still identifies the reported content. Optional `evidence` is the reporter's own text.
+The submitted reference identifies a named top-level H2 by its exact block ID in the selected Text
+revision. [Document's section reader](../../../../packages/document/src/realm-rules.ts) defines eligibility.
+A changed heading, position or matching title in another revision cannot redirect a filed report.
+
+[Admission](reports.ts) derives the Realm from the target thread's publication place, checks
+[the active Realm selection](read-report-rule.sql) and uses [ordinary exact Post disclosure](reads.ts)
+for the source, its ancestors, publication, content restrictions and revision. It repeats the checks
+on the report writer before receipt lookup, including retries. An edit to the source Post leaves the
+pinned revision in force until a Realm change adopts another revision. Malformed references and
+reason/target mismatches return 400. Missing, replaced, inaccessible, cross-Realm and nonselectable
+references return 404. A different eligible clause under the same command key conflicts with the
+original digest. Anonymous reports still need fresh proof per request.
+
+The private reporter record, history and moderator cases retain the submitted reference even if the
+selection changes later. They copy no rule title or body. To display a clause, a reader must obtain
+the exact revision under current Post authority. Staff task summaries retain only the reason.
+[Reporter erasure](erasure-contract.md) removes the reference and evidence together, preserving
+the reason and outcome. An anonymous report retains its reference.
+
+Each attempt adds two indexed Realm head checks, a target placement recheck and two native source
+observations for one Post with at most 32 ancestors. Only the final accepted source loads one
+document of at most 65,536 bytes. Report pages add no source lookup. The
+[report journey](../../test/content/report-inspection-journey.test.ts) changes the selection during
+a retry and follows a retained case through erasure. Independent source-growth measurements remain pending.
+
 ## Report a Subject or inspect a catalogue case
 
 Subject reports use the same `POST /v1/reports` receipt, evidence, rate family, idempotency,
@@ -78,7 +108,7 @@ with one command key for an unchanged action intent across retries. Editing the 
 
 An authenticated report's exact reporter can read that report and its outcome through native `account:read` on
 their own account. The closed reporter response contains `id`, the submitted `target` and `revisionId`,
-`reason`, `evidence`, their own `reporterId`, `createdAt`, `resolvedAt`, native `outcome` and output-only
+`reason`, optional `ruleRef`, `evidence`, their own `reporterId`, `createdAt`, `resolvedAt`, native `outcome` and output-only
 `targetAvailability: 'available' | 'unavailable'`. A null outcome is presented as pending; actioned remains the
 report disposition even after an appeal. The original submission survives removal or loss of target access.
 Availability uses the existing exact native target, container and Realm disclosure with the request deadline;
@@ -105,7 +135,7 @@ current outcome. The report leaves pending queues and self-withdrawal emits no m
 `GET /v1/reports/me`. It exports `ReporterHistoryPage`, `ReporterHistoryEntry`, `ReporterHistoryQuery`,
 `ReporterHistoryAction` and `ReporterTargetSummary`. The route is authenticated, private/no-store, and has
 no account selector. `reportId` is one optional exact own selection; a concealed, missing or other reporter's
-selection adds nothing. The response has the reporter's submitted target/revision, reason/evidence, native
+selection adds nothing. The response has the reporter's submitted target/revision, reason, optional rule reference, evidence, native
 outcome and resolution time, current target summary and GET actions. It has no moderator evidence, decider,
 other reporter identity, transaction metadata or moderation action. Open and follow both use the existing
 exact case GET; follow is advice to revisit its current outcome, never a subscription.

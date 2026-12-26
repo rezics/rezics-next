@@ -94,8 +94,8 @@ qualifiers where admitted.
 
 ## Provider source observation inspection
 
-The provider record link in Subject ratings and the selected Global classification assessment opens the same Subject
-Sources route with the admitted provider and the exact `observation.digest` supplied by the current public source row.
+The provider record link in Subject ratings opens the Subject Sources route with the admitted provider and the
+exact `observation.digest` supplied by the current public source row.
 Rows without that optional digest keep the existing generic Sources destination; the Web consumer never invents or
 accepts a guessed digest from an input field. The route retains its current Realm context and uses the canonical
 Subject identity. The URL carries only the provider and digest. The mounted reader retains the

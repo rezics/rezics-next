@@ -65,10 +65,12 @@ occurrence and selected source. An earlier release can provide that membership. 
 private candidate, attachment observation or client-supplied selection alone cannot.
 
 - For an original, require the public opening, exact local chapter, revision and digest
-  under [manuscript disclosure](manuscript-disclosure.ts). Recheck live membership, opening
-  and chapter heads, security revisions, author, licence and current Access. A public
-  restriction on the opening, current head or selected revision stops public reading.
-  Hard restrictions also stop private inspection.
+  under [manuscript disclosure](manuscript-disclosure.ts). Recheck live membership, the
+  published opening selection, chapter authority, author, licence and current Access. A private
+  opening save leaves reader access intact. A change to the selected source during a read
+  withholds the result. A public restriction on the published opening, current chapter head
+  or selected chapter revision stops public reading. Author reads follow the working head and
+  its security revision. Hard restrictions also stop private inspection.
 - For a Post, preserve current Thread, ancestors, Board, Realm, erasure, takedown, exact
   revision restrictions and source incarnation. Try ordinary disclosure first. The scoped
   path additionally requires live consent for the exact Book, Thread, Post, revision and

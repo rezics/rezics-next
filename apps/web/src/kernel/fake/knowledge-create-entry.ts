@@ -1,3 +1,4 @@
+import { admitReferenceManifest, type KnowledgeReference } from '../../knowledge/reference-model';
 import { parseDocument, serializeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
@@ -25,6 +26,7 @@ const exactHeadPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebook
 
 type Fixture = {
   admitted: boolean;
+  subjectId: string;
   calls: ('create-notebook' | 'create-document' | 'read-exact-head' | 'read-lifecycle')[];
   notebook?: { key: string; title: string };
   document?: {
@@ -33,12 +35,13 @@ type Fixture = {
     language: string | null;
     licence: string;
     canonical: string;
+    references: readonly KnowledgeReference[];
   };
 };
 let active: Fixture | undefined;
 
-export function prepareKnowledgeCreateFixture(admitted: boolean) {
-  const fixture: Fixture = { admitted, calls: [] };
+export function prepareKnowledgeCreateFixture(admitted: boolean, subjectId: string = knowledgeCreateSubject.id) {
+  const fixture: Fixture = { admitted, subjectId, calls: [] };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -86,13 +89,7 @@ export const routes: FakeRoute[] = [
       const key = idempotencyKey(request);
       const body = await requestBody(request);
       if (active !== fixture || !currentWriter(request)) return denied;
-      if (
-        !key ||
-        !body ||
-        body.subjectId !== knowledgeCreateSubject.id ||
-        typeof body.title !== 'string' ||
-        !body.title.trim()
-      )
+      if (!key || !body || body.subjectId !== fixture.subjectId || typeof body.title !== 'string' || !body.title.trim())
         return invalid;
       if (fixture.notebook && (fixture.notebook.key !== key || fixture.notebook.title !== body.title)) return conflict;
       fixture.notebook = { key, title: body.title };
@@ -121,23 +118,26 @@ export const routes: FakeRoute[] = [
         body.parentPlacementId !== null ||
         !Array.isArray(body.subjectIds) ||
         body.subjectIds.length !== 1 ||
-        body.subjectIds[0] !== knowledgeCreateSubject.id ||
+        body.subjectIds[0] !== fixture.subjectId ||
         typeof body.title !== 'string' ||
         !body.title.trim() ||
         !(typeof body.language === 'string' || body.language === null) ||
         typeof body.licence !== 'string' ||
-        !Array.isArray(body.references) ||
-        body.references.length !== 0
+        !Array.isArray(body.references)
       )
         return invalid;
 
       let canonical: string;
+      let references: readonly KnowledgeReference[] | null;
       try {
-        canonical = serializeDocument(parseDocument(body.body));
+        const snapshot = parseDocument(body.body);
+        references = admitReferenceManifest(snapshot, body.references);
+        if (!references) return invalid;
+        canonical = serializeDocument(snapshot);
       } catch {
         return invalid;
       }
-      const next = { key, title: body.title, language: body.language, licence: body.licence, canonical };
+      const next = { key, title: body.title, language: body.language, licence: body.licence, canonical, references };
       if (fixture.document && JSON.stringify(fixture.document) !== JSON.stringify(next)) return conflict;
       fixture.document = next;
       return {
@@ -179,15 +179,15 @@ export const routes: FakeRoute[] = [
           title: document.title,
           language: document.language,
           licence: document.licence,
-          references: [],
+          references: document.references,
           provenance: null,
-          subjectIds: [knowledgeCreateSubject.id],
+          subjectIds: [fixture.subjectId],
           canonicalBytes: btoa(binary),
           sha256: Array.from(digest, (value) => value.toString(16).padStart(2, '0')).join(''),
           placement: {
             placementId,
             structureRevisionId: createdStructure,
-            notebookSubjectId: knowledgeCreateSubject.id,
+            notebookSubjectId: fixture.subjectId,
             notebookTitle: notebook.title,
           },
         },

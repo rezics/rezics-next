@@ -11,7 +11,8 @@ These rules cover original manuscript documents. Explicit Post reuse continues t
 a required top-level `revisionId`, and a `manuscript` selector. Both forms require `catalogueId` and the exact
 lowercase hex `sha256` in that selector.
 
-- For the opening, supply only those two fields. The selected revision must be the published head.
+- For the opening, supply only those two fields. The selected revision must be the published opening,
+  even while the author has a newer private draft.
 - For a chapter, also supply `publicationId` and `occurrenceId`, plus `language` for a language alternative.
   The exact released occurrence must bind the document, revision and digest. A different working head does
   not invalidate an otherwise readable release.
@@ -38,8 +39,10 @@ only `securityRevision`. The command locks the exact live document and opening b
   historical chapter reads.
 - `POST /v1/manuscript-documents/{id}:restrictRevision` requires `revisionId` and `mode`. A public restriction
   blocks disclosure to readers. A hard restriction also blocks author access to the protected source.
-  A live hold on the head gates reads through it. A hold on a different historical revision follows only
-  that revision. A wrong-document revision fails with 404.
+  A hold on the published opening gates public reads across releases even after a private correction.
+  A hold on an unrelated historical revision follows that revision. Copying the published version back
+  into the draft or withdrawing it preserves the [publication checks](manuscript-store.md#editing-and-visibility).
+  A wrong-document revision fails with 404.
 
 The author's decision notice links to `GET /v1/moderation-decisions/{id}`. It can explain the restriction
 without granting source text or exposing the reviewer. The author can appeal once within 183 days through

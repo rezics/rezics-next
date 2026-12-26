@@ -38,6 +38,13 @@ With no `BOOKS_ZONE_ID` binding the built-in Books Zone uses the public catalogu
 **Discover** opens the reader's shelves. **Catalogue** opens the separate directory of
 works, series and editions with a public preview. Both views keep title and ISBN lookup
 available. [Built-in navigation](../apps/web/src/books/catalogue/README.md#discovery-and-reading)
+
+The [Catalogue return story](../apps/web/src/stories/discover/search/book-results.stories.tsx)
+opens two Editions with the same title and publication year. The [comparison](../apps/web/src/features/pages/catalogue-list-context/editions.ts)
+uses a current description in the title’s language, then a short identifier for destinations that
+still look alike. Back returns to the chosen link by identity. If the fresh window lacks that row,
+including when its continuation is empty or refused, focus returns to Results.
+
 A deployment can instead bind the shortcut to a single native Zone UUID. Its anonymous
 record must match the ID, be public, disclose a home route and have a unique role. The shortcut
 replaces the current history entry with that canonical Zone address. The composed page owns Search,
@@ -403,8 +410,13 @@ with the [responsible owner](development/tasks/books.md).
   boundaries. Check concurrent saves, changed release pins and independent visitor disclosure.
   Keep calculated membership out of editable content.
 - **Refine and return.** Exercise the [configured catalogue](../apps/web/tests/native/books-zone-catalogue.host.test.ts)
-  and [single-list return](../apps/web/tests/native/zone-single-list-return.host.test.ts) through a deep
-  Work and an Edition. Check locale, independent tabs, focus, direct reload and withdrawal.
+  and [single-list return](../apps/web/tests/native/zone-single-list-return.host.test.ts) as an independent visitor.
+  Compare the second page with that visitor’s API read. Open each same-title Edition by identity and verify
+  focus on return. The Editions list uses its configured type and saved predicate. Exercise tag and genre
+  choices separately on a Work list. Keep the current language and filters when a row disappears.
+  A surviving section receives focus even on a sparse page. A refused read without a document can offer
+  recovery but cannot establish absence. Recheck the direct target and old cursor, then compare a fresh
+  list with the mounted rows. Check independent tabs and direct reload.
   Scoped title and credited-author queries and visitor-selected sort still need a native contract.
 - **Continue the same list.** A bounded feed is a preview. A full list must retain the same
   population, predicate and order. Exercise missing art and credits, long titles and language

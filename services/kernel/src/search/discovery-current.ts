@@ -454,6 +454,7 @@ type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngin
   context: CurrentCandidateContext;
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'>;
   admitHomeRead: AdmitHomeRead;
+  titleSubjects?: Map<Candidate, IndexedSubject>;
 }>;
 
 export async function currentDiscoveryCandidates<Candidate extends DiscoveryCandidate | DiscoveryEngineHit>(
@@ -463,6 +464,7 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   release: FilterRelease,
   context: CurrentCandidateContext,
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'> = { checkHits, discloseOwnerHits },
+  titleSubjects?: Map<Candidate, IndexedSubject>,
 ): Promise<Map<Candidate, DiscoveryUnionHit>> {
   if (candidates.length > 200) unavailable();
   for (const candidate of candidates) {
@@ -493,7 +495,19 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   const ownerResults = await Promise.allSettled(
     [readCurrentSubjects, readCurrentAccounts, readCurrentMetadata].map(async (read) => {
       const result = new Map<Candidate, DiscoveryUnionHit>();
-      await read({ registry, candidates, filter, release, context, disclosure, admitHomeRead }, result);
+      await read(
+        {
+          registry,
+          candidates,
+          filter,
+          release,
+          context,
+          disclosure,
+          admitHomeRead,
+          ...(titleSubjects && { titleSubjects }),
+        },
+        result,
+      );
       return result;
     }),
   );
@@ -974,6 +988,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         };
         admitDiscoveryHit(hit);
         passed.set(candidate, hit);
+        input.titleSubjects?.set(candidate, subject);
       }
       const installPreparedClose = opening?.retainCandidateClose;
       if (installPreparedClose && closeAnchors)

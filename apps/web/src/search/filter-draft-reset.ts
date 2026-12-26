@@ -11,6 +11,7 @@ export type FilterDraftBaseline = {
 export type FilterDraftState = FilterDraftBaseline & {
   key: string;
   attempted: boolean;
+  tagNames?: { owner: string; values: ReadonlyMap<string, string> } | undefined;
 };
 
 export function createFilterDraft(key: string, baseline: FilterDraftBaseline): FilterDraftState {

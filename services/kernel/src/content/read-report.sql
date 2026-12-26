@@ -1,9 +1,12 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :include_private::boolean AS include_private,
-         :owner_account_id::uuid AS owner_account_id
+         :owner_account_id::nullable(uuid) AS owner_account_id
 )
 SELECT r.route, r.report_id, target_kind, target_id, revision_id,
        CASE WHEN input.include_private THEN reason END AS reason,
+       CASE WHEN input.include_private THEN rule_post_id END AS rule_post_id,
+       CASE WHEN input.include_private THEN rule_revision_id END AS rule_revision_id,
+       CASE WHEN input.include_private THEN rule_block_id END AS rule_block_id,
        CASE WHEN input.include_private THEN evidence END AS evidence,
        reporter_account_id,
        outcome,

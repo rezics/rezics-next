@@ -51,11 +51,14 @@ export const prepareLauncherHandoff = createServerFn({ method: 'POST' })
           headers: { authorization, 'content-type': 'application/json' },
           body: JSON.stringify({ subjectId, version }),
           cache: 'no-store',
-          redirect: 'error',
+          redirect: 'manual',
           signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
         },
       );
-      if (!response.ok) return unavailable;
+      if (response.status !== 200 || response.redirected) {
+        await response.body?.cancel();
+        return unavailable;
+      }
       const { ticket }: { ticket?: unknown } = await response.json();
       if (typeof ticket !== 'string') return unavailable;
       const href = launcherReleaseActivationHref({ subjectId, packageId, releaseId, ticket });

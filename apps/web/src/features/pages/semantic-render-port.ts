@@ -42,7 +42,17 @@ export type SubjectQuotesProps = {
   returnTo: string;
 };
 
+export type WorkTagAssessment = {
+  move: (action: () => void) => void;
+  row: (
+    statement: import('./shared').Stmt,
+    label: string,
+    returnTo: string,
+  ) => { trigger: ReactNode; detail: ReactNode } | undefined;
+};
+
 export type WorkTagReadingProps = {
+  assessment?: WorkTagAssessment | undefined;
   previewHref?: string | undefined;
   classification?: boolean | undefined;
   standalone?: boolean | undefined;

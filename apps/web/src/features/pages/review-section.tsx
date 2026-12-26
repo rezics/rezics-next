@@ -26,7 +26,6 @@ import {
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { followReviewLink, placedReviewsHref, subjectPublicationHref } from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
-import { RatingControlContext } from './subject-ratings-view';
 import { restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { reviewThemesForWindow } from './subject-review-themes';
 import { StreamHeading } from './view-heading';
@@ -369,19 +368,18 @@ function ReviewOverview({
         />
       )}
       {domain && (
-        <RatingControlContext value={null}>
-          <WorkRatings
-            key={JSON.stringify([subjectId, realm, locale])}
-            subjectId={subjectId}
-            domain={domain}
-            locale={locale}
-            realm={realm}
-            reviewsHref={page?.reviewsHref}
-            underReviewHeading={showHeading}
-            reviewCount={reviewCount}
-            linkedReviewPlace={linkedReviewPlace}
-          />
-        </RatingControlContext>
+        <WorkRatings
+          overallOnCover
+          key={JSON.stringify([subjectId, realm, locale])}
+          subjectId={subjectId}
+          domain={domain}
+          locale={locale}
+          realm={realm}
+          reviewsHref={page?.reviewsHref}
+          underReviewHeading={showHeading}
+          reviewCount={reviewCount}
+          linkedReviewPlace={linkedReviewPlace}
+        />
       )}
       {children}
     </div>

@@ -21,6 +21,10 @@ verification, a submission function and a place to return focus. These component
       <td>Read the reason descriptions and select a reason. Other and Illegal activity require additional details.</td>
     </tr>
     <tr>
+      <th scope="row">Community rules</th>
+      <td>Choose Breaks a community rule. Select a provision or return to other reasons without losing your note.</td>
+    </tr>
+    <tr>
       <th scope="row">Verification</th>
       <td>Select Spam, then complete the fixture challenge to enable submission.</td>
     </tr>
@@ -33,6 +37,8 @@ verification, a submission function and a place to return focus. These component
 
 <Canvas of={Stories.ReportReasons} />
 
+<Canvas of={Stories.CommunityRules} />
+
 Open <a href="./?path=/story/overlays-report-dialog--verification-slot" target="_parent">Verification slot</a> and
 
 <a href="./?path=/story/overlays-report-dialog--submit-states" target="_parent">
@@ -43,5 +49,5 @@ additional details requirement.
 
 <ArgTypes
   of={Stories.ReportReasons}
-  include={['open', 'verified', 'maxDetails', 'fixedReason', 'onSubmit', 'onOpenChange']}
+  include={['open', 'verified', 'maxDetails', 'fixedReason', 'rules', 'onSubmit', 'onOpenChange']}
 />

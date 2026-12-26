@@ -7,7 +7,8 @@ import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from './discovery';
 import { readKnowledgeDiscoveryPage } from './discovery-read';
-import { KnowledgeNavigationRoute, KnowledgeSubjectNoteAction } from './navigation-route';
+import { KnowledgeNavigationRoute } from './navigation-route';
+import { KnowledgeSubjectNoteAction } from './note-action';
 import {
   canRestartKnowledgeDiscovery,
   KnowledgeDiscoveryReading,

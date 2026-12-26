@@ -51,7 +51,9 @@ test('the current release and exact historical license use their own published f
   expect(historicHtml).toContain('declaration-631');
   expect(historicHtml).not.toContain('Apache-2.0');
   expect(historicHtml).not.toContain('MPL-2.0');
-  expect(renderToStaticMarkup(<SoftwareReleaseFacts fields={fields(sparse)!} locale="en" />)).toBe('');
+  const sparseHtml = renderToStaticMarkup(<SoftwareReleaseFacts fields={fields(sparse)!} locale="en" />);
+  expect(sparseHtml).toContain(m.software_release_sparse({}, { locale: 'en' }));
+  expect(sparseHtml).not.toContain('href=');
 });
 
 test('current selection refuses a release belonging to another application and does not follow hidden referrals', async () => {
@@ -143,4 +145,45 @@ test('the history adapter keeps native order, bound and sparse continuation with
   expect(projectSoftwareReleaseHistory({ ...history, freshness: { caught_up: false } }, input)).toEqual({
     state: 'preparing',
   });
+});
+
+test('same-name releases show disclosed descriptions or distinct short IDs, and a denied selection stays hidden', () => {
+  const { application, history, newer, older, definitions } = softwareReleaseExample();
+  const input = { definitions, application: application.subject.id };
+  const links = history.links.map((row) => ({
+    ...row,
+    summary: { ...row.summary, label: { value: 'Drift Ledger', language: 'en' } },
+  }));
+  const render = (data: unknown) =>
+    renderToStaticMarkup(
+      <SoftwareReleaseHistory
+        history={projectSoftwareReleaseHistory(data, input)}
+        firstHref="/en/releases"
+        locale="en"
+      />,
+    );
+  const identical = render({ ...history, links });
+  expect(identical).toContain('0000…000612');
+  expect(identical).toContain('0000…000611');
+  const described = links.map((row, index) => ({
+    ...row,
+    summary: { ...row.summary, description: { value: index ? 'Maintenance release' : 'Preview', language: 'en' } },
+  }));
+  const html = render({ ...history, links: described });
+  expect(html).toContain('Preview');
+  expect(html).toContain('Maintenance release');
+  expect(html).not.toContain('0000…000612');
+  const denied = projectSoftwareReleaseHistory(
+    { ...history, links: described },
+    {
+      ...input,
+      withheldSelection: application.subject,
+    },
+  );
+  expect(denied).toMatchObject({
+    state: 'ready',
+    partial: true,
+    rows: [{ release: { id: older.subject.id } }],
+  });
+  expect(JSON.stringify(denied)).not.toContain(newer.subject.id);
 });

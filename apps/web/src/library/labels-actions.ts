@@ -61,6 +61,7 @@ export const readShelfLabelAssignment = createServerFn({ method: 'GET' })
       return {
         state: 'loaded' as const,
         provenance,
+        full: labels.length >= 32,
         assignment: assignment ? { id: assignment.id, revision: assignment.revision } : null,
       };
     } catch {

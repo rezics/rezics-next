@@ -14,6 +14,7 @@ import { hostedTargetKey, sameHostedTarget, validateHostedTarget } from './hoste
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import { prepareManuscriptOwner, prepareManuscriptPublic } from './manuscript-authority.ts';
+import openingSql from './manuscript-opening.sql';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure-model.ts';
@@ -47,44 +48,44 @@ async function retainOpening<T>(
   const allowed = await (requireRevise ? prepareManuscriptOwner : prepareManuscriptPublic)(deps, catalogueId, context);
   const read = async (client: AccessClient) => {
     if (!(await allowed(client))) throw new ContentNotFoundError();
-    const row = (
-      await client.query<Opening & { securityRevision: string }>(
-        `SELECT m.author_account_id AS "authorId",m.visibility,m.security_revision::text AS "securityRevision",
-              r.revision_id AS "revisionId",r.title,r.licence,encode(r.body_sha256,'hex') AS sha256
-       FROM content.manuscript m
-       JOIN content.hosted_catalogue c ON (c.route,c.catalogue_id,c.manuscript_id)=(m.route,m.catalogue_id,m.document_id)
-       JOIN content.manuscript_revision r ON (r.route,r.catalogue_id,r.document_id,r.revision_id)
-         =(m.route,m.catalogue_id,m.document_id,m.head_revision_id)
-       WHERE m.route=$1 AND m.catalogue_id=$2 AND m.document_id=$2 AND c.thread_id IS NULL
-         AND m.availability='available' AND NOT m.author_erased AND r.availability='available'
-         AND (m.visibility='published' OR ($3 AND m.visibility='draft'))
-         AND NOT EXISTS (
-           SELECT 1 FROM content.manuscript_revision_restriction x
-           WHERE (x.route,x.catalogue_id,x.document_id,x.revision_id)=(r.route,r.catalogue_id,r.document_id,r.revision_id)
-             AND x.lifted_at IS NULL AND (x.mode='hard' OR NOT $3))`,
-        [route, catalogueId, requireRevise],
-      )
-    ).rows[0];
+    const row = await openingSql.run(client, { route, catalogue_id: catalogueId, owner: requireRevise });
     if (
       !row ||
-      routeOf(row.authorId) !== route ||
-      routeOf(row.revisionId) !== route ||
-      (requireRevise && (context.actor.kind !== 'account' || row.authorId !== context.actor.accountId))
+      !row.title ||
+      !row.licence ||
+      !row.sha256 ||
+      (row.visibility !== 'published' && row.visibility !== 'draft') ||
+      routeOf(row.author_account_id) !== route ||
+      routeOf(row.revision_id) !== route ||
+      (requireRevise && (context.actor.kind !== 'account' || row.author_account_id !== context.actor.accountId))
     )
       throw new ContentNotFoundError();
-    return row;
+    const selected: Opening = {
+      authorId: row.author_account_id,
+      revisionId: row.revision_id,
+      title: row.title,
+      licence: row.licence,
+      sha256: row.sha256,
+      visibility: row.visibility,
+    };
+    const publication =
+      row.published_revision_id && row.opening_changed !== null
+        ? { publishedRevisionId: row.published_revision_id, openingChanged: row.opening_changed }
+        : {};
+    return { ...selected, publication, securityRevision: row.security_revision };
   };
   const initial = await snapshot(deps, catalogueId, context, async (client) => {
     const row = await read(client);
     return { row, selected: await select(client, row.authorId, row) };
   });
-  const { securityRevision, ...value } = initial.value.row;
+  const { securityRevision, publication, ...value } = initial.value.row;
   const current = async (verify?: Verify) => {
     const result = await snapshot(deps, catalogueId, context, async (client) => {
       const row = await read(client);
       if (
         !sameMetadata(initial.value.row, row) ||
-        row.securityRevision !== securityRevision ||
+        // Private saves advance the editor's validator without interrupting a public read.
+        (requireRevise && row.securityRevision !== securityRevision) ||
         row.visibility !== initial.value.row.visibility ||
         row.title !== initial.value.row.title
       )
@@ -95,7 +96,7 @@ async function retainOpening<T>(
     if (result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return result;
   };
-  return { value, anchor: initial.anchor, current, selected: initial.value.selected };
+  return { value, anchor: initial.anchor, current, publication, selected: initial.value.selected };
 }
 
 export async function prepareManuscriptOpening(
@@ -104,14 +105,14 @@ export async function prepareManuscriptOpening(
   context: ReadContext,
   requireRevise = false,
 ) {
-  const { value, anchor, current } = await retainOpening(
+  const { value, anchor, current, publication } = await retainOpening(
     deps,
     catalogueId,
     context,
     requireRevise,
     async () => undefined,
   );
-  return { value, anchor, current };
+  return { value, anchor, current, publication };
 }
 
 /** Only the current, explicitly published opening can supply an introduction. */
