@@ -110,13 +110,13 @@ function fixture(mode: Mode): OwnVotesPage {
     const standard = entry(targetA, QUESTION);
     standard.question = { ...standard.question, label: 'Overall rating', scale: { min: 0, max: 20, displayStep: 1 } };
     standard.own = { ...standard.own, units: 17 };
-    const translation = entry(targetA, questionB);
-    translation.question = {
-      ...translation.question,
-      label: 'Would you recommend this translation?',
+    const narration = entry(targetA, questionB);
+    narration.question = {
+      ...narration.question,
+      label: 'How distinct are the two narrators in this work?',
       scale: { min: 0, max: 4, displayStep: 1 },
     };
-    translation.own = { ...translation.own, units: 4 };
+    narration.own = { ...narration.own, units: 4 };
     const readOnly = entry(targetB, questionA, { state: 'unavailable', reason: 'read_only' });
     readOnly.subject = { ...readOnly.subject, id: targetB, label: { value: 'The Tale of Genji', language: 'en' } };
     readOnly.own = { ...readOnly.own, units: 18 };
@@ -135,7 +135,7 @@ function fixture(mode: Mode): OwnVotesPage {
     retired.own = { ...retired.own, units: 3 };
     return {
       viewer: { accountId: subjectId },
-      votes: [standard, readOnly, translation, retired],
+      votes: [standard, readOnly, narration, retired],
       next: 'sealed-continuation',
     };
   }

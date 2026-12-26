@@ -1,3 +1,4 @@
+import { Button } from '@rezics/ui/shadcn/button';
 import { hostedBookHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -23,7 +24,7 @@ export function openingDecision(action: OpeningReview['action'], update: boolean
       review: copy.reviewWithdrawal,
       confirm: copy.withdraw,
       help: copy.withdrawHelp,
-      pending: m.studio_withdraw_pending({}, options),
+      pending: copy.withdrawPending,
     };
   }
   return {
@@ -63,28 +64,59 @@ export function OpeningReviewContent({
   review,
   binding,
   current,
+  retryDetails,
 }: {
   review: OpeningReview;
   binding: ManuscriptBinding;
   current: () => boolean;
+  retryDetails: (() => void) | undefined;
 }) {
   const { base, published, action } = review;
   const { locale } = binding;
   const publicLabel = m.studio_books_published({}, { locale });
   const draftLabel = m.studio_revision_current({}, { locale });
   if (action === 'withdraw') {
-    if (published) return <ManuscriptReadOnly binding={binding} view={published} current={current} />;
-    // The private title identifies the author's book. Never present a pending text as the public version.
+    const copy = manuscriptCopy[locale];
+    const releaseLabel = m.studio_book_history_current_release({}, { locale });
     return (
-      <div className="studio-stack wrap-anywhere">
-        <p>
-          {draftLabel} · <strong>{base.title}</strong>
-        </p>
+      <>
+        <div className="min-w-0 wrap-anywhere">
+          {published ? (
+            <>
+              <p className="studio-help">{publicLabel}</p>
+              <h3 className="text-2xl leading-tight sm:text-3xl">{published.title}</h3>
+              {published.title !== base.title ? (
+                <p className="studio-help mt-2">
+                  {draftLabel} · {base.title}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p role="status">{copy.unavailableTitle}</p>
+          )}
+        </div>
         <div className="studio-action-row">
           <OpeningReaderLink locale={locale} catalogueId={base.catalogueId} current={current} />
-          <ResourceIdentifier label={publicLabel} value={base.publishedRevisionId!} locale={locale} />
+          <ResourceIdentifier label={copy.opening} value={base.publishedRevisionId!} locale={locale} />
         </div>
-      </div>
+        {review.releaseId === undefined ? (
+          <p className="studio-help">{copy.unavailableRelease}</p>
+        ) : review.releaseId ? (
+          <p className="studio-action-row">
+            {releaseLabel}
+            <ResourceIdentifier label={releaseLabel} value={review.releaseId} locale={locale} />
+          </p>
+        ) : null}
+        {retryDetails && (!published || review.releaseId === undefined) ? (
+          <Button className="ui-control w-fit" variant="outline" type="button" onClick={retryDetails}>
+            {copy.retryDetails}
+          </Button>
+        ) : null}
+        {published && base.openingChanged ? (
+          <ManuscriptComparison source={published} head={base} locale={locale} current={current} />
+        ) : null}
+        <p>{copy.withdrawHelp}</p>
+      </>
     );
   }
   if (!published) return <ManuscriptReadOnly binding={binding} view={base} current={current} />;
