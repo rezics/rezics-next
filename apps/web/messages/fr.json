@@ -11990,7 +11990,7 @@
   "quotation_return": "Revenir à l’exploration précédente",
   "quotation_selected": "Citation {id}",
   "quotation_source": "Source",
-  "quotation_source_reference": "Référence {hash}",
+  "quotation_source_reference": "Référence",
   "quotation_speaker": "Orateur",
   "quotation_stale": "Cette sélection de document n’est plus actuelle.",
   "quotation_text": "Texte de la citation",

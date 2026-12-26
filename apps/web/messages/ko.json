@@ -11990,7 +11990,7 @@
   "quotation_return": "이전 탐색으로 돌아가기",
   "quotation_selected": "인용 {id}",
   "quotation_source": "출처",
-  "quotation_source_reference": "참조 {hash}",
+  "quotation_source_reference": "참조",
   "quotation_speaker": "화자",
   "quotation_stale": "이 문서 선택은 더 이상 최신이 아닙니다.",
   "quotation_text": "인용 본문",

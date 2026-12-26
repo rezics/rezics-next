@@ -11990,7 +11990,7 @@
   "quotation_return": "直前の探索に戻る",
   "quotation_selected": "引用 {id}",
   "quotation_source": "出典",
-  "quotation_source_reference": "参照 {hash}",
+  "quotation_source_reference": "参照",
   "quotation_speaker": "話者",
   "quotation_stale": "この文書の選択は古くなっています。",
   "quotation_text": "引用本文",

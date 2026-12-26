@@ -647,21 +647,11 @@ function GraphMeaning({
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="mt-2 space-y-3 text-sm">
           <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={subject.id} locale={locale} />
-          <div>
-            <dt className="text-muted-foreground">{m.specialist_identity_type({}, o)}</dt>
-            <dd>
-              <code>{subject.type}</code>
-            </dd>
-          </div>
+          <IdentifierDetail label={m.specialist_identity_type({}, o)} value={subject.type} locale={locale} />
           {selection?.kind === 'edge' && statement && (
             <>
               <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_relation({}, o)}</dt>
-                <dd>
-                  <code>{statement.property.id}</code>
-                </dd>
-              </div>
+              <IdentifierDetail label={m.graph_explore_relation({}, o)} value={statement.property.id} locale={locale} />
               <IdentifierDetail label={m.graph_explore_from({}, o)} value={selection.from} locale={locale} />
               <IdentifierDetail label={m.graph_explore_to({}, o)} value={selection.to} locale={locale} />
             </>
@@ -703,12 +693,7 @@ function GraphBranches({
             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="space-y-2 text-sm">
                 <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={branch.node} locale={locale} />
-                <div>
-                  <dt>{m.graph_explore_relation({}, o)}</dt>
-                  <dd>
-                    <code>{branch.property}</code>
-                  </dd>
-                </div>
+                <IdentifierDetail label={m.graph_explore_relation({}, o)} value={branch.property} locale={locale} />
               </dl>
             </ResourceDetails>
             <Button
