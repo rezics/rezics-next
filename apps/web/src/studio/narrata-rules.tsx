@@ -124,6 +124,7 @@ function LinkedOption({ memory, replace }: { memory: string; replace: () => void
       type="button"
       variant="link"
       ref={ref}
+      data-rule-key
       disabled={!host.draft}
       onClick={replace}
       className="ui-control h-auto min-w-0 justify-start px-0 text-start whitespace-normal wrap-anywhere"
@@ -307,6 +308,7 @@ export function Rules<R extends Rule>({
         </div>
       ) : (
         <NativeSelect
+          data-add-rule
           value=""
           className="w-full min-w-0"
           aria-label={title}

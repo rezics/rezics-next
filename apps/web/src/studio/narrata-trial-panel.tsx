@@ -169,7 +169,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
           ? {
               field: 'rules' as const,
               ruleGroup: reason === 'disabled' ? ('enabledIf' as const) : ('visibleIf' as const),
-              ...(failedRule !== undefined && { ruleRow: String(failedRule) }),
+              ...(failedRule !== undefined && { ruleRow: failedRule }),
             }
           : {}),
       };

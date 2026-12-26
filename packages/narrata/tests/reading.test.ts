@@ -108,7 +108,13 @@ test('a remembered choice belongs to its placement and translated prose cannot s
     expect(passage(chapter, visit).blocks[0]?.content?.[0]?.text).toBe('The quay is dark.');
   }
   expect(storyMismatch(chapter, french)).toBeNull();
-  expect(storyMismatch(chapter, book(select, lamp('Other', 0)))).toEqual({ variantId });
+  expect(storyMismatch(chapter, book(select, lamp('Other', 0)))).toEqual({
+    variantId,
+    alternativeId: 'alternative:' + '2'.repeat(32),
+    ruleGroup: 'when',
+    ruleRow: 0,
+    rulePart: 'value',
+  });
   expect(storyMismatch(chapter, book(lamp('Before'), select))).toEqual({ variantId });
   expect(storyMismatch(chapter, book(point(1, [{ ...lend, remember: false }, keep]), lamp('A')))).toMatchObject({
     optionId: lend.id,

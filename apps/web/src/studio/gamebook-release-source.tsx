@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
-import { readChoice, readVariant, type ChoiceOption } from '@rezics/narrata';
+import { readChoice, readVariant, type Condition, type Effect } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import type { Locale } from '../paraglide/runtime.js';
 import { manuscriptPlacementLink } from './book-toc';
@@ -21,7 +21,8 @@ export type ReleaseSource = {
   bookHref?: string | undefined;
 };
 
-type Excerpt = { text: string; option?: ChoiceOption };
+type Rule = Condition | Effect;
+type Excerpt = { text: string; rules?: Rule[] | undefined };
 function excerpt(body: DocumentSnapshot, problem: GamebookProblem): Excerpt | undefined {
   const marker = sourceMarker(body, problem);
   if (!marker) return;
@@ -30,33 +31,32 @@ function excerpt(body: DocumentSnapshot, problem: GamebookProblem): Excerpt | un
   const choice = readChoice(block);
   const variant = readVariant(block);
   const option = choice?.options.find((item) => item.id === problem.optionId);
-  if (option) return { text: option.label, option };
+  const { ruleGroup } = problem;
+  if (option) return { text: option.label, rules: ruleGroup && ruleGroup !== 'when' ? option[ruleGroup] : undefined };
   if (choice) return { text: choice.options.map(({ label }) => label).join(' / ') };
+  const alternative = variant?.alternatives.find((item) => item.id === problem.alternativeId);
+  if (alternative) return { text: alternative.text, rules: alternative.when };
   if (variant) return { text: String(block.attrs?.fallback) };
   return { text: documentText({ ...body, doc: { type: 'doc', content: [block] } }) };
 }
 
 const comparisons = { eq: '=', ne: '≠', gt: '>', ge: '≥', lt: '<', le: '≤', add: '+=', set: '←' };
-function ruleDifference(locale: Locale, a?: ChoiceOption, b?: ChoiceOption) {
-  if (!a || !b) return;
-  for (const name of ['visibleIf', 'enabledIf', 'effects'] as const) {
-    const before = a[name] ?? [];
-    const after = b[name] ?? [];
-    for (let i = 0; i < Math.max(before.length, after.length); i++) {
-      const x = before[i],
-        y = after[i];
-      if (x && y && x.key === y.key && x.op === y.op && x.value === y.value) continue;
-      const format = (rule: typeof x) => (rule ? rule.key + ' ' + comparisons[rule.op] + ' ' + rule.value : '—');
-      return {
-        title: name === 'effects' ? authorCopy[locale].effect : choiceCopy[locale][name],
-        before: format(x),
-        after: format(y),
-        ruleGroup: name,
-        ruleRow: String(i),
-        rulePart: x?.key !== y?.key ? ('key' as const) : x?.op !== y?.op ? ('op' as const) : ('value' as const),
-      };
-    }
-  }
+function ruleDifference(locale: Locale, problem: GamebookProblem, a?: Excerpt, b?: Excerpt) {
+  const { ruleGroup, ruleRow } = problem;
+  if (!a || !b || !ruleGroup || ruleRow === undefined) return;
+  const before = a.rules?.[ruleRow],
+    after = b.rules?.[ruleRow];
+  const words = authorCopy[locale];
+  const format = (rule?: Rule) => {
+    if (!rule) return '—';
+    const key = rule.key.startsWith('picked:') && before?.key === after?.key ? words.prior : rule.key;
+    return key + ' ' + comparisons[rule.op] + ' ' + rule.value;
+  };
+  return {
+    title: ruleGroup === 'effects' ? words.effect : ruleGroup === 'when' ? words.when : choiceCopy[locale][ruleGroup],
+    before: format(before),
+    after: format(after),
+  };
 }
 
 type SourceView = {
@@ -97,13 +97,13 @@ export function GamebookReleaseSource({
           ? undefined
           : excerpt((await book.read(row, signal)).body, problem);
       const view: SourceView = { problem, row, text: snippet?.text };
-      if (problem.reason === 'translation_mismatch' && snippet?.option && row.language) {
+      if (problem.reason === 'translation_mismatch' && problem.ruleGroup && snippet && row.language) {
         try {
           const canonical = await book.chapter(problem.occurrenceId, null, signal);
           const baseline = excerpt((await book.read(canonical, signal)).body, problem);
           view.comparison = {
             language: canonical.language,
-            difference: ruleDifference(locale, baseline?.option, snippet.option),
+            difference: ruleDifference(locale, problem, baseline, snippet),
           };
         } catch (error) {
           // A failed comparison can still leave a verified source for the mismatched translation.
@@ -127,13 +127,8 @@ export function GamebookReleaseSource({
           ...problem,
           ...(problem.reason === 'missing_destination'
             ? { field: 'destination' as const }
-            : difference
-              ? {
-                  field: 'rules' as const,
-                  ruleGroup: difference.ruleGroup,
-                  ruleRow: difference.ruleRow,
-                  rulePart: difference.rulePart,
-                }
+            : problem.ruleGroup
+              ? { field: 'rules' as const }
               : {}),
         })
       : null;

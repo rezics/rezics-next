@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { choiceCopy } from '../../../studio/narrata-choice-copy';
+import { authorCopy } from '../../../studio/narrata-author-copy';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { sourceHash } from '../../../studio/narrata-source-address';
 import { PageStory } from '../../page';
@@ -53,7 +54,38 @@ export const TranslationJump: StoryObj<typeof meta> = {
           language: 'fr',
           field: 'rules',
           ruleGroup: 'enabledIf',
-          ruleRow: '1',
+          ruleRow: 1,
+          rulePart: 'value',
+        })
+      }
+      visitor="Signed In"
+      accountId={author.accountId}
+      credentialMode="session"
+      prepareFixture={review}
+    />
+  ),
+};
+
+export const VariantJump: StoryObj<typeof meta> = {
+  name: 'Open the first condition on a French alternative',
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const editor = await page.findByRole('dialog', { name: authorCopy[getLocale()].edit }, ready);
+    const value = await within(editor).findByRole('combobox', { name: choiceCopy[getLocale()].op }, ready);
+    await waitFor(() => expect(value).toHaveFocus(), ready);
+  },
+  render: () => (
+    <PageStory
+      path={
+        placedChapterPath +
+        sourceHash({
+          occurrenceId: new URLSearchParams(placedChapterPath.split('?')[1]).get('chapter')!,
+          variantId: 'variant:' + '1'.padStart(32, '0'),
+          alternativeId: 'alternative:' + '1'.padStart(32, '0'),
+          language: 'fr',
+          field: 'rules',
+          ruleGroup: 'when',
+          ruleRow: 0,
           rulePart: 'value',
         })
       }

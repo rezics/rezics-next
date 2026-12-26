@@ -1,15 +1,20 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { DocumentSnapshot } from '@rezics/document';
-import { readChoice, readVariant, type StoryLocation } from '@rezics/narrata';
+import { choiceLimits, readChoice, readVariant, type StoryLocation } from '@rezics/narrata';
 import * as v from 'valibot';
 import { hostedId } from './hosted-contract';
 
+const ruleRowNumber = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(choiceLimits.rules - 1));
 export const storyAddress = v.strictObject({
   occurrenceId: hostedId,
   markerId: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(256))),
   choicePointId: v.exactOptional(v.pipe(v.string(), v.regex(/^choice-point:[0-9a-f]{32}$/))),
   optionId: v.exactOptional(v.pipe(v.string(), v.regex(/^option:[0-9a-f]{32}$/))),
   variantId: v.exactOptional(v.pipe(v.string(), v.regex(/^variant:[0-9a-f]{32}$/))),
+  alternativeId: v.exactOptional(v.pipe(v.string(), v.regex(/^alternative:[0-9a-f]{32}$/))),
+  ruleGroup: v.exactOptional(v.picklist(['visibleIf', 'enabledIf', 'effects', 'when'])),
+  ruleRow: v.exactOptional(ruleRowNumber),
+  rulePart: v.exactOptional(v.picklist(['key', 'op', 'value'])),
   language: v.exactOptional(
     v.pipe(
       v.string(),
@@ -20,9 +25,7 @@ export const storyAddress = v.strictObject({
 const jump = v.strictObject({
   ...storyAddress.entries,
   field: v.exactOptional(v.picklist(['destination', 'rules'])),
-  ruleGroup: v.exactOptional(v.picklist(['visibleIf', 'enabledIf', 'effects'])),
-  ruleRow: v.exactOptional(v.pipe(v.string(), v.regex(/^\d{1,3}$/))),
-  rulePart: v.exactOptional(v.picklist(['key', 'op', 'value'])),
+  ruleRow: v.exactOptional(v.pipe(v.string(), v.regex(/^\d{1,2}$/), v.transform(Number), ruleRowNumber)),
 });
 export type StoryJump = v.InferOutput<typeof jump>;
 
@@ -30,7 +33,7 @@ export function sourceHash(address: StoryJump) {
   const hash = new URLSearchParams();
   for (const key of Object.keys(jump.entries) as (keyof StoryJump)[]) {
     const value = address[key];
-    if (value) hash.set(key, value);
+    if (value !== undefined) hash.set(key, String(value));
   }
   return '#' + hash;
 }
@@ -52,15 +55,15 @@ export function sourceMarker(body: DocumentSnapshot, address: StoryLocation) {
   return typeof block?.attrs?.id === 'string' ? block.attrs.id : undefined;
 }
 
-function focusOption(editor: HTMLElement, optionId: string, address: StoryJump) {
+function focusStoryRow(editor: HTMLElement, id: string, address: StoryJump) {
   const { field, ruleGroup, rulePart, ruleRow } = address;
-  const label = '[role="dialog"] [id$="' + CSS.escape(optionId) + '"]';
+  const label = '[role="dialog"] [id$="' + CSS.escape(id) + '"]';
   const focus = () => {
     if (!editor.isConnected) return;
     const input = editor.ownerDocument.querySelector<HTMLElement>(label);
     if (!input) return;
-    const row = input.closest('[data-option-row]');
-    if (field && row) {
+    const row = input.closest('[data-option-row], [data-alternative-row]');
+    if (field && row && address.optionId) {
       const group = row.querySelector('details');
       if (group) group.open = true;
       if (field === 'rules') {
@@ -74,7 +77,7 @@ function focusOption(editor: HTMLElement, optionId: string, address: StoryJump) 
         row?.querySelector<HTMLElement>('[data-option-target]') ?? row?.querySelector<HTMLElement>('[data-outcome]');
     } else if (field === 'rules') {
       const group = ruleGroup ? row?.querySelector('[data-rule-group="' + ruleGroup + '"]') : row;
-      const rule = ruleRow ? group?.querySelectorAll('[data-rule-row]').item(Number(ruleRow)) : group;
+      const rule = ruleRow !== undefined ? group?.querySelectorAll('[data-rule-row]').item(ruleRow) : group;
       const value = rule?.querySelector<HTMLElement>('[data-rule-value]');
       const key = rule?.querySelector<HTMLElement>('[data-rule-key]');
       const number = rule?.querySelector<HTMLElement>('input[type="number"]');
@@ -82,6 +85,7 @@ function focusOption(editor: HTMLElement, optionId: string, address: StoryJump) 
         (rulePart === 'key' ? key : rulePart === 'op' ? value : number) ??
         value ??
         key ??
+        group?.querySelector<HTMLElement>('[data-add-rule]') ??
         group?.querySelector<HTMLElement>('button');
     }
     const target = control?.getClientRects().length ? control : input;
@@ -100,7 +104,8 @@ export function focusStoryBlock(editor: HTMLElement, marker: string, address: St
   if (trigger) {
     trigger.focus({ preventScroll: true });
     trigger.click();
-    if (address.optionId) focusOption(editor, address.optionId, address);
+    const row = address.optionId ?? address.alternativeId;
+    if (row) focusStoryRow(editor, row, address);
   } else {
     block.tabIndex = -1;
     block.focus({ preventScroll: true });

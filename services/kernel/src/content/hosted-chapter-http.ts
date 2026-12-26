@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import { choiceLimits } from '@rezics/narrata';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { memoizedValue } from '../memoized.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
@@ -40,6 +41,12 @@ export function gamebookFailure() {
             choicePointId: t.Optional(t.String({ pattern: '^choice-point:[0-9a-f]{32}$' })),
             optionId: t.Optional(t.String({ pattern: '^option:[0-9a-f]{32}$' })),
             variantId: t.Optional(t.String({ pattern: '^variant:[0-9a-f]{32}$' })),
+            alternativeId: t.Optional(t.String({ pattern: '^alternative:[0-9a-f]{32}$' })),
+            ruleGroup: t.Optional(
+              t.Union([t.Literal('visibleIf'), t.Literal('enabledIf'), t.Literal('effects'), t.Literal('when')]),
+            ),
+            ruleRow: t.Optional(t.Integer({ minimum: 0, maximum: choiceLimits.rules - 1 })),
+            rulePart: t.Optional(t.Union([t.Literal('key'), t.Literal('op'), t.Literal('value')])),
             language: t.Optional(HostedLanguageKeySchema),
           },
           { additionalProperties: false },

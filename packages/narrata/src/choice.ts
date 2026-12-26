@@ -192,6 +192,10 @@ export type StoryLocation = {
   choicePointId?: string;
   optionId?: string;
   variantId?: string;
+  alternativeId?: string;
+  ruleGroup?: 'visibleIf' | 'enabledIf' | 'effects' | 'when';
+  ruleRow?: number;
+  rulePart?: 'key' | 'op' | 'value';
 };
 
 export class InvalidStoryBlock extends Error {
@@ -252,36 +256,27 @@ export function compileChapter(document: DocumentSnapshot): Chapter {
   return { blocks, choices, offsets, variants };
 }
 
-// Project the executable fields in a fixed order. Translated text, block IDs and object key order may differ.
-function logic(points: readonly Choice[]) {
-  const rules = (items?: readonly (Condition | Effect)[]) => items?.map((r) => [r.key, r.op, r.value]) ?? [];
-  return points.map((p) => [
-    p.choicePointId,
-    p.min ?? 1,
-    p.max ?? 1,
-    p.options.map((o) => [
-      o.id,
-      o.outcome.kind,
-      !!o.remember,
-      'occurrenceId' in o.outcome ? o.outcome.occurrenceId : null,
-      rules(o.visibleIf),
-      rules(o.enabledIf),
-      rules(o.effects),
-    ]),
-  ]);
+type Rule = Condition | Effect;
+
+/** Rows are relative to the named rule list on a stable option or alternative. Never include private prose. */
+function differingRule(
+  ruleGroup: NonNullable<StoryLocation['ruleGroup']>,
+  a: readonly Rule[] = [],
+  b: readonly Rule[] = [],
+): StoryLocation | null {
+  for (let ruleRow = 0; ruleRow < Math.max(a.length, b.length); ruleRow++) {
+    const x = a[ruleRow],
+      y = b[ruleRow];
+    for (const rulePart of ['key', 'op', 'value'] as const)
+      if (x?.[rulePart] !== y?.[rulePart]) return { ruleGroup, ruleRow, rulePart };
+  }
+  return null;
 }
 
-export function sameChoices(a: readonly Choice[], b: readonly Choice[]): boolean {
-  return a.length === b.length && JSON.stringify(logic(a)) === JSON.stringify(logic(b));
-}
-
-export type StoryProgram = Pick<Chapter, 'choices' | 'variants'>;
-
-/** Point at the translated decision when possible. Prose can move within a decision, never across it. */
-export function storyMismatch(source: StoryProgram, target: StoryProgram): StoryLocation | null {
-  for (let i = 0; i < Math.max(source.choices.length, target.choices.length); i++) {
-    const a = source.choices[i],
-      b = target.choices[i];
+function choiceMismatch(source: readonly Choice[], target: readonly Choice[]): StoryLocation | null {
+  for (let i = 0; i < Math.max(source.length, target.length); i++) {
+    const a = source[i],
+      b = target[i];
     const choicePointId = (b ?? a)!.choicePointId;
     if (
       !a ||
@@ -291,25 +286,55 @@ export function storyMismatch(source: StoryProgram, target: StoryProgram): Story
       (a.max ?? 1) !== (b.max ?? 1)
     )
       return { choicePointId };
-    if (sameChoices([a], [b])) continue;
     for (let j = 0; j < Math.max(a.options.length, b.options.length); j++) {
       const x = a.options[j],
         y = b.options[j];
-      if (!x || !y || !sameChoices([{ ...a, options: [x] }], [{ ...b, options: [y] }]))
-        return { choicePointId, optionId: (y ?? x)!.id };
+      const location = { choicePointId, optionId: (y ?? x)!.id };
+      if (
+        !x ||
+        !y ||
+        x.id !== y.id ||
+        !!x.remember !== !!y.remember ||
+        x.outcome.kind !== y.outcome.kind ||
+        ('occurrenceId' in x.outcome &&
+          'occurrenceId' in y.outcome &&
+          x.outcome.occurrenceId !== y.outcome.occurrenceId)
+      )
+        return location;
+      for (const name of ['visibleIf', 'enabledIf', 'effects'] as const) {
+        const field = differingRule(name, x[name], y[name]);
+        if (field) return { ...location, ...field };
+      }
     }
-    return { choicePointId };
   }
-  const plan = ({ point, variant }: VariantPlacement) =>
-    JSON.stringify([
-      point,
-      variant.variantId,
-      variant.alternatives.map((alt) => [alt.id, alt.when.map((rule) => [rule.key, rule.op, rule.value])]),
-    ]);
+  return null;
+}
+
+export function sameChoices(a: readonly Choice[], b: readonly Choice[]): boolean {
+  return !choiceMismatch(a, b);
+}
+
+export type StoryProgram = Pick<Chapter, 'choices' | 'variants'>;
+
+/** Point at the translated decision when possible. Prose can move within a decision, never across it. */
+export function storyMismatch(source: StoryProgram, target: StoryProgram): StoryLocation | null {
+  const mismatch = choiceMismatch(source.choices, target.choices);
+  if (mismatch) return mismatch;
   for (let i = 0; i < Math.max(source.variants.length, target.variants.length); i++) {
     const a = source.variants[i],
       b = target.variants[i];
-    if (!a || !b || plan(a) !== plan(b)) return { variantId: (b ?? a)!.variant.variantId };
+    const variantId = (b ?? a)!.variant.variantId;
+    if (!a || !b || a.variant.variantId !== b.variant.variantId || a.point !== b.point) return { variantId };
+    const original = a.variant.alternatives,
+      translated = b.variant.alternatives;
+    for (let j = 0; j < Math.max(original.length, translated.length); j++) {
+      const x = original[j],
+        y = translated[j];
+      const location = { variantId, alternativeId: (y ?? x)!.id };
+      if (!x || !y || x.id !== y.id) return location;
+      const field = differingRule('when', x.when, y.when);
+      if (field) return { ...location, ...field };
+    }
   }
   return null;
 }

@@ -5,6 +5,7 @@ import type { AtlasResult } from '@rezics/document/atlas';
 import {
   stormChapter,
   stormHarbor,
+  stormOption,
   stormScenes,
   stormSource,
   type StormLanguage,
@@ -168,6 +169,10 @@ export async function writePilot(stack: NativeWebStack, catalogueId: string) {
         reason: 'translation_mismatch',
         occurrenceId: occurrence('desk'),
         language: 'zh-Hans',
+        optionId: stormOption(13),
+        ruleGroup: 'enabledIf',
+        ruleRow: 1,
+        rulePart: 'key',
       });
       expect((await read(true)).revisionId).toBe(first);
       await bind('desk', 'zh-Hans', zh.target, zh.title);
