@@ -55,18 +55,32 @@ export function BookContentsFormats(props: Props) {
     browser,
   ]);
   const contents = useRef<HTMLElement>(null);
+  // Reader admission may replace the initial tabs after the fragment was located.
+  // Keep focus on the replacement without scrolling a reader back from a later chapter.
+  const located = useRef(false);
   useLayoutEffect(() => {
-    if (!props.locate || !browser || !ready) return;
+    if (!props.locate) {
+      located.current = false;
+      return;
+    }
+    if (!browser || !ready) return;
     const frame = requestAnimationFrame(() => {
       const region = contents.current;
       if (!region || region.closest('[hidden], [inert]')) return;
       const active = region.ownerDocument.activeElement;
       if (active !== region.ownerDocument.body && active !== region) return;
-      region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
-      region.scrollIntoView({ block: 'start' });
+      const selected = region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!selected) return;
+      if (located.current) {
+        const bounds = selected.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+      }
+      selected.focus({ preventScroll: true });
+      if (!located.current) region.scrollIntoView({ block: 'start' });
+      located.current = true;
     });
     return () => cancelAnimationFrame(frame);
-  }, [browser, ready, props.locate, props.subjectId]);
+  }, [browser, ready, props.locate, key]);
   return (
     <section
       ref={contents}

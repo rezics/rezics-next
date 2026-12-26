@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { slug } from '@rezics/definitions/slug';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
+import { subjectHref } from '../../subject/subject-href';
 import { bookWorkReturn } from './address';
 import { bookContentsChaptersFragment } from './book-link';
 import { withBookCatalogueReturn } from './catalogue-navigation';
@@ -22,7 +22,7 @@ export async function openBookFromWork(
   signal: AbortSignal,
 ) {
   const subjectId = params.id;
-  const details = `/${locale}/subjects/${encodeURIComponent(subjectId)}/${slug(params.slug)}`;
+  const details = subjectHref({ id: subjectId, label: params.slug }, locale).href;
   const session = readerSessionSource(client);
   const current = session.read();
   const viewer = current?.state === 'signed-in' ? current.subject : current?.state === 'signed-out' ? null : undefined;

@@ -291,12 +291,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     if (deps.open === 'read') {
       const { openBookFromWork } = await import('../../books/reader/reading-destination');
       signal.throwIfAborted();
-      throw redirect({
-        href: await openBookFromWork(context.queryClient, params, locale, signal),
-        replace: true,
-        statusCode: 302,
-        headers: { 'Cache-Control': 'private, no-store' },
-      });
+      const href = await openBookFromWork(context.queryClient, params, locale, signal);
+      throw redirect({ ...canonicalRedirect(href, '', '', 302), replace: true });
     }
     const reader =
       deps.realm || deps.board
