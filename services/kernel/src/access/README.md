@@ -684,6 +684,8 @@ The owner lists, creates and revokes under `/v1/accounts/:accountId/publishing-g
 recipients can inspect only an exact grant. A pairing claim requires a direct automated recipient, the
 same recipient version and the private challenge within 15 minutes. All mutations require an idempotency
 key. Readers check the active accounts on their own routes and compare operator relation versions.
+Temporary recipient suspension blocks use while leaving an unexpired grant visible and revocable
+by the owner. An operator version mismatch permanently ends the grant.
 The owner page uses the partial publishing index, a descending UUID cursor, at most 50 results and
 one lookahead row. Its recipient projection performs at most 51 full account key probes.
 An organization invitation adds one exact native membership probe for an individual read or use.

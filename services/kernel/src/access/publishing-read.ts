@@ -57,7 +57,10 @@ async function lookup(
       actions: row.actions as PublishingAction[],
       createdAt: new Date(row.createdAt!).toISOString(),
       expiresAt: new Date(row.expiresAt!).toISOString(),
-      status: current ? (row.status as PublishingGrant['status']) : 'revoked',
+      // A suspended or fenced recipient has no current authority, but the owner
+      // must still be able to revoke before reinstatement. A changed operator
+      // version permanently invalidates the assignment.
+      status: target && !current ? 'revoked' : (row.status as PublishingGrant['status']),
     };
     return { grant, current, automated: row.automated === true };
   });

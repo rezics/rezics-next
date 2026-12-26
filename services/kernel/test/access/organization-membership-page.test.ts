@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AUTH_MANAGEMENT_CLIENT_ID, AUTH_MANAGEMENT_SCOPES } from '@rezics/auth-contract';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
+import { setFixtureAccountState } from '../support/native-suspension-driver.ts';
+import { revokePublishingGrant } from '../../src/access/publishing-grants.ts';
 import { publishingFixture } from './publishing-fixture.ts';
 await import('reylo/register');
 const { cookies, nativeFixture, password, issuer } = await import('./native-account-bindings-fixture.ts');
@@ -221,4 +223,16 @@ test('a publishing invitation follows exactly one live organization role, includ
   });
   await expect(publishing.read(member.accountId, grant)).rejects.toThrow();
   expect((await publishing.read(author.accountId, grant)).status).toBe('active');
+}, 60_000);
+
+test('an owner can withdraw publishing permission while the contributor is suspended', async () => {
+  const publishing = await publishingFixture(f);
+  const author = await f.person('publisher_desk');
+  const editor = await f.person('publisher_editor');
+  const grant = await publishing.issue(author.accountId, { recipient: { kind: 'account', id: editor.accountId } });
+  await setFixtureAccountState(pool, editor.accountId, 'suspended');
+  expect((await publishing.read(author.accountId, grant)).status).toBe('active');
+  await revokePublishingGrant(publishing.dependencies, await publishing.as(author.accountId), { ...grant, key: key() });
+  await setFixtureAccountState(pool, editor.accountId, 'active');
+  expect((await publishing.read(editor.accountId, grant)).status).toBe('revoked');
 }, 60_000);

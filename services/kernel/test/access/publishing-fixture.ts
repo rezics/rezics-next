@@ -11,7 +11,12 @@ import { cookies, issuer, type nativeFixture, password } from './native-account-
 export async function publishingFixture(f: Awaited<ReturnType<typeof nativeFixture>>) {
   const scope = ['publishing_grant:manage', 'publishing_grant:read'];
   const client = 'publishing-fixture';
-  await f.host.service.internal.registerClient({ clientId: client, firstParty: true, scopes: scope });
+  await f.host.service.internal.registerClient({
+    clientId: client,
+    firstParty: true,
+    scopes: scope,
+    mode: 'create-or-match',
+  });
   const access = createAccess({
     actions: new Map(
       [...scope, ...PUBLISHER_SCOPES].map((action) => [
