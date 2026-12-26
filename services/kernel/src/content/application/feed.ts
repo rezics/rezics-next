@@ -435,7 +435,11 @@ export function createFeedApplication(
             const publishCurators = await ports.followingCurators?.prepare(feedItems, languages, deadline);
             if (viewerRead || (stream === 'home' && advice.hasTargets) || publishCurators) await reopenSelected();
             if (publishCurators) feedItems = publishCurators(feedItems);
-            if (publishRecommendations) feedItems = await publishRecommendations(feedItems);
+            if (publishRecommendations) {
+              const result = await publishRecommendations(feedItems);
+              feedItems = result.items;
+              if (result.rewind) rewind(result.rewind, result.error ?? new FeedRefusedError('dependency_unavailable'));
+            }
           }),
           selectedDiscovery,
         ]);

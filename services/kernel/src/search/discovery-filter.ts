@@ -1,3 +1,4 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { isDeepStrictEqual } from 'node:util';
 import {
   parseDiscoveryFilter,
@@ -181,6 +182,7 @@ function deriveDiscoveryCapture(
     input.comparator !== 'mixed-public-v1' ||
     !['id', 'name', 'relevance'].includes(input.sort) ||
     (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
+    (input.feedIntroductions !== undefined && !['subjects', 'mixed'].includes(input.feedIntroductions)) ||
     !Number.isInteger(input.size) ||
     input.size < 1 ||
     input.size > 200 ||
@@ -199,7 +201,17 @@ function deriveDiscoveryCapture(
     : undefined;
   const compiled = filterDocument ? compileDiscoveryFilter(filterDocument, registry, release) : undefined;
   const text = input.text ? compileRequestText(input) : undefined;
-  const filter = compiled?.query ?? discoveryPopulation(registry);
+  let filter = compiled?.query ?? discoveryPopulation(registry);
+  if (input.feedIntroductions) {
+    const subject = { term: { owner: 'semantic' } };
+    // The existing keyword field contains the selected Global monolingual value.
+    // Only narrow the candidate set here. Content resolves language, revision and visibility.
+    const placed = { prefix: { statements: `${ABOUT_POST}=/posts/` } };
+    filter = and([
+      filter,
+      input.feedIntroductions === 'subjects' ? and([subject, placed]) : or([not(subject), placed]),
+    ]);
+  }
   if (
     (input.query !== undefined && !isDeepStrictEqual(input.query, text?.query)) ||
     (input.filter !== undefined && !isDeepStrictEqual(input.filter, filter))
@@ -248,6 +260,7 @@ export function compileDiscoveryConsumerCapture(
     { kind: 'order', order: input.sort },
     { kind: 'order', order: 'id' },
   ];
+  if (input.feedIntroductions) keys.push({ kind: 'property', property: ABOUT_POST });
   const kinds = new Set<string>();
   function visit(node: DiscoveryFilterDocument, dependencies: boolean): void {
     if ('and' in node) node.and.forEach((child) => visit(child, dependencies));
@@ -273,6 +286,7 @@ export function compileDiscoveryConsumerCapture(
       input.comparator !== 'mixed-public-v1' ||
       !['id', 'name', 'relevance'].includes(input.sort) ||
       (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
+      (input.feedIntroductions !== undefined && !['subjects', 'mixed'].includes(input.feedIntroductions)) ||
       !Number.isInteger(input.size) ||
       input.size < 1 ||
       input.size > 200 ||

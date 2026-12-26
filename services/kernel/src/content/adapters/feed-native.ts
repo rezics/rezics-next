@@ -26,7 +26,8 @@ import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
-import { prepareFeedRecommendations } from './feed-recommendations.ts';
+import { prepareFeedRecommendations, readFeedIntroductionPins } from './feed-recommendations.ts';
+import type { SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
@@ -359,20 +360,22 @@ export function createNativeFeedPorts(
   };
   const presentation: FeedPresentationPort = { present: producers.present };
 
+  // A retained read may exclude a changed placement, but can never substitute a new revision.
+  const introductions = new Map<string, SubjectIntroduction>();
   const discovery: FeedDiscoveryPort | undefined =
     deps.feedDiscovery || deps.discovery
       ? {
           async page(input) {
             const actor = asPlatformActor(input.actor, liveActor());
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
-            const { kinds, filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const { filter, publicCatalogue } = homeDiscoverySelection(input.kind);
             const signed = actor.kind === 'account';
             const focus = input.focus ?? input.outsideFocus;
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
               languages: [...input.languages],
-              ...(!input.global && { filter }),
+              ...(!input.global && filter && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
               ...(signed && { descriptions: true, sort: 'id' as const }),
               ...(focus && { text: readFeedFocus(focus) }),
@@ -384,6 +387,36 @@ export function createNativeFeedPorts(
               access: deps.access,
               actor,
               deadline: input.deadline,
+              feedIntroductions: {
+                scope: !input.global && publicCatalogue ? ('subjects' as const) : ('mixed' as const),
+                async select(ids: readonly string[]) {
+                  const eligible = new Set<string>();
+                  // Discovery may present 200 candidates. Each placement read is bounded to 100.
+                  for (let start = 0; start < ids.length; start += 100) {
+                    const pins = await readFeedIntroductionPins(
+                      deps,
+                      capabilities,
+                      ids.slice(start, start + 100),
+                      actor,
+                      input.languages,
+                      input.deadline,
+                    );
+                    for (const [id, pin] of pins) {
+                      const previous = introductions.get(id);
+                      if (
+                        previous &&
+                        (previous.language !== pin.language ||
+                          previous.postId !== pin.postId ||
+                          previous.revisionId !== pin.revisionId)
+                      )
+                        continue;
+                      introductions.set(id, pin);
+                      eligible.add(id);
+                    }
+                  }
+                  return eligible;
+                },
+              },
               ...(signed && {
                 feedWindow: {
                   candidateLimit: input.candidateLimit,
@@ -410,8 +443,8 @@ export function createNativeFeedPorts(
                 const item = feedDiscoveryItem(hit);
                 if (
                   !input.global &&
-                  publicCatalogue &&
-                  (item.key.owner !== 'semantic' || !kinds.includes(item.key.kind))
+                  ((publicCatalogue && item.key.owner !== 'semantic') ||
+                    (input.kind !== undefined && input.kind !== item.key.kind))
                 )
                   throw new ProblemError('dependency_unavailable');
                 return { item, ...discoveryQuestionWitness(hit) };
@@ -904,8 +937,9 @@ export function createNativeFeedPorts(
             (await advice.finish(current as Parameters<typeof advice.finish>[0])) as FeedItem[],
         };
       },
-      prepareRecommendations(items, actor, languages, deadline) {
-        return prepareFeedRecommendations(
+      async prepareRecommendations(items, actor, languages, deadline) {
+        let unavailable = false;
+        const publish = await prepareFeedRecommendations(
           deps,
           capabilities,
           items,
@@ -913,7 +947,30 @@ export function createNativeFeedPorts(
           languages,
           deadline,
           (error) => sourceState(error, capabilities),
+          () => {
+            unavailable = true;
+          },
         );
+        if (!publish) return;
+        return async (admitted: FeedItem[]) => {
+          const current = await publish(admitted);
+          const released = current.filter((item) => {
+            if (item.source !== 'discovery' || item.destination.kind !== 'subject') return true;
+            const pin = introductions.get(item.key.id);
+            const about = 'about' in item.summary ? item.summary.about : undefined;
+            return (
+              pin &&
+              about &&
+              pin.language === about.language &&
+              pin.postId === about.revision.postId &&
+              pin.revisionId === about.revision.revisionId
+            );
+          });
+          return {
+            items: released,
+            ...(unavailable && released.length < current.length && { rewind: new Set<FeedLane>(['discovery']) }),
+          };
+        };
       },
       async subjectReactions(items, actor, deadline) {
         const subjectLanes = new Set(

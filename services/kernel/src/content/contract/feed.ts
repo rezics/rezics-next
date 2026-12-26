@@ -543,7 +543,7 @@ export type FeedFinishPort = Readonly<{
     actor: FeedActor,
     languages: readonly string[],
     deadline: number,
-  ): Promise<((admitted: FeedItem[]) => Promise<FeedItem[]>) | undefined>;
+  ): Promise<((admitted: FeedItem[]) => Promise<FeedFinishResult>) | undefined>;
   followSupport(items: FeedItem[], actor: FeedActor, deadline: number): Promise<FeedFinishResult>;
   viewerFollows?(
     items: readonly FeedItem[],

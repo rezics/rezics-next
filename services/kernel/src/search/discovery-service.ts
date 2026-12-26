@@ -463,10 +463,16 @@ function executeDiscoverySearch(
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
     const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
       discoveryRegistryDigest(registry, kindDirectory, omitted);
+    const introductions = context.feedIntroductions;
+    const feedRelease = introductions ? `${digest}:${introductions.scope}` : digest;
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
-      request: { ...admitted.bindingRequest, realmObservation: realmPopulation?.observation ?? null },
+      request: {
+        ...admitted.bindingRequest,
+        realmObservation: realmPopulation?.observation ?? null,
+        ...(introductions && { feedIntroductions: introductions.scope }),
+      },
     };
     const kindBinding = { ...binding, operation: `${binding.operation}.kinds` };
     const now = config.now();
@@ -626,7 +632,7 @@ function executeDiscoverySearch(
           if (
             !Array.isArray(saved) ||
             saved.length !== 3 ||
-            saved[0] !== digest ||
+            saved[0] !== feedRelease ||
             saved[1] !== checkedRegistryDigest ||
             !discoveryTuple(saved[2], admitted.sort)
           )
@@ -644,6 +650,7 @@ function executeDiscoverySearch(
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
           ...(feedAfter ? { after: feedAfter } : {}),
+          ...(introductions && { feedIntroductions: introductions.scope }),
           ...(context.feedWindow && admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
@@ -660,7 +667,7 @@ function executeDiscoverySearch(
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
       let homeAfter = home?.after;
-      const bookView = !context.feedWindow && isBookViewRequest(request);
+      const bookView = !introductions && !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
         config.readBookRankWindow &&
@@ -680,7 +687,8 @@ function executeDiscoverySearch(
       if (context.bookStockRank?.kind === 'borrow' && !terminalBook) throw ready();
       const terminal =
         terminalBook ??
-        (!context.feedWindow &&
+        (!introductions &&
+        !context.feedWindow &&
         !observationOpened &&
         kindPhysical === undefined &&
         !realmPopulation &&
@@ -800,6 +808,14 @@ function executeDiscoverySearch(
             config.disclosure,
           ),
         );
+      // Content checks current Subject candidates only, after Search has applied the reader's
+      // independent disclosure, filter and realm. Keep the original current map for Search FINAL.
+      async function eligibleSubjects(current: Iterable<DiscoveryUnionHit>) {
+        if (!introductions) return;
+        const ids = new Set<string>();
+        for (const { key } of current) if (key.owner === 'semantic') ids.add(key.id);
+        return ids.size ? introductions.select([...ids]) : ids;
+      }
       const selectRows = async (
         candidates: readonly DiscoveryEngineHit[],
         observedExhausted: boolean,
@@ -814,16 +830,18 @@ function executeDiscoverySearch(
         // A prior private activity may suppress a discovery. Consult that
         // bounded set only after ordinary current disclosure, never as authority.
         const recent = context.feedWindow?.recentObjects;
+        const subjects = await eligibleSubjects(current.values());
         const selected = selectCurrentPredicatePage(candidates, current, {
-          ...(recent && {
-            identity: (_candidate: DiscoveryEngineHit, hit: DiscoveryUnionHit | undefined) => {
-              if (!hit) return;
-              const object = `${hit.key.owner}:${hit.key.id}`;
-              if (!recent.has(object)) return predicateIdentity(hit.key);
-              prior.add(object);
-              return;
-            },
-          }),
+          identity: (_candidate, hit) => {
+            if (!hit) return;
+            const { key } = hit;
+            if (key.owner === 'semantic' && subjects && !subjects.has(key.id)) return;
+            if (key.owner !== 'semantic' && introductions?.scope === 'subjects') return;
+            const object = `${key.owner}:${key.id}`;
+            if (!recent?.has(object)) return predicateIdentity(key);
+            prior.add(object);
+            return;
+          },
           limit: remaining,
           exhausted: observedExhausted,
           seen,
@@ -958,7 +976,8 @@ function executeDiscoverySearch(
             exhausted = rows.length < size && selected.consumed === rows.length;
             if (exhausted || hits.length === admitted.limit) break;
           }
-          if (!exhausted && (hits.length !== admitted.limit || !homeAfter)) throw ready();
+          // Home can advance a sparse window when a selected Post is no longer readable.
+          if (!exhausted && ((!introductions && hits.length !== admitted.limit) || !homeAfter)) throw ready();
           finalCurrent = async () => {
             for (const { rows, current } of original)
               if (!isDeepStrictEqual(current, await currentRows(rows))) return false;
@@ -1052,13 +1071,12 @@ function executeDiscoverySearch(
                 ? window.examined
                 : window.positions[result.hits.indexOf(lastUsed)]! + 1;
             exhausted = consumed === window.examined && window.exhausted;
-            // A private item already delivered is a known match, not a missing
-            // index proof. Publish the remaining authorized prefix if the native
-            // scan budget is spent and the cursor can still advance.
+            // A private duplicate or a declined placement still consumes its raw position.
+            // Keep only the authorized prefix when a bounded Feed window can advance.
             feedPrefix =
-              !!feedNext &&
-              prior.size > 0 &&
-              prior.size + hits.length >= admitted.limit &&
+              (introductions
+                ? consumed > 0 && (!context.feedWindow || !!feedNext)
+                : !!feedNext && prior.size > 0 && prior.size + hits.length >= admitted.limit) &&
               (round === 2 || examined === scanBound);
             const complete = exhausted || hits.length === admitted.limit || feedPrefix;
             await coverage.consume(batch.execution, consumed, complete);
@@ -1356,7 +1374,7 @@ function executeDiscoverySearch(
             projected.hits.map(({ key }) => {
               const candidate = selectedRaw.get(selectedIdentity(key));
               if (!candidate) throw ready();
-              return JSON.stringify([digest, registryDigest(), candidate.sort]);
+              return JSON.stringify([feedRelease, registryDigest(), candidate.sort]);
             }),
           );
           if (context.feedWindow?.onFirst && !feedAfter && feedFirst) {
@@ -1364,12 +1382,12 @@ function executeDiscoverySearch(
             // nonempty tie-breakers sort strictly after empty strings, even for a
             // descending identifier. Newer arrivals cannot push this window away.
             const start = [...feedFirst.slice(0, -2), '', ''];
-            context.feedWindow.onFirst(JSON.stringify([digest, registryDigest(), start]));
+            context.feedWindow.onFirst(JSON.stringify([feedRelease, registryDigest(), start]));
           }
           projected.next = exhausted
             ? null
             : context.feedWindow
-              ? JSON.stringify([digest, registryDigest(), feedNext])
+              ? JSON.stringify([feedRelease, registryDigest(), feedNext])
               : home
                 ? await home.cursor(homeAfter!)
                 : bookCursor
@@ -1442,8 +1460,10 @@ function executeDiscoverySearch(
               const current = await ownerRead(raw.length, () =>
                 currentDiscoveryCandidates(registry, raw, admitted.filter, release, currentContext, config.disclosure),
               );
+              const subjects = await eligibleSubjects(current.values());
               return inputs.map((candidate, index) => {
                 const hit = candidate && current.get(candidate);
+                if (hit?.key.owner === 'semantic' && subjects && !subjects.has(hit.key.id)) return;
                 return hit && selectedIdentity(hit.key) === selectedIdentity(keys[index]!) ? hit : undefined;
               });
             },
