@@ -1,3 +1,4 @@
+import type { SearchText } from '../../../../../packages/search-text/src/index.ts';
 import { isCollectionTarget } from '@rezics/operations/resource';
 import { exampleSearchLink } from './search-link';
 import {
@@ -365,7 +366,8 @@ type SearchInput = {
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
   representation?: string;
   prepareShare?: boolean;
-  text?: string;
+  text?: SearchText;
+  emptyRecovery?: boolean;
   filter?: DiscoveryFilterDocument;
   sort?: string;
   cursor?: string;
@@ -376,13 +378,24 @@ type SearchInput = {
   facets?: { property: string; size?: number; cursor?: string }[];
 };
 type CatalogueHit = Extract<DiscoveryHit, { summary: { kind: 'subject' } }>;
+function matchesText(text: SearchText, values: string[]): boolean {
+  if (typeof text === 'string') return values.some((value) => value.includes(text.trim().toLocaleLowerCase()));
+  if (text.kind === 'not') return !matchesText(text.child, values);
+  if (text.kind === 'and') return text.children.every((child) => matchesText(child, values));
+  if (text.kind === 'or') return text.children.some((child) => matchesText(child, values));
+  return 'value' in text && matchesText(text.value, values);
+}
+
 function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } = {}) {
-  const text = input.text?.trim().toLocaleLowerCase();
+  const text = input.text;
   const accepts = (entry: ReviewItem) =>
     matches(entry, input.filter) &&
     (!text ||
-      [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].some((value) =>
-        value.toLocaleLowerCase().includes(text),
+      matchesText(
+        text,
+        [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].map((value) =>
+          value.toLocaleLowerCase(),
+        ),
       ));
   const catalogue = editor
     ? [...reviewItemMap.values()]
@@ -485,7 +498,7 @@ export function collectionReviewCard(kind: ReviewCollection, members: ReturnType
 
 function directoryAnswer(input: SearchInput) {
   const selection = input.collectionDirectory;
-  const query = input.text?.trim().toLocaleLowerCase();
+  const query = typeof input.text === 'string' ? input.text.trim().toLocaleLowerCase() : undefined;
   const kinds: ReviewCollection[] = [
     'books',
     'media',
@@ -620,8 +633,26 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     descriptions: entry.description ? { en: entry.description } : {},
     facts: reviewFacts(entry),
   });
-  if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate };
+  const atlas = reviewBooks[0]!;
+  const title = atlas.labels.en!;
+  const recovery =
+    !input.cursor &&
+    !selected.length &&
+    input.emptyRecovery !== false &&
+    !input.scope &&
+    input.text === 'The Atlas of Quiet Harbuors' &&
+    matches(atlas, input.filter)
+      ? {
+          emptyRecovery: {
+            status: 'ready' as const,
+            alternatives: [{ query: title, label: title }],
+            actions: [{ kind: 'edit-query' as const }],
+          },
+        }
+      : {};
+  if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate, ...recovery };
   const page: DiscoveryPage = {
+    ...recovery,
     applicability: { type: 'all', statement: 'all' },
     hits: selected.map((entry) => ({
       key: { owner: 'semantic', kind: entry.type, route: 0, id: entry.id },

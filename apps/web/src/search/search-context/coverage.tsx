@@ -37,7 +37,7 @@ export function SearchCoverage({
   data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
   observation: { as_of: string; freshness?: unknown };
   locale: string;
-  refreshHref: string;
+  refreshHref?: string;
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
@@ -172,11 +172,11 @@ export function SearchCoverage({
               >
                 {m.search_context_refresh({}, options)}
               </Button>
-            ) : (
+            ) : refreshHref ? (
               <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
                 {m.search_context_refresh({}, options)}
               </a>
-            )}
+            ) : null}
           </div>
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}

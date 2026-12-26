@@ -20,6 +20,7 @@ import {
   Radio,
   RefreshCw,
   Rss,
+  Search,
 } from 'lucide-react';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PageSort } from '../features/feed/page-sort';
@@ -38,9 +39,11 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { languageName } from '../subject/language';
 import { FeedEditor, type Edit } from './editor';
 import { FeedNavigation } from './navigation';
+import { ManageSearchFeed } from './search-editor';
+import { SearchReader } from './search-reader';
 import { InterestEditor } from './topic-editor';
 import { TopicReader } from './topic-books';
-import { topicKey, type TopicFeed } from './topics';
+import { topicKey } from './topics';
 import {
   eventLabel,
   feedLimitReached,
@@ -49,11 +52,11 @@ import {
   homeFeedTabLink,
   isPreset,
   preset,
-  saveDefinition,
+  toggleFeedPin,
   sourceLabel,
   type Activity,
   type FeedDefinition,
-  type FeedMix,
+  type PinnableFeed,
   type FeedSource,
 } from './model';
 import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
@@ -74,30 +77,11 @@ const icons = {
 };
 const operations = ['follow.list'] as const;
 
-function PinFeed({ feed }: { feed: FeedDefinition | FeedMix | TopicFeed }) {
+function PinFeed({ feed }: { feed: PinnableFeed }) {
   const { busy, settings, save } = useContext(SidebarContext);
   if (!save) return null;
   const label = feed.pinned ? m.feeds_unpin() : m.feeds_pin();
   const full = 'sources' in feed && feedLimitReached(settings) && !settings.feeds?.some((item) => item.id === feed.id);
-  function toggle() {
-    const next =
-      'terms' in feed
-        ? {
-            ...settings,
-            topicFeeds: (settings.topicFeeds ?? []).map((item) =>
-              item.id === feed.id ? { ...item, pinned: !item.pinned } : item,
-            ),
-          }
-        : 'stream' in feed
-          ? {
-              ...settings,
-              feedMixes: (settings.feedMixes ?? []).map((mix) =>
-                mix.id === feed.id ? { ...mix, pinned: !mix.pinned } : mix,
-              ),
-            }
-          : saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned });
-    void save?.(next);
-  }
   return (
     <Button
       type="button"
@@ -107,7 +91,7 @@ function PinFeed({ feed }: { feed: FeedDefinition | FeedMix | TopicFeed }) {
       aria-label={label + ' · ' + feed.title}
       aria-pressed={!!feed.pinned}
       disabled={busy || full}
-      onClick={toggle}
+      onClick={() => void save(toggleFeedPin(settings, feed))}
     >
       <Pin aria-hidden className={feed.pinned ? 'fill-current' : 'text-muted-foreground'} />
     </Button>
@@ -155,25 +139,59 @@ function Description({ feed, linkCollection }: { feed: FeedDefinition; linkColle
 }
 
 function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edit) => void }) {
-  const { save, busy, settings } = useContext(SidebarContext);
+  const { save, busy, settings, customize } = useContext(SidebarContext);
   const locale = getLocale();
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading>{m.feeds_title()}</PageHeading>
-        {save && (
-          <Button
-            disabled={busy}
-            onClick={() =>
-              edit({ mode: 'new', feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true } })
-            }
-          >
-            <Plus aria-hidden />
-            {m.feeds_new()}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {customize}
+          {save && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                edit({
+                  mode: 'new',
+                  feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true },
+                })
+              }
+            >
+              <Plus aria-hidden />
+              {m.feeds_new()}
+            </Button>
+          )}
+        </div>
       </header>
       <p className="mt-2 text-sm text-muted-foreground">{m.feeds_intro()}</p>
+      <section className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{m.feeds_search_heading()}</h2>
+          <ShellPathLink
+            path="/search"
+            href={'/' + locale + '/search'}
+            className="ui-control inline-flex items-center gap-2 text-sm underline-offset-4 hover:underline"
+          >
+            <Search aria-hidden className="size-4" />
+            {m.nav_search()}
+          </ShellPathLink>
+        </div>
+        <ul className="divide-y">
+          {settings.searchFeeds?.map((search) => (
+            <li key={search.id} className="flex min-w-0 items-center gap-1">
+              <ShellPathLink
+                path={feedPath(search.id)}
+                href={'/' + locale + feedPath(search.id)}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+              >
+                <Rss aria-hidden className="size-4 shrink-0" />
+                <bdi>{search.title}</bdi>
+              </ShellPathLink>
+              <PinFeed feed={search} />
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{m.feeds_topic_feeds()}</h2>
@@ -861,6 +879,7 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
   const { settings, busy, save } = useContext(SidebarContext);
   const feeds = feedsFor(settings);
   const feed = feeds.find((candidate) => candidate.id === id);
+  const search = settings.searchFeeds?.find((item) => item.id === id);
   const topic = settings.topicFeeds?.find((item) => item.id === id);
   const [edit, setEdit] = useState<Edit>();
   return (
@@ -881,6 +900,12 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               <ArrowLeft className="size-4" aria-hidden />
               {m.feeds_title()}
             </ShellPathLink>
+            {search && save && (
+              <div className="flex items-center gap-1">
+                <PinFeed feed={search} />
+                <ManageSearchFeed feed={search} locale={locale} />
+              </div>
+            )}
             {feed && save && (
               <div className="flex flex-wrap items-center gap-1">
                 <PinFeed feed={feed} />
@@ -900,7 +925,14 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               </div>
             )}
           </div>
-          {topic ? (
+          {search ? (
+            <div className="min-w-0 px-3 sm:px-0">
+              <PageHeading>
+                <bdi>{search.title}</bdi>
+              </PageHeading>
+              <SearchReader feed={search} />
+            </div>
+          ) : topic ? (
             <>
               <PageHeading>
                 <bdi>{topic.title}</bdi>

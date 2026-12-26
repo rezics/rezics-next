@@ -1,4 +1,5 @@
 import { parseText } from '../../../../packages/search-text/src/index.ts';
+import { usesQueryTextOperators } from './query-text-operators';
 import { parseFilter } from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { problemCode } from './refinement/request';
@@ -90,6 +91,11 @@ export function isFilteredBookSearch(params: SearchLoaderDeps): boolean {
   );
 }
 
+// The header can enable operators even for ordinary titles. Native spelling recovery accepts literal text only.
+function searchText({ query, syntax }: SearchLoaderDeps) {
+  return syntax && usesQueryTextOperators(query) ? parseText(query) : query;
+}
+
 export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]) {
   const types = bookCatalogueSelection(params);
   if (!types) return null;
@@ -98,7 +104,7 @@ export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: 
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,
-    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
+    ...(params.query ? { text: searchText(params) } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
   } satisfies SubjectSearchRequest;
 }
@@ -118,7 +124,7 @@ function searchPredicates(params: SearchLoaderDeps, languages: string[]) {
   return {
     descriptions: true,
     languages: params.languages ?? languages,
-    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
+    ...(params.query ? { text: searchText(params) } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
     ...(params.sort ? { sort: params.sort } : {}),
     ...(clauses.length ? { filter: { and: clauses } } : {}),

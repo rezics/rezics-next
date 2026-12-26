@@ -155,7 +155,10 @@ function LoadedVisitResults({
   session: string | null;
   signedOut: boolean;
 }) {
-  const { data, readerOwner, retry } = useSearchQuery(locale, request, reader, { pathname, standalone: true });
+  const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
+    pathname,
+    standalone: true,
+  });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
     <SearchResultsView
@@ -166,6 +169,7 @@ function LoadedVisitResults({
       session={session}
       readerOwner={readerOwner}
       onRetry={retry}
+      onCheckSpelling={checkSpelling}
       {...(realms.data ? { realmDiscovery: realms.data } : {})}
       standalone
     />
