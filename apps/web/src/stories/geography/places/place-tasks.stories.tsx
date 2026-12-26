@@ -444,7 +444,7 @@ export const ReviewAndRetry: Story = {
     expect(heading).toHaveTextContent(m.rwgeoentry_proposal());
     const references = canvas.getByText(m.geography_review_references());
     await userEvent.click(references);
-    expect(canvas.getByText(area)).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(area)).toBeVisible());
     expect(canvas.getByText(candidate)).toBeVisible();
     await userEvent.click(references);
     expect(canvas.queryByLabelText(m.geography_review_candidate())).toBeNull();
@@ -462,7 +462,7 @@ export const ReviewAndRetry: Story = {
     await waitFor(() => expect(confirm).toHaveFocus());
     const summary = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
     await userEvent.click(summary.getByText(m.geography_review_references()));
-    expect(summary.getByText(area)).toBeVisible();
+    await waitFor(() => expect(summary.getByText(area)).toBeVisible());
     expect(summary.getByText(candidate)).toBeVisible();
     expect(summary.getByText('121.5654, 25.033')).toBeVisible();
     expect(summary.getByText(id(10))).toBeVisible();
@@ -479,7 +479,7 @@ export const ReviewAndRetry: Story = {
     await canvas.findByText(m.geography_review_uncertain());
     const retry = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
     await userEvent.click(retry.getByText(m.geography_review_references()));
-    expect(retry.getByText('Q1867$' + id(11))).toBeVisible();
+    await waitFor(() => expect(retry.getByText('Q1867$' + id(11))).toBeVisible());
     expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
     expect(canvas.queryByRole('radio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
