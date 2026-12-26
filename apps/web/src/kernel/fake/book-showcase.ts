@@ -4,9 +4,8 @@ import {
   publicRelatedWorkStatement,
   rankRelatedWorks,
   relatedWorkProperties,
-  definedViews,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -110,8 +109,8 @@ export type BookScenario =
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
-  | 'translation'
-  | 'translation-uncertain'
+  | 'narration'
+  | 'narration-uncertain'
   | 'limited'
   | 'long'
   | 'short'
@@ -157,11 +156,11 @@ function bookHistory() {
   };
 }
 
-export const translationQuestion = {
+export const narrationQuestion = {
   id: bookId(9701),
   realmId: bookRealm,
-  label: 'Would you recommend this translation?',
-  meaning: 'Consider how Mara Chen conveys the voices of the two narrators.',
+  label: 'How distinct are the two narrators in this work?',
+  meaning: 'Consider how each narrator tells the story across the work as a whole.',
   revision: 1,
   lifecycle: { state: 'active', revision: 1 },
   grain: 'work',
@@ -185,7 +184,7 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
-    translation: scenario === 'translation' || scenario === 'translation-uncertain',
+    narration: scenario === 'narration' || scenario === 'narration-uncertain',
     interrupted: null as { key: string; body: string } | null,
     libraryEntries,
     history,
@@ -473,8 +472,7 @@ export function bookShowcasePage(
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = bookSubjectMap.get(id)!;
-  const target = { type: item.type, bases: release.types[item.type]!.bases };
-  const resolved = resolveView(profile, target, view)!;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, release, item.type, view)!;
   const context: SelectedContext = options.realm
     ? { id: bookContext, population: { kind: 'realm', id: options.realm, title: 'The Tide Archive reading group' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -485,7 +483,9 @@ export function bookShowcasePage(
     {
       subject: id,
       context,
-      ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
+      ...(view === 'overview' && literaryReaderType(item.type, release.types[item.type]!.bases)
+        ? { literaryReviewPreview: true }
+        : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
       ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
@@ -668,7 +668,7 @@ export function bookShowcasePage(
     template: { scope: resolved.scope, key: resolved.key },
     document,
     streams,
-    views: definedViews(profile, target),
+    views,
     catalogue: {
       state: 'released',
       type: item.type,
@@ -826,9 +826,9 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     };
     const previous = votes.get(pair);
     const key = request.headers.get('idempotency-key');
-    if (questionId === translationQuestion.id) {
+    if (questionId === narrationQuestion.id) {
       if (
-        !visit.translation ||
+        !visit.narration ||
         id !== book.id ||
         request.headers.has('x-rating-observation') ||
         !key ||
@@ -848,12 +848,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
       audience: audience ?? previous?.audience ?? 'private',
       revision: (previous?.revision ?? 0) + 1,
     });
-    if (
-      questionId === translationQuestion.id &&
-      visit.scenario === 'translation-uncertain' &&
-      !visit.interrupted &&
-      key
-    ) {
+    if (questionId === narrationQuestion.id && visit.scenario === 'narration-uncertain' && !visit.interrupted && key) {
       visit.interrupted = { key, body };
       return { status: 503, code: 'dependency_unavailable' };
     }
@@ -966,7 +961,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/follows',
     story: ({ request }) =>
-      selected.translation && new URL(request.url).searchParams.get('targetType') === 'realm'
+      selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
         ? {
             status: 200,
             follows: [
@@ -984,8 +979,8 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: '/v1/rating-questions/' + translationQuestion.id,
-    story: () => (selected.translation ? { status: 200, ...translationQuestion } : undefined),
+    path: '/v1/rating-questions/' + narrationQuestion.id,
+    story: () => (selected.narration ? { status: 200, ...narrationQuestion } : undefined),
   },
   {
     method: 'GET',
@@ -1299,7 +1294,7 @@ export const routes: FakeRoute[] = [
       const figure =
         ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
-      if (selected.translation && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
+      if (selected.narration && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
         const question = new URL(request.url).searchParams.get('question');
         const members = ratingsFixtures['subject-ratings-realms'].aggregate.figures[2]!;
         return {
@@ -1307,7 +1302,7 @@ export const routes: FakeRoute[] = [
           subject: book.id,
           question,
           figures: [
-            question === translationQuestion.id
+            question === narrationQuestion.id
               ? { population: bookRealm, count: 0, freshness: { asOf: null, updating: false } }
               : { ...members, population: bookRealm },
           ],

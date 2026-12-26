@@ -81,6 +81,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     key: symbol;
     id: string;
     item?: string;
+    review?: boolean;
     reservation?: string;
     revision?: number;
   }>();
@@ -124,6 +125,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   }
   const learned = new Map<string, Interests>();
   let hidden = 0;
+  let affected: G | undefined;
   const ranked = !active
     ? input
     : input.map((group, index) => {
@@ -142,6 +144,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
           manual: !!manual,
         });
         tail = page.tail;
+        if (page.filtered || page.limited) affected ??= base;
         hidden += page.filtered + page.limited;
         if (limits && next) checkpoints.push(capCheckpoint(limits, next, tail));
         return { ...group, items: page.items };
@@ -163,7 +166,9 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   const target =
     opened && edit.item
       ? groups.find((g) => g.items.some((item) => item.id === edit.item))
-      : groups.find((g) => g.items.length);
+      : opened && edit.review && affected
+        ? affected
+        : groups.find((g) => g.items.length);
   const candidates = opened && target ? target.items.map(describe) : [];
   const selected = opened && edit.item ? target?.items.find((item) => item.id === edit.item) : undefined;
   const entry = (item: string): MenuEntry[] =>
@@ -178,10 +183,33 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
           },
         ]
       : [];
+  const hiddenLabel =
+    hidden === 1 ? m.feeds_tune_hidden_one() : hidden ? m.feeds_tune_hidden({ count: hidden }) : undefined;
+  const review = available && hiddenLabel && (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ui-control"
+      disabled={busy}
+      onClick={() => setEdit({ key: session.key, id, review: true })}
+    >
+      {m.feeds_tune_review()}
+    </Button>
+  );
   return {
     groups: ranked,
     active,
-    hidden,
+    hiddenLabel,
+    review,
+    hiddenNotice: hiddenLabel && (
+      <div className="flex flex-wrap items-center gap-x-1 text-sm">
+        <span role="status" className="text-muted-foreground">
+          {hiddenLabel}
+        </span>
+        {review}
+      </div>
+    ),
     visibleIds(items: T[]) {
       return (
         active
@@ -216,6 +244,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
         {opened && (!edit.item || selected) && (
           <TuneFeed
             key={edit.revision ?? 0}
+            review={!!edit.review}
             rule={reviewSaved ?? rule}
             trial={reviewSaved ? 'saved' : temporary ? 'active' : undefined}
             items={candidates}

@@ -150,6 +150,31 @@ test('empty Home offers destinations for the current stream and filter scope', (
   }
 });
 
+test('only exhausted guest discovery opens the localized Book catalogue from its empty state', () => {
+  const locale = 'zh-Hant';
+  for (const [state, input, expected] of [
+    ['empty', {}, true],
+    ['sparse', {}, false],
+    ['preparing', {}, false],
+    ['empty', { kind: 'schema:Book' }, false],
+    ['empty', { cursor: 'previous-page' }, false],
+  ] as const) {
+    const browser = documentFor(
+      <HomeFeed
+        locale={locale}
+        signedOut
+        result={{ state: 'ready', page: homeFeedStoryPage(locale, false, state) }}
+        input={{ stream: 'home', ...input }}
+      />,
+    );
+    const frame = browser.document.querySelector('[data-slot=empty-state]')!;
+    const catalogue = frame.querySelector(`a[href="/${locale}/books?view=catalogue"]`);
+    expect(!!catalogue).toBe(expected);
+    expect(!!frame.querySelector(`a[href="/${locale}/search"]`)).toBe(!expected);
+    browser.happyDOM.abort();
+  }
+});
+
 test('failed Home requests expose only allowed recovery and return to the localized page', () => {
   const locale = 'de';
   for (const state of [
@@ -181,7 +206,8 @@ test('failed Home requests expose only allowed recovery and return to the locali
     } else if (state === 'closed' || state === 'denied' || state === 'loading') {
       expect(frame.querySelector('button, a')).toBeNull();
     } else {
-      const action = state === 'cursor' ? m.home_feed_restart({}, { locale }) : m.library_follow_retry({}, { locale });
+      const action =
+        state === 'cursor' ? m.home_feed_restart({}, { locale }) : m.home_feed_retry_discovery({}, { locale });
       expect(frame.querySelector('button')?.textContent).toBe(action);
     }
     browser.happyDOM.abort();
@@ -243,11 +269,15 @@ test('partial refresh keeps rows, caller actions and focus; each explicit retry/
     expect(view.host.querySelectorAll('[role=status]')).toHaveLength(1);
     expect(view.host.querySelector('[role=status]')?.textContent).toBe(messages.partial as string);
     expect(view.host.querySelector('[data-slot=empty-state]')).toBeNull();
+    const button = (text: string) =>
+      [...view.host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === text)!;
+    const retryButton = button(messages.retry as string);
+    retryButton.focus();
+    await act(async () => retryButton.click());
+    expect(view.browser.document.activeElement).toBe(retryButton);
     expect(retries + next + restarts).toBe(0);
     await act(async () => view.root.render(<Results result={{ ...partial, items: [] }} {...callbacks} />));
     expect(view.host.querySelector('a[href="/en/search"]')).not.toBeNull();
-    const button = (text: string) =>
-      [...view.host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === text)!;
     await act(async () => button(messages.retry as string).click());
     await act(async () => button('Next prepared page').click());
     expect([retries, next, restarts]).toEqual([1, 1, 0]);

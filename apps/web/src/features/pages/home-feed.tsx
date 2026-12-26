@@ -357,6 +357,8 @@ export function HomeFeed({
       returnReading.delete(router);
     }
     restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) => {
+      if (id === 'book-catalogue')
+        return region.querySelector<HTMLAnchorElement>('a[data-history-return-key="book-catalogue"]') ?? undefined;
       const row = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
         (row) => row.dataset.feedId === id,
       );
@@ -539,6 +541,7 @@ export function HomeFeed({
   const refreshing = bindings?.snapshot.refreshing;
   const retryBatches = bindings?.snapshot.retryBatches;
   const retryBatch = retryBatches?.[0];
+  const retryIncomplete = !!retryBatch && retryBatch.result === incomplete?.result;
   const canRequest = !!next && !!onNext && !stale && !refreshing && !retryBatch;
   const canContinue = canRequest && !appending;
   const batchLabel = groups.length > 1 ? m.home_feed_batch_sort({}, options) : m.sort_page({}, options);
@@ -695,7 +698,7 @@ export function HomeFeed({
       : result.state === 'loading'
         ? { state: 'loading', code: result.code }
         : { state: result.state, code: result.code };
-  const emptyContext: FeedEmptyContext = tuning.hidden
+  const emptyContext: FeedEmptyContext = tuning.hiddenLabel
     ? 'filtered'
     : displayed?.cursor
       ? 'continuation'
@@ -704,19 +707,25 @@ export function HomeFeed({
         : stream === 'following'
           ? 'following'
           : 'discovery';
-  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const emptyDiscovery =
+    !items.length && emptyContext === 'discovery' && page?.next === null && page.sources.discovery === 'ready';
+  // A signed-in reader may briefly have the public seed before the personal lanes arrive.
   const canStartBookDiscovery =
-    signedIn &&
-    emptyContext === 'discovery' &&
-    page?.next === null &&
-    !items.length &&
-    page.sources.discovery === 'ready' &&
-    page.sources.following === 'ready' &&
-    page.sources.continue === 'ready';
+    emptyDiscovery && signedIn && page.sources.following === 'ready' && page.sources.continue === 'ready';
+  const guestCatalogue =
+    emptyDiscovery && signedOut && !signedIn && !stale && !incomplete ? `/${locale}/books?view=catalogue` : undefined;
+  const fallback = emptyContext === 'discovery' && (!page || page.sources.discovery !== 'ready') && catalogue;
+  const searchExit = () => (
+    <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
+      {m.search_heading({}, options)}
+    </a>
+  );
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
-  if (tuning.hidden && !items.length) {
-    resultMessages.empty = m.feeds_tune_filtered();
-    resultMessages.sparse = m.feeds_tune_filtered();
+  if (!signedIn && emptyContext === 'discovery' && !incomplete?.input.cursor && !retryIncomplete)
+    resultMessages.retry = m.home_feed_retry_discovery({}, options);
+  if (tuning.hiddenLabel && !items.length) {
+    resultMessages.empty = tuning.hiddenLabel;
+    resultMessages.sparse = tuning.hiddenLabel;
   }
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
@@ -815,7 +824,9 @@ export function HomeFeed({
           <div className="flex flex-wrap items-center justify-center gap-2 py-2">
             {previousFailure && !backward && (
               <p role="alert" className="text-sm">
-                {resultMessages.failure[previousFailure.state]}
+                {previousFailure.state === 'unavailable'
+                  ? m.home_feed_previous_failed({}, options)
+                  : resultMessages.failure[previousFailure.state]}
               </p>
             )}
             {previous && onPrevious && previousFailure?.state !== 'cursor' && (
@@ -840,7 +851,7 @@ export function HomeFeed({
                 {backward
                   ? m.home_feed_loading({}, options)
                   : previousFailure
-                    ? resultMessages.retry
+                    ? m.home_feed_retry_previous({}, options)
                     : m.feeds_reading_previous({}, options)}
               </Button>
             )}
@@ -852,16 +863,14 @@ export function HomeFeed({
           </div>
         )}
         {readingSession.notice}
-        {!!tuning.hidden && !!items.length && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.feeds_tune_hidden({ count: tuning.hidden })}
-          </p>
-        )}
+        {(items.length > 0 || !!incomplete) && tuning.hiddenNotice}
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={refreshCard} />
         {signedIn && onSelect ? <h2 className="sr-only">{feedHeading}</h2> : null}
         {refreshFailure && !suppressResultMessage && (
           <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            {resultMessages.failure[refreshFailure.state]}
+            {refreshFailure.state === 'unavailable'
+              ? m.home_feed_page_failed({}, options)
+              : resultMessages.failure[refreshFailure.state]}
             <Button
               className="ui-control"
               variant="outline"
@@ -873,7 +882,7 @@ export function HomeFeed({
                 onRetry();
               }}
             >
-              {resultMessages.retry}
+              {m.home_feed_retry_page({}, options)}
             </Button>
           </div>
         )}
@@ -928,7 +937,7 @@ export function HomeFeed({
           onRetry={
             refreshFailure
               ? undefined
-              : incomplete && bindings && earlier?.length
+              : incomplete && bindings && (earlier?.length || retryIncomplete)
                 ? () => void bindings.window.refreshBatch(incomplete)
                 : onRetry
           }
@@ -950,7 +959,9 @@ export function HomeFeed({
               <div className="grid w-full justify-items-center gap-2">
                 {failure && !appending && (
                   <p role="alert" className="text-sm">
-                    {resultMessages.failure[failure.state]}
+                    {failure.state === 'unavailable'
+                      ? m.home_feed_more_failed({}, options)
+                      : resultMessages.failure[failure.state]}
                   </p>
                 )}
                 <Button
@@ -972,7 +983,7 @@ export function HomeFeed({
                   {(appending && !backward) || (busy && advancing.current)
                     ? m.home_feed_loading({}, options)
                     : failure
-                      ? resultMessages.retry
+                      ? m.home_feed_retry_more({}, options)
                       : stream === 'following'
                         ? m.home_feed_older({}, options)
                         : m.home_feed_more({}, options)}
@@ -987,12 +998,13 @@ export function HomeFeed({
           }
           emptyActions={
             <>
+              {!incomplete && tuning.review}
               {!paged && emptyContext === 'continuation' && !page?.next && onRestart ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={restart}>
                   {m.home_feed_restart({}, options)}
                 </Button>
               ) : null}
-              {emptyContext === 'filtered' && hasFilters ? (
+              {emptyContext === 'filtered' && hasFilters && (!tuning.hiddenLabel || filterSelections.length > 0) ? (
                 <Button
                   className="ui-control"
                   variant="outline"
@@ -1019,9 +1031,23 @@ export function HomeFeed({
                   </a>
                 </>
               ) : null}
-              <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
-                {m.search_heading({}, options)}
-              </a>
+              {guestCatalogue ? (
+                <a
+                  href={guestCatalogue}
+                  data-history-return-key="book-catalogue"
+                  className={buttonVariants({ className: 'ui-control' })}
+                  onClick={(event) => {
+                    if (!router || !returnOwner || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner))
+                      return;
+                    event.preventDefault();
+                    void router.navigate({ href: guestCatalogue });
+                  }}
+                >
+                  {m.books_catalogue_title({}, options)}
+                </a>
+              ) : (
+                searchExit()
+              )}
               {stream === 'following' && onSelect ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
                   {m.home_switch_to_home({}, options)}
@@ -1030,21 +1056,22 @@ export function HomeFeed({
             </>
           }
         />
-        {retryBatch ? (
+        {retryBatch && !retryIncomplete ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            {resultMessages.failure.unavailable}
+            {m.home_feed_page_failed({}, options)}
             <Button
               className="ui-control"
               variant="outline"
               disabled={!!refreshing}
               onClick={() => void bindings?.window.refreshBatch(retryBatch)}
             >
-              {resultMessages.retry}
+              {m.home_feed_retry_page({}, options)}
             </Button>
           </div>
         ) : null}
       </div>
-      {emptyContext === 'discovery' && (!page || page.sources.discovery !== 'ready') ? catalogue : null}
+      {fallback && (!page || items.length > 0) && searchExit()}
+      {fallback}
     </Root>
   );
   return (

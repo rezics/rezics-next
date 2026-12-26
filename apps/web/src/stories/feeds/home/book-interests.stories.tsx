@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
@@ -179,7 +179,7 @@ export const EmptyShelf: StoryObj<typeof meta> = {
     />
   ),
   play: async ({ canvas, userEvent }) => {
-    const button = await canvas.findByRole('button', { name: m.book_curate_find() });
+    const button = await canvas.findByRole('button', { name: m.books_discovery_find() });
     await userEvent.click(button);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expect(await canvas.findByRole('button', { name: m.books_discovery_shuffle() })).toBeVisible();
@@ -206,6 +206,37 @@ export const ContinueReading: StoryObj<typeof meta> = {
       }}
     />
   ),
+};
+export const Interests: StoryObj<typeof meta> = {
+  name: 'Choose a book interest from Feeds',
+  render: () => member('/feeds', 'start'),
+};
+export const InterestSuggestions: StoryObj<typeof meta> = {
+  name: 'Review another concept with an unsaved interest',
+  render: () => member('/feeds', 'start'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.feeds_topic_add() }));
+    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const search = () => editor.findByRole('combobox', { name: m.condition_concept_interest_search() });
+    const input = await search();
+    await userEvent.type(input, 'Mess');
+    await editor.findByRole('option');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(editor.queryByRole('option')).toBeNull());
+    await expect(input).toHaveValue('Mess');
+    await userEvent.keyboard('{End}e');
+    await editor.findByRole('option');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    const add = await editor.findByRole('button', { name: m.condition_concept_interest_tag() });
+    await expect(editor.getByText('0 / 16')).toBeVisible();
+    await userEvent.click(add);
+    const next = await search();
+    await expect(next).toHaveFocus();
+    await userEvent.type(next, 'Door');
+    await editor.findByRole('option');
+    await expect(editor.getByText('1 / 16')).toBeVisible();
+    await expect(editor.getByRole('button', { name: m.library_copy_save() })).toBeEnabled();
+  },
 };
 export const NewReader: StoryObj<typeof meta> = {
   name: 'Choose interests after trying the public shelves',

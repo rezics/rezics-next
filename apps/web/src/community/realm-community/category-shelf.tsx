@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { CommunityVisitApplication, RealmPublicationCategory } from '../contract/visit';
 import { ShelfContinuation, useShelfContinuationFocus } from '../publication-controls-view';
-import { realmReadingSelection, realmShelfReturn } from '../realm-reading-return';
+import { realmReadingSelection, realmShelfReturn, realmShelfRow } from '../realm-reading-return';
+import { realmReference } from '../realm-place';
 import type { PublishedSubject, RealmHome } from '../realm-page-model';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useShelfList } from '../realm-queries';
@@ -91,10 +92,16 @@ export function CategoryShelf({
   const ready = Boolean(shelf.continuation || shelf.failure);
   const identity = shelf.category?.key === category && !shelf.failure ? shelf.category : null;
   const confirmed = () => Boolean(identity && current() && !shelf.busy && shelf.continuation?.current());
+  const returning = returnFocus?.startsWith(`realm-${realmShelfRow[category]}-`);
+  const rowMissing =
+    returning &&
+    confirmed() &&
+    !shelf.items.some((item) => returnFocus === `realm-${realmShelfRow[category]}-${item.id}`);
   return (
     <RealmShelfSection
       node={category}
       title={title}
+      address={returning && realm.address ? realmReference(realm.id, realm.address) : undefined}
       focus={focus}
       continuation={
         <ShelfContinuation
@@ -109,6 +116,17 @@ export function CategoryShelf({
       {identity ? (
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 empty:hidden">
           <Follow targetId={identity.id} panelTarget={m.rwcatfollow_name({ realm: realm.title, category: title })} />
+          {confirmed() && selection.compare && (
+            <a
+              className="ui-touch-target inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+              href={selection.compare}
+              onClick={(event) => {
+                if (!confirmed()) event.preventDefault();
+              }}
+            >
+              {m.rwreading_previous()}
+            </a>
+          )}
           {confirmed() ? <CategoryReference category={category} path={returnTo} current={confirmed} /> : null}
         </div>
       ) : null}
@@ -121,6 +139,11 @@ export function CategoryShelf({
           current={current}
         />
       )}
+      {rowMissing && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.rwreading_moved()}
+        </p>
+      )}
       {shelf.items.length ? (
         <ul role="list" aria-label={title} className="min-w-0 sm:space-y-1">
           {shelf.items.map((subject) => (
@@ -129,6 +152,7 @@ export function CategoryShelf({
               key={subject.id}
               application={application}
               realmId={realm.id}
+              address={realm.address}
               subject={subject}
               back={
                 realmShelfReturn({

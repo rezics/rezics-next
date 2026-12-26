@@ -401,7 +401,9 @@ test('a closed Book refinement without metadata keeps separate removal links and
   const required = keyword('018f0000-0000-7000-8000-000000000021');
   const excluded = { not: keyword('018f0000-0000-7000-8000-000000000022') };
   const condition = { and: [required, excluded] };
-  const ranges = { 'schema:wordCount': { unit: '1', gte: 10000 } };
+  const words = { 'schema:wordCount': { unit: '1', gte: 10000 } };
+  const characters = { 'rezics:characterCount': { type: 'quantity' as const, unit: '1', gte: '1000000' } };
+  const ranges = { ...words, ...characters };
   const data = searchUnavailablePage({ ...plain, condition, ranges });
   data.recovery = { status: 'closed' };
   const panel = window.document.createElement('main');
@@ -413,7 +415,12 @@ test('a closed Book refinement without metadata keeps separate removal links and
   );
   expect(action?.getAttribute('href')).toBe(discoverySearchHref('en', plain));
   const links = [...panel.querySelectorAll('[data-search-constraints] a')].map((link) => link.getAttribute('href'));
-  for (const rest of [{ condition }, { condition: required, ranges }, { condition: excluded, ranges }])
+  for (const rest of [
+    { condition, ranges: words },
+    { condition, ranges: characters },
+    { condition: required, ranges },
+    { condition: excluded, ranges },
+  ])
     expect(links).toContain(discoverySearchHref('en', { ...plain, ...rest }));
 });
 

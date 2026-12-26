@@ -6,6 +6,8 @@ import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, type PageStoryContext } from '../../page';
+import { lanternBooks } from './book-namesakes';
+import { searchStoryResults } from './search-results-story';
 
 const as_of = '2026-12-19T00:00:00Z';
 const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
@@ -16,7 +18,7 @@ const tags = [
   { id: '018f0000-0000-7000-8000-000000000023', label: 'Friendship', schemes: [scheme] },
 ];
 
-/** Exercise the actual Search form and address with controlled suggestions and a terminal empty page. */
+/** A plain title finds two namesakes. Combined filters reach a terminal empty page. */
 function prepareBooks() {
   const release = prepareStoryServerRequests();
   const previous = globalThis.fetch;
@@ -47,6 +49,26 @@ function prepareBooks() {
         return Response.json({ subject: { id: item.id, labels: { en: item.label }, context: PAGE_GLOBAL_CONTEXT } });
       if (url.pathname === '/v1/subjects:search' && request.method === 'POST') {
         const body = await request.clone().json();
+        if (body.text === 'The Lantern Ferry' && !body.representation) {
+          return Response.json({
+            subjects: lanternBooks.map(({ id, type, labels, facts }) => ({
+              id,
+              type,
+              labels,
+              facts,
+              summary: {
+                id,
+                type,
+                types: [type],
+                creativeWork: true,
+                label: { language: 'en', value: labels.en },
+                cover: null,
+              },
+            })),
+            next: null,
+            as_of,
+          });
+        }
         if (body.representation === 'discovery-v1') {
           return Response.json({
             as_of,
@@ -74,13 +96,41 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Filters or Edit search. Try Journeys, Friendship and Deserts. The last tag has two schemes. This fixture returns a completed empty page for every combined search so each constraint can be removed independently.',
+          'Open Length & tags or choose Edit search in Search options. Enter 1000000 or paste 100 万字 in the character minimum. Try Journeys, Friendship and Deserts. The last tag has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const Namesakes: Story = {
+  render: () => (
+    <PageStory
+      prepareSessionOnEntry
+      visitor="Signed Out"
+      path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
+      prepareFixture={prepareBooks}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    const options = page.getByText(m.search_context_about(), { selector: 'summary' });
+    const feed = await page.findByText(m.feeds_search_save(), { selector: 'a' });
+    await expect(feed).not.toBeVisible();
+    await userEvent.click(options);
+    await expect(feed).toBeVisible();
+    const href = feed.getAttribute('href')!;
+    const returnTo = new URL(href, location.origin).searchParams.get('return_to')!;
+    const search = new URL(returnTo, location.origin);
+    await expect(search.searchParams.get('q')).toBe('The Lantern Ferry');
+    await expect(search.searchParams.get('type')).toBe('schema:Book');
+    await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
+    await expect(page.getByText(m.search_analysis())).toBeVisible();
+    await userEvent.click(options);
+  },
+};
 
 export const TitleAndTags: Story = {
   render: () => (
@@ -99,6 +149,7 @@ const selected = new URLSearchParams({
   type: 'schema:Book',
   language: 'en',
   filter: JSON.stringify({ saved: 'book/before-2000' }),
+  'r.rezics:characterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '1000000' }),
   'r.rezics:chapterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '100' }),
   condition: JSON.stringify({
     and: [
@@ -141,7 +192,7 @@ export const RemoveOne: Story = {
     await userEvent.click(await canvas.findByText(excluded));
     await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
     const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
-    for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount'])
+    for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
       await expect(remaining.get(key)).toBe(selected.get(key));
     await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!).and[0]);
     router.history.back();

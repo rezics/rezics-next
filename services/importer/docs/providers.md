@@ -72,6 +72,36 @@ Use `batch --manifest PATH` first. To execute, add `--run` and the connection an
 Keep credentials outside the manifest. Jobs run in order and stop on first failure. Completed jobs
 stand. Resume the affected source through its own journal.
 
+## Refresh one Wikidata word count
+
+For a Book already imported from Wikidata, supply one approved local Q-item with its numeric
+`lastrevid`. Use the same state file, API origin, source alias and exact QID. For example,
+to process a capture of Q571, set `DUMP` to the file containing that one item and run
+
+```sh
+bun "$tool" --source wikidata --source-alias "$ALIAS" --refresh-word-count Q571 \
+  --dump "$DUMP" --state "$STATE" --api "$API" --auth "$AUTH" \
+  --account "$ACCOUNT" --client "$CLIENT" --account-key "$ACCOUNT_KEY"
+```
+
+[Word refresh](../src/cli/wikidata-word-refresh.ts) compares the released P6570 conversion
+with the latest acknowledged row or later field observation. An unchanged count needs no API calls.
+Missing or ambiguous counts yield `omitted` and preserve the last known amount. Zero is a value.
+Older revisions and conflicting projections at one revision fail. Keep one state file for ordering.
+
+A change requires a readable Book and an open facts group. The client requests only
+`subject:batch_write`, `statement:propose` and `source_fence:read`. It submits one cited
+`schema:wordCount` proposal for review. Save the JSON output of `proposed` for the
+[on-demand status command](contribution.md#prepare-and-submit). For `already-proposed` the service
+reused a candidate. Keep the original receipt for its exact revision.
+Neither changes the public selection, including manual corrections and clears. The command never
+creates Subjects, retracts candidates or advances the whole-record baseline. A separate ordinary
+import still reconciles the whole row, including previously proposed facts.
+
+After an interrupted write, retry the identical capture with the same service identity before
+processing another revision or running a whole-row import. The saved request and key allow the
+service to return the original receipt. Resolve outstanding ordinary imports first.
+
 ## Source formats
 
 [Registration](../src/providers/registration-contract.ts) owns the source identity, converter,

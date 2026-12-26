@@ -6,6 +6,7 @@ import { CreateTermsReview } from './create-terms-review';
 import type { StatementFieldsRead } from './statement-editor-view';
 import { ResourceDetails } from '../../resource-details';
 import { IdentifierDetail } from '../../resource-identifier';
+import { bookCountProperty } from './statement-edit-application';
 import { StatementSummary } from './statement-summary';
 import type { PublicationItem, PublicationProfile } from './publication-editor';
 import {
@@ -62,7 +63,11 @@ export function PublicationReview({
       >
         {m.publication_review({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.publication_review_intro({}, o)}</p>
+      <p className="text-sm text-muted-foreground">
+        {profile.id === 'bf:Instance' && reviewedFacts.some(({ property }) => bookCountProperty(property))
+          ? m.book_count_publication({}, o)
+          : m.publication_review_intro({}, o)}
+      </p>
       <section className="min-w-0 space-y-3">
         <div className="flex min-w-0 items-center gap-x-2">
           <ContentItemHeading level={3} lang={profile.labelLang ?? undefined} className="text-lg font-semibold">

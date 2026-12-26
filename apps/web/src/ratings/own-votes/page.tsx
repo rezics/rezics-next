@@ -315,7 +315,9 @@ export function OwnVotesWorkspace({
   const activeEntry = selectedPair ? (index.get(selectedPair) ?? null) : null;
   useEffect(() => {
     if (selectedPair && selection.current?.active)
-      workspace.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button')?.focus();
+      workspace.current
+        ?.querySelector<HTMLButtonElement>('[data-selected="true"] button[aria-pressed="true"]')
+        ?.focus();
   }, [selectedPair]);
   useLayoutEffect(() => {
     const status = removalStatus.current;

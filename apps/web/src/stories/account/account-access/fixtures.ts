@@ -52,6 +52,14 @@ export const snapshot: AccessSnapshot = {
   mutationState: 'ready',
 };
 
+export const scheduledCollectionEdit: AccessSnapshot['grants'][number] = {
+  ...snapshot.grants[0]!,
+  actions: ['collection:update'],
+  state: 'scheduled',
+  startsAt: '2030-02-01T00:00:00.000Z',
+  valid: '["2030-02-01 00:00:00+00",)',
+};
+
 export const permissionSnapshot: AccessSnapshot = {
   ...snapshot,
   resource: { ...snapshot.resource, type: 'semantic.context' },

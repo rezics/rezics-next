@@ -14,21 +14,22 @@ import { ResourceDetails } from '../../resource-details';
 import { usePageFind } from '../../search/header-search/page-find';
 import { routedId, type AccessSnapshot, type Grant } from './data';
 import { grantReference } from './draft';
-import { PermissionExpansion, grantInterval } from './grant-review';
+import { PermissionExpansion, grantInterval, grantState } from './grant-review';
 import { transferableOwner } from './owner-transfer.ts';
-import { IdentityFacts, needsReference, subjectIdentity, subjectPeers, subjectTitle } from './identity';
+import {
+  IdentityFacts,
+  ResourceIdentity,
+  needsReference,
+  subjectIdentity,
+  subjectPeers,
+  subjectTitle,
+} from './identity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 
 export function mayChangeGrant(page: AccessSnapshot, grant: Grant) {
   return page.mutationState === 'ready' && grant.manageable && grant.subject.kind !== 'realm';
-}
-
-function grantState(grant: Grant) {
-  if (grant.state === 'scheduled') return m.access_scheduled();
-  if (String(grant.state) === 'expired') return m.access_expired();
-  return m.access_active();
 }
 
 function GrantPermissions({ grant }: { grant: Grant }) {
@@ -89,7 +90,7 @@ export function GrantList({
     const title = subjectTitle(grant.subject, identity);
     const handle = identity?.state === 'active' && identity.displayName && identity.handle ? `@${identity.handle}` : '';
     const label = grant.role ? rolePresentation(grant.role).label : m.access_direct_action();
-    const status = grantState(grant);
+    const status = grantState(grant.state);
     return { grant, identity, title, handle, label, status };
   });
   const visible = exact
@@ -209,7 +210,7 @@ export function GrantList({
               </div>
               <div className="col-start-2 row-start-1 @3xl:col-start-4">
                 <span id={description} className="sr-only">
-                  {title} {unnamed ? shortenIdentifier(subject.id, peers) : handle} ·{' '}
+                  {title} {unnamed ? shortenIdentifier(subject.id, peers) : handle} · {permission} · {status} ·{' '}
                   {grant.role ?? grant.actions.join(', ')} · {grantInterval(grant)}
                 </span>
                 <ResourceDetails
@@ -217,6 +218,7 @@ export function GrantList({
                   renderMenu={(details, triggerRef) => (
                     <Menu
                       title={menuTitle}
+                      sheetDescription={page.resource.type === 'library.collection' && <ResourceIdentity page={page} />}
                       trigger={
                         <ContentActionTrigger
                           size="icon"

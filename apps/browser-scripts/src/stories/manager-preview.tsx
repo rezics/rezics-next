@@ -39,6 +39,7 @@ const paths = {
   upgrade: href('catalogue', upgrade),
   denied: href('catalogue', upgrade),
   retry: href('installed', reading),
+  access: href('installed', notebook),
   disabled: href('installed', transcript),
   paused: href('installed', reading),
   empty: '#installed',
@@ -99,7 +100,7 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
   let inbox = requests(book);
   let path = paths[visit];
   let deny = visit === 'denied';
-  let failed = visit === 'retry' ? [reading.packageId] : [];
+  let attempts = 0;
   let events: ManagerEvents | undefined;
 
   return {
@@ -124,13 +125,22 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
       }
       if (command.type === 'dismiss') inbox = inbox.filter((item) => item.id !== command.id);
       if (command.type !== 'load') events?.inbox(inbox);
-      const state = { book, available: visit !== 'paused', failed };
-      // Duplicate mount reads see the same registration failure. A later retry succeeds.
-      if (failed.length)
+      const failed: string[] = [];
+      function fail(release: Release) {
+        if (book.installed.some((entry) => entry.enabled && sameRelease(entry, release)))
+          failed.push(release.packageId);
+      }
+      if (visit === 'retry') {
+        if (attempts < 2) fail(reading);
+        if (attempts < 3) fail(books);
+        // Duplicate mount reads share the first attempt, even in Strict Mode.
+        const next = attempts + 1;
         queueMicrotask(() => {
-          failed = [];
+          attempts = next;
         });
-      return state;
+      }
+      if (visit === 'access' && command.type === 'edit') fail(notebook);
+      return { book, available: visit !== 'paused', failed };
     },
     async requestSites(origins) {
       if (deny) {

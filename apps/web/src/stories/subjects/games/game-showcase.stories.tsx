@@ -22,6 +22,9 @@ import {
   gameId,
   lanternVersion,
   quayPackRelease,
+  projectKit,
+  projectKitV1,
+  projectKitV2,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -60,6 +63,7 @@ function GameShowcase({
     | 'short'
     | 'lantern'
     | 'kit'
+    | 'projectKit'
     | 'effect'
     | 'chime'
     | 'sprite'
@@ -89,6 +93,7 @@ function GameShowcase({
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
+    projectKit: projectKit.id,
     effect: gameId(403),
     chime: gameId(410),
     sprite: gameId(411),
@@ -401,7 +406,7 @@ export const ReusableLantern: Story = {
     docs: {
       description: {
         story:
-          'Compare the published 1.2 and 1.1 records or open a local file. Inspect the gallery and the version’s own licence. The publisher and its external destinations are fictional.',
+          'Compare versions 1.2 and 1.1. Files and reuse links to the separate GLB record and lists the published glTF location. Preview local file starts with an empty picker. All external destinations are fictional.',
       },
     },
   },
@@ -456,6 +461,94 @@ export const LightingKit: Story = {
         story: 'Open the model shipped in this kit or inspect the runtime dependency and its required game.',
       },
     },
+  },
+};
+
+export const LightingKitProject: Story = {
+  name: 'Check a lighting kit update against your project',
+  args: { entry: 'projectKit' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. The catalogue and files are fictional.',
+      },
+    },
+  },
+};
+
+export const LightingKitUpdate: Story = {
+  name: 'Retain the previous lighting kit through an incompatible update',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    const pin = async (release: typeof projectKitV1) => {
+      await userEvent.click(plan.getByRole('combobox', { name: projectKit.labels.en! }));
+      await userEvent.click(await within(document.body).findByRole('option', { name: release.labels.en! }));
+    };
+    const snapshot = async () => {
+      const save = await plan.findByRole('button', { name: m.package_project_save() });
+      let download: Promise<File> | undefined;
+      const capture = (event: MouseEvent) => {
+        const link = event.target;
+        if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith('.project.json')) return;
+        event.preventDefault();
+        if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
+        download = fetch(link.href).then(
+          async (response) => new File([await response.blob()], link.download, { type: 'application/json' }),
+        );
+      };
+      document.addEventListener('click', capture, true);
+      try {
+        await userEvent.click(save);
+        if (!download) throw new Error('Missing project download.');
+        return await download;
+      } finally {
+        document.removeEventListener('click', capture, true);
+      }
+    };
+
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    const runtime = plan.getByRole('textbox', { name: /Beacon runtime/ });
+    await userEvent.type(runtime, '1.4.3');
+    await pin(projectKitV1);
+    await resolve();
+    const first = await snapshot();
+    const picker = plan.getByLabelText(m.package_project_open());
+    await userEvent.upload(picker, first);
+    await expect(await plan.findByText(m.package_project_same())).toBeVisible();
+
+    const edited = (await first.text()).replace('lens.png', 'unreviewed.png');
+    await userEvent.upload(picker, new File([edited], first.name, { type: 'application/json' }));
+    await expect(await plan.findByRole('alert')).toHaveTextContent(m.package_project_invalid());
+    await expect(plan.getByText(m.package_project_same())).toBeVisible();
+    await pin(projectKitV2);
+    await resolve();
+    await expect(await plan.findByText(m.package_plan_version())).toBeVisible();
+    await expect(plan.getByText(m.package_project_installed({ version: '1.4.3' }))).toBeVisible();
+    await expect(plan.queryByRole('button', { name: m.package_project_save() })).toBeNull();
+    await expect(plan.getByText(projectKitV1.labels.en!, { selector: 'summary bdi' })).toBeVisible();
+    await userEvent.clear(runtime);
+    await userEvent.type(runtime, '2.0');
+    await resolve();
+    await expect(await plan.findByText(m.package_project_credits())).toBeVisible();
+    await expect(plan.getAllByText('lens.png')).toHaveLength(2);
+    await expect(plan.getByText('b1c4…6ef668')).toBeVisible();
+    await expect(plan.getByText('f872…5931b8')).toBeVisible();
+    await expect(plan.getByText('CC-BY-SA-4.0')).toBeVisible();
+    const second = await snapshot();
+    await expect(second.name).not.toBe(first.name);
+    await expect(plan.getByRole('button', { name: m.package_plan_save() })).toBeVisible();
   },
 };
 
@@ -515,11 +608,45 @@ export const IndependentArtwork: Story = {
     docs: {
       description: {
         story:
-          'Inspect an illustration with no declared reuse licence. Open the model version used in the illustration, compare the two published records and return to the artwork.',
+          'Check the illustration’s own versions first. It has no reported licence or visible versions. Follow the lantern component to find its two versions and separate terms.',
       },
     },
   },
 };
+export const ComponentVersionScope: Story = {
+  name: 'Follow a component before comparing its versions',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'artwork' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const label = (id: string) => gameSummary(id, getLocale()).label.value;
+    const wait = { timeout: 15_000 };
+    const artwork = await page.findByRole('button', { name: m.asset_versions_art() }, wait);
+    await userEvent.click(artwork);
+    const sheet = within(await body.findByRole('dialog', { name: m.asset_versions_art() }));
+    await expect(await sheet.findByText(m.asset_versions_unlisted(), {}, wait)).toBeVisible();
+    await expect(sheet.getByText(label(gameId(933)))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(artwork).toHaveFocus());
+
+    const lead = within(canvasElement.querySelector<HTMLElement>('[data-slot="asset-lead"]')!);
+    await userEvent.click(lead.getByRole('link', { name: label(lanternVersion.id) }));
+    const model = await page.findByRole('button', { name: m.asset_versions_model() }, wait);
+    await userEvent.click(model);
+    const comparison = within(await body.findByRole('dialog', { name: m.asset_versions_model() }));
+    await expect(await comparison.findByRole('link', { name: label(gameId(414)) }, wait)).toBeVisible();
+    await expect(comparison.getByText(label(lanternVersion.id))).toHaveAttribute('aria-current', 'page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(model).toHaveFocus());
+
+    await userEvent.click(page.getByRole('button', { name: m.subject_asset_reuse() }));
+    const evidence = within(page.getByRole('region', { name: m.subject_asset_reuse() }));
+    await waitFor(() => expect(evidence.getByRole('heading')).toHaveFocus());
+    await expect(evidence.getByRole('link', { name: label(gameId(415)) })).toBeVisible();
+  },
+};
+
 export const GalleryArtwork: Story = {
   args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
 };

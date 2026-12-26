@@ -25,6 +25,7 @@ import {
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
 import { PublicBookDetails } from '../book-detail-publication.ts';
+import { subjectCountRoute } from './subject-counts.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -201,6 +202,7 @@ export function ItemSchema() {
         release: t.String(),
         context: t.String({ format: 'uuid' }),
         resolution: t.Record(t.String(), t.Any()),
+        statementSelections: t.Optional(t.Record(t.String(), t.Union([t.Literal('inherit'), t.Literal('replace')]))),
         relationCounts: t.Record(t.String(), t.Integer({ minimum: 0 })),
         labels: t.Record(t.String(), t.String()),
         descriptions: t.Record(t.String(), t.String()),
@@ -948,7 +950,7 @@ function subjectRoutes(
   app.get('/v1/subjects/graph', { detail: { hide: true, ...{ 'x-exposure': 'public' } } }, () => {
     throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
   });
-  return app
+  return subjectCountRoute(app, { pool, access, routeKey, clock, nativeCreationEntry, candidateError })
     .post(
       '/v1/subjects',
       {

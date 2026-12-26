@@ -1,3 +1,5 @@
+import type { KernelClient } from '@rezics/client';
+import type { SubjectPageData } from './page-model';
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
 import {
@@ -124,6 +126,38 @@ export const subjectVerification = createServerOnlyFn(async () => {
   };
 });
 
+async function softwareCurrentForPage(
+  client: KernelClient,
+  page: SubjectPageData,
+  locale: string,
+  authorization: string | undefined,
+  signal: AbortSignal,
+) {
+  const catalogue = page.catalogue;
+  if (
+    page.account ||
+    catalogue?.state !== 'released' ||
+    catalogue.type !== softwareApplicationType ||
+    !catalogue.definitions
+  )
+    return;
+  const definitions = catalogue.definitions;
+  const read = subjectBody(page);
+  if (!read || read.subject.type !== softwareApplicationType) return;
+  return readWithin(
+    (currentSignal) =>
+      readSoftwareCurrentRelease(client, composedSubjectRead(read), definitions, locale, {
+        ...(authorization ? { headers: { authorization } } : {}),
+        signal: currentSignal,
+      }),
+    signal,
+    3_000,
+  ).catch(() => {
+    assertSubjectPageReadActive(signal);
+    return { state: 'unavailable' as const };
+  });
+}
+
 const readSubjectPage = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
     const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
@@ -200,29 +234,10 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
           data.realm === undefined && authorization === undefined && cardLocale !== undefined
             ? projectShareCardPage(enriched, { id: data.id, locale: cardLocale })
             : undefined;
-        const software =
-          enriched.kind === 'page' &&
-          !enriched.page.account &&
-          (data.view === undefined || data.view === 'overview') &&
-          subject?.subject.type === softwareApplicationType
-            ? subjectBody(enriched.page)
-            : undefined;
-        const softwareDefinitions = enriched.kind === 'page' ? enriched.page.catalogue?.definitions : undefined;
         const [composed, softwareCurrent] = await Promise.all([
           withComposedCommunity(client, enriched, signal),
-          software && softwareDefinitions
-            ? readWithin(
-                (currentSignal) =>
-                  readSoftwareCurrentRelease(client, composedSubjectRead(software), softwareDefinitions, data.locale, {
-                    ...(authorization ? { headers: { authorization } } : {}),
-                    signal: currentSignal,
-                  }),
-                signal,
-                3_000,
-              ).catch(() => {
-                assertSubjectPageReadActive(signal);
-                return { state: 'unavailable' as const };
-              })
+          enriched.kind === 'page' && (data.view === undefined || data.view === 'overview')
+            ? softwareCurrentForPage(client, enriched.page, data.locale, authorization, signal)
             : undefined,
         ]);
         if (softwareCurrent && composed.kind === 'page') composed.page.softwareCurrent = softwareCurrent;
@@ -444,7 +459,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       overview.requestedReader = data.reader;
       page.requestedBoard = data.board;
       overview.requestedBoard = data.board;
-      const result = await withComposedCommunity(
+      const community = withComposedCommunity(
         client,
         { kind: 'page', page },
         signal,
@@ -459,8 +474,13 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
             }
           : undefined,
       );
+      const [result, softwareCurrent] = await Promise.all([
+        community,
+        data.view === 'releases' ? softwareCurrentForPage(client, page, data.locale, authorization, signal) : undefined,
+      ]);
       assertSubjectPageReadActive(signal);
       if (result.kind !== 'page') return result;
+      if (softwareCurrent) result.page.softwareCurrent = softwareCurrent;
       const bookFrame =
         preparedOverview?.overviewTypeFrame !== undefined && subjectPageType(loaded.overview) === 'schema:Book'
           ? (await import('../../subject/definitions')).displayTypeFrame(

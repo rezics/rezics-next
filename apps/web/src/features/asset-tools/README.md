@@ -6,8 +6,9 @@ uses the visible kind and format to offer **Preview local file**. This opens an 
 published version never appears to load an example automatically. Choose **Open local file**, drop
 one file on the controls or explicitly select **Use sample**.
 
-**Add a second file** keeps A mounted and opens an empty B. At narrow widths the A and B buttons
-move focus between file controls. Cancel keeps the selection. A failed parse stays in its pane,
+**Add a second local file** keeps A mounted and opens an empty B. At narrow widths **Go to A**
+and **Go to B** focus the other picker and bring its label and file controls into view.
+Cancelling keeps the selection. A failed parse stays in its pane,
 where the file can be replaced. **Close pane B** releases B. Closing the preview releases both
 panes and returns focus to the entry. [Published comparisons](../pages/asset-version-comparison.md)
 supply neither pane with a file.

@@ -1,6 +1,7 @@
 # Keep a project’s asset selection and review updates
 
-Use [the local project command](../../examples/assets/project.ts) or import `@rezics/distribution/project`.
+For one Catalogue package, [save and compare snapshots in Web](../../docs/products/creation/distribution.md#keep-a-project-record).
+For other selections, use [the local project command](../../examples/assets/project.ts) or import `@rezics/distribution/project`.
 A project records a Catalogue selection, selected test shop orders and optional local files. Keep it under the
 same access controls as the buyer’s history. No command signs in, downloads or installs anything.
 

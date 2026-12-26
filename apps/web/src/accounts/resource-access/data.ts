@@ -3,6 +3,7 @@ import { reviewWithin } from './request';
 import { grantAcknowledged, accessPreparing } from './response';
 import type { OwnerTransfer, TransferResult } from './owner-transfer.ts';
 import type { KernelClient } from '@rezics/client';
+import type { readCollectionChoice } from '../../library/collection-choice';
 
 export type AccessSnapshot = NonNullable<Awaited<ReturnType<KernelClient['grants']['get']>>['data']>;
 export type Grant = AccessSnapshot['grants'][number];
@@ -29,6 +30,7 @@ export type AccessIO = {
   /** The route's original session observation, checked again after every await. */
   isCurrent?(): boolean;
   read(cursor?: string, signal?: AbortSignal): Promise<AccessState>;
+  collection?(viewer: string, id: string, signal: AbortSignal): ReturnType<typeof readCollectionChoice>;
   save(change: Change, signal?: AbortSignal): Promise<WriteResult>;
   /** Null confirms no eligible recipient; unavailable reads reject for the form's retry path. */
   lookup(handle: string, signal?: AbortSignal): Promise<Identity | null>;

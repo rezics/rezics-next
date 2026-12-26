@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import type { AccessIO, AccessSnapshot, AccessState, Identity } from '../src/accounts/resource-access/data';
 import type { OwnerTransfer } from '../src/accounts/resource-access/owner-transfer.ts';
-import { snapshot, managerId, readerId } from '../src/stories/account/account-access/fixtures';
+import { snapshot, managerId, readerId, scheduledCollectionEdit } from '../src/stories/account/account-access/fixtures';
 
 // UNRUN. Actual React renderer assertions; neither Happy DOM nor authored stories establish browser/native proof.
 const { Window } = await import('happy-dom');
@@ -23,7 +23,8 @@ const restoreDomGlobals = installLayoutGlobals(window, {
   CSS: window.CSS,
 });
 const { createRoot } = await import('react-dom/client');
-const { within, userEvent } = await import('storybook/test');
+const { within, userEvent, waitFor } = await import('storybook/test');
+const { shortenIdentifier } = await import('@rezics/ui/short-identifier');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
 const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { OwnerTransferForm } = await import('../src/accounts/resource-access/owner-transfer.tsx');
@@ -95,7 +96,7 @@ async function details(element: HTMLElement, expected: Array<string | number>) {
   await closeResourceDetails(panel);
 }
 
-test('twenty long grant labels retain the correct subject references without added reads', async () => {
+test('twenty long grant labels share one Collection read and retain the correct subject references', async () => {
   const page = structuredClone(snapshot);
   const long = '読書会 · Cercle de lecture · 독서 모임 · ' + '共同研究'.repeat(60);
   const grantees = Array.from({ length: 20 }, (_, index) => ({
@@ -106,10 +107,11 @@ test('twenty long grant labels retain the correct subject references without add
   page.identities.push(...grantees);
   page.grants = grantees.map((identity) => ({ ...page.grants[0]!, subject: { kind: 'account', id: identity.id } }));
   page.authority.principalId = readerId;
-  const io = ioFor(page);
+  const collection = mock(async (_viewer: string, id: string) => ({ id, title: 'Shared reading', detail: null }));
+  const io = { ...ioFor(page), collection };
   await show(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />);
   const canvas = within(host);
-  expect(canvas.getByRole('heading', { name: m.library_following_kind_collection() })).toBeDefined();
+  expect(canvas.getByRole('heading', { name: 'Shared reading' })).toBeDefined();
   expect(canvas.getByText(m.access_acting_as({ name: 'Mira' })).closest('details')).toBeNull();
   expect(canvas.getByText(m.access_delegated_by({ name: 'Aki' })).closest('details')).toBeNull();
   expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(20);
@@ -129,6 +131,8 @@ test('twenty long grant labels retain the correct subject references without add
   expect(io.lookup.mock.calls).toHaveLength(0);
   expect(io.save.mock.calls).toHaveLength(0);
   expect(io.transfer.mock.calls).toHaveLength(0);
+  expect(collection.mock.calls).toHaveLength(1);
+  expect(collection.mock.calls[0]!.slice(0, 2)).toEqual([managerId, page.resource.id]);
 });
 
 test('missing identity is unavailable, only explicit deletion is tombstoned, and exact IDs remain focusable', async () => {
@@ -419,19 +423,70 @@ test('recoverable admission retains transfer text but retires resolved identity 
   expect(io.transfer.mock.calls).toHaveLength(0);
 });
 
-test('supplied resource identity leads the page without any identity read', async () => {
+test('same-name Collections keep the selected Aki permission and exact resource through cancellation', async () => {
+  for (const [suffix, curator] of [
+    ['000800', '@south-wharf'],
+    ['000801', '@windward'],
+  ] as const) {
+    const page = structuredClone(snapshot);
+    const id = '0193c000-0000-7000-8000-000000' + suffix;
+    page.resource.id = id;
+    page.grants.push(scheduledCollectionEdit);
+    const io = { ...ioFor(page), collection: async () => ({ id, title: 'Harbour walks', detail: curator }) };
+    await show(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />);
+    const canvas = within(host);
+    const scope = canvas.getByRole('region', { name: m.access_resource() });
+    const row = canvas.getByText(m.access_scheduled()).closest('li')!;
+    const trigger = within(row).getByRole('button', { name: m.access_grant_actions() });
+    await act(async () => user.click(trigger));
+    const revoke = await findGrantAction(m.access_revoke());
+    await act(async () => user.click(revoke));
+    const dialog = within(window.document.body as unknown as HTMLElement).getByRole('alertdialog');
+    for (const surface of [scope, dialog]) {
+      expect(surface.textContent).toContain('Harbour walks');
+      expect(surface.textContent).toContain(curator);
+      expect(surface.textContent).toContain(shortenIdentifier(id));
+    }
+    expect(dialog.textContent).toContain('Aki');
+    expect(dialog.textContent).toContain(m.access_scheduled());
+    expect(dialog.textContent).toContain(m.access_permission_edit());
+    expect(dialog.textContent).not.toContain(m.access_permission_read());
+    await act(async () => user.click(within(dialog).getByText(m.access_identity_details())));
+    expect(within(dialog).getByText(id)).toBeTruthy();
+    await act(async () => user.click(within(dialog).getByRole('button', { name: m.access_cancel() })));
+    await waitFor(() => expect(window.document.activeElement).toBe(trigger));
+    expect(io.save).not.toHaveBeenCalled();
+    expect(canvas.getAllByRole('heading', { name: 'Aki' })).toHaveLength(2);
+  }
+});
+
+test('a Collection never takes its name from an account, a return hint, a mismatched choice or a retired read', async () => {
   const page = structuredClone(snapshot);
   page.identities.push({
     ...activeIdentity(readerId),
     id: page.resource.id,
-    displayName: 'Shared reading',
-    handle: 'shared-reading',
+    displayName: 'Account name',
+    handle: 'another-account',
   });
-  const io = ioFor(page);
+  const old = Promise.withResolvers<{ id: string; title: string; detail: null }>();
+  const io = { ...ioFor(page), collection: mock(() => old.promise) };
   await show(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />);
-  expect(within(host).getByRole('heading', { name: 'Shared reading (@shared-reading)' })).toBeTruthy();
-  expect(io.read.mock.calls).toHaveLength(0);
-  expect(io.lookup.mock.calls).toHaveLength(0);
+  expect(io.collection).toHaveBeenCalledTimes(1);
+  const replacement = structuredClone(page);
+  replacement.authority.accountId = readerId;
+  const current = {
+    ...ioFor(replacement),
+    collection: async () => ({ id: managerId, title: 'Other collection', detail: '@other' }),
+  };
+  const href = '/en/collections/' + page.resource.id;
+  await show(
+    <ResourceAccessPage initial={{ status: 'ready', page: replacement }} io={current} from={href + '?title=Hint'} />,
+  );
+  await act(async () => old.resolve({ id: page.resource.id, title: 'Retired title', detail: null }));
+  const canvas = within(host);
+  expect(canvas.getByText(m.library_archive_present_title_unavailable())).toBeTruthy();
+  expect(host.textContent).not.toMatch(/Account name|Hint|Other collection|@other|Retired title/);
+  expect(canvas.getByRole('link', { name: m.rw_access_back_collection() }).getAttribute('href')).toBe(href);
 });
 
 test('review lists only current grantable actions and filters the admitted page without looking up identities', async () => {

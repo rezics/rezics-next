@@ -5,6 +5,7 @@ import type { FeedItem as InstalledFeedItem, FeedPage as InstalledFeedPage } fro
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { within } from '@testing-library/dom';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
@@ -634,11 +635,11 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await choose('');
     expect(query().has('kind')).toBe(false);
     await choose(nativeKind);
-    expect(host.textContent).toContain(m.home_feed_unavailable());
-    await click(m.library_follow_retry());
+    expect(host.textContent).toContain(m.home_feed_page_failed());
+    await click(m.home_feed_retry_page());
     expect(query().get('kind')).toBe(nativeKind);
     feedStatus = 200;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
 
     // One metadata page replaces another; the selected identity/label survives missing options.
@@ -716,7 +717,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(selectValue(kind())).toBe('account');
     expect(await fixture.options(m.home_kind_label())).toEqual([m.home_kind_all(), accountKind.labels.en]);
     feedStatus = 200;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     expect(query().get('kind')).toBe('account');
     const beforeAllTypes = calls.length;
     await choose('');
@@ -969,7 +970,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     feedStatus = 503;
     await click(m.home_feed_older());
     // A failed continuation is recoverable at the reading edge. It does not retire the question.
-    expect(host.textContent).toContain(m.home_feed_unavailable());
+    expect(host.textContent).toContain(m.home_feed_more_failed());
+    expect(button(m.home_feed_retry_more()).disabled).toBe(false);
     feedStatus = 200;
     await click(m.home_question_refresh()); // The question's own recovery re-reads and restarts the feed.
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
@@ -1566,6 +1568,62 @@ test('Home fills only the waiting head and offers new items without replacing pa
   }
 });
 
+test('after two refreshes and a reload Home rereads each prior place once, newest first', async () => {
+  setLocale('en', { reload: false });
+  const fixture = await mountHomeFixture();
+  const { host, root, browser } = fixture;
+  const canvas = within(host);
+  const base = homeFeedStoryPage('en', false, 'continuous');
+  const versions = ['original', 'replacement', 'latest'];
+  const page = (replay: string): ReadyHome => ({
+    state: 'ready',
+    page: { ...base, feedItems: [base.feedItems[versions.indexOf(replay)]!], next: null, replay },
+  });
+  const reads: (string | undefined)[] = [];
+  let head = 0;
+  const mount = (version: string) =>
+    act(async () => {
+      root.render(
+        <HomeFeedConsumer
+          key={version}
+          initial={page(version)}
+          locale="en"
+          signedIn={false}
+          origin={browser.location.origin}
+          read={async ({ cursor }) => {
+            reads.push(cursor);
+            return page(cursor ?? versions[++head]!);
+          }}
+          readKinds={async () => ({ status: 'unavailable' })}
+          readRealm={async () => ({ status: 'unavailable' })}
+          readQuestions={async () => ({ status: 'unavailable', code: 'unused' })}
+          readQuestion={async () => ({ status: 'unavailable', code: 'unused' })}
+        />,
+      );
+    });
+  const row = () => host.querySelector<HTMLElement>('[data-feed-id]')!;
+  const activate = (name: string) => act(async () => canvas.getByRole('button', { name }).click());
+  try {
+    await mount('original');
+    for (let index = 0; index < 2; index++) {
+      browser.scrollTo(0, 500);
+      row().getBoundingClientRect = () => new browser.DOMRect(0, 90, 360, 300) as DOMRect;
+      await activate(m.feeds_reading_refresh());
+    }
+    await mount('latest');
+    expect(row().dataset.feedId).toBe(base.feedItems[2]!.id);
+    for (const index of [1, 0]) {
+      await activate(m.feeds_reading_return());
+      expect(row().dataset.feedId).toBe(base.feedItems[index]!.id);
+      expect(host.ownerDocument.activeElement).toBe(row());
+    }
+    expect(canvas.queryByRole('button', { name: m.feeds_reading_return() })).toBeNull();
+    expect(reads).toEqual([undefined, undefined, 'latest', 'replacement', 'original']);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('Default Home keeps question details optional and recovers partial, refused and expired selections in place', async () => {
   setLocale('en', { reload: false });
   const fixture = await mountHomeFixture();
@@ -1630,7 +1688,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     expect(details.open).toBe(true);
 
     const beforeRetry = feedInputs.length;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     await settle();
     expect(feedInputs).toHaveLength(beforeRetry + 1);
     expect(feedInputs.at(-1)).toMatchObject({ kind: 'schema:Book', ratingQuestionId: question.id });

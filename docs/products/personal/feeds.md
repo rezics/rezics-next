@@ -24,14 +24,21 @@ Choose **Browse** there to look for more.
 
 ## Choose a Home feed
 
+Before signing in, use **Discover** to read introductions. If there are no recommendations,
+choose **Book catalogue** to look up a title or ISBN. A book can appear there even when it
+has no introduction on Home.
+
 **For You** combines discoveries with recent activity from sources you follow. **Following**
 shows updates from your follows. For older activity, visit the source directly. Following
 keeps up to 30 days or 2,000 activity references per reader, whichever limit comes first.
 
-**Edit Home tabs** lets you add, hide and reorder feeds. The first tab opens on a new visit.
+Choose **All tabs** to see the full names of your Home tabs and open a feed. A number
+distinguishes feeds with the same name. **Edit Home tabs** lets you add, hide and reorder
+feeds. The first tab opens on a new visit.
 If you see a new items notice while reading, keep going or open the new items. After refreshing,
-choose **Back to my place** to return to the previous reading. This also works after a reload
-in the same tab when the browser kept your position and the items are still available.
+choose **Back to my place** to resume where you left off. If you refreshed several times, choose
+it again for the next earlier place. This also works after a reload in the same tab when the
+browser kept your places and the items are still available.
 
 ## Tune what you see
 
@@ -40,6 +47,8 @@ name in **Less of** and add “interview” to **Exceptions** to keep its interv
 priority. **Less until midnight** gives you a temporary break. **Never show** hides matches.
 Under **Filters, limits and scoring**, set a maximum share to limit how often a topic appears.
 The limit applies across pages, even when that leaves fewer results.
+Choose **Review rules** beside the hidden count to inspect the current feed, including any
+rules you’re trying for this session.
 
 Describe a preference and choose **Use keywords**, or ask your own AI. Inspect the preview.
 Choose **Try for this session** for a reversible change or **Save** to keep the rules with
@@ -58,8 +67,9 @@ other tab. **Cancel** discards your changes. [How reservations overlap](../../fe
 ## Keep a separate reading feed
 
 Try **Book updates** in **Feeds**. **Sources** shows which works supply the updates. To
-include a particular group of authors, duplicate the preset, add Authors under Sources
-and select those authors from a Collection. Edit your [follows](../community/follows.md) to change
+include a particular group of authors, duplicate the preset. Keep Books on **Following**.
+Add Authors under **Sources**, choose **Collection** next to Authors and select your collection.
+Check the two sources before saving. Edit your [follows](../community/follows.md) to change
 the underlying relationships.
 
 ## Return to a live list
@@ -79,6 +89,9 @@ keeping the other in place. **Show other books** changes the selection. **See al
 the full list. The title and ISBN search remains available in the header.
 
 Trying a topic lasts for this visit. Choose **Save as feed** to keep the exact search and
-its language. You can pin up to two selections on **Discover**. With two pins, try one
+its language. When you save a topic from a Zone list, the suggested name starts with the list
+title. You can change the name without changing the list.
+
+You can pin up to two selections on **Discover**. With two pins, try one
 additional topic at a time. Removing a Books pin leaves the saved feed and its sidebar and Home
 choices alone. Open **Catalogue** for the directory of works, series and editions.

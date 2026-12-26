@@ -15,6 +15,7 @@ import {
   isCatalogueHit,
   isPublicDiscoveryHit,
   type DiscoveryCreditMatch,
+  type DiscoveryPage,
   type DiscoveryViewerFact,
   type DiscoveryViewerQuestion,
   type DiscoveryState,
@@ -162,6 +163,13 @@ function subjectRow(hit: Extract<DiscoveryHit, { summary: { kind: 'subject' } }>
   };
 }
 
+export function discoverySubjects(page: DiscoveryPage) {
+  return {
+    hits: page.hits.filter(isCatalogueHit).map(subjectRow),
+    hitTypes: Object.fromEntries(page.kinds.values.map((kind) => [kind.id, kind.labels])),
+  };
+}
+
 export function DiscoveryResults({
   analysis,
   headingLevel = 3,
@@ -229,9 +237,8 @@ export function DiscoveryResults({
       </div>
     );
   }
-  const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
-  const subjects = state.page.hits.filter(isCatalogueHit).map(subjectRow);
-  const titles = resultTitles(subjects, locale, yearProperties);
+  const { hits: subjects, hitTypes: kinds } = discoverySubjects(state.page);
+  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
   const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
