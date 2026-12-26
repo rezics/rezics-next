@@ -116,7 +116,7 @@ export class SteamShortcuts {
       title,
       executable: host.executable,
       workingDirectory: commandPath(dirname(host.executable)),
-      launchOptions: `--data-dir "${commandPath(this.root)}" start-game ${instanceId}`,
+      launchOptions: `--data-dir "${commandPath(this.root)}" steam-play ${instanceId}`,
     };
     const destination = join(config.directory, 'shortcuts.vdf');
     const previous = await existing(destination);

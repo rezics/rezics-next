@@ -28,8 +28,9 @@ test.skipIf(process.platform === 'win32')(
     let server: ReturnType<typeof serve> | undefined;
     let session: Session | undefined;
 
-    function serve() {
-      return Bun.spawn([...command, 'serve'], { env, stdout: 'pipe', stderr: 'inherit' });
+    function serve(steamId?: string) {
+      const args = steamId ? ['steam-play', steamId] : ['serve'];
+      return Bun.spawn([...command, ...args], { env, stdout: 'pipe', stderr: 'inherit' });
     }
 
     const { cli } = hostCli(dataDir, { timeout: 8_000, env });
@@ -44,8 +45,8 @@ test.skipIf(process.platform === 'win32')(
       throw new Error('The terminal host did not reach the expected state.');
     }
 
-    async function openTerminal() {
-      const child = serve();
+    async function openTerminal(steamId?: string) {
+      const child = serve(steamId);
       server = child;
       const reader = child.stdout.getReader();
       try {
@@ -55,11 +56,13 @@ test.skipIf(process.platform === 'win32')(
             throw new Error('The terminal host did not announce readiness.');
           }),
         ]);
-        expect(JSON.parse(new TextDecoder().decode(value))).toEqual({ status: 'ready' });
+        const result = JSON.parse(new TextDecoder().decode(value));
+        if (steamId) expect(result).toMatchObject({ instanceId: steamId, sessionId: expect.any(String) });
+        else expect(result).toEqual({ status: 'ready' });
+        return { terminal: child, started: steamId ? (result as Session) : undefined };
       } finally {
         reader.releaseLock();
       }
-      return child;
     }
 
     try {
@@ -97,17 +100,21 @@ process.stdin.on('end', () => {
         openExternal: async () => {},
       };
 
-      for (const method of ['command', 'signal']) {
+      await cli('steam-play', 'missing', /game instance could not be opened/);
+      await expect(readFile(join(dataDir, 'automation.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+      for (const [index, method] of ['command', 'signal', 'steam'].entries()) {
         await writeFile(overlayLog, '');
         await rm(releaseOverlay, { force: true });
         await writeFile(slot, method);
-        const terminal = await openTerminal();
-        const playing: Session = await cli('start-game', instance.id);
+        const { terminal, started } = await openTerminal(method === 'steam' ? instance.id : undefined);
+        const playing: Session =
+          started ?? (await cli(method === 'command' ? 'steam-play' : 'start-game', instance.id));
         session = playing;
         await waitFor(async () => (await cli('game-status')).overlay.state === 'ready');
         if (method === 'command') {
+          expect((await cli('game-status')).quitPending).toBeUndefined();
           expect(await cli('quit-host')).toEqual({ status: 'quitting' });
-        } else {
+        } else if (method === 'signal') {
           terminal.kill('SIGTERM');
         }
 
@@ -144,11 +151,11 @@ process.stdin.on('end', () => {
         expect(await readFile(overlayLog, 'utf8')).toBe('retiring\nretired\n');
         await expect(readFile(join(dataDir, 'automation.json'))).rejects.toMatchObject({ code: 'ENOENT' });
         expect(await cli('launch-log', instance.id)).toContain('Owned game output');
-        expect((await cli('list-backups', instance.id)).length).toBe(method === 'command' ? 1 : 2);
+        expect(await cli('list-backups', instance.id)).toHaveLength(index + 1);
         expect(await readFile(slot, 'utf8')).toBe(method);
       }
 
-      const idle = await openTerminal();
+      const { terminal: idle } = await openTerminal();
       expect(await cli('quit-host')).toEqual({ status: 'quitting' });
       expect(await idle.exited).toBe(0);
       server = undefined;

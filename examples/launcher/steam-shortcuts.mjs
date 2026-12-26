@@ -20,7 +20,7 @@ export default async function addSteamShortcut({ core }) {
     );
     if (answer !== 'ADD') return;
     await core.steamShortcuts.apply(request, { revision: preview.revision, confirmWrite: true, steamStopped: true });
-    console.log('Shortcut saved. Open Launcher with this profile before playing from Steam.');
+    console.log('Shortcut saved. For Minecraft, keep a signed-in Launcher open when playing from Steam.');
   } finally {
     input.close();
   }
