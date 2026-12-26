@@ -263,10 +263,11 @@ export const ResumeAfterTakeover: Story = {
 };
 export const ReadingRoom: Story = {
   args: { requests: false },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: 'Agents' }));
-    const source = await canvas.findByRole('option', { name: 'https://books.example.invalid/summer' });
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Open page 1' }), source);
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Open page 1' }));
+    await userEvent.click(await body.findByRole('option', { name: 'https://books.example.invalid/summer' }));
     const question = canvas.getByRole('textbox', { name: 'Question 1' });
     await userEvent.clear(question);
     await userEvent.type(question, 'When is the last day to register?');

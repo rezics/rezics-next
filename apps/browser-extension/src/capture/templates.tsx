@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { builtins, readTemplate, type ClipTemplate } from '@rezics/web-clipper';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { MousePointer2, Trash2 } from 'lucide-react';
 import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
@@ -101,28 +101,21 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
   }
   return (
     <div className="stack">
-      <label className="field">
-        Site template
-        <NativeSelect
-          className="w-full"
-          value={selected}
-          disabled={busy}
-          onChange={(e) => {
-            const key = e.currentTarget.value;
-            select(key);
-            set(templates[key] ?? blank);
-            report('');
-            ask(false);
-          }}
-        >
-          <NativeSelectOption value="">New template</NativeSelectOption>
-          {Object.entries(templates).map(([key, item]) => (
-            <NativeSelectOption value={key} key={key}>
-              {item.name} · {item.host}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
+      <ChoiceField
+        label="Site template"
+        value={selected}
+        disabled={busy}
+        items={[
+          { value: '', label: 'New template' },
+          ...Object.entries(templates).map(([value, item]) => ({ value, label: item.name + ' · ' + item.host })),
+        ]}
+        onValueChange={(key) => {
+          select(key);
+          set(templates[key] ?? blank);
+          report('');
+          ask(false);
+        }}
+      />
       <fieldset className="stack" disabled={busy}>
         <label className="field">
           Name

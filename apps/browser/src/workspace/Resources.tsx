@@ -3,7 +3,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import {
   ChevronDown,
   ChevronRight,
@@ -82,17 +82,16 @@ function Organize({ space: initial, change, close }: { space: Workspace; change:
           <Input name="name" required maxLength={80} defaultValue={original?.name} />
         </Label>
       )}
-      <Label className="grid min-w-0 gap-2">
-        Inside
-        <NativeSelect className="w-full min-w-0 [&_select]:min-h-11" name="folder" defaultValue={parent ?? ''}>
-          <option value="">{space.name} · Top level</option>
-          {destinations.map(({ id, path }) => (
-            <option key={id} value={id}>
-              {path}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label="Inside"
+        name="folder"
+        className="min-h-11"
+        defaultValue={parent ?? ''}
+        items={[
+          { value: '', label: space.name + ' · Top level' },
+          ...destinations.map(({ id, path }) => ({ value: id, label: path })),
+        ]}
+      />
       {!item && <p>Organize links in this workspace. Your files on disk stay where they are.</p>}
     </Dialog>
   );

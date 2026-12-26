@@ -8,20 +8,19 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ArrowLeft, Copy, Download } from 'lucide-react';
-import { Check, Choice } from './controls';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Check } from './controls';
 import { comparison } from './compare';
 import { useConversations } from './conversation-services';
 
 export function speaker(record: Conversation, message: ConversationMessage) {
   return record.participants.find((p) => p.id === message.participantId)!.displayName;
 }
-function turnLabels(record: Conversation, sourceNumbers?: number[]) {
-  return Object.fromEntries(
-    record.messages.map((m, i) => [
-      m.id,
-      '#' + (sourceNumbers?.[i] ?? i + 1) + ' · ' + speaker(record, m) + ' · ' + documentText(m.body).slice(0, 46),
-    ]),
-  );
+function turnChoices(record: Conversation, sourceNumbers?: number[]) {
+  return record.messages.map((m, i) => ({
+    value: m.id,
+    label: '#' + (sourceNumbers?.[i] ?? i + 1) + ' · ' + speaker(record, m) + ' · ' + documentText(m.body).slice(0, 46),
+  }));
 }
 export function CopyText({ text, label }: { text: string; label: string }) {
   const { copy } = useConversations();
@@ -101,7 +100,12 @@ export function Context({
   return (
     <NativeDisclosure label="Continue in another AI" open={open}>
       <div className="stack">
-        <Choice label="Continue from" value={id} set={select} options={turnLabels(record, sourceNumbers)} />
+        <ChoiceField
+          label="Continue from"
+          value={id}
+          onValueChange={select}
+          items={turnChoices(record, sourceNumbers)}
+        />
         <label className="field">
           Message text budget (1–64,000 characters)
           <Input type="number" min="1" max="64000" value={budget} onChange={(e) => setBudget(Number(e.target.value))} />
@@ -155,7 +159,7 @@ export function Compare({
   const [notes, edit] = useState('');
   const [copy, showCopy] = useState<ConversationImport>();
   const [returning, setReturning] = useState(false);
-  const [turns] = useState(() => items.map(({ conversation }) => turnLabels(conversation, sourceNumbers)));
+  const [turns] = useState(() => items.map(({ conversation }) => turnChoices(conversation, sourceNumbers)));
   if (copy)
     return review(copy, () => {
       setReturning(true);
@@ -200,11 +204,11 @@ export function Compare({
       <div className="pair">
         {blocks.map(({ m, p, title }, i) => (
           <div key={i} className="stack box">
-            <Choice
-              options={turns[i]!}
+            <ChoiceField
+              items={turns[i]!}
               label={'Message ' + (i + 1)}
               value={ids[i]!}
-              set={(id) => set(ids.map((v, n) => (i === n ? id : v)))}
+              onValueChange={(id) => set(ids.map((v, n) => (i === n ? id : v)))}
             />
             <h3>{title}</h3>
             {p && (

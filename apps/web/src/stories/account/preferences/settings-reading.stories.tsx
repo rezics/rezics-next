@@ -50,13 +50,15 @@ export const EditorAccountPreference: Story = {
     const fixture = readingPageFixture()!;
     const typeface = editor.getByRole('combobox', { name: labels.typeface });
 
-    await expect(editor.getByRole('combobox', { name: labels.scope })).toHaveValue('account');
+    await expect(editor.getByRole('combobox', { name: labels.scope })).toHaveTextContent(labels.account);
     await waitFor(() => expect(typeface).toBeEnabled());
     await expect(fixture.calls).toHaveLength(0);
-    await context.userEvent.selectOptions(typeface, 'serif');
+    await context.userEvent.click(typeface);
+    const choices = within(context.canvasElement.ownerDocument.body);
+    await context.userEvent.click(await choices.findByRole('option', { name: labels.serif }));
 
     await expect(await editor.findByText(labels.saved)).toBeVisible();
-    await expect(typeface).toHaveValue('serif');
+    await expect(typeface).toHaveTextContent(labels.serif);
     await expect(fixture.calls).toHaveLength(1);
     await expect(fixture.calls[0]).toMatchObject({ expectedVersion: 0, editor: { typeface: 'serif' } });
     await expect(fixture.current()).toMatchObject({ version: 1, editor: { typeface: 'serif' } });

@@ -1,4 +1,4 @@
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Columns2, Globe2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -152,18 +152,13 @@ export function WindowSession({
             <ArrowLeft />
             Workspace
           </Button>
-          <NativeSelect
+          <ChoiceField
             aria-label="Choose preview tab"
-            className="min-w-0 flex-1 md:hidden [&_select]:h-11"
-            value={active ?? ''}
-            onChange={(event) => void chrome.tabs.update(Number(event.currentTarget.value), { active: true })}
-          >
-            {tabs.map((tab) => (
-              <option key={tab.id} value={tab.id}>
-                {tab.title}
-              </option>
-            ))}
-          </NativeSelect>
+            className="min-h-11 flex-1 md:hidden"
+            value={String(active ?? '')}
+            items={tabs.map((tab) => ({ value: String(tab.id), label: tab.title }))}
+            onValueChange={(id) => void chrome.tabs.update(Number(id), { active: true })}
+          />
           <div className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
             {tabs.map((tab) => (
               <Button

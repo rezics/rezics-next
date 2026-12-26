@@ -1,8 +1,8 @@
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useState } from 'react';
-import { address, type Connection, defaultProtocol, isProtocol, protocolIds, protocols } from './catalog';
+import { address, type Connection, defaultProtocol, protocolIds, protocols } from './catalog';
 import { RemoteError } from './host';
 import { nativeMessaging } from '../native';
 import { minimumPort } from '@rezics/browser-contract/workspace';
@@ -56,37 +56,25 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
 
   const destination = (
     <>
-      <Label className="grid min-w-0 gap-2 leading-snug">
-        Protocol
-        <NativeSelect
-          className="w-full min-w-0"
-          value={kind}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (!isProtocol(next)) return;
-            if (protocols[next].port !== protocol.port) {
-              setPort(
-                String(
-                  initial && protocols[initial.kind].port === protocols[next].port
-                    ? initial.port
-                    : protocols[next].port,
-                ),
-              );
-            }
-            setKind(next);
-          }}
-        >
-          {protocolIds.map((id) => {
-            const supported = protocols[id].platforms.includes(platform ?? '');
-            if (!saving && !supported && id !== kind) return null;
-            return (
-              <option key={id} value={id} disabled={!saving && !supported}>
-                {protocols[id].title}
-              </option>
+      <ChoiceField
+        label="Protocol"
+        value={kind}
+        items={protocolIds.flatMap((value) => {
+          const disabled = !saving && !protocols[value].platforms.includes(platform ?? '');
+          if (disabled && value !== kind) return [];
+          return [{ value, label: protocols[value].title, disabled }];
+        })}
+        onValueChange={(next) => {
+          if (protocols[next].port !== protocol.port) {
+            setPort(
+              String(
+                initial && protocols[initial.kind].port === protocols[next].port ? initial.port : protocols[next].port,
+              ),
             );
-          })}
-        </NativeSelect>
-      </Label>
+          }
+          setKind(next);
+        }}
+      />
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
         <Label className="grid min-w-0 gap-2 leading-snug">
           Host

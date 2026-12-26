@@ -2,7 +2,7 @@ import { ListRow } from '@rezics/ui/list-row';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowUpRight, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { openReaderTab } from '../agent/reader-tabs';
@@ -85,21 +85,13 @@ export function WorkspacePanel({ space, spaces, draft }: PanelProps) {
     <main className="assistant">
       <header>
         <RezicsMark product="browser" />
-        <NativeSelect
-          className="min-w-0 flex-1 [&_select]:h-11 [&_select]:w-full"
+        <ChoiceField
           aria-label="Switch workspace"
+          className="min-h-11 flex-1"
           value={space.id}
-          onChange={(event) => {
-            const id = event.currentTarget.value;
-            run(() => selectSpace(id));
-          }}
-        >
-          {spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </NativeSelect>
+          items={spaces.map((space) => ({ value: space.id, label: space.name }))}
+          onValueChange={(id) => run(() => selectSpace(id))}
+        />
         <Button
           variant="ghost"
           className="ui-touch-target"
