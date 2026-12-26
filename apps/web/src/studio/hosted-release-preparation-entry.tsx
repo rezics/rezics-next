@@ -1,6 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { RouterHistory } from '@tanstack/react-router';
-import { replaceStudioStage } from '../shell/reading-history';
+import { replaceStudioStage, type LocatorHistory } from '../shell/reading-history';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOutlineWindowNative, type HostedOwnedBook } from './hosted-contract';
@@ -17,7 +16,7 @@ type Props = {
   csrfToken: string | null;
   locale: Locale;
   stageId: string | null;
-  history: RouterHistory;
+  history: LocatorHistory;
   native: ReleaseTransport;
   selectionNative?: HostedOutlineWindowNative;
   activation?: HostedReleaseActivationTransport;
@@ -83,7 +82,7 @@ export function HostedReleasePreparationEntry(props: Props) {
         const url = new URL(address, window.location.origin);
         if (url.searchParams.get('stageId') === next) return;
         binding.writtenStage = next;
-        address = replaceStudioStage(window, next);
+        address = replaceStudioStage(window, history, next);
       },
     });
     const locator = sealedStageLocator(owner);

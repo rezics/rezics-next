@@ -1,5 +1,21 @@
 import { localeDocumentHref } from '../../router-departure';
-import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
+import { createMemoryHistory, type AnyRouter, type RouterHistory } from '@tanstack/react-router';
+import type { LocatorHistory } from '../../shell/reading-history';
+
+export function createPreviewHistory(entry: string): LocatorHistory {
+  const entries = [entry];
+  const history = createMemoryHistory({ initialEntries: entries });
+  return Object.assign(history, {
+    replaceLocator(url: URL) {
+      // Update both the live address and the entry Back will restore. A route replacement
+      // would generate a new navigation key and retire the command writing this locator.
+      const { location } = history;
+      const href = url.pathname + url.search + url.hash;
+      entries[location.state.__TSR_index] = href;
+      Object.assign(location, { href, search: url.search, hash: url.hash });
+    },
+  });
+}
 
 type PreviewNavigateEvent = Event & {
   canIntercept: boolean;
