@@ -1,3 +1,4 @@
+import { ContentNotFoundError } from './read-errors.ts';
 import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -58,7 +59,14 @@ import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
-import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource as AccessResource } from '../request/access.ts';
+import type {
+  Access,
+  AccessCheck,
+  AccessClient,
+  Actor,
+  ReadDecisions,
+  Resource as AccessResource,
+} from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
 import {
   contentPostBenefitForPost,
@@ -345,12 +353,7 @@ export class InvalidThreadPostCursorError extends TypeError {
   }
 }
 
-export class ContentNotFoundError extends Error {
-  constructor() {
-    super('Content not found');
-    this.name = 'ContentNotFoundError';
-  }
-}
+export { ContentNotFoundError } from './read-errors.ts';
 
 function route(id: string): number {
   const value = routeOf(id);

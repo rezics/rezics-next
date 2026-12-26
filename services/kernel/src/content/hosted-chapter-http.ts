@@ -12,7 +12,7 @@ import {
   ContentForbiddenError,
   RevisionPreconditionError,
 } from './commands.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import {
   InvalidHostedStructureError,
   InvalidHostedCursorError,

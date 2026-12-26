@@ -16,27 +16,6 @@ import { eraseManuscriptMediaPage } from './manuscript-media-erasure.ts';
 type Page = { catalogueId: string; documentId: string; more: boolean };
 const deadline = () => deadlineFor(120_000);
 
-// Release only this opening's private conversion holds. A conversion can no
-// longer attach after the opening has been tombstoned.
-async function releaseInputs(tx: CommandTransaction, route: number, catalogueId: string) {
-  const result = await tx.query(
-    `WITH removed AS (
-       DELETE FROM content.hosted_migration_input_reference h
-       WHERE h.route=$1 AND h.catalogue_id=$2 AND h.input_id IN (
-         SELECT input_id FROM content.hosted_migration_input_reference
-         WHERE route=$1 AND catalogue_id=$2 ORDER BY input_id LIMIT 100
-       ) RETURNING input_id
-     ), released AS (
-       UPDATE content.hosted_migration_input i
-       SET state='source_erased',coverage_complete=false,updated_at=transaction_timestamp()
-       FROM removed r WHERE i.route=$1 AND i.catalogue_id=$2 AND i.input_id=r.input_id
-         AND i.state IN ('open','complete','incomplete')
-     ) SELECT input_id FROM removed`,
-    [route, catalogueId],
-  );
-  return result.rowCount ?? 0;
-}
-
 async function redactPage(tx: CommandTransaction, route: number, catalogueId: string, documentId: string) {
   const redacted = await tx.query(
     `UPDATE content.manuscript_revision r
@@ -48,8 +27,7 @@ async function redactPage(tx: CommandTransaction, route: number, catalogueId: st
          )`,
     [route, catalogueId, documentId],
   );
-  const released = catalogueId === documentId ? await releaseInputs(tx, route, catalogueId) : 0;
-  return { more: redacted.rowCount === 25 || released === 100, changed: !!redacted.rowCount || released > 0 };
+  return { more: redacted.rowCount === 25, changed: !!redacted.rowCount };
 }
 
 /** One durable participant step. A continuation identifies the same terminal

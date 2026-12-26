@@ -7,7 +7,7 @@ import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 import { prepareManuscriptOpening, readManuscriptChapterSources } from './manuscript-disclosure.ts';
 import { validateHostedTarget } from './hosted-target.ts';
-import { RevisionPreconditionError } from './commands.ts';
+import { RevisionPreconditionError } from './command-errors.ts';
 import {
   discloseHostedTargetMetadata,
   hostedTargetKey,

@@ -1,5 +1,5 @@
 import { sameHostedSource, sameHostedTarget } from './hosted-target.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import {
   HOSTED_DEPTH_LIMIT,
   InvalidHostedStructureError,

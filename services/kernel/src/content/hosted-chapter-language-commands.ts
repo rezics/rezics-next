@@ -9,7 +9,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import {
   InvalidHostedStructureError,

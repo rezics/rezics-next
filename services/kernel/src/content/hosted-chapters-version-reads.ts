@@ -1,5 +1,5 @@
 import type { AccessClient } from '../request/access.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import {
   InvalidHostedCursorError,
   InvalidHostedStructureError,
