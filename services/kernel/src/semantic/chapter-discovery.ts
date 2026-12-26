@@ -62,14 +62,12 @@ async function authorizeVisit(reader: DiscoveryReader) {
   const book = root.values.get(reader.subject);
   if (!book || book.id !== reader.subject) throw new ProblemError('not_found');
   const { scope } = reader.query;
-  if (
-    scope.kind === 'volumes'
-      ? !book.types.includes('schema:CreativeWorkSeries')
-      : !reader.release.types[book.type]?.properties.includes(chapters)
-  )
+  const direct = reader.release.types[book.type]?.properties.includes(chapters);
+  const viaVolumes = scope.kind === 'volumes' || (scope.kind === 'hosted' && !direct);
+  if (viaVolumes ? !book.types.includes('schema:CreativeWorkSeries') : !direct)
     throw new ProblemError('unsupported_query');
   if (scope.kind === 'hosted' && !(await publicationAvailable(reader, scope))) throw new ProblemError('not_found');
-  return root.verify;
+  return { verify: root.verify, viaVolumes };
 }
 
 function searchPage(matches: Match[], next: string | null): ChapterSearchPage {
@@ -89,11 +87,11 @@ export async function searchChapters(
   const limit = query.limit ?? 8;
   const tokens = continuations(reader, 'search', query);
   const state = cursor ? await tokens.read(cursor) : {};
-  const verify = await authorizeVisit(reader);
+  const { verify, viaVolumes } = await authorizeVisit(reader);
   const selected = state.witnesses?.length ? await evaluate(reader, state.witnesses) : [];
   let start = state.start ?? {};
   for (let i = 0; i < preparedWindows; i++) {
-    const { points, next } = await sourceWindow(reader, start);
+    const { points, next } = await sourceWindow(reader, start, viaVolumes);
     const batch = await evaluate(reader, points);
     for (const match of batch) {
       if (selected.length === limit) {
@@ -160,7 +158,7 @@ export async function chapterFacets(
       after[i] = sibling.after?.[0] ?? '';
     }
   }
-  const verify = await authorizeVisit(reader);
+  const { verify, viaVolumes } = await authorizeVisit(reader);
   const windows = facets.map((facet, i) => facetWindow(facet, after[i] ?? '', Math.floor(20 / facets.length)));
   const collect = async (points: Locator[]) => {
     for (const item of await evaluate(reader, points)) for (const window of windows) window.collect(item);
@@ -168,7 +166,7 @@ export async function chapterFacets(
   if (state.witnesses?.length) await collect(state.witnesses);
   let start = state.start ?? {};
   for (let i = 0; i < preparedWindows; i++) {
-    const { points, next } = await sourceWindow(reader, start);
+    const { points, next } = await sourceWindow(reader, start, viaVolumes);
     await collect(points);
     if (!next) {
       await verify();

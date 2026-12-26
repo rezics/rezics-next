@@ -12,6 +12,8 @@ import { readCurrentSubjectSummaries } from './current-subject-summaries.ts';
 import { subjectReadEligibility, relatedReadEligibility } from './eligibility.ts';
 import type { Statement, Snak } from './item.ts';
 import { listSubjectLinks, listSubjectRelations, currentRelationStatements } from './links.ts';
+import { waitForSubjectBatchLinks } from './link-freshness.ts';
+import { refreshStatementReaderAuthorization } from './statement-disclosure.ts';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import { withReadTransaction } from './read.ts';
 import {
@@ -107,12 +109,12 @@ function options(reader: DiscoveryReader, subject: string) {
 }
 
 /** Walk one native page, preserving both levels of the ordered series directory. */
-export async function sourceWindow(reader: DiscoveryReader, start: Frontier) {
+export async function sourceWindow(reader: DiscoveryReader, start: Frontier, viaVolumes: boolean) {
   const { tokens, pool, query, subject } = reader;
   let holder = subject;
   let volume: string | undefined;
   let following: Frontier | undefined;
-  if (query.scope.kind === 'volumes') {
+  if (viaVolumes) {
     const opts = options(reader, subject);
     const page = await listSubjectLinks(pool, tokens, {
       ...opts,
@@ -280,11 +282,16 @@ export async function chapterFacts(reader: DiscoveryReader, rows: Placement[], p
   const per = 256;
   const parameters = { per_property: per + 1, page_limit: maxFacts + 1 };
   if (!requests.length && !properties.has(reading)) return new Map<string, Statement[]>();
+  // A successful holder seek cannot certify the projection of an edited chapter on another home.
+  const subjects = [...new Set([...ids, ...rows.map((row) => row.point.holder)])];
+  if (!subjects.length) return new Map<string, Statement[]>();
+  if (!(await waitForSubjectBatchLinks(reader.pool, reader.seen, subjects, reader.deadline)))
+    throw new ProblemError('semantic_not_ready');
+  await refreshStatementReaderAuthorization();
   const candidates = await withReadTransaction(
     reader.pool,
     async (client) => {
-      const homes = new Set([...ids, ...rows.map((x) => x.point.holder)].map((id) => partitionOf(routeOf(id)!)));
-      if (!homes.size) return [];
+      const homes = new Set(subjects.map((id) => partitionOf(routeOf(id)!)));
       await partitionReadClients(client, [...homes]);
       const ranges = requests.map((r) => ({
         route: r.route,
@@ -302,11 +309,18 @@ export async function chapterFacts(reader: DiscoveryReader, rows: Placement[], p
         const members = await lookupMembers.run(client, {
           ...parameters,
           contexts: layers,
-          requests: ids.map((chapter_id) => ({
-            route: routeOf(reader.subject)!,
-            subject_id: reader.subject,
-            chapter_id,
-          })),
+          requests: [
+            ...new Map(
+              rows.map(({ row }) => [
+                row.placement.holder + '/' + row.chapter.id,
+                {
+                  route: routeOf(row.placement.holder)!,
+                  subject_id: row.placement.holder,
+                  chapter_id: row.chapter.id,
+                },
+              ]),
+            ).values(),
+          ],
         });
         return [...found, ...readings, ...members];
       }
