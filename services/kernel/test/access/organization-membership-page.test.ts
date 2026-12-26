@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AUTH_MANAGEMENT_CLIENT_ID, AUTH_MANAGEMENT_SCOPES } from '@rezics/auth-contract';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
+import { publishingFixture } from './publishing-fixture.ts';
 await import('reylo/register');
 const { cookies, nativeFixture, password, issuer } = await import('./native-account-bindings-fixture.ts');
 
@@ -186,3 +187,38 @@ test('serves a bounded viewer-bound roster, observes current actions and keeps c
   expect(removed.members.items.some((row: any) => row.accountId === target.accountId)).toBe(false);
   expect(removed.members.items.find((row: any) => row.accountId === owner.accountId).actions.remove).toBe('last-owner');
 }, 120000);
+
+test('a publishing invitation follows exactly one live organization role, including after removal', async () => {
+  const publishing = await publishingFixture(f);
+  const owner = await person('publisher_org_owner');
+  const member = await person('publisher_org_member');
+  const organizationId = newId(0x9431);
+  const held = await f.bindings.internalLifecycle.reserveCoordination({
+    accountId: owner.accountId,
+    relatedAccountId: organizationId,
+    purpose: 'membership',
+    key: key(),
+  });
+  await f.bindings.internalLifecycle.createOrganization({
+    organizationId,
+    ownerAccountId: owner.accountId,
+    ownerReservationId: held.value.reservationId,
+    key: key(),
+  });
+  const reservationId = await add(owner, member, organizationId, 'member');
+  const author = await person('publisher_org_author');
+  const grant = await publishing.issue(author.accountId, {
+    recipient: { kind: 'organization', id: organizationId, role: 'member' },
+  });
+  await expect(publishing.read(owner.accountId, grant)).rejects.toThrow();
+  expect((await publishing.read(member.accountId, grant)).status).toBe('active');
+  await f.bindings.lifecycle.setMembership(await context(owner), {
+    organizationId,
+    memberAccountId: member.accountId,
+    reservationId,
+    role: null,
+    key: key(),
+  });
+  await expect(publishing.read(member.accountId, grant)).rejects.toThrow();
+  expect((await publishing.read(author.accountId, grant)).status).toBe('active');
+}, 60_000);
