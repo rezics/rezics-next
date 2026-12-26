@@ -161,10 +161,16 @@ expresses whether that tag fits. Catalogue correction stays with the original st
 whole-work provider scores stay with Ratings.
 
 Show a short Concept reference when different Concepts have the same name. A repeated Concept on the
-same property keeps a separate assertion reference for each occurrence. Open the Concept to inspect its
-definition and scheme membership. The work summary cannot supply a scheme from the label alone.
-Keep the source weight and citation beside the originating tag. Association and provenance opens the exact
-value explanation, Changes and the original references supplied by this reading.
+same property keeps a separate assertion reference for each occurrence. The name opens the full Concept.
+During assessment, **Definition and schemes** reads only the selected original Concept on request. It shows
+the supplied definition and readable scheme names after checking each membership against the current
+spoiler preference. The [Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md)
+owns that disclosure. Closing the dialog returns focus to its button and retains the unsent assessment
+in the original form. Changing the reader or association retires the inspection and its pending response.
+
+Keep the source weight and citation beside the originating tag. **Inspect this association** opens the
+original statement's value explanation. Changes and the original references remain under Association
+and provenance.
 
 Association identity binds subject, candidate (`associationId`), released property, concept target, Global
 context, qualifier key (including spoiler) and supplied statement release and revision. Wait for the reader's

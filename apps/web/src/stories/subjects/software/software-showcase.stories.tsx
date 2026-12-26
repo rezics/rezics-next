@@ -5,12 +5,15 @@ import { useCallback } from 'react';
 import {
   fieldnotes,
   fieldnotesCurrent,
+  fieldnotesCursor,
+  fieldnotesFile,
   fieldnotesExternalLinks,
   fieldnotesWebsite,
   fieldnotesLastParagraph,
   fieldnotesScreenshots,
   paperClock,
   prepareSoftwareShowcase,
+  withdrawFieldnotesCurrent,
 } from '../../../kernel/fake/software-showcase';
 import { SoftwareDemoContext } from '../../../features/catalogue/software-overview/demo-presentation';
 import { fieldnotesPresentation } from './software-presentation-fixture';
@@ -28,6 +31,7 @@ function SoftwareShowcase({
   current = 'available',
   view = 'overview',
   release = false,
+  pagedHistory = false,
   longAbout = false,
   presentation = false,
 }: {
@@ -35,8 +39,9 @@ function SoftwareShowcase({
   member?: boolean;
   artworkRetry?: boolean;
   current?: 'available' | 'withheld' | 'unavailable';
-  view?: 'overview' | 'gallery' | 'credits';
+  view?: 'overview' | 'gallery' | 'credits' | 'releases';
   release?: boolean;
+  pagedHistory?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
 }) {
@@ -44,8 +49,15 @@ function SoftwareShowcase({
   const item = release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
   const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
-    () => prepareSoftwareShowcase({ artworkRetry, longAbout, current, ...(member ? { suitability: 'show' } : {}) }),
-    [artworkRetry, longAbout, current, member],
+    () =>
+      prepareSoftwareShowcase({
+        artworkRetry,
+        longAbout,
+        pagedHistory,
+        current,
+        ...(member ? { suitability: 'show' } : {}),
+      }),
+    [artworkRetry, longAbout, pagedHistory, current, member],
   );
   const target = { id: item.id, label };
   return (
@@ -149,6 +161,66 @@ export const CurrentRelease: Story = {
     );
     await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
   },
+};
+
+const pagedHistory = { view: 'releases', pagedHistory: true, member: false } as const;
+
+export const ExtendedHistory: Story = { args: pagedHistory };
+
+async function openSecondPageRelease(context: { canvasElement: HTMLElement }) {
+  const canvas = scope(context);
+  await userEvent.click(await canvas.findByRole('link', { name: /Page 2/ }));
+  const current = await canvas.findByRole('link', { name: /Stable release with/ });
+  const destination = new URL(current.getAttribute('href')!, document.baseURI);
+  await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
+  const origin = new URL(destination.searchParams.get('via')!, document.baseURI);
+  await expect(origin.searchParams.get('cursor')).toBe(fieldnotesCursor);
+  current.focus();
+  await userEvent.keyboard('{Enter}');
+  await canvas.findByRole('link', { name: m.software_history_return() });
+  return canvas;
+}
+
+export const WithdrawnHistoryRow: Story = {
+  args: pagedHistory,
+  tags: ['interaction'],
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = await openSecondPageRelease(context);
+    withdrawFieldnotesCurrent();
+    canvas.getByRole('link', { name: m.software_history_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByText(m.software_history_changed());
+    await waitFor(() => expect(slot(context, 'software-release-history')).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: /2.5.0-preview.1/ })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: /Stable release with/ })).toBeNull();
+  },
+};
+
+export const ReleaseFileReturn: Story = {
+  args: pagedHistory,
+  tags: ['interaction'],
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = await openSecondPageRelease(context);
+    await userEvent.click(canvas.getByRole('link', { name: fieldnotesFile.label }));
+    await canvas.findByRole('heading', { level: 1, name: fieldnotesFile.label });
+    await expect(await canvas.findByText('application/zip')).toBeVisible();
+    canvas.getByRole('link', { name: m.recording_reader_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const heading = await canvas.findByRole('heading', { level: 1, name: fieldnotesCurrent.label });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await expect(within(slot(context, 'software-release-facts')).getByText(fieldnotesCurrent.version)).toBeVisible();
+    canvas.getByRole('link', { name: m.software_history_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('link', { name: /Stable release with/ })).toHaveFocus());
+  },
+};
+
+export const UnavailableCurrentRelease: Story = {
+  args: { current: 'unavailable', member: false },
 };
 
 export const Credits: Story = {
@@ -295,13 +367,13 @@ export const ReleaseHistory: Story = {
     await expect(history).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'releases'));
     await userEvent.click(history);
     await waitFor(() => expect(directoryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
-    const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
+    const current = await canvas.findByRole('link', { name: /Fieldnotes Winter Notes/ });
     const destination = new URL(current.getAttribute('href')!, document.baseURI);
     await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
     await expect(destination.searchParams.get('via')).toBe(
       `${subjectViewHref(fieldnotes, getLocale(), 'releases')}?node=software-releases#software-releases`,
     );
-    await expect(canvas.getByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /Fieldnotes Ridge Walk/ })).toBeVisible();
     await userEvent.click(current);
     await expect(await canvas.findByRole('heading', { name: fieldnotesCurrent.label, level: 1 })).toBeVisible();
     const facts = within(slot(context, 'software-release-facts'));
@@ -328,11 +400,11 @@ export const WithheldCurrentRelease: Story = {
     await pageReady(context);
     const canvas = scope(context);
     await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
-    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: /Fieldnotes Winter Notes/ })).not.toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: m.software_project_website() })).toBeVisible();
     await userEvent.click((await subjectViews(context)).getByRole('link', { name: m.subject_releases() }));
-    await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+    await expect(await canvas.findByRole('link', { name: /Fieldnotes Ridge Walk/ })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: /Fieldnotes Winter Notes/ })).not.toBeInTheDocument();
   },
 };
 

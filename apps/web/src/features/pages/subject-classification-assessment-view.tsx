@@ -10,6 +10,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { valueExplanationHref } from '../catalogue/value-explanation';
 import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
@@ -136,6 +137,7 @@ export function classificationChangesHref(subjectId: string, title: string, loca
 
 type DetailProps = {
   association: DisclosedClassificationAssociation;
+  spoilerThreshold?: number;
   locale: string;
   returnTo: string;
   reader: ClassificationReader;
@@ -369,7 +371,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
       aria-label={association.targetLabel}
       className="my-2 min-w-0 space-y-3 border-s-2 border-primary ps-4 text-sm wrap-anywhere sm:ps-5"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.stopPropagation();
           event.preventDefault();
           close();
@@ -386,6 +388,18 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
         <p role="status">{m.subject_classification_assessment_denied({}, o)}</p>
       ) : (
         <>
+          {(reader.session === 'signed-out' || (reader.session === 'signed-in' && reader.reader)) && (
+            <ConceptMeaningDialog
+              label={association.targetLabel}
+              request={{
+                id: association.targetId,
+                locale,
+                expectedReader: reader.reader,
+                spoilerThreshold: props.spoilerThreshold ?? 0,
+              }}
+              read={reader.meaning}
+            />
+          )}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -434,7 +448,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
                 className={`inline-flex items-center text-primary underline ${actionClass}`}
                 href={association.inspectHref}
               >
-                {m.subject_classification_assessment_inspect({}, o)}
+                {m.subject_classification_statement({}, o)}
               </a>
               <a
                 className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -483,6 +497,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       reader?.session,
       reader?.csrfToken,
       reader?.transport,
+      reader?.meaning,
     ],
   );
   const [selection, select] = useState<{
@@ -567,6 +582,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
             <SelectedAssessment
               key={classificationAssociationKey(bound)}
               identity={bound}
+              spoilerThreshold={spoilerThreshold}
               reader={reader}
               locale={locale}
               returnTo={returnTo}

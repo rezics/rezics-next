@@ -69,6 +69,16 @@ unfenced Subject reconciliation turn can advance that candidate's retained Sourc
 remaining input budget. It records only native home receipts.
 Physical observation, materialization, and original repair still begin after reconciliation in activation.
 
+For the unfiltered Subject generation, materialize one native window of at most 100 candidates at a time.
+Reconciliation already checked the projected bodies. The retained segment needs the original and terminal
+keys. Before retaining a direct pair, require current anonymous visibility, a complete owner observation
+for every requested original, and matching partition, security revision and release. Charge the identity
+read against the same input allowance. A redirect or incomplete owner observation takes the normal
+projection path. Resume an existing signed projection at its exact raw ordinal. Never use this shortcut
+for a filtered query, mixed result, candidate admission or the independent repair and activation passes.
+[Empty Book projections](../../semantic/public-filter-coverage-baseline.md#empty-book-projections)
+describes the separate evidence required to advance the original repair.
+
 Activation first obtains the ordinary producer's durable publication fence and advances its native all-enrolled
 writer/uncertain-first-apply/retained-copy drain. A second finite pass compares under that continuously held
 barrier. For a cold shared Subject job with a committed receiver manifest, the drained writer may fund a

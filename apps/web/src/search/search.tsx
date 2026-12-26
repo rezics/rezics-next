@@ -138,13 +138,12 @@ import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
-import { BookCriteria, MoreFilters, countLabel, tagLabels, useBookTagLabels } from './book-criteria';
+import { BookCriteria, MoreFilters, countRangeLabel, tagLabels, useBookTagLabels } from './book-criteria';
 import {
-  bookChapters,
   bookConditions,
   bookCriteriaType,
   bookFields,
-  bookWords,
+  isBookCount,
   isBookCountRange,
   plainBookSearch,
 } from './book-criteria-model';
@@ -845,14 +844,8 @@ export function SearchPage({
       ...committedState,
       ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
     };
-    if (bookType && (property === bookWords || property === bookChapters) && isBookCountRange(range)) {
-      const bounds =
-        range.gte === undefined
-          ? '≤ ' + range.lte
-          : range.lte === undefined
-            ? '≥ ' + range.gte
-            : range.gte + '–' + range.lte;
-      add(`range:${property}`, countLabel(property, options) + ' ' + bounds, remaining, { property, range });
+    if (bookType && isBookCount(property) && isBookCountRange(range)) {
+      add(`range:${property}`, countRangeLabel(property, range, options), remaining, { property, range });
       continue;
     }
     add(
@@ -1304,8 +1297,7 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const visibleFilterCount =
-    bookType &&
-    (appliedBookTags.tags.length || committedState.ranges?.[bookWords] || committedState.ranges?.[bookChapters])
+    bookType && (appliedBookTags.tags.length || Object.keys(committedState.ranges ?? {}).some(isBookCount))
       ? 6
       : standalone || (hasSubjectType && committedState.kinds?.length === 1)
         ? 3
