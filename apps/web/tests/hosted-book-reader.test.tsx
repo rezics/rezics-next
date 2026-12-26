@@ -1837,7 +1837,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     expect(tools.open).toBe(false);
     await click(tools.querySelector('summary')!);
     for (const label of [m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]) {
-      const summary = [...tools.querySelectorAll('details > summary')].find((item) => item.textContent === label)!;
+      const summary = [...tools.querySelectorAll('[data-bookmarks] > summary')].find((item) =>
+        [...item.querySelectorAll('span')].some((part) => part.textContent === label),
+      )!;
       expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
       expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
       expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
