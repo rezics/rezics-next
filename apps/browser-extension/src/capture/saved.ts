@@ -8,6 +8,7 @@ export interface SavedClip extends Clipping {
   subjectId: string;
   // Recognition cue from the suggestion the reader chose. Only subjectId determines a destination.
   subjectHint?: string;
+  subjectTie?: boolean;
 }
 
 export const clipPageSize = 20;
