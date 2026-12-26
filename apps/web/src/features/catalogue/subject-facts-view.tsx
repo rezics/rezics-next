@@ -3,7 +3,9 @@ import {
   canSaveCounts,
   countConflict,
   countIsCurrent,
+  editCountStatement,
   isBookCount,
+  maintainedCount,
   sendCountDrafts,
   type CountReceipt,
 } from './book-counts';
@@ -236,6 +238,9 @@ function SelectedFacts({
               )}
               <div className="min-w-0 text-base leading-relaxed md:pt-1">
                 <PartValue part={statement} read={read} locale={locale} />
+                {!comparing && maintainedCount(read, property, statement.id) && (
+                  <p className="text-sm text-muted-foreground">{m.book_count_automatic({}, o)}</p>
+                )}
               </div>
               {!!statement.qualifiers.length && (
                 <FactRows>
@@ -523,6 +528,10 @@ function FactField({
   const sourceIndex = draft?.source ? selected.findIndex((item) => item.id === draft.source) : -1;
   const locked = !!draft && factLocked(draft);
   const conflict = draft && !locked && countConflict(read, draft);
+  const offerKeep =
+    draft?.countChange &&
+    maintainedCount(read, property, draft.source) &&
+    (draft.countChange === 'keep' || !factChanged(draft));
   const invalidResult = draft?.result?.ok === false && draft.result.reason === 'invalid' ? draft.result : undefined;
   // Result and statement travel in the same draft; editing any part clears this positional feedback.
   const feedback: StatementFeedback | undefined =
@@ -795,6 +804,30 @@ function FactField({
             {fieldId && !draft.result?.ok && <FactReviewIdentity read={read} locale={locale} />}
             {!draft.result?.ok && (
               <fieldset disabled={busy || locked} className="space-y-5">
+                {offerKeep && (
+                  <Field orientation="horizontal" className="min-w-0">
+                    <Checkbox
+                      id={includeId}
+                      checked={draft.countChange === 'keep'}
+                      disabled={busy || locked}
+                      onCheckedChange={(keep) =>
+                        onChange(
+                          {
+                            ...draft,
+                            countChange: keep === true ? 'keep' : 'set',
+                            included: true,
+                            command: undefined,
+                            result: undefined,
+                          },
+                          draft,
+                        )
+                      }
+                    />
+                    <FieldLabel className="min-h-11 items-center whitespace-normal" htmlFor={includeId}>
+                      {m.book_count_keep({}, o)}
+                    </FieldLabel>
+                  </Field>
+                )}
                 {draft.countChange === 'clear' ? (
                   <p>{m.book_count_removal({}, o)}</p>
                 ) : (
@@ -808,7 +841,12 @@ function FactField({
                     locale={locale}
                     feedback={feedback}
                     change={(statement) =>
-                      onChange({ ...draft, statement, command: undefined, result: undefined }, draft)
+                      onChange(
+                        draft.countChange
+                          ? editCountStatement(draft, statement)
+                          : { ...draft, statement, command: undefined, result: undefined },
+                        draft,
+                      )
                     }
                     guideReturn={`${href}/edit`}
                     {...(editorHref ? { guideReturn: editorHref } : {})}
@@ -852,6 +890,11 @@ function FactField({
                                 ...draft,
                                 source: latest.source,
                                 baseline: latest.baseline,
+                                ...(draft.countChange === 'keep' && {
+                                  statement: latest.statement,
+                                  countChange: 'set' as const,
+                                }),
+                                countSources: undefined,
                                 command: undefined,
                                 result: undefined,
                               },
@@ -866,7 +909,7 @@ function FactField({
                 )}
               </fieldset>
             )}
-            {!draft.result?.ok && (
+            {!draft.result?.ok && !offerKeep && (
               <Field orientation="horizontal" className="min-w-0">
                 <Checkbox
                   id={includeId}
@@ -883,7 +926,9 @@ function FactField({
                 </FieldLabel>
               </Field>
             )}
-            {!factChanged(draft) && <p className="text-sm text-muted-foreground">{m.facts_unchanged({}, o)}</p>}
+            {!draft.countChange && !factChanged(draft) && (
+              <p className="text-sm text-muted-foreground">{m.facts_unchanged({}, o)}</p>
+            )}
             {onDiscard && !draft.result?.ok && (
               <FactDiscard
                 read={read}
@@ -1326,7 +1371,11 @@ function SubjectFactsLive({
   );
   function change(next: FactDraft, original: FactDraft) {
     if (!editable()) return;
-    if (next.countChange && (next.source !== original.source || next.countChange !== original.countChange))
+    if (
+      next.countChange &&
+      (next.source !== original.source ||
+        (next.countChange !== original.countChange && changedReview.status !== 'closed'))
+    )
       setChangedReview({ status: 'stale', fingerprint });
     if (next.countChange === 'set' && next.statement.value.type !== 'value' && next.statement !== original.statement)
       next = { ...next, statement: { ...next.statement, value: { type: 'value', content: '' } } };
@@ -1947,13 +1996,20 @@ function SubjectFactsLive({
                     <p key={receipt.property} role="status">
                       {pageText(current.release.properties[receipt.property]?.labels, locale).text}
                       {' · '}
-                      {countIsCurrent(current, receipt)
-                        ? receipt.candidate === null
-                          ? m.book_count_cleared({}, o)
-                          : m.book_count_saved({}, o)
-                        : current.public.subject.revision > receipt.revision
-                          ? m.book_count_replaced({}, o)
-                          : m.book_count_unconfirmed({}, o)}
+                      {countIsCurrent(current, receipt) ? (
+                        <>
+                          {receipt.candidate === null
+                            ? m.book_count_cleared({}, o)
+                            : receipt.endedMaintenance === 'keep'
+                              ? m.book_count_kept({}, o)
+                              : m.book_count_saved({}, o)}
+                          {receipt.endedMaintenance && <> {m.book_count_stopped({}, o)}</>}
+                        </>
+                      ) : current.public.subject.revision > receipt.revision ? (
+                        m.book_count_replaced({}, o)
+                      ) : (
+                        m.book_count_unconfirmed({}, o)
+                      )}
                     </p>
                   ))}
                   <FactsResultBoard
