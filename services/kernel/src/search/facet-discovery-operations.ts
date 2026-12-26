@@ -112,6 +112,7 @@ export function createFacetNativeOperations(
       snapshot: 'pit' | 'prepared',
       context: PublicFilterConsumerContext,
     ) => Promise<PublicFilterConsumerCapture>;
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>;
     repair: (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) => Promise<PublicFilterConsumerRepair>;
   }>,
 ): FacetNativeOperations {
@@ -189,6 +190,11 @@ export function createFacetNativeOperations(
         : current;
   }
 
+  // The capture already owns the exact repair. An HTTP request can expire
+  // before even the original enrollment completes. Let the installed worker
+  // resume its durable frontier without relying on another visit.
+  const redrive = (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) =>
+    config.prepare ? config.prepare(job) : config.repair(job, context);
   const executions = new Map<string, RetainedExecution>();
 
   return {
@@ -196,7 +202,7 @@ export function createFacetNativeOperations(
       const input = captureInput(plan);
       const prepared = await config.capture(input, 'prepared', context);
       if (prepared.status !== 'captured') {
-        if (prepared.status === 'preparing') await config.repair(prepared.repair, context).catch(() => {});
+        if (prepared.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
         return prepared;
       }
       const meter = empty();
@@ -216,7 +222,7 @@ export function createFacetNativeOperations(
         return textObservation;
       }
       async function finishTextFailure(pit: PublicFilterConsumerCapture): Promise<PublicFilterConsumerCapture> {
-        if (pit.status === 'preparing') await config.repair(pit.repair, context).catch(() => {});
+        if (pit.status === 'preparing') await redrive(pit.repair, context).catch(() => {});
         return pit.status === 'captured'
           ? { status: 'preparing', repair: preparationJob, cost: meter }
           : { ...pit, cost: meter };
@@ -233,7 +239,7 @@ export function createFacetNativeOperations(
         const query = await config.query(prepared.queried, context);
         add(meter, query.cost);
         if (query.status !== 'queried') {
-          if (query.status === 'preparing') await config.repair(prepared.repair, context).catch(() => {});
+          if (query.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
           return query.status === 'preparing'
             ? { status: 'preparing' as const, repair: prepared.repair, cost: meter }
             : { ...query, cost: meter };

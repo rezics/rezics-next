@@ -83,11 +83,18 @@ can announce the score and explain that the review will show it even if the rati
 A changed rating needs fresh consent.
 
 **Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
-publication destination unchanged. Show the chosen question, available Realm name and score once.
-Return focus to the selection on add and to the picker on removal. Preserve the combined five-answer
-limit and each custom question's scale. Author edits keep the published value separate from the draft.
-**Check current answer** compares that citation to a private read. A newer answer can replace the
-citation only by explicit choice and reaches readers only after the author saves the revision.
+publication destination unchanged. Open the source picker immediately after its trigger so the next Tab
+reaches the choices even with other citations in the draft. Show the chosen question, available Realm name
+and score once. Return focus to the selection on add and to the picker on removal. Preserve the combined
+five-answer limit and each custom question's scale.
+
+When [editing an existing review](../stories/community/reviews/rating-citations.stories.tsx), the opening
+shows its published citations above the draft. Keep a custom citation's recorded units while its question,
+vote revision and value still match the published snapshot. The readable question name is current. Its scale
+cannot establish the historical scale. **Check current answer** reads the author's saved answer for that work
+and question. A newer answer replaces the draft citation only by explicit choice. **Remove citation** drops
+only that draft selection. Both actions leave the saved rating intact. Readers see changes when the author
+saves the review.
 
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the

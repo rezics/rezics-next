@@ -422,7 +422,7 @@ test('selected addition reviews the entered identity, retries one immutable comm
     },
     readSelected: async (address) => {
       addresses.push(address);
-      if (failStatusRead && addresses.length === 2) return { kind: 'failed' };
+      if (failStatusRead) return { kind: 'failed' };
       return {
         kind: 'ready',
         realmId: address.realmId,
@@ -455,11 +455,14 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(host.textContent).toContain('Exact inspected account');
   expect(host.textContent).not.toContain(m.realm_members_more());
   await click(m.realm_members_add_member());
-  expect(host.textContent).toContain('Add Exact inspected account to Exact Realm?');
+  const review = host.querySelector('[role="group"]')!;
+  expect(review.textContent).toContain(m.realm_members_add_review());
+  expect(review.textContent).toContain('Exact inspected account');
+  expect(review.textContent).toContain('Exact Realm');
   expect(host.textContent).toContain('selected-account-reference');
   expect(host.textContent).not.toContain(accountId);
   expect(host.querySelector('[data-slot="resource-details"] button')).toBeTruthy();
-  await click(m.realm_members_add_member());
+  await click(m.realm_members_add_confirm());
   expect(host.textContent).toContain(m.realm_members_unknown_command());
   await click(m.realm_members_retry_command());
   expect(intents).toHaveLength(2);
@@ -467,28 +470,33 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(Object.isFrozen(intents[0])).toBe(true);
   expect(host.textContent).not.toContain(m.realm_members_more());
   expect(host.textContent).toContain(m.realm_members_add_pending());
-  expect(addresses).toHaveLength(1);
+  expect(addresses).toHaveLength(2); // Lookup and confirmation. An uncertain retry keeps the same command.
   expect(pages).toBe(1);
+  await click(m.realm_members_check_status());
+  expect(host.textContent).not.toContain(m.realm_members_nonmember());
+  await click(m.realm_members_back());
+  expect(document.activeElement).toBe(host.querySelector('input'));
+  expect(host.textContent).toContain(m.realm_members_add_pending());
+  await click(m.realm_members_check_status());
+  expect(host.textContent).not.toContain(m.realm_members_add_member());
+  expect(intents).toHaveLength(2);
   failStatusRead = true;
   await click(m.realm_members_check_status());
-  expect(host.textContent).toContain(m.realm_members_selected_failed());
-  expect(host.textContent).toContain(m.realm_members_add_pending());
+  expect(host.textContent).toContain(m.realm_members_add_read_failed());
   expect(host.textContent).not.toContain('Exact inspected account');
   failStatusRead = false;
   memberCurrent = true;
-  await click(m.realm_members_retry_selected());
-  expect(addresses).toEqual([
-    { realmId: 'realm', accountId, authority: 'grant' },
-    { realmId: 'realm', accountId, authority: 'grant' },
-    { realmId: 'realm', accountId, authority: 'grant' },
-  ]);
+  await click(m.realm_members_check_status());
+  expect(addresses).toEqual(Array(6).fill({ realmId: 'realm', accountId, authority: 'grant' }));
+  expect(intents).toHaveLength(2);
+  expect(host.textContent).not.toContain(m.realm_members_add_pending());
   expect(host.textContent).toContain(m.realm_members_current());
   expect(pages).toBe(1);
   await click(m.realm_members_back());
   expect(host.textContent).toContain('Similar name');
   expect(host.textContent).toContain(m.realm_members_more());
-  expect(pages).toBe(1);
-  expect(document.activeElement?.textContent).toBe(m.realm_members_heading());
+  expect(pages).toBe(2);
+  expect(document.activeElement).toBe(host.querySelector('input'));
 });
 
 test('selected removal reviews one episode, replays it and shows the exact receipt after refresh', async () => {
@@ -560,7 +568,8 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
   ended = true;
   await click(m.realm_members_check_status());
-  expect(host.textContent).toContain(m.realm_members_remove_ended());
+  expect(document.activeElement?.getAttribute('role')).toBe('status');
+  expect(document.activeElement?.textContent).toContain(m.realm_members_remove_ended());
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
   expect(host.textContent).not.toContain('Similar name');
 });

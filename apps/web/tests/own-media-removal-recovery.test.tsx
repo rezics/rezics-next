@@ -227,11 +227,41 @@ test('inspection identifies the file and Cancel returns focus without sending a 
     expect(panel.querySelector('a[href="/media/A/original"]')).not.toBeNull();
     await h.click(h.button('Remove this media'));
     expect(document.activeElement).toBe(h.button('Cancel'));
+    expect(h.button('Check image')).toBeUndefined();
     await h.click(h.button('Cancel'));
     expect(document.activeElement).toBe(h.button('Remove this media'));
     await h.select(1);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(panel.isConnected).toBe(false);
+    expect(h.calls).toHaveLength(0);
+  } finally {
+    await h.close();
+  }
+});
+
+test('replacing a preview destination drops the previous image without loading its replacement', async () => {
+  const h = await mount();
+  try {
+    const actions = h.props.page.entries[1]!.actions;
+    actions.read!.variants = ['original', 'webp-960', 'webp-320'];
+    await h.select(1);
+    await h.click(h.button('Remove this media'));
+    await h.click(h.button('Check image'));
+    expect(h.host.querySelector('img')?.getAttribute('src')).toBe('/media/B/webp-320');
+
+    actions.read!.variants = ['webp-960'];
+    await h.render();
+    expect(h.host.querySelector('img')).toBeNull();
+    expect(document.activeElement).toBe(h.button('Cancel'));
+    await h.click(h.button('Check image'));
+    expect(h.host.querySelector('img')?.getAttribute('src')).toBe('/media/B/webp-960');
+
+    actions.read = null;
+    await h.render();
+    expect(h.host.querySelector('img, a[href^="/media/"]')).toBeNull();
+    expect(h.button('Check image')).toBeUndefined();
+    expect(h.button('Confirm removal').disabled).toBe(false);
+    await h.click(h.button('Cancel'));
     expect(h.calls).toHaveLength(0);
   } finally {
     await h.close();

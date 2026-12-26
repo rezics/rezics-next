@@ -89,8 +89,11 @@ Book keyword, tag and word-count Discovery uses an independently published copy 
 filter. The worker resolves the exact native registration used by background Book enrollment. It verifies the
 current Definitions release, original Source and receiver receipt, and physical engine checkpoint under publication
 custody before moving the durable Book pointer. The new copy must be ready or active. An existing retained copy
-can renew its proof for that same allocation. The opt-in finalization trace also observes the candidate before the
-shared alias moves and on recovery of an observed alias move.
+can renew its proof for that same allocation. On the active copy, scheduled Book maintenance checks the engine
+checkpoint even when the original registration remains open. A mismatch can requeue only that original
+bootstrap. A verified new receipt renews the same pointer and wakes rank publication after commit.
+The opt-in finalization trace also observes the candidate before the shared alias moves and on recovery of an
+observed alias move.
 
 Only the [background Book population](../discovery-candidate-coverage.ts) requests
 `populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the

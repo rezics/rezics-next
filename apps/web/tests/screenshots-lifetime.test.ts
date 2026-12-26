@@ -84,7 +84,7 @@ type Harness = {
 };
 
 type Hooks = {
-  waitForRoute?: (selector: string) => Promise<void>;
+  waitForRoute?: () => Promise<void>;
   goto?: (index: number, url: string) => Promise<unknown>;
   newContext?: (index: number, width: number) => Promise<BrowserContext>;
   newPage?: (index: number) => Promise<Page>;
@@ -135,8 +135,8 @@ function setup(hooks: Hooks = {}): {
       async evaluate() {
         return { storyId: currentStoryId, renderId: 1, cycle: 1, phase: 'finished', status: 'success', errors: [] };
       },
-      locator(selector: string) {
-        return { waitFor: async () => hooks.waitForRoute?.(selector) };
+      locator() {
+        return { waitFor: async () => hooks.waitForRoute?.() };
       },
       async screenshot({ path }: { path: string }) {
         events.files.push(path);
@@ -272,8 +272,8 @@ test('live stories share one page per width and still visit every selected story
 
 test('a finished story with a busy route retains only a diagnostic and fails the command', async () => {
   const { runtime, events } = setup({
-    async waitForRoute(selector) {
-      if (selector === 'main:not([aria-busy="true"])') throw new Error('Route still loading');
+    async waitForRoute() {
+      throw new Error('Route still loading');
     },
   });
   runtime.readLiveStories = async () => ['pages-example--busy'];

@@ -291,9 +291,7 @@ async function expectOwnRealmEntry(
     },
   });
   const row = page.getByRole('article', { name: realm.realmTitle, exact: true });
-  const entry = row
-    .getByRole('navigation', { name: realm.realmTitle, exact: true })
-    .getByRole('link', { name: 'Open Realm', exact: true });
+  const entry = row.getByRole('link', { name: realm.realmTitle, exact: true });
   await expectVisible(entry);
   expect(await entry.getAttribute('href')).toBe(`/en/realms/${realm.realmId}`);
   return entry;

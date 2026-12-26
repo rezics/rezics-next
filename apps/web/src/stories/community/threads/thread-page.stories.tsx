@@ -81,7 +81,14 @@ const participantWithSaves = {
     },
   },
 };
-export const PopulatedDiscussion: Story = participantWithSaves;
+export const PopulatedDiscussion: Story = {
+  ...participantWithSaves,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('heading', { level: 1, name: conversationDiscussion.title! }, { timeout: 15_000 });
+    const firstReply = `#post-${conversationDiscussionReplies[0]!.id}`;
+    await waitFor(() => expect(canvasElement.querySelector(firstReply)).toBeVisible());
+  },
+};
 export const InterruptedCollectionChoice: Story = {
   name: 'Public collection selected above its private namesake',
   parameters: {

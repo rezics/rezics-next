@@ -8,14 +8,20 @@ inspection and keyboard target. The shared history return uses the exact media i
 cursor, locale and source. The newly admitted page supplies all content.
 
 Open a row for exact reference inspection and copy, timestamps, file details and available formats.
-The inventory requests no media bodies. Each advertised format opens separately through the existing
-Worker authorization. Moving inspection drops the previous destinations. No new grant, upload or
-reservation is inferred from an entry.
+Listing and expanding rows request no media bodies. Each advertised format opens separately through
+the existing Worker authorization. Moving inspection drops the previous destinations. No new grant,
+upload or reservation is inferred from an entry.
 
 ## Removal
 
-Confirm the file by purpose, local reservation time and size. Matching rows retain the short reference. Focus starts on Cancel. Cancel and Escape return to the
-removal control. The original sender and exact intent stay mounted during submission and uncertainty.
+Confirm the file by purpose, local reservation time and size. Matching rows retain the short reference.
+**Check image** requests the smallest advertised derivative for this file through the same Worker route.
+The full picture fits above the final controls. A failed preview offers another explicit attempt at that
+destination. There is no automatic retry, original-file fallback or lookup of a withheld destination.
+Changing the selected variant or leaving confirmation discards the preview.
+
+Focus starts on Cancel. Cancel and Escape return to the same row’s removal control.
+The original sender and exact `media.erase` intent stay mounted during submission and uncertainty.
 A synchronous gate also protects the interval before the sending state renders. Other rows remain
 inspectable. The outcome names the original file and offers return and same-request retry while
 current advice still permits them. Acknowledgement triggers a fresh read. A changed list alone
