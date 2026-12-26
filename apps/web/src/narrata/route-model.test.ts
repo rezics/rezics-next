@@ -62,3 +62,30 @@ test('two branches into the same chapter keep their own conditions and share one
   expect(reading.visit.counters).toEqual([]);
   session.dispose();
 });
+
+test('inspecting an earlier ending follows its own parents and keeps the later ending current', async () => {
+  const { openStormLedger } = await import('./storm-ledger-reader-fixture');
+  const { source, scope } = await openStormLedger('en');
+  const session = new GamebookSession(scope, source);
+  await session.open();
+  const choose = (index: number) => session.choose([session.snapshot().reading!.passage.options[index]!.id]);
+  await choose(0);
+  await choose(0);
+  await choose(0);
+  await session.revisit(2);
+  await choose(2);
+  const reading = session.snapshot().reading!;
+  const route = await localRoute(source, reading, narrataReaderCopy('en'), 3);
+  expect(route.steps.map((s) => s.step)).toEqual([0, 1, 2, 3]);
+  expect(route.steps.at(-1)?.title).toBe('The harbor answered');
+  expect(
+    route.steps
+      .at(-2)
+      ?.choices.filter((o) => o.taken)
+      .map((o) => o.label),
+  ).toEqual(['Relay the corrected course']);
+  expect(session.snapshot().reading).toBe(reading);
+  expect(reading.step).toBe(4);
+  expect(reading.chapter.title).toBe('The closed causeway');
+  session.dispose();
+});

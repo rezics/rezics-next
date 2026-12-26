@@ -1,10 +1,30 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
-import { Component, useState, type ReactNode } from 'react';
+import { Component, createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { BookContentsAddress } from '../../books/reader/source';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime';
 import { contentsCopy } from './copy';
+
+type View = 'route' | 'chapters' | 'visits';
+type Navigation = {
+  view: View;
+  center: number | undefined;
+  map: (step?: number) => void;
+  setHistory: (available: boolean) => void;
+};
+const NavigationContext = createContext<Navigation | null>(null);
+
+/** One session serves both interactive panes. No history, titles or visit state crosses the reader boundary. */
+export function useContentsView(available: boolean) {
+  const navigation = useContext(NavigationContext);
+  const update = navigation?.setHistory;
+  useLayoutEffect(() => {
+    update?.(available);
+    return () => update?.(false);
+  }, [available, update]);
+  return navigation;
+}
 
 class RouteBoundary extends Component<{ children: ReactNode; locale: Locale }, { failed: boolean }> {
   state = { failed: false };
@@ -32,18 +52,28 @@ export function GamebookContents({
   onChapters?: (selected: boolean) => void;
 }) {
   const copy = contentsCopy(locale);
+  const routeTab = useRef<HTMLButtonElement>(null);
+  const [history, setHistory] = useState(false);
+  const [center, setCenter] = useState<number>();
   // Never hide a specific chapter, part or continuation the reader followed or returned to.
-  const [view, setView] = useState(
+  const [selection, setSelection] = useState<View>(
     returnToChapters || address.selection || address.parentOccurrenceId || address.cursor ? 'chapters' : 'route',
   );
+  const view = !history && selection === 'visits' ? 'route' : selection;
   const visited = useVisitedTabs(view);
+  const map = (step?: number) => {
+    setCenter(step);
+    setSelection('route');
+    routeTab.current?.focus();
+  };
+  const tab = 'ui-control min-w-0 flex-initial px-1 py-2 text-center text-base whitespace-normal max-[370px]:text-sm';
   return (
     <Tabs
       className="mx-auto w-full min-w-0 max-w-3xl"
       value={view}
       onValueChange={(value) => {
-        if (value !== 'chapters' && value !== 'route') return;
-        setView(value);
+        if (value !== 'chapters' && value !== 'route' && value !== 'visits') return;
+        setSelection(value);
         onChapters?.(value === 'chapters');
       }}
     >
@@ -51,22 +81,32 @@ export function GamebookContents({
         <TabsList
           variant="line"
           activateOnFocus
-          className="max-w-full gap-4 px-0 group-data-horizontal/tabs:h-auto"
+          className="max-w-full gap-2 px-0 group-data-horizontal/tabs:h-auto sm:gap-4"
           aria-label={m.book_reader_contents({}, { locale })}
         >
-          <TabsTrigger className="ui-control flex-none px-1 text-base" value="route">
+          <TabsTrigger className={tab} ref={routeTab} value="route">
             {copy.route}
           </TabsTrigger>
-          <TabsTrigger className="ui-control flex-none px-1 text-base" value="chapters">
+          <TabsTrigger className={tab} value="chapters">
             {copy.chapters}
           </TabsTrigger>
+          {history && (
+            <TabsTrigger className={tab} value="visits">
+              {copy.history}
+            </TabsTrigger>
+          )}
         </TabsList>
       </div>
-      <TabsContent value="route" className="min-w-0">
-        <RouteBoundary locale={locale}>{route}</RouteBoundary>
+      <TabsContent value={view === 'visits' ? 'visits' : 'route'} keepMounted className="min-w-0">
+        <NavigationContext.Provider value={{ view, center: history ? center : undefined, map, setHistory }}>
+          <RouteBoundary locale={locale}>{route}</RouteBoundary>
+        </NavigationContext.Provider>
       </TabsContent>
       <TabsContent value="chapters" keepMounted={visited.includes('chapters')} className="min-w-0">
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6">{children}</div>
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6">
+          <p className="pt-1 text-sm text-muted-foreground">{copy.browse}</p>
+          {children}
+        </div>
       </TabsContent>
     </Tabs>
   );

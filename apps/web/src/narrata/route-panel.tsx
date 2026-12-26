@@ -6,6 +6,8 @@ import { BrowserSession, useReading } from './browser-session';
 import { StoryRoute, type StoryNode } from './contents/route';
 import type { ReaderScope } from './contract';
 import { OtherEdition, Recovery } from './feedback';
+import { useContentsView } from './contents/tabs';
+import { VisitList } from './visit-list';
 import { narrataReaderCopy } from './reader-copy';
 import { localRoute } from './route-model';
 import type { GamebookSession, Reading } from './session';
@@ -30,6 +32,11 @@ export function ContentsRoute({
 }) {
   const { reading, busy, refresh, unavailableStep } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
+  const navigation = useContentsView(!!reading?.timeline.page.count || !!reading?.timeline.page.markers?.length);
+  if (navigation?.view === 'chapters') return null;
+  const revisit = async (step: number) => {
+    if (await session.revisit(step)) enter();
+  };
   const actions = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <a href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
@@ -45,15 +52,26 @@ export function ContentsRoute({
       {reading && !reading.timeline.page.writable && reading.timeline.page.count > 0 && (
         <p className="text-sm text-muted-foreground">{copy.readOnly}</p>
       )}
-      {reading ? (
+      {reading && navigation?.view === 'visits' ? (
+        <>
+          <p className="text-sm text-muted-foreground">{copy.keep}</p>
+          <VisitList
+            session={session}
+            reading={reading}
+            disabled={!!busy || !!refresh}
+            revisit={revisit}
+            map={navigation.map}
+          />
+        </>
+      ) : reading ? (
         <ReadingRoute
           session={session}
           reading={reading}
           busy={!!busy || !!refresh}
           actions={actions}
-          onRevisit={async (step) => {
-            if (await session.revisit(step)) enter();
-          }}
+          center={navigation?.center}
+          reset={() => navigation?.map()}
+          onRevisit={revisit}
         />
       ) : (
         !busy && !unavailableStep && actions
@@ -67,6 +85,8 @@ type Props = {
   reading: Reading;
   busy: boolean;
   actions?: ReactNode;
+  center?: number | undefined;
+  reset?: () => void;
   onRevisit: (step: number) => void;
 };
 type Route = Awaited<ReturnType<typeof localRoute>>;
@@ -75,15 +95,17 @@ export function ReadingRoute(props: Props) {
     <CurrentRoute
       key={JSON.stringify([
         props.reading.timeline.page.generation,
+        props.reading.timeline.page.epoch,
         props.reading.timeline.page.revision,
         props.reading.preference,
+        props.center,
       ])}
       {...props}
     />
   );
 }
 
-function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
+function CurrentRoute({ session, reading, busy, actions, onRevisit, center, reset }: Props) {
   const { locale } = session.scope;
   const copy = useMemo(() => narrataReaderCopy(locale), [locale]);
   const [route, setRoute] = useState<Route>();
@@ -96,7 +118,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
   useEffect(() => {
     let active = true;
     setFailed(false);
-    void localRoute(session.source, reading, copy).then(
+    void localRoute(session.source, reading, copy, center).then(
       (data) => {
         if (active) setRoute(data);
       },
@@ -107,7 +129,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
     return () => {
       active = false;
     };
-  }, [session, reading, copy, attempt]);
+  }, [session, reading, copy, attempt, center]);
 
   function expand(id: string) {
     if (!route || nodes.has(id)) return;
@@ -140,10 +162,26 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
     const visible = route?.steps.at(-1)?.choices.slice(0, 2) ?? [];
     for (const id of new Set(visible.map((o) => o.target))) if (id) expand(id);
   }
+  const controls =
+    center !== undefined && center !== reading.step ? (
+      <div className="grid w-full min-w-0 gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <span className="font-medium">
+            {copy.visit} {center + 1}
+          </span>
+          <Button type="button" variant="outline" className="ui-control" onClick={reset}>
+            {copy.currentRoute}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">{copy.previewRoute}</p>
+      </div>
+    ) : (
+      actions
+    );
   if (!route)
     return (
       <div className="grid justify-items-start gap-2">
-        {actions}
+        {controls}
         {failed ? (
           <div role="alert">
             {copy.failed}
@@ -163,6 +201,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
       locale={locale}
       steps={route.steps}
       currentStep={reading.step}
+      center={center}
       canRevisit={reading.timeline.page.writable}
       busy={busy || fetching > 0}
       revealed={revealed}
@@ -170,7 +209,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
       onExpand={expand}
       onReveal={reveal}
       onRevisit={onRevisit}
-      actions={actions}
+      actions={controls}
     />
   );
 }

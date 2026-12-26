@@ -233,7 +233,8 @@ test('the story route protects previews and distinguishes two visits to the same
   const exact = { ...book.contents(ids.nested), selection: (await book.chapter(true)).selection };
   await render({ address: exact, renderContents: renderContents(false) });
   await waitForReader(() => host.querySelector('[data-slot="book-outline"]'), 'chapter return');
-  expect(host.querySelector('[data-slot="story-route"]')).toBeNull();
+  expect(route().closest('[role="tabpanel"]')?.hasAttribute('hidden')).toBe(true);
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Chapters');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
