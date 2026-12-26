@@ -136,6 +136,20 @@ Search outcomes use `ResultEmptyState` for admitted empty result pages. Search's
 same feedback and describe a sparse window when the route supplies a continuation destination. Zone scopes keep
 their own location and cursor. A failed Type List section in a routed Zone retries the current address.
 
+### Page analysis
+
+Standalone Search offers [analysis of the current page](../../../../docs/entity-analysis.md#compare-a-page-of-results)
+for an admitted list of Subjects. The [grouping view](result-analysis.tsx) and the row both
+use [the same preview](work-context/facts.ts). Examine at most four date properties and three
+values per property, and at most four displayed key facts. Build groups only when opened.
+Grouping uses space linear in the current page. Sorting its groups costs at most O(n log n)
+for n rows. The initial list shows five groups per breakdown. Expand the rest in place.
+
+[Search return](search-window/result-return.ts) uses the ranked Subject link as the
+destination for Back. The same entry can have several links inside the breakdown.
+See [shared author and genre examples](../stories/discover/search/result-components.stories.tsx)
+and [homonyms](../stories/discover/search/search-work-context.stories.tsx).
+
 ### Catalogue presentation
 
 `CatalogueFilterForm` renders native GET controls from committed field values. The caller supplies the cursor-free

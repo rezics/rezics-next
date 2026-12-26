@@ -6,8 +6,6 @@ import { pickText } from '@rezics/composition';
 import {
   Cover,
   fallbackListFactProperties,
-  fallbackListPresentation,
-  parseListPresentation,
   sharedRatio,
   type CoverRatio,
   type ListPresentation,
@@ -20,14 +18,14 @@ import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
-import { listKeyFacts } from '../media/type-presentation';
+import { ResultAnalysis } from './result-analysis';
 import { m } from '../paraglide/messages.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { pickResultAliases } from './result-aliases';
 import { hitCalendarDate, releaseDateText } from './release-search-date';
 import { matchEvidenceSchema, type MatchEvidence } from './match-evidence';
 import * as v from 'valibot';
-import { resultDateFact, resultFactLabel, type ResultFactDefinitions } from './work-context/facts';
+import { resultDateFact, resultFactLabel, resultPreview, type ResultFactDefinitions } from './work-context/facts';
 
 type NativeHit = Extract<
   NonNullable<Awaited<ReturnType<KernelClient['subjects']['$search']['post']>>['data']>,
@@ -105,7 +103,7 @@ export function listRatio(hits: readonly SubjectHit[]): CoverRatio {
   return sharedRatio(hits.map((hit) => coverSubject(hit.id, '', hit.summary, hit.type)));
 }
 
-type ResultPresentation = {
+export type ResultPresentation = {
   /** Only a named, currently applied type may replace a repeated row label. */
   scopeType?: string | undefined;
   librarySignedIn?: boolean | undefined;
@@ -115,7 +113,7 @@ type ResultPresentation = {
   factDefinitions?: ResultFactDefinitions | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   /** Optional adapter for an already available release presentation; it performs no reads. */
-  listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
+  listPresentationFor?: ((types: readonly string[]) => ListPresentation | undefined) | undefined;
 };
 
 function evidenceFieldLabel(field: 'title' | 'alias' | 'description', locale: string): string {
@@ -259,31 +257,13 @@ export function ResultRow({
       locale={locale}
     />
   );
-  const subject = coverSubject(hit.id, title, hit.summary, hit.type);
   const cover = coverOf(hit.summary);
-  const releasedPresentation =
-    parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
-  const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
-  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
-  // Keep each native item target attached while reusing the shared formatter and its four-value cap.
-  const facts = (factProperties ?? Object.keys(hit.facts ?? {}))
-    .slice(0, 4)
-    .flatMap((property) =>
-      (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
-        listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
-          ...formatted,
-          sameWorkTitle:
-            property === 'schema:exampleOfWork' &&
-            hit.facts?.[property]?.length === 1 &&
-            value.kind === 'item' &&
-            value.id !== hit.id &&
-            formatted.text === title,
-          propertyLabel: resultFactLabel(property, factDefinitions, locale),
-          ...(value.kind === 'item' ? { id: value.id } : {}),
-        })),
-      ),
-    )
-    .slice(0, 4);
+  const { subject, listPresentation, facts } = resultPreview(hit, title, {
+    locale,
+    yearProperties,
+    factDefinitions,
+    listPresentationFor,
+  });
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
@@ -459,13 +439,20 @@ export function ResultRow({
   );
 }
 
-export function ResultList({ hits, ...presentation }: ResultPresentation & { hits: readonly ResultHit[] }) {
+export function ResultList({
+  hits,
+  analysis,
+  ...presentation
+}: ResultPresentation & { hits: readonly ResultHit[]; analysis?: boolean }) {
   const repeatedTitles = repeatedResultTitles(hits.map((hit) => localizedLabel(hit.labels, presentation.locale).text));
   return (
-    <ul role="list" className="space-y-1">
-      {hits.map((hit) => (
-        <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} repeatedTitles={repeatedTitles} />
-      ))}
-    </ul>
+    <>
+      {analysis && <ResultAnalysis hits={hits} {...presentation} />}
+      <ul role="list" className="space-y-1">
+        {hits.map((hit) => (
+          <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} repeatedTitles={repeatedTitles} />
+        ))}
+      </ul>
+    </>
   );
 }

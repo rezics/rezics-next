@@ -198,6 +198,7 @@ function Example({ state, metadata = true }: { state: DiscoveryState; metadata?:
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-8">
       <DiscoveryResults
+        analysis
         state={state}
         locale={getLocale()}
         yearProperties={['schema:datePublished']}

@@ -1,5 +1,8 @@
+import { bundledRelease } from '@rezics/definitions/bundled';
 import {
   reviewBooks,
+  reviewFacts,
+  reviewSummary,
   reviewCover,
   reviewCreators,
   reviewDate,
@@ -186,6 +189,7 @@ export const Subjects: Story = {
   name: 'Book, film and person hits',
   render: () => (
     <ResultList
+      analysis
       hits={subjects}
       hitTypes={{ 'schema:Book': { en: 'Book' }, 'schema:Movie': { en: 'Film' }, 'schema:Person': { en: 'Person' } }}
       locale={getLocale()}
@@ -209,6 +213,27 @@ export const Subjects: Story = {
     await expect(targetAt(explanation)).toBe(explanation);
   },
 };
+export const SharedCredits: Story = {
+  name: 'Find authors and genres shared by books',
+  render: () => (
+    <ResultList
+      analysis
+      hits={reviewBooks.map((work) => ({
+        id: work.id,
+        type: work.type,
+        labels: work.labels,
+        summary: reviewSummary(work, getLocale()),
+        facts: reviewFacts(work),
+        listPresentation: { imageAspect: 'portrait', keyFacts: ['schema:author', 'schema:genre'] },
+      }))}
+      hitTypes={{ 'schema:Book': bundledRelease.types['schema:Book']?.labels ?? {} }}
+      factDefinitions={bundledRelease.properties}
+      locale={getLocale()}
+      yearProperties={['schema:datePublished']}
+    />
+  ),
+};
+
 export const Accounts: Story = {
   render: () => (
     <>

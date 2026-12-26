@@ -10,7 +10,8 @@ is still to be confirmed.
 
 ## Find the method
 
-Look up the method or suite in the Catalogue. Check what it measures, who designed
+Open **Browse by type** and choose **Benchmark methods** to find a method or suite in
+the Catalogue. Check what it measures, who designed
 it, which edition a paper cites and which way the scale runs. A suite may include
 one specific edition of another test. You can [add a missing method](wiki.md)
 with sources before anyone publishes measurements here.
@@ -20,8 +21,9 @@ with sources before anyone publishes measurements here.
 Suppose a paper gives a model 92% and an independent lab reports 86%. You can
 investigate the difference even when neither lab published its prompts or answers.
 
-1. Open **Reports** in Benchmarks, or start from the method or a model release.
-2. Choose **Compare reports**. Match the model release, method and version, metric,
+1. From **Browse by type**, choose **Reported scores**. You can also open **Reports** in Benchmarks
+   or start from the method or a model release.
+2. Choose **Compare** on one result, then **Compare reports** on another. Match the model release, method and version, metric,
    unit and test conditions. Check sample sizes where the sources give them.
 3. Follow each citation. An article quoting the original paper supplies another
    reference to the same experiment. A lab that changed the language or allowed

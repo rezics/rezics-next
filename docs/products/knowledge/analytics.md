@@ -20,6 +20,17 @@ translations without a digital copy, or check two labs’ scores without running
 - **Will the new release work in my project?** Check [asset versions](../creation/assets.md)
   and [dependencies](../creation/distribution.md). A newer file can require a different runtime.
 
+## Follow a pattern in the Catalogue
+
+1. [Search](search.md#analyze-this-page) for a topic. With two or more catalogue entries on a
+   results page, open **Analyze this page**. Look for a shared author or genre and open the group.
+   Two people with the same name can still have different entries.
+2. Open a work and check the credit. Under [Sources](sources.md), choose **Coverage** to see
+   the values supported by each reference. A book that lists a paper in its bibliography may
+   give no source at all for a particular credit.
+3. Use **Back** to compare another entry. If the two credits rely on one source, check its
+   wording before treating them as independent accounts.
+
 ## Count the right thing
 
 Suppose a course puts one novel on its [reading list](../personal/collections.md) twice.

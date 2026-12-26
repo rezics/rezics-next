@@ -11,7 +11,7 @@ Use [Books](../book-discovery.md) for the book-specific journey and
 - [Filtered lists](../filtered-lists.md) defines a useful page, access and observation bounds.
 - [Kernel Search](../../services/kernel/src/search/README.md) owns execution and available reads.
   [Search acceptance](../areas/search.capabilities.md) records coverage.
-- [Index & Analytics](../entity-analysis.md) governs conclusions drawn from those results.
+- [Analyze a page](../entity-analysis.md#compare-a-page-of-results) explains what the visible entries can support.
 
 ## Design proposals
 

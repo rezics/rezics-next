@@ -2,7 +2,8 @@
 
 [Product contract](../../../../docs/benchmarks.md) · [Shared data](../../../../packages/document/src/benchmarks.ts)
 
-Open a benchmark through **Browse by type** or use **More → Benchmarks**. The **Versions** scope in the site
+In **Browse by type**, choose **Benchmark methods** for indexed Subjects, **Reported scores**
+for aggregate evidence or **Benchmarks** for task versions. **More → Benchmarks** also opens versions. The **Versions** scope in the site
 header filters the current directory page by title, version, publisher or category. Remove the scope
 to search the site. **Search · Benchmark subject / Model release** accepts a name, subject link or exact ID.
 Choose a matching entry to open it. Model release fields restrict results to releases, including

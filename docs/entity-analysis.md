@@ -45,6 +45,46 @@ a database, event log or aggregate formula.
    [bounded work](architecture.md#scaling-the-index) for computation. A universal table or stream
    would erase the different permission and retention rules.
 
+## Available readings of catalogue data
+
+### Compare a page of results
+
+[Search](search/README.md) supplies the admitted page. On standalone Search, **Analyze this page**
+groups its visible Subjects. The same rules apply to books, people, recordings, methods and
+other indexed kinds. Exclude Accounts, Collections, Reviews, Realms and templates returned as
+other resource kinds. Omit the control on previews, pending replacements, recovery and pages
+with fewer than two catalogue entries.
+
+Count a Subject once by identity. Use the disclosed type, first displayed date and ordinary
+row facts. Keep the date property with each year. A year without a month still counts, as
+does year zero. Keep entries with no displayed year separate. Hide the year comparison when
+several date properties lack distinct names. Group missing type labels as unknown.
+
+A shared link requires two distinct results with the same property and target identity.
+Count each result once per group. A book can share both its author and its genre. A shared
+name cannot merge two people. Keep author and director credits separate. Use only
+named fields already admitted to the row. The bar for each group uses the number of
+distinct Subjects on this page as its denominator. Order links by descending count,
+years by newest first and entries by search order.
+
+[Web](../apps/web/src/search/README.md#catalogue-presentation) recomputes this view from the
+present page. Opening a result keeps its ordinary destination. Back targets the matching
+ranked row even when several groups included it. A page change replaces the sample. No
+additional read, event collection, persistent aggregate or catalogue-wide count is required.
+[Facets](search/facets.md) retain their own contract for filtering.
+
+### Follow the evidence
+
+[Sources → Coverage](catalogue/sources.md#citation-coverage) starts from a selected Subject
+and maps whole displayed values to the bibliography entries that support them. Inspect the
+underlying statements before treating two references as independent. A contributor can correct
+a source without changing how Search groups a shared identity.
+
+[Benchmarks → Reports](benchmarks.md#reports) starts from a method or model release. A
+publication can supply an aggregate score directly. This view can answer a question about two
+measurements even when no tasks, answer keys, execution logs or model endpoints are available.
+Its comparison rules belong to Benchmarks.
+
 ## Entry and ownership
 
 - **Zone:** normally opens the configured index document. Its admitted navigation can open an analysis
@@ -63,7 +103,7 @@ a database, event log or aggregate formula.
 - Other subjects (e.g. Work, Collection, Tag) can register their own capabilities without requiring
   every metric to make sense for every target. A link does not grant access.
 
-## Initial metrics and source inventory
+## Other questions and available sources
 
 | Target            | Analysis that fits                                                                                              | Existing source and missing work                                                                                                                                                                                                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -9,6 +9,16 @@ REZICS Judgment asks a model to predict audience response using only work conten
 
 Arena lets a voter compare two outputs on the same input and reveal their origins after voting. Identified comparisons are separate from blind preferences. A published score should lead back to its conditions, sample sizes and available evidence.
 
+## From the index to a comparison
+
+- **Benchmark methods** in Browse by type opens [Search](search/README.md) for indexed methods.
+  A method can have a Subject and provenance with no contributed reports or runnable tasks.
+- **Reported scores** opens the report directory. A missing score leaves that model and method
+  pair unmeasured by this source. The [analysis contract](entity-analysis.md) applies to the
+  admitted reports and the exact compared releases.
+- **Benchmarks** opens Versions. Providers can supply additional answers to published tasks.
+  The directory and report intake do not require provider configuration.
+
 ## Reports
 
 From **Benchmarks**, a Benchmark Subject or a model release, choose **Reports**. Switching to

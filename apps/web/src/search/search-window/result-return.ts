@@ -32,6 +32,9 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   const contribution = anchor.dataset.authorResult;
   if (contribution) return JSON.stringify(['contribution', contribution]);
   // Match the current resource. A handle alone can change owners.
+  // A group can repeat the same link. Restore focus to the unique ranked row.
+  const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
+  if (anchor.hasAttribute('data-analysis-entry')) return match ? url.origin + match[0] : undefined;
   const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
   if (!row) return;
   const occurrence = anchor.closest<HTMLElement>('[data-collection-member-id]')?.dataset.collectionMemberId;
@@ -46,7 +49,6 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
     if (id) return JSON.stringify([kind, id]);
   }
   // The localized Subject and ID identify the link even if its display label changes the slug.
-  const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
   if (!match) return;
   const subject = anchor.dataset.resultSubject;
   const property = anchor.closest<HTMLElement>('[data-property]')?.dataset.property;
@@ -73,7 +75,7 @@ export function captureSearchResultReturn(
   const eligible = anchor.dataset.authorResult
     ? ['/search/realm-author', `/${locale}/search/realm-author`].includes(origin.pathname)
     : isGeneralSearchPath(origin.pathname);
-  if (!origin.state.__TSR_key || !eligible || !anchor.matches(resultLink)) return;
+  if (!origin.state.__TSR_key || !eligible || !anchor.matches(resultLink + ', a[data-analysis-entry][href]')) return;
   const identity = resultIdentity(anchor, locale);
   if (!identity) return;
   const destination = anchor.href;
