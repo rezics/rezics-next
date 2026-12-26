@@ -5,14 +5,14 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useNavigate } from '@tanstack/react-router';
-import { Check, Plus, Rss, SlidersHorizontal, X } from 'lucide-react';
+import { Check, PinOff, Plus, Rss, SlidersHorizontal, X } from 'lucide-react';
 import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { topicName } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { feedLimitReached, feedPath, removeFeedPreferences } from './model';
+import { feedLimitReached, feedPath, removeBookShelfPin, removeFeedPreferences } from './model';
 import { interestKey, topicKey, type DiscoveryTerm, type Interest, type Topic, type TopicFeed } from './topics';
 
 const Picker = lazy(async () => ({ default: (await import('./interest-picker')).InterestPicker }));
@@ -21,7 +21,9 @@ export function InterestEditor({ choices, compact }: { choices?: Interest[] | un
   const { settings, save, busy } = useContext(SidebarContext);
   const [open, setOpen] = useState(false);
   const label =
-    settings.interests?.length || settings.hiddenBookInterests?.length ? m.feeds_topic_edit() : m.feeds_topic_add();
+    settings.interests?.length || settings.hiddenBookInterests?.length || settings.bookShelfPins?.length
+      ? m.feeds_topic_edit()
+      : m.feeds_topic_add();
   if (!save) return null;
   return (
     <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
@@ -46,13 +48,20 @@ export function InterestEditor({ choices, compact }: { choices?: Interest[] | un
 
 function InterestForm({ choices, close }: { choices: Interest[] | undefined; close: () => void }) {
   const { settings, busy, save } = useContext(SidebarContext);
-  const current = JSON.stringify([settings.interests ?? [], settings.hiddenBookInterests ?? []]);
+  const current = JSON.stringify([
+    settings.interests ?? [],
+    settings.hiddenBookInterests ?? [],
+    settings.bookShelfPins ?? [],
+  ]);
   const [original] = useState(current);
+  const [pins, setPins] = useState(settings.bookShelfPins ?? []);
   const [hidden, setHidden] = useState<DiscoveryTerm[]>(settings.hiddenBookInterests ?? []);
   const [draft, setDraft] = useState(settings.interests ?? []);
   const [error, setError] = useState(false);
   const stale = original !== current;
   const next = { ...settings, interests: draft, hiddenBookInterests: hidden };
+  if (pins.length) next.bookShelfPins = pins;
+  else delete next.bookShelfPins;
   const valid = isSidebarSettings(next);
   const locked = busy || stale;
   const selected = new Set(draft.map(interestKey));
@@ -132,6 +141,34 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
         })}
         <span className="ms-auto text-sm tabular-nums text-muted-foreground">{draft.length} / 16</span>
       </div>
+      {!!pins.length && (
+        <div className="flex flex-wrap gap-1.5">
+          <h3 className="w-full text-sm font-medium">{m.books_discovery_pinned()}</h3>
+          {pins.map((id) => {
+            const title =
+              settings.topicFeeds?.find((item) => item.id === id)?.title ??
+              settings.searchFeeds?.find((item) => item.id === id)?.title ??
+              id;
+            const label = m.books_discovery_unpin({ label: title });
+            return (
+              <Button
+                key={id}
+                variant="outline"
+                size="sm"
+                disabled={locked}
+                className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
+                onClick={() => setPins(pins.filter((key) => key !== id))}
+                aria-label={label}
+                title={label}
+              >
+                <PinOff aria-hidden />
+                <bdi className="min-w-0 wrap-anywhere">{title}</bdi>
+              </Button>
+            );
+          })}
+          <p className="w-full text-sm text-muted-foreground">{m.books_discovery_pin_hint()}</p>
+        </div>
+      )}
       {!!hidden.length && (
         <div className="flex flex-wrap gap-1.5">
           <h3 className="w-full text-sm font-medium">{m.books_discovery_hidden()}</h3>
@@ -161,7 +198,7 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
           {m.action_cancel()}
         </Button>
         <Button
-          disabled={locked || !valid || original === JSON.stringify([draft, hidden])}
+          disabled={locked || !valid || original === JSON.stringify([draft, hidden, pins])}
           onClick={async () => {
             if (await save?.(next, 'inline')) close();
             else setError(true);
@@ -296,7 +333,10 @@ function TopicForm({
   const full = !edit && feedLimitReached(settings);
   const feed: TopicFeed = { ...topic, id, title: name.trim(), pinned };
   const next = remove
-    ? removeFeedPreferences({ ...settings, topicFeeds: saved.filter((item) => item.id !== id) }, id)
+    ? removeFeedPreferences(
+        { ...removeBookShelfPin(settings, id), topicFeeds: saved.filter((item) => item.id !== id) },
+        id,
+      )
     : {
         ...settings,
         topicFeeds: edit ? saved.map((item) => (item.id === id ? feed : item)) : [...saved, feed],

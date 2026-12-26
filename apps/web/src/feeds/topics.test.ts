@@ -64,6 +64,12 @@ test('overlapping parents stay selectable with their own works instead of leavin
   ]);
   const separate = topicShelves([windowFor(pair!), windowFor(a!, 'b'), windowFor(b!, 'c')]);
   expect(separate.map((group) => group[0]!.plan)).toEqual([a!, b!]);
+  const fixed = topicShelves(
+    [windowFor(a!, 'a'), windowFor(b!, 'a'), windowFor(pair!, 'a', 'b')],
+    (plan) => plan === a,
+  );
+  expect(fixed.map(([first]) => first!.books.map(({ id }) => id))).toEqual([['a'], [], ['b']]);
+  expect(fixed[1]![0]!.repeated).toBe(true);
 });
 
 test('a temporary swap cannot widen a Zone or resurrect a hidden topic', () => {

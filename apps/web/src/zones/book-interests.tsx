@@ -1,9 +1,11 @@
+import type { SidebarSettings } from '@rezics/client';
 import { pickZoneName, type CompositionNode } from '@rezics/composition';
 import { useContext } from 'react';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { OverviewContext, type Section } from '../features/pages/overview';
 import { isRecord, pageText } from '../features/pages/shared';
 import { interestLabel } from '../feeds/interest-label';
+import { pinnedBookPlans } from '../feeds/book-pins';
 import { BookInterests } from '../feeds/book-discovery';
 import { useRouter } from '@tanstack/react-router';
 import { useSession } from '../session/query';
@@ -75,9 +77,14 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
   return { zone, revision: page.zone.revision, available };
 }
 
-/** Bound the whole Zone visit to one set of suggestions. Prefer a list carrying the newest matching
- * interests, preserving page order on ties. An unfiltered list cannot stand in for a narrower visit. */
-function preferredSource(context: Source, sections: Map<string, Section>, interests: Interest[]) {
+/** Bound the whole Zone visit to one set of suggestions. Prefer the earliest applicable pin, then the newest
+ * matching interest, preserving page order on ties. An unfiltered list cannot stand in for a narrower visit. */
+function preferredSource(
+  context: Source,
+  sections: Map<string, Section>,
+  interests: Interest[],
+  settings?: SidebarSettings,
+) {
   let best: ReturnType<typeof sourceFor>;
   let rank = Infinity;
   const priorities = interests.map(interestKey);
@@ -86,7 +93,11 @@ function preferredSource(context: Source, sections: Map<string, Section>, intere
     const candidate = sourceFor(context, node, sections.get(node));
     if (!candidate) continue;
     const first = matchingInterests(interests, candidate.available)[0];
-    const priority = first ? priorities.indexOf(interestKey(first)) : priorities.length;
+    const pins = settings?.bookShelfPins ?? [];
+    const id = settings && pins.length ? pinnedBookPlans(settings, candidate)[0]?.pin?.id : undefined;
+    const priority = id
+      ? pins.indexOf(id)
+      : pins.length + (first ? priorities.indexOf(interestKey(first)) : priorities.length);
     if (priority >= rank) continue;
     best = candidate;
     rank = priority;
@@ -145,6 +156,7 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     context,
     overview.sections,
     guest ? [] : visibleInterests(settings.interests ?? [], settings.hiddenBookInterests ?? []),
+    guest ? undefined : settings,
   );
   return host?.zone.node === node ? <BookInterests host={host} /> : null;
 }

@@ -151,6 +151,13 @@ export function toggleFeedPin(settings: SidebarSettings, feed: PinnableFeed): Si
   return saveDefinition(settings, feed.id, toggle(feed));
 }
 
+export function removeBookShelfPin(settings: SidebarSettings, id: string): SidebarSettings {
+  if (!settings.bookShelfPins?.includes(id)) return settings;
+  const next: SidebarSettings = { ...settings, bookShelfPins: settings.bookShelfPins.filter((key) => key !== id) };
+  if (!next.bookShelfPins?.length) delete next.bookShelfPins;
+  return next;
+}
+
 export function removeFeedPreferences(settings: SidebarSettings, id: string, removeTab = true): SidebarSettings {
   const next = { ...settings };
   if (next.feedTuning) next.feedTuning = next.feedTuning.filter((rule) => rule.id !== id);

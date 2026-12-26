@@ -189,6 +189,7 @@ export const loadCataloguePreview = createServerFn({ method: 'GET' })
     v.parser(
       v.strictObject({
         locale,
+        language: v.exactOptional(v.pipe(v.string(), v.minLength(2), v.maxLength(35))),
         selection: v.union([
           v.strictObject({ kind: v.picklist(['all', 'rating']) }),
           v.strictObject({
@@ -202,5 +203,5 @@ export const loadCataloguePreview = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<TopicPage> => {
     const reader = anonymousBooks(data.locale);
     const { readCataloguePreview } = await import('./topic-read');
-    return readCataloguePreview(reader, data.selection);
+    return readCataloguePreview(reader, data.selection, data.language);
   });
