@@ -56,6 +56,11 @@ Terminal Library account-fact deletion owns every retained observation.
 
 ## Web labels and recovery
 
+Lead with the provider, privacy and source dates. Within a provider, show a short record reference only
+for otherwise identical observations. Details, admission and correction allow exact inspection and copying
+of the record. Reusing a record key at another provider does not join the observations. A change to either
+read or write access retires the review and its draft. A new grant starts a fresh private read.
+
 Label fields `Provider`, `Provider record`, `Provider privacy`, `Source created`, and `Source updated`. Render privacy
 as `Private at source`, `Visible at source`, `Unknown`, `Not supplied`, or `Cleared`; render timestamp precision and
 zone exactly as returned. Keep `Recorded at` labelled as the native record time. Require the owner to confirm the

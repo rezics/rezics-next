@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ExistingLabelPicker } from '../existing-label-picker';
 import { EntryStateChoice, JournalSessionChoice } from './destinations';
 import { SubjectDestination } from '../subject-destination';
@@ -1598,10 +1599,7 @@ function ObservationMappingForm({
             <dt>{m.source_observation_provider()}</dt>
             <dd>{observation.provider}</dd>
           </div>
-          <div>
-            <dt>{m.source_observation_record()}</dt>
-            <dd>{observation.recordId}</dd>
-          </div>
+          <IdentifierDetail label={m.source_observation_record()} value={observation.recordId} />
         </dl>
         <SubjectDestination required value={destination} disabled={disabled} onChange={setDestination} />
         <Field className="block space-y-1">

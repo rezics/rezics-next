@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { SlotLifetime } from '../subject-library-current-origin';
@@ -467,10 +468,26 @@ function HistoryPage({
     }
   }
 
-  const stateName = (state: string | null) =>
-    state === null
-      ? m.library_entry_management_empty()
-      : (stateOptions.find(({ id }) => id === state)?.label.text ?? state);
+  function stateName(state: string | null, other: string | null, review = false) {
+    if (state === null) return m.library_entry_management_empty();
+    const label = stateOptions.find(({ id }) => id === state)?.label;
+    const otherLabel = stateOptions.find(({ id }) => id === other)?.label;
+    const sameLabel = other !== null && other !== state && label?.text === otherLabel?.text;
+    return (
+      <>
+        {label ? <bdi lang={label.lang}>{label.text}</bdi> : null}
+        {!label || sameLabel ? (
+          <ResourceIdentifier
+            className={label ? 'ms-2' : undefined}
+            label={m.library_entry_status()}
+            value={state}
+            peers={sameLabel ? [other] : undefined}
+            full={review}
+          />
+        ) : null}
+      </>
+    );
+  }
   const previewSize = 3;
   const coverage =
     page?.changes.length === 0 && page.coverage === 'complete' ? 'unknown' : (page?.coverage ?? 'unknown');
@@ -513,9 +530,11 @@ function HistoryPage({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-muted-foreground">{stateName(change.beforeState)}</span>
+                        <span className="text-muted-foreground">
+                          {stateName(change.beforeState, change.afterState)}
+                        </span>
                         <ArrowRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
-                        <strong className="font-medium">{stateName(change.afterState)}</strong>
+                        <strong className="font-medium">{stateName(change.afterState, change.beforeState)}</strong>
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {Number.isFinite(Date.parse(change.changedAt)) ? (
@@ -549,11 +568,13 @@ function HistoryPage({
                       <dl className="grid grid-cols-2 gap-2">
                         <div>
                           <dt className="text-muted-foreground">{m.library_entry_history_current_state()}</dt>
-                          <dd>{stateName(selected.value.current.state)}</dd>
+                          <dd>{stateName(selected.value.current.state, selected.value.change.beforeState, true)}</dd>
                         </div>
                         <div>
                           <dt className="text-muted-foreground">{m.library_entry_history_restore_target()}</dt>
-                          <dd className="font-medium">{stateName(selected.value.change.beforeState)}</dd>
+                          <dd className="font-medium">
+                            {stateName(selected.value.change.beforeState, selected.value.current.state, true)}
+                          </dd>
                         </div>
                       </dl>
                       <p>
@@ -649,7 +670,12 @@ function HistoryPage({
               <p>{m.library_entry_history_intro()}</p>
               {page.incarnationId && (
                 <p>
-                  {m.library_entry_history_incarnation_id()} <code>{page.incarnationId}</code>
+                  {m.library_entry_history_incarnation_id()}{' '}
+                  <ResourceIdentifier
+                    full
+                    value={page.incarnationId}
+                    label={m.library_entry_history_incarnation_id()}
+                  />
                 </p>
               )}
               <p>{m.library_entry_history_current_revision({ revision: page.currentRevision })}</p>
@@ -668,7 +694,7 @@ function StateEvidence({ state, options }: { state: string | null; options: read
   const label = options.find((option) => option.id === state)?.label;
   return (
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-2">
-      <code className="break-all">{state}</code>
+      <ResourceIdentifier full value={state} label={m.library_entry_status()} />
       {label ? (
         <span lang={label.lang}>
           ({m.library_entry_history_released_label()}: {label.text})
@@ -681,9 +707,11 @@ function StateEvidence({ state, options }: { state: string | null; options: read
 function ProfilePinEvidence({
   pin,
   missing,
+  shared,
 }: {
   pin: EntryStateChange['beforeProfilePin'];
   missing: 'no_prior' | 'unavailable';
+  shared?: boolean;
 }) {
   if (pin === null)
     return (
@@ -691,51 +719,56 @@ function ProfilePinEvidence({
         {missing === 'no_prior' ? m.library_entry_history_pin_no_prior() : m.library_entry_history_pin_unavailable()}
       </p>
     );
-  const field = (label: string, value: string | null) => (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        {value === null ? (
-          m.library_entry_history_pin_not_applicable()
-        ) : (
-          <code className="block max-h-24 overflow-auto break-all whitespace-pre-wrap">{value}</code>
-        )}
-      </dd>
-    </div>
-  );
   return (
     <div className="min-w-0">
-      <p className="font-medium">{m.library_entry_history_pin_recorded()}</p>
+      {shared ? null : <p className="font-medium">{m.library_entry_history_pin_recorded()}</p>}
       <dl className="min-w-0 space-y-1">
-        {field(m.library_entry_history_pin_provenance(), pin.provenance)}
-        {field(m.library_entry_history_pin_release_digest(), pin.releaseDigest)}
-        {field(m.library_entry_history_pin_accepting_type(), pin.acceptingType)}
-        {field(m.library_entry_history_pin_profile_id(), pin.profileId)}
+        <div>
+          <dt>{m.library_entry_history_pin_provenance()}</dt>
+          <dd>{pin.provenance}</dd>
+        </div>
+        <IdentifierDetail label={m.library_entry_history_pin_release_digest()} value={pin.releaseDigest} />
+        <IdentifierDetail label={m.library_entry_history_pin_accepting_type()} value={pin.acceptingType} />
+        <IdentifierDetail label={m.library_entry_history_pin_profile_id()} value={pin.profileId} />
       </dl>
     </div>
   );
 }
 
 function ChangeEvidence({ change, options }: { change: EntryStateChange; options: readonly LibraryStateChoice[] }) {
+  const { beforeProfilePin: before, afterProfilePin: after } = change;
+  const shared =
+    before !== null &&
+    before.profileId === after.profileId &&
+    before.releaseDigest === after.releaseDigest &&
+    before.acceptingType === after.acceptingType &&
+    before.provenance === after.provenance;
   return (
     <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
       <div>
         <dt>{m.library_entry_history_before()}</dt>
         <dd className="space-y-2">
           <StateEvidence state={change.beforeState} options={options} />
-          <ProfilePinEvidence
-            pin={change.beforeProfilePin}
-            missing={change.beforeState === null ? 'no_prior' : 'unavailable'}
-          />
+          {shared ? null : (
+            <ProfilePinEvidence pin={before} missing={change.beforeState === null ? 'no_prior' : 'unavailable'} />
+          )}
         </dd>
       </div>
       <div>
         <dt>{m.library_entry_history_after()}</dt>
         <dd className="space-y-2">
           <StateEvidence state={change.afterState} options={options} />
-          <ProfilePinEvidence pin={change.afterProfilePin} missing="unavailable" />
+          {shared ? null : <ProfilePinEvidence pin={after} missing="unavailable" />}
         </dd>
       </div>
+      {shared ? (
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="font-medium">{m.library_entry_history_pin_shared()}</dt>
+          <dd>
+            <ProfilePinEvidence pin={after} shared missing="unavailable" />
+          </dd>
+        </div>
+      ) : null}
       <div>
         <dt>{m.library_entry_history_prior_revision()}</dt>
         <dd>{change.priorRevision ?? m.library_entry_history_absent()}</dd>
@@ -752,12 +785,7 @@ function ChangeEvidence({ change, options }: { change: EntryStateChange; options
           <code className="break-all">{change.commandKind}</code>
         </dd>
       </div>
-      <div>
-        <dt>{m.library_entry_history_command_id()}</dt>
-        <dd>
-          <code className="break-all">{change.commandId}</code>
-        </dd>
-      </div>
+      <IdentifierDetail label={m.library_entry_history_command_id()} value={change.commandId} />
     </dl>
   );
 }

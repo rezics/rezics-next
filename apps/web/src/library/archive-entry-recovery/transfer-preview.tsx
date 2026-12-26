@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportComparison } from '../../features/import-review/comparison';
 import { m } from '../../paraglide/messages.js';
@@ -42,7 +43,13 @@ function TransferHistory({ title, evidence }: { title: string; evidence: History
         {evidence.editionId !== undefined ? (
           <div>
             <dt>{m.library_copy_edition()}</dt>
-            <dd className="break-all font-mono">{evidence.editionId ?? m.library_progress_measure_absent()}</dd>
+            <dd>
+              {evidence.editionId === null ? (
+                m.library_progress_measure_absent()
+              ) : (
+                <ResourceIdentifier full label={m.library_copy_edition()} value={evidence.editionId} />
+              )}
+            </dd>
           </div>
         ) : null}
       </dl>

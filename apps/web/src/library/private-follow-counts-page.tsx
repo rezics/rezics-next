@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../resource-identifier';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SyntheticEvent } from 'react';
@@ -204,8 +205,7 @@ export function PrivateFollowCountsPageView({
                         : m.library_follow_count_context_subject()}
                   </LibraryDisclosureSummary>
                   <dl>
-                    <dt>{m.library_follow_count_context_id_label()}</dt>
-                    <dd className="select-text font-mono text-xs leading-relaxed">{context.targetId}</dd>
+                    <IdentifierDetail label={m.library_follow_count_context_id_label()} value={context.targetId} />
                   </dl>
                 </details>
               ) : null}

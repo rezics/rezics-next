@@ -536,7 +536,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                           <p>
                             {pin.name} · {pin.size} B
                           </p>
-                          <p className="font-mono text-xs">{pin.sha256}</p>
+                          <ResourceIdentifier full label={pin.name + ' · SHA-256'} value={pin.sha256} />
                           {manager &&
                             access.upload &&
                             item.source === 'internal' &&
