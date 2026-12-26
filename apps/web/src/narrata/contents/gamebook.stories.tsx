@@ -17,7 +17,7 @@ import { narrataReaderCopy } from '../reader-copy';
 import { GamebookContents } from './tabs';
 import { StoryRoute, type StoryNode } from './route';
 
-type Setup = { first?: boolean; loop?: boolean };
+type Setup = { first?: boolean; loop?: boolean; readOnly?: boolean };
 
 /** Revisit moves this in-memory route. Start, Continue and preview links hand off to their native URLs. */
 function RouteBook(props: Setup) {
@@ -28,7 +28,7 @@ function RouteBook(props: Setup) {
   );
 }
 
-function PreparedBook({ first, loop }: Setup) {
+function PreparedBook({ first, loop, readOnly }: Setup) {
   useSuspenseQuery(sessionQuery);
   const locale = getLocale();
   const t = (en: string, zh: string, tw: string) => (locale === 'zh-Hans' ? zh : locale === 'zh-Hant' ? tw : en);
@@ -83,11 +83,13 @@ function PreparedBook({ first, loop }: Setup) {
         : []),
     ]),
   ];
+  const offset = readOnly ? 32766 : 0;
   const steps = path.map((index, step) => ({
     ...scenes[index]!,
-    step,
+    step: offset + step,
     choices: scenes[index]!.choices.map((choice, i, choices) => ({
       ...choice,
+      disabled: !!readOnly && i === 1,
       taken: i === choices.findIndex((c) => c.target === String(path[step + 1])),
     })),
   }));
@@ -129,6 +131,7 @@ function PreparedBook({ first, loop }: Setup) {
               currentStep={current.step}
               actions={action}
               busy={false}
+              canRevisit={!readOnly}
               revealed={revealed}
               onReveal={(selected) => {
                 setRevealed(selected);
@@ -137,7 +140,7 @@ function PreparedBook({ first, loop }: Setup) {
               revealedNodes={new Map(scenes.filter(({ id }) => visible.has(id)).map((scene) => [scene.id, scene]))}
               onExpand={(id) => setExpanded(new Set([...expanded, id]))}
               onRevisit={(step) => {
-                setPath(path.slice(0, step + 1));
+                setPath(path.slice(0, step - offset + 1));
                 setRevealed(false);
                 setExpanded(new Set());
               }}
@@ -163,3 +166,4 @@ type Story = StoryObj<typeof meta>;
 export const StoryInProgress: Story = {};
 export const FirstVisit: Story = { args: { first: true } };
 export const RepeatedVisit: Story = { args: { loop: true } };
+export const ReadOnly: Story = { args: { readOnly: true } };
