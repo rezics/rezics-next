@@ -57,7 +57,6 @@ type DueStageRow = QueryResultRow & {
   expected_head_revision_id: string;
   expected_publication_id: string | null;
   mode: 'whole' | 'selection';
-  source_kind: string;
   status: string;
   sealed_at: string | null;
   has_seal: boolean;
@@ -238,7 +237,7 @@ async function deferPending(client: AccessClient, row: DueStageRow, cutoff: Date
 }
 
 function unsupportedCandidateState(row: DueStageRow): string {
-  return `Sealed hosted stage cannot be retired: status=${row.status}, sourceKind=${row.source_kind}, mode=${row.mode}, candidateStatus=${row.candidate_status ?? 'missing'}, candidateMode=${row.candidate_mode ?? 'missing'}, cleanupClaim=${row.candidate_generation_id ?? 'missing'}`;
+  return `Sealed hosted stage cannot be retired: status=${row.status}, mode=${row.mode}, candidateStatus=${row.candidate_status ?? 'missing'}, candidateMode=${row.candidate_mode ?? 'missing'}, cleanupClaim=${row.candidate_generation_id ?? 'missing'}`;
 }
 
 function cleanupConflict(
