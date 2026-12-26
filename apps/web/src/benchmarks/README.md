@@ -1,6 +1,6 @@
 # Benchmark workspace
 
-[Product contract](../../../../docs/benchmarks.md) · [Shared data](../../../../packages/document/src/benchmarks.ts)
+[Product contract](../../../../docs/benchmarks.md) · [Reports](../../../../packages/document/src/benchmark-reports.ts) · [Tasks](../../../../packages/document/src/benchmark-tasks.ts)
 
 In **Browse by type**, choose **Benchmark methods** for indexed Subjects, **Reported scores**
 for aggregate evidence or **Benchmarks** for task versions. **More → Benchmarks** also opens versions. The **Versions** scope in the site
@@ -23,8 +23,13 @@ use the unfiltered version.
   A public comparison link includes `id` and `against`. Both reports require fresh access.
   The comparison keeps each source and missing score visible. Differences require matching
   methods and conditions. A percentage difference is expressed in percentage points.
-  Reports sharing a source flag repeated and conflicting claims for the same release.
-  Returning to the directory restores the selected report, page and comparison link.
+  Reports sharing a source and locator flag repeated scores and identify conflicting scores
+  or sample sizes. A shared publication with different table labels leaves the comparison open.
+  If only one copy supplies the sample size, the comparison identifies which side omitted it.
+  A citation consisting of an HTTPS address opens the cited location. Open either report
+  under **Sources** and use **Copy link** to cite a public report. Return to the comparison
+  at the link you followed. Returning to the directory restores the selected report, page
+  and comparison link.
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -103,7 +108,8 @@ and private execution settings stay out of the file.
 Storybook **Pages / Discover / Benchmarks** uses fictional examples.
 **Reports** includes a second page for comparison. **Compared Reports** shows two sources with
 partial overlap. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
-and **Missing Conditions** explain withheld differences.
+uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
+size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.
 **Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
 **Expired Reports** asks you to restart after **Next page**. **Sparse Reports** leads through an
 empty page to another result.

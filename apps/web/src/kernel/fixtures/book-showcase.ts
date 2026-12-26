@@ -621,6 +621,21 @@ export function bookSummary(id: string, locale = 'en', ratio = 5 / 7): LabelledS
   };
 }
 export const ferryman = { id: sideStories[0]!.id, label: sideStories[0]!.labels.en! };
+export const ferryImage = {
+  alt: 'A paper lantern drifting above a boat at night',
+  image: {
+    id: '0193c100-0001-7000-8000-000000000001',
+    containerId: bookId(2132),
+    digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
+    width: 320,
+    height: 480,
+    variants: [{ format: 'webp' as const, width: 320, height: 480 }],
+    placeholder: null,
+    focalPoint: null,
+    credit: null,
+  },
+};
+
 export const ferrymanIntroduction = { postId: bookId(2122), revisionId: bookId(2143) };
 sideStories[0]!.statements['rezics:aboutPost'] = [
   bookStatement('rezics:aboutPost', {

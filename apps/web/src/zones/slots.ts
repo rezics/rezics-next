@@ -20,9 +20,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function uniqueSlotBody(body: unknown): unknown {
-  const continuation = receiveSlotContinuation(body);
-  if (!continuation || !isRecord(body)) return body;
+function uniqueSlotBody(body: unknown, cursor?: string) {
+  const continuation = receiveSlotContinuation(body, cursor);
+  if (!continuation || !isRecord(body)) return;
   if (Array.isArray(body.subjects)) {
     const seen = new Set<string>();
     const subjects = body.subjects.filter((row) => {
@@ -69,7 +69,9 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
       continue;
     }
     if (descriptor.kind === 'search' || descriptor.kind === 'members') {
-      reads[key] = { ...result, body: uniqueSlotBody(result.body) };
+      // An unusable continuation cannot authorize the original rows or their controls.
+      const body = uniqueSlotBody(result.body, visit.cursor);
+      if (body) reads[key] = { ...result, body };
       continue;
     }
     reads[key] = result;

@@ -122,5 +122,5 @@ address and stale-response behavior is covered in `apps/web/tests/progress-addre
 `apps/web/src/stories/library/progress/library-progress.stories.tsx#OwnerDiscovery` at both catalogue widths. It applies a state filter, continues by
 keyboard, verifies focus on the Sessions heading, and opens the exact session and Journal.
 
-The typed-client regressions use the installed Eden client and bounded HTTP fixtures. Native histories at 64, 512,
-and 4096 sessions and complete caller costs remain controller acceptance, with seeded rendered review owned by Web.
+The typed-client regressions use the installed Eden client and bounded HTTP fixtures. Measure native histories at 64, 512
+and 4096 sessions, including complete caller cost. Web owns the seeded interface review.

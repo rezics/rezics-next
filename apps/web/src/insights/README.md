@@ -84,7 +84,7 @@ observation. No history is inferred by differencing counts. The two native Realm
   supplies a Book picker with independent native home coverage, viewer, epoch and opaque continuation.
   Identify an untitled Book or distinguish identical titles by creation time. Where that still leaves a tie,
   add a short reference. The outline includes a copyable reference to the exact version.
-  `catalogueId` selects one exact owner observation and [author history](../../../../services/kernel/src/content/hosted-chapters.md#author-history).
+  `catalogueId` selects one exact owner observation and [author history](../../../../services/kernel/src/content/hosted-authoring.md#author-history).
   Only publication revisions count. The four newest changes in the 56-day span each get one first-slot
   outline read pinned to the exact catalogue, publication and source revision. A nonempty outline confirms a
   release. Only an empty terminal initial page confirms withdrawal. Other changes count toward publication

@@ -23,7 +23,7 @@ import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
-import { discussionSpoilerPreview, documentExcerpt, publicPostText } from './document-excerpt';
+import { discussionOpening, documentExcerpt } from './document-excerpt';
 import {
   COMMUNITY_POSITION_LIMIT,
   COMMUNITY_PROJECTED_BYTES,
@@ -61,7 +61,8 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   reviewTarget?: NonNullable<NativeCommunityThread['reviewContext']>['target'];
   parentContext?: NativeCommunityThread['card']['parentContext'];
   summary: string;
-  spoilerPreview?: { postId: string; revisionId: string; text: string };
+  continuation?: { postId: string; revisionId: string };
+  spoilerPreview?: { postId: string; revisionId: string; text: string; truncated?: true };
   reviewBody?: DocumentSnapshot;
   reviewBodyTruncated?: true;
   licence: string;
@@ -395,7 +396,8 @@ function project(
   const card = projectCommunityCard(historicalCardInput(thread), {
     id: thread.id,
     postRevisionId: post.revisionId,
-    mediaIds: [...referencedMedia.keys()],
+    mediaIds,
+    images: referencedMedia,
     citation: citationPresent ? (post.voteCitation as CommunityVoteCitation | null) : undefined,
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {
@@ -430,11 +432,8 @@ function project(
         .map(standardBookReviewRating)
         .find((rating) => rating !== undefined)
     : undefined;
-  const summary = review
-    ? reviewBodyAdmitted
-      ? documentExcerpt(post.body, 280).text
-      : ''
-    : publicPostText({ availability: post.availability, body: post.body }).replace(/\s+/g, ' ').trim().slice(0, 280);
+  const opening = !review && (!nativeCard || nativeCard.presentation) ? discussionOpening(post.body) : undefined;
+  const summary = reviewBodyAdmitted ? documentExcerpt(post.body, 280).text : (opening?.text ?? '');
   const projected: CommunityThread = {
     ...(reviewTarget ? { reviewTarget } : {}),
     ...(parentContext ? { parentContext } : {}),
@@ -449,6 +448,11 @@ function project(
       ? { publishedAt: thread.publishedAt }
       : {}),
     summary,
+    ...(opening &&
+      !opening.complete &&
+      nativeId(post.revisionId) && {
+        continuation: { postId: post.id, revisionId: post.revisionId },
+      }),
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
     ...(standardRating === undefined ? {} : { bookRating: standardRating }),
@@ -461,7 +465,13 @@ function project(
   };
   if (!withinCommunityBytes(projected, COMMUNITY_PROJECTED_BYTES)) return null;
   if (!review && nativeCard?.presentation?.spoiler && nativeId(post.revisionId)) {
-    const spoilerPreview = { postId: post.id, revisionId: post.revisionId, text: discussionSpoilerPreview(post.body) };
+    const revealed = discussionOpening(post.body, true);
+    const spoilerPreview = {
+      postId: post.id,
+      revisionId: post.revisionId,
+      text: revealed.text,
+      ...(!revealed.complete && { truncated: true as const }),
+    };
     const withPreview = { ...projected, spoilerPreview };
     if (withinCommunityBytes(withPreview, COMMUNITY_PROJECTED_BYTES)) return withPreview;
   }

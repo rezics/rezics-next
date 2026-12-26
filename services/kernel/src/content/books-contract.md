@@ -7,7 +7,9 @@ and read requirements.
 ## Publish from Studio
 
 An author starts an original Book by saving a [private manuscript](manuscript.md). The opening and empty
-outline are created together on the author's account route. A chapter save has its own revision history.
+outline are created together on the author's account route. Saving an opening correction keeps the
+published title, introduction and Subject references in place until the author explicitly publishes the
+update. Chapter releases keep their addresses. A chapter save has its own revision history.
 It needs no community or posting permit. A writer who wants to collect existing Posts can instead start
 a catalogue at a Post they can revise. That source keeps its own author, visibility and container policy.
 An ordinary article or column needs no catalogue. Semantic owns bibliographic associations.
@@ -26,11 +28,11 @@ Release selects an ancestor-closed subset of a specific current structure and co
 ID, atomically appending a frozen manifest and advancing its public pointer. Unselected placements are absent.
 A release does not globally publish a target Post or grant other-product draft access. Exact Book-scoped source
 consent and current native disclosure are owned in
-[hosted chapters](hosted-chapters.md#private-to-public-boundary); unselected revisions stay private. Later body or
+[hosted chapters](hosted-source-access.md#private-to-public-boundary); unselected revisions stay private. Later body or
 structure edits do not change a released revision's bytes. Releasing an empty selection withdraws the current TOC;
 explicit historical manifests still obey current catalogue and target Access.
 
-The [chapter body-language contract](hosted-chapters.md#chapter-body-languages) adds explicit draft language
+The [chapter body-language contract](hosted-authoring.md#chapter-body-languages) adds explicit draft language
 associations to existing exact authored targets, frozen atomically by publication. It preserves the default target,
 ordinary source authority and old exact body links. Web supplies the language control; neither UI locale nor a
 mutable draft chooses different bytes for an already pinned body.
@@ -43,7 +45,7 @@ native eligibility and benefit decisions. Activation captures per-home authority
 pages at most 20 distinct targets, then locks only proved dependency homes for the final pointer CAS. It never
 rebuilds the candidate, reads target bodies or expands retained-root cleanup. Current reader checks remain separate.
 
-Use [the catalogue API](hosted-chapters.md#reading) to select the current release, read an older release
+Use [the catalogue API](hosted-reading.md#reading) to select the current release, read an older release
 or open the draft with current edit authority. A reader needs current access to the opening and the exact
 selected chapter. An unavailable chapter exposes only its occurrence, parent, order and kind. An available
 chapter resolves to canonical Document bytes, SHA-256, original author and licence. Placements store references.
@@ -53,7 +55,7 @@ release. It uses the original opening's references for a manuscript and the Post
 a Post catalogue. Content rechecks the exact release and current disclosure when Library resumes reading.
 A withdrawn listing never substitutes another edition or chapter for a saved address.
 
-A source author can [allow or revoke reuse](hosted-chapters.md#private-to-public-boundary) of an exact
+A source author can [allow or revoke reuse](hosted-source-access.md#private-to-public-boundary) of an exact
 private Post revision in one Book. The Book's author cannot grant this by placing a reference. Public Posts
 retain ordinary eligibility. A private manuscript chapter belongs to one Book and requires exact membership
 in a released outline for public reading.

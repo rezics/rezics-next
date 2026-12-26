@@ -1,5 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import {
@@ -9,6 +19,7 @@ import {
   hashLockfile,
   hashViteDepCacheIdentity,
   materializeViteDepCache,
+  preparedWorkerHash,
   readPatchBytes,
   viteDepCacheMetadataFile,
   viteDepCacheMetadataFiles,
@@ -205,12 +216,19 @@ test('a materialized copy restamps Vite lockfileHash without rebuilding or mutat
   expect(copy).toBe(runDirectory);
   alignViteLockfileHashes(copy, appRoot);
   const current = viteLockfileHash(appRoot);
-  expect(current).not.toBe('stalecli');
+  const patch = join(workspaceRoot, 'patches', 'keep.patch');
+  expect(current).toBe(hashLockfile('lock-sharedkeep.patch' + statSync(patch).mtimeMs).slice(0, 8));
   expect(JSON.parse(readFileSync(join(copy, viteDepCacheMetadataName), 'utf8')).lockfileHash).toBe(current);
   expect(JSON.parse(readFileSync(join(copy, viteDepCacheSsrMetadataName), 'utf8')).lockfileHash).toBe(current);
   expect(JSON.parse(readFileSync(join(published.directory, viteDepCacheMetadataName), 'utf8')).lockfileHash).toBe(
     'stalecli',
   );
+
+  writeFileSync(join(copy, viteDepCacheSsrMetadataName), JSON.stringify({ hash: 'prepared', lockfileHash: current }));
+  expect(preparedWorkerHash(copy, appRoot)).toBe('prepared');
+  // Vite checks individual patch mtimes, even when a patch edit leaves the directory mtime unchanged.
+  utimesSync(patch, 1, 1);
+  expect(preparedWorkerHash(copy, appRoot)).toBeUndefined();
 
   const reused = await prepareViteDepCache({
     workspaceRoot,
@@ -388,7 +406,7 @@ test('optimizer init restamps serve hashes before the original init reads metada
   after();
 });
 
-test('live environment hashes follow plugin names and root, not the published cache identity', () => {
+test('live optimizer hashes include the plugin names, root and TypeScript configuration', () => {
   const first = viteEnvironmentDepHashes({
     config: {
       root: '/worktree-a/apps/web',
@@ -413,10 +431,11 @@ test('live environment hashes follow plugin names and root, not the published ca
       resolve: { conditions: ['ssr'] },
     },
   });
-  expect(first.configHash).toBe(
+  expect(first.configHash).not.toBe(
     viteEnvironmentConfigHash({
       config: {
         root: '/worktree-a/apps/web',
+        tsconfig: 'tsconfig.app.json',
         plugins: [{ name: 'middleware' }],
         optimizeDeps: { include: ['react'] },
         resolve: { conditions: ['ssr'] },
@@ -425,9 +444,6 @@ test('live environment hashes follow plugin names and root, not the published ca
   );
   expect(renamed.configHash).not.toBe(first.configHash);
   expect(moved.configHash).not.toBe(first.configHash);
-  expect(hashViteDepCacheIdentity({ lockBytes: 'lock', patchBytes: 'patch' })).toBe(
-    hashViteDepCacheIdentity({ lockBytes: 'lock', patchBytes: 'patch' }),
-  );
 });
 
 test('a failed build does not publish a ready cache', async () => {

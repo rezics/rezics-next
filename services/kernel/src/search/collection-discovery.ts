@@ -5,6 +5,7 @@ import {
   type CollectionDiscoverySnapshot,
   type CollectionDiscoveryPage,
   type CollectionDiscoveryItem,
+  type CollectionDiscoveryIndexableValue,
   type CollectionDiscoveryQuery,
   type CollectionDiscoveryOperands,
   type CollectionDiscoveryPosition,
@@ -16,7 +17,7 @@ import type {
   PublicCollectionDiscoveryResult,
   PublicCollectionDiscoveryOperand,
 } from '../library/collection-discovery-summaries.ts';
-import { readPublicCollectionDiscoverySummaries } from './native-bindings.ts';
+import { readCollectionDiscoverySelection, readPublicCollectionDiscoverySummaries } from './native-bindings.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import type { DiscoveryOwnerAdapter, DiscoveryOwnerMetadataSummary, DiscoveryReadContext } from './discovery.ts';
 
@@ -215,6 +216,19 @@ function snapshot(value: CollectionDiscoverySnapshot, partition: number): Collec
       throw new TypeError('Collection discovery keys are not in strict native order');
   return { status: 'available', stamp, items };
 }
+function settledSnapshot(
+  value: CollectionDiscoverySnapshot,
+  partition: number,
+  keys: readonly CollectionDiscoveryKey[],
+): CollectionDiscoverySnapshot {
+  const result = snapshot(value, partition);
+  if (
+    result.status === 'available' &&
+    (result.items.length !== keys.length || result.items.some((item, i) => compare(item.key, keys[i]!) !== 0))
+  )
+    throw new TypeError('Collection discovery read did not settle every requested full key');
+  return result;
+}
 function page(
   value: CollectionDiscoveryPage,
   partition: number,
@@ -363,13 +377,7 @@ export function createCollectionDiscoveryAdapter(
             }),
           ).values(),
         ].sort(compare);
-        const result = snapshot(await producer.source.read(partition, keys, query, context), partition);
-        if (
-          result.status === 'available' &&
-          (result.items.length !== keys.length || result.items.some((item, i) => compare(item.key, keys[i]!) !== 0))
-        )
-          throw new TypeError('Collection discovery read did not settle every requested full key');
-        return result;
+        return settledSnapshot(await producer.source.read(partition, keys, query, context), partition, keys);
       },
       async count(partitionValue) {
         const result = await producer.source.count(partitionKey(partitionValue));
@@ -398,6 +406,15 @@ export type NativeCollectionDiscoveryAdapter = ReadyCollectionDiscoveryAdapter &
     registration: Readonly<{ readiness: 'ready'; adapter: DiscoveryOwnerAdapter<'collection', 'commerce'> }>;
   }>;
 
+function sameSource(left: CollectionDiscoveryPosition, right: CollectionDiscoveryPosition) {
+  return (
+    left.partition === right.partition &&
+    left.epoch === right.epoch &&
+    left.position === right.position &&
+    JSON.stringify(left.followCountHealth ?? null) === JSON.stringify(right.followCountHealth ?? null)
+  );
+}
+
 /** Connect the native source and current disclosure reader; this is not generation readiness. */
 export function createNativeCollectionDiscoveryAdapter(
   dependencies: PublicCollectionDiscoveryDependencies & Readonly<{ source: CollectionDiscoverySource }>,
@@ -418,53 +435,58 @@ export function createNativeCollectionDiscoveryAdapter(
         kind: 'collection',
         metadata,
         async readCurrent(ids, context: DiscoveryReadContext) {
-          // The installed mixed reader admits at most 200 keys. Native batches stay partition-local.
           bounded(ids, 200);
-          const groups = new Map<number, string[]>();
-          for (const id of new Set(ids)) {
-            const partition = partitionOf(keyOf(id).route);
-            const group = groups.get(partition) ?? [];
-            group.push(id);
-            groups.set(partition, group);
-          }
+          const unique = [...new Set(ids)];
+          const keys = unique.map(keyOf);
           const current = new Map<string, DiscoveryOwnerMetadataSummary<'collection'>>();
           const query = context.collectionQuery ?? {};
-          for (const [partition, group] of groups) {
-            let partitionObservation: CollectionDiscoveryPosition | undefined;
-            for (let offset = 0; offset < group.length; offset += COLLECTION_DISCOVERY_BATCH_SIZE) {
-              const batch = group.slice(offset, offset + COLLECTION_DISCOVERY_BATCH_SIZE);
-              const source = await leaf.source.read(partition, batch.map(keyOf), query, { deadline: context.deadline });
+          const stamps = new Map<number, CollectionDiscoveryPosition>();
+          const readSources = async (groups: ReadonlyMap<number, readonly CollectionDiscoveryKey[]>) => {
+            const deadline = { deadline: context.deadline };
+            // Query-specific membership and popularity retain their original owner observations.
+            const shared =
+              groups.size > 1 && query.subjectId === undefined && !query.popularity
+                ? await dependencies.source.readSelection?.(groups, deadline)
+                : undefined;
+            if (shared && shared.size !== groups.size)
+              throw new TypeError('Collection discovery returned incomplete homes');
+            const sourceRows = new Map<string, CollectionDiscoveryIndexableValue>();
+            for (const [partition, batch] of groups) {
+              const source = shared
+                ? settledSnapshot(shared.get(partition)!, partition, [...batch].sort(compare))
+                : await leaf.source.read(partition, batch, query, deadline);
               if (source.status !== 'available')
                 throw new CollectionDiscoveryReadinessError('unavailable', source.reason);
-              if (
-                partitionObservation &&
-                (partitionObservation.epoch !== source.stamp.epoch ||
-                  partitionObservation.position !== source.stamp.position ||
-                  JSON.stringify(partitionObservation.followCountHealth ?? null) !==
-                    JSON.stringify(source.stamp.followCountHealth ?? null))
-              )
+              const prior = stamps.get(partition);
+              if (prior && !sameSource(prior, source.stamp))
                 throw new CollectionDiscoveryReadinessError('unavailable', 'current_source_changed');
-              partitionObservation ??= source.stamp;
-              const sourceRows = new Map(
-                source.items.flatMap((item) =>
-                  item.status === 'indexable' ? [[item.key.id, item.value] as const] : [],
-                ),
-              );
-              // Use this request's Access, actor and deadline, never a cached viewer or indexing hint.
-              const result = summaries(
-                await readPublicCollectionDiscoverySummaries(
-                  { ...dependencies, access: context.access },
-                  batch,
-                  {
-                    actor: context.actor,
-                    partition,
-                    deadline: context.deadline,
-                    ...(context.languages ? { languages: context.languages } : {}),
-                  },
-                  query,
-                ),
-                batch,
-              );
+              stamps.set(partition, source.stamp);
+              for (const item of source.items) if (item.status === 'indexable') sourceRows.set(item.key.id, item.value);
+            }
+            return sourceRows;
+          };
+          for (let offset = 0; offset < keys.length; offset += COLLECTION_DISCOVERY_BATCH_SIZE) {
+            const page = keys.slice(offset, offset + COLLECTION_DISCOVERY_BATCH_SIZE);
+            const byPartition = Map.groupBy(page, (key) => partitionOf(key.route));
+            const sourceRows = await readSources(byPartition);
+            const groups = new Map(
+              [...byPartition].map(([partition, batch]) => [partition, batch.map((key) => key.id)]),
+            );
+            // Library owns topology, current Access decisions and both fresh observations.
+            const selected = await readCollectionDiscoverySelection(
+              { ...dependencies, access: context.access },
+              groups,
+              {
+                actor: context.actor,
+                deadline: context.deadline,
+                ...(context.languages ? { languages: context.languages } : {}),
+              },
+              query,
+            );
+            if (selected.state !== 'ready') throw new CollectionDiscoveryReadinessError('unavailable', selected.reason);
+            for (const [partition, batch] of groups) {
+              const source = stamps.get(partition)!;
+              const result = summaries(selected.groups.get(partition)!, batch);
               if (result.state === 'unavailable')
                 throw new CollectionDiscoveryReadinessError('unavailable', result.reason);
               const operands = new Map(result.operands.map((operand) => [operand.id, operand]));
@@ -496,11 +518,11 @@ export function createNativeCollectionDiscoveryAdapter(
                   title: card.title,
                   summary: card.description,
                   revision: String(card.revision),
-                  sourcePosition: source.stamp.position,
+                  sourcePosition: source.position,
                   queryObservation: createHash('sha256')
                     .update(
                       JSON.stringify({
-                        source: source.stamp,
+                        source,
                         summary: result.queryObservation,
                         operand: nativeOperand,
                       }),
@@ -511,19 +533,14 @@ export function createNativeCollectionDiscoveryAdapter(
                 });
               }
             }
-            const finalSource = await leaf.source.read(partition, [], query, { deadline: context.deadline });
-            if (finalSource.status !== 'available')
-              throw new CollectionDiscoveryReadinessError('unavailable', finalSource.reason);
-            if (
-              partitionObservation &&
-              (partitionObservation.epoch !== finalSource.stamp.epoch ||
-                partitionObservation.position !== finalSource.stamp.position ||
-                JSON.stringify(partitionObservation.followCountHealth ?? null) !==
-                  JSON.stringify(finalSource.stamp.followCountHealth ?? null))
-            )
-              throw new CollectionDiscoveryReadinessError('unavailable', 'current_source_changed');
           }
-          return new Map([...new Set(ids)].flatMap((id) => (current.has(id) ? [[id, current.get(id)!]] : [])));
+          // Fresh stamps after every disclosure, including homes whose entire selection was withheld.
+          const homes = [...stamps.keys()];
+          for (let offset = 0; offset < homes.length; offset += COLLECTION_DISCOVERY_BATCH_SIZE) {
+            const batch = homes.slice(offset, offset + COLLECTION_DISCOVERY_BATCH_SIZE);
+            await readSources(new Map(batch.map((partition) => [partition, []])));
+          }
+          return new Map(unique.flatMap((id) => (current.has(id) ? [[id, current.get(id)!]] : [])));
         },
       },
     },

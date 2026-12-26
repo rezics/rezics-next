@@ -9,6 +9,8 @@ import { PageStory, pagePaths } from '../../page';
 const { thread } = recording;
 const body =
   'Watch the baobabs. There is a difference between seeing a seed and recognizing what it will become. ' +
+  'Each planet has its own version of that question. When we reach the garden we know something the traveller has yet to learn. ' +
+  'The fox waits for him in a particular place at a particular hour. Listen to the words they use as they part. ' +
   'We can return to this passage after reading the final chapter and decide whether our first impressions have changed.';
 const end = 'whether our first impressions have changed.';
 const date = '2026-11-04T00:00:00.000Z';
@@ -65,7 +67,7 @@ const inspect: Story['play'] = async ({ canvasElement }) => {
   const fullText = within(details).getByText(new RegExp(end, 'u'));
   await expect(title.getAttribute('href')).toContain(`/threads/${thread.id}/`);
   await expect(fullText).not.toBeVisible();
-  await expect(summary).toHaveTextContent(m.disclosure_show_more());
+  await expect(summary).toHaveTextContent(m.home_card_expand());
   await userEvent.click(summary);
   await expect(fullText).toBeVisible();
   await expect(preview).not.toBeVisible();

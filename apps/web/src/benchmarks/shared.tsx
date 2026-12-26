@@ -1,6 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Labels } from '../subject/public-labels';
-import type { BenchmarkCommand, BenchmarkDetail, BenchmarkPage, BenchmarkTarget } from '@rezics/document/benchmarks';
+import type { BenchmarkCommand } from '@rezics/document/benchmarks';
+import type { BenchmarkDetail, BenchmarkTaskPage, BenchmarkTarget } from '@rezics/document/benchmark-tasks';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField, type ChoiceFieldProps } from '@rezics/ui/choice-field';
@@ -10,7 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export type Send = (command: BenchmarkCommand, confirmed?: () => void) => void;
-export type Providers = BenchmarkPage['providers'];
+export type Providers = BenchmarkTaskPage['providers'];
 export const row = 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2';
 export const columns = 'grid min-w-0 gap-4 sm:grid-cols-2';
 export const help = 'text-sm leading-relaxed text-muted-foreground';

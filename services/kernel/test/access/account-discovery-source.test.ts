@@ -150,7 +150,7 @@ test('one Account page keeps exact home order, omissions and foreign handle owne
   }
 });
 
-test('an independent closing Account observation withholds a claim withdrawn after opening', async () => {
+test.each([true, 'verified-agent', false] as const)('claim withdrawal for Account context %s', async (context) => {
   const route = 62160;
   const spelling = `close_${newId(route).replaceAll('-', '')}`;
   const address = createHash('sha256').update(spelling).digest().readUInt16BE(0);
@@ -188,12 +188,13 @@ test('an independent closing Account observation withholds a claim withdrawn aft
             actor: { kind: 'anonymous' },
           },
           [account, other, account],
-          { context: true, coLocatedHomes: true },
+          { context, coLocatedHomes: true },
         ),
     );
     expect(observations).toBe(2);
     expect(result.get(account)).toBeNull();
     expect(result.get(other)?.id).toBe(other);
+    expect(result.get(other)?.context !== undefined).toBe(context === true);
   } finally {
     await writer.end();
     await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [address, spelling]);

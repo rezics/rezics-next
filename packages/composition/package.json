@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./analysis": "./src/analysis.ts",
     "./display": "./src/display.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",
     "./profiles/*.json": "./profiles/*.json",

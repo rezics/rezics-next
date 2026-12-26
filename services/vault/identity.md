@@ -24,7 +24,7 @@ cookies, sign-in queries or callback parameters. Serve the public endpoints over
 
 ## REZICS Account
 
-Hosted sync is a closed beta. [Vault Web](../../apps/vault/README.md#hosted-web) handles browser
+Hosted sync is a closed beta. [Vault Web](../../apps/vault/hosted-web.md) handles browser
 approval at `/auth/vault` on its own origin. Configure that origin as `VAULT_WEBSITE` on Sync,
 and configure Sync's public origin as `VAULT_SYNC_ORIGIN` on Web. Use exact HTTPS origins without
 paths, user information or trailing slashes. HTTP loopback is for local fixtures only.

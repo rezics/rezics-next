@@ -43,7 +43,7 @@ dataset, rights and publication decision. No contribution schedules synchronizat
 
 | Decision | Owner and decisive evidence |
 | --- | --- |
-| Which record did the caller acquire and submit? | [Importer](../../services/importer/README.md#on-demand-contribution) retains the chosen source, destination and request. Its operator tools also own staging, journals and recovery. |
+| Which record did the caller acquire and submit? | [Importer](../../services/importer/docs/contribution.md) retains the chosen source, destination and request. Its operator tools also own staging, journals and recovery. |
 | What does the external value mean? | [Conversion](../../packages/conversion/README.md) preserves grain, precision, qualifiers and provenance or explains the omission. [Definitions](../../packages/definitions/README.md) owns admitted vocabulary. |
 | What does a reader see? | [Semantic](semantic.md) owns Source identities, update reports, candidate decisions and selection. [Web](../catalogue/sources.md) owns comparison, correction and return. [Accounts](accounts.md) checks the current actor and grant on each operation. |
 | Who can publish an image or use a score? | [Content](content.md) owns media rights and takedown. [Rating](../../services/kernel/src/rating/docs/provider-figures.md) owns provider statistics. [Library](library.md) owns private imports. |

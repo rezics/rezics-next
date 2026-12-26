@@ -1,4 +1,4 @@
-import { benchmarkPriceFrontier, benchmarkPrompt } from '@rezics/document/benchmarks';
+import { benchmarkPriceFrontier, benchmarkPrompt } from '@rezics/document/benchmark-tasks';
 import { expect, test } from 'bun:test';
 import { grantAccountActions } from './support/native-board-host.ts';
 import { nativeGrantor } from './support/native-system.ts';
@@ -177,6 +177,7 @@ test('a report compares only disclosed, independent observations without creatin
     await f.command(owner, { ...report, results: [...report.results, ...report.results] }, 400);
     await f.command(owner, { ...report, results: [{ releaseId: subjectId, score: 1 }] }, 404);
     await f.command(owner, { ...report, source: 'http://example.org' }, 400);
+    await f.command(owner, { ...report, source: 'https://example.org/broken link' }, 400);
     await f.command(owner, { ...report, origin: 'platform' }, 400);
     const { id: privateId } = await f.command(owner, { ...report, visibility: 'private', source: undefined }, 200);
     expect((await compare(privateId)).status).toBe(404);
@@ -249,6 +250,7 @@ test('a report compares only disclosed, independent observations without creatin
     expect((await compare(pair)).status).toBe(404);
     expect((await publicRead(detail)).status).toBe(200);
     expect(JSON.stringify((await byRelease()).value)).not.toContain(pair);
+    await f.command(owner, { kind: 'withdrawReport', id: pair }, 200);
   } finally {
     await f.close();
   }

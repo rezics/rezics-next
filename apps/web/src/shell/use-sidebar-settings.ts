@@ -43,6 +43,9 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
     snapshot?.editable && csrfToken && subject
       ? async (next: SidebarSettings, feedback?: 'inline') => {
           if (inFlight.current === lifetime || !origin.current(0) || origin.credential(0) !== csrfToken) return false;
+          // The shell fills in missing sections for display. Editing a feed must not save those defaults.
+          if (snapshot.settings && next.sections === settings.sections)
+            next = { ...next, sections: snapshot.settings.sections };
           const references = new Set(
             [...next.favorites, ...next.sections.flatMap((section) => section.items)].filter(
               (key) => !key.startsWith('link:'),

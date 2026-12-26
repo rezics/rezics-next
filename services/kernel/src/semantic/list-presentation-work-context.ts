@@ -10,13 +10,14 @@ import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
+  CopyWorkListPresentationOptions,
   CopyWorkSearchEvidencePort,
   CopyWorkWorkContext,
   CopyWorkWorkKind,
   CopyWorkWorkQualifier,
   CopyWorkWorkStatement,
   CopyWorkWorkValue,
-  WorkIntroduction,
+  SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 import type { FactRow } from './item.ts';
 
@@ -27,7 +28,6 @@ export type WorkPlan = {
   creators: string[];
   relations: string[];
   dates: string[];
-  introduction?: string[];
 };
 const association = new Set(['order', 'derivation', 'world', 'membership', 'association']);
 const verifiedDirections = new WeakMap<Release, ReleasedRelationDirectionResolver>();
@@ -72,41 +72,49 @@ export function listWorkPlan(
   };
 }
 
-/** Reuse release-derived property selections throughout the original and final reads of one visit. */
+type ListPlan = { properties: string[]; work?: WorkPlan };
+
+/** Reuse the same released property selection for the opening and closing observations. */
 export function createListWorkPlanner(
   release: Release,
   digest: string,
   evidence: CopyWorkSearchEvidencePort,
-  recommendation = false,
+  recommendation?: CopyWorkListPresentationOptions['recommendation'],
 ) {
-  const resolver = workDirections(release, digest);
-  const plans = new Map<string, WorkPlan | undefined>();
-  return (type: string) => {
-    if (!plans.has(type)) {
-      const plan = listWorkPlan(release, type, evidence, resolver);
-      if (plan && recommendation) {
-        const properties = release.types[type]!.properties;
-        const about = release.properties[ABOUT_POST];
-        plan.creators = plan.creators.filter((id) => id === 'schema:author');
-        plan.relations = [];
-        plan.dates = [];
-        plan.introduction =
-          about?.datatype === 'monolingualtext' && about.multivalued && properties.includes(ABOUT_POST)
-            ? [ABOUT_POST, 'schema:name', 'schema:inLanguage'].filter((id) => properties.includes(id))
-            : [];
-      }
-      plans.set(type, plan);
+  const resolver = recommendation === 'introductions' ? undefined : workDirections(release, digest);
+  const plans = new Map<string, ListPlan>();
+  const plan = (type: string): ListPlan => {
+    const definition = release.types[type]!;
+    if (recommendation === 'introductions') {
+      const about = release.properties[ABOUT_POST];
+      const properties =
+        about?.datatype === 'monolingualtext' && about.multivalued && definition.properties.includes(ABOUT_POST)
+          ? [ABOUT_POST, 'schema:name', 'schema:inLanguage'].filter((id) => definition.properties.includes(id))
+          : [];
+      return { properties };
     }
-    return plans.get(type);
+    const work = listWorkPlan(release, type, evidence, resolver);
+    if (recommendation === 'authors') {
+      if (!work) return { properties: [] };
+      const creators = work.creators.filter((id) => id === 'schema:author');
+      return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
+    }
+    const properties = [...(definition.listPresentation?.keyFacts ?? [])];
+    if (!work) return { properties };
+    return { properties: [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])], work };
+  };
+  return (type: string): ListPlan => {
+    if (!plans.has(type)) plans.set(type, plan(type));
+    return plans.get(type)!;
   };
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */
-export function workIntroduction(
+export function subjectIntroduction(
   facts: readonly FactRow[],
   withheld: ReadonlySet<string>,
   languages: readonly string[] | undefined,
-): WorkIntroduction | undefined {
+): SubjectIntroduction | undefined {
   if (withheld.has(ABOUT_POST)) return;
   const translations = aboutTranslations(
     facts.flatMap((fact) =>
@@ -276,9 +284,9 @@ export function prepareListWorkContext(
   withheld: ReadonlySet<string>,
   evidence: CopyWorkSearchEvidencePort,
   languages?: readonly string[],
-  planForType = (id: string) => listWorkPlan(release, id, evidence),
+  planForType?: (type: string) => ListPlan,
 ): WorkDraft | undefined {
-  const plan = planForType(type);
+  const plan = planForType ? planForType(type).work : listWorkPlan(release, type, evidence);
   if (!plan) return undefined;
   const sections = Object.fromEntries(
     (['creators', 'relations', 'dates'] as const).map((group) => {

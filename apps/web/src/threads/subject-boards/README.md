@@ -44,7 +44,7 @@ board offers to keep editing. A changed editor, failed upload or invalid snapsho
 
 ## Appearance and disclosure
 
-The [shared preview defaults](../../../../../packages/ui/README.md#cover) select the image. Tier and matrix
+The [shared preview defaults](../../../../../packages/ui/docs/covers.md#cover) select the image. Tier and matrix
 entries start with images, grid entries with captions, and rankings with horizontal rows. Board settings apply to
 future entries too. A selection changes only the chosen fields on each item. A single item can have a different
 name, note, artwork choice, focus, magnification, frame or upload. Resetting its appearance restores inheritance.

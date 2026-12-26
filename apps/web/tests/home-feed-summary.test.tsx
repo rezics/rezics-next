@@ -345,7 +345,11 @@ test('a work opening keeps the separate disclosed synopsis available for tuning'
       cover: null,
       label: { language: 'zh', value: 'Book' },
       description: { language: 'zh', value: '二次元' },
-      about: { language: 'zh', text: '编辑推荐' },
+      about: {
+        language: 'zh',
+        text: '编辑推荐',
+        revision: { postId: crypto.randomUUID(), revisionId: crypto.randomUUID() },
+      },
     },
   };
   expect(feedCardText(work)).toBe('编辑推荐');

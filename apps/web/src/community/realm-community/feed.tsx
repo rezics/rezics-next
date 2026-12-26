@@ -1,6 +1,7 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { TextContentPreview } from '../../features/feed/content-preview';
 import { FeedActionBar } from '../../features/feed/action-bar';
 import { ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
@@ -37,7 +38,7 @@ export function realmDiscussionRow({
   boardHref: string;
   publicBoard: boolean;
   origin: RealmDiscussionOrigin;
-  context?: FeedItemPresentation['context'];
+  context?: ReactNode;
   pinControl?: ReactNode;
   verification?: VerificationConfig;
 }) {
@@ -62,7 +63,14 @@ export function realmDiscussionRow({
     onContextMenuCapture: guardLink,
     railPlacement: 'below',
     preview:
-      !compact && thread.preview ? <p className="line-clamp-3 text-muted-foreground">{thread.preview}</p> : undefined,
+      !compact && (thread.preview || thread.continuation) ? (
+        <TextContentPreview
+          key={thread.sourceRevisionId}
+          text={thread.preview ?? ''}
+          locale={locale}
+          revision={thread.continuation}
+        />
+      ) : undefined,
     actions: (
       <FeedActionBar
         locale={locale}

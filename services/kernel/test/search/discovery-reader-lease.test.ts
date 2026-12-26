@@ -6,6 +6,7 @@ import { encode, tree } from '../../src/search/public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
 import {
   createPublicFilterCustody,
+  drainExpiredServingPits,
   retireServingPitClaim,
   stepRetainedObservationErasure,
 } from '../../src/search/public-filter-custody.ts';
@@ -105,7 +106,7 @@ async function fixture() {
       `INSERT INTO semantic.public_filter_bootstrap
          (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
           owner_epoch,source_position,state,coverage_generation,coverage_publication)
-       SELECT 0,$1,$2,$3,$4,'pit',pg_current_snapshot(),epoch,position,'begun',3,$5
+       SELECT 0,$1,$2,'pit:'||substr($3::text,3)||':'||$5::uuid::text,$4,'pit',pg_current_snapshot(),epoch,position,'begun',3,$5
        FROM core.partition WHERE partition_no=0`,
       [bootstrap, readDefinition, observation, JSON.stringify(tree(consumer, 'value')), crypto.randomUUID()],
     );
@@ -164,7 +165,7 @@ async function fixture() {
     await retireServingPitClaim(pool, engine, prefix, context(), { registration, bootstrap });
     await expectRetired(bootstrap, 'closed');
   }
-  return { registration, engine, native, attempt, open, retire };
+  return { prefix, registration, engine, native, attempt, open, retire };
 }
 
 async function expectRetired(observation: string, state: 'closed' | null) {
@@ -270,6 +271,32 @@ test('closing the original transfers its reader while sibling cursor history rem
     { observation: a.observation, state: 'transferred', stopped: true },
     { observation: b.observation, state: 'released', stopped: true },
   ]);
+  expect(f.native.deletes).toEqual([b.pit]);
+}, 30_000);
+
+test('an expired closed cursor releases its Source and page without retiring a shared live reader', async () => {
+  const f = await fixture();
+  const a = await f.open();
+  await firstWindow(a.q, f.registration);
+  const b = await f.open();
+  const live = await firstWindow(b.q, f.registration);
+  await f.retire(a.observation);
+  await pool.query(
+    'UPDATE search.public_filter_observation SET expires_at=$2 WHERE (partition_no,observation)=(0,$1)',
+    [a.observation, Date.now() - 1],
+  );
+  await drainExpiredServingPits(pool, f.engine, f.prefix, context());
+  const gone = await pool.query(
+    `SELECT FROM search.public_filter_observation WHERE (partition_no,observation)=(0,$1)
+     UNION ALL SELECT FROM search.public_filter_coverage_page WHERE (partition_no,observation)=(0,$1)
+     UNION ALL SELECT FROM search.public_filter_execution WHERE (partition_no,observation)=(0,$1)
+     UNION ALL SELECT FROM semantic.public_filter_bootstrap WHERE (partition_no,bootstrap)=(0,$2)`,
+    [a.observation, a.observation.slice(2)],
+  );
+  expect(gone.rowCount).toBe(0);
+  expect(f.native.deletes).toEqual([]);
+  await replay(b.q, live.execution, live.window);
+  await f.retire(b.observation);
   expect(f.native.deletes).toEqual([b.pit]);
 }, 30_000);
 

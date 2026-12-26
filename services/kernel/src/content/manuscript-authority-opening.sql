@@ -1,5 +1,5 @@
 -- Keep an unavailable opening distinguishable from a new ID before receipt lookup.
--- Only the current opening is checked here. Exact chapter membership is independent.
+-- Owner reads check the working head. Public reads must prove the released version itself.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, catalogue_id FROM unnest(:catalogue_ids::uuid[]) AS ids(catalogue_id)
 )
@@ -18,7 +18,7 @@ FROM input i
 JOIN content.manuscript m ON m.route = i.route AND m.catalogue_id = i.catalogue_id AND m.document_id = i.catalogue_id
 LEFT JOIN content.hosted_catalogue c ON c.route = i.route AND c.catalogue_id = i.catalogue_id
 LEFT JOIN content.manuscript_revision r ON r.route = i.route AND r.catalogue_id = i.catalogue_id
-  AND r.document_id = i.catalogue_id AND r.revision_id = m.head_revision_id
+  AND r.document_id = i.catalogue_id AND r.revision_id = CASE WHEN :public_read::boolean THEN m.published_revision_id ELSE m.head_revision_id END
 LEFT JOIN content.manuscript_revision_restriction restriction ON restriction.route = i.route
-  AND restriction.revision_id = m.head_revision_id AND restriction.lifted_at IS NULL
+  AND restriction.revision_id = r.revision_id AND restriction.lifted_at IS NULL
 LIMIT 100;

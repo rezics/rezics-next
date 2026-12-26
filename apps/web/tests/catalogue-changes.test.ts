@@ -310,6 +310,7 @@ function nativeDetailFixture() {
   );
   const selected = fixture.read.subject.statements['schema:isbn']![0]!;
   selected.rezics.revision = 5;
+  selected.rank = 'preferred';
   const dto: NativeRevisionDetail = {
     subject: fixture.id,
     revision: { revision: 5, kind: 'propose', release: selected.rezics.release },
@@ -347,27 +348,61 @@ function nativeDetailFixture() {
   };
 }
 
-test('the independent public reading identifies a proposal only by exact selected statement and Global context', async () => {
+test('the evidence link follows one exact edition and statement, even with two identical displayed values', async () => {
+  const { ChangeExplanation } = await import('../src/features/catalogue/subject-changes-explanation');
   const fixture = nativeDetailFixture();
   const change = fixture.dto.change;
-  if (change.kind !== 'candidate') throw new Error('Expected a proposal');
-  const read = async () => {
+  fixture.read.subject.type = 'bf:Instance';
+  const list = await fixture.transport.list();
+  if (change.kind !== 'candidate' || list.kind !== 'ready') throw new Error('Expected a proposal');
+  const sameText = { ...fixture.selected, id: crypto.randomUUID(), references: [] };
+  const rows = fixture.read.subject.statements[change.property]!;
+  rows.unshift(sameText);
+  const explanation = async () => {
     const result = await fixture.transport.detail(5);
     if (result.kind !== 'ready') throw new Error('Missing change');
-    return result.detail.publicField;
+    return renderStatic(
+      createElement(ChangeExplanation, {
+        detail: result.detail,
+        revision: 5,
+        pageHref: list.page.href,
+        locale: 'en',
+      }),
+    );
   };
-  expect((await read())?.values).toMatchObject([{ matches: true, snak: { value: fixture.selected.value } }]);
-  fixture.respond({ ...fixture.dto, change: { ...change, candidate: crypto.randomUUID() } });
-  expect((await read())?.values).toMatchObject([{ matches: false }]);
-  fixture.respond({
-    ...fixture.dto,
-    change: { ...change, reading: { ...change.reading, selected: false, rank: null } },
-  });
-  expect((await read())?.values).toMatchObject([{ matches: false }]);
-  fixture.respond({ ...fixture.dto, change: { ...change, context: crypto.randomUUID() } });
-  expect(await read()).toBeUndefined();
-  fixture.respond({ ...fixture.dto, change: { kind: 'record' } });
-  expect(await read()).toBeUndefined();
+  const html = await explanation();
+  const href = html.match(/href="([^"]+\/value\?[^"]+)"/g);
+  expect(href).toEqual([
+    `href="${encodeURI(list.page.href)}/value?property=schema%3Aisbn&amp;statement=${fixture.selected.id}&amp;context=${change.context}#value-citations"`,
+  ]);
+  expect(html).not.toContain(sameText.id);
+
+  // The old link can outlive the selection. The destination must not pick the other identical ISBN.
+  rows.pop();
+  const reopened = await fixture.value();
+  expect(reopened).toMatchObject({ kind: 'ready', page: { absence: 'not-selected' } });
+  expect(JSON.stringify(reopened)).not.toContain('9780156012195');
+  const incomplete = await explanation();
+  expect(incomplete).toContain(m.context_selected());
+  expect(incomplete).not.toContain('/value?');
+  expect(incomplete).not.toContain(m.changes_proposal_live());
+
+  rows.push(fixture.selected);
+  for (const summary of [
+    { ...change, reading: { ...change.reading, selected: false, rank: null } },
+    { ...change, context: crypto.randomUUID() },
+    { kind: 'record' },
+  ]) {
+    fixture.respond({ ...fixture.dto, change: summary });
+    const reading = await explanation();
+    expect(reading).not.toContain('/value?');
+    expect(reading).not.toContain(m.changes_proposal_live());
+  }
+  fixture.respond(fixture.dto);
+  fixture.selected.rezics.revision++;
+  expect(await explanation()).not.toContain('/value?');
+  fixture.read.subject.id = crypto.randomUUID();
+  expect(await fixture.transport.detail(5)).toEqual({ kind: 'unavailable', scope: 'subject' });
 });
 
 test('actual native safe revision detail is rendered through the existing browser and selected-value explanation while concealed or unavailable detail stays truthful', async () => {

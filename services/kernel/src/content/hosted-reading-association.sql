@@ -6,7 +6,7 @@ WITH input AS NOT MATERIALIZED (
          :subject_id::uuid AS subject_id
 )
 SELECT c.route, c.catalogue_id, c.thread_id, c.publication_id, s.source_revision_id,
-       m.head_revision_id AS opening_revision_id
+       m.published_revision_id AS opening_revision_id
 FROM input i
 JOIN content.hosted_catalogue c ON c.route=i.catalogue_route AND c.catalogue_id=i.catalogue_id
 JOIN content.hosted_structure_revision s
@@ -20,7 +20,7 @@ LEFT JOIN content.manuscript m
   ON (m.route,m.catalogue_id,m.document_id)=(c.route,c.catalogue_id,c.manuscript_id)
 LEFT JOIN content.manuscript_revision opening
   ON (opening.route,opening.catalogue_id,opening.document_id,opening.revision_id)
-   = (m.route,m.catalogue_id,m.document_id,m.head_revision_id)
+   = (m.route,m.catalogue_id,m.document_id,m.published_revision_id)
 WHERE s.kind='publication' AND v.revision_kind='publication' AND v.generation_kind='candidate'
   AND snapshot.placement_count > 0
   AND (c.thread_id IS NOT NULL OR (

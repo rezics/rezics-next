@@ -48,8 +48,12 @@ share learning with other participating feeds or keep learning off.
 
 For an interest you want to keep separate, open **For You**, choose **Tune feed** and
 **Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
-recommendations will skip matches. You can still find them in Following or Search.
-Remove the phrase from Animation to release it.
+recommendations will skip matches. Following and Search keep their own selections.
+
+If a soundtrack matches words reserved for both Animation and Music, every Home
+recommendation tab skips it. Select the warning by **Save** to see examples from the
+current batch. Remove the matching phrase here or choose **Edit feed** to change the
+other tab. **Cancel** discards your changes. [How reservations overlap](../../feeds.md#keep-an-interest-separate)
 
 ## Keep a separate reading feed
 
@@ -67,6 +71,14 @@ Inside a Zone, **Save list as feed** keeps the particular list and tab you selec
 When the owner changes that list, you see the updated selection. If you lose access,
 you can still rename or remove the shortcut.
 
-In Books, pin up to two eligible selections on **Discover**. One place stays available
-for exploration. Removing a Books pin leaves the saved feed and its sidebar and Home
+## Try a topic in Books
+
+On the built-in Books **Discover** page, enter `music, architecture` under **What would you
+like to read?** and choose **Show books**. Each topic gets its own results. Change one while
+keeping the other in place. **Show other books** changes the selection. **See all** opens
+the full list. The title and ISBN search remains available in the header.
+
+Trying a topic lasts for this visit. Choose **Save as feed** to keep the exact search and
+its language. You can pin up to two selections on **Discover**. With two pins, try one
+additional topic at a time. Removing a Books pin leaves the saved feed and its sidebar and Home
 choices alone. Open **Catalogue** for the directory of works, series and editions.

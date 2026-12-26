@@ -1,6 +1,9 @@
 import { ContentItem } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { FollowSignIn } from '../../library/follow-sign-in';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import type { VerificationConfig } from '../../report/turnstile';
 import type { FeedItemPresentation } from '../feed/feed-results';
 import type { useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
@@ -15,7 +18,8 @@ import type {
   HomeFeedResult,
 } from './home-feed-read';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
+import { HomeFeedActions, HomeFeedMenu } from '../feed/home-feed-actions';
+import { homeFeedReaction } from '../feed/home-feed-reaction';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
 import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
 import type {
@@ -37,7 +41,6 @@ type BatchProps = {
   tuning: (id: string) => import('@rezics/ui/menu').MenuEntry[];
   batch: FeedBatch;
   items: readonly FeedItem[];
-  lead: FeedItem | undefined;
   stale: boolean;
   signedIn: boolean;
   signedOut: boolean;
@@ -144,7 +147,6 @@ function BatchRows({
   tuning,
   batch,
   items,
-  lead,
   signedIn,
   signedOut,
   stale,
@@ -172,11 +174,20 @@ function BatchRows({
   }, [menuWindow]);
   const reactions = useHomeReactionCurrentness(result, displayed, stream, signedIn, stale);
 
-  return items.map((item) => {
+  const rows = items.map((item) => {
     const presentation = homeFeedItemPresentation(item, locale, reactions.origin, {
-      leadWork: item === lead,
       now: page.asOf,
-      mixed: signedIn && stream === 'home',
+      menu: (
+        <HomeFeedMenu
+          tuning={tuning(item.id)}
+          item={item}
+          locale={locale}
+          signedIn={signedIn}
+          verification={verification}
+          origin={reactions.origin}
+          sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
+        />
+      ),
     });
     const card: FeedItemPresentation = {
       ...presentation,
@@ -185,19 +196,6 @@ function BatchRows({
       onClick(event: MouseEvent<HTMLLIElement>) {
         if (currentMenuWindow.current === menuWindow) open(event, item, presentation.href, batch);
       },
-      context: (
-        <HomeFeedHeader
-          tuning={tuning(item.id)}
-          item={item}
-          locale={locale}
-          signedIn={signedIn}
-          verification={verification}
-          origin={reactions.origin}
-          sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
-        >
-          {presentation.context}
-        </HomeFeedHeader>
-      ),
       // The primary card link already opens its destination. Only give the row a second action when it can do something else.
       actions:
         item.destination.kind === 'realm' || item.destination.kind === 'collection' ? (
@@ -232,4 +230,43 @@ function BatchRows({
     };
     return <ContentItem key={item.id} {...card} headingLevel={3} />;
   });
+
+  // A retired origin cannot retry itself. Only this still-mounted response may request fresh advice.
+  if (
+    !reactions.retired ||
+    stale ||
+    !onRetry ||
+    (!signedIn && !signedOut) ||
+    !items.some((item) =>
+      homeFeedReaction(item, {
+        signedIn,
+        origin: reactions.origin,
+        reactionsAsOf: page.reactionsAsOf,
+        hasReactionFreshness: Object.hasOwn(page, 'reactionsAsOf'),
+      }),
+    )
+  )
+    return rows;
+  const options = { locale: locale as Locale };
+  rows.unshift(
+    <li
+      key="reaction-retry"
+      role="presentation"
+      data-slot="home-reaction-retry"
+      className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground"
+    >
+      {m.subject_reactions_unavailable({}, options)}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          if (currentMenuWindow.current === menuWindow && !menuWindow.busy) onRetry();
+        }}
+      >
+        {m.subject_section_retry({}, options)}
+      </Button>
+    </li>,
+  );
+  return rows;
 }

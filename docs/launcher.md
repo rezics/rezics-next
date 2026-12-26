@@ -30,7 +30,7 @@ and Overlay vocabulary. [Overlay](../apps/overlay/README.md) owns the native sid
 [Launcher core](../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
 downloads game and runtime assets through XMCL, with an [optional mirror](launcher/minecraft.md#use-bmclapi-for-minecraft-downloads)
 for files with published checksums. It signs in through the REZICS Microsoft public application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
-Electron and the [headless command](../apps/launcher/README.md#headless-launcher-host) compose the same
+Electron and the [headless command](../apps/launcher/host.md) compose the same
 host and acquire one write lock for the local library. Headless callers can inspect or import a batch of visual
 novels, use explicit Subject IDs, and call the same typed core operations and Overlay controls from a module.
 A running desktop or terminal host accepts the local library and VN automation commands on loopback.
@@ -107,7 +107,7 @@ closure. They reject stop requests from every caller.
 Through the desktop or terminal host, the command line can start an installed game, read the live session
 and Overlay status, read filtered launch diagnostics, and stop the exact session. Overlay restart and
 shortcut changes use that session ID and the same sidecar bridge as desktop.
-[Game session commands](../apps/launcher/README.md#game-sessions-without-a-window)
+[Game session commands](../apps/launcher/games.md#start-and-stop-a-game)
 Quit from the tray offers to wait for a starting or running game. The player can cancel the scheduled quit
 from the tray. Once the game closes, Launcher finishes
 its launch report, automatic save backup and session recording before quitting. A quit requested while this
@@ -149,7 +149,7 @@ The Host CLI reads and edits visual novel settings in batches. Each reviewed edi
 revision and keeps the installation ID and its backups. A replay returns unchanged when the desired values
 are already saved. A conflicting edit reports the current instance and revision. The desktop refreshes
 settings after CLI changes and preserves a draft for review if the saved settings have changed.
-[Visual novel settings commands](../apps/launcher/README.md#visual-novel-settings-without-a-window)
+[Visual novel settings commands](../apps/launcher/games.md#visual-novel-settings)
 
 [Overlay](../apps/overlay) owns Windows window selection, hotkey, focus, bounds and input. There is one active
 Launcher game session. The [shared contract](../packages/launcher-contract) sends its current snapshot as a
@@ -316,7 +316,7 @@ same credential and path filtering. An unreadable report leaves process diagnost
 Game Footprints contributes its opt-in and export controls to Installed and the Host CLI. Its backend records
 completed Subject-linked runs through the session observer. The CLI uses the same local settings and export
 format, and the desktop reflects CLI changes to the recording setting.
-[Footprints commands](../apps/launcher/README.md#game-footprints-without-a-window) ·
+[Footprints commands](../apps/launcher/games.md#game-footprints) ·
 [Local capture](../packages/launcher-core/src/plugins/game-footprints.ts)
 
 ## Minecraft maturity

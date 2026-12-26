@@ -18,7 +18,7 @@ computer. The external browser can be using a different account.
 4. A conflict keeps both copies. Compare again and decide whether to discard the pending change or submit
    a new reviewed edit. Clearing a namespace invalidates old reviews, even for a record whose ID is reused.
 
-Use [sync-preferences](../../apps/launcher/README.md#native-preference-sync) with `--device` to approve
+Use [sync-preferences](../../apps/launcher/host.md#native-preference-sync) with `--device` to approve
 one settings command. A short Library grant cannot write preferences. A disconnected desktop with a
 known device account can still review its pending settings in **Settings**. Signing out closes that view.
 

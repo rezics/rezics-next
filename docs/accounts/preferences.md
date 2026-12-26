@@ -83,7 +83,7 @@ begin registers the seal-guard callback.
 
 ## Download personal data
 
-[Account](../../apps/auth/README.md#sign-in-and-app-data) supplies sign-in and app records.
+[Account](../../apps/auth/home.md#sign-in-and-app-data) supplies sign-in and app records.
 Web’s [Download my data](../../apps/web/src/settings/data-access.md#download-my-data) offers selected profile,
 preference and watch data plus a separate private Library and Collections archive.
 

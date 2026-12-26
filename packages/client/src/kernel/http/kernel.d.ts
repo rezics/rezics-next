@@ -625,7 +625,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { accountId: string; };
             query: { scope?: 'all-homes' | 'same-home'; cursor?: string; limit?: string; };
             response: {
-              200: { scope: { kind: 'all-homes' | 'same-home'; route: number; crossHome: 'complete' | 'partial' | 'unavailable'; }; viewer: { accountId: string; authnEpoch: number; }; items: ({ catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: string; postRevisionId: string; postVisibility: 'draft' | 'protected' | 'published'; title?: string; } | { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: null; documentRevisionId: string; visibility: 'draft' | 'published'; title: string; })[]; nextCursor: string | null; };
+              200: { scope: { kind: 'all-homes' | 'same-home'; route: number; crossHome: 'complete' | 'partial' | 'unavailable'; }; viewer: { accountId: string; authnEpoch: number; }; items: ({ catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: string; postRevisionId: string; postVisibility: 'draft' | 'protected' | 'published'; title?: string; } | { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: null; documentRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; title: string; })[]; nextCursor: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -644,7 +644,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { accountId: string; id: string; };
               query: object;
               response: {
-                200: { scope: { kind: 'all-homes' | 'same-home'; route: number; crossHome: 'complete' | 'partial' | 'unavailable'; }; viewer: { accountId: string; authnEpoch: number; }; item: { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: string; postRevisionId: string; postVisibility: 'draft' | 'protected' | 'published'; title?: string; } | { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: null; documentRevisionId: string; visibility: 'draft' | 'published'; title: string; }; };
+                200: { scope: { kind: 'all-homes' | 'same-home'; route: number; crossHome: 'complete' | 'partial' | 'unavailable'; }; viewer: { accountId: string; authnEpoch: number; }; item: { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: string; postRevisionId: string; postVisibility: 'draft' | 'protected' | 'published'; title?: string; } | { catalogueId: string; createdAt: string; headRevisionId: string; publicationId: string | null; threadId: null; documentRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; title: string; }; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -5084,7 +5084,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         params: {};
         query: { stream?: 'following' | 'home'; limit?: string | number; cursor?: string; kind?: string; mix?: 'explore'; focus?: string; realmId?: string; ratingQuestionId?: string; };
         response: {
-          200: Readonly<{ feedItems: readonly import('../content/contract/index.ts').FeedItem[]; viewerPersonalActions?: import('../library/index.ts').ViewerPersonalActionsPage; viewerFollows?: import('../content/contract/index.ts').FeedViewerFollows; next: string | null; replay?: string; asOf: string; reactionsAsOf?: import('../content/contract/index.ts').FeedReactionFreshness | null; sources: Readonly<{ discovery: import('../content/contract/index.ts').FeedSourceState; following: import('../content/contract/index.ts').FeedSourceState; continue: import('../content/contract/index.ts').FeedSourceState; }>; }>;
+          200: Readonly<{ feedItems: readonly import('../content/contract/index.ts').PublishedFeedItem[]; viewerPersonalActions?: import('../library/index.ts').ViewerPersonalActionsPage; viewerFollows?: import('../content/contract/index.ts').FeedViewerFollows; next: string | null; replay?: string; asOf: string; reactionsAsOf?: import('../content/contract/index.ts').FeedReactionFreshness | null; sources: Readonly<{ discovery: import('../content/contract/index.ts').FeedSourceState; following: import('../content/contract/index.ts').FeedSourceState; continue: import('../content/contract/index.ts').FeedSourceState; }>; }>;
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -10966,7 +10966,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { catalogueId: string; documentId: string; };
               query: { revisionId?: string; };
               response: {
-                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; authorId: string; headRevisionId: string; visibility: 'draft' | 'published'; };
+                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;

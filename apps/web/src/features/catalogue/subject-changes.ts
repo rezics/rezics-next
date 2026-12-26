@@ -7,6 +7,7 @@ import type { SubjectSummary } from '../../media/summary';
 import type { Related } from '../../subject/types';
 import { sourceFact } from './source-fields';
 import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
+import { matchesValueRevision } from './value-explanation';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 
 /** Metadata comes from the generated native listing, never from a second history store. */
@@ -60,7 +61,7 @@ export type ChangeDetail = {
   revision: number;
   summary: ChangeSummary;
   publicField?: {
-    values: { snak: SourceFact['snak']; matches: boolean }[];
+    values: { snak: SourceFact['snak']; matchedStatement?: string }[];
     related: Related;
   };
   metadata?: NativeRevisionDetail['revision'];
@@ -290,10 +291,11 @@ export async function readSubjectChanges(
 /** Only the current public Global reading can supply values. Never fill a historical slot by position. */
 function currentField(
   read: SubjectRead,
-  summary: ChangeSummary,
+  detail: ChangeDetail,
   locale: string,
   definitions?: SourceDefinitions,
 ): ChangeDetail['publicField'] {
+  const { summary } = detail;
   if (
     !('property' in summary) ||
     summary.context !== candidateContext ||
@@ -302,11 +304,25 @@ function currentField(
   )
     return;
   const property = summary.property;
-  if (!Object.hasOwn(read.subject.statements, property)) return;
+  if (!property || property.length > 256 || !Object.hasOwn(read.subject.statements, property)) return;
+  const statements = read.subject.statements[property]!;
+  const candidate =
+    summary.kind !== 'adoption' && summary.reading?.selected
+      ? statements.find((row) => row.id === summary.candidate && row.rank === summary.reading?.rank)
+      : undefined;
+  // A decision has its own revision. Only a proposal can bind the statement's original revision and release.
+  const match =
+    candidate &&
+    (summary.kind === 'decision' ||
+      (detail.metadata?.kind === 'propose' &&
+        candidate.rezics?.release === detail.metadata.release &&
+        matchesValueRevision(read.subject, candidate, detail)))
+      ? candidate.id
+      : undefined;
   const rows = publicSourceStatements(
     read.subject,
     property,
-    read.subject.statements[property] as Stmt[],
+    statements as Stmt[],
     locale,
     originalLanguage(read.subject),
   );
@@ -320,9 +336,7 @@ function currentField(
         if (typeof key !== 'string' || !Object.hasOwn(read.related, key) || !read.related[key]) return [];
         related[key] = read.related[key];
       }
-      const matches =
-        summary.kind !== 'adoption' && summary.reading?.selected === true && summary.candidate === statement;
-      return [{ snak, matches }];
+      return [{ snak, ...(match && statement === match ? { matchedStatement: match } : {}) }];
     });
   return values.length ? { values, related } : undefined;
 }
@@ -386,7 +400,7 @@ export async function readSubjectChange(
       const definitions = await options.definitions?.catch(() => undefined);
       const publicField =
         current.status === 200 && current.data
-          ? currentField(current.data, detail.detail.summary, options.locale ?? 'en', definitions)
+          ? currentField(current.data, detail.detail, options.locale ?? 'en', definitions)
           : undefined;
       if (publicField) detail.detail.publicField = publicField;
       if (definitions)

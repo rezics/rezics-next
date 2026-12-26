@@ -1,3 +1,4 @@
+import type { SidebarSettings } from '@rezics/client';
 import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -20,6 +21,31 @@ export type SelectHomeFeed = (stream: FeedStream, tabId?: string, created?: NewM
 const tabClass =
   'relative ui-control max-w-48 px-2 text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary sm:px-3';
 
+export function homeTabNames(settings: SidebarSettings, locale: string, draft?: Pick<Tab, 'id' | 'title'>) {
+  const options = { locale: locale as Locale };
+  const mixes: Tab[] = [...(settings.feedMixes ?? [])];
+  if (draft?.title && draft.id !== 'home') {
+    const index = mixes.findIndex((mix) => mix.id === draft.id);
+    mixes[index < 0 ? mixes.length : index] = draft;
+  }
+  const tabs: Tab[] = [
+    { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
+    { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
+    ...mixes,
+    ...(settings.topicFeeds ?? []),
+    ...(settings.zoneFeeds ?? []),
+    ...(settings.searchFeeds ?? []),
+    ...feedsFor(settings),
+  ];
+  // Equal names are allowed, including a personal feed named after a built-in stream.
+  const seen = new Map<string, number>();
+  return tabs.map((tab) => {
+    const position = (seen.get(tab.title) ?? 0) + 1;
+    seen.set(tab.title, position);
+    return position === 1 ? tab : { ...tab, title: tab.title + ' · ' + position.toLocaleString(locale) };
+  });
+}
+
 export function FeedNavigation({
   locale,
   active,
@@ -36,22 +62,7 @@ export function FeedNavigation({
   const options = { locale: locale as Locale };
   const { settings, failed, retry, save } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
-  const tabs: Tab[] = [
-    { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
-    { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
-    ...(settings.feedMixes ?? []),
-    ...(settings.topicFeeds ?? []),
-    ...(settings.zoneFeeds ?? []),
-    ...(settings.searchFeeds ?? []),
-    ...feedsFor(settings),
-  ];
-  // Equal names are allowed, including a personal feed named after a built-in stream.
-  const seen = new Map<string, number>();
-  const names = tabs.map((tab) => {
-    const position = (seen.get(tab.title) ?? 0) + 1;
-    seen.set(tab.title, position);
-    return position === 1 ? tab : { ...tab, title: tab.title + ' · ' + position.toLocaleString(locale) };
-  });
+  const names = homeTabNames(settings, locale);
   const ids = settings.feedTabs ?? defaults;
   const bar = useRef<HTMLDivElement>(null);
   const order = ids.join(',');
@@ -126,7 +137,7 @@ export function FeedNavigation({
           ids={ids}
           afterSave={(next) => {
             if ((onSelect || ids.includes(active)) && !next.includes(active))
-              open(tabs.find((tab) => tab.id === next[0])!);
+              open(names.find((tab) => tab.id === next[0])!);
           }}
         />
       ) : null}

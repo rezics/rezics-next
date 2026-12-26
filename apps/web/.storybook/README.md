@@ -156,7 +156,7 @@ feature that uses them, such as `Discover/Components/Discovery Card`. Browse gen
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
 
-[Account Web](../../auth/README.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
+[Account Web](../../auth/development.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
 security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
 Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
 the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.
@@ -170,7 +170,7 @@ installation. Its story can render the UI with fixtures for the host API. Use th
 actual filesystem, window and system integration.
 Find the Launcher installation review under `Launcher → Packages → Install Review`.
 Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
-[Vault](../../vault/README.md#explore-vault-in-storybook) owns the manager and simulated client in
+[Vault](../../vault/development.md#explore-vault-in-storybook) owns the manager and simulated client in
 `apps/vault/src/stories/`. Use fictional input only.
 [REZICS Browser](../../browser-extension/README.md#storybook) starts at **Workspace → New tab → Research Desk**.
 Use [New tab workspace](http://127.0.0.1:6006/?path=/story/browser_workspace-new-tab--research-desk) from Overview
@@ -268,7 +268,7 @@ For a UI hook whose example lives in Web, use `webExample` to keep its package s
 real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best
 example of a secondary export, record its exact ID in `shownIn` in the same choices file. Check that
 specific example, including any action needed to reveal the component.
-The [package inventory](../../../packages/ui/README.md#inventory-and-local-review) reads export targets
+The [package inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review) reads export targets
 at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
 exports. Set the story's `component` when possible, and keep a companion file such as
 `src/components/layout-select.stories.tsx` for a generic implementation that lacks a component path.
@@ -391,7 +391,7 @@ Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
-and [page-story ledger](../../../docs/development/page-stories.md). Compare the resulting IDs and `importPath`
+and [page-story ledger](coverage/README.md). Compare the resulting IDs and `importPath`
 values in the built indexes.
 
 Web and Account Web each index their own `src` tree. The closed Achievement trial uses

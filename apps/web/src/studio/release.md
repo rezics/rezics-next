@@ -2,7 +2,7 @@
 
 [Studio](README.md)
 
-[Content](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication)
+[Content](../../../../services/kernel/src/content/hosted-preparation.md#prepared-book-publication)
 owns what becomes readable. Review the selected occurrences, versions, translations
 and source permissions together. A prepared candidate still requires activation.
 Use [history and readback](book-history.md) to verify what readers can open.
@@ -46,7 +46,7 @@ lookup leaves the status unknown. Checking never issues permission or publishes 
 The thread, Post, revision, digest and Book stay fixed for a deliberate command. An uncertain reply
 allows retry of the same command with its original key and CSRF binding. Source, account, session or visit
 replacement clears receipts and fences late replies. Raw receipts and command keys stay out of the UI,
-navigation addresses and storage. The [source Post](../../../../services/kernel/src/content/hosted-chapters.md#private-to-public-boundary)
+navigation addresses and storage. The [source Post](../../../../services/kernel/src/content/hosted-source-access.md#private-to-public-boundary)
 owns lookup, issue and revoke.
 
 Issue does not publish the source or Book, retry publication or confer client-side source authority. Native Post
@@ -130,7 +130,7 @@ opening, absent public admission or empty candidate offers no link. Session, cre
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
 The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
 
-Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-acceptance)
+Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-preparation.md#release-candidate-disposition-and-acceptance)
 and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at
 `client.hostedCatalogues({ id }).publicationPreparations({ stageId })` supplies `$startActivation`,
 `$advanceActivation` and `$activate`. Each posts the strict empty body `{}` with the retained idempotency key and
