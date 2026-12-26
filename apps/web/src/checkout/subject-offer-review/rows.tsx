@@ -24,12 +24,18 @@ export function SubjectOfferRows({
   reading: SubjectOfferReading;
   destination: OfferDestination;
 }) {
+  const inspect = m.subject_choice_inspect({}, { locale });
+  const add = m.subject_choice_add({}, { locale });
   return (
     <ul className="min-w-0 divide-y border-y" aria-label={m.subject_choice_rows({}, { locale })}>
       {offers.map((offer) => {
         const readable = readableSubjectOffer(offer);
         const accessibleTitle = distinctOfferTitle(readable, offers, locale);
-        const chosen = reading.chosen(offer);
+        const offerLabel = m.subject_choice_offer_label(
+          { title: accessibleTitle, id: offer.id, revision: offer.revision },
+          { locale },
+        );
+        const chosen = reading.selectionFor(offer);
         const full = reading.operands.length === 2 && !chosen;
         return (
           <ContentItem
@@ -46,7 +52,7 @@ export function SubjectOfferRows({
               <div className="min-w-0 space-y-2">
                 <OfferPriceSummary offer={offer} locale={locale} />
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <OfferObservedRevision peers={offers} offer={offer} locale={locale} />
+                  <OfferObservedRevision peers={offers} offer={offer} locale={locale} selectionLabel={chosen?.label} />
                   <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
                 </div>
                 {readable.contentEdition ? (
@@ -67,15 +73,12 @@ export function SubjectOfferRows({
                   variant="outline"
                   size="sm"
                   className="ui-control-sm text-start"
-                  aria-label={m.subject_choice_inspect_label(
-                    { title: accessibleTitle, id: offer.id, revision: offer.revision },
-                    { locale },
-                  )}
+                  aria-label={`${inspect} · ${offerLabel}`}
                   aria-expanded={reading.inspected(offer)}
                   aria-controls={reading.inspected(offer) ? reading.id : undefined}
                   onClick={(event) => reading.inspect(offer, event.currentTarget)}
                 >
-                  {m.subject_choice_inspect({}, { locale })}
+                  {inspect}
                 </Button>
                 {offers.length > 1 && (
                   <Button
@@ -83,15 +86,12 @@ export function SubjectOfferRows({
                     variant={chosen ? 'secondary' : 'outline'}
                     size="sm"
                     className="ui-control-sm text-start"
-                    aria-label={m.subject_choice_toggle_label(
-                      { title: accessibleTitle, id: offer.id, revision: offer.revision },
-                      { locale },
-                    )}
-                    aria-pressed={chosen}
+                    aria-label={chosen?.removeLabel ?? `${add} · ${offerLabel}`}
+                    aria-pressed={!!chosen}
                     disabled={full}
                     onClick={(event) => reading.toggle(offer, event.currentTarget)}
                   >
-                    {chosen ? m.subject_choice_remove({}, { locale }) : m.subject_choice_add({}, { locale })}
+                    {chosen?.remove ?? add}
                   </Button>
                 )}
                 {offer.title.length > 40 && <FullOfferTitle title={offer.title} locale={locale} />}

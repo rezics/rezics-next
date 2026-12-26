@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { type AccountIdentityResult, type AccountIdentitySource, loadAccountIdentity } from './account-identity';
 import { downloadAccountData, requestAccountData, type DataCategory, type DataSource } from './account-data';
 
-type Outcome = { filename: string } | 'failed' | 'blocked' | 'expired' | 'limited';
+type Outcome = { filename: string; finalPart: number | null } | 'failed' | 'blocked' | 'expired' | 'limited';
 type Part = { cursor: string; number: number; expires: number };
 type Ready = Extract<AccountIdentityResult, { kind: 'ready' }> & {
   pending: DataCategory | null;
@@ -161,9 +161,9 @@ export function useAccountData({
     } catch {
       return finish('blocked');
     }
-    // Only retain a short-lived position, never the file or a Blob URL.
+    // A series ends only when a requested continuation returns no next part.
     const next = result.next ? { cursor: result.next, number: number + 1, expires: started + 900_000 } : null;
-    finish({ filename }, category === 'connections' ? next : page.next);
+    finish({ filename, finalPart: part && !next ? number : null }, category === 'connections' ? next : page.next);
   }
 
   return { page, interrupted, refresh, save };

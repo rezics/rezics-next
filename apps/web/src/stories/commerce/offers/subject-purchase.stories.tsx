@@ -144,14 +144,7 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   await expect(details).not.toHaveAttribute('open');
   await expect(row.querySelector('[aria-pressed]')).toBeNull();
   const inspect = within(row).getByRole('button', {
-    name: m
-      .subject_choice_inspect_label({
-        title: offer.title,
-        id: offer.id,
-        revision: offer.revision,
-      })
-      .replace(/\s+/g, ' ')
-      .trim(),
+    name: (name) => name.includes(m.subject_choice_inspect()) && name.includes(offer.id),
   });
   inspect.focus();
   await userEvent.keyboard('{Enter}');
@@ -178,6 +171,21 @@ export const SameTitle: Story = {
     </main>
   ),
 };
+
+async function compareSecondOfferFirst(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  const [first, second] = view.getAllByRole('button', { pressed: false });
+  await userEvent.click(second!);
+  const compare = view.getByRole('button', { name: m.subject_choice_compare() });
+  await expect(compare).toBeDisabled();
+  await userEvent.click(first!);
+  await userEvent.click(compare);
+  await expect(view.queryByRole('list', { name: m.subject_choice_selected_list() })).toBeNull();
+  const region = within(await view.findByRole('region', { name: m.subject_choice_compare_heading() }));
+  await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
+  return { view, first, second, compare, region };
+}
+
 export const CompareOffers: Story = {
   name: 'Compare two proposals for the same edition',
   tags: ['interaction'],
@@ -206,16 +214,7 @@ export const CompareOffers: Story = {
     </main>
   ),
   async play({ canvasElement }) {
-    const view = within(canvasElement);
-    const [first, second] = view.getAllByRole('button', { pressed: false });
-    await userEvent.click(second!);
-    const compare = view.getByRole('button', { name: m.subject_choice_compare() });
-    await expect(compare).toBeDisabled();
-    await userEvent.click(first!);
-    await userEvent.click(compare);
-    await expect(view.queryByRole('list', { name: m.subject_choice_selected_list() })).toBeNull();
-    const region = within(await view.findByRole('region', { name: m.subject_choice_compare_heading() }));
-    await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
+    const { view, second, compare, region } = await compareSecondOfferFirst(canvasElement);
     await expect(region.getByText(m.subject_choice_same_edition())).toBeVisible();
     await expect(region.getAllByRole('article')[0]).toHaveTextContent('Illustrated anniversary release');
     await userEvent.click(view.getByRole('button', { name: m.subject_choice_edit() }));
@@ -230,6 +229,48 @@ export const CompareOffers: Story = {
       `/${getLocale()}/offers/${subjectOfferFixture.id}`,
       `/${getLocale()}/offers/0192f3a0-6c1e-7b2a-9d4e-000000000071`,
     ]);
+  },
+};
+
+export const SameTitleReturnInteraction: Story = {
+  ...SameTitle,
+  name: 'Interaction · Remove the Post after returning to the same-title offers',
+  tags: ['interaction', '!dev'],
+  async play({ canvasElement }) {
+    const { view, first, second, compare, region } = await compareSecondOfferFirst(canvasElement);
+    const back = region.getByRole('button', {
+      name: (name) => name.includes(m.subject_choice_return()) && name.includes(m.benefit_post_heading()),
+    });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(second).toHaveFocus();
+
+    const selected = within(view.getByRole('list', { name: m.subject_choice_selected_list() }));
+    const checkChoice = async (toggle: HTMLElement, position: number, delivery: string) => {
+      const row = toggle.closest('li')!;
+      const item = selected.getAllByRole('listitem')[position - 1]!;
+      for (const container of [row, item]) {
+        const choice = within(container);
+        await expect(
+          choice.getByText((text) => text.includes(m.subject_choice_operand({ position })) && text.includes(delivery)),
+        ).toBeVisible();
+        await expect(
+          choice.getByRole('button', {
+            name: (name) => name.includes(m.subject_choice_remove({ position })) && name.includes(delivery),
+          }),
+        ).toBeVisible();
+      }
+    };
+    await checkChoice(second!, 1, m.benefit_post_heading());
+    await checkChoice(first!, 2, m.benefit_heading());
+    await userEvent.keyboard('{Enter}');
+    await expect(second).toHaveFocus();
+    await expect(second).toHaveAccessibleName(expect.stringContaining(m.subject_choice_add()));
+    await expect(second).toHaveAttribute('aria-pressed', 'false');
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect(compare).toBeDisabled();
+    await expect(selected.getAllByRole('listitem')).toHaveLength(1);
+    await checkChoice(first!, 1, m.benefit_heading());
   },
 };
 

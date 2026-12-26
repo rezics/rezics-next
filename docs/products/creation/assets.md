@@ -8,6 +8,24 @@ its own [Catalogue](../knowledge/catalogue.md) entry, versions, creators and ter
 can bring them together. Asset tools are in development, with no confirmed first public
 release for the full asset workflow. The [Shop](../economy/shop.md) requires private test access.
 
+## Find a model or sprite sheet
+
+In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers creative
+assets and their versions. Each result must match using its own information. A version
+may be the only entry that lists a format or licence.
+
+- Open **Model filters**. For a lantern with a budget of 35,000 triangles, enter 35000
+  under **At most** and choose **glTF**. **Change search text** lets you add `lantern`
+  to the same search. If the version uses a different name, try removing the text.
+- In **Sprite sheet filters**, leave **Match a specific grid** off to see different
+  layouts. For square 32 px tiles packed in four columns and two rows without gaps or
+  margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
+  applying. Removing the grid filter also brings back other layouts such as 8 × 4.
+
+Open the matching record. For commercial use, check the cited terms on that version
+and the file you plan to use. **Declared licence** only filters by the recorded name.
+Back returns to your search.
+
 ## Inspect a version
 
 Open an artwork from the game gallery. **Versions of this illustration** looks up

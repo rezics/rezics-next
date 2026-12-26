@@ -71,8 +71,11 @@ mirror, scheduler or ACK writer. Shared native consumer capture/repair remains t
 
 Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
 captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for
-item labels) so Source coverage includes value membership without a second facet protocol. The selected
-resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
+item labels) so Source coverage includes value membership without a second facet protocol. A preparing capture
+hands its exact native repair locator to the same durable Search worker used by Subject pages. Subsequent
+visits retain that delivery. A host without a preparation worker can attempt one inline repair step.
+Neither delivery nor repair success supplies values. A new read must validate the completed preparation.
+The selected resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
 population factory is `createFacetPopulationSource(config: Parameters<PublicFilterSourceFactory>[0])`, with
 `readFacetPopulationPage({population,frontier,inputLimit,capture})` and types in `facet-population-contract.ts`.
 Missing generation or meaning still returns `503 index_not_ready`.

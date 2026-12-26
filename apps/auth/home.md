@@ -87,10 +87,14 @@ Visit `/data` from Account home or the [website download section](../web/src/set
 Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/private-reads.md#private-data-downloads).
 Choose recent security events, application permissions or developer registrations. Permission files
 describe standing connections. Registration files include optional scope declarations. Neither file
-contains personal values shared with an app. Exporting
-events leaves the alert unchanged. A permission file can have another part. Use the next download to continue
-with the same session. If the cursor expires or the session changes, start again. File contents stay private
-even when they refer to an application in the public directory. No local download can be recalled by REZICS.
+contains personal values shared with an app. Exporting events leaves the alert unchanged.
+
+Each filename identifies a request to the browser. Check the browser’s downloads for the saved files.
+A permission file can have another part. Use the next download to continue with the same session.
+After the last part of a multipart request, the page shows the file count and offers **Download from the start**.
+A single file keeps the ordinary download action. If the cursor expires or the session changes, start again.
+File contents stay private even when they refer to an application in the public directory.
+No local download can be recalled by REZICS.
 
 ## Recent security activity
 

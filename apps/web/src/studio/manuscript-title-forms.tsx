@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -6,7 +7,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
-import { IdentifierDetail } from '../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { manuscriptInput } from './manuscript-contract';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -17,19 +18,29 @@ import { WritingTitle } from './writing-title';
 
 type Shared = { locale: Locale; busy: boolean; current(): boolean };
 
+function useReceiptFocus<T extends HTMLElement>(saved: boolean) {
+  const target = useRef<T>(null);
+  useEffect(() => {
+    if (saved) target.current?.focus();
+  }, [saved]);
+  return target;
+}
+
 export function TitleEditor({
   locale,
   title,
   busy,
   current,
   rename,
-}: Shared & { title: string; rename(title: string): void }) {
+  saved,
+}: Shared & { title: string; saved: boolean; rename(title: string): void }) {
   const [draft, setDraft] = useState(title);
+  const receipt = useReceiptFocus<HTMLParagraphElement>(saved);
+  const words = titleCopy[locale];
   const id = useId();
   const next = draft.trim();
   const valid = v.is(manuscriptInput.entries.title, next);
   const changed = next !== title.trim();
-  const options = { locale };
   const copy = manuscriptCopy[locale];
   useAuthoringDeparture(
     () => current() && changed && !busy,
@@ -49,6 +60,7 @@ export function TitleEditor({
         if (!busy && current() && valid && changed) rename(next);
       }}
     >
+      <p className="studio-help">{words.editorScope}</p>
       <Field>
         <FieldLabel htmlFor={id}>{copy.title}</FieldLabel>
         <WritingTitle
@@ -60,22 +72,31 @@ export function TitleEditor({
           maxLength={512}
           readOnly={busy}
           aria-invalid={!valid}
-          aria-describedby={id + '-limit'}
+          aria-describedby={!valid ? id + '-limit' : undefined}
         />
-        <p id={id + '-limit'} className="studio-help">
-          {copy.titleLimit}
-        </p>
+        {!valid && (
+          <p id={id + '-limit'} role="alert" className="studio-help">
+            {copy.titleLimit}
+          </p>
+        )}
       </Field>
-      <Button className="ui-control" type="submit" disabled={busy || !valid || !changed}>
-        {m.studio_workspace_save({}, options)}
-      </Button>
+      {saved && !changed ? (
+        <p role="status" className="font-medium outline-offset-4" tabIndex={-1} ref={receipt}>
+          {words.saved}
+        </p>
+      ) : (
+        <Button className="ui-control" type="submit" disabled={busy || !valid || !changed}>
+          {words.save}
+        </Button>
+      )}
     </form>
   );
 }
 
-function EditLink({ catalogueId, locale, busy, current }: Shared & { catalogueId: string }) {
+function EditLink({ catalogueId, locale, busy, current, saved }: Shared & { catalogueId: string; saved: boolean }) {
   const options = { locale };
   const copy = titleCopy[locale];
+  const copyAction = useReceiptFocus<HTMLButtonElement>(saved);
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const address = new URL(localizeHref('/studio?title=' + catalogueId, options), window.location.origin).href;
   async function copyLink() {
@@ -89,10 +110,10 @@ function EditLink({ catalogueId, locale, busy, current }: Shared & { catalogueId
   }
   return (
     <div className="studio-stack">
-      <Button type="button" className="ui-control" variant="secondary" disabled={busy} onClick={() => void copyLink()}>
+      <p className="studio-help">{copy.plainLink}</p>
+      <Button type="button" className="ui-control" ref={copyAction} disabled={busy} onClick={() => void copyLink()}>
         {copy.link}
       </Button>
-      <p className="studio-help">{copy.plainLink}</p>
       {status === 'copied' ? <p role="status">{m.book_share_copied({}, options)}</p> : null}
       {status === 'failed' ? (
         <>
@@ -104,26 +125,51 @@ function EditLink({ catalogueId, locale, busy, current }: Shared & { catalogueId
   );
 }
 
+type Lookup = (query: string, signal: AbortSignal) => Promise<TitleCandidate | null>;
+
+export type TitlePeople = {
+  Picker: ComponentType<{
+    viewer: string;
+    name: string;
+    disabled: boolean;
+    label: string;
+    autoFocus: boolean;
+    lookup: Lookup;
+    missing: string;
+    onChange(account: TitleCandidate | null): void;
+  }>;
+  Label: ComponentType<{ account: TitleCandidate; peers: string[] }>;
+};
+
 type Management = Shared & {
   catalogueId: string;
   view: TitleRead;
-  lookup(query: string): Promise<TitleCandidate | null>;
+  saved: boolean;
+  people: TitlePeople;
+  lookup: Lookup;
   assign(recipient: TitleRecipient): void;
 };
 
-export function TitleManagement(props: Management) {
-  const { view, locale, catalogueId, busy, current, lookup, assign } = props;
-  const { title, recipient, viewer } = view;
+export function TitleManagement({
+  view,
+  saved,
+  locale,
+  catalogueId,
+  busy,
+  current,
+  lookup,
+  assign,
+  people,
+}: Management) {
+  const { title, recipient, viewer, identity } = view;
+  const { Picker, Label } = people;
   const options = { locale };
   const copy = titleCopy[locale];
-  const id = useId();
-  const [query, setQuery] = useState('');
-  const [missing, setMissing] = useState(false);
   const [candidate, setCandidate] = useState<TitleCandidate | null>(null);
   const [role, setRole] = useState<'' | 'owner' | 'member'>('');
-  const [removing, setRemoving] = useState(false);
+  const [mode, setMode] = useState<'current' | 'replace' | 'remove'>('current');
   const proposed: TitleRecipient =
-    candidate?.kind === 'account'
+    candidate?.kind === 'actor'
       ? { kind: 'account', id: candidate.id }
       : candidate && role
         ? { kind: 'organization', id: candidate.id, role }
@@ -138,158 +184,152 @@ export function TitleManagement(props: Management) {
     ownerAccount: viewer.accountId,
     ownerEpoch: String(viewer.authnEpoch),
   });
-
-  async function find() {
-    if (busy || !current() || !query.trim()) return;
-    const found = await lookup(query.trim());
-    if (!current()) return;
-    setMissing(!found);
-    setCandidate(found);
-  }
   const owners = m.access_org_owners({}, options);
   const members = m.access_org_members({}, options);
   const subject = m.access_identity_subject_id({}, options);
+  const reviewing = mode === 'remove' || !!candidate;
+  const peers = [recipient?.id, candidate?.id].filter((id): id is string => !!id);
+
+  function select(account: TitleCandidate | null) {
+    setCandidate(account);
+    setRole('');
+  }
   return (
     <>
-      <div className="grid min-w-0 gap-1">
-        {title ? (
-          <h2 dir="auto" className="studio-break text-xl font-semibold">
+      {title ? (
+        <section className="grid min-w-0 gap-1">
+          <h2 className="text-sm font-medium">{copy.preview}</h2>
+          <p dir="auto" className="studio-break text-xl font-semibold">
             {title}
-          </h2>
-        ) : (
-          <>
-            <p>{copy.withheld}</p>
-            <a className="studio-skip min-h-10 w-fit" href={localizeHref('/studio?' + owner, options)}>
-              {manuscriptCopy[locale].openBook}
-            </a>
-          </>
-        )}
-        <dl className="text-sm">
-          <IdentifierDetail value={catalogueId} label={copy.bookId} locale={locale} />
-        </dl>
-      </div>
-      <section className="grid min-w-0 gap-2 border-t pt-4">
-        <h2 className="font-semibold">{m.access_review_current({}, options)}</h2>
-        {recipient ? (
-          <>
-            <p>
-              {recipient.kind === 'account'
-                ? m.access_account({}, options)
-                : recipient.role === 'owner'
-                  ? owners
-                  : members}
-            </p>
-            <dl className="text-sm">
-              <IdentifierDetail value={recipient.id} label={subject} locale={locale} />
-            </dl>
-            {!candidate && !removing ? (
-              <>
-                {title ? <EditLink catalogueId={catalogueId} locale={locale} current={current} busy={busy} /> : null}
+          </p>
+          <p className="studio-help">{copy.scope}</p>
+        </section>
+      ) : (
+        <div>
+          <p>{copy.withheld}</p>
+          <a className="studio-skip min-h-10 w-fit" href={localizeHref('/studio?' + owner, options)}>
+            {manuscriptCopy[locale].openBook}
+          </a>
+        </div>
+      )}
+      {recipient ? (
+        <section className="grid min-w-0 gap-2 border-t pt-4">
+          <h2 className="font-semibold">{copy.current}</h2>
+          {identity && identity.id === recipient.id ? (
+            <Label account={identity} peers={peers} />
+          ) : (
+            <span className="flex flex-wrap items-center gap-2 text-sm">
+              {m.access_unknown_account({}, options)}
+              <ResourceIdentifier value={recipient.id} peers={peers} label={subject} />
+            </span>
+          )}
+          {recipient.kind === 'organization' && <p>{recipient.role === 'owner' ? owners : members}</p>}
+          {mode === 'current' && (
+            <>
+              {title && (
+                <EditLink catalogueId={catalogueId} saved={saved} locale={locale} current={current} busy={busy} />
+              )}
+              <div className="studio-action-row">
+                {title && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control"
+                    disabled={busy}
+                    onClick={() => setMode('replace')}
+                  >
+                    {m.messaging_start_change_recipient({}, options)}
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="outline"
-                  className="ui-control w-fit"
+                  variant="ghost"
+                  className="ui-control"
                   disabled={busy}
-                  onClick={() => setRemoving(true)}
+                  onClick={() => setMode('remove')}
                 >
                   {m.access_revoke({}, options)}
                 </Button>
-              </>
-            ) : null}
-          </>
-        ) : (
-          <p>{copy.none}</p>
-        )}
-      </section>
-      {candidate || removing ? (
-        <section className="studio-stack border-t pt-4">
-          <h2 className="font-semibold" aria-live="polite">
-            {removing ? m.access_revoke_title({}, options) : m.access_review_proposed({}, options)}
-          </h2>
-          {candidate ? (
-            <>
-              <p className="studio-break">
-                <bdi>{candidate.label || m.access_account({}, options)}</bdi>
-              </p>
-              <dl className="text-sm">
-                <IdentifierDetail value={candidate.id} label={subject} locale={locale} />
-              </dl>
-              {candidate.kind === 'organization' ? (
-                <>
-                  <ChoiceField<'' | 'owner' | 'member'>
-                    label={m.access_role({}, options)}
-                    value={role}
-                    onValueChange={setRole}
-                    disabled={busy}
-                    items={[
-                      { value: '', label: m.access_choose({}, options), disabled: true },
-                      { value: 'owner', label: owners },
-                      { value: 'member', label: members },
-                    ]}
-                  />
-                  <p className="studio-help">{copy.role}</p>
-                </>
-              ) : (
-                <p className="studio-help">{m.access_account({}, options)}</p>
-              )}
+              </div>
             </>
-          ) : null}
-          {recipient ? <p>{removing ? copy.remove : copy.replace}</p> : null}
-          <div className="studio-action-row">
-            <Button
-              type="button"
-              className="ui-control"
-              disabled={busy || (!removing && (!proposed || Boolean(same)))}
-              onClick={() => {
-                if (!busy && current() && (removing || (proposed && !same))) assign(removing ? null : proposed);
-              }}
-            >
-              {m.access_review_confirm({}, options)}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control"
-              disabled={busy}
-              onClick={() => {
-                setRemoving(false);
-                setCandidate(null);
-                setRole('');
-              }}
-            >
-              {m.access_cancel({}, options)}
-            </Button>
-          </div>
+          )}
         </section>
-      ) : title ? (
-        <form
-          className="studio-stack border-t pt-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void find();
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor={id}>{m.staff_accounts_query({}, options)}</FieldLabel>
-            <Input
-              id={id}
-              value={query}
-              autoComplete="off"
-              maxLength={128}
-              readOnly={busy}
-              aria-invalid={missing}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setMissing(false);
-              }}
-            />
-            {missing ? <p role="alert">{copy.missing}</p> : null}
-          </Field>
-          <Button type="submit" className="ui-control" disabled={busy || !query.trim()}>
-            {m.access_find_account({}, options)}
-          </Button>
-        </form>
+      ) : (
+        <p className="text-sm">{copy.none}</p>
+      )}
+      {title && (!recipient || mode === 'replace') && (
+        <section className="grid min-w-0 gap-3 border-t pt-4">
+          <Picker
+            name="titleRecipient"
+            autoFocus={mode === 'replace'}
+            viewer={viewer.accountId}
+            label={m.staff_accounts_query({}, options)}
+            lookup={lookup}
+            missing={copy.missing}
+            disabled={busy}
+            onChange={select}
+          />
+          {candidate?.kind === 'organization' && (
+            <>
+              <ChoiceField<'' | 'owner' | 'member'>
+                label={m.access_role({}, options)}
+                value={role}
+                onValueChange={setRole}
+                disabled={busy}
+                items={[
+                  { value: '', label: m.access_choose({}, options), disabled: true },
+                  { value: 'owner', label: owners },
+                  { value: 'member', label: members },
+                ]}
+              />
+              <p className="studio-help">{copy.role}</p>
+            </>
+          )}
+        </section>
+      )}
+      {reviewing || mode === 'replace' ? (
+        <div className="studio-stack">
+          {recipient && reviewing ? <p>{mode === 'remove' ? copy.remove : copy.replace}</p> : null}
+          <div className="studio-action-row">
+            {reviewing && (
+              <Button
+                type="button"
+                className="ui-control"
+                disabled={busy || (mode !== 'remove' && (!proposed || Boolean(same)))}
+                onClick={() => {
+                  if (!busy && current() && (mode === 'remove' || (proposed && !same)))
+                    assign(mode === 'remove' ? null : proposed);
+                }}
+              >
+                {mode === 'remove' ? m.access_revoke({}, options) : copy.assign}
+              </Button>
+            )}
+            {recipient && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control"
+                disabled={busy}
+                onClick={() => {
+                  setMode('current');
+                  select(null);
+                }}
+              >
+                {m.access_cancel({}, options)}
+              </Button>
+            )}
+          </div>
+        </div>
       ) : null}
+      <NativeDisclosure label={m.access_identity_details({}, options)}>
+        <dl className="grid min-w-0 gap-2 text-sm">
+          <IdentifierDetail value={catalogueId} label={copy.bookId} locale={locale} />
+          {recipient && <IdentifierDetail value={recipient.id} label={subject} locale={locale} />}
+          {candidate && (
+            <IdentifierDetail value={candidate.id} label={m.access_review_proposed({}, options)} locale={locale} />
+          )}
+        </dl>
+      </NativeDisclosure>
     </>
   );
 }

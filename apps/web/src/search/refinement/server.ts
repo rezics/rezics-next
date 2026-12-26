@@ -42,11 +42,19 @@ const input = v.strictObject({
     ranges: v.exactOptional(
       v.record(
         v.string(),
-        v.strictObject({
-          gte: v.exactOptional(v.number()),
-          lte: v.exactOptional(v.number()),
-          unit: v.exactOptional(v.string()),
-        }),
+        v.union([
+          v.strictObject({
+            gte: v.exactOptional(v.number()),
+            lte: v.exactOptional(v.number()),
+            unit: v.exactOptional(v.string()),
+          }),
+          v.strictObject({
+            type: v.literal('quantity'),
+            unit: v.string(),
+            gte: v.exactOptional(v.string()),
+            lte: v.exactOptional(v.string()),
+          }),
+        ]),
       ),
     ),
     condition: v.exactOptional(

@@ -10,6 +10,12 @@ import {
   stressCheckpointChapter,
   stressCheckpointReader,
 } from '../../../kernel/fake/book-catalogue-stress';
+import {
+  archiveEdition,
+  prepareArchiveComparison,
+  withdrawArchiveOpening,
+} from '../../../kernel/fake/book-count-comparison';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareHostedBookProgressReturn } from '../../../kernel/fake/hosted-book-progress-return';
 import {
   afterwordCatalogue,
@@ -298,6 +304,67 @@ export const OriginalContents: Story = {
       : m.book_reader_words_other({ count: '11' });
     const summary = `${m.studio_release_chapters_one({ count: '1' })} · ${length}`;
     await expect(await canvas.findByText(summary, {}, { timeout: 15_000 })).toBeVisible();
+  },
+};
+
+export const CompareOriginalCounts: Story = {
+  name: 'Compare a serial with a work or edition',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The same afterword is linked to a work and its expanded edition. Choose the work’s 47 characters or the edition’s explicit zero and compare it with the 62 characters in the current serial. Word and chapter counts start empty. Changes stay in this synthetic visit.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      credentialMode="session"
+      prepareSessionOnEntry
+      path={hostedBookHref(afterwordCatalogue, getLocale(), { view: 'opening' })}
+      prepareFixture={prepareArchiveComparison}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getAllByText(m.book_count_compare(), { exact: false })).toHaveLength(2), {
+      timeout: 15_000,
+    });
+  },
+};
+
+export const WithdrawnDuringCountReview: Story = {
+  ...CompareOriginalCounts,
+  name: 'Serial withdrawn during edition review',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Review the expanded edition’s change from zero to 62 characters. The original is withdrawn during review. Saving asks for a fresh comparison and leaves the catalogue entry alone.',
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await waitFor(() => expect(canvas.getAllByText(m.book_count_compare(), { exact: false })).toHaveLength(2), {
+      timeout: 15_000,
+    });
+    const entry = canvasElement.querySelector(`a[href*="/subjects/${archiveEdition}/"]`)!.closest('li')!;
+    await userEvent.click(entry.querySelector('summary')!);
+    await userEvent.click(await within(entry).findByRole('button', { name: `${m.search_book_characters()} · 62` }));
+    const review = await canvas.findByRole('button', { name: m.facts_review() }, { timeout: 15_000 });
+    const confirm = canvas.getByRole('button', { name: m.book_count_save() });
+    await expect(confirm).toBeDisabled();
+    await userEvent.click(review);
+    const comparison = canvas.getByRole('region', { name: m.facts_review_title() });
+    await expect(within(comparison).getByRole('link', { name: 'The Lantern Ships · Archive notes' })).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    const attempts = withdrawArchiveOpening();
+    await userEvent.click(confirm);
+    await expect(await canvas.findByText(m.book_count_refresh())).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await expect(canvas.queryByText(m.facts_review_stale())).toBeNull();
+    await expect(attempts()).toBe(0);
   },
 };
 

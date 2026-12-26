@@ -24,6 +24,7 @@ import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
 import { communityCurrentEntry, communityThreadPage } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { recordedUnits } from '../../../threads/review-rating-display';
 import type { ReadingPage } from '../../../threads/thread-page';
 import type { VoteCitation } from '../../../threads/post-writes';
 import { threadLocation } from '../../../threads/thread-href';
@@ -181,12 +182,10 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
     )
       ? [linkedConcept]
       : [];
-  const nativeQuestion = (row: (typeof questions)[number]) => ({
+  const currentQuestion = (row: (typeof questions)[number]) => ({
     id: row.id,
     label: row.label,
-    grain: 'work',
     scale,
-    lifecycle: { state: 'active', revision: 1 },
     revision: 1,
     realmId: row.realmId,
   });
@@ -302,11 +301,23 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
       if (changed && pathname === `/v1/rating-questions/${BOOK_REVIEW_QUESTION_ID}`)
         return Response.json(standardQuestion);
       const question = questions.find((item) => pathname === `/v1/rating-questions/${item.id}`);
-      if (question) return Response.json(nativeQuestion(question));
+      if (question)
+        return Response.json({
+          ...currentQuestion(question),
+          grain: 'work',
+          lifecycle: { state: 'active', revision: 1 },
+        });
       if (pathname.startsWith(`/v1/subjects/${workId}/ratings/`) && pathname.endsWith('/vote')) {
-        if (changed && pathname.includes(BOOK_REVIEW_QUESTION_ID)) return Response.json(laterRating);
-        const vote = citations.find((row) => pathname.includes(row.questionId));
-        return vote ? Response.json(vote) : new Response(null, { status: 404 });
+        const answers = changed ? [laterRating, ...citations] : citations;
+        const vote = answers.find((row) => pathname === `/v1/subjects/${workId}/ratings/${row.questionId}/vote`);
+        return vote
+          ? Response.json({
+              units: vote.units,
+              revision: vote.revision,
+              audience: 'private',
+              at: vote === laterRating ? '2026-11-01T10:00:00Z' : '2026-10-21T10:00:00Z',
+            })
+          : new Response(null, { status: 404 });
       }
       if (pathname === `/v1/threads/${thread.id}`) return Response.json({ thread });
       if (pathname === `/v1/threads/${thread.id}/reading-page`) {
@@ -322,10 +333,9 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
           units: vote.units,
           voteRevision: vote.revision,
           metadata: { state: 'unavailable' },
-          currentQuestion:
-            vote.questionId === BOOK_REVIEW_QUESTION_ID
-              ? standardQuestion
-              : nativeQuestion(questions.find((row) => row.id === vote.questionId)!),
+          ...(vote.questionId !== BOOK_REVIEW_QUESTION_ID
+            ? { currentQuestion: currentQuestion(questions.find((row) => row.id === vote.questionId)!) }
+            : {}),
         }));
         return Response.json({
           ...page,
@@ -513,7 +523,75 @@ export const AuthorThemes: Story = {
 };
 
 export const ChangedAnswer: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the opening review. Compare the published 7/10 with the saved 8.5/10 and check Narrative pacing. Remove a citation and find the saved answer again under Narrative Workshop.',
+      },
+    },
+  },
   render: () => <ReviewStory edit scenario="changed" />,
+};
+
+async function editOpening(canvasElement: HTMLElement) {
+  const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;
+  await userEvent.click(
+    await within(article).findByRole('button', { name: `${m.thread_content_more_actions()}: ${reviewTitle}` }),
+  );
+  const screen = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await screen.findByText(m.thread_content_edit(), { exact: true }));
+  const save = await within(article).findByRole('button', { name: m.thread_edit_save() });
+  const body = await within(article).findByRole('textbox', { name: m.thread_review_body() });
+  return { save, body };
+}
+
+export const ChangeDraftCitations: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory edit scenario="changed" />,
+  async play({ canvasElement }) {
+    const ui = within(canvasElement);
+    const published = within(await ui.findByRole('region', { name: m.thread_review_details_heading() }));
+    const { body } = await editOpening(canvasElement);
+    const draft = within(ui.getByRole('group', { name: m.review_rating_draft() }));
+    const pacing = questions[1];
+    const units = recordedUnits(pacing.units, getLocale());
+    await draft.findByText(standardQuestion.label);
+    const rating = selectedRow(canvasElement, standardQuestion.label);
+    const current = new Intl.NumberFormat(getLocale()).format(8.5) + '/10';
+    await expect(published.getByText(m.review_rating_published())).toBeVisible();
+    await expect(rating.getByText('7/10')).toBeVisible();
+    await userEvent.click(rating.getByText(m.library_my_ratings_review_original()));
+    await userEvent.click(
+      await rating.findByRole('button', {
+        name: m.review_rating_replace(),
+        description: standardQuestion.label + ' ' + m.review_rating_saved({ value: current }),
+      }),
+    );
+    await expect(rating.getByText(current)).toBeVisible();
+    const custom = selectedRow(canvasElement, pacing.label);
+    await userEvent.click(custom.getByText(m.library_my_ratings_review_original()));
+    await expect(await custom.findByText(m.review_rating_saved({ value: '6/10' }))).toBeVisible();
+    await expect(custom.getByText(units)).toBeVisible();
+    await expect(custom.queryByRole('button', { name: m.review_rating_replace() })).toBeNull();
+    await userEvent.click(
+      custom.getByRole('button', { name: m.review_rating_remove(), description: /Narrative pacing/ }),
+    );
+    const choose = draft.getByRole('button', { name: m.review_rating_choose() });
+    await waitFor(() => expect(choose).toHaveFocus());
+    await expect(draft.queryByText(pacing.label)).toBeNull();
+    await expect(rating.getByText(current)).toBeVisible();
+    await expect(published.getByText('7 / 10')).toBeVisible();
+    await expect(published.getByText(units)).toBeVisible();
+    await expect(body).toHaveTextContent(initialText);
+    await userEvent.click(choose);
+    const source = draft.getByRole('combobox', { name: m.review_rating_source() });
+    await userEvent.tab();
+    await expect(source).toHaveFocus();
+    await chooseSelectOptionByName(source, pacing.realmLabel);
+    await expect(await draft.findByRole('button', { name: m.review_rating_cite({ units: '6/10' }) })).toBeEnabled();
+    await expect(revision).toBeUndefined();
+  },
 };
 
 export const Edit: Story = {
@@ -524,35 +602,17 @@ export const Edit: Story = {
     const context = await ui.findByRole('region', { name: m.thread_review_details_heading() });
     for (const question of questions) {
       const row = within(context).getByText(question.label, { exact: true }).closest('li')!;
-      await expect(
-        within(row).getByText(m.discussion_provenance_details_rating_units({ units: String(question.units) }), {
-          exact: true,
-        }),
-      ).toBeVisible();
+      await expect(within(row).getByText(recordedUnits(question.units, getLocale()))).toBeVisible();
     }
     await expect(context.querySelector('details')).toBeNull();
-    const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;
-    await userEvent.click(
-      await within(article).findByRole('button', { name: `${m.thread_content_more_actions()}: ${reviewTitle}` }),
-    );
-    const screen = within(canvasElement.ownerDocument.body);
-    const edit = await screen.findByText(m.thread_content_edit(), { exact: true });
-    await userEvent.click(edit);
-    const save = await ui.findByRole('button', { name: m.thread_edit_save() });
-    const body = article.querySelector<HTMLElement>('[contenteditable="true"][role="textbox"]')!;
+    const { save, body } = await editOpening(canvasElement);
     await expect(body).toHaveTextContent(initialText);
     await expect(ui.getAllByRole('button', { name: m.review_rating_remove() })).toHaveLength(2);
     await userEvent.click(selectedRow(canvasElement, questions[0].label).getByRole('button'));
     await expect(ui.getAllByRole('button', { name: m.review_rating_remove() })).toHaveLength(1);
     const retained = selectedRow(canvasElement, questions[1].label);
     await expect(retained.getByRole('button')).toBeEnabled();
-    await expect(
-      retained.getByText(
-        m.discussion_provenance_details_rating_units({
-          units: new Intl.NumberFormat(getLocale()).format(questions[1].units),
-        }),
-      ),
-    ).toBeVisible();
+    await expect(retained.getByText(recordedUnits(questions[1].units, getLocale()))).toBeVisible();
     await expect(body).toHaveTextContent(initialText);
     await expect(save).toBeEnabled();
     await userEvent.click(save);

@@ -15,7 +15,12 @@
   mutation isolation and legitimate existing releases. Original query and generation suites run after genuine recovery;
   `test/search/template-installation.test.ts` retains the independent negative native acknowledgement boundary.
 
-Template startup validates every required released version with one native PUT followed by one exact keyed GET.
+A new serving process first verifies the fixed set with one exact keyed GET per release. Matching scripts
+need no cluster-state write. A missing or mismatched script invokes the full installer. A transport failure
+withholds the request. A metered Book window reserves only the fixed installation set, so it goes directly
+to the installer. Lost scripts and failed installations always require that full set on retry.
+
+Installation validates every required released version with one native PUT followed by one exact keyed GET.
 Only HTTP 200 with the complete native `{ "acknowledged": true }` receipt admits readback. Readback must be HTTP
 200, identify that version, report `found: true` and contain the exact released language, source bytes and compiler
 options representation. OpenSearch's `StoredScriptSource` emits string sources verbatim and omits empty options;

@@ -1252,6 +1252,45 @@ async function caughtUp(): Promise<void> {
   }
 }
 
+test('a cold property facet hands its exact prepared capture to the worker before returning readiness', async () => {
+  const native = fixture.search!;
+  const text = marker('Facetpreparation');
+  const request = {
+    text,
+    filter: { type: { in: ['schema:Book'] } },
+    facets: [{ property: 'schema:inLanguage', size: 8 }],
+  };
+  await native.indexing('paused');
+  try {
+    let original: string | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await fixture.request('anonymous', 'POST', '/v1/subjects:facets', request);
+      readiness(result);
+      expect(result.body).not.toHaveProperty('facets');
+      const { rows } = await fixture.inspect<{ id: string }>(
+        `SELECT q.id FROM search.public_preparation q
+         JOIN semantic.public_filter_read_definition d ON d.partition_no=0
+           AND d.read_definition=(q.locator#>>'{job,consumer,readDefinition}')::uuid
+         JOIN search.public_filter_registration r ON r.partition_no=0 AND r.state='active'
+           AND r.physical_target=q.locator#>>'{job,consumer,physicalTarget}'
+           AND semantic.public_filter_native_json(r.consumer::jsonb)=q.locator#>'{job,consumer}'
+         JOIN semantic.public_filter_bootstrap b ON b.partition_no=0 AND b.read_definition=d.read_definition
+           AND ('0:'||b.bootstrap::text)=r.consumer_bootstrap AND b.snapshot_kind='prepared'
+         WHERE q.partition_no=0 AND q.prefix=$1 AND q.kind='repair'
+           AND q.locator#>>'{job,job}'=('0:bootstrap:0%3A'||b.bootstrap::text)
+           AND semantic.public_filter_native_json(d.capture::jsonb)->'text'=$2::jsonb
+           AND semantic.public_filter_native_json(d.capture::jsonb)->'overflowProperties'='["schema:inLanguage"]'::jsonb`,
+        [native.indexPrefix, JSON.stringify(parseText(text))],
+      );
+      expect(rows).toHaveLength(1);
+      original ??= rows[0]!.id;
+      expect(rows[0]!.id).toBe(original);
+    }
+  } finally {
+    await native.indexing('running');
+  }
+}, 30_000);
+
 test('a genuine explicit retain expiry releases native work without claiming the HTTP 24-hour default elapsed', async () => {
   const native = fixture.search!;
   const bound: ReleasedNativeBoundRequest[] = [];

@@ -1746,7 +1746,9 @@ export function ThreadReadingPost({
               subjectId={post.subjectIds[0]!}
               initialQuestions={
                 publishedCitationsForPost(composed?.reviewContext, post)?.flatMap((citation) =>
-                  citation.state === 'available' && citation.currentQuestion ? [citation.currentQuestion] : [],
+                  citation.state === 'available' && citation.currentQuestion?.id === citation.questionId
+                    ? [citation.currentQuestion]
+                    : [],
                 ) ?? []
               }
               published={post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
