@@ -44,6 +44,8 @@ function validateMutation(input: unknown): SubjectLibraryMutation {
     input.audience !== 'private'
   )
     throw new Error('Invalid Library audience');
+  if ('exactSubject' in input && (input.exactSubject !== true || input.intent !== 'entry'))
+    throw new Error('Invalid exact library destination');
   if ('action' in input && input.action !== undefined && input.action !== 'save' && input.action !== 'clear')
     throw new Error('Invalid subject library action');
   if (

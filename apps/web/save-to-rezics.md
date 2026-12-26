@@ -31,8 +31,9 @@ It uses only the ID from that URL. Look up ISBNs and external catalogue records 
 
 ## Reader experience
 
-REZICS resolves the current public Subject, including merged records. If the page is unavailable or the title
-doesn’t match, the reader can leave without saving. Sign-in returns to that Subject’s review. Opening the
+The short link resolves the current public Subject, including merged records. Once the review names
+a Subject, sign-in returns to that same ID. A later merge or withdrawal stops that review. The reader
+can search for another edition and make a new choice. Opening the
 link or signing in makes no Library change. Readers need JavaScript to review their current state and confirm
 a new one. They can discard the choice or keep their current state. Some Subjects have no available states.
 

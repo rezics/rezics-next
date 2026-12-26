@@ -8270,7 +8270,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
         "put": { // library_entry.put
-          body: { state: string; audience?: 'private' | 'public'; revision?: number; incarnationId?: string; };
+          body: { state: string; audience?: 'private' | 'public'; revision?: number; incarnationId?: string; exactSubject?: true; };
           headers: { "idempotency-key": string; };
           params: { subjectId: string; };
           query: unknown;

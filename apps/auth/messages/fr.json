@@ -438,7 +438,7 @@
   "auth_login_departure_description": "Ce que vous avez saisi sera effacé. Quitter ne peut pas annuler une connexion déjà envoyée.",
   "auth_login_departure_heading": "Quitter la connexion ?",
   "auth_login_email": "Adresse e-mail",
-  "auth_login_exit_website": "Retour à l’accueil de REZICS",
+  "auth_login_exit_website": "Retour à REZICS",
   "auth_login_heading": "Se connecter",
   "auth_login_help": "Aide à la connexion",
   "auth_login_invalid_credentials": "L’adresse e-mail ou le mot de passe est incorrect.",

@@ -438,7 +438,7 @@
   "auth_login_departure_description": "What you entered will be cleared. Leaving cannot cancel a sign-in already sent.",
   "auth_login_departure_heading": "Leave sign-in?",
   "auth_login_email": "Email",
-  "auth_login_exit_website": "Exit to REZICS home",
+  "auth_login_exit_website": "Return to REZICS",
   "auth_login_heading": "Sign in",
   "auth_login_help": "Sign-in help",
   "auth_login_invalid_credentials": "The email or password is incorrect.",

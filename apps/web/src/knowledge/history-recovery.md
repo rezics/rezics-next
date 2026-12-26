@@ -9,23 +9,28 @@ owns the saved object and its identity.
 
 ## Revision history navigation
 
+If the history check or operation is unavailable, return to the open document. No history page has been
+requested yet. A denied history operation stays out of the workspace.
+
 Choose revisions by title and saved time. When both match, the choices include a distinct short code.
 Keep the selected labels and exact left and right revision IDs across page changes. One replacing metadata
 page and a bounded set of successful request coordinates share twenty opaque cursor slots across previous
-requests, the current request and native continuation. At the retained edge, Previous stops and explicit Restart reads the first page. Keyboard navigation
-alone requests focus, and unrelated movement cancels that request. The parent editor retains its draft and uncertain
-save intent throughout history actions.
+requests, the current request and native continuation. At the retained edge, Previous stops and the writer can
+go to the first history page. The parent editor retains the draft and uncertain save intent throughout
+history actions.
 
 Each explicit traversal or Retry performs one read through `history.ts`. Previous rereads the last retained request
-cursor; More uses the admitted native continuation, including on sparse pages. Only a successful read commits its
-coordinates. Failure conceals the former page and retains the exact attempted request for Retry; stale history
-requires explicit Restart. Oldest previous coordinates are dropped to keep at most twenty prior entries and twenty
+cursor. More uses the admitted native continuation, including on sparse pages. Only a successful read commits its
+coordinates. Failure conceals the former page. A temporary failure offers the same request again. On a later
+page the writer can also go to the first history page. A stale request allows only the first page.
+Oldest previous coordinates are dropped to keep at most twenty prior entries and twenty
 opaque cursors in total, each with the existing 4096-character admission cap. No previous page bodies are cached.
 
 Comparison reads one oriented exact pair, including selections made on different pages. Back restores the supplying
 page and its selections without another read. Return to draft and retirement discard pages, comparisons, selections,
-coordinates and deferred focus. Current native status, credentials, exposure and locale remain authoritative; late
-results cannot redisclose a retired page or move focus. Pointer actions do not request focus. Keyboard requests are
+coordinates and deferred focus. After a failed page read, Return to draft goes directly to the same writing
+field or preview. Current native status, credentials, exposure and locale remain authoritative. Late results
+cannot redisclose a retired page or move focus. Pointer navigation does not request deferred focus. Keyboard requests are
 cancelled by pointer use, focus movement, unrelated keys, departure or a superseding action, and land on the visibly
 focused heading or returning control only while their action remains current.
 
