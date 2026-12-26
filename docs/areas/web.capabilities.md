@@ -1,350 +1,290 @@
 # Web capability acceptance
 
-This manifest covers every In row web owns or surfaces in [public scope](../scope.md).
-[Web](web.md) owns served pages and transport; the linked areas retain their kernel contracts.
-These are executable specifications, not claims of implementation, passing native acceptance or visual review.
-Served publication metadata, overlays and sitemap consumption live in the web app. Native and browser publication
-remaining run after integration against the composed driver. Personal suite names below are reserved by the
-parallel personal specification. A missing-driver verifier proves only specification execution. Product acceptance
-runs `bun test <suite>` with its native driver variable configured.
+[Web outcomes](web.md) · [Public scope](../scope.md#public-systems) ·
+[Choose a running journey](web/walk-evidence.md) · [Implementation owners](#implementation-owners)
 
-The shared publication fixture is [web-publication.json](../../specs/fixtures/web-publication.json): released Book
-word count/form/tag and Recipe diet definitions are prerequisites, never synthetic test releases. Each factory
-owns a native kernel and a production web Worker; all served-page assertions cross real HTTP.
-Owner suites listed below remain their owners' acceptance; a served-page binding marked pending does not become
-covered merely by linking a kernel test.
+Begin with the task and repeat it under a changed viewer, missing source or delayed result.
+Check the served page, the actual native decision and the return path. A successful destination
+alone cannot establish the source link, caller authority or disclosure after return.
 
-Decision: the active first-public-scope walk names 36 paths. It preserves the original in-scope IDs and excludes
-closed financial Commerce paths W27/W28. The focused walk-source test pins that catalogue; the existing
-`stack.host`, `auth-stack.host`, `native-agent-identity.host` and `web-publication-interrupt.host` coverage remains.
+- **Find and understand a work.** [Subject and credits](#subject-pages-relations-editions-and-credits),
+  [Search](#search-page), [public metadata](#publication-metadata-sitemaps-and-sharing),
+  [routed sites](#zones-as-routed-sites).
+- **Use a private account.** [Auth pages](#auth-pages), [sessions and media](#session-transport-uploads-and-downloads),
+  [Library and Collections](#library-collections-progress-and-copies-interfaces).
+- **Publish or participate.** [Studio and reading](web/walk-evidence.md#book-and-knowledge-journeys),
+  [community and content](#community-and-content-surfaces), [staff workspace](#staff-workspace).
+- **Check a boundary.** [Page states](#page-states), [later journeys](#second-scope-interfaces),
+  [closed checkout](#checkout-start-and-return).
 
 ## First-public-scope walk
 
-Required W36 (Book catalogue), W37 (hosted Book author/reader) and W38 (knowledge workspaces) have separate
-native/browser entrypoints under `apps/web/tests/native/`: `book-catalogue-journey.host.test.ts`,
-`hosted-book-journey.host.test.ts` and `knowledge-journey.host.test.ts`, respectively. Run them through
-`bun apps/web/scripts/check.ts --host` with their explicit `tests/native/` paths. They own isolated fixtures and
-do not attach to the seeded walk. That walk reports them as `FAIL-unreached` with exact acceptance commands;
-source presence and a successful independent suite do not manufacture a seeded-walk result.
+Use the [walk guide](web/walk-evidence.md) for seeded paths and separately hosted browser cases.
+Use the following for served-page contracts under the
+[Web host procedure](../../apps/web/docs/checks.md#select-tests-and-network-access).
+Select the relevant command from the repository root for a qualifying run.
 
-### Historical observation (2026-11-07)
+```sh
+bun apps/web/scripts/check.ts --host tests/native/web-publication-outcomes.host.test.ts
+bun apps/web/scripts/check.ts --personal-host
+```
 
-The following 35-path table records the dated observation below, including financial paths that are now closed.
-It is not current acceptance of the active 36 paths and supplies no result for W36–W38.
-
-Observed source `8529d3359d` on base `76ee0200bf`. One admitted walk slot (2/6) ran
-`bun services/auth/scripts/dev-stack.ts walk -- bun apps/web/scripts/first-public-scope-walk.ts`.
-Native identity startup ran from **2026-11-07 01:05:42.589 UTC** through **01:11:32.463 UTC** (**349.874 s**).
-The journey command, persona, seed and seeded frontends did not start. Persona is **setup**. Phone/desktop and
-launch locales were not mounted. Secret-free evidence is `.temp/goal/web/evidence.json` in this attempt.
-
-Operands: Web `http://127.0.0.1:20020`, issuer `http://127.0.0.1:20021`, native Auth `http://127.0.0.1:20022`,
-Kernel `http://127.0.0.1:20023`. `AUTH_ISSUER=http://127.0.0.1:20021` and
-`AUTH_JWKS_URL=http://127.0.0.1:20022/.well-known/jwks.json`. First causal error: **`Invalid or missing AUTH_JWKS_URL`**,
-then worker exit 1 and `walk: the identity phase did not start: walk: "Worker ready" was not printed; the process exited (1)`.
-Readiness probes to native JWKS and Kernel `/v1/definitions` reported `ECONNREFUSED`. No seeded UUID or mounted page
-was obtained.
-
-Historical result: **0/35**. Slowest failing path: **W01** (shared 349.874 s identity startup). Anonymous and signed-in
-paths were unreached because Kernel never became ready. No reached product failure was observed. Original
-`stack.host`, `auth-stack.host`, `native-agent-identity.host` and `web-publication-interrupt.host` coverage is unchanged.
-
-| Path | User-visible path                                                                           | Persona |   Elapsed | Result         | First wrong result                                                                    |
-| ---- | ------------------------------------------------------------------------------------------- | ------- | --------: | -------------- | ------------------------------------------------------------------------------------- |
-| W01  | All public pages → localized shell → navigate on phone and desktop                          | setup   | 349.874 s | FAIL-unreached | `Invalid or missing AUTH_JWKS_URL`; identity phase exited 1 before persona/seed/pages |
-| W02  | Public Subject → each released work, release and agent reader                               | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W03  | Subject → Editions → next native page → exact Edition → return                              | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W04  | Subject → Contents → next native page → child → return                                      | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W05  | Subject → Cast → Character → return to the same cast page                                   | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W06  | Subject → Crew → qualified Person or Organization credit → return                           | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W07  | Person or Character → credited works → exact work → multilingual return                     | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W08  | Subject → Relations or graph → exact related item → return                                  | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W09  | Subject → Details → competing sourced facts → immutable history                             | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W10  | Public agent or handle → its single canonical profile and Subject                           | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W11  | Signed-out Home → native mixed public discovery → Subject                                   | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W12  | Signed-in Home → Following or Continue item → act → return after session replacement        | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W13  | Home → kind, exact Space and question Context selection → next or retry                     | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W14  | Library → profile or state shelf → bounded filters → Subject → return                       | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W15  | Library → private labels → create or edit → read back the same label                        | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W16  | New curated Collection → add or transfer occurrences → review exact members                 | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W17  | Built-in dynamic Collection → filters → native continuation → Subject                       | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W18  | Owned Collection → explicit publication → anonymous public reader and ItemList              | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; anonymous reader not executed                            |
-| W19  | Subject or Library → progress session → update → current readback and return                | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W20  | Library → copies or holdings → edit → resolve newer reading → save and undo                 | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W21  | Following → bounded targets → inspect admitted destination → follow or stop → readback      | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W22  | Private destination → sign-up or sign-in → safe return → sign-out                           | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W23  | Auth request → consent → approve or decline → current caller return                         | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W24  | Security settings → step-up → change credential → renewed session                           | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W25  | Settings → profile, reading or privacy preference → save → replacement or deletion recovery | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W26  | Admitted personal page → upload completion or download → current caller result              | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W27  | Subject → admitted offer → checkout → payment return with authoritative fulfilment          | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W28  | Orders or entitlements → captured fixed Edition → same-tab reader → exact detail return     | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W29  | Board → thread → post or reply → current native conversation and history                    | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; anonymous board not executed                             |
-| W30  | Subject → Global standard rating or review → explicit write → current native readback       | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W31  | Realm or Space → current public home → admitted membership or appearance action → readback  | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; public home not executed                                 |
-| W32  | Readable content → report → owner resolution → affected-author receipt and appeal           | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W33  | Signed-in Inbox → reply, mention or moderation notice → current destination and preference  | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; sign-in not reached                                      |
-| W34  | Configured static Zone address → localized routed page → native browser return              | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
-| W35  | Anonymous page → canonical, sharing and JSON-LD → robots and every eligible sitemap shard   | setup   | 349.874 s | FAIL-unreached | Same identity-phase startup; page not executed                                        |
+- The [publication wrapper](../../apps/web/tests/native/web-publication-outcomes.host.test.ts)
+  sets `WEB_PUBLICATION_DRIVER` and runs [publication outcomes](../../specs/web-publication-outcomes.test.ts).
+  Provision [the shared fixture](../../specs/fixtures/web-publication.json) through ordinary Kernel
+  APIs using released Book word count, form and tag, Recipe diet and profile definitions.
+  Missing definitions block the case. Never invent a release or substitute a serializer.
+- The [personal wrapper](../../apps/web/tests/native/web-personal-driver.host.test.ts) sets
+  `WEB_PERSONAL_DRIVER` and runs the [personal outcomes](../../specs/web-personal-outcomes.test.ts).
+  Use its [native setup](../../apps/web/docs/native.md#personal-outcomes) for real sessions,
+  independent readback and per-case cleanup. The presence of a checkout example grants no authority
+  to operate the closed product.
+- Each factory owns an isolated native Kernel and production Web Worker. Served assertions cross
+  actual HTTP. Preserve native producer coverage and inspect the mounted results separately.
+  A missing-driver diagnostic checks the specification harness alone. A test name, fixture or
+  link to a native suite is insufficient evidence of a served path.
 
 ## Subject pages, relations, editions and credits
 
-- **Spoiler reading** — Check disclosure controls and inline wrapping in the shared UI stories. Book Details
-  keeps credit qualifiers with the contributor and citations in Sources. Changing readings must not carry
-  a reveal to a different statement. Runtime acceptance remains unverified.
+Start with an anonymous reader. Repeat with an editor, a verified agent and withheld-source controls.
+Use released definitions for a Book with an author, 1,200,001 words, light-novel form and harem tag,
+a Recipe, a game and its distinct release, and three agent kinds. Retain imported provenance.
+Editors and identity tools use Semantic's definitions and operations.
 
-- **Subject sources** — Read a book or film in Details. Follow a fact note and a passage citation to the
-  single Sources section and return to each value. Open the full list, find a source by fact and compare
-  a permitted value. Check that ordinary reading stays free of repeated controls even when signed in.
+1. **Traverse every full view.** Use `subject-traversal` with 105 targets per view created in reverse
+   order. Follow editions, contents, cast, crew, credited works and relations once in declared order
+   across native pages. Include moderated hidden targets. Check released edition dates, native
+   content names and credit positions. After a merge require `related.redirect` to identify the
+   selected surviving Character. A 308 to a Subject ID is a Subject survivor, never a handle.
+2. **Return to the same reading.** On Character and Person pages keep the role, kinds, sort, cursor
+   and ordered Japanese and English language parameters. Use repeated parameters. Reject JSON arrays.
+   Keep local previews at twenty works plus twenty credits. Preserve the BookSeries inverse preview
+   limit of three with eight localized titles. Check complete episode, person and organization
+   catalogues separately from illustrative family stories.
+3. **Inspect a claim.** Open conflicting dates and two attributed sources. Keep public facts,
+   competing evidence and private history distinct. Require a current signed-in reading for
+   candidate comparison and resuming a private correction. On a book or film follow a fact note
+   and a passage citation to the single Sources section. Return to each value. Use the field
+   finder and compare a permitted value without repeated controls in ordinary reading.
+4. **Compare coverage.** In [Sources](../catalogue/sources.md#citation-coverage), cite one value
+   twice from the same work and another from two works. Distinguish a sole reference, overlapping
+   evidence, an uncited value and an incomplete comparison. Test **View fact** and return to the
+   same expanded group. Withheld values cannot affect the counts. Changing the reading must retire
+   the previous disclosure.
+5. **Inspect credits.** Follow a byline to [Credits](../catalogue/credits.md#credits-directory).
+   Compare the original and alphabetical orders, open a role and inspect a translation on its
+   edition. Check a game team, a software application and release, actor and voice pairings,
+   credited name, position, Character and return. Book roles have peer headings and one column
+   of names. Keep qualifiers with the contributor and citations in Sources.
+6. **Check spoilers and layout.** Inspect the shared controls and inline wrapping. Reveal a blurred
+   row once without navigating. Keep it readable until reload or a change of reading. A hidden row
+   cannot name a group or influence sorting. Continued and failed pages retain controls.
+   Apply the [overview contract](../catalogue/overview.md#reading-first-overview) to Book, Screen,
+   Game and Software. On desktop and phone verify the Book cover handoff to tabs, independent
+   contributor links, useful compact facts, labelled expansion in place, actions and return.
 
-- **Credits acceptance** — Follow a book byline to [Credits](../catalogue/credits.md#credits-directory), compare
-  the original and alphabetical orders, open a named role and inspect the translation on its own edition.
-  Check the game team, software application and release, actor and voice pairings, and the Character return.
-  Check that the book's jobs have peer headings and one column of names, without per-name Sources links.
-  Reveal a blurred row once without navigating. Verify it stays readable until the page reloads or the reading changes.
-  A hidden row cannot name a group or influence sorting. A continued or failed page retains its controls.
-  The source includes Storybook examples and focused cases. Runtime acceptance remains unverified.
-
-- **User job**: Read a work, release or agent, traverse every related item in order, understand qualified credits,
-  and inspect competing sourced claims and history. Catalogue contributions, identity resolution and vertical
-  editors surface semantic's definitions and APIs, including provider-imported facts rather than a second model.
-- **Personas**: Anonymous reader, editor, verified agent; hidden-source controls.
-- **Fixture data**: Released Book with author, 1,200,001 words, light-novel form and harem tag; Recipe; game and
-  distinct release; three agent kinds; 105 reverse-created, explicitly ordered targets per full view, withheld
-  targets, qualified credits, competing dates and two attributed sources. Imported facts retain provider provenance.
-  The Subject binding now authors actual native relation facts and moderates linked hidden controls; editions use
-  released dates, contents use native names and credits carry released position qualifiers. Focused native projection
-  and rendering tests are separate from deferred served/browser acceptance. Competing candidate comparison and
-  private correction resumption require a current admitted signed-in reading; static public HTML is not that evidence.
-  Merged Character appearances keep the original assertion only when related.redirect names the surviving selected
-  Character; an unfollowed 308 to a subject id is a subject survivor, not an account handle.
-  Credited-work returns keep ja/en language order, role, kinds, sort and cursor on repeated query parameters through
-  the installed Character/People route; JSON language arrays are not admitted.
-  Family receiving keeps a twenty-work plus twenty-credit local preview, BookSeries inverse counterparts at limit 3
-  with eight locale titles, complete episode/person/organization catalogues, and illustrative family-story provenance.
-- **Surfaces**:
-  catalogue — `subject-traversal` cases below; semantic editors/import attribution are pending served-page bindings of semantic/imports acceptance.  
-  curated — shared subject links lead to the same full views; `subject-traversal` freezes destination behaviour; source-to-destination navigation binding pending.  
-  Everything without state — `library-surfaces` (personal suite) freezes navigation; full views use `subject-traversal`; combined binding pending.  
-  own state — `library-surfaces` (personal suite); public subject traversal remains anonymous, own facts hydrate separately.  
-  mounted Zone — `subject-traversal` destination binding pending through semantic's routed Zone composition.  
-  configured TypeList — `subject-traversal` destination binding pending through search's configured presentation slot.
-- **Scenarios**: `specs/web-publication-outcomes.test.ts`: `subject-traversal: editions are reachable once in declared order across full pages`;
-  `subject-traversal: contents are reachable once in declared order across full pages`;
-  `subject-traversal: cast is reachable once in declared order across full pages`;
-  `subject-traversal: crew is reachable once in declared order across full pages`;
-  `subject-traversal: inverse credits are reachable once in declared order across full pages`;
-  `subject-traversal: relations are reachable once in declared order across full pages`;
-  `subject-traversal: credit character credited name position and spoiler retain their meaning`;
-  `subject-traversal: Details reaches competing sourced date and editorial history`.
-  Semantic owns `services/kernel/test/semantic/relations-uncapped.test.ts` and `context-relations.test.ts`;
-  imports owns `specs/imported-field-outcomes.test.ts` producer provenance. Editor and import UI binding pending.
-- **Acceptance command**: `bun specs/support/verify-outcome-suite.ts specs/web-publication-outcomes.test.ts WEB_PUBLICATION_DRIVER "Web publication driver is required"`.
-
-## Publication metadata, sitemaps and sharing
-
-- **User job**: Discover and share a public page whose canonical identity, previews and structured facts agree with
-  the page; crawlers find every eligible URL and no private one. Public agent/profile pages preserve one agent,
-  one page, regardless of whether the agent is a human, organization or automated account.
-- **Personas**: Anonymous crawler/reader, Alice warming cache, Bob, verified agent, editor with privileged sources.
-- **Fixture data**: Seven vertical subjects, withheld author/tag/source sentinels, all launch locales, stale zh-Hans
-  slug, verified handle, alternate configured origin; 23 eligible resources of each sitemap kind, applicable private/unlisted/
-  taken-down controls, tiny feed pages and an empty nonterminal page, known public last-change times (omitted where genuinely unknown).
-- **Surfaces**:
-  catalogue — `published-vertical-metadata` and `public-discovery-and-cache` cases below.  
-  curated — `public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs`.  
-  Everything without state — out of scope for indexing: personal library routes are disallowed/noindex; public destinations use metadata scenarios.  
-  own state — `public-discovery-and-cache` cache isolation and hydration cases; personal state never enters public metadata.  
-  mounted Zone — shared-fact canonical uses the general subject URL; served Zone binding pending under Zones capability; nonpublic routes noindex.  
-  configured TypeList — filtered/search pages are noindex; destination publication uses `published-vertical-metadata`; slot binding pending.
-- **Scenarios**: `specs/web-publication-outcomes.test.ts`:
-  `published-vertical-metadata: Book publishes author word count light-novel form and harem tag`;
-  `published-vertical-metadata: Recipe publishes instructions diet and PT25M cook time`;
-  `published-vertical-metadata: game metadata agrees with the rendered work`;
-  `published-vertical-metadata: release metadata preserves release identity and facts`;
-  `published-vertical-metadata: person metadata agrees with the rendered person`;
-  `published-vertical-metadata: organization metadata agrees with the rendered organization`;
-  `published-vertical-metadata: automated account metadata agrees with the rendered agent`;
-  `published-vertical-metadata: withheld facts are absent from HTML and JSON-LD`;
-  `published-vertical-metadata: stale slug redirects to the canonical localized slug`;
-  `published-vertical-metadata: verified agent subject redirects to its handle page`;
-  `published-vertical-metadata: configured alternate public origin is canonical`;
-  `public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs`;
-  `public-discovery-and-cache: Alice warming a public page cannot leak personal facts to anonymous or Bob`;
-  `public-discovery-and-cache: private hydration requires Alice current authority`.
-  Semantic/content/commerce own native publication feeds; web owns export consumption and served documents.
-  Focused bun tests pin overlay HTML, JSON-LD, sharing heads, home TypeList catalogue admission and the question-management browser transport; they do not replace the composed native driver.
-- **Acceptance command**: `bun specs/support/verify-outcome-suite.ts specs/web-publication-outcomes.test.ts WEB_PUBLICATION_DRIVER "Web publication driver is required"`.
-
-## Page states
-
-- **User job**: Distinguish preparation, outage, denial, hidden resources and a genuinely empty list, with useful
-  retry guidance. A successful sparse native page, including one with no visible entries, retains its exact opaque
-  continuation and offers an explicit next read. Only the native terminal frontier establishes exhaustion;
-  recovery never refills a sparse page or turns it into known empty.
-- **Decision**: During a same-scope reload, keep the committed body and metadata until the current result
-  settles. A confirmed refusal or a known change of scope retires the affected body, metadata and callbacks
-  together. Recovery admits a new native reading with current locale, viewer and CSRF provenance and starts
-  from the current admitted continuation. The application shell renders the shared top loading indicator for
-  foreground route and explicit query reads while no covering loading state is visible.
-  [Loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
-  Preserve native observation timestamps and subject action advice; route viewer identity supplies no subject grants.
-  Question directory and caption-history windows share the existing Stay/Leave control; an equal address
-  rerender keeps the admitted read and its keyboard focus, while a changed address retires its authority.
-  Empty is the terminal frontier only: a nonterminal sparse page keeps its continuation and renders as sparse.
-  Typecheck repairs in the web workspace change types only; test assertions and runtime authority stay as they were.
-  Native identity recovery admits only HTTP 202, polls its supplied Location under the current session until
-  `done:true`, and then follows the supplied canonical return. Keep native producers and reader ownership;
-  integrated typing closes the diagnostic sweep, while native, served-persona and promoted acceptance remain separate.
-  Decision: the default reader supplies QueryClient when the router has not; isolated Subject markup reuses that
-  composition without a RouterProvider, and tag return uses the visit currentHref or the subject fallback. Public
-  CollectionList destinations stay linked; collection.get does not hide public Collection addresses. Copies
-  unknown/unavailable sessions show unavailable with safe sign-in and do not start private reads.
-  Isolated Subject community tabs follow native composition reads; overview cards do not invent reviews/discussion
-  tabs. Copy inventory Cover subjects include `types`; deleting the last visible copy still offers first-page
-  recovery, and an uncertain Copies command keeps that recovery present and inert. Auth metadata tests stub
-  `trustedAccessPorts`.
-  Preview CollectionList still hides empty; a paged empty/sparse page keeps native continuation. Isolated Subject
-  community markup keeps native cards and current-context identity; write `subject=` board destinations stay absent
-  without native advice. Preview empty CollectionList renders no list slot; the page artwork host may wrap that
-  absence. Pin these in focused Subject community, CollectionList, Copies session and Person Location tests;
-  native/served/browser acceptance stay deferred. The focused runner admits repo-relative, app-relative and
-  absolute test-file selectors for the child `apps/web` cwd; verification owns that selector contract.
-  Land the retained recovery with main's published client types, typed repairs and closed notification-kind decoder;
-  finish diagnostic work at the normal changed-workspace check, with strict settlement and server-boundary tests.
-- **Single producers**: question-management page and label-history admission uses the published `@rezics/client` runtime schemas, and the subject page envelope filters viewer and actions once in `cataloguePageBody`; the web keeps no parallel contract copy.
-- **Personas**: Anonymous, Alice, native suspended persona; real dependency outage and projection barrier.
-- **Fixture data**: Cold subject view held behind its real worker, unavailable owner, private/unknown Collection,
-  empty public list, native `suspended` persona from `services/kernel/test/support/personas.ts` with a
-  pre-suspension bearer revoked by suspension (HTTP 401, problem code `invalid_credentials`,
-  `WWW-Authenticate: Bearer error="invalid_token"`); correct-password sign-in is refused with
-  403 ACCOUNT_SUSPENDED and creates no session.
-- **Surfaces**:
-  catalogue — preparing/unavailable cases below.  
-  curated — private Collection 404 and empty public list cases below.  
-  Everything without state — `library-surfaces` (personal suite); page-state served binding pending.  
-  own state — suspended bearer case below and `library-surfaces` (personal suite).  
-  mounted Zone — `page-states` shared state binding pending with semantic's Zone suite.  
-  configured TypeList — `page-states` useful/preparing binding pending with search's page composition.
-- **Scenarios**: `specs/web-publication-outcomes.test.ts`:
-  `page-states: preparing subject view is useful retryable and does not cache an error`;
-  `page-states: unavailable owner read serves an unavailable page with Retry-After`;
-  `page-states: private Collection is indistinguishable from missing to anonymous`;
-  `page-states: empty public list explicitly says it is empty`;
-  `page-states: native suspended persona personal read is 401 invalid_credentials with invalid_token challenge and no personal content`.
-- **Acceptance command**: `bun specs/support/verify-outcome-suite.ts specs/web-publication-outcomes.test.ts WEB_PUBLICATION_DRIVER "Web publication driver is required"`.
+For curated Collections, Everything and entries with personal state, check the source navigation
+and destination separately. Hydrate private facts independently. Add real Zone routing or an
+installed TypeList slot when starting there. Preserve the producer checks for uncapped and Context
+relations in `services/kernel/test/semantic/` and
+[imported fields](../../specs/imported-field-outcomes.test.ts). Prove contribution, import review
+and identity resolution on the served editor as well.
 
 ## Search page
 
-- **User job**: Find released catalogue subjects through native search, see results in native order and localized
-  deduplicated facet values, without engine totals or withheld classifications influencing disclosure.
-- **Personas**: Anonymous zh-Hans reader; hidden classification controls owned by search.
-- **Fixture data**: Three matching Book titles with native order differing from insertion order, released
-  light-novel/harem Concepts labelled in zh-Hans, public and withheld controls; real index and facet responses.
-- **Surfaces**:
-  catalogue — `search-page` case below.  
-  curated — `library-surfaces` (personal suite) filter UI binding; commerce owns curated query behaviour.  
-  Everything without state — `library-surfaces` (personal suite); search/commerce own native filtering.  
-  own state — `library-surfaces` (personal suite), owner-population filtering, never a public inference.  
-  mounted Zone — out of scope for this suite: requires semantic's native routed Zone/search binding.  
-  configured TypeList — pending served-page binding of search's `specs/pages-outcomes.test.ts` configured search slots.
-- **Scenarios**: `specs/web-publication-outcomes.test.ts`:
-  `search-page: anonymous zh-Hans Book search renders native order localized unique facets and no engine totals`.
-  Search owns `specs/search-outcomes.test.ts` and `specs/pages-outcomes.test.ts`; commerce owns Collection consumers.
-- **Acceptance command**: `bun specs/support/verify-outcome-suite.ts specs/web-publication-outcomes.test.ts WEB_PUBLICATION_DRIVER "Web publication driver is required"`.
+As an anonymous zh-Hans reader, search three matching Books whose native order differs from insertion
+order. The `search-page` case uses real index and facet responses. Check localized unique light-novel
+and harem Concept labels, correct typeahead, native order and no engine totals. Include public and
+withheld classification controls.
+
+- On a submitted page with at least two visible catalogue identities,
+  [analyze that page](../entity-analysis.md#compare-a-page-of-results). Open a shared credit or
+  genre and return. Change pages and verify the sample changes. Do not group two people solely
+  by their displayed name or count non-Subject hits as Subjects.
+- Verify Collection filters on curated, Everything and personal-state lists through the personal
+  driver. Keep private population filters private. Verify configured presentation with
+  [page outcomes](../../specs/pages-outcomes.test.ts). Test routed Zone search on its own reader.
+  [Search outcomes](../../specs/search-outcomes.test.ts) remain with Search.
+
+## Publication metadata, sitemaps and sharing
+
+Use `published-vertical-metadata` and `public-discovery-and-cache`. Check every launch locale
+as anonymous crawler and reader, a member warming the cache, another member, a verified agent and
+an editor with access to otherwise withheld evidence.
+
+- Compare visible facts, sharing previews, canonical URLs and safe JSON-LD across seven examples.
+  Require Book author, length, form and tag. Check Recipe instructions, diet and `PT25M` cooking
+  time. Preserve distinct game and release identities. Each person, organization and automated
+  account has one public identity page.
+- Withheld author, tag and source sentinels must be absent from HTML and JSON-LD. Redirect a stale
+  zh-Hans slug to its localized canonical path and a verified agent Subject to the handle. Use the
+  configured alternate public origin when present.
+- Check robots and every sitemap shard against the complete native feed. Use 23 eligible resources
+  of each kind, private, unlisted and taken-down controls, small pages and one nonterminal empty
+  page. Only emit a last-change time when known. Include public curated Collections.
+- Warm a public page while signed in. Private facts must stay absent for anonymous and other readers.
+  On hydration require the original viewer's current authority. Keep Library routes disallowed or
+  noindex as applicable, filtered and Search pages noindex and nonpublic Zone routes noindex.
+  Use the general Subject URL for shared facts reached through a Zone or configured list.
+
+[SEO](../seo.md) owns the publication rules. Semantic, Content and Commerce produce their native
+feeds. Web consumes exports and serves documents. Overlay HTML, sharing heads, JSON-LD, Home
+TypeList admission and question-management transport fixtures cannot establish integrated delivery.
+
+## Page states
+
+Use `page-states` with an anonymous reader, owner, suspended account, real dependency outage and
+cold Subject projection held behind its worker.
+
+| Condition                                | Expected reader behavior                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Preparing projection                     | Useful retryable page. Do not cache the error                                                                       |
+| Unavailable owner                        | Unavailable page and `Retry-After`                                                                                  |
+| Private Collection requested anonymously | Same 404 as an unknown Collection                                                                                   |
+| Successful sparse page                   | Keep the exact opaque continuation even with zero visible rows. Offer the next native read without automatic refill |
+| Terminal public list with no rows        | Explicit localized empty state                                                                                      |
+| Suspended personal request               | [401 challenge](accounts.capabilities.md#authentication), no personal content and no renewed session                |
+
+Apply [loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
+during same-scope reload. Keep the committed body and metadata until the current result settles.
+Show the shell's top progress indicator for foreground route and explicit query reads unless another
+visible loading state covers them. A confirmed refusal or known scope change retires the affected
+body, metadata and callbacks together. Retry from the admitted continuation with current locale,
+viewer and CSRF provenance. Preserve native observation times and action advice. Route identity
+cannot grant Subject actions.
+
+- **Question and label history.** Use `@rezics/client` runtime schemas and the existing Stay/Leave
+  control. Re-rendering an equal address preserves the admitted read and focus. Changing it retires
+  authority. Keep the closed notification-kind decoder and settlement and server-boundary assertions.
+- **Subject.** Filter viewer and actions once in `cataloguePageBody`. Admit identity recovery only
+  on HTTP 202. Poll its Location under the current session until `done:true`, then follow the
+  supplied canonical return. Provide a QueryClient when the router has none. Isolated markup shares
+  this composition without a RouterProvider. Use the visit's `currentHref` or Subject fallback
+  for tag return.
+- **Community.** Preserve native cards, current Context and tabs from composition. The overview
+  cannot invent review or discussion tabs. Omit `subject=` write destinations without native advice.
+- **Collections.** Link public CollectionList destinations independently of private management.
+  Hide an empty preview slot even when wrapped in artwork. Retain continuation on sparse paged
+  results. Recheck personal Everything, routed Zone and configured TypeList states through those
+  actual entry points.
+- **Copies.** With an indeterminate session show unavailable and a safe sign-in link. Start no
+  private read. Include Subject `types` for covers. Deleting the last visible copy keeps first-page
+  recovery available. During an uncertain command keep that recovery visible but inert.
+
+Keep focused Subject community, CollectionList, Copies session and Person Location checks.
+The isolated Auth metadata fixture supplies `trustedAccessPorts`. Keep the native path independent
+of component test doubles.
 
 ## Library, Collections, progress and copies interfaces
 
-- **User job**: Organize a library with profiles, independent labels, curated and built-in dynamic Collections,
-  progress/history and holdings/copies; follow subjects and expose only explicitly published facts. Export a public
-  Collection as schema.org ItemList. No user-saved dynamic queries or following feed are implied.
-- **Personas**: Alice, Bob, anonymous visitor, delegated/unscoped actor, suspended bearer.
-- **Fixture data**: Book boundary/unknown word counts and form/tag controls, Recipe cooking histories, state-only,
-  label-only, history-only and holding-only support, shell/follow-only controls, duplicate curated occurrences,
-  public/unlisted/private Collections, two profile releases, withheld facts and overlapping mounted sources.
-- **Surfaces**:
-  catalogue — `library-surfaces` subject controls, personal hydration isolation in publication suite.  
-  curated — `library-surfaces`, served-page binding of commerce's curated membership/filter/ItemList cases.  
-  Everything without state — `library-surfaces`, served-page binding of commerce's support-union/filter cases.  
-  own state — `library-surfaces`, served-page binding of commerce's state/progress/labels/copies cases.  
-  mounted Zone — `library-surfaces` controls; semantic Zone mounting binding pending.  
-  configured TypeList — `library-surfaces` shared subject controls; configured-slot binding pending.
-- **Scenarios**: `specs/web-personal-outcomes.test.ts`: `library-surfaces` (parallel specification).
-  Commerce owns `specs/library-outcomes.test.ts`, including `public private and unlisted Collections enforce owner other and anonymous visibility`
-  and `members preserve first after last moves notes deletes and duplicate subjects across pages`, and
-  `specs/dynamic-collections-outcomes.test.ts`, `specs/library-profiles-outcomes.test.ts`,
-  `specs/library-labels-outcomes.test.ts`, `specs/library-listing-freshness-outcomes.test.ts`.
-  Accounts/commerce own follow edges and owner-only follower counts; web follow/count binding pending.
-- **Test decision**: Collection page rendering uses the production `LibraryApplicationBoundary`; sparse rows assert
-  unknown facts, and anonymous provenance enables the existing export-order assertion.
-- **Acceptance command**: `bun test specs/web-personal-outcomes.test.ts` with `WEB_PERSONAL_DRIVER` configured
-  to its native binding; pending parallel suite delivery. Publication privacy cells use the publication verifier above.
+Use `library-surfaces` and the [Library acceptance criteria](library.md). Keep the production
+`LibraryApplicationBoundary`. Exercise an owner, another account, a visitor, a delegated or unscoped
+caller and a suspended bearer. Keep sparse facts unknown.
+
+1. **Build the Library.** Track a Book and Recipe. Check boundary and unknown word counts, form,
+   tags and Recipe cooking histories. Use state-only, label-only, history-only and holding-only
+   records alongside shell-only and follow-only controls. Test two profile releases, independent
+   private labels, progress and copies. Inspect personal hydration separately from catalogue pages.
+2. **Compare memberships.** Across real pagination compare the public catalogue, a curated
+   Collection, Everything without a state and the person's selected state. Keep filters available
+   anywhere the shared Collection abstraction appears. Check the same filter for Books over
+   1,000,000 words with the harem tag across supported lists and a permitted Zone mount.
+   Include withheld facts and overlapping sources. Verify shared Subject controls through the
+   configured TypeList slot separately.
+3. **Edit a Collection.** Verify visibility as owner, other user and anonymous reader for public,
+   private and unlisted Collections. Exercise first, after and last placement, moves, notes,
+   deletion and duplicates across pages. Browse destinations and occurrence anchors within bounds.
+   Review exact duplicate occurrences, transfer atomically and recover both source and destination.
+4. **Follow a member.** Inspect public Collections containing the Subject with the exact native
+   total and opaque continuation. Open one, return and add the Subject to a later owned curated
+   Collection. Composed Members use explicit bounded continuation, canonical deduplication,
+   announcements for newly visible items and keyboard focus recovery.
+5. **Publish.** Distinguish built-in dynamic Collections from user-saved queries. Publish only
+   the selected facts. Use anonymous provenance to check public export order as schema.org ItemList.
+   Another account must see none of the owner's private state, labels, copies or progress.
+   [Follows and owner counts](accounts/authority.md#follow-owner-counts) have their own readback.
+6. **Recover.** Exercise private export and separate entry and label, Collection and progress
+   recovery visits. Completed export bytes stay bound to the original caller. Upload the exact
+   archive accepted by the installed version. Check the owner and another member on the actual
+   pages and in Kernel. Unsupported fields cannot offer actions. For personal list imports keep
+   independent review and consent for Library changes and scores.
+
+Retain [Library outcomes](../../specs/library-outcomes.test.ts),
+[dynamic Collections](../../specs/dynamic-collections-outcomes.test.ts),
+[profiles](../../specs/library-profiles-outcomes.test.ts), [labels](../../specs/library-labels-outcomes.test.ts)
+and [listing freshness](../../specs/library-listing-freshness-outcomes.test.ts). Confirm each
+source-to-destination journey separately from the owner operations.
 
 ## Session transport, uploads and downloads
 
-- **User job**: Use a secure session BFF, complete uploads and download authorized media while preserving caller
-  identity and the current API decision on every request, including after revocation.
-- **Personas**: Alice, Bob, anonymous, suspended and revoked session, delegated agent.
-- **Fixture data**: Real Auth sessions, upload intent/completion, public/private media and attachments, current
-  download authorization and source-fence controls; no signed redirect treated as lasting authority.
-- **Surfaces**:
-  catalogue — `session-transport` covers subject cover/media requests.  
-  curated — `session-transport` shared transport binding.  
-  Everything without state — `session-transport` current session authority.  
-  own state — `session-transport` upload/download and revocation.  
-  mounted Zone — `session-transport` shared transport, routed-site binding pending.  
-  configured TypeList — `session-transport` shared media BFF requests; Alice upload/completion and Bob/anonymous,
-  revoked and suspended refusal cases use the real personal binding. Delegated session fixture binding remains pending.
-- **Scenarios**: `specs/web-personal-outcomes.test.ts`: `session-transport` (parallel specification).
-  Content owns `specs/content-media-outcomes.test.ts` and `specs/content-disclosure-outcomes.test.ts` native
-  authorization/disclosure; accounts owns session lifecycle. Web is their served-page/BFF binding. Attachment publish,
-  reply, type refusal and recovery on the native host are in `apps/web/tests/native/publish-attachment-reply.host.test.ts`.
-- **Acceptance command**: `bun test specs/web-personal-outcomes.test.ts` with `WEB_PERSONAL_DRIVER` configured
-  to its native binding; pending parallel suite delivery.
+Use `session-transport` for the owner, a different user who knows the URL, an anonymous visitor,
+a suspended account and a revoked session. Use actual Auth sessions, an upload intent, completion,
+public and private attachments and source fences. The backend for frontend (BFF) must preserve
+caller identity and the current native decision on **every** request.
+
+- Exercise covers and media through catalogue and curated pages, shared TypeList media, private
+  Everything and the owner's own state. Verify the routed Zone and a delegated agent separately
+  with their own session fixtures.
+- Reserve, upload, complete and attach as the owner. Refuse another reader and an anonymous
+  download. Revoke or suspend before completion, then try completion and download again.
+  Treat a signed redirect as a transport step only.
+- For a Realm appearance retry, keep the file with the original caller and finish the same
+  reservation for that Realm and purpose. A rejected image removes retry and leaves appearance
+  unchanged. Exercise [publishing and replying with an attachment](../../apps/web/tests/native/publish-attachment-reply.host.test.ts),
+  including type refusal and recovery.
+
+Preserve [media outcomes](../../specs/content-media-outcomes.test.ts),
+[Content disclosure](../../specs/content-disclosure-outcomes.test.ts) and
+[session authority](../accounts/sessions.md). Separate a direct fixture request from an
+observed browser request.
 
 ## Auth pages
 
-- **User job**: Sign up, sign in, consent, step up and manage security, preferences and account deletion through
-  accessible Auth journeys; agent participation uses explicit consent and grants, never operator rights alone.
-- **Personas**: New visitor, returning human, delegated agent/principal, revoked and suspended accounts.
-- **Fixture data**: Auth-issued credentials, consented scopes, real session epochs, step-up challenge, preferences
-  and deletion lifecycle. No email notification or public follower-count promise.
-- **Surfaces**:
-  catalogue — `auth-journeys` entry and return navigation.  
-  curated — `auth-journeys` guarded-action entry; per-route binding pending.  
-  Everything without state — `auth-journeys` sign-in boundary.  
-  own state — `auth-journeys` native security, Web preferences and Auth deletion entry.
-  mounted Zone — `auth-journeys` shared Auth origin; routed return binding pending.  
-  configured TypeList — out of scope as an Auth renderer: this is catalogue presentation, with shared Auth entry navigation.
-- **Scenarios**: `specs/web-personal-outcomes.test.ts`: `auth-journeys` (parallel specification).
-  Accounts owns `specs/account-lifecycle-outcomes.test.ts` and `specs/account-authorization-outcomes.test.ts`;
-  web/Auth pages bind those behaviours. The personal binding follows Web's existing account-menu link to Auth
-  security; step-up resumes that native page, preferences visit Web settings, and deletion visits Auth's deletion
-  page without applying deletion. First-party standing-consent review remains distinct from third-party approval.
-  Explicit delegated agent/principal acceptance needs the Accounts native delegation fixture binding; operator
-  sessions do not substitute for it.
-- **Acceptance command**: `bun test specs/web-personal-outcomes.test.ts` with `WEB_PERSONAL_DRIVER` configured
-  to its native binding; pending parallel suite delivery.
+Use `auth-journeys` for a new visitor and a returning person with actual issued credentials,
+consent scopes, session epochs and step-up. Repeat with revoked and suspended accounts.
+The [account outcomes](../../specs/account-lifecycle-outcomes.test.ts) and
+[authorization cases](../../specs/account-authorization-outcomes.test.ts) govern identity.
 
-## Checkout start and return
+- Start from a guarded page or shared sign-in entry. Establish signup and sign-in, a safe
+  requested return and sign-out. Test a Subject, private Library, curated action and routed
+  Zone return separately. TypeList contributes shared entry navigation only.
+- Open Security from the Web account menu. Review website standing consent separately from
+  third-party approval. Resume the original native Security page after step-up. A delegated
+  agent and principal require their own fixture. An operator's session cannot stand in.
+- Visit Web Settings and the Auth deletion page. Stop before deletion in this navigation case.
+  [Actual deletion](accounts/lifecycle.md#terminal-erasure) needs a separate, isolated graph.
+  An unknown session must show unavailable and a safe sign-in link before any private loader runs.
+- Stop the page-app process group while the first user keeps the website and issuer session.
+  Start serving the pages from that issuer again. A second user must sign in under a separate
+  context without inheriting the first user's session.
 
-- **User job**: Inspect an offer, start checkout, return and see an authoritative order/entitlement result; a redirect
-  never proves fulfilment. Access acquired media through current entitlements. Points remain deferred.
-- **Personas**: Buyer Alice, unrelated Bob, anonymous visitor, suspended bearer.
-- **Fixture data**: Two offers with different targets and equal prices, controlled checkout snapshots, private and
-  public benefits, pending/paid/failed order states and entitlement-protected downloads.
-- **Surfaces**:
-  catalogue — `checkout-journey` offer entry.  
-  curated — `checkout-journey` shared offer destination; source navigation binding pending.  
-  Everything without state — out of scope as a checkout renderer: library discovery links to offers, never fulfils purchases.  
-  own state — `checkout-journey` order/entitlement return; `session-transport` download.  
-  mounted Zone — `checkout-journey` shared checkout destination; routed return binding pending.  
-  configured TypeList — out of scope as an order renderer: configured catalogue rows may link to shared offer pages.
-- **Scenarios**: `specs/web-personal-outcomes.test.ts`: `checkout-journey` and `session-transport`
-  (parallel specification). Commerce owns `specs/commerce-outcomes.test.ts` offer/order/fulfilment cases;
-  web is their served-page binding, not a replacement payment model.
-- **Acceptance command**: `bun test specs/web-personal-outcomes.test.ts` with `WEB_PERSONAL_DRIVER` configured
-  to its native binding; pending parallel suite delivery.
+## Community and content surfaces
+
+Use an anonymous reader, author and ordinary member, moderator, banned member with independent
+read authority, outsider, suspended account and notification recipient. Exercise public and
+protected Realms, paged discussions, revisions and licences, privacy-threshold Global votes,
+private Realm controls, moderation decisions and notices.
+
+- An anonymous reader can read a public Realm and every discussion sort, thread, published Post
+  and reply. Refuse creation, join, reaction, posting and revision. A protected non-member sees
+  an unknown-equivalent 404. After actual owner admission verify reading and posting.
+- Publish and revise attributed content. On explicit history continuation focus the newly admitted
+  revision heading. Give empty and terminal pages a concise localized status. Keep retry focus
+  through failures. An old scope cannot announce or focus stale content.
+- Check ratings and reviews against the exact target, question and audience. Private Realm figures
+  cannot appear in the public index. Report readable content, resolve as the proper owner, inspect
+  the affected-author receipt and appeal. Verify reply, mention and moderation notices in the app,
+  including preferences and source access **at send time**. Email is outside this scope.
+- Check protected bans over independent reads and [suspension](accounts.capabilities.md#authentication).
+  A Collection links to shared conversation routes. Everything supplies no discussion membership.
+  Use dedicated visits for private notices, settings and moderation queues. Test routed Realm
+  composition and configured discussion and rating slots separately.
+
+The publication suite covers public inventory, cache isolation and protected private hydration.
+Verify interaction through the mounted paths and the native drivers for
+[community](../../specs/community-outcomes.test.ts), [threads](../../specs/content-thread-outcomes.test.ts)
+and [notices](../../specs/content-notification-outcomes.test.ts). Keep the rating and moderation
+cases with Content. A public URL cannot establish successful participation.
 
 ## Staff workspace
 
@@ -356,61 +296,87 @@ review an exact account or examine an authorized activity page. A suggested gran
 explicit confirmation. The [coverage map](../development/page-stories.md#staff-workspace) names the routed
 examples. The Web native staff tools and Board discovery journeys own entry and scope acceptance.
 
-## Community and content surfaces
-
-- **User job**: Read boards/threads/posts/replies, publish and revise attributed content, rate/review with the proper
-  population, join Realms/Spaces, report and resolve moderation with minimal appeals, and receive in-app reply,
-  mention and moderation notices with per-kind preferences and send-time access checks.
-- **Personas**: Anonymous, author/member, moderator, banned member with independent read grant, outsider,
-  native suspended persona and notification recipient.
-- **Fixture data**: Public/protected Realm and Space, paged boards/threads, revision history, licences, Global
-  privacy-threshold votes and private Realm controls, reports/appeals, reply/mention notices, revoked read access.
-  Articles/hosted works remain closed behind grants until polished; email notices remain out of scope.
-- **Surfaces**:
-  catalogue — `public-discovery-and-cache` covers public URLs; community/rating/review interaction binding pending.  
-  curated — out of scope as a board renderer; links lead to shared community routes, whose binding is pending.  
-  Everything without state — out of scope as a discussion population; this is the personal library, not a following feed.  
-  own state — out of scope for this suite: notification/preference/moderation inbox journeys need their own served-page binding.  
-  mounted Zone — out of scope for this suite: routed Realm/Space/community composition needs its native served-page binding.  
-  configured TypeList — out of scope as a posting renderer; configured discussion/figure slots bind content/search contracts, pending.
-- **Scenarios**: Publication suite's `public-discovery-and-cache` cases cover public inventory and cache only;
-  its private hydration case includes the protected ban-over-independent-grant control. Content owns
-  `specs/community-outcomes.test.ts` (`anonymous reads a public Realm and every discussion sort but cannot create join react or post`,
-  `protected Realm non-member sees unknown-equivalent 404 and owner addition enables reading and posting`),
-  `specs/content-thread-outcomes.test.ts` (`anonymous reads published thread post and reply but cannot create or revise`),
-  `specs/content-notification-outcomes.test.ts` and native rating/moderation cases. Their full web bindings remain pending.
-  New served cases use the native `suspended` persona from `services/kernel/test/support/personas.ts`:
-  its pre-suspension bearer gets HTTP 401 with problem code `invalid_credentials` and
-  `WWW-Authenticate: Bearer error="invalid_token"`, and correct-password sign-in gets
-  `403 ACCOUNT_SUSPENDED` with no session; ban precedence still applies.
-  Older contradictory owner assertions are not silently edited or adopted here.
-- **Post revision history continuation**: Explicit continuations focus the newly admitted revision heading; empty and
-  terminal pages get concise localized status; retry controls retain focus across failures; retired scopes cannot
-  announce or focus old data.
-- **Acceptance command**: Publication verifier above for discovery/cache cells. Owner acceptance:
-  `bun test specs/community-outcomes.test.ts specs/content-thread-outcomes.test.ts specs/content-notification-outcomes.test.ts`
-  with their native drivers; this does not establish the pending web interaction bindings.
-
 ## Zones as routed sites
 
-- **User job**: Browse a routed site over saved scopes and mounted Collections, preserving source disclosure,
-  overlap/alias handling, native ordering, useful preparation and canonical public subject identities.
-- **Personas**: Anonymous visitor, Zone editor, Alice with private mounts, Bob, banned/suspended reader.
-- **Fixture data**: Public Zone mounting a curated Collection and overlapping saved scope, public/private/unlisted
-  controls, long Book/form/tag filters, recipe controls, withheld facts, duplicate/alias targets and sparse pages.
-- **Surfaces**:
-  catalogue — `subject-traversal` and `published-vertical-metadata` destination behaviour; Zone-to-catalogue binding pending.  
-  curated — out of scope for this suite: semantic's mounted Collection routing needs a native served-page binding.  
-  Everything without state — out of scope as a public mount: private owner population cannot become public by routing.  
-  own state — `library-surfaces` personal controls; authenticated mount binding pending under semantic/commerce authority.  
-  mounted Zone — routed `readPage` binding: native ordered members, overlap/alias uniqueness, sparse continuation, private-mount SSR isolation, same-tab Subject return, and current personal session/media on each BFF request.  
-  configured TypeList — Search keeps Global `/search/list` controls; Zone lists stay on the Zone reader.
-- **Scenarios**: Semantic owns Zone native acceptance and `specs/collection-source-outcomes.test.ts` source
-  composition; search owns `specs/pages-outcomes.test.ts` configured page slots. Web's publication destination
-  scenarios and personal `library-surfaces` cannot alone prove a routed Zone; no full binding is claimed here.
-- **Acceptance command**: `bun test specs/collection-source-outcomes.test.ts specs/pages-outcomes.test.ts` with
-  their native drivers for owner contracts; publication verifier above for destination cases. Routed Zone lists bind
-  native `readPage` slots, Zone continuation, private-mount SSR isolation and same-tab Subject return; Search TypeList
-  stays Global. This slice is pinned by scoped web and presentation tests; mounted native/page return stays pending.
-  Broader native collection-source/configured-page persona acceptance remains the owner suites.
-  Decision: existing scoped web and presentation tests pin this slice; no extra stories.
+First-public acceptance uses a configured static address, localized authored page and browser
+return. Apply [Zone scope](../scope.md#public-systems) before testing any saved scope, direct
+catalogue source or mounted Collection. Those paths require explicit grants.
+
+- For a permitted mount, choose the Zone editor, anonymous visitor, owner of a private mount,
+  another member and banned or suspended callers. Use a curated Collection and overlapping
+  saved scope, public, private and unlisted controls, long Book, form and tag filters, Recipe
+  controls, withheld facts, aliases, duplicates and sparse pages.
+- Check native `readPage` slots, useful preparation, native order, unique targets across
+  overlapping sources, opaque Zone continuation and server-rendering isolation of private mounts.
+  A private owner population can never become public through routing. Recheck personal session
+  and media access on every request.
+- Open the canonical Subject in the same tab. Inspect the public facts and return to the same
+  Zone. Keep `/search/list` for Global TypeList controls. The Zone reader owns its own list.
+
+Verify [Collection source composition](../../specs/collection-source-outcomes.test.ts) through
+Semantic and [configured slots](../../specs/pages-outcomes.test.ts) through Search with their
+native drivers. Neither a public destination nor a personal control alone proves the routed
+journey.
+
+## Checkout start and return
+
+**Closed for the first public release.** Retain [Commerce](../commerce.md#system-boundary-and-release-status)
+authority for this separately granted flow. Points remain deferred. Use the buyer, an unrelated
+account, an anonymous visitor and a suspended bearer.
+
+- Inspect two equally priced offers with different targets, controlled checkout snapshots and
+  public and private benefits. Follow an offer from the catalogue, a shared Collection or routed
+  Zone. Library discovery and configured lists can link to an offer but cannot fulfill a purchase.
+- Use `checkout-journey` for return before settlement, paid receipt and entitlement, and failure
+  without an entitlement. A redirect proves no payment. Recheck downloads in `session-transport`.
+  Preserve the [native order and fulfillment cases](../../specs/commerce-outcomes.test.ts).
+- Fixed-Edition buyers must recover the exact order, entitlement and both independent list positions
+  using route state and fresh private admission. Keep canonical reader links public.
+- For Creator Sales inspect the exact supplied sale. Follow localized offer and Subject links,
+  then return through fresh admission to the same opaque cursor. Distinguish charge unit, tax,
+  settlement, timestamp and payout. Statement periods and lines keep their own authority.
+
+## Implementation owners
+
+Choose the module closest to the operation. For shared route ownership see
+[Web boundaries](web.md#ownership).
+
+<!-- prettier-ignore -->
+| Journey | Detailed owner |
+| --- | --- |
+| Shared navigation and Subject purchase entry | [Shell navigation](../../apps/web/src/shell/README.md#navigation-contributions), [purchase slot](../../apps/web/src/features/pages/README.md#subject-purchase-entry-slot) |
+| Composed member continuation | [Page composition](../../apps/web/src/features/pages/README.md#composed-member-continuation) |
+| Collection placement and containing-Collection return | [Placement](../../apps/web/src/library/collection-placement-journey.md), [Subject Collections](../../apps/web/src/library/subject-collection-journey.md) |
+| Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/progress-index-windows.md), [episode checklist](../library/episode-progress.md) |
+| Export, archive recovery and personal list import | [Private export](../../apps/web/src/library/private-export/README.md), [entry/labels](../../apps/web/src/library/archive-entry-recovery.md), [Collections](../../apps/web/src/library/archive-collection-recovery.md), [imports](../../apps/web/src/library/personal-list-import.md) |
+| Commerce reader lifetimes, offer/Edition review, sales and buyer return | [Creator reading](../../apps/web/src/checkout/creator-sale-reading.md), [buyer history](../../apps/web/src/checkout/buyer-history-navigation.md) |
+| Realm members, current bans, claim review and My Realms | [Members](../../apps/web/src/community/members/README.md), [bans](../../apps/web/src/community/realm-ban-lifetime.md), [claims](../../apps/web/src/community/realm-claim-current-review.md), [My Realms](../../apps/web/src/community/my-realms-lifetime.md) |
+| Realm page composition, catalogue/ranking handoff and selected publication | [Page lifetime](../../apps/web/src/community/realm-page-lifetime.md), [catalogue entry](../../apps/web/src/community/realm-catalogue-navigation.md), [publication](../../apps/web/src/community/realm-publication-lifetime.md) |
+| Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue/corrections.md#specialist-reading-and-correction) |
+| Resource/acting-as/transfer identity and lifecycle fixture reconciliation | [Resource access](../../apps/web/src/accounts/resource-access/README.md#recognizable-and-exact-identity), [lifecycle](../../apps/web/src/accounts/lifecycle-controls/README.md) |
+| Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/README.md#operator-transfer) |
+| Subject ratings, populations and sourced classification/Character identity | [Subject pages](../catalogue/scores.md#scores-on-pages) |
+| Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
+| Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
+| Server drafts and current-context post history | [Drafts](../../apps/web/src/threads/own-drafts/README.md), [history](../../apps/web/src/threads/post-history-lifetime.md) |
+| Settings watch inventory and current Inbox context/individual acknowledgement | [Settings](../../apps/web/src/settings/README.md#watches), [Inbox](../../apps/web/src/inbox/README.md) |
+| Ordered Source closure and useful default coverage | [Search Source delivery](../../services/kernel/src/search/README.md#source-closure-delivery-order) |
+
+## Second-scope interfaces
+
+Retain the original interface acceptance for later delivery. Verify that a reader can return to
+Home and to a selected Following target. Check public Collection, review and Realm discovery
+independently of Search by Book. A missing native producer blocks that positive path only.
+Use [public scope](../scope.md) before scheduling acceptance.
+
+<!-- prettier-ignore -->
+| Journey | Detailed owner |
+| --- | --- |
+| Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/saved-query-results.md) |
+| Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/README.md#collection-filters) |
+| Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/README.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
+| Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/README.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/README.md#thread-watch) |
+| Following inspection and public discovery | [Following](../../apps/web/src/library/following-reading/README.md), [Collection directory](../../apps/web/src/library/public-collection-discovery.md), [mixed discovery](../../apps/web/src/search/discovery-public-results.md) |
+| Staff workspace, duty discovery, search, assignment, permissions and activity | [Staff](../../apps/web/src/staff/README.md), [operator stories](../../apps/web/src/stories/staff/README.md) |
+| Moderator directory, queues, exact cases, appeals, history and affected-author receipt | [Directory](../../apps/web/src/moderation/workbench-queue/README.md), [cases](../../apps/web/src/moderation/workbench-case.md), [moderation](../../apps/web/src/moderation/README.md) |
+| Bulk review keyboard recovery and bounded-memory integration regression | [Moderation regression](../../apps/web/src/moderation/README.md#bulk-review-focus-regression) |
