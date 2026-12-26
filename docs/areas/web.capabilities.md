@@ -345,8 +345,8 @@ Choose the module closest to the operation. For shared route ownership see
 <!-- prettier-ignore -->
 | Journey | Detailed owner |
 | --- | --- |
-| Shared navigation and Subject purchase entry | [Shell navigation](../../apps/web/src/shell/README.md#navigation-contributions), [purchase slot](../../apps/web/src/features/pages/README.md#subject-purchase-entry-slot) |
-| Composed member continuation | [Page composition](../../apps/web/src/features/pages/README.md#composed-member-continuation) |
+| Shared navigation and Subject purchase entry | [Shell navigation](../../apps/web/src/shell/README.md#navigation-contributions), [purchase slot](../../apps/web/src/features/pages/overview.md#subject-purchase-entry-slot) |
+| Composed member continuation | [Page composition](../../apps/web/src/features/pages/lists.md#composed-member-continuation) |
 | Collection placement and containing-Collection return | [Placement](../../apps/web/src/library/collection-placement-journey.md), [Subject Collections](../../apps/web/src/library/subject-collection-journey.md) |
 | Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/progress-index-windows.md), [episode checklist](../library/episode-progress.md) |
 | Export, archive recovery and personal list import | [Private export](../../apps/web/src/library/private-export/README.md), [entry/labels](../../apps/web/src/library/archive-entry-recovery.md), [Collections](../../apps/web/src/library/archive-collection-recovery.md), [imports](../../apps/web/src/library/personal-list-import.md) |
@@ -360,7 +360,7 @@ Choose the module closest to the operation. For shared route ownership see
 | Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
 | Server drafts and current-context post history | [Drafts](../../apps/web/src/threads/own-drafts/README.md), [history](../../apps/web/src/threads/post-history-lifetime.md) |
-| Settings watch inventory and current Inbox context/individual acknowledgement | [Settings](../../apps/web/src/settings/README.md#watches), [Inbox](../../apps/web/src/inbox/README.md) |
+| Settings watch inventory and current Inbox context/individual acknowledgement | [Settings](../../apps/web/src/settings/notifications.md#watches), [Inbox](../../apps/web/src/inbox/README.md) |
 | Ordered Source closure and useful default coverage | [Search Source delivery](../../services/kernel/src/search/README.md#source-closure-delivery-order) |
 
 ## Second-scope interfaces
@@ -374,9 +374,9 @@ Use [public scope](../scope.md) before scheduling acceptance.
 | Journey | Detailed owner |
 | --- | --- |
 | Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/saved-query-results.md) |
-| Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/README.md#collection-filters) |
+| Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/collections.md#collection-filters) |
 | Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/README.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
-| Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/README.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/README.md#thread-watch) |
+| Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/navigation.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/actions.md#thread-watch) |
 | Following inspection and public discovery | [Following](../../apps/web/src/library/following-reading/README.md), [Collection directory](../../apps/web/src/library/public-collection-discovery.md), [mixed discovery](../../apps/web/src/search/discovery-public-results.md) |
 | Staff workspace, duty discovery, search, assignment, permissions and activity | [Staff](../../apps/web/src/staff/README.md), [operator stories](../../apps/web/src/stories/staff/README.md) |
 | Moderator directory, queues, exact cases, appeals, history and affected-author receipt | [Directory](../../apps/web/src/moderation/workbench-queue/README.md), [cases](../../apps/web/src/moderation/workbench-case.md), [moderation](../../apps/web/src/moderation/README.md) |

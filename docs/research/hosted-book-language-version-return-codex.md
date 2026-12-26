@@ -16,7 +16,7 @@ can look like the current release when the chapter still has a place in the curr
   release and exact target. A different language preference or a later published body leaves that selection
   intact. **Reading** inside the language control identifies the served language, and the article carries its
   language and direction. If disclosure fails, Retry keeps the exact address. A failure after publication
-  admission can also offer Contents. [Reader language contract](../../apps/web/src/books/reader/README.md#chapter-body-languages) ·
+  admission can also offer Contents. [Reader language contract](../../apps/web/src/books/reader/contents.md#chapter-body-languages) ·
   [localized address](../../apps/web/src/books/reader/address.ts#L101) ·
   [visit admission](../../apps/web/src/books/reader/visit.ts#L36) ·
   [served language](../../apps/web/src/books/reader/language-controls.tsx#L45) ·
@@ -27,7 +27,7 @@ can look like the current release when the chapter still has a place in the curr
   list can say **Open retained version** before opening an earlier saved quotation. If the body or original
   anchor is unavailable, the bookmark cannot transfer to a similar passage. Account bookmarks use a separate
   list scoped to the admitted chapter and reveal its saved block in place.
-  [Bookmark contract](../../apps/web/src/books/reader/README.md#passage-bookmarks) ·
+  [Bookmark contract](../../apps/web/src/books/reader/progress.md#passage-bookmarks) ·
   [device reopen URL](../../apps/web/src/books/reader/route.tsx#L644) ·
   [device bookmark action](../../apps/web/src/books/reader/device-passage-bookmarks-panel.tsx#L173) ·
   [account bookmark action](../../apps/web/src/books/reader/account-passage-bookmarks.tsx#L149).

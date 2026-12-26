@@ -210,7 +210,7 @@ Optional `conditions` supply `id`, `label`, `active` and `onSelect(text)`. The r
 conditions from the focus panel and remove active badges in the field. The callback receives the
 trimmed draft so the owner can keep the other conditions and restart from the first matching row.
 
-For an in-place lookup such as [reply search](../threads/README.md#search-replies-in-this-discussion),
+For an in-place lookup such as [reply search](../threads/navigation.md#search-replies-in-this-discussion),
 `list.results` keeps the composer open on submit and displays the owner's scrollable results.
 The owner uses `onDraftChange` to cancel stale reads. Switching tabs to read a result keeps this
 visit open. Dismissing the panel restores the committed value even on an outside click.
@@ -650,7 +650,7 @@ Prepared documents, labels and links remain in the mounted visit and never enter
 ## Result traversal and native windows
 
 Each composed Members request uses the planned native page limit, capped at 12 rows with facts when paged and 24 in
-previews. See [composed member continuation](../features/pages/README.md#composed-member-continuation) for retention,
+previews. See [composed member continuation](../features/pages/lists.md#composed-member-continuation) for retention,
 presentation windows, cursor recovery and exact Retry-After handling.
 A malformed or over-limit native Members page is a 422 failed page before projection or cursor progress, not a sliced or filtered prefix. Retry-After delay text stays on outer and selected-leaf refusals; it is not attached to a 422 admission failure.
 

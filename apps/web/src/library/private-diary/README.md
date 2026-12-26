@@ -1,6 +1,6 @@
 # Private journal departure
 
-The [Library private diary contract](../README.md#journal-and-history-reading) owns reads, explicit journal correction
+The [Library private diary contract](../reading.md#journal-and-history-reading) owns reads, explicit journal correction
 and occurrence lifecycle commands. This directory owns the occurrence caller's local departure integration.
 
 ## Reading a period

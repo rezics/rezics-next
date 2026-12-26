@@ -41,7 +41,7 @@ Public identity, personal data access, Realm recommendations, installation with 
 are independent decisions. The developer client does not create an automated account. Future data products
 must admit explicit actions, exact resources, duration and revocation before their permissions appear in
 a review. No automatic conversion of a sign-in into a data grant is permitted. A reader can also choose
-to [export one book’s status](../../apps/web/src/library/README.md#export-one-books-reading-status) without
+to [export one book’s status](../../apps/web/src/library/records.md#export-one-books-reading-status) without
 an app connection. A file alone cannot establish which REZICS account supplied it.
 
 ### Review connected apps

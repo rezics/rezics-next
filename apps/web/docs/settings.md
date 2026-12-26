@@ -124,7 +124,7 @@ that exact local organization. Opening the console authorizes no third-party app
 
 Register the mounted `publishing_grant:manage` and `publishing_grant:read` actions for the website.
 The automation client alone requests `publishing_grant:claim`. Existing sessions need a new
-sign-in to acquire the new scopes. The [Settings journey](../src/settings/README.md#publishing-access)
+sign-in to acquire the new scopes. The [Settings journey](../src/settings/data-access.md#publishing-access)
 uses same-origin, session-bound requests. A selected author travels with the original creation
 command, including its retry. The public byline uses only the owner and the native
 `publishedByDelegate` marker.

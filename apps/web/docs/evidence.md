@@ -65,7 +65,7 @@ At `09980f12bfc83` the Collection workbench still needed native preview summarie
 presentation type and member facts, batch removal and transfer, and saved dynamic rules. A separate Like
 or Report capability could not be inferred from a follow or pin. For current controls check
 [Collection presentation](../../../docs/library/collection-presentation.md) and
-[the workbench](../src/library/README.md#collection-authoring-workbench).
+[the workbench](../src/library/collection-editing.md#collection-authoring-workbench).
 Do not use the old list to decide whether a command is available.
 
 ## Board syndication

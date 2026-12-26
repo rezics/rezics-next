@@ -17,7 +17,7 @@ omits that section, community navigation can still expose an admitted Reviews vi
 [reviewer identity](https://storybook.rezics.com/?path=/story/community-reviews-review-section--reviewer)
 beside the content on desktop and above it on phone. Stack the portrait, name, available totals and a text
 Follow button on desktop. On phone, put totals below the name and Follow beside it. Drop the second total
-and then the shortcut when space runs out. The link still opens the profile. The [interactive preview](../../apps/web/src/threads/README.md#post-reading-rhythm)
+and then the shortcut when space runs out. The link still opens the profile. The [interactive preview](../../apps/web/src/threads/reading.md#post-reading-rhythm)
 shares the same Follow dialog. Author credits open a preview of the credited Subject with its own public biography,
 artwork and available counts. Keep the current reading context on the destination link.
 Score and date precede the title and
@@ -52,7 +52,7 @@ A second list keeps its own rows and return address. Without a review list a wor
 
 Compare the [Game Overview](https://storybook.rezics.com/?path=/story/community-reviews-review-section--overview)
 and [full Book Reviews](https://storybook.rezics.com/?path=/story/community-reviews-review-section--page).
-Give the heading one admitted **Write a review** link. It opens the [composer](../../apps/web/src/threads/README.md#writing-a-work-review)
+Give the heading one admitted **Write a review** link. It opens the [composer](../../apps/web/src/threads/authoring.md#writing-a-work-review)
 for that work and place, through sign-in for guests. Keep a denied action or failed advice by the list.
 A missing personal rating control leaves the invitation available. A failed review read leaves an
 independently published score readable. On the [filtered page](https://storybook.rezics.com/?path=/story/community-reviews-review-section--recovery),
@@ -136,7 +136,7 @@ identity and place the admitted Ask action by the heading. Each page names the t
 filter linking back to itself. Offer newest first (default) and oldest first beside the heading. Order the
 entire feed by first publication. Switching order restarts only the feed and keeps the Realm directory and
 publication place. Keep the ordered window in continuation, publication and question returns.
-The [reply search](../../apps/web/src/threads/README.md#search-replies-across-discussions) following the
+The [reply search](../../apps/web/src/threads/navigation.md#search-replies-across-discussions) following the
 current list uses that same window. A question result carries the original question anchor. Quotations
 stay out of the search.
 A rating question defines a score, and Realm question management configures rating questions. Neither belongs
@@ -167,7 +167,7 @@ retains both cursors, order and place in this return. The thread must reference 
 requested row. Restore focus to the same reply link if still present, otherwise to the feed. Browser Back
 uses the original history entry and reader. A later choice of focus wins.
 
-The [Thread reader](../../apps/web/src/threads/README.md#accepted-answers) owns the gated answer preview and
+The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) owns the gated answer preview and
 announces selection after confirming the exact reply revision.
 
 Quotations uses current direct work and speaker relations on the general Subject page. A selected Context

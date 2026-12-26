@@ -10,7 +10,7 @@ Choose the artifact according to the record that needs to move.
 
 | Artifact | Contents and authority |
 | --- | --- |
-| [One Book’s status](../../apps/web/src/library/README.md#export-one-books-reading-status) | An editable statement of displayed title, Subject ID and Type, state ID and localized label. It omits account identity, personal notes, history, progress and profile pin. No live access or authority to import, rate, follow or edit travels with it. |
+| [One Book’s status](../../apps/web/src/library/records.md#export-one-books-reading-status) | An editable statement of displayed title, Subject ID and Type, state ID and localized label. It omits account identity, personal notes, history, progress and profile pin. No live access or authority to import, rate, follow or edit travels with it. |
 | [Personal Library export](export.md) | The authenticated canonical v1 archive with 22 sections, accepted pins, supported native facts and explicit omissions. It covers neither a whole account nor financial entitlements. |
 | [Journal export](journal-export.md) | Private annotations, accepted source observations and occurrence journals within the same archive. |
 | [Passage notebook](passage-notebook.md) | A separate v1 bookmark file for selected recovery, up to 128 bookmarks within 512 KiB. It carries no reading entitlement. |

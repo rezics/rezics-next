@@ -77,7 +77,7 @@ The game filmstrip keeps one ordered selection across the inline and expanded vi
 screenshots and trailers without closing the viewer. The thumbnail rail scrolls horizontally and follows the
 selected item. Only the current video mounts a player. Expansion and navigation controls sit outside the video.
 The shared [media viewer](../../packages/ui/README.md#gallery) also enlarges
-[photos in a post](../../apps/web/src/threads/README.md#document-image-inspection) within that post's own disclosure.
+[photos in a post](../../apps/web/src/threads/reading.md#document-image-inspection) within that post's own disclosure.
 
 An exact Game release supplies its own minimum and recommended requirements for each named platform. Each statement
 carries its component facts and citation together. The release view filters by platform. A Game or add-on work

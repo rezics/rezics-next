@@ -104,7 +104,7 @@ Canonical Anime entries for the existing Web publisher:
 
 `src/kernel/fixtures/anime-showcase.ts` owns the shared identities and asserted graph;
 `src/kernel/fake/anime-showcase.ts` answers the released page/read contracts and native continuation shapes.
-The [page owner](../src/features/pages/README.md#routed-anime-reading) owns reading composition and disclosure.
+The [page owner](../src/features/pages/work-readers.md#routed-anime-reading) owns reading composition and disclosure.
 Artwork is authored SVG with local 320/640 WebP variants, exact dimensions and CC0 credit in cover summaries;
 there is no external image dependency or CSS cover overlay. Publication remains with the existing Web publisher.
 

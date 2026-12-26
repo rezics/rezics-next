@@ -35,7 +35,7 @@ intents and explicit cursor controls. Treat the row key as the current authorize
 Review receives the selected rows and existing native action advice. [Table API](https://react-aria.adobe.com/Table),
 [focus test](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/test/Table.test.js#L458),
 [empty focus test](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/test/Table.test.js#L1167),
-[Library selection contract](../../apps/web/src/library/README.md#library-selection-review).
+[Library selection contract](../../apps/web/src/library/collection-editing.md#library-selection-review).
 
 TanStack Table is MIT. The inspected React package is 9.3.1 at
 `1cfb2e57`. Its kitchen-sink example uses TanStack state for header sorting with React Aria buttons and menus.
@@ -68,7 +68,7 @@ use the owner's recovery. Immich's Select All loads each timeline month. Keep RE
 supplied rows and use the native review contract for any broader operation.
 [Immich viewer source](https://github.com/immich-app/immich/blob/5eed063a72e913238716e8d0f440651e4dae2d2d/web/src/lib/components/timeline/TimelineAssetViewer.svelte#L99-L107),
 [Immich selection source](https://github.com/immich-app/immich/blob/5eed063a72e913238716e8d0f440651e4dae2d2d/web/src/lib/utils/asset-utils.ts#L216-L237),
-[REZICS Progress return](../../apps/web/src/library/README.md#progress-return-navigation).
+[REZICS Progress return](../../apps/web/src/library/reading.md#progress-return-navigation).
 
 ### React Flow
 
@@ -95,7 +95,7 @@ a simpler, verified Studio or Notebook outline. Feed only the active window's pe
 native operations for destination validation and cursor movement.
 [Keyboard tests](https://github.com/lukasbach/headless-tree/blob/8a96358a139c4793f8e572201fd714d1a2d26e83/packages/core/src/features/keyboard-drag-and-drop/keyboard-drag-and-drop.spec.ts),
 [async tests](https://github.com/lukasbach/headless-tree/blob/8a96358a139c4793f8e572201fd714d1a2d26e83/packages/core/src/features/async-data-loader/async-data-loader.spec.ts),
-[Studio outline and anchors](../../apps/web/src/studio/README.md#stable-draft-outline-anchors).
+[Studio outline and anchors](../../apps/web/src/studio/outline-editing.md#stable-draft-outline-anchors).
 
 Pragmatic drag and drop core 4.0.0 at `0d8e7762`,
 Apache-2.0, has a useful alternate move flow. The tree example chooses a destination and a position in a form.

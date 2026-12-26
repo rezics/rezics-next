@@ -650,7 +650,7 @@ controls, with wrapping content and actions available without hover.
 Close or cancel returns to the current connected, visible opener or an appropriate current heading. Accepted
 navigation follows its destination's focus owner instead of bouncing to the old opener. Delayed work cannot focus a
 retired view or override a person's subsequent focus. [Shell](../../apps/web/src/shell/README.md#current-workspace-navigation)
-owns navigation placement and phone dismissal; [Studio](../../apps/web/src/studio/README.md#writing-workbench) owns
+owns navigation placement and phone dismissal; [Studio](../../apps/web/src/studio/workbench.md#writing-workbench) owns
 its retained canvases and publication selection.
 
 The interaction basis is [Notion's sidebar](https://www.notion.com/help/navigate-with-the-sidebar) and

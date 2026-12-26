@@ -460,7 +460,7 @@ A language entry can outlive permission to read that revision. Only the ordinary
 `GET /v1/posts/{id}/revisions/{revisionId}` discloses the optional `translation` of that publication,
 under its own current access checks. An older translation keeps its original licence. A source edit
 never copies an older translation's title or text into the new head. Hosted chapter selections stay
-independent. See [Web reading and citation](../../../../apps/web/src/threads/README.md#post-languages).
+independent. See [Web reading and citation](../../../../apps/web/src/threads/reading.md#post-languages).
 
 ## Native post history selection
 

@@ -57,7 +57,7 @@ makes at most one additional batch request for author identities. The first page
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
 Newest is the default. Hot, Active and Oldest use native order. The
-[shared discussion filters](../threads/README.md#publication-reading-and-return) apply to this Realm alone.
+[shared discussion filters](../threads/navigation.md#publication-reading-and-return) apply to this Realm alone.
 Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
 cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
 retire the old result. The Thread breadcrumb can return to the same list window and row. Browser Back restores

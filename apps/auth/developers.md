@@ -46,7 +46,7 @@ reader. The publisher needs no app registration or sign-in client.
 
 Open **Read one book’s status** at `/developers#reading-status` and download the HTML example in your current
 interface language. In the Library controls for a saved book or edition, choose
-[Export this book’s reading status](../web/src/library/README.md#export-one-books-reading-status).
+[Export this book’s reading status](../web/src/library/records.md#export-one-books-reading-status).
 Review the contents and download the JSON. Open the HTML file locally and select the JSON to preview it.
 
 The [example and file format](../../examples/connect/README.md#preview-a-reading-status-offline) work

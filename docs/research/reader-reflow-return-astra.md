@@ -44,7 +44,7 @@ The adopted rule checks geometry when opening the launcher and when returning to
 It uses the live element, so repeated link labels or identical paragraphs cannot redirect the return to another
 occurrence. A link left offscreen by deliberate reading scroll supplies focus alone. A link that remained partly
 visible retains the original scroll position. The controller reads the target's ancestors and line boxes only.
-[Shared return contract](../../apps/web/src/threads/README.md#published-post-sections)
+[Shared return contract](../../apps/web/src/threads/reading.md#published-post-sections)
 
 ## Evidence and acceptance
 

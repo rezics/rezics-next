@@ -84,7 +84,7 @@ admission on every return. Keep its latest successful window across repeat trave
 restore focus and viewport position to the same work's freshly admitted checkpoint if still present and the
 reader has not moved focus elsewhere. A replacement can change the address and order. Never reuse the old
 chapter link or infer a match by title.
-[Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
+[Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#edition-paragraph-and-return)
 
 ### Compare an updated release
 

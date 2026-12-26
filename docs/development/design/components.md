@@ -16,7 +16,7 @@ return to see which parts belong together. A component can own a complete sectio
 | The interaction depends on what the records mean | Keep the composition with that feature, even when several types or pages use it. [ReviewSection](../../../apps/web/src/features/pages/review-section.tsx) owns how the public distribution, themes, summary, invitation and list fit together. A page requests one [ReviewList](../../catalogue/community.md#browse-and-narrow-reviews). |
 | A change affects which data can be read, written, shared or restored | The application route selects the visit and return address. The resource owner supplies permitted reads and commands for that identity. Bind them to the component through existing providers or typed inputs. Check authority again at execution. |
 
-For a [discussion](../../../apps/web/src/threads/README.md#post-reading-rhythm), use the whole reading
+For a [discussion](../../../apps/web/src/threads/reading.md#post-reading-rhythm), use the whole reading
 region. A post owns one author line and one action bar. Use the same `FeedActionBar` from feed cards and
 the discussion, with a destination appropriate to each. Inspect the
 [populated visit](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--populated-discussion)

@@ -77,7 +77,7 @@ cannot contribute stale names. See [thread reads](../tests/threads-read.test.ts)
 
 ## Thread reading
 
-Global and Realm readers share [publication reading and return](../src/threads/README.md#publication-reading-and-return).
+Global and Realm readers share [publication reading and return](../src/threads/navigation.md#publication-reading-and-return).
 Open a conversation by its current publication place. Older board feed behavior is [historical](evidence.md#board-syndication).
 
 Canonical thread links retain `?post=<id>#post-<id>` through both redirects. A linked post takes precedence over a
@@ -121,7 +121,7 @@ strict `{ ids: string[] }`, at most 32 unique original IDs, and a closed `{ imag
 failed request or invalid response stays unavailable. A missing image reveals nothing about the original
 or the viewer's rights.
 
-The [composed thread reader](../src/threads/README.md#composed-current-thread-page) consumes `documentMedia`
+The [composed thread reader](../src/threads/page-reading.md#composed-current-thread-page) consumes `documentMedia`
 on the reading page. It sends no separate media presentation request. A page has at most 21 documents,
 32 image references and 100 mention identities. Bind each disclosure to the same post, thread, revision,
 document digest and page index. Keep the readable text and available images when other images are

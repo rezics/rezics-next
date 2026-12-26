@@ -45,7 +45,7 @@ with delays doubling from 250 ms to 2 seconds. Only `available` supplies `{src, 
 same media ID and original file dimensions.
 
 Rejected, missing, expired and unavailable reservations remain distinct failures. Retain the known ID.
-Native uploader and container checks still govern reads and claims. See [composer recovery](../src/threads/README.md#authoring-departure-and-caller-lifetime)
+Native uploader and container checks still govern reads and claims. See [composer recovery](../src/threads/writing-recovery.md#authoring-departure-and-caller-lifetime)
 for attachment lifetime and [upload cases](../tests/thread-upload.test.ts) for retry behavior.
 
 ## Credential resolution (media prelude)

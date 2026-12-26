@@ -147,7 +147,7 @@ independent clients.
   Reject a publication, resubmit the same links, refuse the earlier approval and publish only the new
   submission. Check the exact links from the public directory and authorization page. Confirm unlisting
   leaves sign-in working, a suspended owner disappears and suspension of a client retires it permanently.
-- Under [Download my data](../../apps/web/src/settings/README.md#download-my-data), select private categories,
+- Under [Download my data](../../apps/web/src/settings/data-access.md#download-my-data), select private categories,
   confirm file contents across multiple watch parts, try a session replacement mid-read and independently
   verify the Library archive against its manifest. Follow the [Auth export](../../apps/auth/README.md#sign-in-and-app-data)
   link and download all three categories. Check paging, cursor expiry, cross-account refusal, the unchanged

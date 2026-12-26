@@ -62,7 +62,7 @@ In Contents, show the default external host beside the action before activation,
 download with no chooser. Keep same-host paths and ordinals visible when needed. The exact release
 also shows its own default host. The catalogue supplies no price or purchase entitlement.
 
-The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
+The [Subject Buy control](../../pages/overview.md#subject-purchase-entry-slot) lists admitted Store URLs with
 the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
 the Store statement's source links. Standalone details and the release companion retain direct Store links.
 Play and Download stay separate from Buy.
@@ -215,7 +215,7 @@ be compared directly in `pages-library-visual-novel-detail--windows-releases`. E
 tab so the selection survives.
 Each fixture tab mounts the real Subject route, including its source address.
 
-See [Visual novel characters](../../pages/README.md#visual-novel-characters) for the other path.
+See [Visual novel characters](../../pages/work-readers.md#visual-novel-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
@@ -272,7 +272,7 @@ from the canonical story documentation. Preview navigation uses the application 
 using the same controls as a direct visit.
 
 Design sources: [reading-first Overview](../../../../../../docs/catalogue/overview.md#reading-first-overview),
-[page composition](../../pages/README.md#reading-first-overview), this reader's admission/recovery contract and
+[page composition](../../pages/overview.md#reading-first-overview), this reader's admission/recovery contract and
 [Storybook ownership](../../../../docs/storybook.md#game-product-review).
 
 Malformed edition data is repaired at the shared HTTP receiver. Regression source in `tests/game-showcase.test.ts`

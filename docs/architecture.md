@@ -243,7 +243,7 @@ will consume the bytes and how often the same input will produce the same file.
 
 Compare CPU time, transfer size, device memory and time to a usable result on both cold and repeated
 requests. A smaller server workload can still make an export slower on a constrained device.
-[Book exports](../apps/web/src/books/reader/README.md#epub-delivery) illustrate the split.
+[Book exports](../apps/web/src/books/reader/reading.md#epub-delivery) illustrate the split.
 
 ### Scaling the index
 

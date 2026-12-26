@@ -1,7 +1,7 @@
 # Browsing and editing Collections
 
 Use [Collection presentation](../../../docs/library/collection-presentation.md) for the cross-service contract and
-[the Web workbench](../src/library/README.md#collection-authoring-workbench) for the current interaction.
+[the Web workbench](../src/library/collection-editing.md#collection-authoring-workbench) for the current interaction.
 These request counts distinguish a public page from its personal state and subsequent edits.
 
 Use the [Web cost units](../README.md#cost) for outbound requests and size limits. Paths here start in `apps/web` unless they name another workspace.

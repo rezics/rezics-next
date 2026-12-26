@@ -195,7 +195,7 @@ or banner leaves no status message. Keep actionable retries for failed images. S
 their revision and licence or their availability at the rules link target. Other public destinations
 reserve no banner space.
 
-Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/reading.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
 current results. The Edition title also opens its overview, which is the reader's return destination even
 when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,

@@ -152,7 +152,7 @@ separate Chapters
 button opens its table of contents in place. An admitted membership supplies the book identity, cover and position.
 Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
-Keep [chapter search](../../apps/web/src/books/reader/README.md#finding-chapters) collapsed beside the printed
+Keep [chapter search](../../apps/web/src/books/reader/contents.md#finding-chapters) collapsed beside the printed
 jump on an ordinary visit. Search the active catalogue, ordered volumes or selected publication. A Character
 appearance can start the same search within that work. Close the search to return to the existing directory.
 
@@ -166,7 +166,7 @@ rows first and at most one new native window per activation. Show less returns t
 A return link may reveal a later row in the original window so it can receive focus. Keep the footer
 at the end of its list and omit it when there is nothing to expand or collapse.
 Chapter links preserve the occurrence, native Post, revision and digest even for repeated placements.
-See [chapter navigation](../../apps/web/src/books/reader/README.md#chapter-contents-and-publication-selection).
+See [chapter navigation](../../apps/web/src/books/reader/reading.md#chapter-contents-and-publication-selection).
 
 ### Work and edition identity
 

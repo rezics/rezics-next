@@ -717,7 +717,7 @@ parsing/migration and native journey qualification remain separate work.
 
 ## Sign-in and app data
 
-Visit `/data` from Account home or the [website download section](../web/src/settings/README.md#download-my-data).
+Visit `/data` from Account home or the [website download section](../web/src/settings/data-access.md#download-my-data).
 Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/README.md#private-data-downloads).
 Choose recent security events, application permissions or developer registrations. Permission files
 describe standing connections. Registration files include optional scope declarations. Neither file

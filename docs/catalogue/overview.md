@@ -41,7 +41,7 @@ A public choice opens the status editor and requires explicit confirmation. The 
 that same editor to change either the status or its audience. On status, rating, Collections and Like
 buttons, a long press, the context menu key, right-click or Shift+F10 opens the corresponding choices.
 Releasing the press never submits a choice. The status menu also links directly to the reader’s private
-[management page](../../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
+[management page](../../apps/web/src/library/records.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
 On a global work with Library states, place the two [public status counts](../library/visibility.md#public-statuses-on-a-work)

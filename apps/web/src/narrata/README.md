@@ -1,6 +1,6 @@
 # Interactive Books
 
-A Gamebook is a hosted Book. Authors add [decisions in Studio](../studio/README.md#interactive-chapter-choices)
+A Gamebook is a hosted Book. Authors add [decisions in Studio](../studio/book-structure.md#interactive-chapter-choices)
 and select a [starting chapter at publication](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases).
 The [interpreter](../../../../packages/narrata/README.md) runs in the reader. No separate program build,
 publication registry, external narrative service or per-book Worker configuration is required.

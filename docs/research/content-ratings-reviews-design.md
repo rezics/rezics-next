@@ -74,7 +74,7 @@ Web paths below are relative to `apps/web/src/`; kernel paths to `services/kerne
   frozen prior and bounded republication. `search/indexer.ts` consumes figure events through the rated subject source;
   `search/public-figures.ts` enriches kept hits with `figure: PublicFigure`. Web `search/results.tsx` instead expects
   `publicRating.score`, without count, while the subject headline bypasses `/figure`: actual consumer mismatches.
-- [Writing a work review](../../apps/web/src/threads/README.md#writing-a-work-review) owns the current authoring
+- [Writing a work review](../../apps/web/src/threads/authoring.md#writing-a-work-review) owns the current authoring
   route, destination and score consent. Web submits one work and the selected citations with the original
   idempotency key. A conflict can identify the author's existing review.
   [content/commands.ts](../../services/kernel/src/content/commands.ts) validates citation units/revision against the

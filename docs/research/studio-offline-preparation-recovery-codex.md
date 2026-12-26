@@ -60,7 +60,7 @@ On reconnect the offline editor closes. The online visit rechecks the feature gr
 keeps comparison inputs for a changed head. Observed denial quarantines the copy. The public assets can
 remain warm across an account switch. A warm shell, old or new, cannot authorize another account, another
 epoch, or a server write. During disconnection remote revocation can only take effect locally when the
-device obtains current evidence. [Studio contract](../../apps/web/src/studio/README.md#device-drafts) ·
+device obtains current evidence. [Studio contract](../../apps/web/src/studio/drafts.md#device-drafts) ·
 [recheck and denial](../../apps/web/src/studio/device-draft-visit.ts#L146) ·
 [native source for cross-tab and account-switch checks](../../apps/web/tests/native/studio-device-draft.host.test.ts#L199).
 

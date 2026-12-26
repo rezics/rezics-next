@@ -84,7 +84,7 @@ After fresh admission, return focus to that link without selecting a row or repo
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. The list and Details offer the same private discussion mute for an admitted discussion action. The point read
 runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
-only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/README.md#muted-discussions).
+only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/notifications.md#muted-discussions).
 Back from a row reopens the control and checks the discussion again if still admitted. Back to Details
 reads the exact notice again. Expanding the control there checks the current choice.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
@@ -195,7 +195,7 @@ list/disclosure/unread cases); composed Inbox work keeps the original command an
 names Content's constant-row / logarithmic-block / 80-candidate list and 201-key unread window. Native database and
 Access history growth are owned by Content, not inferred from browser requests.
 
-Account integration follows Settings' [composed capability contract](../settings/README.md#composed-account-capabilities).
+Account integration follows Settings' [composed capability contract](../settings/account-safety.md#composed-account-capabilities).
 Inbox does not import Accounts Profile pages or request implementations. Its notification account identity remains the
 immutable current viewer, independent of a managed Profile selection; account navigation never acknowledges a notice.
 The existing Inbox runtime, browser and growth walks remain their sole evidence owners.

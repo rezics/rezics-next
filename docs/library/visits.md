@@ -6,7 +6,7 @@ Keep page recovery and command recovery separate.
 
 ## Destinations and actions
 
-[Library navigation](../../apps/web/src/library/README.md#library-navigation) connects tracked
+[Library navigation](../../apps/web/src/library/shelves.md#library-navigation) connects tracked
 entries, Continue, Collections, Progress, Following and History. The private tracked-entry shelf
 covers explicit entries. [Everything](collections.md#built-in-membership) has a wider population,
 including works with only a label, annotation or Copy.
@@ -137,7 +137,7 @@ preparation, native grant fixtures and cost evidence.
 
 ## Collection and Subject visits
 
-[My Collections](../../apps/web/src/library/README.md#my-collections-cursor-windows) accepts a
+[My Collections](../../apps/web/src/library/collection-editing.md#my-collections-cursor-windows) accepts a
 nonempty string cursor of up to 4,096 characters when supplied and a layout of rows or previews.
 Omitted layout means rows. Malformed addresses retain bounded escaped context and perform no private
 directory or pin read until an explicit GET correction or restart. Preserve a valid layout during
@@ -226,7 +226,7 @@ from native recording time. [Personal records](records.md) defines provider evid
 
 After a Book overview state save, a matching receipt and the current released profile name the state.
 A reader with list authority can open the first tracked page filtered to that state while the receipt
-still matches the reader and Subject. The [status page](../../apps/web/src/library/README.md#manage-one-subjects-status)
+still matches the reader and Subject. The [status page](../../apps/web/src/library/records.md#manage-one-subjects-status)
 opens from the Subject menu or shelf row and owns the current state, [change history](entry-state-history.md#web-receiving),
 individual [status export](portability.md#personal-portability) and confirmed removal.
 
@@ -249,7 +249,7 @@ corrections share one Stay or Discard choice. Only an explicit Publish sends a l
 ### Published logs
 
 A malformed saved position explains the problem and offers a localized GET to the newest
-[log page](../../apps/web/src/library/README.md#my-logs-cursor-windows). Read only after the owner
+[log page](../../apps/web/src/library/reading.md#my-logs-cursor-windows). Read only after the owner
 opens that link. Corrections, publication and withdrawal require the mutation credential.
 
 At `/library/logs`, the title opens that exact publication at `/logs/$id`. Keep the owner’s page position

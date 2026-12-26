@@ -19,7 +19,7 @@ The series overview uses the shared cover preview. Each cover, title and supplie
 work. The heading opens Contents. The compact frame owns the list choices it supplies. It omits confirmed
 empty alternatives and retains the selected list. Other choices remain reachable from the reader.
 In Contents, the title and cover open the book. A separate Chapters button expands a volume in place.
-A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/README.md#chapters-and-online-reading).
+A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/contents.md#chapters-and-online-reading).
 Preserve nonnumeric positions and never infer order from the title or list index. The first reader preference
 response keeps the open branch. A change of session or work resets the contents.
 

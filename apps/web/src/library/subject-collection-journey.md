@@ -7,7 +7,7 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-Keep **Collections** separate from the [status selector and progress shortcut](README.md#manage-one-subjects-status).
+Keep **Collections** separate from the [status selector and progress shortcut](records.md#manage-one-subjects-status).
 Use the same name whether or not the work has a saved status. Opening the panel shows the exact
 Subject, even in a Zone or a compact view. Keep Like, private labels, the wish list and curated
 destinations here. Public Collections open in the panel or independently for visitors.

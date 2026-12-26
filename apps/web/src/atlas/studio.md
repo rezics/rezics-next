@@ -29,7 +29,7 @@ the map or remove the sheet.
    Renaming a branch updates every reference. Clear its uses before deleting it.
 5. Set spoiler preferences separately for a sheet, marker or event. A chapter number and a
    Narrata choice key can guide reveals when the story supplies that context. Copy this key from
-   **Reply and rules** on a [Book option](../studio/README.md#interactive-chapter-choices). Readers can reveal
+   **Reply and rules** on a [Book option](../studio/book-structure.md#interactive-chapter-choices). Readers can reveal
    items themselves. The spoiler checkbox always requires an explicit reveal. A source map’s
    own spoiler layers remain separate. Keep sensitive details out of independently authored text.
 

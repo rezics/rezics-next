@@ -31,7 +31,7 @@ after changing the mark or the failure page template.
 
 ## Reader links and Back
 
-The hosted WebView uses the [Book reader](../web/src/books/reader/README.md#presentation) without site
+The hosted WebView uses the [Book reader](../web/src/books/reader/reading.md#presentation) without site
 tabs, search or a global header in chapters and openings. Keep the Android system controls available.
 The reader arrow returns to the work, publication chooser or Books. Contents restores the browsing shell.
 Online chapters expose Downloaded chapters in Tools. The packaged reader opens its local list directly.

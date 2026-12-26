@@ -126,7 +126,7 @@ return coordinates. Its localized `/books/{catalogueId}/read` addresses release 
 native reader resolves an exact Post, revision and digest within that release and checks current catalogue and target
 access independently. Membership in personal Library confers no disclosure authority. An unavailable selected
 slot may retain its structural position with its title, target and body withheld.
-[Reader address and data](../../apps/web/src/books/reader/README.md#production-admission-and-links) ·
+[Reader address and data](../../apps/web/src/books/reader/links.md#production-admission-and-links) ·
 [mounted route](../../apps/web/src/routes/books_.$id.read.tsx) ·
 [native Contents, occurrence and navigation](../../services/kernel/src/content/hosted-chapters.md#reading).
 

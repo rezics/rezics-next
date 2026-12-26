@@ -212,7 +212,7 @@ Large sets make resumable progress under the existing publication preparation in
 Web preserves language preference through outline and previous/next destinations and browser navigation, independently
 of interface locale. The native exact body remains authoritative for a saved/resumed hosted-reading checkpoint;
 positions from one alternative cannot be reinterpreted as positions in another. The
-[reader owner](../../../../apps/web/src/books/reader/README.md#chapter-body-languages) owns the control and address
+[reader owner](../../../../apps/web/src/books/reader/contents.md#chapter-body-languages) owns the control and address
 lifetime; native and mounted acceptance remain separate release obligations.
 
 ## Canonical draft initialization

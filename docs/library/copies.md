@@ -44,7 +44,7 @@ Compare up to four exact IDs and observed revisions from the current private pag
 Use the same title, date, historical labels and multiline fields as the rows, and mark unrecorded
 observations. A missing or changed selection needs deliberate reselection. Replacing the private
 visit clears the comparison. Edit opens the existing point reader, or leads back to the current
-editor if it is already open. [Web comparison](../../apps/web/src/library/README.md#comparing-copies)
+editor if it is already open. [Web comparison](../../apps/web/src/library/copies.md#comparing-copies)
 owns the inline controls.
 
 ## Save, review a conflict or delete
@@ -63,7 +63,7 @@ current detail. Unavailable or concealed detail cannot be accepted. On acceptanc
 becomes the list row and clean baseline. Merge local edits, including clears, into the draft only.
 Untouched fields take the new values. Review itself sends no command and needs no discard prompt.
 The next save uses the incoming revision and a fresh key. The
-[Copy editor](../../apps/web/src/library/README.md#copy-editor) owns draft and focus continuity.
+[Copy editor](../../apps/web/src/library/copies.md#copy-editor) owns draft and focus continuity.
 
 An open loan blocks deletion and disposal. [Loan lifecycle](loans.md#calendar-and-lifecycle) governs
 closure and retained history. Undo requires a matching native deletion receipt. A personal archive

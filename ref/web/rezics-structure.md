@@ -75,9 +75,9 @@ Test the [reader feed](../../apps/web/tests/subject-community.test.ts) and the
 
 ### Studio
 
-Authors enter the creator center in [Studio](../../apps/web/src/studio/README.md#writing-workbench).
+Authors enter the creator center in [Studio](../../apps/web/src/studio/workbench.md#writing-workbench).
 Group Overview, Works, Drafts, Publication history, Insights and Replies to my writing. Separate device-only work from
-account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/README.md#hosted-author-inventory)
+account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/works.md#hosted-author-inventory)
 without implying a partial list covers all homes. Offer creation on a confirmed empty list and a local retry on
 failure. A work opens its own outline, editor, revision comparison and preview. After an explicit release, open
 the exact published chapter as a reader. Return to the author's selected draft. A public profile is a separate

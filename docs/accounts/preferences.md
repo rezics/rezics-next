@@ -37,7 +37,7 @@ read confirms success. If only other preferences changed, Web can retry once wit
 version. A competing sidebar edit requires review. Confirm each successful save with a fresh owner read.
 
 Launcher keeps choices in [Application Data](../../services/kernel/src/application-data/README.md)
-under separate record revisions and dedicated permissions. [Browser game save privacy](../../apps/web/src/settings/README.md#browser-game-save-privacy)
+under separate record revisions and dedicated permissions. [Browser game save privacy](../../apps/web/src/settings/data-access.md#browser-game-save-privacy)
 covers per-game review and deletion independently of connection permissions.
 
 ## Notification decisions
@@ -85,7 +85,7 @@ begin registers the seal-guard callback.
 ## Download personal data
 
 [Account](../../apps/auth/README.md#sign-in-and-app-data) supplies sign-in and app records.
-Web’s [Download my data](../../apps/web/src/settings/README.md#download-my-data) offers selected profile,
+Web’s [Download my data](../../apps/web/src/settings/data-access.md#download-my-data) offers selected profile,
 preference and watch data plus a separate private Library and Collections archive.
 
 For other categories or after deletion, use the published privacy contact. Auth’s public

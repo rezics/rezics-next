@@ -64,7 +64,7 @@ and mapping in the snapshot that supplies the rows. The private section reads on
 exposure admission. Public contributions use their independent read.
 
 Web's native outline admission, twenty-row request bound, in-place branch browsing and ephemeral document-return
-contract are owned by the [Knowledge interface](../../apps/web/src/knowledge/README.md#in-place-notebook-outline).
+contract are owned by the [Knowledge interface](../../apps/web/src/knowledge/writing.md#in-place-notebook-outline).
 The owned-notebook directory remains bounded and replacing. Native cursors bind owner, notebook, parent and structure;
 these readings never enter SSR, shared query caches, persistent storage or URL payloads. Native/browser/visual
 acceptance uses the seeded integration lane.
