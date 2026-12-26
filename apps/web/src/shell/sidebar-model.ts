@@ -1,3 +1,4 @@
+import { defaultSidebar, isSidebarPath } from '@rezics/client';
 import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
 import { m } from '../paraglide/messages.js';
 import type { ShellCommunity, ShellFollowType } from './community-navigation';
@@ -54,20 +55,7 @@ export function allTitle(kind: Subscription) {
   }
 }
 
-export const defaultSidebar: SidebarSettings = {
-  sections: ['feed:channels', ...Object.keys(subscriptions), 'favorites', 'recent', 'updates', 'owned', 'joined'].map(
-    (id) => ({
-      id,
-      visible: id === 'zones' || id === 'realms' || id === 'feed:channels',
-      collapsed: id === 'feed:channels',
-      limit: 6,
-      items: [],
-    }),
-  ),
-  favorites: [],
-  hidden: [],
-  directories: {},
-};
+export { defaultSidebar };
 
 export function sidebarSettings(saved: SidebarSettings | null): SidebarSettings {
   if (!saved) return defaultSidebar;
@@ -100,14 +88,7 @@ export function itemKey(item: Pick<ShellCommunity, 'kind' | 'id'>) {
   return item.kind === 'link' ? item.id : `${item.kind}:${item.id}`;
 }
 
-// Personal links contain an explicit name and a site path. Never copy query strings or fragments.
-export function localPath(path: string): path is `/${string}` {
-  return (
-    /^\/(?!\/)[^?#\\\s\u0000-\u001f\u007f]*$/u.test(path) &&
-    !/%(?:2f|5c|2e|00|0a|0d)/i.test(path) &&
-    !path.split('/').some((part) => part === '.' || part === '..')
-  );
-}
+export const localPath = isSidebarPath;
 
 export function linkKey(title: string, path: string) {
   if (!title.trim() || !title.isWellFormed() || !path.isWellFormed() || !localPath(path)) return;

@@ -89,7 +89,11 @@ export function tool<T extends TSchema>(
     inputSchema,
     annotations: {
       readOnlyHint: access === 'local' || access === 'read' || access === 'private',
-      ...(access === 'discard' || access === 'publish' || name === 'conversation_update' || name === 'knowledge_revise'
+      ...(access === 'discard' ||
+      access === 'publish' ||
+      name === 'conversation_update' ||
+      name === 'knowledge_revise' ||
+      name === 'feed_configuration_save'
         ? { destructiveHint: true }
         : {}),
       openWorldHint: access !== 'local',

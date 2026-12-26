@@ -59,7 +59,7 @@ import {
   type PinnableFeed,
   type FeedSource,
 } from './model';
-import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
+import { activityGroups, offered, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
 import { useFeedTuning } from './use-tuning';
 import { useFeed, type ReadingOrigin } from './use-feed';
 import { useFeedContinuity } from './continuity';
@@ -455,17 +455,22 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     groups: baseGroups,
     enabled: enabled && !sources && !unavailable,
     busy: query.isFetching || stale,
-    manual: !!manual,
+    manual,
+    scope: placeScope,
+    order,
+    position: ({ page }) => ({ cursor: page.position.cursor, next: offered(page) }),
     onApply: () => setSelection({ scope, order: 'default' }),
     describe: (item: Activity) => ({
       id: item.id,
       title: item.title,
       label: eventLabel(item.event),
       group: item.source.id,
+      topic: item.source.title,
+      reason: item.source.title + ' · ' + eventLabel(item.event),
       detail: [item.source.title, item.detail].filter(Boolean).join(' · ').slice(0, 500),
     }),
   });
-  const groups = manual ?? tuning.groups;
+  const groups = tuning.groups;
   const entries = groups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
@@ -541,7 +546,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     denied,
     paused: !!partial || !!failed || !!previousFailed || !!stalled,
     returning: !!prior?.[tab],
-    readHead,
+    readHead: (signal) => readHead(signal, tuning.visibleIds),
     onRefused,
     move: (target) => load({ target, append: false }),
   });
@@ -667,13 +672,15 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const empty =
     next || failed || partial || busy || stalled
       ? null
-      : bookUpdates && position.cursor
-        ? m.feeds_activity_empty_page()
-        : directory.length
-          ? m.feeds_no_activity()
-          : position.cursor
-            ? m.feeds_sparse()
-            : m.feeds_no_sources();
+      : tuning.hidden
+        ? m.feeds_tune_filtered()
+        : bookUpdates && position.cursor
+          ? m.feeds_activity_empty_page()
+          : directory.length
+            ? m.feeds_no_activity()
+            : position.cursor
+              ? m.feeds_sparse()
+              : m.feeds_no_sources();
   const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
   const navigation = (footer: boolean) =>
     !continuous &&
@@ -775,6 +782,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       ) : null}
       {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
       {reading.notice}
+      {!!tuning.hidden && (entries.length > 0 || !!next) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.feeds_tune_hidden({ count: tuning.hidden })}
+        </p>
+      )}
       <TabsContent value="activity" aria-busy={busy}>
         {entries.length > 0 && (
           <ol className="divide-y">

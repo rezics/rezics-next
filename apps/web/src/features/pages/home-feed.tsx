@@ -10,6 +10,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -39,7 +40,9 @@ import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-em
 import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contract';
 import { HomeBatch, type BatchBindings } from './home-feed-batch';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
-import { useFeedTuning } from '../../feeds/use-tuning';
+import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
+import { positionKey } from '../../feeds/position-key';
+import { SidebarContext } from '../../shell/sidebar-controls';
 import { feedCardLabel, feedCardText } from '../feed/card-presentation';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -185,6 +188,7 @@ export function HomeFeed({
   applied,
   refreshFailure,
   onSelect,
+  onDirection,
   filterSelections = [],
   selectedKind,
   onClearFilters,
@@ -220,6 +224,7 @@ export function HomeFeed({
   /** Explicit continuation may move focus only within the same selection. */
   input?: FeedInput;
   onSelect?: SelectHomeFeed;
+  onDirection?: (focus?: string) => void;
   filterSelections?: readonly HomeFeedFilterSummary[];
   selectedKind?: HomeKindChoice | undefined;
   onClearFilters?: (() => void) | undefined;
@@ -494,8 +499,14 @@ export function HomeFeed({
     enabled: signedIn,
     busy: stale || appending || !!bindings?.snapshot.refreshing,
     home: onSelect ? { stream, select: (id) => onSelect(stream, id) } : undefined,
-    manual: !!manual,
-    onApply: () => setOrder('default'),
+    manual,
+    scope: displayed && signedIn && reader ? readingScope(locale, reader, tabId, displayed) : undefined,
+    position: ({ batch }) => ({ cursor: batch.input.cursor, next: batch.result.page.next }),
+    order,
+    onApply: (focus) => {
+      setOrder('default');
+      if (stream === 'home') onDirection?.(focus);
+    },
     describe: (item: FeedItem) => {
       const label = feedCardLabel(item, locale);
       return {
@@ -503,11 +514,15 @@ export function HomeFeed({
         title: homeFeedTitle(item, locale),
         label,
         group: item.source + ':' + item.key.kind,
+        reason:
+          (item.source === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options)) +
+          ' · ' +
+          label,
         detail: (feedCardText(item) ?? '').slice(0, 500),
       };
     },
   });
-  const groups = manual ?? tuning.groups;
+  const groups = tuning.groups;
   const items = groups.flatMap((group) => group.items);
   const next = page?.next;
   const refreshing = bindings?.snapshot.refreshing;
@@ -587,7 +602,7 @@ export function HomeFeed({
         return;
       }
       if (Object.values(head.page.sources).some((state) => state === 'preparing' || state === 'unavailable')) return;
-      return head.page.feedItems.map((item) => item.id);
+      return tuning.visibleIds(head.page.feedItems);
     },
     move: (place) => onVisit?.(place),
   });
@@ -664,13 +679,15 @@ export function HomeFeed({
       : result.state === 'loading'
         ? { state: 'loading', code: result.code }
         : { state: result.state, code: result.code };
-  const emptyContext: FeedEmptyContext = displayed?.cursor
-    ? 'continuation'
-    : filterSelections.length || displayed?.kind || displayed?.realmId || displayed?.ratingQuestionId
-      ? 'filtered'
-      : stream === 'following'
-        ? 'following'
-        : 'discovery';
+  const emptyContext: FeedEmptyContext = tuning.hidden
+    ? 'filtered'
+    : displayed?.cursor
+      ? 'continuation'
+      : filterSelections.length || displayed?.kind || displayed?.realmId || displayed?.ratingQuestionId
+        ? 'filtered'
+        : stream === 'following'
+          ? 'following'
+          : 'discovery';
   // The ready personal lanes distinguish this result from the anonymous Home seed.
   const canStartBookDiscovery =
     signedIn &&
@@ -681,6 +698,10 @@ export function HomeFeed({
     page.sources.following === 'ready' &&
     page.sources.continue === 'ready';
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
+  if (tuning.hidden && !items.length) {
+    resultMessages.empty = m.feeds_tune_filtered();
+    resultMessages.sparse = m.feeds_tune_filtered();
+  }
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
@@ -816,6 +837,11 @@ export function HomeFeed({
           </div>
         )}
         {readingSession.notice}
+        {!!tuning.hidden && !!items.length && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.feeds_tune_hidden({ count: tuning.hidden })}
+          </p>
+        )}
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={refreshCard} />
         {signedIn && onSelect ? <h2 className="sr-only">{feedHeading}</h2> : null}
         {refreshFailure && !suppressResultMessage && (
@@ -1046,7 +1072,7 @@ export function HomeFeedConsumer({
   signedIn: boolean;
   /** A settled sign-out can discard a Following entry that an unresolved session must retain. */
   signedOut?: boolean;
-  read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
+  read: (input: FeedInput, signal: AbortSignal, focus?: string) => Promise<HomeFeedResult>;
   readKinds: HomeKindsReader;
   readRealm: HomeRealmReader;
   readQuestions: HomeQuestionsReader;
@@ -1062,7 +1088,37 @@ export function HomeFeedConsumer({
 }) {
   const router = useRouter({ warn: false });
   const tabs = useHomeTab(locale, signedIn && !!reader);
-  const window = useState(() => createHomeFeedWindow(initial, read))[0];
+  const { settings, feedSession } = useContext(SidebarContext);
+  const directions = useRef(new Map<string, string>());
+  function directionFor(id: string) {
+    return sessionFocus(
+      feedSession,
+      id,
+      settings.feedTuning?.find((rule) => rule.id === id),
+    );
+  }
+  function directed(input: FeedInput, focus?: string): FeedInput {
+    const { profile: prior, ...selection } = input;
+    const profile =
+      signedIn && reader && selection.stream === 'home' && focus
+        ? positionKey(JSON.stringify([reader, focus]))
+        : undefined;
+    if (profile && focus) {
+      const entries = directions.current;
+      entries.delete(profile);
+      entries.set(profile, focus);
+      if (entries.size > 42) entries.delete(entries.keys().next().value!);
+    }
+    if (prior !== profile) delete selection.cursor;
+    return profile ? { ...selection, profile } : selection;
+  }
+  // The window and the background probe always consult the original request's direction.
+  const [readSelection] = useState(() => ({ profile, ...input }: FeedInput, signal: AbortSignal) => {
+    const focus = profile ? directions.current.get(profile) : undefined;
+    if (profile && !focus) return Promise.resolve<HomeFeedResult>({ state: 'cursor', code: 'stale_cursor' });
+    return read(input, signal, focus);
+  });
+  const window = useState(() => createHomeFeedWindow(initial, readSelection))[0];
   const seed = useRef(initial);
   const choices = useState(() => createHomeKindChoices(readKinds))[0];
   const restoreGeneration = useRef(0);
@@ -1145,6 +1201,7 @@ export function HomeFeedConsumer({
     tabId?: string,
   ) => {
     restoreGeneration.current++;
+    if (tabId !== undefined) input = directed(input, directionFor(tabId));
     saveNavigation(input, historyMode, tabId);
     choices.retire();
     realms.retire();
@@ -1206,7 +1263,7 @@ export function HomeFeedConsumer({
     } finally {
       clearingSelections.current = false;
     }
-    loadSelection({ stream });
+    loadSelection(directed({ stream }, directionFor(tabs.active(stream))));
   };
   const filterSelections: HomeFeedFilterSummary[] = [];
   const suppliedKind = kinds.kinds?.values.find((kind) => kind.id === displayed.kind);
@@ -1352,7 +1409,7 @@ export function HomeFeedConsumer({
       ? tabs.restore(browser, invalid || replaced ? 'home' : selection?.input.stream)
       : { id: 'home', stream: 'home' as const };
     if (!tab) return;
-    const entry = selection?.input ?? { stream: tab.stream };
+    const entry = directed(selection?.input ?? { stream: tab.stream }, directionFor(tab.id));
     if (entry.stream === window.snapshot().input.stream && tabs.active(entry.stream) !== tab.id)
       window.retire(undefined, entry);
     tabs.select(entry.stream, tab.id);
@@ -1374,7 +1431,13 @@ export function HomeFeedConsumer({
         ? place
         : undefined;
     const input = resume && saved ? saved.input : local ? atPosition(entry, local.cursor) : entry;
-    if (invalid || (following && signedOut) || replaced || (signedIn && !descriptor)) {
+    if (
+      invalid ||
+      (following && signedOut) ||
+      replaced ||
+      (signedIn && !descriptor) ||
+      entry.profile !== selection?.input.profile
+    ) {
       saveNavigation(input, 'replace', tab.id);
     }
     const current = window.snapshot();
@@ -1469,7 +1532,15 @@ export function HomeFeedConsumer({
     <HomeFeed
       captureReading={captureReading}
       result={snapshot.result}
-      bindings={{ window, snapshot, reader, credentialEpoch, catalogueObservation, homeWorkLibrary, read }}
+      bindings={{
+        window,
+        snapshot,
+        reader,
+        credentialEpoch,
+        catalogueObservation,
+        homeWorkLibrary,
+        read: readSelection,
+      }}
       as={as}
       catalogue={catalogue}
       verification={verification}
@@ -1513,6 +1584,12 @@ export function HomeFeedConsumer({
           }}
         />
       }
+      onDirection={(focus) => {
+        const current = window.snapshot();
+        const selection = directed(current.input, focus);
+        if (selection.profile === current.input.profile) return;
+        loadSelection(selection, 'replace');
+      }}
       onSelect={(stream, tabId = stream) => {
         const changedTab = tabId !== tabs.active(stream);
         if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {

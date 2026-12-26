@@ -217,7 +217,7 @@ function BrowseSection({
   return (
     <SourceGroup
       section={section}
-      title={activity?.title ?? sectionTitle(section)}
+      title={filter === 'zone' ? m.sidebar_followed_zones() : (activity?.title ?? sectionTitle(section))}
       activity={activity}
       context={context}
     >

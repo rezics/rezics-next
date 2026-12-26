@@ -35,7 +35,7 @@ export function feedBinding(
       languages: languages.join(','),
       authority: fingerprint(actor),
       ...(kind === undefined ? {} : { kind }),
-      ...(stream === 'home' && kind === undefined
+      ...(stream === 'home' && kind === undefined && !selection.global
         ? { discoveryKinds: JSON.stringify(homeDiscoverySelection(kind).kinds) }
         : {}),
       ...selection,

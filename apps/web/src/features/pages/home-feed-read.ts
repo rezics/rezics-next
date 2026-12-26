@@ -12,6 +12,8 @@ export type FeedItem = FeedPage['feedItems'][number];
 export type FeedStream = 'home' | 'following';
 export type FeedInput = {
   stream: FeedStream;
+  /** Local identity only. Explicit phrases never enter history, query keys or saved places. */
+  profile?: string;
   cursor?: string;
   kind?: string;
   realmId?: string;
@@ -51,10 +53,18 @@ export async function readHomeFeedPage(
   input: FeedInput = { stream: 'home' },
   authorization?: string,
   signal?: AbortSignal,
+  focus?: string,
 ): Promise<HomeFeedResult> {
   try {
+    const { profile: _profile, ...selection } = input;
+    const explore = authorization && input.stream === 'home';
     const result = await client.feedItems.get({
-      query: { ...input, limit: HOME_FEED_LIMIT },
+      query: {
+        ...selection,
+        limit: HOME_FEED_LIMIT,
+        ...(explore && { mix: 'explore' as const }),
+        ...(explore && focus && { focus }),
+      },
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
@@ -432,6 +442,7 @@ export function createHomeFeedWindow(
       const retain =
         snapshot.result.state === 'ready' &&
         applied.realmId === input.realmId &&
+        applied.profile === input.profile &&
         applied.ratingQuestionId === input.ratingQuestionId;
       const trail = neighbors?.trail ?? (sameRequest ? (snapshot.requestedTrail ?? snapshot.trail) : undefined);
       const pending: FeedWindow = {
@@ -515,12 +526,17 @@ function isHomePath(pathname: string, locale: string): boolean {
 function validFeedInput(value: unknown): FeedInput | undefined {
   if (!record(value) || !['home', 'following'].includes(String(value.stream))) return;
   const keys = Object.keys(value);
-  if (keys.some((key) => !['stream', 'cursor', 'kind', 'realmId', 'ratingQuestionId'].includes(key))) return;
+  if (keys.some((key) => !['stream', 'cursor', 'kind', 'realmId', 'ratingQuestionId', 'profile'].includes(key))) return;
   if (
     value.cursor !== undefined &&
     (typeof value.cursor !== 'string' ||
       value.cursor.length < 1 ||
       value.cursor.length > HOME_FEED_HISTORY_CURSOR_LIMIT)
+  )
+    return;
+  if (
+    value.profile !== undefined &&
+    (value.stream !== 'home' || typeof value.profile !== 'string' || !/^[0-9a-f]{64}$/.test(value.profile))
   )
     return;
   if (value.kind !== undefined) {
@@ -540,6 +556,7 @@ function validFeedInput(value: unknown): FeedInput | undefined {
     return;
   return {
     stream: value.stream as FeedStream,
+    ...(typeof value.profile === 'string' ? { profile: value.profile } : {}),
     ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}),
     ...(typeof value.kind === 'string' ? { kind: value.kind } : {}),
     ...(typeof value.realmId === 'string' ? { realmId: value.realmId } : {}),

@@ -370,7 +370,7 @@ export function createNativeFeedPorts(
               representation: 'discovery-v1' as const,
               limit: input.limit,
               languages: [...input.languages],
-              filter,
+              ...(!input.global && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
               ...(input.explore && { descriptions: true }),
               ...(input.focus ? { text: readFeedFocus(input.focus) } : input.explore ? { sort: 'id' as const } : {}),
@@ -389,12 +389,19 @@ export function createNativeFeedPorts(
               const page = retained?.page ?? (await deps.discovery!(principal, request, context));
               const candidate = (hit: (typeof page.hits)[number]) => {
                 const item = feedDiscoveryItem(hit);
-                if (publicCatalogue && (item.key.owner !== 'semantic' || !kinds.includes(item.key.kind)))
+                if (
+                  !input.global &&
+                  publicCatalogue &&
+                  (item.key.owner !== 'semantic' || !kinds.includes(item.key.kind))
+                )
                   throw new ProblemError('dependency_unavailable');
                 return { item, ...discoveryQuestionWitness(hit) };
               };
-              const candidates = page.hits.map(candidate);
-              const keys = new Map(candidates.map(({ item }, index) => [item.id, page.hits[index]!.key]));
+              // Templates have their own catalogue and no Home card. Consume their native
+              // positions without fetching replacements or shifting an item's authority.
+              const admitted = input.global ? page.hits.filter((hit) => hit.summary.kind !== 'template') : page.hits;
+              const candidates = admitted.map(candidate);
+              const keys = new Map(candidates.map(({ item }, index) => [item.id, admitted[index]!.key]));
               return {
                 candidates,
                 next: page.next ?? false,
@@ -550,10 +557,21 @@ export function createNativeFeedPorts(
         const live = asPlatformActor(actor, liveActor());
         await producers.admit(live, 'reading_progress', 'progress_session:list', deadline);
       },
-      async discovery(actor, kind, deadline) {
+      async discovery(actor, kind, deadline, explore) {
         const live = asPlatformActor(actor, liveActor());
         if (!homeDiscoverySelection(kind).publicCatalogue)
           await producers.admit(live, 'search', 'subject:search', deadline);
+        // Only an unqualified Explore request may opt into the full Search population.
+        // Existing readers retain catalogue discovery when that optional capability is closed.
+        if (explore && kind === undefined && actor.kind === 'account' && actor.scopes.includes('subject:search')) {
+          try {
+            await producers.admit(live, 'search', 'subject:search', deadline);
+            return 'global' as const;
+          } catch (error) {
+            if (!(error instanceof ProblemError && (error.code === 'platform_closed' || error.code === 'forbidden')))
+              throw error;
+          }
+        }
       },
     },
     cursor: {
@@ -566,6 +584,7 @@ export function createNativeFeedPorts(
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
             ...(query.mix && { mix: query.mix }),
+            ...(query.global && { global: true as const }),
             ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           position,
@@ -580,6 +599,7 @@ export function createNativeFeedPorts(
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
             ...(query.mix && { mix: query.mix }),
+            ...(query.global && { global: true as const }),
             ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           cursor,

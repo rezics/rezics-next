@@ -1,5 +1,6 @@
 import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -9,12 +10,15 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
+import { AdvancedRules, readFields, ruleFields } from './advanced-rules';
+import { ItemFeedback, type Feedback } from './item-feedback';
 import { ModelAssist } from './model-assist';
 import {
   defaults,
   lessToday,
   parseDirection,
-  rank,
+  rankPage,
+  readFormula,
   readRecipe,
   recipe,
   terms,
@@ -26,17 +30,19 @@ import {
   type Signals,
 } from './tuning';
 
-const fields = ({ more, less, keep, variety }: Signals) => ({
-  more: more.join(', '),
-  less: less.join(', '),
-  keep: keep.join(', '),
-  variety,
+const fields = (rule: Signals) => ({
+  ...ruleFields(rule),
+  more: rule.more.join(', '),
+  less: rule.less.join(', '),
+  keep: rule.keep.join(', '),
+  variety: rule.variety,
 });
 
 export function TuneFeed({
   rule,
   temporary,
   items,
+  previous,
   initialOrder,
   selected,
   interests,
@@ -49,6 +55,7 @@ export function TuneFeed({
   rule: Tuning;
   temporary: boolean;
   items: Candidate[];
+  previous: number[] | undefined;
   initialOrder: string[] | undefined;
   selected: Candidate | undefined;
   interests: (draft: Tuning) => Interests | undefined;
@@ -56,14 +63,14 @@ export function TuneFeed({
   home: { stream: 'home' | 'following'; select: (id: string) => void } | undefined;
   busy: boolean;
   close: () => void;
-  apply: (once: Tuning | undefined, order: string[], nextId?: string) => void;
+  apply: (once: Tuning | undefined, order: string[], nextId?: string, committed?: Tuning) => void;
 }) {
   const { settings, save, busy: writing } = useContext(SidebarContext);
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
   const [original] = useState(() => JSON.stringify(settings));
   const [edit, setEdit] = useState(() => ({
-    ...fields(selected ? { ...rule, less: [...new Set([...rule.less, selected.label])] } : rule),
+    ...fields(rule),
     today: lessToday(rule).join(', '),
   }));
   const [until, setUntil] = useState(rule.pause?.until ?? 0);
@@ -78,10 +85,12 @@ export function TuneFeed({
   const [model, setModel] = useState(() => (initialOrder ? { key: signature, order: initialOrder } : undefined));
   const [mixId] = useState(() => crypto.randomUUID());
   const nameInput = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const today = terms(edit.today);
   const duplicate = mode === 'new';
   const draft: Tuning = {
     id: duplicate ? mixId : id,
+    ...readFields(edit),
     more: terms(edit.more),
     less: terms(edit.less),
     keep: terms(edit.keep),
@@ -89,12 +98,20 @@ export function TuneFeed({
     variety: edit.variety,
     learning,
   };
-  const valid = validSignals(draft) && validSignals({ ...draft, less: today });
+  const valid = !!readFormula(edit.score) && validSignals(draft) && validSignals({ ...draft, less: today });
   const stale = JSON.stringify(settings) !== original;
   const order = model?.key === signature ? model.order : [];
-  const preview = valid ? rank(items, (x) => x, draft, interests(draft), order) : [];
+  const page = valid
+    ? rankPage(items, (x) => x, draft, interests(draft), order, {
+        previous: !duplicate && JSON.stringify(draft.caps) === JSON.stringify(rule.caps) ? previous : undefined,
+      })
+    : undefined;
+  const preview = page?.items ?? [];
+  const current =
+    selected && rankPage(items, (x) => x, rule, interests(rule), initialOrder, { previous }).matches.get(selected.id);
   const unchanged =
     !order.length &&
+    preview.length === items.length &&
     (draft.more.length || draft.less.length || draft.pause) &&
     preview.every((item, index) => item.id === items[index]?.id);
   useEffect(() => {
@@ -106,6 +123,7 @@ export function TuneFeed({
     less: m.feeds_tune_less(),
     today: m.feeds_tune_today(),
     keep: m.feeds_tune_keep(),
+    exclude: m.feeds_tune_exclude(),
   };
   const locked = busy || writing || stale;
   const full = feedLimitReached(settings);
@@ -116,13 +134,39 @@ export function TuneFeed({
     setError('');
     setModel(undefined);
   }
-  function propose(signals: Signals | undefined) {
+  function feedback(key: Feedback, word: string) {
+    const patch: Partial<typeof edit> = {};
+    for (const field of ['more', 'less', 'today', 'exclude'] as const) {
+      const existing = terms(edit[field]);
+      if (field === key) patch[field] = [...new Set([...existing, word])].join(', ');
+      else if (existing.includes(word)) patch[field] = existing.filter((phrase) => phrase !== word).join(', ');
+    }
+    change(patch);
+  }
+  function propose(signals: Signals | undefined, replace = false) {
     if (!signals) {
       setError(m.feeds_tune_unrecognized());
       return;
     }
-    change(fields(signals));
+    // A short direction or a model suggestion only changes the requested fields.
+    // A pasted recipe is an explicit replacement. It still cannot change learning or a pause.
+    const offered = fields(signals);
+    change(
+      replace
+        ? offered
+        : {
+            ...(signals.more.length && { more: offered.more }),
+            ...(signals.less.length && { less: offered.less }),
+            ...(signals.keep.length && { keep: offered.keep }),
+            ...(signals.variety && { variety: true }),
+            ...(signals.exclude?.length && { exclude: offered.exclude }),
+            ...(signals.allOf?.length && { allOf: offered.allOf }),
+            ...(signals.anyOf?.length && { anyOf: offered.anyOf }),
+            ...(signals.caps?.length && { caps: offered.caps }),
+          },
+    );
     setPendingIntent(false);
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ block: 'nearest' }));
   }
   async function commit() {
     if (!save || locked) return;
@@ -155,7 +199,7 @@ export function TuneFeed({
     if (mode === 'remove') {
       apply(undefined, []);
       home?.select(existing!.stream);
-    } else apply(undefined, order, duplicate ? mixId : undefined);
+    } else apply(undefined, order, duplicate ? mixId : undefined, draft);
   }
   return (
     <Dialog
@@ -169,7 +213,9 @@ export function TuneFeed({
           {duplicate ? m.feeds_tune_new() : m.feeds_tune_open()}
           {existing && !duplicate ? ' · ' + existing.title : ''}
         </DialogTitle>
-        <DialogDescription>{m.feeds_tune_scope()}</DialogDescription>
+        <DialogDescription>
+          {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
+        </DialogDescription>
         {mode === 'remove' && existing ? (
           <>
             <p className="text-sm wrap-anywhere">{m.feeds_delete_confirm({ name: existing.title })}</p>
@@ -197,9 +243,7 @@ export function TuneFeed({
                 </label>
               )}
               {selected && (
-                <p className="text-sm wrap-anywhere">
-                  {m.feeds_tune_less_like()} · <bdi>{selected.title}</bdi>
-                </p>
+                <ItemFeedback selected={selected} match={current} onChoose={feedback} model={!!initialOrder?.length} />
               )}
               <div className="grid gap-2">
                 <label className="grid gap-1 font-medium">
@@ -253,7 +297,7 @@ export function TuneFeed({
                 />
               </div>
               <div className="grid gap-2">
-                {(['more', 'less', 'today', 'keep'] as const).map((key) => (
+                {(['more', 'less', 'today', 'keep', 'exclude'] as const).map((key) => (
                   <label
                     key={key}
                     className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere"
@@ -272,8 +316,8 @@ export function TuneFeed({
                   {m.feeds_tune_variety()}
                 </label>
               </div>
-              <details>
-                <summary className="cursor-pointer py-1.5">{m.feeds_tune_options()}</summary>
+              <AdvancedRules edit={edit} change={change} />
+              <NativeDisclosure label={m.feeds_tune_options()}>
                 <div className="grid gap-2 py-2">
                   <label className="grid gap-1">
                     {m.feeds_tune_learning()}
@@ -310,7 +354,7 @@ export function TuneFeed({
                     {m.feeds_tune_import()}
                     <Textarea
                       rows={2}
-                      maxLength={8192}
+                      maxLength={16_384}
                       value={transfer}
                       onChange={(event) => setTransfer(event.target.value)}
                     />
@@ -323,20 +367,31 @@ export function TuneFeed({
                     onClick={() => {
                       const imported = readRecipe(transfer);
                       if (imported) setIntent('');
-                      propose(imported);
+                      propose(imported, true);
                     }}
                   >
                     {m.editor_apply()}
                   </Button>
                 </div>
-              </details>
-              {preview.length > 0 && (
-                <div aria-live="polite" className="grid gap-1 border-t pt-3">
-                  <strong>{m.editor_preferences_preview()}</strong>
+              </NativeDisclosure>
+              {items.length > 0 && page && (
+                <div ref={previewRef} aria-live="polite" className="grid scroll-mb-16 gap-1 border-t pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <strong>{m.editor_preferences_preview()}</strong>
+                    <span className="text-xs text-muted-foreground">
+                      {m.feeds_tune_count({ visible: preview.length, total: items.length })}
+                    </span>
+                  </div>
+                  {!preview.length && <p className="text-sm">{m.feeds_tune_filtered()}</p>}
                   <ol className="list-inside list-decimal">
                     {preview.slice(0, 4).map((item) => (
                       <li className="truncate py-0.5" key={item.id}>
                         <bdi>{item.title}</bdi>
+                        {draft.weights && !order.length && (
+                          <span dir="ltr" className="ms-2 text-xs text-muted-foreground tabular-nums">
+                            {page.matches.get(item.id)?.score.toFixed(2)}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ol>

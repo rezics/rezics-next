@@ -37,7 +37,13 @@ export type FeedAccountActor = Readonly<{
 export type FeedAnonymousActor = Readonly<{ kind: 'anonymous' }>;
 export type FeedActor = FeedAccountActor | FeedAnonymousActor;
 
-export type FeedSelection = Readonly<{ realmId?: string; ratingQuestionId?: string; mix?: 'explore'; focus?: string }>;
+export type FeedSelection = Readonly<{
+  realmId?: string;
+  ratingQuestionId?: string;
+  mix?: 'explore';
+  focus?: string;
+  global?: true;
+}>;
 export type FeedReadQuery = Readonly<{
   stream?: FeedStream;
   limit?: number;
@@ -435,6 +441,7 @@ export type FeedDiscoveryPort = Readonly<{
     deadline: number;
     publishedHomeOrder?: true;
     explore?: true;
+    global?: true;
     focus?: string;
   }): Promise<FeedLaneLoad>;
 }>;
@@ -457,21 +464,21 @@ export type FeedAdmissionPort = Readonly<{
   following(actor: FeedAccountActor, deadline: number): Promise<void>;
   personalLibrary(actor: FeedAccountActor, deadline: number): Promise<void>;
   readingProgress(actor: FeedAccountActor, deadline: number): Promise<void>;
-  discovery(actor: FeedActor, kind: string | undefined, deadline: number): Promise<void>;
+  discovery(actor: FeedActor, kind: string | undefined, deadline: number, explore?: boolean): Promise<'global' | void>;
 }>;
 
 export type FeedCursorPort = Readonly<{
   fingerprint(value: unknown): string;
   encode(
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     position: FeedPosition,
     now: Date,
   ): Promise<string>;
   decode(
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     cursor: string,
     now: Date,
@@ -544,7 +551,7 @@ export type FeedFinishPort = Readonly<{
   reopenSelected(
     items: FeedItem[],
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     deadline: number,
   ): Promise<FeedItem[]>;

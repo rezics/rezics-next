@@ -261,7 +261,7 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
         ...(rule.anyOf ?? []),
         ...(rule.exclude ?? []),
         ...caps,
-      ].some((term) => !validText(term) || term.trim() !== term || /[,，、;；]/u.test(term))
+      ].some((term) => !validText(term) || term.trim() !== term || /[,，、;；\p{Cc}\p{Bidi_Control}]/u.test(term))
     )
       return false;
   }

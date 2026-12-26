@@ -198,11 +198,11 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     denied: query.data === null,
     stale,
     placeScope,
-    async readHead(signal: AbortSignal) {
+    async readHead(signal: AbortSignal, visible: (items: Batch['entries']) => string[]) {
       const page = await read(firstPosition(), signal);
       if (!active() || client.getQueryData(queryKey) !== data) return;
       if (page === null) return 'denied' as const;
-      if (page !== 'stale' && !page.partial) return page.entries.map((item) => item.id);
+      if (page !== 'stale' && !page.partial) return visible(page.entries);
     },
     onRefused() {
       if (active() && client.getQueryData(queryKey) === data) client.setQueryData(queryKey, null);
