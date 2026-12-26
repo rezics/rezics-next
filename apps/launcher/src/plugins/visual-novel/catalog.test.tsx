@@ -39,7 +39,7 @@ test('the VNDB panel waits for explicit search, review, field selection and save
     expect(api.searchVisualNovelCatalog).not.toHaveBeenCalled();
     await click('Search VNDB');
     expect(api.searchVisualNovelCatalog).toHaveBeenCalledWith('Sky', expect.any(String));
-    await click('Review v17');
+    await click('Review Blue Sky');
     expect(text()).toContain('Replaces “Local title”');
     await input('released', '2021');
     await click('Copy selected fields');

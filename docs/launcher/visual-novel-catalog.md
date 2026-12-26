@@ -1,7 +1,8 @@
 # Visual novel catalog
 
 Open a visual novel in **Library** and choose **Catalog**. Each installation has its own entry. Enter a
-catalog title and optionally its original title, developers, release date, VNDB ID and VNDB developer IDs.
+catalog title and optionally its original title, developers and release date. Open **VNDB references**
+to check or edit the title and developer IDs offline.
 Use **Save catalog details** to keep the entry on this device. Dates accept a year, a year and month,
 a full calendar date, or `TBA`. For multiple developers, list their producer IDs in the same order,
 separated by commas. Leave unknown values blank.
@@ -12,7 +13,7 @@ separated by commas. Leave unknown values blank.
    to the public [VNDB Kana API](https://api.vndb.org/kana). No REZICS or VNDB account is needed.
    Search is optional. Starting the launcher, opening Catalog, installing a game, typing and reconnecting
    make no lookup requests.
-2. Review a candidate by its ID, original script, developer and release date. **Review** shows each
+2. Compare titles by original script, developer and release date. A short code separates identical matches. **Review** shows each
    proposed value beside any value it would replace. Only empty fields are preselected.
 3. Choose the fields to copy. Check related developer names and IDs together. **Copy selected fields**
    updates the editable draft. Correct any mismatches, then save or discard the draft.
