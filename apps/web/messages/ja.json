@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Realm {realm} の選択したアカウント: {account}。",
   "realm_members_selected_failed": "選択したアカウントを読み込めませんでした。このアカウントを再試行してください。",
   "realm_members_selected_unavailable": "選択したアカウントは利用できません。",
+  "realm_members_self_protected": "まだメンバーではありませんが、メンバーを管理できます。参加するには、別の管理者に追加を依頼してください。",
   "realm_members_sparse": "このページに表示されているアカウントはありません。続きのページがあります。",
   "realm_members_unavailable": "メンバー管理は現在利用できません。",
   "realm_members_unknown_command": "追加の結果は不明です。同じリクエストを再試行してください。",

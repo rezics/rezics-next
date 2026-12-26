@@ -82,7 +82,7 @@ import {
 } from './join.ts';
 import { banAccount, unbanAccount, listBans, RealmBanRoleError, RealmBanEpisodeConflictError } from './ban.ts';
 import { RealmBanInputError } from './contract/index.ts';
-import { readRealmMembershipInterval } from './membership.ts';
+import { readRealmMembershipInterval, realmJoinAllowedByVisibility } from './membership.ts';
 import {
   assertRealmMemberPageBytes,
   confirmRealmMemberSelection,
@@ -923,6 +923,7 @@ function sameIdentityAnchor(
 
 function memberActionAdvice(input: {
   realmId: string;
+  visibility: string;
   accountId: string;
   membership: 'member' | 'none';
   viewerId: string;
@@ -933,28 +934,22 @@ function memberActionAdvice(input: {
 }) {
   const activeIdentity = input.identity !== null && input.identity.state === 'active';
   const missingIdentity = input.identity === null;
-  const addMember =
-    input.membership === 'member'
-      ? prohibitedMemberAction('already_member')
-      : missingIdentity
-        ? uncertainMemberAction('identity_unavailable')
-        : input.identity?.state === 'deleted'
-          ? prohibitedMemberAction('deleted_account')
-          : input.banPermission === null
-            ? uncertainMemberAction()
-            : input.banPermission && input.ban?.banned
-              ? prohibitedMemberAction('already_banned')
-              : input.banPermission && !input.ban
-                ? uncertainMemberAction()
-                : !input.banPermission
-                  ? uncertainMemberAction()
-                  : availableMemberAction(
-                      'POST',
-                      `/v1/realms/${input.realmId}/members`,
-                      { accountId: input.accountId },
-                      202,
-                      'Accepted; a membership workflow may still be pending.',
-                    );
+  const addMember = (() => {
+    if (input.membership === 'member') return prohibitedMemberAction('already_member');
+    if (missingIdentity) return uncertainMemberAction('identity_unavailable');
+    if (input.identity?.state === 'deleted') return prohibitedMemberAction('deleted_account');
+    if (!input.banPermission || !input.ban) return uncertainMemberAction();
+    if (input.ban.banned) return prohibitedMemberAction('already_banned');
+    if (!realmJoinAllowedByVisibility(input.visibility, input.viewerId, input.accountId))
+      return prohibitedMemberAction('not_authorized');
+    return availableMemberAction(
+      'POST',
+      `/v1/realms/${input.realmId}/members`,
+      { accountId: input.accountId },
+      202,
+      'Accepted; a membership workflow may still be pending.',
+    );
+  })();
   const authorityAction = (allowMissingIdentity = false) => {
     if (input.banPermission === null) return uncertainMemberAction();
     if (!input.banPermission) return prohibitedMemberAction('not_authorized');
@@ -2632,6 +2627,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
                 banState: banState(member.accountId),
                 actions: memberActionAdvice({
                   realmId,
+                  visibility: finalRealm.visibility,
                   accountId: member.accountId,
                   viewerId: actor.accountId,
                   episode: memberEpisode,
@@ -2657,6 +2653,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
                       banState: banState(selected.accountId),
                       actions: memberActionAdvice({
                         realmId,
+                        visibility: finalRealm.visibility,
                         accountId: selected.accountId,
                         viewerId: actor.accountId,
                         episode: memberEpisode,

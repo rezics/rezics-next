@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Compte sélectionné {account} dans le Realm {realm}.",
   "realm_members_selected_failed": "Le compte sélectionné n’a pas pu être chargé. Réessayez ce compte.",
   "realm_members_selected_unavailable": "Le compte sélectionné est indisponible.",
+  "realm_members_self_protected": "Vous pouvez gérer les membres sans en faire partie. Pour rejoindre ce groupe, demandez à un autre gestionnaire de vous ajouter.",
   "realm_members_sparse": "Aucun compte n’est affiché sur cette page. D’autres pages sont disponibles.",
   "realm_members_unavailable": "La gestion des membres est actuellement indisponible.",
   "realm_members_unknown_command": "Le résultat de l’ajout est inconnu. Réessayez la même demande.",

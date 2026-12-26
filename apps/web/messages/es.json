@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Cuenta seleccionada {account} en el Realm {realm}.",
   "realm_members_selected_failed": "No se pudo cargar la cuenta seleccionada. Reintenta esta cuenta.",
   "realm_members_selected_unavailable": "La cuenta seleccionada no está disponible.",
+  "realm_members_self_protected": "Aún no eres miembro. Ya puedes gestionar a los miembros. Para unirte, pide a otro administrador que te añada.",
   "realm_members_sparse": "No se muestran cuentas en esta página. Hay más páginas disponibles.",
   "realm_members_unavailable": "La administración de miembros no está disponible actualmente.",
   "realm_members_unknown_command": "Se desconoce el resultado de añadir. Reintenta la misma solicitud.",

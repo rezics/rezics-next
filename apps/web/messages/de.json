@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Ausgewähltes Konto {account} im Realm {realm}.",
   "realm_members_selected_failed": "Das ausgewählte Konto konnte nicht geladen werden. Versuche es mit diesem Konto erneut.",
   "realm_members_selected_unavailable": "Das ausgewählte Konto ist nicht verfügbar.",
+  "realm_members_self_protected": "Du bist noch kein Mitglied und kannst bereits Mitglieder verwalten. Bitte eine andere Person mit Verwaltungsrechten, dich aufzunehmen.",
   "realm_members_sparse": "Auf dieser Seite werden keine Konten angezeigt. Weitere Seiten sind verfügbar.",
   "realm_members_unavailable": "Die Mitgliederverwaltung ist derzeit nicht verfügbar.",
   "realm_members_unknown_command": "Das Ergebnis des Hinzufügens ist unbekannt. Wiederhole dieselbe Anfrage.",

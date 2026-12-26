@@ -6,6 +6,11 @@ authority. The installed route uses the session-scoped native source; `boundedRe
 unavailable composition fixture with no network calls. An ordinary member receives no roster or commands from this
 interface.
 
+The browser passes the handle lookup and write operations into the native source. Keep its live page bound
+until the roster read resolves. Copying the source with a spread reads the initial zero and discards the first
+valid page. An explicit self-join refusal on the manager's own absent account explains who can add them.
+Unknown advice does not establish a ban or permission to add.
+
 Decision: management discovery uses the existing exact-Realm `realm.update` permission or current appearance
 `canManage` observation, both owned by `realm:manage`; ban-list admission and Space-only grants do not qualify.
 The management host supplies these observations without a new probe or a private query snapshot.

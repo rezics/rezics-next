@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Realm {realm}의 선택한 계정: {account}.",
   "realm_members_selected_failed": "선택한 계정을 불러오지 못했습니다. 이 계정을 다시 시도하세요.",
   "realm_members_selected_unavailable": "선택한 계정을 사용할 수 없습니다.",
+  "realm_members_self_protected": "아직 멤버가 아니지만 멤버를 관리할 수 있습니다. 가입하려면 다른 관리자에게 추가를 요청하세요.",
   "realm_members_sparse": "이 페이지에 표시된 계정이 없습니다. 페이지가 더 있습니다.",
   "realm_members_unavailable": "멤버 관리는 현재 사용할 수 없습니다.",
   "realm_members_unknown_command": "추가 결과를 알 수 없습니다. 같은 요청을 다시 시도하세요.",

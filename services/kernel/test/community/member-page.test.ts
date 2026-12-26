@@ -97,6 +97,10 @@ test.serial(
     const ownerInspection = await json<{
       selected: { actions: { ban: { state: string; reason?: string } } };
     }>(await call('GET', `${memberPath(currentRealm)}?accountId=${fixture.owner.id}`));
+    expect(ownerInspection.selected).toMatchObject({
+      membership: 'none',
+      actions: { addMember: { state: 'available', body: { accountId: fixture.owner.id } } },
+    });
     expect(ownerInspection.selected.actions.ban).toMatchObject({
       state: 'prohibited',
       reason: 'protected_owner_or_moderator',
@@ -302,7 +306,18 @@ test.serial('readers cannot enumerate the management roster and suspension or co
   expect(denied.status).toBe(403);
 
   const protectedRealm = await realm('protected');
-  const concealed = await call('GET', memberPath(protectedRealm), fixture.outsider);
+  const roster = memberPath(protectedRealm);
+  const owner = await json(await call('GET', `${roster}?accountId=${fixture.owner.id}`));
+  expect(owner).toMatchObject({
+    selected: {
+      accountId: fixture.owner.id,
+      membership: 'none',
+      actions: { addMember: { state: 'prohibited', reason: 'not_authorized' } },
+    },
+  });
+  const self = await call('POST', roster, fixture.owner, { accountId: fixture.owner.id });
+  expect(await json(self, 403)).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+  const concealed = await call('GET', roster, fixture.outsider);
   const missing = await call('GET', `/v1/realms/${fixture.unknown.realm}/members`, fixture.outsider);
   expect(concealed.status).toBe(404);
   const { request_id: concealedRequest, ...concealedBody } = await concealed.json();

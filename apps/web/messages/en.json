@@ -12505,6 +12505,7 @@
   "realm_members_selected_account_in_realm": "Selected account {account} in Realm {realm}.",
   "realm_members_selected_failed": "The selected account could not be loaded. Retry this account.",
   "realm_members_selected_unavailable": "The selected account is unavailable.",
+  "realm_members_self_protected": "You’re not a member. You can manage members now. Ask another manager if you want to join.",
   "realm_members_sparse": "No accounts are shown on this page. More pages are available.",
   "realm_members_unavailable": "Member management is currently unavailable.",
   "realm_members_unknown_command": "The add result is unknown. Retry the same request.",

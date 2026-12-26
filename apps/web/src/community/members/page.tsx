@@ -483,9 +483,11 @@ function MembersView({
                         ? m.realm_members_current()
                         : selected.membership === 'pending'
                           ? m.realm_members_pending()
-                          : selected.membership === 'none'
-                            ? m.realm_members_nonmember()
-                            : m.realm_members_actions_unavailable()}
+                          : selected.advice.add === 'another-manager'
+                            ? m.realm_members_self_protected()
+                            : selected.membership === 'none'
+                              ? m.realm_members_nonmember()
+                              : m.realm_members_actions_unavailable()}
                     </p>
                   )}
                 </div>
