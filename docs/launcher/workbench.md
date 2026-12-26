@@ -68,7 +68,8 @@ precedes selecting a provider, so installation order has no effect. Keep distinc
 let the player select one. On disk, `local`, `visual-novel` and `minecraft` still describe storage and
 launch behavior. New overlay views, game matches and loader rules require no additions to that union.
 
-Version 1 supports declarative controls and bounded JavaScript functions. The host projects display data,
+Version 1 supports declarative controls and [isolated JavaScript and WebAssembly providers](extension-sdk.md#script-contract).
+The host projects display data,
 validates results and owns side effects. A script receives only its declared operation's inputs. The
 [existing compiled plugins](../launcher.md#bundled-plugins) still include privileged React and native code.
 A compiled integration must gain a tested public equivalent before its private implementation can be removed.
@@ -127,7 +128,7 @@ classes, including saves, conflict handling and retention.
 | Author with an agent | Typed SDK, schema, examples, local project generation, CLI and scoped MCP, fixture debugging and package preparation. | A second local profile exercises transfer. Repeat with the installed CLI on a separate disconnected computer. |
 | Install and update independently | Local files, GitHub Releases and signed REZICS listings, repository identity, reviewed permissions, rollback and safe mode. | Verify repository transfer, key custody and retirement on an installed build. Private repositories are outside the public catalogue. |
 | Discover support in REZICS | [Authorized shelves](rezics-shelf.md), Subject links, Web handoff, [publisher review and release history](marketplace.md#rezics-catalogue-boundary), reporting, withdrawal and revocation. | Check an already installed release after revocation and an independent file update while offline. |
-| Extend privileged behavior safely | Isolated QuickJS execution, bounded activity history, reviewed file operations, cancellation and interruption for play. | Verify a hung provider cannot block play on packaged Windows. Keep additional native privileges out of guest scripts. |
+| Extend privileged behavior safely | Isolated QuickJS and WebAssembly execution, bounded activity history, reviewed file operations, cancellation and interruption for play. | Verify a hung provider cannot block play on packaged Windows. Keep additional native privileges out of guest scripts. |
 | Move a game to a second computer | [Data and sync](cloud-sync.md), selected Library sources, linked installations, private save branches and reviewed Activity. | Complete the two-computer journey after a conflict, a clear, an interrupted transfer and a lost acknowledgement. |
 | Review background work | [Task Hub](tasks.md) collects Host work and local recovery choices. Agents request a reviewed plan for a selected installation. | Interrupt a backup and resume from the installed desktop with the network disconnected. |
 | Operate across platforms | Windows x64 is the release target. Local development fixtures cover additional environments. | Independent Linux and macOS packaging, path, shortcut, account-storage and Overlay evidence before claiming support. |

@@ -14,6 +14,12 @@ for windowed and borderless games.
 
 Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
 
+Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
+To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
+For a BepInEx game, [prepare a Thunderstore profile](launcher/thunderstore.md) from local archives and
+check the exact dependencies and file destinations. The profile stays separate from the game folder.
+Extension authors can also [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers).
+
 ## Desktop ownership
 
 [Launcher](../apps/launcher/README.md) owns Electron Main, preload actions and the React desktop interface.

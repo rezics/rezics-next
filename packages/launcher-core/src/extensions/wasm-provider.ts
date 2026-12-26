@@ -118,7 +118,8 @@ export function evaluateWasm(encoded: string, { data, compileOnly }: ProviderReq
     if (length < 0) throw new ProviderError('script');
     if (length > valueLimit) throw new ProviderError('size');
     try {
-      const json = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(output, output + length));
+      // Even memory.grow(0) can detach the view used to pass the input.
+      const json = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(memory.buffer, output, length));
       JSON.parse(json);
       return json;
     } catch {

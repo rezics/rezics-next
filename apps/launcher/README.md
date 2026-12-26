@@ -118,6 +118,12 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
+Use trusted modules with `run`. They have the host process's local access. The
+[Steam shortcut guide](../../docs/launcher/steam-shortcuts.md) covers creating a shortcut with the
+installed Windows host. The [Thunderstore guide](../../docs/launcher/thunderstore.md) covers reviewing
+local packages and preparing a separate BepInEx profile. Both workflows bind confirmation to the preview.
+For a distributed extension, use the [isolated provider API](../../docs/launcher/extension-sdk.md#script-contract).
+
 The desktop opens local games with or without a Subject link. In **REZICS online**, use a
 [named device session](../../docs/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
 storage is optional. The command line never reads the desktop credential.

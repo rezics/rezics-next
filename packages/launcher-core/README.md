@@ -4,6 +4,10 @@ Import `@rezics/launcher-core` for `createLauncher`, which manages local install
 The [package entry](src/index.ts) lists its public exports. For a local module that calls the installed host, use the
 [headless Launcher guide](../../apps/launcher/README.md#headless-launcher-host).
 
+Use `launcher.steamShortcuts` to [review and append one Steam shortcut](../../docs/launcher/steam-shortcuts.md).
+Use `launcher.thunderstore` to [assemble an offline BepInEx profile](../../docs/launcher/thunderstore.md).
+The trusted host owns both APIs. Workbench scripts cannot call them.
+
 The [curated add-on planner](src/packages.ts) collects exact release requirements and uses the
 [shared resolver](../distribution/SOLVER.md) to validate all incoming edges and order the preview.
 Review and installation independently read the current releases. Compatibility, artifact integrity,
