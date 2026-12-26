@@ -11,6 +11,7 @@ import {
   atlasIntroductionFor,
   ferryman,
   ferrymanIntroduction,
+  ferryImage,
   book,
   bookAuthor,
   bookPublisher,
@@ -27,7 +28,7 @@ import { classicBook, classicSummary } from '../fixtures/classic-books';
 import { documentText, documentProse } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
 import { cardReadingItems } from './feed-card-reading';
-import { illustratedPost, readingExamples, shortIntroduction, ferryImage } from './feed-introductions';
+import { illustratedPost, readingExamples, shortIntroduction } from './feed-introductions';
 import { QUESTION } from '../../ratings/question-ids';
 import { homeRatingScale } from '../../features/feed/home-work-library/contract';
 import { collectionReviewCard, collectionReviewIds } from './a-collection-review';

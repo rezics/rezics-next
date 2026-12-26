@@ -17,7 +17,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { feedPostByline } from '../feed/card-attribution';
-import { feedCardLabel } from '../feed/card-presentation';
+import { feedCardLabel, feedSubjectAbout } from '../feed/card-presentation';
 import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
 import type { FeedItem } from './home-feed-read';
 
@@ -57,13 +57,7 @@ export function HomeExplore({
       className={compact ? 'pt-1 @min-[40rem]/community-feed:hidden' : 'hidden @min-[40rem]/community-feed:block'}
     >
       {!compact && <h2 className="flex min-h-11 items-center px-3 text-base font-semibold">{heading}</h2>}
-      <ul
-        className={
-          compact
-            ? cn('grid min-w-0 grid-cols-2 gap-x-2', !following && '@min-[32rem]/community-feed:grid-cols-4')
-            : 'grid min-w-0 gap-1'
-        }
-      >
+      <ul className={compact ? 'flex min-w-0 flex-wrap items-center justify-between gap-x-1' : 'grid min-w-0 gap-1'}>
         {links.map(({ href, label, Icon }) => (
           <li key={href} className="min-w-0">
             <a
@@ -76,7 +70,7 @@ export function HomeExplore({
               }}
               className={cn(
                 'flex min-h-11 min-w-0 items-center rounded-md text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-                compact ? 'gap-1 px-1' : 'gap-3 px-3 py-1',
+                compact ? 'gap-1 px-1 @max-[26rem]/community-feed:[&_svg]:hidden' : 'gap-3 px-3 py-1',
               )}
             >
               <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -119,8 +113,14 @@ export function HomePageOutline({
       <h2 className="px-3 pb-2 text-sm font-semibold">{heading}</h2>
       <ul className="grid min-w-0 gap-1">
         {entries.map((item) => {
-          const title = homeFeedTitle(item, locale);
-          const language = 'label' in item.summary ? item.summary.label?.language : undefined;
+          const about = feedSubjectAbout(item);
+          const unnamed = about && 'label' in item.summary && !item.summary.label?.value.trim();
+          const title = unnamed ? about.text || m.inbox_notice_open_subject({}, options) : homeFeedTitle(item, locale);
+          const language = unnamed
+            ? about.language
+            : 'label' in item.summary
+              ? item.summary.label?.language
+              : undefined;
           return (
             <li key={item.id} className="min-w-0">
               <Button
@@ -140,7 +140,7 @@ export function HomePageOutline({
                       ? m.home_continue_heading({}, options)
                       : (feedPostByline(item, locale) ?? feedCardLabel(item, locale))}
                   </span>
-                  <bdi className="leading-snug" lang={language}>
+                  <bdi className="line-clamp-2 leading-snug" lang={language}>
                     {title}
                   </bdi>
                 </span>

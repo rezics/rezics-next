@@ -6,21 +6,6 @@ import { book, bookId, bookLong, bookPublisher, bookShort, bookSummary } from '.
 import { conversationAuthor, conversationDiscussion, discussionAuthors } from './board-conversation';
 import { authoredReadingPage } from './thread-reading-page';
 
-export const ferryImage = {
-  alt: 'A paper lantern drifting above a boat at night',
-  image: {
-    id: '0193c100-0001-7000-8000-000000000001',
-    containerId: bookId(2132),
-    digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
-    width: 320,
-    height: 480,
-    variants: [{ format: 'webp' as const, width: 320, height: 480 }],
-    placeholder: null,
-    focalPoint: null,
-    credit: null,
-  },
-};
-
 const examples = new Map<string, typeof conversationDiscussion>();
 function example(
   id: string,
@@ -85,20 +70,40 @@ export function illustratedPost(locale: string): FeedItem {
         'When I got lost in the woods I thought the lanterns lit the path. At the end I could see they lit a faded bus stop sign.',
         'The last card shows the signal station at dawn. A friend put all six side by side. One line runs all the way from the first to the last.',
       ];
-  const body = fromMarkdown(
+  const original = fromMarkdown(
     [
       lines[0],
       lines[1],
       ...photos.flatMap(({ alt, image }, index) => [lines[index + 2], `![${alt}](${image.id})`]),
     ].join('\n\n'),
   );
-  body.doc.content![0]!.content!.unshift(
-    {
-      type: 'extensionInline',
-      attrs: { definition: 'rezics.subject', version: '1', payload: { subjectId: book.id, label }, fallback: label },
+  const [first, ...rest] = original.doc.content!;
+  const body: typeof original = {
+    ...original,
+    doc: {
+      ...original.doc,
+      content: [
+        {
+          ...first!,
+          content: [
+            {
+              type: 'extensionInline',
+              attrs: {
+                id: 'reading-subject',
+                definition: 'rezics.subject',
+                version: '1',
+                payload: { subjectId: book.id, label },
+                fallback: label,
+              },
+            },
+            { type: 'text', text: chinese ? '，' : ' — ' },
+            ...first!.content!,
+          ],
+        },
+        ...rest,
+      ],
     },
-    { type: 'text', text: chinese ? '，' : ' — ' },
-  );
+  };
   const thread = example(
     id,
     chinese ? '港口明信片' : 'Postcards from the harbour',

@@ -9,7 +9,7 @@ export function PostSubjectLink({ subjectId, label, locale }: { subjectId: strin
   return (
     <a
       href={subjectHref({ id: subjectId, label }, locale).href}
-      className="pointer-events-auto relative text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="pointer-events-auto relative text-primary underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
     >
       {label}
     </a>

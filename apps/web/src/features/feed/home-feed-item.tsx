@@ -111,10 +111,11 @@ export function homeFeedItemPresentation(
     linkPreview,
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
+    density: 'compact',
     className: cn(
-      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere',
+      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere [--action-fill:transparent]',
       '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1',
-      '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground',
+      '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground [&_[data-content-item-slot=title]]:font-medium',
       '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
       !hasIdentity && '[&_[data-content-item-slot=preview]]:mt-0',
     ),
@@ -129,9 +130,13 @@ export function homeFeedItemPresentation(
                 <FeedCardByline item={item} locale={locale} now={now} />
               ) : (
                 <>
-                  {visual}
+                  {visual && (
+                    <div data-content-item-slot="visual" className="shrink-0">
+                      {visual}
+                    </div>
+                  )}
                   {named ? (
-                    <div className="min-w-0 [&_h2]:truncate [&_h3]:truncate [&_h4]:truncate">{heading}</div>
+                    <div className="min-w-0 [&_[data-content-item-slot=title]]:truncate">{heading}</div>
                   ) : (
                     hidden
                   )}
@@ -140,12 +145,7 @@ export function homeFeedItemPresentation(
               )}
             </div>
           </FeedCardHeader>
-          {conversation &&
-            (showHeadline ? (
-              <div className="mt-1 [&_[data-content-item-slot=title]]:font-medium">{heading}</div>
-            ) : (
-              hidden
-            ))}
+          {conversation && (showHeadline ? <div className="mt-1">{heading}</div> : hidden)}
         </>
       );
     },

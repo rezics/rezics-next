@@ -12,11 +12,12 @@ const ExactPostProse = lazy(() =>
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Measure with the actual typeface, writing direction, column and localized control. */
-function fitOpening(host: HTMLElement, text: string, more: string, continued: boolean) {
+function fitOpening(host: HTMLElement, text: string, more: string, continued: boolean, language?: string) {
   const sample = host.ownerDocument.createElement('div');
   sample.className = 'pointer-events-none invisible absolute inset-x-0 top-0';
   sample.setAttribute('aria-hidden', 'true');
   const copy = sample.appendChild(host.ownerDocument.createElement('bdi'));
+  if (language) copy.lang = language;
   copy.textContent = text;
   host.append(sample);
   try {
@@ -65,19 +66,30 @@ export function TextContentPreview({ text, locale, language, subjectId, revision
   useLayoutEffect(() => {
     const element = host.current!;
     if (details.current?.open) setOpen(true);
+    let width = 0;
+    let frame = 0;
     const measure = () => {
-      if (element.clientWidth) setEnd(fitOpening(element, text, more, continued));
+      width = element.clientWidth;
+      if (width) setEnd(fitOpening(element, text, more, continued, language));
     };
     measure();
     const fonts = element.ownerDocument.fonts;
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    // Expanding, loading and collapsing also change height. None changes the available line width.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            if (width !== element.clientWidth) frame = requestAnimationFrame(measure);
+          });
     observer?.observe(element);
     fonts?.addEventListener('loadingdone', measure);
     return () => {
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       fonts?.removeEventListener('loadingdone', measure);
     };
-  }, [text, more, continued]);
+  }, [text, more, continued, language]);
 
   useLayoutEffect(() => {
     const panel = details.current;
@@ -90,6 +102,13 @@ export function TextContentPreview({ text, locale, language, subjectId, revision
       control.focus({ preventScroll: true });
       window.scrollBy({ top: offset, behavior: 'instant' });
       return;
+    }
+    // If Expand was near the navigation, reveal one new line above the floating control.
+    if (returnTop.current !== null && getComputedStyle(control).position === 'sticky') {
+      const line = parseFloat(getComputedStyle(panel).lineHeight);
+      const firstUnread = returnTop.current + (control.offsetHeight + line) / 2;
+      const overlap = firstUnread + line - control.getBoundingClientRect().top;
+      if (overlap > 0) window.scrollBy({ top: overlap, behavior: 'instant' });
     }
     // CSS pins the control inside its own prose. Decoration follows its resting position.
     const place = () => {
@@ -159,20 +178,20 @@ export function TextContentPreview({ text, locale, language, subjectId, revision
               {m.disclosure_show_less({}, options)}
             </span>
           </NativeDisclosureSummary>
-          {revision
-            ? open && (
-                <Suspense fallback={pending}>
-                  <ExactPostProse
-                    identity={revision}
-                    locale={locale}
-                    {...(subjectId && language ? { subjectId, language } : {})}
-                    pending={pending}
-                  >
-                    {paragraph}
-                  </ExactPostProse>
-                </Suspense>
-              )
-            : paragraph(prose(text))}
+          {revision && open ? (
+            <Suspense fallback={pending}>
+              <ExactPostProse
+                identity={revision}
+                locale={locale}
+                {...(subjectId && language ? { subjectId, language } : {})}
+                pending={pending}
+              >
+                {paragraph}
+              </ExactPostProse>
+            </Suspense>
+          ) : (
+            paragraph(prose(text))
+          )}
         </details>
       )}
     </div>

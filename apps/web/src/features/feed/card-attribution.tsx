@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { RecordedVote } from '../../threads/recorded-vote';
 import { ActivityTime } from '@rezics/ui/relative-time';
@@ -61,6 +62,7 @@ export function feedPostByline(item: FeedItem, locale: string) {
 export function WorkByline({ item, locale }: { item: FeedItem; locale: string }) {
   if (!('label' in item.summary)) return null;
   const authors = item.summary.authors;
+  const summaryName = item.summary.label?.value.trim();
   if (!authors?.length) return null;
   const parts = new Intl.ListFormat(locale, { type: 'conjunction', style: 'narrow' }).formatToParts(
     authors.map(({ label }) => label.value),
@@ -69,8 +71,16 @@ export function WorkByline({ item, locale }: { item: FeedItem; locale: string })
   return (
     <span
       data-feed-work-authors
-      className="min-w-0 truncate focus-within:overflow-visible focus-within:whitespace-normal"
+      className={cn(
+        'min-w-0 truncate focus-within:overflow-visible focus-within:whitespace-normal',
+        summaryName && 'shrink-[6] @max-[20rem]/content-item:hidden',
+      )}
     >
+      {summaryName && (
+        <span aria-hidden className="me-2">
+          ·
+        </span>
+      )}
       {parts.map((part) => {
         if (part.type === 'literal') return part.value;
         const { id, label } = authors[next++]!;

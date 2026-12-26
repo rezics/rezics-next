@@ -171,6 +171,12 @@ html[data-client-load-failed]:not([data-hydrated]) [data-session-pending] {
   display: contents;
 }
 
+/* Disclosed labels remain mutually exclusive even when rendered as flex children. */
+.feed-passage > details:not([open]) > summary > [data-disclosure-state='open'],
+.feed-passage > details[open] > summary > [data-disclosure-state='closed'] {
+  display: none;
+}
+
 .feed-passage .feed-expand-label {
   display: inline-block;
   min-width: 2.75rem;
@@ -230,6 +236,19 @@ html[data-client-load-failed]:not([data-hydrated]) [data-session-pending] {
       0 2px 12px #0002,
       0 1px 2px #0001,
       inset 0 0 0 1px var(--border);
+  }
+
+  /* Feather only the lines passing under a floating control. The last line and gallery stay clear. */
+  .feed-passage > details[open]:has(> summary[data-floating]:not([data-clipped]))::after {
+    content: '';
+    position: sticky;
+    z-index: 24;
+    order: 2;
+    bottom: max(var(--bottom-nav-height, 0px), env(safe-area-inset-bottom, 0px));
+    height: 4.5rem;
+    margin-top: -4.5rem;
+    background: linear-gradient(to bottom, transparent, var(--background) 88%);
+    pointer-events: none;
   }
 
   .feed-passage > details[open] > summary[data-clipped]:not(:focus-visible) {
