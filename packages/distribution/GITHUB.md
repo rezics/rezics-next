@@ -37,6 +37,14 @@ An [explicit tag](https://docs.github.com/en/rest/releases/releases#get-a-releas
 can identify a published prerelease. Drafts are excluded. A tag alone cannot prove unchanged bytes.
 Compare the IDs and SHA-256 with prior observations before reusing a location.
 
+The public review keeps a usable [publisher label](https://docs.github.com/en/rest/releases/assets#update-a-release-asset)
+in `assets[].publisherLabel`. Check it beside the actual filename. For example, two ZIP files may carry
+different architecture or source-package notes. A distinct label of up to 250 characters also appears in
+`item.descriptions.und`. The provider supplies no language tag. A longer description stays in the review
+in full so the reviewer can preserve qualifications when writing a shorter description. Empty or malformed
+labels are omitted. The file name, distribution location and technical statements keep their own values.
+Publisher wording alone cannot establish compatibility, permission to use the file or a release channel.
+
 Each item cites the exact release page and the [asset metadata](https://docs.github.com/en/rest/releases/assets#get-a-release-asset).
 It records the GitHub location, positive byte count, reported MIME type when supported and the
 published SHA-256 when present. Without that checksum the [file source](src/catalogue-files.ts) stays
