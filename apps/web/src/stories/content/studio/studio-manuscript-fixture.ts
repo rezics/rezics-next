@@ -1,5 +1,6 @@
 import { createKernelClient } from '@rezics/client';
-import { fromPlainText } from '@rezics/document';
+import { signalDesk, trialChapters } from './narrata-trial-fixture';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import { choiceBlock } from '@rezics/narrata';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -63,6 +64,7 @@ type Scenario =
   | 'conflict'
   | 'first-save-changed'
   | 'many'
+  | 'trial'
   | 'branching'
   | 'empty'
   | 'placed'
@@ -137,6 +139,17 @@ async function manuscriptResponses(scenario: Scenario) {
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
+  }
+
+  if (scenario === 'trial') {
+    for (const { document, occurrence, input } of trialChapters(id)) {
+      await save(id(document), input);
+      items.push({
+        kind: 'chapter', availability: 'available', occurrenceId: id(occurrence), parentId: null,
+        position: items.length, title: input.title, target: target(versions.get(id(document))![0]!), selectedLanguage: 'en',
+      });
+    }
+    await save(id(80), signalDesk(id, true));
   }
 
   if (scenario === 'branching') {
@@ -255,6 +268,7 @@ async function manuscriptResponses(scenario: Scenario) {
     }
   }
 
+  const structures = new Map<string, typeof items>([[headRevisionId, [...items]]]);
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
   const entries = new Map<string, string>();
@@ -326,6 +340,7 @@ async function manuscriptResponses(scenario: Scenario) {
     }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
+  structures.set(headRevisionId, [...items]);
   let lostReceipt: { key: string; revisionId: string } | undefined;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
@@ -366,6 +381,39 @@ async function manuscriptResponses(scenario: Scenario) {
         catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null,
         items: cursor ? items.slice(20) : items.slice(0, 20),
         nextCursor: cursor ? null : 'west-bank',
+      });
+    }
+    const resource = pathname.slice(catalogue.length + '/occurrences/'.length).split('/');
+    if (method === 'GET' && pathname.startsWith(catalogue + '/occurrences/') && searchParams.get('kind') === 'structure') {
+      const [occurrenceId, endpoint] = resource;
+      const revisionId = searchParams.get('revisionId') ?? headRevisionId;
+      const row = structures.get(revisionId)?.find((item) => item.occurrenceId === occurrenceId);
+      if (row?.availability !== 'available' || row.kind !== 'chapter' || !('documentId' in row.target)) return missing();
+      const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
+      const translations = scenario === 'trial' && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
+      const language = searchParams.get('language');
+      const occurrence = translations && language === 'fr'
+        ? { ...row, target: target(translations), title: translations.title, selectedLanguage: 'fr' }
+        : row;
+      if (endpoint === 'metadata') return Response.json({ ...revision, occurrence });
+      if (endpoint === 'languages') return Response.json({
+        ...revision, occurrenceId, nextCursor: null,
+        items: [
+          ...(row.selectedLanguage ? [{ language: row.selectedLanguage, title: row.title, target: row.target, isDefault: true }] : []),
+          ...(translations ? [{ language: 'fr', title: translations.title, target: target(translations), isDefault: false }] : []),
+        ],
+      });
+      const pin = occurrence.target;
+      if (endpoint !== 'body' || !('documentId' in pin) || searchParams.get('targetDocumentId') !== pin.documentId ||
+          searchParams.get('targetRevisionId') !== pin.revisionId || searchParams.get('targetSha256') !== pin.sha256 ||
+          (language && occurrence.selectedLanguage !== language)) return missing();
+      const saved = versions.get(pin.documentId)?.find((view) => sameHostedTarget(view, pin));
+      if (!saved) return missing();
+      const bytes = new TextEncoder().encode(serializeDocument(saved.body));
+      return Response.json({
+        ...revision, occurrence, selectedLanguage: occurrence.selectedLanguage ?? null,
+        document: { encoding: 'base64', canonicalBytes: btoa(Array.from(bytes, (n) => String.fromCharCode(n)).join('')),
+          sha256: pin.sha256, authorId: saved.authorId, licence: saved.licence },
       });
     }
     if (searchParams.has('cursor')) return missing();
@@ -440,6 +488,7 @@ async function manuscriptResponses(scenario: Scenario) {
       ) return stale();
       items[index] = { ...item, target, title };
       headRevisionId = id(++sequence);
+      structures.set(headRevisionId, [...items]);
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
@@ -466,6 +515,7 @@ async function manuscriptResponses(scenario: Scenario) {
         target: pinned,
       });
       headRevisionId = id(++sequence);
+      structures.set(headRevisionId, [...items]);
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (pathname === documents) {

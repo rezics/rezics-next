@@ -245,7 +245,7 @@ export const ReturnToEnding: Story = {
     await press('Read the storm ledger', '阅读风暴日志');
     await press('Return to the signal desk', '返回信号台');
     await press('Relay the corrected course', '发出订正后的航向');
-    await press(copy.previous, copy.previous);
+    await press(copy.lastFork, copy.lastFork);
     await press('Close the causeway for the night', '封闭堤道至天亮');
     await userEvent.click(await canvas.findByText(copy.history));
     const visits = within(await page.findByRole('dialog', { name: copy.history }));
