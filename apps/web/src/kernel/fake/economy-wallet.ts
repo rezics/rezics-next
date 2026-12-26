@@ -5,7 +5,7 @@ import { storyAccountId, storyViewerId } from './identities';
 
 type Balance = WalletViewData['directory']['balances'][number];
 type Entry = NonNullable<WalletViewData['statement']>['entries'][number];
-type Population = 'large' | 'sparse' | 'empty';
+type Population = 'repeated' | 'large' | 'sparse' | 'empty';
 
 export const walletFixtureSize = { balances: 241, entries: 257 } as const;
 export const walletFixtureLongAsset = 'TEST-CREDIT-000-CREATOR-REVENUE-RESERVE-WITH-LONG-ASSET-NAME';
@@ -152,11 +152,37 @@ export function prepareWalletTransferFixture(actor: 'sender' | 'recipient') {
   };
 }
 
+export const repeatedOperations = [
+  '018ffd3a-5401-7000-8000-f7cce63ba100',
+  '018ffd3a-5402-7000-8000-f7cce63ba100',
+  '018ffd3a-5403-7000-8000-f7cce63ba100',
+];
 export function prepareWalletFixture(population: Population) {
   return () => {
-    const statement = population === 'large' ? largeEntries() : population === 'sparse' ? sparseEntries : [];
+    const statement =
+      population === 'repeated'
+        ? [
+            ...repeatedOperations.map((id, index) => ({
+              ...transferEntry(id, '-2500'),
+              position: String(4 - index),
+              transactionId: walletFixtureTransaction(4 - index),
+              recordedAt: new Date(Date.UTC(2026, 10, 22, 7, index === 2 ? 23 : 24, 45 - index * 15)).toISOString(),
+            })),
+            { ...sparseEntries[2]!, postedDelta: '15000' },
+          ]
+        : population === 'large'
+          ? largeEntries()
+          : population === 'sparse'
+            ? sparseEntries
+            : [];
     const directory =
-      population === 'large' ? largeBalances(statement) : population === 'sparse' ? [primaryBalance] : [];
+      population === 'repeated'
+        ? [{ ...primaryBalance, posted: '7500', available: '7500', held: '0' }]
+        : population === 'large'
+          ? largeBalances(statement)
+          : population === 'sparse'
+            ? [primaryBalance]
+            : [];
     const fixture = { directory, statement };
     active = fixture;
     return () => {
@@ -208,7 +234,7 @@ export const routes: FakeRoute[] = [
       )
         return;
       const handle = new URL(request.url).searchParams.get('handle');
-      return handle === recipient.handle ? { status: 200, ...recipient } : { status: 404 };
+      return handle === recipient.handle ? { status: 200, __responseBody: recipient } : { status: 404 };
     },
   },
   {
@@ -225,7 +251,7 @@ export const routes: FakeRoute[] = [
         return;
       const transfer = fixture.transfer;
       const body = (await request.json()) as { recipientId?: string; amount?: string };
-      const key = request.headers.get('idempotency-key');
+      const key = JSON.parse(request.headers.get('idempotency-key') ?? 'null') as string | null;
       if (!key || body.recipientId !== recipient.id || body.amount !== amount) return { status: 400 };
       if (transfer.operationId) {
         return transfer.operationId === key ? { status: 200, operationId: key, transactionId } : { status: 422 };

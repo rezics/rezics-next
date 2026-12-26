@@ -182,7 +182,7 @@ export function CurrentViewerOwnVotesPage({
             candidate.dataset.ownVoteTarget === outcome.pair.targetId &&
             candidate.dataset.ownVoteQuestion === outcome.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -700,11 +700,12 @@ export function OwnVotesWorkspace({
               disabled={locked}
               onSelect={select}
               onVisit={(entry) => onDeparturePair?.(entry)}
-              selectedEditor={
+              selectedEditor={(references) =>
                 activeEntry && selectedCurrent() ? (
                   <OwnVoteEditor
                     key={votePairKey(activeEntry)}
                     entry={activeEntry}
+                    references={references}
                     locale={locale}
                     editing={editing}
                     dirty={dirty}

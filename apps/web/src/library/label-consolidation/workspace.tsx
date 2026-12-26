@@ -1,3 +1,4 @@
+import { currentShelfWorkContext } from '../shelf-work-context/context';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
@@ -280,6 +281,13 @@ export function ConsolidationWorkspace({
           source={{ id: page.label.id, name: page.label.name }}
           target={target}
           picked={picked}
+          visible={page.entries
+            .filter((entry) => entry.subject)
+            .map((entry) => ({
+              subjectId: entry.subjectId,
+              title: title(entry),
+              context: currentShelfWorkContext(entry, locale),
+            }))}
           query={query}
           cataloguePage={cataloguePage}
           catalogueRequest={catalogueRequest}

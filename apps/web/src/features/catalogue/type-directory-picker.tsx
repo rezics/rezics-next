@@ -1,3 +1,5 @@
+import { namedChoices } from './choice-names';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Check, Search } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -203,6 +205,21 @@ export function TypeDirectoryPicker({
 
   const { types: results, next, history } = page;
   const continued = history.at(-1) !== null;
+  const directoryNames = (rows: readonly CreateType[]) =>
+    namedChoices(rows, (row) => ({
+      title: row.label || m.catalogue_creation_type_unlabelled({}, options),
+      context: [row.description],
+      unlabelled: !row.label,
+    }));
+  const resultNames = directoryNames(results);
+  const offeredNames = directoryNames(offered ?? []);
+  // The selected descriptor may have been refreshed since this page of suggestions was read.
+  const selectedName =
+    selected &&
+    [...resultNames, ...offeredNames].find(
+      ({ item }) =>
+        item.id === selected.id && item.label === selected.label && item.description === selected.description,
+    );
   return (
     <div className="min-w-0 space-y-3">
       {selected && (
@@ -222,6 +239,7 @@ export function TypeDirectoryPicker({
             size="sm"
             className="ui-control-sm"
             aria-label={expanded ? m.rw_catalogue_keep({}, options) : m.rw_catalogue_change({}, options)}
+            aria-description={selectedName?.name}
             aria-expanded={expanded}
             aria-controls={panelId}
             disabled={disabled || selectionPending}
@@ -276,18 +294,21 @@ export function TypeDirectoryPicker({
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium">{m.related_work_offered_types({}, options)}</p>
             <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
-              {offered.map((type) => (
+              {offeredNames.map(({ item: type, name, reference, peers }) => (
                 <li key={type.id} className="min-w-0">
                   <Button
                     type="button"
                     variant="outline"
                     className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
                     disabled={disabled || selectionPending}
+                    aria-label={name}
                     onClick={(event) => void readDescriptor(type.id, event.currentTarget)}
                   >
-                    <span lang={type.labelLanguage ?? locale}>{type.label || type.id}</span>
+                    <span lang={type.labelLanguage ?? locale}>
+                      {type.label || m.catalogue_creation_type_unlabelled({}, options)}
+                    </span>
                   </Button>
-                  <code className="mt-1 block break-all text-xs text-muted-foreground">{type.id}</code>
+                  {reference && <ResourceIdentifier value={type.id} peers={peers} locale={locale} />}
                   {type.description && (
                     <DefinitionMeaning text={type.description} language={type.descriptionLanguage} locale={locale} />
                   )}
@@ -428,7 +449,7 @@ export function TypeDirectoryPicker({
             )}
             {results.length > 0 && (
               <ul className="min-w-0 divide-y divide-border" aria-label={m.catalogue_create_type_results({}, options)}>
-                {results.map((result) => (
+                {resultNames.map(({ item: result, name, reference, peers }) => (
                   <li
                     key={result.id}
                     className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3"
@@ -447,7 +468,14 @@ export function TypeDirectoryPicker({
                           locale={locale}
                         />
                       )}
-                      <code className="block break-all text-xs">{result.id}</code>
+                      {(activeSearch?.typeId || reference) && (
+                        <ResourceIdentifier
+                          full={!!activeSearch?.typeId}
+                          value={result.id}
+                          peers={peers}
+                          locale={locale}
+                        />
+                      )}
                     </div>
                     <Button
                       type="button"
@@ -455,7 +483,7 @@ export function TypeDirectoryPicker({
                       className="ui-control-sm"
                       variant="outline"
                       disabled={disabled || selectionPending}
-                      aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}`}
+                      aria-label={`${m.catalogue_create_type_select({}, options)} ${name}`}
                       onClick={(event) => void readDescriptor(result.id, event.currentTarget)}
                     >
                       {selected?.id === result.id && <Check aria-hidden />}

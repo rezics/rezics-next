@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
@@ -31,7 +32,7 @@ export function LiteraryAssertionInspection({
         <dd className="min-w-0 [overflow-wrap:anywhere]">{candidate}</dd>
         <dt className="font-medium">{m.literary_visit_statement({}, o)}</dt>
         <dd className="min-w-0 break-all">
-          <code>{statement}</code>
+          <ResourceIdentifier full value={statement} label={m.literary_visit_statement({}, o)} locale={locale} />
         </dd>
       </dl>
     </details>

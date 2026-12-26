@@ -28,13 +28,19 @@ export type EditableHostedChapter = Readonly<{
   revisionId: string;
   item: Extract<AvailableOccurrence, { kind: 'chapter' }>;
 }>;
-export type DraftPointAnchor = Readonly<{ revisionId: string; confirmed: boolean; item: AvailableOccurrence }>;
+export type DraftPointAnchor = Readonly<{
+  revisionId: string;
+  confirmed: boolean;
+  sameTitle?: boolean;
+  item: AvailableOccurrence;
+}>;
 type WithheldChapter = Extract<HostedOutlineWindowPage['items'][number], { availability: 'unavailable' }> & {
   kind: 'chapter';
 };
 export type DraftRemovalAnchor = Readonly<{
   revisionId: string;
   confirmed: boolean;
+  sameTitle?: boolean;
   item: AvailableOccurrence | WithheldChapter;
 }>;
 export type DraftPointChoices = Readonly<{
@@ -275,7 +281,18 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
       this.choose((choice) => ({ ...choice, kind: 'remove', removal }));
       return;
     }
-    const anchor: DraftPointAnchor = { revisionId: this.state.head, confirmed: true, item: { ...item } };
+    const sameTitle = page.page.items.some(
+      (other) =>
+        other.availability === 'available' &&
+        other.occurrenceId !== item.occurrenceId &&
+        other.title.trim().toLowerCase() === item.title.trim().toLowerCase(),
+    );
+    const anchor: DraftPointAnchor = {
+      revisionId: this.state.head,
+      confirmed: true,
+      ...(sameTitle ? { sameTitle } : {}),
+      item: { ...item },
+    };
     this.choose((choice) => {
       if (role === 'move') return { ...choice, move: anchor, kind: 'move' };
       if (role === 'update') return { ...choice, update: anchor, kind: 'update', versionHead: null, manuscript: null };

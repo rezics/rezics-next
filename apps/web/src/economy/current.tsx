@@ -8,7 +8,8 @@ import { useSession } from '../session/query';
 import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
 import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
-import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
+import { readCommand } from './commands';
+import { type EconomyPreview, EconomyFrame, EconomyLink, EconomyNotice } from './frame';
 import { InventoryView } from './inventory';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
@@ -33,9 +34,10 @@ export function EconomyCurrent({
 }: {
   destination: EconomyDestination;
   locale: string;
-  navigateMarket?: (search: MarketSearch, hash?: 'market-sell') => void;
+  navigateMarket?: (search: MarketSearch, hash?: 'market-sell', preview?: EconomyPreview) => void;
 }) {
   const client = useQueryClient();
+  const preview = useLocation({ select: (location) => location.state.economyPreview });
   const fragment = useLocation({ select: (location) => location.hash });
   const session = useSession();
   const owner = browserObservation(client);
@@ -101,7 +103,15 @@ export function EconomyCurrent({
     const search = destination.kind === 'market' ? destination.search : null;
     const target =
       fragment ||
-      (search?.receipt ? 'market-receipt' : search?.auction ? 'market-auction' : search?.order ? 'market-order' : '');
+      (search?.receipt
+        ? 'market-receipt'
+        : search?.auction
+          ? 'market-auction'
+          : search?.order
+            ? 'market-order'
+            : search?.item
+              ? 'market-sell'
+              : '');
     const address = `${href}#${target}`;
     if (focusedAddress.current === address || failure) return;
     focusedAddress.current = address;
@@ -115,7 +125,7 @@ export function EconomyCurrent({
       return;
     heading?.focus({ preventScroll: true });
     heading?.closest('section')?.scrollIntoView({ block: 'start' });
-  }, [data?.kind, destination, failure, fragment, href]);
+  }, [data, destination, failure, fragment, href]);
 
   if (failure || !observation || !data || !('admission' in data)) {
     const restart = economyHref(
@@ -161,8 +171,10 @@ export function EconomyCurrent({
   const submit: SubmitEconomyCommand = async (command) => {
     if (!stillOwns() || !session.csrfToken) return { kind: 'denied' };
     try {
+      const input = readCommand(command);
+      if (!input) return { kind: 'rejected' };
       const result = await commitEconomyCommand({
-        data: { subject: observation.subject, locale, command },
+        data: { subject: observation.subject, locale, command: input },
         headers: { 'X-CSRF-Token': session.csrfToken },
       });
       if (!stillOwns()) return { kind: 'denied' };
@@ -175,16 +187,24 @@ export function EconomyCurrent({
       return { kind: 'uncertain' };
     }
   };
-  const readSellerItem = (item: string, cancelledListing?: string) => {
+  const readSellerItem = (item?: string, cancelledListing?: string, copy?: EconomyPreview) => {
     if (!stillOwns() || destination.kind !== 'market' || !navigateMarket) return;
-    const { cancelledListing: prior, ...search } = destination.search;
-    if (search.panel === 'items' && search.item === item && prior === cancelledListing) {
+    const {
+      cancelledListing: prior,
+      item: selected,
+      assets: _assets,
+      receipt: _receipt,
+      ...search
+    } = destination.search;
+    if (search.panel === 'items' && selected === item && prior === cancelledListing) {
+      focusedAddress.current = null;
       refresh();
       return;
     }
     navigateMarket(
-      { ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) },
+      { ...search, panel: 'items', ...(item ? { item } : {}), ...(cancelledListing ? { cancelledListing } : {}) },
       'market-sell',
+      copy,
     );
   };
   const walletActions =
@@ -273,6 +293,7 @@ export function EconomyCurrent({
     <EconomyFrame
       key={JSON.stringify([observation.id, href])}
       current={data.kind}
+      preview={preview}
       admission={data.admission}
       locale={locale}
       selected={destination.kind !== 'inventory' && Object.keys(destination.search).some((key) => key !== 'panel')}
@@ -347,16 +368,22 @@ export function EconomyCurrent({
           canList={!!session.csrfToken && !!data.admission.listAuction}
           canBid={!!session.csrfToken && !!data.admission.bidAuction}
           canCancel={!!session.csrfToken && !!data.admission.cancelAuction}
-          findItem={(item) => {
+          findItem={(item, copy) => {
             if (!stillOwns()) return;
             if (item === destination.search.item) refresh();
-            else navigateMarket({ ...destination.search, panel: 'auctions', item }, 'market-sell');
+            else {
+              const { item: _item, auction: _auction, ...search } = destination.search;
+              navigateMarket({ ...search, panel: 'auctions', ...(item ? { item } : {}) }, 'market-sell', copy);
+            }
           }}
           submit={submit}
           readAccepted={(auction) => {
             if (!stillOwns()) return;
             if (!data.admission.readAuction || auction === destination.search.auction) refresh();
-            else navigateMarket({ ...destination.search, panel: 'auctions', auction });
+            else {
+              const { item: _item, ...search } = destination.search;
+              navigateMarket({ ...search, panel: 'auctions', auction }, undefined, preview);
+            }
           }}
         />
       )}
@@ -366,16 +393,22 @@ export function EconomyCurrent({
             data.seller &&
             navigateMarket && (
               <SellerItemView
-                key={`${observation.subject}:${destination.search.item ?? ''}`}
+                key={JSON.stringify([
+                  observation.subject,
+                  data.admission.listItem,
+                  data.admission.cancelListing,
+                  data.seller.ownedItem,
+                ])}
+                search={destination.search}
                 data={data.seller}
                 locale={locale}
                 subject={observation.subject}
                 canList={!!session.csrfToken && data.admission.listItem}
                 canCancel={!!session.csrfToken && data.admission.cancelListing}
-                findItem={readSellerItem}
+                findItem={(item, copy) => readSellerItem(item, undefined, copy)}
                 submit={submit}
                 readAccepted={(command, listingId) =>
-                  readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined)
+                  readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined, preview)
                 }
               />
             )

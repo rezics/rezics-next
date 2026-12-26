@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../resource-identifier';
+import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import type { EditionMetadata, EditionSubjectIdentity } from './edition-api';
 import { m } from '../paraglide/messages.js';
@@ -47,7 +47,6 @@ export function EditionTechnicalDetails({ edition, reader = false }: { edition: 
     { label: reader ? m.content_edition_revision() : m.creator_editions_revision(), value: revisionId },
     { label: m.content_edition_digest(), value: sha256 },
   ];
-  const peers = references.map((reference) => reference.value);
   return (
     <ResourceDetails label={reader ? m.content_edition_details() : m.edition_identity_details()}>
       {reader && (
@@ -56,7 +55,7 @@ export function EditionTechnicalDetails({ edition, reader = false }: { edition: 
           <p className="text-sm text-muted-foreground">{m.content_edition_attribution()}</p>
         </>
       )}
-      <dl className="divide-y border-t text-sm [&>div]:grid [&>div]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [&>div]:items-center [&>div]:gap-x-3 [&>div]:py-2 [&_dt]:font-medium">
+      <dl className="divide-y border-t text-sm [&>div]:grid sm:[&>div]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [&>div]:items-center [&>div]:gap-x-3 [&>div]:py-2 [&_dt]:font-medium">
         {reader && (
           <div>
             <dt>{m.content_edition_licence()}</dt>
@@ -70,12 +69,7 @@ export function EditionTechnicalDetails({ edition, reader = false }: { edition: 
           <dd>{editionRevision}</dd>
         </div>
         {references.map(({ label, value }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <ResourceIdentifier value={value} peers={peers} />
-            </dd>
-          </div>
+          <IdentifierDetail key={label} label={label} value={value} />
         ))}
       </dl>
     </ResourceDetails>

@@ -208,6 +208,7 @@ export function ImportGame({
             />
           ) : (
             <InstanceSubjectField
+              search={api.searchInstallGames}
               id={fields + '-subject'}
               value={subjectId}
               change={setSubjectId}

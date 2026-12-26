@@ -32,13 +32,6 @@ export function PreparedGamebookField({
   }
   if (gamebook?.entryId && !chapters.has(gamebook.entryId))
     chapters.set(gamebook.entryId, gamebook.title ?? gamebook.entryId);
-  // Two identical titles on this page, or one carried forward from a different
-  // page, must still identify distinct placements even when their text is shared.
-  const labels = new Map<string, string>();
-  for (const [id, title] of chapters) {
-    const repeated = Array.from(chapters).some(([other, label]) => other !== id && title === label);
-    labels.set(id, repeated ? title + ' · ' + id : title);
-  }
   return (
     <section className="grid min-w-0 gap-2">
       <Field orientation="horizontal">
@@ -54,7 +47,7 @@ export function PreparedGamebookField({
             required
             disabled={busy || outline?.kind !== 'ready'}
             entryId={gamebook.entryId}
-            chapters={labels}
+            chapters={chapters}
             onChange={visit.chooseEntry}
           />
           {outline?.kind === 'loading' ? <p role="status">{selectionCopy.loading}</p> : null}

@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { RelationDraftNavigation } from '../relation-draft-navigation';
@@ -482,9 +483,13 @@ function CharacterRelationshipsLive({
                 </p>
               ) : (
                 <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-                  <p className="mt-3 break-all">
-                    {m.character_relationships_holder({}, o)}: <code>{draft.id}</code>
-                  </p>
+                  <dl className="mt-3">
+                    <IdentifierDetail
+                      label={m.character_relationships_holder({}, o)}
+                      value={draft.id}
+                      locale={locale}
+                    />
+                  </dl>
                 </ResourceDetails>
               )}
               <RelationEditor

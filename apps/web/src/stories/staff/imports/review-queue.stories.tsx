@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -460,11 +461,14 @@ export const ResumeContext: Story = {
     await userEvent.click(next);
     const choices = await canvas.findAllByRole('button', { name: m.rwqueuechoice_choose({ label }) });
     expect(choices).toHaveLength(2);
-    expect(choices[0]!).toHaveAccessibleDescription(new RegExp(other.id));
-    expect(choices[1]!).toHaveAccessibleDescription(new RegExp(fixture.editorial.id));
+    const firstCode = shortenIdentifier(other.id, [fixture.editorial.id]);
+    const secondCode = shortenIdentifier(fixture.editorial.id, [other.id]);
+    expect(firstCode).not.toBe(secondCode);
+    expect(choices[0]!).toHaveAccessibleDescription(new RegExp(firstCode));
+    expect(choices[1]!).toHaveAccessibleDescription(new RegExp(secondCode));
     await userEvent.click(choices[1]!);
     expect(await canvas.findByText(m.provider_scope_selected({ label }))).toBeVisible();
-    expect(canvas.getByText(fixture.editorial.id)).toBeVisible();
+    expect(canvas.getByText(secondCode)).toBeVisible();
     const status = canvas.getByRole('combobox', { name: m.prq_status() });
     await selectSharedOption(status, m.prq_accepted());
     await userEvent.click(canvas.getByRole('button', { name: m.rwqueuechoice_change() }));
@@ -474,7 +478,7 @@ export const ResumeContext: Story = {
     expect(canvas.getByRole('button', { name: m.prq_load() })).toBeDisabled();
     const current = await canvas.findByText(m.setup_context_selected());
     expect(current.closest('li')).toHaveAttribute('aria-current', 'true');
-    expect(current.closest('li')).toHaveTextContent(fixture.editorial.id);
+    expect(current.closest('li')).toHaveTextContent(secondCode);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     await userEvent.keyboard('{Escape}');
     expect(canvas.getByRole('button', { name: m.rwqueuechoice_change() })).toHaveFocus();

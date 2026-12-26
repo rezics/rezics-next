@@ -1,5 +1,6 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { knowledgeAuthoringImageSelection } from './media';
-import { KnowledgeDetails, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgePublicationReaderLink } from './publication-return';
 import {
   useEffect,
@@ -68,6 +69,11 @@ const link = knowledgeLink;
 
 function PublicationSubjectLinks({ ids, locale }: { ids: string[]; locale: string }) {
   const labels = useSubjectLabels(ids);
+  const duplicates = identityPeers(
+    ids,
+    (id) => id,
+    (id) => [labels.get(id)],
+  );
   return ids.map((id) => {
     const label = labels.get(id);
     return (
@@ -78,7 +84,10 @@ function PublicationSubjectLinks({ ids, locale }: { ids: string[]; locale: strin
           target="_blank"
           rel="noreferrer"
         >
-          <bdi>{label ?? id}</bdi>
+          <bdi>{label ?? shortenIdentifier(id, ids)}</bdi>
+          {label && duplicates.has(id) && (
+            <span className="ms-2 font-mono text-xs text-muted-foreground">{shortenIdentifier(id, ids)}</span>
+          )}
         </a>
       </li>
     );
@@ -601,7 +610,9 @@ export function KnowledgePublicationPanel({
       case 'not-found':
         return m.knowledge_private_not_found({}, options);
       case 'denied':
-        return preview ? m.knowledge_publication_preview_denied({}, options) : m.knowledge_publication_denied({}, options);
+        return preview
+          ? m.knowledge_publication_preview_denied({}, options)
+          : m.knowledge_publication_denied({}, options);
       case 'unknown':
       case 'preparing':
         return m.knowledge_private_preparing({}, options);
@@ -687,8 +698,16 @@ export function KnowledgePublicationPanel({
         <div className="min-w-0 space-y-3">
           <KnowledgeDetails label={m.knowledge_publication_details({}, options)}>
             <dl className="grid gap-3 sm:grid-cols-2">
-              <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={publishedId} exact />
-              <KnowledgeValue label={m.knowledge_publication_revision({}, options)} value={publishedRevisionId} exact />
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_publication_identity({}, options)}
+                value={publishedId}
+              />
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_publication_revision({}, options)}
+                value={publishedRevisionId}
+              />
             </dl>
           </KnowledgeDetails>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -727,28 +746,42 @@ export function KnowledgePublicationPanel({
               : m.knowledge_publication_replay({}, options)}
           </Button>
           <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <PublicationIdentity label={m.knowledge_private_document_id({}, options)} value={intent.documentId} />
-              <PublicationIdentity
+            <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_document_id({}, options)}
+                value={intent.documentId}
+              />
+              <KnowledgeIdentity
+                locale={locale}
                 label={m.knowledge_workspace_saved({}, options)}
                 value={intent.expectedHeadRevisionId}
               />
-              <PublicationIdentity
+              <KnowledgeIdentity
+                locale={locale}
                 label={m.knowledge_publication_identity({}, options)}
-                value={intent.expectedPublicationId ?? '—'}
+                value={intent.expectedPublicationId}
               />
-              <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={intent.revisionId ?? '—'} />
-            </div>
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_revision({}, options)}
+                value={intent.revisionId}
+              />
+            </dl>
           </KnowledgeDetails>
         </div>
       ) : null}
       <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
         <dl className="grid gap-4 sm:grid-cols-2">
-          <KnowledgeValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
-          <KnowledgeValue
+          <KnowledgeIdentity
+            locale={locale}
+            label={m.knowledge_private_revision({}, options)}
+            value={head.revisionId}
+          />
+          <KnowledgeIdentity
+            locale={locale}
             label={m.knowledge_publication_identity({}, options)}
-            value={head.publicationId ?? '—'}
-            exact
+            value={head.publicationId}
           />
         </dl>
       </KnowledgeDetails>
@@ -847,35 +880,47 @@ export function KnowledgePublicationPanel({
           {reviewDocument && (
             <div className="min-w-0 space-y-3">
               <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-                <KnowledgeValue label={m.knowledge_private_language({}, options)} value={reviewDocument.language ?? '—'} />
+                <KnowledgeValue
+                  label={m.knowledge_private_language({}, options)}
+                  value={reviewDocument.language ?? '—'}
+                />
                 <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
               </dl>
               <PublicationSubjects key={currentReview.intent.idempotencyKey} ids={reviewSubjects} locale={locale} />
             </div>
           )}
           <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <PublicationIdentity
+            <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <KnowledgeIdentity
+                locale={locale}
                 label={m.knowledge_private_document_id({}, options)}
                 value={currentReview.intent.documentId}
               />
-              <PublicationIdentity
+              <KnowledgeIdentity
+                locale={locale}
                 label={m.knowledge_workspace_saved({}, options)}
                 value={currentReview.intent.expectedHeadRevisionId}
               />
-              <PublicationIdentity
+              <KnowledgeIdentity
+                locale={locale}
                 label={m.knowledge_publication_identity({}, options)}
-                value={currentReview.intent.expectedPublicationId ?? '—'}
+                value={currentReview.intent.expectedPublicationId}
               />
               {reviewDocument ? (
-                <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={reviewDocument.revisionId} />
+                <KnowledgeIdentity
+                  locale={locale}
+                  label={m.knowledge_private_revision({}, options)}
+                  value={reviewDocument.revisionId}
+                />
               ) : (
-                <PublicationIdentity
+                <KnowledgeIdentity
+                  locale={locale}
                   label={m.knowledge_publication_revision({}, options)}
-                  value={publishedRevisionId ?? m.knowledge_publication_revision_unverified({}, options)}
+                  value={publishedRevisionId}
+                  fallback={m.knowledge_publication_revision_unverified({}, options)}
                 />
               )}
-            </div>
+            </dl>
           </KnowledgeDetails>
           <div className="flex min-w-0 flex-wrap gap-3">
             <Button
@@ -896,15 +941,6 @@ export function KnowledgePublicationPanel({
         </section>
       ) : null}
     </section>
-  );
-}
-
-function PublicationIdentity({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 space-y-1">
-      <p className="text-sm font-medium">{label}</p>
-      <p className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{value}</p>
-    </div>
   );
 }
 

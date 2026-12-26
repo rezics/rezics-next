@@ -1,3 +1,4 @@
+import { Identifier } from './identifier';
 import {
   bundledSurfaces,
   gameSurfaceSlots,
@@ -51,17 +52,18 @@ function Attribution({
             Extension · <bdi className="font-medium text-foreground">{source.name}</bdi> · <bdi>{source.version}</bdi>
           </p>
         )}
-        <p>
-          {!source && 'Extension view · '}
-          <bdi dir="ltr">{id}</bdi>
-        </p>
+        {!source && (
+          <p>
+            Extension view <Identifier value={id} label="View" />
+          </p>
+        )}
       </div>
       {manage && (
         <Button
           size="sm"
           variant="link"
           className="px-0 text-[var(--tint)] underline underline-offset-4"
-          aria-label={source ? 'Manage extension ' + source.extension : 'Find extension'}
+          aria-label={source ? 'Manage extension ' + source.name : 'Find extension'}
           onClick={() => manage(provider)}
         >
           {source ? 'Manage extension' : 'Find extension'}
@@ -150,7 +152,7 @@ function OnlineLayout({ host, selected }: { host: SurfaceProps; selected: Workbe
         className="grid min-w-0 gap-2 border-s-2 border-border ps-3 wrap-anywhere"
       >
         <p className="muted">
-          Extension · <bdi>{selected.title}</bdi> · <bdi dir="ltr">{selected.id}</bdi>
+          Extension · <bdi>{selected.title}</bdi>
         </p>
         <Blocks surface={{ ...selected, blocks }} host={host} />
       </section>

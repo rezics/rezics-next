@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { ResourceDetails } from '../../resource-details';
@@ -6,18 +7,6 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { WorkbenchCase } from '../workbench-queue/read';
 import { workbenchTriageTime } from './labels';
 import { WorkbenchTriageSummary } from './summary';
-function Reference({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5">
-        <code dir="ltr" className="select-text break-all">
-          {value}
-        </code>
-      </dd>
-    </div>
-  );
-}
 
 export function WorkbenchTriageCase({
   item,
@@ -67,15 +56,22 @@ export function WorkbenchTriageCase({
                 <dd className="mt-1 max-w-prose leading-6 whitespace-pre-wrap wrap-anywhere">{text}</dd>
               </div>
             ) : null}
-            <Reference
+            <IdentifierDetail
               label={report ? m.moderation_queue_details_report_id() : m.moderation_case_details_appeal_id()}
               value={item.id}
             />
-            <Reference label={m.moderation_case_details_target_id()} value={item.target.id} />
+            <IdentifierDetail label={m.moderation_case_details_target_id()} value={item.target.id} />
             {!report && item.decisionId ? (
-              <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
+              <IdentifierDetail label={m.moderation_case_details_decision_id()} value={item.decisionId} />
             ) : null}
-            {time ? <Reference label={m.moderation_workbench_triage_exact_time()} value={time.iso} /> : null}
+            {time ? (
+              <div>
+                <dt className="text-muted-foreground">{m.moderation_workbench_triage_exact_time()}</dt>
+                <dd>
+                  <time dateTime={time.iso}>{time.iso}</time>
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </ResourceDetails>
         {children}

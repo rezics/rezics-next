@@ -1321,7 +1321,7 @@ function ProgressIndexPageContent({
     { value: 'none', label: m.library_progress_discovery_any_filter() },
     { value: 'state', label: m.library_progress_discovery_state_filter() },
     { value: 'mode', label: m.library_progress_discovery_mode_filter() },
-    { value: 'profile', label: m.library_progress_discovery_profile_filter() },
+    { value: 'profile', label: m.library_progress_discovery_profile() },
   ];
   const discoveryStateOptions = [
     { value: '', label: m.library_progress_discovery_any_filter() },
@@ -1433,16 +1433,34 @@ function ProgressIndexPageContent({
                   />
                 ) : null}
                 {filterKind === 'profile' ? (
-                  <Field className="gap-2">
-                    <FieldLabel htmlFor="progress-profile-filter">
-                      {m.library_progress_discovery_profile_filter()}
-                    </FieldLabel>
-                    <Input
-                      id="progress-profile-filter"
-                      value={filterValue}
-                      onChange={(event) => setFilterValue(event.currentTarget.value)}
-                    />
-                  </Field>
+                  <div className="min-w-0 space-y-2">
+                    {page.profileChoices?.length ? (
+                      <ProgressChoice
+                        label={m.library_progress_discovery_profile()}
+                        value={page.profileChoices.some((choice) => choice.value === filterValue) ? filterValue : ''}
+                        options={page.profileChoices}
+                        onValueChange={setFilterValue}
+                      />
+                    ) : null}
+                    <details
+                      open={
+                        Boolean(filterValue && !page.profileChoices?.some((choice) => choice.value === filterValue)) ||
+                        !page.profileChoices?.length
+                      }
+                    >
+                      <LibraryDisclosureSummary>{m.library_progress_discovery_historical()}</LibraryDisclosureSummary>
+                      <Field className="gap-2 py-2">
+                        <FieldLabel htmlFor="progress-profile-filter">
+                          {m.library_progress_discovery_profile_filter()}
+                        </FieldLabel>
+                        <Input
+                          id="progress-profile-filter"
+                          value={filterValue}
+                          onChange={(event) => setFilterValue(event.currentTarget.value)}
+                        />
+                      </Field>
+                    </details>
+                  </div>
                 ) : null}
               </div>
               <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>

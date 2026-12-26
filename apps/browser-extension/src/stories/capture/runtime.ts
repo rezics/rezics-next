@@ -1,7 +1,7 @@
 import type { ClipTemplate } from '@rezics/web-clipper';
 import { clipPageSize, matchingEntry, type SavedClip } from '../../capture/saved';
 import type { CaptureServices } from '../../capture/services';
-import { annotated, discussions, saved, subjects, template } from './fixtures';
+import { annotated, discussions, realms, saved, subjects, template } from './fixtures';
 import { createTab } from './tab';
 
 interface Options {
@@ -68,6 +68,17 @@ export function createCapture(record: (message: string) => void, options: Option
       return subjects.filter(({ label, details }) =>
         (label + ' ' + details).toLowerCase().includes(query.toLowerCase()),
       );
+    },
+    async choices(_web, query, signal) {
+      signal.throwIfAborted();
+      if (!access()) return null;
+      if ('realms' in query)
+        return query.cursor ? { choices: realms.slice(2), next: null } : { choices: realms.slice(0, 2), next: 'more' };
+      const choices =
+        'subject' in query
+          ? subjects.filter((item) => item.id === query.subject)
+          : realms.filter((item) => ('realm' in query ? item.id === query.realm : item.details === query.address));
+      return { choices, next: null };
     },
     async listDiscussions(_web, subject, place, cursor, signal) {
       signal.throwIfAborted();

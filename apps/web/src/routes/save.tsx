@@ -6,14 +6,15 @@ import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-selec
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { CodeXml, ExternalLinkIcon, LinkIcon } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CodeXml, ExternalLinkIcon, LinkIcon, SearchIcon } from 'lucide-react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { publicSubjectId, saveLink } from '../library/save-link';
 import { SaveLinkIdentity } from '../library/save-link-identity';
 import { readSaveTarget } from '../library/save-link-target';
 import { m } from '../paraglide/messages.js';
 import { getLocale, isLocale, locales, type Locale } from '../paraglide/runtime.js';
+import { useSearchComposer } from '../search/header-search/filter-region';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { lookupEntries, subjectSearchHref } from '../search/header-search/subject-lookup';
 import type { HeaderSearchPreset } from '../search/header-search/types';
@@ -22,6 +23,7 @@ import { localizedLabel } from '../search/results';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
+import { addressOrId } from '../subject/pasted-reference';
 import { languageName } from '../subject/language';
 
 export const Route = createFileRoute('/save')({
@@ -35,6 +37,7 @@ export const Route = createFileRoute('/save')({
 
 function SaveLinkGuide() {
   const router = useRouter();
+  const composer = useSearchComposer();
   const locale = getLocale();
   const origin = pageHeadContext('/save').origin;
   const [language, setLanguage] = useState<Locale>(locale);
@@ -43,6 +46,16 @@ function SaveLinkGuide() {
   const field = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const [invalid, setInvalid] = useState(false);
+  const [addressVisit, setAddressVisit] = useState(0);
+  const checkDestination = useCallback(
+    (text: string) => {
+      const id = publicSubjectId(text, origin);
+      setInvalid(!id);
+      if (id) setSelection({ label: '', id });
+      else field.current?.focus();
+    },
+    [origin],
+  );
   const preset = useMemo<HeaderSearchPreset>(
     () => ({
       list: {
@@ -50,8 +63,10 @@ function SaveLinkGuide() {
         scopeLabel: m.save_to_rezics_scope({}, { locale }),
         placeholder: m.wikidesk_placeholder({}, { locale }),
         query: label,
+        draftKey: String(addressVisit),
         subjects: {
           load: lookupEntries,
+          localAction: (text) => (addressOrId(text) ? m.save_to_rezics_check({}, { locale }) : undefined),
           select(hit) {
             setInput('');
             setInvalid(false);
@@ -60,13 +75,24 @@ function SaveLinkGuide() {
           },
         },
         onDraftChange(text, field) {
-          // Invalidate the old link without resetting the header's replacement draft.
+          // Closing the header can report the submitted address once before its draft resets.
           if (field)
-            setSelection((current) => (current.id && current.label !== text ? { label: current.label } : current));
+            setSelection((current) =>
+              current.id && current.label !== text && current.id !== publicSubjectId(text, origin)
+                ? { label: current.label }
+                : current,
+            );
         },
         onSubmit(text) {
           if (!text.trim()) {
             setSelection((current) => (current.label ? { label: '' } : current));
+            return;
+          }
+          if (addressOrId(text)) {
+            setInput(text);
+            setAddressVisit((visit) => visit + 1);
+            setSelection({ label: '' });
+            checkDestination(text);
             return;
           }
           const href = subjectSearchHref(locale, text);
@@ -74,7 +100,7 @@ function SaveLinkGuide() {
         },
       },
     }),
-    [label, locale, router],
+    [addressVisit, checkDestination, label, locale, origin, router],
   );
   useRegisterHeaderSearchPreset(preset);
   const restoring = useRef(false);
@@ -93,16 +119,17 @@ function SaveLinkGuide() {
         <PageHeading id="save-guide">{m.save_to_rezics_create()}</PageHeading>
         {!candidate && <p className="text-muted-foreground">{m.save_to_rezics_guide()}</p>}
       </header>
+      {!candidate && composer && (
+        <Button type="button" className="ui-control justify-self-start" onClick={() => composer.current?.editQuery()}>
+          <SearchIcon aria-hidden />
+          {m.save_to_rezics_find()}
+        </Button>
+      )}
       {!candidate ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            const id = publicSubjectId(input, origin);
-            if (id) setSelection({ label: '', id });
-            else {
-              setInvalid(true);
-              field.current?.focus();
-            }
+            checkDestination(input);
           }}
         >
           <Field>
@@ -111,7 +138,8 @@ function SaveLinkGuide() {
               <Input
                 id="save-subject"
                 ref={field}
-                className="min-w-40 flex-1"
+                className="w-full min-w-0 sm:min-w-40 sm:flex-1"
+                placeholder={m.save_to_rezics_paste()}
                 autoComplete="off"
                 spellCheck={false}
                 value={input}
@@ -123,7 +151,7 @@ function SaveLinkGuide() {
                 aria-invalid={invalid}
                 aria-describedby={invalid ? 'save-error' : undefined}
               />
-              <Button className="ui-control" type="submit">
+              <Button className="ui-control" type="submit" variant="outline">
                 {m.save_to_rezics_check()}
               </Button>
             </div>

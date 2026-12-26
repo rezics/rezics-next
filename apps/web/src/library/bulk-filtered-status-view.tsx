@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { OperationItem } from './bulk-operation-item';
 import { OperationDetailsLink, OperationTime } from './bulk-operation-presentation';
 import { LibraryTitle } from './title';
@@ -356,7 +357,8 @@ function FilteredStatusForm({
           <details className="text-sm text-muted-foreground">
             <LibraryDisclosureSummary>{m.catalogue_technical_details()}</LibraryDisclosureSummary>
             <p>
-              {m.bulk_operation_identity()} <code>{operation.id}</code>
+              {m.bulk_operation_identity()}{' '}
+              <ResourceIdentifier value={operation.id} label={m.bulk_operation_identity()} full />
             </p>
             <p>{m.library_filtered_status_predicate()}</p>
             <pre className="whitespace-pre-wrap break-all">

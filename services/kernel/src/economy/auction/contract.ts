@@ -57,6 +57,7 @@ export type AuctionSettlement = AuctionFeeAmounts &
 export type AuctionStatus = 'open' | 'closing' | 'settling' | 'sold' | 'no_sale' | 'cancelled';
 export type AuctionView = AuctionLocator &
   Readonly<{
+    itemName: string;
     itemId: string;
     generation: string;
     closesAt: string;

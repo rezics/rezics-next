@@ -5,7 +5,7 @@ This editor implements the request-only resource operands owned by [universal se
 ## Adopted resource journey
 
 Search offers viewer-self Library and exact Collection, Realm or Zone resource conditions through the adopted
-request-only grammar. Review an explicitly resolved identity before applying it; a refused selection remains for
+request-only grammar. Review an explicitly resolved identity before applying it. A refused selection remains for
 correction or removal. Choice metadata grants neither membership nor read authority. The installed editor boundary
 below admits Collection and Realm only; Zone remains an adopted requirement until its native interface is supplied.
 Viewer-self Library uses the ordinary `owner.presence` condition under the
@@ -13,10 +13,17 @@ Viewer-self Library uses the ordinary `owner.presence` condition under the
 
 ## Installed editor boundary
 
-The Search editor admits only the closed leaves `{collection:{id:UUID}}` and `{realm:{id:UUID}}`. The ID must be a lowercase canonical UUID. Each operand has exactly one `id` field. The existing condition constructor still checks the full Boolean tree, released saved-filter expansion and structural limits. Resource leaves are represented by a private structural stand-in during that check; that stand-in is never emitted. Saved/public-filter consumers use default construction and continue to reject resource leaves, including resource syntax hidden in a saved definition.
+The Search editor admits only the closed leaves `{collection:{id:UUID}}` and `{realm:{id:UUID}}`. The ID must be a lowercase canonical UUID. Each operand has exactly one `id` field. The existing condition constructor still checks the full Boolean tree, released saved-filter expansion and structural limits. Resource leaves are represented by a private structural stand-in during that check. That stand-in is never emitted. Saved/public-filter consumers use default construction and continue to reject resource leaves, including resource syntax hidden in a saved definition.
 
-The existing non-embedded Search `ConditionEditor` opts into the request-resource extension. Embedded editors remain closed. A caller may provide display metadata through `requestResources={{ labels: [{ kind, id, labels }] }}`; the `labels` list is optional. An ID field is always available immediately, and a displayed label never supplies or replaces an ID. No picker service is required.
+The non-embedded Search `ConditionEditor` uses the same named resource picker as publication. An explicit
+visit opens a public directory or the current reader’s page of Realms or Collections. A local link, Realm
+address or complete reference can look up a different target. Only confirmation puts its canonical ID into
+the condition. Cancelling, editing a lookup or losing the reader discards unconfirmed results. Titles,
+addresses and comparisons remain presentation data. An existing condition without a disclosed title keeps
+a compact, copyable reference for correction. Embedded and saved editors keep the closed grammar.
 
-Local operand errors point to `/filter/and/0/.../{collection|realm}/id`, following the authored `and`, `or` and `not` path. Missing IDs use `required`; non-string IDs use `invalid_type`; noncanonical IDs use `invalid_format`; extra selector keys use `unknown_field`. Native errors keep their returned condition pointer and attach to the same ID field when it identifies that operand. Unknown or inaccessible resources retain the native concealed outcome. The tree is left intact for correction; the editor never removes a denied leaf or decides whether a NOT or OR makes the query true.
-
-Decision: The existing non-embedded Search editor opts into request-only resource leaves; embedded saved/public editors keep the closed default, and supplied labels remain display-only.
+Local operand errors point to `/filter/and/0/.../{collection|realm}/id`, following the authored `and`, `or`
+and `not` path. Missing IDs use `required`, non-string IDs use `invalid_type`, noncanonical IDs use
+`invalid_format` and extra selector keys use `unknown_field`. Native errors retain their returned pointer
+and focus the resource choice. Unknown or inaccessible resources retain the native concealed outcome.
+The editor leaves the entire tree intact for correction and delegates Boolean evaluation to Search.

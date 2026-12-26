@@ -1,3 +1,4 @@
+import { AniListVoteTarget } from './fields';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
@@ -104,14 +105,7 @@ export function AniListConfirmPage({
                           {m.library_anilist_question_revision({ revision: row.scoreReview.questionRevision })}
                         </p>
                       ) : null}
-                      {row.scoreReview.targetId ? (
-                        <ImportDetails>
-                          <p className="text-sm [overflow-wrap:anywhere]">
-                            {m.library_anilist_score_target({ target: row.scoreReview.targetId })}
-                            {row.scoreReview.identityEpoch ? ` · ${row.scoreReview.identityEpoch}` : ''}
-                          </p>
-                        </ImportDetails>
-                      ) : null}
+                      <AniListVoteTarget review={row.scoreReview} />
                       {row.scoreReview.currentVote === 'present' ? (
                         <p>{m.library_anilist_review_vote_present({ units: row.scoreReview.currentVoteUnits ?? 0 })}</p>
                       ) : row.scoreReview.currentVote === 'absent' ? (

@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -150,6 +152,14 @@ function Operand({
   const unresolved = ids.length > 0 && !ready;
   const loading = available && ids.length > 0 && (!currentLabels || currentLabels.state === 'loading');
   const disabled = !available || (kind === 'work' && ids.length >= CHARACTER_PERSON_WORK_LIMIT);
+  const peers = identityPeers(
+    ids,
+    (id) => id,
+    (id) => {
+      const entry = resolved[id.toLowerCase()];
+      return [entry?.label, entry?.type];
+    },
+  );
   const retryIds = ids.filter((id) => {
     const normalized = id.toLowerCase();
     return (
@@ -182,7 +192,12 @@ function Operand({
                   ) : (
                     <>
                       <span>{m.character_person_unresolved({}, opts)}</span>
-                      <code className="ml-2 text-xs">{id}</code>
+                    </>
+                  )}
+                  {(!selected || peers.has(id)) && (
+                    <>
+                      {' '}
+                      <ResourceIdentifier value={id} peers={peers.get(id)} locale={opts.locale} />
                     </>
                   )}
                 </span>

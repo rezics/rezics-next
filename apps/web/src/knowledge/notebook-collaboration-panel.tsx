@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Users } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -28,11 +29,11 @@ export type KnowledgeNotebookCollaborationOperations = {
   subscribeRetirement: (retire: () => void) => () => void;
 };
 
-type Review = { accountId: string; label: string; role: KnowledgeCollaboratorRole | null };
+type Review = { accountId: string; label: string | null; role: KnowledgeCollaboratorRole | null };
 
 function label(account: KnowledgeCollaborator | KnowledgeCollaborationIdentity) {
   const identity = 'handle' in account ? account : account.identity;
-  if (!identity) return account.accountId;
+  if (!identity) return null;
   return identity.displayName ? `${identity.displayName} (@${identity.handle})` : `@${identity.handle}`;
 }
 
@@ -229,7 +230,12 @@ export function KnowledgeNotebookCollaborationPanel({
       {listing && !roster && (
         <div className="space-y-2" role="alert">
           <p>{m.knowledge_collaboration_unavailable({}, options)}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={() => void run('read', (owns) => read(cursor, owns))}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={() => void run('read', (owns) => read(cursor, owns))}
+          >
             {m.knowledge_navigation_retry({}, options)}
           </Button>
         </div>
@@ -295,7 +301,12 @@ export function KnowledgeNotebookCollaborationPanel({
                     <NativeSelectOption value="editor">{roleLabel('editor')}</NativeSelectOption>
                   </NativeSelect>
                 </Field>
-                <Button className="ui-control" type="button" disabled={locked} onClick={() => startReview(lookup.identity, role)}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={locked}
+                  onClick={() => startReview(lookup.identity, role)}
+                >
                   {m.knowledge_collaboration_review_invite({}, options)}
                 </Button>
               </div>
@@ -307,8 +318,12 @@ export function KnowledgeNotebookCollaborationPanel({
                 {m.knowledge_collaboration_review({}, options)}
               </h3>
               <p>
-                <bdi>{review.label}</bdi> ·{' '}
-                {review.role ? roleLabel(review.role) : m.knowledge_collaboration_revoke({}, options)}
+                {review.label ? (
+                  <bdi>{review.label}</bdi>
+                ) : (
+                  <ResourceIdentifier value={review.accountId} locale={locale} full />
+                )}{' '}
+                · {review.role ? roleLabel(review.role) : m.knowledge_collaboration_revoke({}, options)}
               </p>
               {result === 'uncertain' && <p role="alert">{m.knowledge_private_uncertain({}, options)}</p>}
               <div className="flex flex-wrap gap-2">
@@ -333,7 +348,16 @@ export function KnowledgeNotebookCollaborationPanel({
             {roster.page.collaborators.map((row) => (
               <li key={row.accountId} className="space-y-2 py-3 [overflow-wrap:anywhere]">
                 <p>
-                  <bdi>{label(row)}</bdi> · {roleLabel(row.role)}
+                  {row.identity ? (
+                    <bdi>{label(row)}</bdi>
+                  ) : (
+                    <ResourceIdentifier
+                      value={row.accountId}
+                      locale={locale}
+                      peers={roster.page.collaborators.map((entry) => entry.accountId)}
+                    />
+                  )}{' '}
+                  · {roleLabel(row.role)}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -346,7 +370,14 @@ export function KnowledgeNotebookCollaborationPanel({
                   >
                     {m.knowledge_collaboration_change_role({}, options)}
                   </Button>
-                  <Button className="ui-control-sm" size="sm" type="button" variant="outline" disabled={locked} onClick={() => startReview(row, null)}>
+                  <Button
+                    className="ui-control-sm"
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => startReview(row, null)}
+                  >
                     {m.knowledge_collaboration_revoke({}, options)}
                   </Button>
                 </div>

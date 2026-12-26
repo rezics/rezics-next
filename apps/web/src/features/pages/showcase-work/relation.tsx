@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
@@ -214,21 +215,31 @@ export function WorkRelation({
           <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
         </section>
         <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={value.locale}>
-          {isRecord(metadata) && typeof metadata.release === 'string' && typeof metadata.revision === 'number' && (
-            <dl className="space-y-2 text-sm">
-              <div>
-                <dt>{m.value_proposal_revision({}, o)}</dt>
-                <dd>{metadata.revision}</dd>
-              </div>
-              <div>
-                <dt>{m.value_proposal_release({}, o)}</dt>
-                <dd>{metadata.release}</dd>
-              </div>
-            </dl>
-          )}
-          <p>
-            <code>{relation.property}</code> · <code>{relation.statement.id}</code>
-          </p>
+          <dl className="space-y-2 text-sm">
+            <IdentifierDetail
+              label={m.catalogue_statement_id({}, o)}
+              value={relation.statement.id}
+              locale={value.locale}
+            />
+            <IdentifierDetail
+              label={m.identifiers_inspect_property({}, o)}
+              value={relation.property}
+              locale={value.locale}
+            />
+            {isRecord(metadata) && typeof metadata.release === 'string' && typeof metadata.revision === 'number' && (
+              <>
+                <div>
+                  <dt>{m.value_proposal_revision({}, o)}</dt>
+                  <dd>{metadata.revision}</dd>
+                </div>
+                <IdentifierDetail
+                  label={m.value_proposal_release({}, o)}
+                  value={metadata.release}
+                  locale={value.locale}
+                />
+              </>
+            )}
+          </dl>
         </ResourceDetails>
         <nav className="flex min-w-0 flex-wrap gap-3" aria-labelledby={heading}>
           <Link href={subjectUrlForView(holder, 'details')} className={action}>

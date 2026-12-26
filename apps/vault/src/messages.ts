@@ -223,8 +223,9 @@ export const access = {
   manage: 'Access and activity',
   short: 'Access',
   reuse: 'Use recipient',
-  reuseHint: 'Or use a recipient below.',
-  another: 'Enter another ID',
+  choose: 'Recipient',
+  known: 'Choose a previous recipient',
+  another: 'Use another profile',
   readers: (count: number) =>
     count === 0
       ? 'Only this profile'
@@ -253,7 +254,6 @@ export const access = {
   verify: 'Compare both public keys with the recipient through a separate channel.',
   setupKeys: 'Shared items include setup keys unless saved only on a device.',
   historyKeys: 'Earlier versions can contain old keys.',
-  checkRecipient: 'Check recipient ID',
   self: 'This is your own profile ID. Ask the recipient for theirs.',
   missing: 'This item is no longer available. Choose a different item.',
   wholeHelp: 'Includes current and future items in this vault.',
@@ -262,9 +262,6 @@ export const access = {
   previous: 'Current share',
   replacement: 'New share',
   copies: 'This ends only the selected share. Previously saved copies can still be used.',
-  checkItem: 'Check item ID',
-  compareItem: 'Several items have these details. Match the ID with Version details in All items.',
-  match: (n: number) => 'Match ' + n.toLocaleString(),
   granted: 'Access granted.',
   removed: 'The selected share was revoked.',
   checkSync: 'The change was sent. Sync again to check the current shares.',

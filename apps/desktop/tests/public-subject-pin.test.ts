@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { checkPublicSubjectPin, pinnedSubjectUrl, subjectPinAt } from '../src/public-subject-pin';
+import {
+  checkPublicSubjectPin,
+  pinMenuEntries,
+  pinMenuId,
+  pinnedSubjectUrl,
+  subjectPinAt,
+} from '../src/public-subject-pin';
 
 const webOrigin = 'https://rezics.com';
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
@@ -32,7 +38,9 @@ test.each([
 test('checks public classification via anonymous HEAD and requires an exact uncached response', async () => {
   const replies: Array<{
     status: number;
-    result: Awaited<ReturnType<typeof checkPublicSubjectPin>>;
+    result: Awaited<ReturnType<typeof checkPublicSubjectPin>>['status'];
+    header?: string;
+    title?: string;
     unmarked?: boolean;
     subject?: string;
     locale?: string;
@@ -40,6 +48,9 @@ test('checks public classification via anonymous HEAD and requires an exact unca
     location?: string;
   }> = [
     { status: 204, result: 'public' },
+    { status: 204, result: 'public', header: encodeURIComponent('海\n&\u202e Coast'), title: '海 && Coast' },
+    { status: 204, result: 'public', header: 'bad%0' },
+    { status: 204, result: 'public', header: 'a'.repeat(577) },
     { status: 404, result: 'concealed' },
     { status: 404, unmarked: true, result: 'unavailable' },
     { status: 204, subject: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02', result: 'unavailable' },
@@ -71,14 +82,16 @@ test('checks public classification via anonymous HEAD and requires an exact unca
         headers.set('x-rezics-public-subject', reply.subject ?? id);
         headers.set('x-rezics-public-locale', reply.locale ?? locale);
       }
+      headers.set('x-rezics-public-title', reply.header ?? (reply.result === 'public' ? '' : 'Ignored title'));
       if (reply.location) headers.set('location', reply.location);
       return new Response(null, { status: reply.status, headers });
     },
   });
   try {
     const { signal } = new AbortController();
-    for (const { result } of replies) {
-      expect(await checkPublicSubjectPin(server.url.origin, pin, signal)).toBe(result);
+    for (const { result, title } of replies) {
+      const checked = await checkPublicSubjectPin(server.url.origin, pin, signal);
+      expect(checked).toEqual(result === 'public' ? { status: result, title } : { status: result });
     }
     expect(requests).toEqual(
       replies.map(() => ({
@@ -92,4 +105,19 @@ test('checks public classification via anonymous HEAD and requires an exact unca
   } finally {
     await server.stop(true);
   }
+});
+
+test('the native menu keeps colliding ends distinct and drops a previous title after invalidation', () => {
+  const other = { ...pin, id: '9' + id.slice(1) };
+  const third = { ...pin, locale: 'en' };
+  const pins = [pin, other, third];
+  const titles = new Map(pins.map((item) => [pinMenuId(item), 'Tides']));
+  const labels = () => pinMenuEntries(pins, titles).map((item) => item.label);
+  const [one, two, english] = labels();
+  expect(one).not.toBe(two);
+  expect(one).not.toContain(id);
+  expect(english).toBe('Tides · English');
+  titles.delete(pinMenuId(pin));
+  expect(labels()[0]).not.toContain('Tides');
+  expect(labels()[1]).not.toContain(other.id.slice(-8));
 });

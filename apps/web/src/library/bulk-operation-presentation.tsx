@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronLeftIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
@@ -6,6 +7,18 @@ import type { BulkOperation } from './bulk-operation-recovery-native';
 
 export const operationLayout = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:py-7';
 export const operationAction = 'ui-control shrink';
+
+export function OperationReference({ id, children }: { id: string; children?: React.ReactNode }) {
+  return (
+    <details className="min-w-0 text-sm text-muted-foreground">
+      <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+      <p>
+        {m.bulk_operation_identity()} <ResourceIdentifier value={id} label={m.bulk_operation_identity()} full />
+      </p>
+      {children}
+    </details>
+  );
+}
 
 export function OperationDetailsLink({ id }: { id: string }) {
   return (

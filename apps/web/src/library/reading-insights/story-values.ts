@@ -7,7 +7,7 @@ const profile = {
   profileId: 'reading-text',
   acceptingType: 'text-work',
 };
-const otherProfile = { ...profile, releaseDigest: `sha256:${'b'.repeat(64)}` };
+const otherProfile = { ...profile, releaseDigest: `sha256:${'a'.repeat(31)}b${'a'.repeat(32)}` };
 const completion = (completed = '0', distinct = '0', repeats = '0', unknown = '0') => ({
   completedOccurrences: completed,
   distinctCompletedSubjects: distinct,
@@ -203,7 +203,10 @@ export function readingInsightsExample(year = 2026, zero = false): ReadingInsigh
                   },
                   ...Array.from({ length: 6 }, (_, index) => ({
                     ...progressGroup,
-                    meaning: { ...progressGroup.meaning, unitId: `measure-${index}` },
+                    meaning:
+                      index === 0
+                        ? { ...progressGroup.meaning, profilePin: otherProfile }
+                        : { ...progressGroup.meaning, unitId: `measure-${index}` },
                     occurrences: '1',
                     currentValue: null,
                     currentValueCount: '0',

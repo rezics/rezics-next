@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
-import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
+import { MemberReviewTarget, ManagementReview } from './management-ui';
 import type { MemberRemovalIntent, MemberRemovalResult, MemberSelectionAddress, MemberSelectionRead } from './source';
 
 type Selected = Extract<MemberSelectionRead, { kind: 'ready' }>;
@@ -113,24 +113,7 @@ export function MemberRemoval({
         {m.realm_members_remove()}
       </h3>
       <p>{m.realm_members_remove_review()}</p>
-      <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <ManagementField label={m.realm_bans_details_account()}>
-          <bdi>{selected.identity.label}</bdi>
-          {selected.identity.reference !== address.accountId && (
-            <bdi className="ms-2 text-muted-foreground">
-              {selected.identity.accountKind ? '@' : ''}
-              {selected.identity.reference}
-            </bdi>
-          )}
-          <br />
-          <ManagementReference>{address.accountId}</ManagementReference>
-        </ManagementField>
-        <ManagementField label={m.realm_review_realm()}>
-          <bdi>{realmLabel}</bdi>
-          <br />
-          <ManagementReference>{address.realmId}</ManagementReference>
-        </ManagementField>
-      </dl>
+      <MemberReviewTarget account={selected.identity} realmId={address.realmId} realmLabel={realmLabel} />
       {state.kind === 'submitting' ? <p role="status">{m.realm_members_loading()}</p> : null}
       {state.kind === 'unknown' ? <p role="alert">{m.realm_members_remove_uncertain()}</p> : null}
     </ManagementReview>

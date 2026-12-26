@@ -169,10 +169,11 @@ test('Fictional work references share family parts and retain independent exact 
       const codes = [...technical.querySelectorAll<HTMLElement>('code')];
       expect(codes.map((code) => code.textContent)).toEqual([fixture.work.id, fixture.work.publicRead.subject.type]);
       for (const code of codes) {
-        expect(code.tabIndex).toBe(0);
-        expect(code.closest('a')).toBeNull();
-        code.focus();
-        expect(window.document.activeElement).toBe(code);
+        const copy = code.closest('button')!;
+        expect(copy.closest('a')).toBeNull();
+        expect(copy.getAttribute('aria-label')).toContain(m.resource_id_copy());
+        copy.focus();
+        expect(window.document.activeElement).toBe(copy);
       }
       await closeResourceDetails(technical);
       await waitFor(() => expect(window.document.activeElement).toBe(more));

@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type {
   CatalogueSelection,
   ExtensionDependency,
@@ -82,9 +84,9 @@ function Review({
         {replaces && replaces.version !== review.manifest.version && <>{replaces.version} → </>}
         {review.manifest.version}
       </h3>
-      <p className="muted wrap-anywhere">
-        <bdi>{review.manifest.id}</bdi> · This Launcher profile
-      </p>
+      <NativeDisclosure label="Verify extension in this Launcher profile">
+        <Identifier full value={review.manifest.id} label="Extension" />
+      </NativeDisclosure>
       {replaces && (
         <p className="text-sm wrap-anywhere">
           {replaces.identical
@@ -147,6 +149,7 @@ function Review({
 }
 
 function InstalledExtension({
+  peers,
   extension,
   dependencies,
   disable,
@@ -160,6 +163,7 @@ function InstalledExtension({
   openSupport,
   toggleFavorite,
 }: {
+  peers: readonly string[] | undefined;
   extension: WorkbenchExtension;
   dependencies: DependencyActions;
   disable: () => Promise<unknown>;
@@ -191,11 +195,10 @@ function InstalledExtension({
     <li className="row-item pb-2" id={'provider-' + id} tabIndex={-1}>
       <div className="row-content">
         <div className="row-text">
-          <strong>{name}</strong>
-          <MetaLine
-            className="muted"
-            items={[version, id, source.kind === 'github' ? source.repository : 'Local file']}
-          />
+          <strong>
+            {name} {peers && <Identifier value={id} peers={peers} label="Extension" />}
+          </strong>
+          <MetaLine className="muted" items={[version, source.kind === 'github' ? source.repository : 'Local file']} />
         </div>
         <div className="actions">
           <Badge variant={enabled && !safeMode && !blocked ? 'secondary' : 'outline'}>
@@ -204,7 +207,7 @@ function InstalledExtension({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Favorite ${name}`}
+            aria-label={'Favorite ' + name + (peers ? ' ' + shortenIdentifier(id, peers) : '')}
             aria-pressed={favorite}
             disabled={locked}
             onClick={toggleFavorite}
@@ -298,6 +301,9 @@ function InstalledExtension({
       )}
       <ExtensionRollbackAction key={extension.revision} extension={extension} disabled={locked} edit={edit} />
       <NativeDisclosure label="Source and permissions">
+        <p>
+          Extension <Identifier full value={id} label="Extension" />
+        </p>
         <ExtensionTrust review={extension} installed />
         <TargetNotice manifest={manifest} state={state} />
         <ShareExtension source={source} copy={copy} />
@@ -369,6 +375,15 @@ export function WorkbenchExtensions({
   const favorites = installed?.favorites ?? [];
   const visible =
     installed?.extensions.filter((item) => matchesExtension(filter, item.manifest, favorites, item)) ?? [];
+  const peers = identityPeers(
+    visible,
+    (row) => row.manifest.id,
+    (row) => [
+      row.manifest.name,
+      row.manifest.version,
+      row.source.kind === 'github' ? row.source.repository : 'Local file',
+    ],
+  );
   const missing = favorites.filter((id) => !installed?.extensions.some(({ manifest }) => manifest.id === id));
 
   function preview(
@@ -683,7 +698,7 @@ export function WorkbenchExtensions({
           ))}
           {installed.repairs?.map(({ id, revision }) => (
             <div key={id} className="grid justify-items-start gap-1 text-sm">
-              {id !== 'preferences' && <code className="wrap-anywhere">{id}</code>}
+              {id !== 'preferences' && <Identifier value={id} label="Damaged extension" />}
               <ConfirmAction
                 label={id === 'preferences' ? 'Reset damaged preferences' : 'Set aside damaged extension'}
                 title={id === 'preferences' ? 'Reset extension preferences?' : 'Set aside ' + id + '?'}
@@ -707,6 +722,7 @@ export function WorkbenchExtensions({
               const { manifest, source, revision } = item;
               return (
                 <InstalledExtension
+                  peers={peers.get(manifest.id)}
                   key={manifest.id}
                   extension={item}
                   openSupport={openSupport}
@@ -744,7 +760,7 @@ export function WorkbenchExtensions({
               <ul className="rows">
                 {missing.map((id) => (
                   <li key={id} className="row-content">
-                    <code className="wrap-anywhere">{id}</code>
+                    <Identifier value={id} peers={missing} label="Missing extension" />
                     <Button size="sm" variant="ghost" disabled={locked} onClick={() => toggleFavorite(id)}>
                       Remove favorite
                     </Button>

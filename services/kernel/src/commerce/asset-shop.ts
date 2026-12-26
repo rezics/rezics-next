@@ -166,6 +166,23 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
     }
     return listedItems(inventory, rows.rows, owned);
   }
+  function orderWindow(tx: PoolClient, account: string, seller: boolean, before?: string) {
+    return tx.query<Order>(
+      `SELECT * FROM commerce.test_asset_order
+      WHERE book_id=$1 AND ${seller ? 'seller_id' : 'buyer_id'}=$2 AND ($3::uuid IS NULL OR order_id<$3)
+      ORDER BY order_id DESC LIMIT 13`,
+      [bookId, account, before ?? null],
+    );
+  }
+  async function settledOrder(tx: PoolClient, buyerId: string, orderId: string) {
+    return (
+      await tx.query<Order>(
+        `SELECT * FROM commerce.test_asset_order
+        WHERE book_id=$1 AND buyer_id=$2 AND order_id=$3 AND settlement IS NOT NULL AND refunded<gross FOR SHARE`,
+        [bookId, buyerId, orderId],
+      )
+    ).rows[0];
+  }
   const mayDownload = (row: Order) =>
     row.refunded !== row.gross &&
     row.capture.binding === binding &&
@@ -339,25 +356,41 @@ export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock
         deliver(await subscriptions.file(tx, request.accountId, input), input),
       );
     },
+    async licenseChoices(tx, buyerId, selection) {
+      // Continue from the scanned page even when none of its orders still authorizes delivery.
+      const exact = selection.orderId ? await settledOrder(tx, buyerId, selection.orderId) : undefined;
+      const rows = selection.orderId
+        ? exact
+          ? [exact]
+          : []
+        : (await orderWindow(tx, buyerId, false, selection.before)).rows;
+      if (rows.some((row) => row.capture.assetId !== assetId)) throw new ProblemError('dependency_unavailable');
+      return {
+        orders: rows
+          .slice(0, 12)
+          .filter((row) => row.settlement && BigInt(row.refunded) < BigInt(row.gross) && mayDownload(row))
+          .map((row) => {
+            const { title, kind, version, license } = row.capture.offer;
+            return {
+              orderId: row.order_id,
+              title,
+              kind,
+              version,
+              seats: license.seats,
+              createdAt: row.created_at.toISOString(),
+            };
+          }),
+        next: rows.length > 12 ? rows[11]!.order_id : null,
+      };
+    },
     async settledLicense(tx, buyerId, orderId) {
-      const row = (
-        await tx.query<Order>(
-          `SELECT * FROM commerce.test_asset_order
-        WHERE book_id=$1 AND buyer_id=$2 AND order_id=$3 AND settlement IS NOT NULL AND refunded<gross FOR SHARE`,
-          [bookId, buyerId, orderId],
-        )
-      ).rows[0];
+      const row = await settledOrder(tx, buyerId, orderId);
       return row && mayDownload(row) ? row.capture.offer : null;
     },
     page(request, seller, before) {
       const account = request.accountId;
       return transact(request, seller, false, async (tx) => {
-        const rows = await tx.query<Order>(
-          `SELECT * FROM commerce.test_asset_order
-      WHERE book_id=$1 AND ${seller ? 'seller_id' : 'buyer_id'}=$2 AND ($3::uuid IS NULL OR order_id<$3)
-      ORDER BY order_id DESC LIMIT 13`,
-          [bookId, account, before ?? null],
-        );
+        const rows = await orderWindow(tx, account, seller, before);
         const offers = [...(await items(tx, seller ? undefined : account)).values()].flatMap(({ offer, creators }) =>
           (seller ? creators[0]!.accountId === account : offer.active || offer.owned) ? [offer] : [],
         );

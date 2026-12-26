@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import type { ZoneLanguage } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -68,6 +69,12 @@ function ChapterField({ locale, workId, catalogueId, chapterId, disabled, onSele
 
   return (
     <Field data-invalid={invalid}>
+      {catalogueId && chapterId && (
+        <p role="status" className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {m.book_reader_chapter({}, options)}
+          <ResourceIdentifier value={chapterId} label={m.book_reader_chapter({}, options)} locale={locale} />
+        </p>
+      )}
       <FieldLabel htmlFor={id}>{m.bd_guide_link({}, options)}</FieldLabel>
       <Input
         id={id}

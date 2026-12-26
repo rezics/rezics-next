@@ -1,3 +1,4 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import type {
   Instance,
   LoaderState,
@@ -140,6 +141,11 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
     });
   }
 
+  const tied = identityPeers(
+    loaders,
+    (row) => row.id,
+    (row) => [row.title, row.strategy, row.directory, row.stateFile],
+  );
   return (
     <>
       <ul className="rows">
@@ -157,7 +163,7 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
                       : 'Custom configuration',
                   loader.stateFile ? loader.directory + '/' + loader.stateFile : loader.directory,
                   ...(loader.additionalRoots?.map((root) => root.directory) ?? []),
-                  loader.extension,
+                  tied.has(loader.id) && loader.extension,
                 ]}
               />
             </div>
@@ -301,13 +307,18 @@ export function ProviderGames({
     });
   }
 
+  const peers = identityPeers(
+    games,
+    (row) => row.id,
+    (row) => [row.title, row.executable],
+  );
   return (
     <section aria-label="Recognized games" className="grid min-w-0 gap-3 pt-2 wrap-anywhere">
       <h2>Game support</h2>
       {games.map((game) => (
         <div key={game.id} className="grid gap-1">
           <p>
-            <strong>{game.title}</strong> · {game.extension}
+            <strong>{game.title}</strong> {peers.has(game.id) && <bdi>{game.extension}</bdi>}
           </p>
           {game.executable && (
             <p className="muted">Matched {[game.executable, ...(game.evidence ?? [])].join(' · ')}</p>

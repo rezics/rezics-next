@@ -44,6 +44,7 @@ function desktop() {
       current = { ...settings, defaultSaveDirectory: false, saveDirectory: review.proposed, revision: 'd'.repeat(64) };
       return review;
     }),
+    searchInstallGames: mock(async (_text: string) => []),
     searchInstallPlatforms: mock(async (_text: string) => [
       { id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' },
     ]),
@@ -121,7 +122,8 @@ test('an optional public lookup sends just typed text and saves the selected pla
     await click('Find platform');
     expect(props.api.searchInstallPlatforms.mock.calls).toEqual([['Harbour']]);
     await click('Use Harbour');
-    expect(text()).toContain('018943aa-abcd-4abc-9abc-0123456789ad');
+    expect(text()).toContain('Harbour');
+    expect(text()).not.toContain('018943aa-abcd-4abc-9abc-0123456789ad');
     expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
     await click('Save settings');
     expect(props.api.updateLocalGameSettings).toHaveBeenCalledWith(

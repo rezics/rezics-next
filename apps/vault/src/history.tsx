@@ -1,3 +1,5 @@
+import { choiceLabels, Reference, ChoiceHint, searchPrefixes } from './references';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { useEffect, useMemo, useState } from 'react';
 import type { Entry, HistoryPage, HistoryChoices, KnownDevice, Moment, View } from '@rezics/vault';
 import { restorable } from '@rezics/vault/view';
@@ -43,14 +45,14 @@ function Versions({
             {kinds[row.value.kind]} · {row.deleted ? items.deleted : items.existing}
           </p>
           <Fields view={view} groups={groups} row={row} historical />
-          <p className="text-xs text-muted-foreground">
-            {items.revision} · {row.id}
-          </p>
-          {row.restoredFrom && (
-            <p className="text-xs text-muted-foreground">
-              {timeline.restoredFrom} · {row.restoredFrom}
-            </p>
-          )}
+          <NativeDisclosure label={items.revision}>
+            <Reference label={items.revision} value={row.id} full />
+            {row.restoredFrom && (
+              <p>
+                {timeline.restoredFrom} <Reference label={timeline.restoredFrom} value={row.restoredFrom} full />
+              </p>
+            )}
+          </NativeDisclosure>
           {owner && historical && !row.redacted && !view.heads.some((e) => e.id === row.id) && (
             <Destroy view={view} kind="revision" target={row.id} name={row.value.title} />
           )}
@@ -182,6 +184,17 @@ function Comparison({
   const differences = rows.filter((row) => row.change !== timeline.same);
   const unchanged = rows.filter((row) => row.change === timeline.same);
   function list(entries: typeof rows) {
+    const peers = identityPeers(
+      entries,
+      (row) => row.id,
+      (row) => [
+        row.first.value.title,
+        row.first.value.kind,
+        row.change,
+        row.first.deleted && row.change !== timeline.untrashed,
+      ],
+    );
+    const hints = searchPrefixes([...peers.keys()]);
     return (
       <ul className="divide-y">
         {entries.map(({ id, first, change, actionable }) => (
@@ -192,7 +205,7 @@ function Comparison({
                   {actionable && writable(view, profile, id) && (
                     <Checkbox
                       checked={picked.includes(id)}
-                      aria-label={timeline.select + ' ' + first.value.title}
+                      aria-label={[timeline.select, first.value.title, hints.get(id)].filter(Boolean).join(' ')}
                       onCheckedChange={(checked) =>
                         setSelected(checked ? [...selected, id] : selected.filter((i) => i !== id))
                       }
@@ -203,6 +216,12 @@ function Comparison({
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {kinds[first.value.kind]} · {change}
                       {first.deleted && change !== timeline.untrashed && ' · ' + items.deleted}
+                      {hints.has(id) && (
+                        <>
+                          {' '}
+                          · <ChoiceHint item={hints.get(id)} />
+                        </>
+                      )}
                     </span>
                   </span>
                 </Label>
@@ -240,24 +259,24 @@ function Comparison({
     <>
       <NativeDisclosure label={timeline.details}>
         <p>
-          {timeline.id} · {moment.id}
+          {timeline.id} <Reference label={timeline.id} value={moment.id} full />
         </p>
         <p>
           {timeline.created} · {date(moment.created)}
         </p>
         <p>
-          {timeline.actor} · {moment.actor}
+          {timeline.actor} <Reference label={timeline.actor} value={moment.actor} full />
         </p>
         {moment.device && (
           <p>
-            {timeline.device} · {moment.device}
+            {timeline.device} <Reference label={timeline.device} value={moment.device} full />
           </p>
         )}
         {moment.entries
           .filter((e) => e.destroyed)
           .map((e) => (
             <p key={e.id}>
-              {timeline.erased} · {e.id}
+              {timeline.erased} <Reference label={timeline.erased} value={e.id} full />
             </p>
           ))}
       </NativeDisclosure>
@@ -364,20 +383,28 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   }, [client, view, key, attempt]);
   const result = results?.key === key && !failed ? results : undefined;
   const choices = useMemo(() => {
-    const item = new Map<string, string>(),
-      device = new Map<string, string>(),
-      actor = new Map<string, string>();
-    for (const row of view.heads)
-      if (!row.destroyed)
-        item.set(row.item, row.value.title + (row.deleted ? ' · ' + items.deleted : '') + ' · ' + row.item.slice(0, 8));
+    const item = choiceLabels(
+      view.heads.filter((row) => !row.destroyed),
+      (row) => row.item,
+      (row) => row.value.title + (row.deleted ? ' · ' + items.deleted : ''),
+    );
     const names = new Map(devices.map((d) => [d.id, d.name]));
-    for (const d of result?.choices.devices ?? []) device.set(d, [names.get(d), d].filter(Boolean).join(' · '));
-    for (const a of result?.choices.actors ?? []) actor.set(a, a);
+    const device = choiceLabels(
+      result?.choices.devices ?? [],
+      (id) => id,
+      (id) => names.get(id),
+    );
+    const actor = choiceLabels(
+      result?.choices.actors ?? [],
+      (id) => id,
+      (id) => (id === profile ? 'This profile' : id === view.directory.owner ? 'Vault owner' : undefined),
+    );
     return { item, device, actor };
-  }, [view, devices, result]);
+  }, [view, devices, result, profile]);
   const moments = result?.page.moments ?? [];
   const moment = result?.page.selected ?? moments[0];
   const options = moment && !moments.some((m) => m.id === moment.id) ? [moment, ...moments] : moments;
+  const momentsById = choiceLabels(options, (m) => m.id, stamp);
   const activeFilters = [...Object.values(filters), time].filter(Boolean).length;
   const next = result?.page.next;
   function turn(stack: number[]) {
@@ -479,7 +506,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
                 )}
                 {options.map((m) => (
                   <option value={m.id} key={m.id}>
-                    {stamp(m)} · {m.id.slice(0, 8)}
+                    {momentsById.get(m.id)}
                   </option>
                 ))}
               </NativeSelect>

@@ -2,6 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader, type Reader } from '../../../subject/reader';
@@ -124,7 +125,7 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
       </section>
       <details className="border-t border-border pt-3">
         <NativeDisclosureSummary className={control}>{m.organization_reader_identity({}, o)}</NativeDisclosureSummary>
-        <code className="block break-all">{fact.id}</code>
+        <ResourceIdentifier full value={fact.id} label={m.catalogue_statement_id({}, o)} locale={locale} />
         <p>{m.changes_revision({ revision: fact.rezics.revision }, o)}</p>
       </details>
     </div>

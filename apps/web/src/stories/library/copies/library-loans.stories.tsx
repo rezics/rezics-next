@@ -128,16 +128,15 @@ export const ReturnedHistory: Story = {
     const main = within(await within(canvasElement).findByRole('main'));
     const loan = illustrativeLoanPage('history').items[1]!.loan;
     const reviewRow = async () => {
-      const row = (await main.findByText(loan.id, { exact: true })).closest('li');
+      const row = (await main.findByText(m.library_loans_copy_missing())).closest('li');
       if (!row) throw new Error('The returned loan must have its own history row.');
       const item = within(row);
-      await expect(item.getByText(loan.copyId, { exact: true })).toBeVisible();
-      await expect(item.getByText(m.library_loans_copy_missing())).toBeVisible();
       return item.getByRole('button', { name: m.library_loans_inspect() });
     };
     await userEvent.click(await reviewRow());
     await userEvent.click(main.getByRole('link', { name: m.library_loan_exact_heading() }));
     await main.findByRole('heading', { level: 1, name: m.library_loan_exact_heading() });
+    await userEvent.click(await main.findByText(m.library_copy_compare_identifiers(), { selector: 'summary' }));
     await expect(await main.findByText(loan.id, { exact: true })).toBeVisible();
     await expect(main.getByText(loan.copyId, { exact: true })).toBeVisible();
     await expect(main.queryByRole('button', { name: m.library_loans_return() })).toBeNull();
@@ -188,14 +187,17 @@ export const UnknownExactRetry: Story = {
     const receipt = await main.findByText(m.library_loans_receipt());
     await expect(receipt).toBeVisible();
     const loan = illustrativeLoan();
-    await expect(receipt).toHaveAccessibleDescription(
-      `${m.library_loans_copy_id()}: ${loan.copyId} ${m.rwcopyreceipt_loan_id()}: ${loan.id}`,
-    );
+    const received = within(document.getElementById(receipt.getAttribute('aria-describedby')!)!);
+    await userEvent.click(received.getByText(m.library_copy_compare_identifiers(), { selector: 'summary' }));
+    await expect(received.getByText(loan.id)).toBeVisible();
+    await expect(received.getByText(loan.copyId)).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_history() }));
     await main.findByText(m.library_loans_returned(), { selector: 'dt' });
-    const reference = main.getByText(loan.id, { exact: true });
-    await userEvent.click(reference.closest('details')!.querySelector('summary')!);
-    await expect(reference).toBeVisible();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_inspect() }));
+    await expect(main.getByRole('link', { name: m.library_loan_exact_heading() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(loan.id),
+    );
     await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_open() }));
     await expect(await main.findByText(m.library_loans_empty())).toBeVisible();
   },
@@ -390,6 +392,7 @@ export const FilteredLoanReturn: Story = {
     await expect(review).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(await main.findByRole('link', { name: m.library_copy_open_exact() }));
     await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_exact_heading() })).toBeVisible();
+    await userEvent.click(await main.findByText(m.library_copy_compare_identifiers(), { selector: 'summary' }));
     await expect(await main.findByText(illustrativeLoan().copyId, { exact: true })).toBeVisible();
     await returnToFilteredLoans();
 

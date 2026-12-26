@@ -121,6 +121,7 @@ function useDirectory(read: Read, landing: boolean) {
         (entry) => entry.state === 'unavailable' || (entry.state === 'permitted' && entry.validUntil <= now),
       ));
   return {
+    subject,
     revision,
     duties,
     permitted,

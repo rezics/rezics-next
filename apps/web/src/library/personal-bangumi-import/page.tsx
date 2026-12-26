@@ -2,7 +2,7 @@ import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
-import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -337,12 +337,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           </ImportAction>
         </div>
       ) : null}
-      {snap.uploadId && snap.stage !== 'removed' ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">{snap.uploadId}</p>
-        </ImportDetails>
-      ) : null}
+      {snap.uploadId && snap.stage !== 'removed' ? <RetainedUploadDetails value={snap.uploadId} /> : null}
       {snap.uploadId && snap.stage === 'upload' ? (
         <ImportAction
           type="button"

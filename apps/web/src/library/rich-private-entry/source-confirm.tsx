@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
@@ -37,10 +38,7 @@ export function ImportSourceEvidence({ preview }: { preview: SourceAdmissionPrev
         <dt className="font-medium">{m.library_rich_entry_provider()}</dt>
         <dd data-import-source-provider={preview.provider}>{preview.provider}</dd>
       </div>
-      <div>
-        <dt className="font-medium">{m.library_rich_entry_record()}</dt>
-        <dd className="break-all">{preview.recordId}</dd>
-      </div>
+      <IdentifierDetail label={m.library_rich_entry_record()} value={preview.recordId} />
       <div>
         <dt className="font-medium">{m.library_rich_entry_privacy()}</dt>
         <dd>{sourcePreviewFieldText(preview.privacy)}</dd>

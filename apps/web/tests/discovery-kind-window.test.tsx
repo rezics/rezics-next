@@ -14,6 +14,7 @@ const restoreDomGlobals = installDomGlobals({
 
 const { createRoot } = await import('react-dom/client');
 const { DiscoveryKinds } = await import('../src/search/discovery-kinds');
+const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 type Props = ComponentProps<typeof DiscoveryKinds>;
 type Loaded = Awaited<ReturnType<Props['load']>>;
@@ -81,7 +82,7 @@ const ids = (page: number) => Array.from({ length: 8 }, (_, index) => `schema:${
 const visible = () =>
   [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((input) => input.value);
 
-test('32 explicit reads replace one eight-option window, preserve exact selections and initial counts', async () => {
+test('32 explicit reads append unique options, preserve exact selections and initial counts', async () => {
   const calls: string[] = [];
   const selected = ['schema:0-0', 'schema:1-0', 'schema:2-1', 'external', 'external'];
   await show(
@@ -91,15 +92,17 @@ test('32 explicit reads replace one eight-option window, preserve exact selectio
       return ready(ids(calls.length), `cursor-${calls.length + 1}`);
     }),
   );
+  const accumulated = ids(0);
   for (let page = 1; page <= 32; page++) {
+    accumulated.push(...ids(page));
     await click();
-    expect(visible()).toEqual([...ids(0), ...ids(page)]);
+    expect(visible()).toEqual(accumulated);
     expect(submitted()).toEqual([...new Set(selected)].sort());
     expect(host.textContent!.match(/123/g)).toHaveLength(8);
   }
   expect(calls).toEqual(Array.from({ length: 32 }, (_, index) => `cursor-${index + 1}`));
   expect(host.textContent).toContain('browsing limit');
-  await click('Return to the directory start');
+  await click(m.result_kind_window_restart());
   expect(visible()).toEqual(ids(0));
   expect(more()).toBeUndefined();
   expect(calls).toHaveLength(32);
@@ -136,11 +139,35 @@ test('pending reads and transport retries retain the window, cursor and native c
   await click('Retry this result type page');
   expect(visible()).toEqual([...ids(0), ...ids(1)]);
   await click('Retry this result type page');
-  expect(visible()).toEqual([...ids(0), ...ids(2)]);
+  expect(visible()).toEqual([...ids(0), ...ids(1), ...ids(2)]);
   expect(calls).toEqual(['opaque+/=', 'exact-next', 'exact-next', 'exact-next']);
-  expect(hiddenKinds()).toEqual(['schema:1-0']);
-  await click('Return to the directory start');
+  expect(hiddenKinds()).toEqual([]);
   expect(submitted()).toEqual(['schema:1-0']);
+  await click(m.result_kind_window_restart());
+  expect(hiddenKinds()).toEqual(['schema:1-0']);
+  expect(submitted()).toEqual(['schema:1-0']);
+});
+
+test('one of two same-name retained kinds can be removed without changing its sibling', async () => {
+  const left = 'catalogue:HistoricalTranslationCollection';
+  const right = 'catalogue:HistoricalTranscriptionCollection';
+  const omitted = [left, right].map((id) => ({ id, labels: { en: 'Archive' }, state: 'preparing' as const }));
+  const options = props({ values: [], omitted, next: null }, [left, right], async () => ready([], null));
+  const staged = {
+    ...options,
+    onSelectionChange: (selected: string[]) => {
+      staged.selected = selected;
+    },
+  };
+  await show('retained', staged);
+  const controls = [...host.querySelectorAll('button')].filter((button) => button.textContent === 'Remove kind');
+  expect(controls).toHaveLength(2);
+  expect(controls[0]!.getAttribute('aria-label')).not.toBe(controls[1]!.getAttribute('aria-label'));
+  expect(host.textContent).not.toContain('catalogue:');
+  await act(async () => controls[1]!.click());
+  await show('retained', staged);
+  expect(submitted()).toEqual([left]);
+  expect(host.querySelector('code')).toBeNull();
 });
 
 test('cycles and duplicate or empty progress stop explicit paging and permit return to the accepted start', async () => {
@@ -157,9 +184,9 @@ test('cycles and duplicate or empty progress stop explicit paging and permit ret
     await click();
     await click();
     await click();
-    expect(visible()).toEqual([...ids(0), ...ids(2)]);
-    expect(host.textContent).toContain('did not advance');
-    await click('Return to the directory start');
+    expect(visible()).toEqual([...ids(0), ...ids(1), ...ids(2)]);
+    expect(host.textContent).toContain(m.result_kind_window_progress());
+    await click(m.result_kind_window_restart());
     expect(visible()).toEqual(ids(0));
     expect(submitted()).toEqual(['schema:1-0']);
     expect(more()).toBeDefined();
@@ -246,7 +273,7 @@ test('preparation retries the exact cursor after Retry-After, while changed chec
   );
   await click();
   expect(visible()).toEqual([]);
-  expect(host.textContent).toContain('The result type directory changed. Refresh it to continue.');
+  expect(host.textContent).toContain(m.result_kind_refresh_required());
   expect(hiddenKinds()).toEqual(['selected-outside-window']);
   expect(host.textContent).not.toContain('123');
   await click('Refresh result types');

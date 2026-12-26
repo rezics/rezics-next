@@ -113,7 +113,7 @@ function port(options: { uncertainCreate?: boolean; uncertainPublish?: boolean }
         title: command.title,
         native: {
           ...native,
-          boardId: command.audienceId ?? command.placeId,
+          boardId: command.placeId,
           licence: command.licence,
           subjectIds: command.subjectIds,
         },
@@ -500,7 +500,19 @@ const structuredHtml =
   '<h2>First structured heading</h2><p>A <strong>formatted</strong> opening with a <a href="https://example.org/source">source</a>.</p><ul><li><p>First point</p></li><li><p>Second point</p></li></ul><table><tbody><tr><th><p>Column</p></th></tr><tr><td><p>Preserved cell</p></td></tr></tbody></table><pre><code>const draft = "unsaved";</code></pre>';
 
 async function mountComposer(fixture = port(), initialInput = input()) {
-  const content = (input: StudioInput) => createElement(StudioWorkspace, { input, port: fixture.value });
+  const content = (input: StudioInput) =>
+    createElement(StudioWorkspace, {
+      input,
+      port: fixture.value,
+      draftChoices: {
+        realms: {
+          page: async () => ({ realms: [], next: null }),
+          find: async (_viewer, query) =>
+            query.realmId === boardId ? { realmId: boardId, title: 'Coastal readers', address: null } : null,
+        },
+        subjects: async (text) => [{ id: 'subject-' + text, title: text, cover: null, typeLabel: 'Book', types: [] }],
+      },
+    });
   const mounted = await mountAuthoringFixture(content(initialInput));
   const { host } = mounted;
   const enter = async () => {
@@ -521,7 +533,8 @@ async function mountComposer(fixture = port(), initialInput = input()) {
     }
   }
   const form = () => getByRole(host, 'form', { name: m.studio_account_create() });
-  const field = (name: string) => getByRole(form(), 'textbox', { name, exact: true });
+  const field = (name: string) =>
+    getByRole(form(), name === m.own_drafts_subjects() ? 'combobox' : 'textbox', { name, exact: true });
   const button = (name: string) => getByRole(form(), 'button', { name, exact: true }) as HTMLButtonElement;
   const change = async (name: string, value: string) => {
     await act(async () => {
@@ -582,8 +595,10 @@ async function mountComposer(fixture = port(), initialInput = input()) {
       });
     },
     fill: async () => {
-      await act(async () => getByText(form(), m.studio_account_review_destination(), { exact: false }).click());
-      await change(m.studio_account_board(), boardId);
+      await act(async () => button(m.realm_picker_choose()).click());
+      await change(m.realm_picker_input(), boardId);
+      await act(async () => button(m.home_realm_lookup()).click());
+      await act(async () => button(m.home_realm_select()).click());
       await change(m.studio_account_title(), 'Structured before save');
       await paste(structuredHtml);
       await waitFor(() => {
@@ -629,7 +644,9 @@ test('native unsent preview, metadata and undo survive return to the same saved 
     expect(departure.defaultPrevented).toBe(true);
     await v.enter();
     expect(getByRole(v.form(), 'region', { name: m.studio_workspace_preview_region() })).toBeTruthy();
-    expect((v.field(m.studio_account_board()) as HTMLInputElement).value).toBe(boardId);
+    expect(getByRole(v.form(), 'group', { name: m.studio_account_review_destination() }).textContent).toContain(
+      'Coastal readers',
+    );
     expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Structured before save');
     await v.click(m.studio_workspace_write());
     expect(v.field(m.studio_account_body())).toBe(editor);
@@ -672,7 +689,11 @@ test('real initial composer previews and creates one structured snapshot with al
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
     await act(async () => getByText(v.form(), m.studio_native_metadata()).click());
     await v.change(m.own_drafts_licence(), licence);
-    await v.change(m.own_drafts_subjects(), 'subject-a, subject-b');
+    for (const title of ['alpha', 'beta']) {
+      await v.change(m.own_drafts_subjects(), title);
+      const option = await waitFor(() => getByRole(document.body, 'option', { name: new RegExp(title) }));
+      await act(async () => option.click());
+    }
     await v.change(m.own_drafts_media(), 'media-a, media-b');
     await v.click(m.studio_workspace_preview());
     await v.click(m.studio_account_create());
@@ -688,7 +709,7 @@ test('real initial composer previews and creates one structured snapshot with al
       placeId: boardId,
       title: 'Reviewed opening',
       licence,
-      subjectIds: ['subject-a', 'subject-b'],
+      subjectIds: ['subject-alpha', 'subject-beta'],
       mediaIds: ['media-a', 'media-b'],
     });
     expect(command.body.doc.content?.map((node) => node.type)).toContain('heading');
@@ -804,7 +825,8 @@ test('unknown creation replays its original structured intent and preserves late
     await v.click(m.studio_account_create());
     await waitFor(() => expect(v.button(m.studio_native_retry()).disabled).toBe(false));
     const frozen = structuredClone(f.createCalls[0]!);
-    await v.change(m.studio_account_board(), 'a-later-destination');
+    await v.click(m.home_realm_clear());
+    expect(v.form().textContent).toContain('Coastal readers');
     await v.change(m.studio_account_title(), 'Later unsent title');
     await v.paste('<h3>Later unsent heading</h3>');
     await waitFor(() => expect(v.form().textContent).not.toContain(m.studio_workspace_snapshot_pending()));
@@ -819,7 +841,9 @@ test('unknown creation replays its original structured intent and preserves late
     await waitFor(() => expect(v.form().textContent).toContain(m.studio_native_retained()));
     expect(f.createCalls[1]).toEqual(frozen);
     expect((v.field(m.studio_account_title()) as HTMLTextAreaElement).value).toBe('Later unsent title');
-    expect((v.field(m.studio_account_board()) as HTMLInputElement).value).toBe('a-later-destination');
+    expect(getByRole(v.form(), 'group', { name: m.studio_account_review_destination() }).textContent).toContain(
+      m.ctxw_global(),
+    );
     expect(v.field(m.studio_account_body()).textContent).toContain('Later unsent heading');
     expect(f.current()?.revision.body).toEqual(frozen.body);
     expect(v.warnsOnBrowserDeparture()).toBe(true);
@@ -879,8 +903,7 @@ test('visit and locale replacement retire the unsent editor, old creation result
       expect(signal.aborted).toBe(false);
       await v.replace(replacement);
       expect(signal.aborted).toBe(true);
-      await act(async () => getByText(v.host, m.studio_account_review_destination(), { exact: false }).click());
-      const destination = v.field(m.studio_account_board());
+      const destination = v.button(m.realm_picker_choose());
       await act(async () => {
         destination.focus();
         response.resolve();

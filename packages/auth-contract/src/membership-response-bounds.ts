@@ -8,7 +8,13 @@ const escaped = (units: number) => '\u0000'.repeat(units);
 export const membershipResponseBytes = Object.freeze({
   roster: JSON.stringify({
     organizationId: uuid,
-    viewer: { accountId: escaped(securityResponseLimits.id), role: 'member', leave: 'unavailable' },
+    organization: { handle: escaped(256), displayName: escaped(256) },
+    viewer: {
+      accountId: escaped(securityResponseLimits.id),
+      handle: escaped(256),
+      role: 'member',
+      leave: 'unavailable',
+    },
     members: {
       state: 'ready',
       items: Array.from({ length: 20 }, () => ({

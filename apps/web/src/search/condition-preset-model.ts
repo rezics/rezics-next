@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { createFilterConstruction, walkFilter, type FilterDocument } from '@rezics/filter';
 import type { ConditionMetadata } from './condition-editor-model';
 import { localizedLabel } from './results';
@@ -15,7 +16,18 @@ export function conditionPresetCatalogue(metadata: ConditionMetadata, locale: st
     return { text: label.text || id, lang: label.lang };
   };
   const choices = Object.keys(metadata.filters ?? {}).map((id) => ({ id, ...name(id) }));
+  const peers = identityPeers(
+    choices,
+    (choice) => choice.id,
+    (choice) => [presetText(choice.text)],
+  );
   return {
+    display(id: string) {
+      const { text } = name(id);
+      if (text === id) return shortenIdentifier(id, peers.get(id));
+      const title = presetText(text);
+      return peers.has(id) ? `${title} (${shortenIdentifier(id, peers.get(id))})` : title;
+    },
     choices,
     name,
     window(query: string, page: number) {

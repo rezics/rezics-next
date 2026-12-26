@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ProducerHistoryRead, ProducerHistoryRow, ProducerHistoryStream } from '../../catalogue/producer-history';
@@ -12,6 +13,7 @@ type Admitted = Extract<ProducerHistoryRead, { ok: true }>;
 /** The index is an occurrence in one admitted slice, never a cross-page statement lookup. */
 export function HistoryRow({
   row,
+  peers,
   stream,
   read,
   locale,
@@ -22,6 +24,7 @@ export function HistoryRow({
   correct,
 }: {
   row: ProducerHistoryRow;
+  peers: readonly string[] | null | undefined;
   stream: ProducerHistoryStream;
   read: Admitted;
   locale: string;
@@ -33,14 +36,15 @@ export function HistoryRow({
 }) {
   const o = { locale: locale as never };
   const target = row.summary;
-  const name = target?.label?.value;
-  const ambiguous =
-    target &&
-    (!name ||
-      Object.values(read.public.subject.labels).includes(name) ||
-      read.rows.some(
-        (other) => other.summary && other.summary.id !== target.id && other.summary.label?.value === name,
-      ));
+  const distinguish = !target?.label?.value || !!peers;
+  const reference = target && (
+    <ResourceIdentifier
+      label={m.specialist_identity_subject_id({}, o)}
+      value={target.id}
+      peers={peers ?? undefined}
+      locale={locale}
+    />
+  );
   return (
     <li data-slot="list-row" aria-current={selected ? 'true' : undefined}>
       <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
@@ -62,15 +66,8 @@ export function HistoryRow({
             m.producer_history_concealed({}, o)
           )}
         </ContentItemHeading>
-        {ambiguous && (
-          <p className="relative z-10 w-fit max-w-full text-sm text-muted-foreground">
-            {m.specialist_identity_subject_id({}, o)}{' '}
-            <code dir="ltr" className="select-text wrap-anywhere">
-              {target.id}
-            </code>
-          </p>
-        )}
-        <div className="relative z-10 flex flex-wrap gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
+          {distinguish && reference}
           <Button
             variant={selected ? 'secondary' : 'outline'}
             className={actionClass}
@@ -94,6 +91,7 @@ export function HistoryRow({
         </div>
         {selected && (
           <section id={`${headingId}-detail`} aria-labelledby={headingId} className="relative z-10 space-y-3 text-sm">
+            {!distinguish && reference}
             {row.statement ? (
               <>
                 {/* Missing summary is a concealed target, not permission to turn its ID into a link. */}

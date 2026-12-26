@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { prepareItemSellerFixture, sellerFixtureHolding } from '../../../kernel/fake/economy-item-seller';
+import {
+  prepareItemSellerFixture,
+  sellerFixtureHolding,
+  otherSellerItemId,
+} from '../../../kernel/fake/economy-item-seller';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { PageStory } from '../../page';
 import { preparePrivateRoute } from './private-route-fixture';
@@ -43,7 +47,7 @@ const assets = [
 const held = assets.map((definitionId, i) => ({
   definitionId,
   itemId: 'item-' + (1002 + i),
-  marketable: i % 2 === 1,
+  marketable: i === 0 || i % 2 === 1,
   reserved: i % 2 === 1,
   generation: '1',
   listingId: null,
@@ -75,7 +79,12 @@ function prepare(state: 'populated' | 'empty' | 'unavailable' | 'denied' | 'rest
                       { action: 'wallet:read', operations: ['wallet.list'] },
                       {
                         action: 'market:read',
-                        operations: ['market.read_owned_item', 'market.read_listings', 'market.read_trades'],
+                        operations: [
+                          'market.read_owned_item',
+                          'market.read_payment_assets',
+                          'market.read_listings',
+                          'market.read_trades',
+                        ],
                       },
                       { action: 'market:list', operations: ['market.list'] },
                       { action: 'market:cancel', operations: ['market.cancel'] },
@@ -90,7 +99,7 @@ function prepare(state: 'populated' | 'empty' | 'unavailable' | 'denied' | 'rest
         if (state === 'unavailable') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
         const params = new URL(request.url).searchParams;
         const rows =
-          state === 'empty' ? [] : [{ ...sellerFixtureHolding(), definitionId: 'Northwind', release }, ...held];
+          state === 'empty' ? [] : [sellerFixtureHolding(), sellerFixtureHolding(otherSellerItemId), ...held.slice(1)];
         const cursor = params.get('cursor');
         const start = cursor ? rows.findIndex((row) => row.itemId === cursor) + 1 : 0;
         if (cursor && !start) return Response.json({ code: 'invalid_cursor' }, { status: 400 });

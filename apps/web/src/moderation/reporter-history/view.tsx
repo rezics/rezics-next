@@ -458,6 +458,7 @@ function ReporterHistoryResults({
             <HistoryEntry
               key={entry.id}
               entry={entry}
+              peers={page.entries.map((item) => item.id)}
               selected={(returnId ?? page.selectedReportId) === entry.id}
               query={query}
               {...(onOpenStatus ? { onOpenStatus } : {})}
@@ -514,11 +515,13 @@ function historyTargetHref({ target, targetSummary, revisionId, actions }: Repor
 
 function HistoryEntry({
   entry,
+  peers,
   selected,
   query,
   onOpenStatus,
 }: {
   entry: ReporterHistoryEntry;
+  peers: readonly string[];
   selected: boolean;
   query: ReporterHistoryQuery;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
@@ -529,6 +532,8 @@ function HistoryEntry({
   const isChapter = entry.target.kind === 'manuscript' && entry.targetSummary.state === 'available' && !targetHref;
   const progress = chapter?.progress?.entry === entry ? chapter.progress.state : null;
   const targetLabel = historyTargetLabel(entry);
+  const reason = submittedReason(entry.reason);
+  const code = reason === entry.reason && /^[a-z][a-z0-9_.:-]*[_:.][a-z0-9_.:-]+$/.test(reason);
   const kind = entry.targetSummary.state === 'available' ? reportTargetKind(entry.target.kind) : null;
   const statusHref = localizeHref(reporterHistoryStatusHref(entry.id, query.cursor, query.reportId));
   return (
@@ -568,7 +573,7 @@ function HistoryEntry({
             >
               {outcomeLabel(entry)}
             </Badge>
-            <span>{submittedReason(entry.reason)}</span>
+            <span>{code ? m.report_other() : reason}</span>
             {kind && kind !== targetLabel ? <span className="text-muted-foreground">{kind}</span> : null}
           </div>
           <ContentItemHeading className="text-base font-semibold leading-snug sm:text-lg">
@@ -584,7 +589,9 @@ function HistoryEntry({
                 <ReportTime instant={entry.resolvedAt} />
               </span>
             ) : null}
-            <ReportMarker id={entry.id} />
+            <ListRowControl>
+              <ReportMarker id={entry.id} peers={peers} />
+            </ListRowControl>
           </div>
         </div>
         <span aria-hidden="true" className="hidden items-center gap-1 text-sm font-medium md:flex">
@@ -607,9 +614,9 @@ function HistoryEntry({
             </a>
           </ListRowControl>
         ) : null}
-        {selected || !targetHref || entry.revisionId ? (
+        {code || selected || !targetHref || entry.revisionId ? (
           <ListRowControl className="min-w-0 max-w-full">
-            <HistoryReference entry={entry} />
+            <HistoryReference entry={entry} code={code} />
           </ListRowControl>
         ) : null}
         {isChapter ? (
@@ -640,14 +647,15 @@ function HistoryEntry({
   );
 }
 
-function HistoryReference({ entry }: { entry: ReporterHistoryEntry }) {
+function HistoryReference({ entry, code }: { entry: ReporterHistoryEntry; code: boolean }) {
   return (
     <ModerationReference
       stacked
       fields={[
         { label: m.reporter_status_report_id(), value: entry.id },
+        ...(code ? [{ label: m.moderation_reason_label(), value: <code>{entry.reason}</code> }] : []),
         ...(entry.targetSummary.state === 'available'
-          ? [{ label: m.reporter_status_target(), value: `${entry.target.kind} ${entry.target.id}` }]
+          ? [{ label: m.reporter_status_target(), value: entry.target.id }]
           : []),
         ...(entry.revisionId ? [{ label: m.reporter_status_revision(), value: entry.revisionId }] : []),
       ]}

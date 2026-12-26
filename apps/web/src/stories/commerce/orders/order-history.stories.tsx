@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
-import { prepareSimilarPurchases } from '../entitlements/purchased-reader';
+import { compareSimilarPurchases, prepareSimilarPurchases } from '../entitlements/purchased-reader';
 import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
 import { receiptStoryMoney, setReceiptMoneyStory, showOrderAttempts } from '../../../kernel/fake/checkout';
 import paid from '../../../kernel/recorded/order-paid.json';
@@ -243,6 +243,7 @@ export const UnknownViewer: Story = {
 
 export const SimilarPurchases: Story = {
   beforeEach: prepareSimilarPurchases,
+  play: compareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/orders" />,
 };
 

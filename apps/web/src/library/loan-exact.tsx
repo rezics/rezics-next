@@ -147,7 +147,7 @@ function ExactLoanRead({
             {invalidVersion === readVersion ? (
               <LoanReferences loan={ready.item.loan} />
             ) : (
-              <LoanIdentity item={ready.item} reviewed={guard.isCurrent('copy.get')} />
+              <LoanIdentity exact item={ready.item} reviewed={guard.isCurrent('copy.get')} />
             )}
             <div className="min-w-0">
               <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />

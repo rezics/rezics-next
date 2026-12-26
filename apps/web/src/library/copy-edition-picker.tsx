@@ -1,5 +1,15 @@
+import { searchSubjectChoices } from '../subject/choice-search';
+import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { CopyPlatform } from './copy-platform';
+import { ResourceIdentifier } from '../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Cover, sharedRatio } from '@rezics/ui/cover';
-import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import {
+  entityPickerPeers,
+  entityPickerDistinction,
+  entityPickerDistinctions,
+  type EntityPickerSubject,
+} from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
@@ -12,7 +22,14 @@ import { ContentSubjectSearchError, searchContentSubjects } from '../threads/con
 type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'unavailable' | 'forbidden' | 'closed';
 type Results = { phase: Phase; query: string; items: EntityPickerSubject[] };
 
-function EditionIdentity({ subject }: { subject: EntityPickerSubject }) {
+export function EditionIdentity({
+  subject,
+  peers,
+}: {
+  subject: EntityPickerSubject;
+  peers?: readonly string[] | undefined;
+}) {
+  const preview = entityPickerDistinction(subject)?.preview;
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Cover
@@ -30,7 +47,19 @@ function EditionIdentity({ subject }: { subject: EntityPickerSubject }) {
         }}
       />
       <span className="grid min-w-0 gap-1 text-start">
-        <span className="font-medium break-words">{subject.title}</span>
+        <span className="font-medium wrap-anywhere">
+          {subject.title}
+          {peers ? (
+            <bdi className="ms-1 font-mono text-xs text-muted-foreground" dir="ltr">
+              {shortenIdentifier(subject.id, peers)}
+            </bdi>
+          ) : preview ? (
+            <>
+              {' '}
+              <ResourceIdentifier value={subject.id} preview={preview} />
+            </>
+          ) : null}
+        </span>
         <span className="text-sm text-muted-foreground">
           <MetaLine items={[subject.typeLabel, subject.year == null ? '' : String(subject.year)]} />
         </span>
@@ -46,7 +75,17 @@ export function CopyEditionPicker({
   platform = false,
   label = platform ? m.library_copy_platform() : m.library_copy_edition(),
   onChange,
+  inputMarker,
+  onQuery,
+  required,
+  valid,
+  mustChoose = false,
 }: {
+  inputMarker?: `data-${string}` | undefined;
+  required?: boolean | undefined;
+  valid?: boolean;
+  mustChoose?: boolean;
+  onQuery?: (query: string) => boolean;
   value: EntityPickerSubject | null;
   disabled: boolean;
   platform?: boolean;
@@ -67,7 +106,8 @@ export function CopyEditionPicker({
   function search(typed: string) {
     cancel();
     const query = typed.trim();
-    if (!query || !validSuggestionText(query)) {
+    const lookup = query && pollSubjectLookup(query, window.location.origin);
+    if (!lookup || lookup.kind === 'invalid' || (lookup.kind === 'name' && !validSuggestionText(query))) {
       setResults({ phase: query ? 'invalid' : 'idle', query, items: [] });
       return;
     }
@@ -76,7 +116,12 @@ export function CopyEditionPicker({
     setResults({ phase: 'loading', query, items: [] });
     pending.current.timer = setTimeout(async () => {
       try {
-        const items = await searchContentSubjects(query, controller.signal, platform ? 'rezics:Platform' : undefined);
+        const items =
+          platform && lookup.kind === 'name'
+            ? await searchContentSubjects(query, controller.signal, 'rezics:Platform')
+            : (await searchSubjectChoices(query, controller.signal)).filter(
+                (item) => !platform || item.types.includes('rezics:Platform'),
+              );
         if (!controller.signal.aborted) setResults({ phase: 'ready', query, items });
       } catch (error) {
         if (!controller.signal.aborted)
@@ -89,6 +134,7 @@ export function CopyEditionPicker({
     }, 250);
   }
 
+  const peers = entityPickerPeers(results.items);
   const status =
     results.phase === 'loading'
       ? m.library_copy_lookup_loading()
@@ -127,19 +173,36 @@ export function CopyEditionPicker({
             return;
           cancel();
           setText(subject.title);
-          onChange(subject);
+          const distinction = entityPickerDistinctions(results.items, peers).get(subject.id);
+          onChange(distinction ? { ...subject, distinction } : subject);
         }}
         onInputValueChange={(typed, details) => {
           if (details.reason === 'item-press' || details.isItemPress) return;
           if (details.reason !== 'input-change' && details.reason !== 'input-clear') return;
           setText(typed);
-          onChange(null);
+          if (onQuery?.(typed)) {
+            // The import preview already resolves this address. Do not race it with a second result.
+            cancel();
+            setResults({ phase: 'idle', query: '', items: [] });
+            return;
+          }
+          if (!onQuery) onChange(null);
           search(typed);
         }}
       >
         <ComboboxInput
           aria-label={label}
+          placeholder={label}
+          onBlur={() => {
+            // The chosen preview carries the name. Keep a pasted address editable only while typing.
+            if (onQuery && valid && !value) setText('');
+          }}
           aria-describedby={hintId}
+          {...(inputMarker ? { [inputMarker]: true } : {})}
+          required={required && !valid}
+          {...((onQuery && !valid) || (mustChoose && !value)
+            ? { pattern: '^$', title: m.library_copy_edition_hint() }
+            : {})}
           {...(platform ? { pattern: '^$', title: m.library_copy_platform_hint() } : {})}
           showTrigger={false}
           className="w-full"
@@ -148,7 +211,7 @@ export function CopyEditionPicker({
           <ComboboxList aria-label={label} tabIndex={results.items.length ? 0 : -1}>
             {(subject: EntityPickerSubject) => (
               <ComboboxItem key={subject.id} value={subject}>
-                <EditionIdentity subject={subject} />
+                <EditionIdentity subject={subject} peers={peers.get(subject.id)} />
               </ComboboxItem>
             )}
           </ComboboxList>
@@ -192,12 +255,19 @@ export function CopyPlatformPicker({
   onChange: (id: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<EntityPickerSubject | null>(null);
+  const current = selected?.id === id ? selected : null;
   return (
     <div className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{m.library_copy_platform()}</p>
       {id ? (
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="break-all">{selected?.id === id ? selected.title : (label ?? id)}</span>
+          <span className="min-w-0 wrap-anywhere">
+            {current && entityPickerDistinction(current) ? (
+              <EditionIdentity subject={current} />
+            ) : (
+              <CopyPlatform platformId={id} platformLabel={current?.title ?? label} />
+            )}
+          </span>
           <Button
             type="button"
             size="sm"

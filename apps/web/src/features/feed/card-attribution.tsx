@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../resource-identifier';
+import { RecordedVote } from '../../threads/recorded-vote';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { AccountPreview } from '../../accounts/preview/account-preview';
@@ -245,19 +247,17 @@ export function PublicReviewDetails({ context: supplied, locale }: { context: un
           {question.voteRevision === undefined ? (
             <p className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
               <span>{m.post_history_citation_identity()}</span>
-              <bdi>{question.id}</bdi>
+              <ResourceIdentifier label={m.post_history_question({}, options)} value={question.id} locale={locale} />
               <span>{m.home_feed_review_cited_units({ units: number.format(question.units) }, options)}</span>
             </p>
           ) : (
             <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              {m.thread_provenance_vote(
-                {
-                  units: number.format(question.units),
-                  questionId: question.id,
-                  revision: number.format(question.voteRevision),
-                },
-                options,
-              )}
+              <RecordedVote
+                units={number.format(question.units)}
+                questionId={question.id}
+                revision={number.format(question.voteRevision)}
+                locale={locale}
+              />
             </p>
           )}
           <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import type { GameLibrary, Instance, VisualNovelJournalSummary } from '@rezics/launcher-contract';
 import {
@@ -60,8 +61,8 @@ test('reading filters index active installations independently and distinguish a
   const index = indexLibrary(data, journals);
   expect(index.editionLabels).toEqual(
     new Map([
-      [novel.id, novel.id],
-      [second.id, second.id],
+      [novel.id, 'Reading'],
+      [second.id, 'Plan to read'],
     ]),
   );
   expect(index.groups.map((g) => g.games.map((item) => item.id))).toEqual([[novel.id], [second.id], [novel.id]]);
@@ -93,7 +94,7 @@ test('workspace collections hide one copy from summaries but retain its identity
   );
   const scope = scopeLibrary(index, (game) => game.id === second.id);
   expect(scope.byId.has(novel.id)).toBeFalse();
-  expect(scope.editionLabels.get(second.id)).toBe(second.id);
+  expect(scope.editionLabels.get(second.id)).toBe('Plan to read');
   expect(scope.groups.map((group) => group.games)).toEqual([[], [second], [], [second]]);
   expect(scope.groups.at(-1)?.members).toEqual(new Set([second.id]));
   expect(index.groups.at(-1)?.members).toEqual(new Set([novel.id, second.id]));
@@ -186,13 +187,13 @@ test('custom installation filters use stable IDs across duplicate names, renames
   const entries = [first, duplicate, game];
   const labels = installationLabels(entries);
   const key = `platform:${id}` as const;
-  expect(labels[key]).toContain(id);
-  expect(labels[`platform:${other}`]).toContain(other);
+  expect(labels[key]).toContain(shortenIdentifier(id));
+  expect(labels[`platform:${other}`]).toContain(shortenIdentifier(other));
   expect(entries.filter(predicate({ setup: ['installed'] }, new Set(), {}))).toEqual(entries);
   expect(entries.filter(predicate({ query: 'harbour' }, new Set(), {}))).toEqual([first, duplicate]);
   const filter = predicate({ installPlatforms: [key] }, new Set(), {});
   expect(entries.filter(filter)).toEqual([first]);
   expect(filter(item(novel, id, 'New name'))).toBe(true);
   expect(filter(item(novel, other))).toBe(false);
-  expect(installationLabels([game], [key])[key]).toBe(id);
+  expect(installationLabels([game], [key])[key]).toContain(shortenIdentifier(id));
 });

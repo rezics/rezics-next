@@ -24,10 +24,7 @@ export async function inspectCorrectionIdentity(canvasElement: HTMLElement, id: 
   });
   const identityPanel = within(details);
   await expect(identityPanel.getByText(type)).toBeVisible();
-  const exact = identityPanel.getByText(id);
-  await expect(exact).not.toBeVisible();
-  await userEvent.click(identityPanel.getByTitle(m.resource_id_inspect()));
-  await expect(exact).toBeVisible();
+  await expect(identityPanel.getByText(id)).toBeVisible();
   await expect(within(details).getByText(m.specialist_identity_names())).toBeVisible();
   for (const element of [identity, heading, reference, ...details.querySelectorAll<HTMLElement>('dd')]) {
     await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);

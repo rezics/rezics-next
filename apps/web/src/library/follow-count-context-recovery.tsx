@@ -1,26 +1,167 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { CatalogueField } from './library-identity-fields';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
-import { useId, useRef, useState } from 'react';
-import { getLocale } from '../paraglide/runtime.js';
+import { useEffect, useId, useRef, useState } from 'react';
+import { getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { followCountsSearch, type FollowCountTarget } from './private-follow-counts';
 
-const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}';
+type Kind = 'subject' | 'collection' | 'realm';
+type ScopedKind = Exclude<Kind, 'subject'>;
+type Choices = { items: { id: string; name: string }[]; next: string | null };
+function suppliedTarget(type: ScopedKind, text: string) {
+  const value = text.trim();
+  const exact = (id?: string) => followCountsSearch({ targetType: type, targetId: id }).targetId ?? '';
+  if (exact(value)) return value;
+  if (!value.startsWith('/') && !/^https?:\/\//i.test(value)) return '';
+  try {
+    const url = new URL(value, window.location.origin);
+    if (
+      (url.origin !== window.location.origin && url.origin !== 'https://rezics.com') ||
+      url.username ||
+      url.password ||
+      value.startsWith('//')
+    )
+      return '';
+    const path = url.pathname.slice(1).split('/');
+    if (locales.some((locale) => locale === path[0])) path.shift();
+    const prefix = type === 'realm' ? 'realms' : 'collections';
+    return path[0] === prefix ? exact(path[1]) : '';
+  } catch {
+    return '';
+  }
+}
+async function choices(
+  type: ScopedKind,
+  viewer: string,
+  cursor: string | undefined,
+  signal: AbortSignal,
+): Promise<Choices> {
+  const data = cursor ? { cursor } : {};
+  if (type === 'realm') {
+    const { readMyRealmsPage } = await import('../community/realm-actions');
+    const result = await readMyRealmsPage({ data, signal });
+    if (result.readerOrigin?.kind !== 'session' || result.readerOrigin.subject !== viewer)
+      throw new Error('Changed Realm reader');
+    return { items: result.realms.map((item) => ({ id: item.realmId, name: item.name })), next: result.next ?? null };
+  }
+  const { readMineCollectionsViewerPage } = await import('./mine-collections-route');
+  const { sessionSubject, page } = await readMineCollectionsViewerPage({ data: { layout: 'rows', ...data }, signal });
+  if (sessionSubject !== viewer || !page.signedIn || (page.state && page.state !== 'loaded'))
+    throw new Error('Unavailable collection list');
+  return {
+    items: page.collections.map((item) => ({ id: item.id, name: item.title || m.subject_value_unlabelled() })),
+    next: page.next,
+  };
+}
+function OwnedTarget({ type, viewer, label }: { type: ScopedKind; viewer?: string | undefined; label: string }) {
+  const id = useId();
+  const [history, move] = useState<string[]>([]);
+  const [current, select] = useState('');
+  const [pasted, paste] = useState('');
+  const [page, show] = useState<Choices | null>();
+  const cursor = history.at(-1);
+  useEffect(() => {
+    if (!viewer) return;
+    const controller = new AbortController();
+    show(undefined);
+    void choices(type, viewer, cursor, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) show(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) show(null);
+      });
+    return () => controller.abort();
+  }, [type, viewer, cursor]);
+  const peers = identityPeers(
+    page?.items ?? [],
+    (item) => item.id,
+    (item) => [item.name],
+  );
+  const value = current || suppliedTarget(type, pasted);
+  function changePage(next: string[]) {
+    select('');
+    move(next);
+  }
+  return (
+    <div className="grid min-w-0 gap-2">
+      {page && (
+        <>
+          <label htmlFor={id}>{label}</label>
+          <NativeSelect
+            id={id}
+            className="w-full"
+            value={current}
+            onChange={(event) => {
+              select(event.currentTarget.value);
+              paste('');
+            }}
+          >
+            <NativeSelectOption value="">{m.library_follow_count_context_heading()}</NativeSelectOption>
+            {page.items.map((item) => (
+              <NativeSelectOption key={item.id} value={item.id}>
+                {item.name}
+                {peers.has(item.id) || item.name === m.subject_value_unlabelled()
+                  ? ' · ' + shortenIdentifier(item.id, peers.get(item.id))
+                  : ''}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <div className="flex flex-wrap gap-2">
+            {cursor && (
+              <Button type="button" variant="outline" onClick={() => changePage(history.slice(0, -1))}>
+                {m.buyer_history_previous()}
+              </Button>
+            )}
+            {page.next && (
+              <Button type="button" variant="outline" onClick={() => changePage([...history, page.next!])}>
+                {m.buyer_history_next()}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {page === null && (
+        <p role="status">{type === 'realm' ? m.home_realm_unavailable() : m.library_collections_unavailable()}</p>
+      )}
+      <details className="space-y-2" open={pasted ? true : undefined}>
+        <summary className="cursor-pointer py-2 font-medium">{m.library_follow_count_context_link()}</summary>
+        <Input
+          type="text"
+          aria-label={m.library_follow_count_context_link()}
+          value={pasted}
+          autoComplete="off"
+          dir="ltr"
+          onChange={(event) => {
+            paste(event.currentTarget.value);
+            select('');
+          }}
+          aria-invalid={!!pasted && !value}
+          pattern={pasted && !value ? '^$' : undefined}
+        />
+        {pasted && !value && <p role="alert">{m.rwcountfix_id()}</p>}
+      </details>
+      <input type="hidden" name="targetId" value={value} />
+    </div>
+  );
+}
 const recoveryLinkClass = cn(
   buttonVariants({ variant: 'link' }),
   'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring px-0',
 );
-const wrapAction =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const wrapAction = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
-export function FollowCountContextRecovery() {
+export function FollowCountContextRecovery({ viewer }: { viewer?: string | undefined } = {}) {
   const destination = `/${getLocale()}/library/follow-counts`;
   const id = useId();
   const typeTrigger = useRef<HTMLButtonElement>(null);
-  const resourceId = useRef<HTMLInputElement>(null);
+  const [kind, choose] = useState<Kind | null>(null);
   const [issue, setIssue] = useState<'type' | 'id' | null>(null);
   const contextTypeOptions = [
     { value: null, label: m.library_follow_count_context_select_type(), disabled: true },
@@ -38,8 +179,10 @@ export function FollowCountContextRecovery() {
       return false;
     }
     if (followCountsSearch(Object.fromEntries(fields)).invalidContext) {
-      setIssue('id');
-      resourceId.current?.focus();
+      const invalid = form.querySelector<HTMLElement>('input[aria-invalid=true]');
+      setIssue(invalid ? null : 'id');
+      const field = invalid ?? form.querySelector<HTMLElement>('select,input[role=combobox],details>summary');
+      field?.focus();
       return false;
     }
     return true;
@@ -51,6 +194,9 @@ export function FollowCountContextRecovery() {
       method="get"
       autoComplete="off"
       className="min-w-0 max-w-xl space-y-4"
+      onChange={() => {
+        if (issue === 'id') setIssue(null);
+      }}
       onInvalidCapture={(event) => {
         // The Select's required form input is hidden. Direct correction to its visible trigger first.
         event.preventDefault();
@@ -71,13 +217,14 @@ export function FollowCountContextRecovery() {
         <FieldLabel id={`${id}-type-label`} htmlFor={`${id}-type`}>
           {m.library_follow_count_context_type_label()}
         </FieldLabel>
-        <Select<string, false>
+        <Select<Kind, false>
           items={contextTypeOptions}
           name="targetType"
           required
           defaultValue={null}
-          onValueChange={() => {
-            if (issue === 'type') setIssue(null);
+          onValueChange={(value) => {
+            choose(value);
+            setIssue(null);
           }}
         >
           <SelectTrigger
@@ -106,36 +253,18 @@ export function FollowCountContextRecovery() {
           </p>
         ) : null}
       </Field>
-      <Field className="gap-2">
-        <FieldLabel htmlFor={`${id}-resource`}>{m.library_follow_count_context_id_label()}</FieldLabel>
-        <Input
-          ref={resourceId}
-          id={`${id}-resource`}
-          name="targetId"
-          className="font-mono sm:text-sm"
-          type="text"
-          dir="ltr"
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          required
-          pattern={uuidPattern}
-          aria-invalid={issue === 'id'}
-          aria-describedby={issue === 'id' ? `${id}-error ${id}-help` : `${id}-help`}
-          onInput={() => {
-            if (issue === 'id') setIssue(null);
-          }}
+      {kind === 'subject' ? (
+        <CatalogueField label={m.library_copy_edition()} name="targetId" />
+      ) : kind ? (
+        <OwnedTarget
+          key={kind}
+          type={kind}
+          label={contextTypeOptions.find((item) => item.value === kind)!.label}
+          viewer={viewer}
         />
-        {issue === 'id' ? (
-          <p role="alert" id={`${id}-error`} className="text-sm text-destructive">
-            {m.rwcountfix_id()}
-          </p>
-        ) : null}
-        <p id={`${id}-help`} className="text-sm text-muted-foreground">
-          {m.library_follow_count_context_id_help()}
-        </p>
-      </Field>
+      ) : null}
+      {kind && <p className="text-sm text-muted-foreground">{m.library_follow_count_context_id_help()}</p>}
+      {issue === 'id' && <p role="alert">{m.library_follow_count_context_heading()}</p>}
       <Button type="submit" className={wrapAction}>
         {m.library_follow_count_context_submit()}
       </Button>

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -126,12 +127,12 @@ test('two revisions retain their references/citations after a vote change; only 
       expect(html).toContain(
         m.thread_provenance_vote({
           units: String(revisions[index]!.voteCitation.units),
-          questionId: id(30),
           revision: String(revisions[index]!.voteCitation.revision),
         }),
       );
+      expect(html).toContain(shortenIdentifier(id(30)));
       expect(html).toContain(m.thread_provenance_current_vote());
-      expect(html).toContain(m.thread_provenance_vote({ units: String(units), questionId: id(30), revision: '7' }));
+      expect(html).toContain(m.thread_provenance_vote({ units: String(units), revision: '7' }));
     }
   }
   for (const status of [404, 403, 503, 0]) {

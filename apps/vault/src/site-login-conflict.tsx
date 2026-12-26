@@ -1,3 +1,5 @@
+import { ChoiceHint, searchPrefixes } from './references';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { State } from '@rezics/vault';
@@ -53,6 +55,13 @@ export function SiteConflicts({
       open({ vault: row.vault, item: row.item });
     });
   }
+  const peers = identityPeers(
+    conflicts,
+    (row) => row.id,
+    (row) => [row.name, row.title, ...row.usernames, row.otherSites, row.readOnly, row.readers],
+  );
+  const itemPrefixes = searchPrefixes(conflicts.map((row) => row.item));
+  const vaultPrefixes = searchPrefixes(conflicts.map((row) => row.vault));
   const visible = conflicts.filter((row) =>
     [row.name, row.title, ...row.usernames, row.item, row.vault].join(' ').toLocaleLowerCase().includes(list.query),
   );
@@ -86,13 +95,11 @@ export function SiteConflicts({
                     {row.readOnly && 'Read-only · '}
                     {access.readers(row.readers)}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    Item ID · <bdi>{row.item}</bdi>
-                  </span>
-                  {row.ambiguous && (
-                    <span className="text-xs text-muted-foreground">
-                      Vault ID · <bdi>{row.vault}</bdi>
-                    </span>
+                  {peers.has(row.id) && (
+                    <ChoiceHint
+                      item={itemPrefixes.get(row.item)}
+                      vault={row.ambiguous ? vaultPrefixes.get(row.vault) : undefined}
+                    />
                   )}
                 </span>
                 <ChevronRight aria-hidden />

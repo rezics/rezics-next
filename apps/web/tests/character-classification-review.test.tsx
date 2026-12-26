@@ -176,9 +176,10 @@ test('Character classifications review the changed set, copy evidence, repair a 
       );
     await show(read);
     const root = host;
-    expect(root.textContent).toContain(concept);
+    expect(root.textContent).not.toContain(concept);
     expect(root.textContent).toContain('出典で明示された分類');
-    expect(root.textContent).toContain(replacement);
+    expect(root.textContent).toContain('Another supplied classification');
+    expect(root.textContent).not.toContain(replacement);
     expect(root.textContent).not.toContain('A search label');
     const source = selectTrigger(field(root, keywords));
     await chooseSelect(source, m.facts_selected_value({ number: 1 }));

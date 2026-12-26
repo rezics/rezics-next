@@ -15,7 +15,7 @@ import { discoverySearchHref, searchLoaderDeps, type SearchLoaderDeps } from '..
 import { readSearchOutcome, type SearchOutcome, type SearchWireResponse } from '../../../search/search-recovery';
 import { PatternStory } from '../../page';
 
-type Labels = 'known' | 'missing' | 'mixed' | 'many';
+type Labels = 'known' | 'missing' | 'mixed' | 'many' | 'retained';
 const longLabel = '物語と記憶 · 이야기와 기억 · Geschichten und Erinnerungen · Histoires et mémoires '.repeat(4);
 const retainedLabel = 'Fixture current-only genre';
 const stamp = '2026-11-02T00:00:00Z';
@@ -39,7 +39,7 @@ function selection(labels: Labels) {
 
 function fixture(state: SearchLoaderDeps, labels: Labels): SearchPageData {
   const metadata = conditionMetadata(release.release);
-  const known = labels === 'known';
+  const known = labels === 'known' || labels === 'retained';
   const mixed = labels === 'mixed';
   return {
     queryState: state,
@@ -88,6 +88,22 @@ function fixture(state: SearchLoaderDeps, labels: Labels): SearchPageData {
         next: null,
         kinds: {
           next: null,
+          ...(labels === 'retained'
+            ? {
+                omitted: [
+                  {
+                    id: 'catalogue:HistoricalTranslationCollection',
+                    labels: { en: 'Archive' },
+                    state: 'preparing' as const,
+                  },
+                  {
+                    id: 'catalogue:HistoricalTranscriptionCollection',
+                    labels: { en: 'Archive' },
+                    state: 'unavailable' as const,
+                  },
+                ],
+              }
+            : {}),
           values: [
             { id: 'schema:Book', labels: known || mixed ? { en: 'Book' } : {}, icon: 'book' },
             { id: 'account', labels: known ? { en: 'Account' } : {}, icon: 'user' },
@@ -160,6 +176,28 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const RetainedTypes: Story = {
+  name: 'Same-name and unavailable types in Filters',
+  render: () => (
+    <PatternStory
+      path={discoverySearchHref(
+        getLocale(),
+        searchLoaderDeps({
+          q: 'Mira',
+          kinds: [
+            'catalogue:HistoricalTranslationCollection',
+            'catalogue:HistoricalTranscriptionCollection',
+            'catalogue:TraditionalPerformingArtsCollection',
+            'schema:Book',
+          ],
+        }),
+      )}
+    >
+      <CurrentSelection labels="retained" />
+    </PatternStory>
+  ),
+};
 
 export const UnnamedKinds: Story = {
   name: 'Two result types without translated names',

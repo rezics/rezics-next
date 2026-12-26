@@ -25,6 +25,18 @@ import {
 import { libraryStateLabel, libraryStateOptions } from './profiles';
 import { isLibraryEntryRestoreCredential } from './entry-restore-credential';
 
+/** Present only states released for the chosen work. Recovery rechecks the exact target at review. */
+export const readEntryStateChoices = createServerFn({ method: 'GET' })
+  .validator((type: string) => {
+    if (typeof type !== 'string' || !type || type.length > 128) throw new Error('Invalid work type');
+    return type;
+  })
+  .handler(async ({ data: type }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const release = await readRelease();
+    return Object.hasOwn(release.types, type) ? libraryStateOptions(release, type, requestLocale() ?? 'en') : [];
+  });
+
 async function nameConflict(result: LibraryMutationResult): Promise<LibraryMutationResult> {
   if (!result.ok && result.reason === 'conflict') {
     const type = result.entry.subject?.type;

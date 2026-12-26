@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +13,6 @@ import type { HostedReleasePreparationVisit, ReleaseState } from './hosted-relea
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
 const control = 'ui-control text-start';
-const valueStyle = 'min-w-0 break-all font-mono text-sm';
 
 function firstDestinationIssue(items: HostedOutlineWindowPage['items']) {
   const seen = new Map<string, number>();
@@ -49,6 +50,16 @@ export function HostedReleaseSelectionView({
       if (item.kind === 'part' && item.availability === 'available') parts.set(item.occurrenceId, item.title);
     }
   }
+  const peers = identityPeers(
+    outline?.kind === 'ready' ? outline.page.items : [],
+    (item) => item.occurrenceId,
+    (item) => [
+      item.kind,
+      item.availability === 'available' ? item.title : copy.unavailable,
+      item.parentId ? (parts.get(item.parentId) ?? copy.part) : null,
+      item.kind === 'chapter' && item.availability === 'available' ? item.selectedLanguage : null,
+    ],
+  );
   const format = (count: string | number) => new Intl.NumberFormat(locale).format(BigInt(count));
   const open = progress.stage.state === 'collecting';
   return (
@@ -66,7 +77,9 @@ export function HostedReleaseSelectionView({
           <p>{copy.pending}</p>
           <dl>
             <dt>{copy.batch}</dt>
-            <dd className={valueStyle}>{pending.body.batchId}</dd>
+            <dd>
+              <ResourceIdentifier label={copy.batch} value={pending.body.batchId} locale={locale} />
+            </dd>
             <dt>{copy.unsent}</dt>
             <dd>{format(pending.body.occurrenceIds.length)}</dd>
           </dl>
@@ -101,7 +114,11 @@ export function HostedReleaseSelectionView({
                 <div className="space-y-2 rounded-lg border p-3">
                   <p role="status">
                     {issue.kind === 'duplicate' ? copy.duplicateOccurrence : copy.destinationUnavailable}{' '}
-                    <bdi className={valueStyle}>{issue.occurrenceId}</bdi>
+                    <ResourceIdentifier
+                      label={m.studio_book_history_occurrence({}, { locale })}
+                      value={issue.occurrenceId}
+                      locale={locale}
+                    />
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
                     <Button
@@ -143,6 +160,11 @@ export function HostedReleaseSelectionView({
                       <span className="min-w-0 space-y-1">
                         <span className="block break-words font-medium">
                           {item.availability === 'available' ? item.title : copy.unavailable}
+                          {peers.has(item.occurrenceId) && (
+                            <bdi className="ms-2 font-mono text-xs text-muted-foreground">
+                              {shortenIdentifier(item.occurrenceId, peers.get(item.occurrenceId))}
+                            </bdi>
+                          )}
                         </span>
                         <span className="block text-sm text-muted-foreground">
                           {item.kind === 'part' ? copy.part : copy.chapter}
@@ -166,22 +188,33 @@ export function HostedReleaseSelectionView({
                       className="studio-technical"
                     >
                       <dl>
-                        <dt>{m.studio_book_history_occurrence({}, { locale })}</dt>
-                        <dd>{item.occurrenceId}</dd>
-                        <dt>{copy.parent}</dt>
-                        <dd>{item.parentId ?? copy.root}</dd>
+                        <IdentifierDetail
+                          label={m.studio_book_history_occurrence({}, { locale })}
+                          value={item.occurrenceId}
+                        />
+                        {item.parentId ? (
+                          <IdentifierDetail label={copy.parent} value={item.parentId} locale={locale} />
+                        ) : (
+                          <div>
+                            <dt>{copy.parent}</dt>
+                            <dd>{copy.root}</dd>
+                          </div>
+                        )}
                         {item.kind === 'chapter' && item.availability === 'available' ? (
                           <>
-                            <dt>{m.studio_book_history_pinned({}, { locale })}</dt>
-                            <dd>{item.target.revisionId}</dd>
-                            <dt>
-                              {'documentId' in item.target
-                                ? comparisonCopy[locale].documentId
-                                : m.studio_revision_post({}, { locale })}
-                            </dt>
-                            <dd>
-                              <bdi>{hostedTargetId(item.target)}</bdi>
-                            </dd>
+                            <IdentifierDetail
+                              label={m.studio_book_history_pinned({}, { locale })}
+                              value={item.target.revisionId}
+                            />
+                            <IdentifierDetail
+                              label={
+                                'documentId' in item.target
+                                  ? comparisonCopy[locale].documentId
+                                  : m.studio_revision_post({}, { locale })
+                              }
+                              value={hostedTargetId(item.target)}
+                              locale={locale}
+                            />
                           </>
                         ) : null}
                       </dl>

@@ -1,6 +1,15 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { button, waitFor } from '../../support/auth-story';
-import { RosterEntry, observed, firstName, nextName, nextMember, nextCursor } from './membership.fixture';
+import {
+  RosterEntry,
+  observed,
+  sameNameMembers,
+  firstName,
+  nextName,
+  nextMember,
+  nextCursor,
+} from './membership.fixture';
 
 export default {
   title: 'Account/Organizations/Membership Page',
@@ -56,6 +65,27 @@ export const ReviewSelectedMember = {
 };
 
 export const SimilarMembers = { render: () => <RosterEntry role="owner" scenario="similar" /> };
+
+export const ReviewNamesake = {
+  ...SimilarMembers,
+  play: async ({ canvasElement }: Interaction) => {
+    const member = sameNameMembers[1]!;
+    const cue = shortenIdentifier(member, sameNameMembers);
+    const row = await waitFor(() =>
+      [...canvasElement.querySelectorAll('li')].find((item) => item.textContent?.includes(cue)),
+    );
+    const remove = button(row, m.auth_members_remove());
+    if (!remove?.getAttribute('aria-label')?.includes(cue))
+      throw new Error('The roster action must identify the namesake.');
+    remove.click();
+    const review = await waitFor(() =>
+      canvasElement.querySelector('section[aria-labelledby="membership-confirmation"]'),
+    );
+    const observation = observed(canvasElement);
+    if (!review.textContent?.includes(cue) || observation.reviews[0] !== member || observation.writes !== 0)
+      throw new Error('Keep the chosen namesake recognizable through review of the exact membership.');
+  },
+};
 
 export const AnotherOwner = { render: () => <RosterEntry role="owner" scenario="coOwner" /> };
 

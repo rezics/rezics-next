@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -65,14 +66,6 @@ export function OfferObservationSummary({
         <dt>{m.creator_inspect_title_label()}</dt>
         <dd>{offer.title}</dd>
       </div>
-      {original && (
-        <div>
-          <dt>{m.creator_offers_offer_id()}</dt>
-          <dd>
-            <code>{offer.id}</code>
-          </dd>
-        </div>
-      )}
       <div>
         <dt>{original ? m.creator_inspect_command_revision() : m.creator_offers_offer_revision()}</dt>
         <dd className="tabular-nums">{offer.revision}</dd>
@@ -108,47 +101,36 @@ export function OfferObservationSummary({
         </dd>
       </div>
       {differences.includes('subject') && (
-        <div>
-          <dt>{m.creator_inspect_subject_reference()}</dt>
-          <dd>
-            <code>{offer.targetSubjectId}</code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.creator_inspect_subject_reference()} value={offer.targetSubjectId} locale={locale} />
       )}
       {offer.contentPost && (mappingChanged || differences.includes('post')) && (
-        <div>
-          <dt>{m.benefit_post_id()}</dt>
-          <dd>
-            <code>
-              {offer.contentPost.benefit.resource.route}/{offer.contentPost.benefit.resource.id}
-            </code>
-          </dd>
-        </div>
+        <IdentifierDetail
+          label={m.benefit_post_id()}
+          value={[offer.contentPost.benefit.resource.route, offer.contentPost.benefit.resource.id].join('/')}
+          locale={locale}
+        />
       )}
       {terms && (
         <>
           {(mappingChanged || differences.includes('edition')) && (
-            <div>
-              <dt>{m.creator_offers_edition_locator()}</dt>
-              <dd>
-                <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
-              </dd>
-            </div>
+            <IdentifierDetail
+              label={m.creator_offers_edition_locator()}
+              value={[terms.benefit.resource.route, terms.benefit.resource.id].join('/')}
+              locale={locale}
+            />
           )}
           {(mappingChanged || differences.includes('version')) && (
             <>
-              <div>
-                <dt>{m.creator_inspect_revision_reference()}</dt>
-                <dd>
-                  <code>{terms.benefit.version.revisionId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_hash_label()}</dt>
-                <dd>
-                  <code>{terms.benefit.version.sha256}</code>
-                </dd>
-              </div>
+              <IdentifierDetail
+                label={m.creator_inspect_revision_reference()}
+                value={terms.benefit.version.revisionId}
+                locale={locale}
+              />
+              <IdentifierDetail
+                label={m.creator_inspect_hash_label()}
+                value={terms.benefit.version.sha256}
+                locale={locale}
+              />
             </>
           )}
           <div>

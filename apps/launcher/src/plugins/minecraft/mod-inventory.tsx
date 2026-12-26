@@ -1,3 +1,4 @@
+import { Identifier } from '../../renderer/identifier';
 import type { InstalledPackage, MinecraftModFolder } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -235,7 +236,8 @@ function ModDetailBody({ item, installed }: { item: InstalledPackage; installed:
   const dependents = installed.filter((other) => other.modDetails?.requires.some(({ id }) => id === item.id));
   function reference(required: Constraint) {
     const related = installed.find(({ id }) => id === required.id);
-    const release = required.releaseId || related?.version;
+    const release =
+      related?.releaseId === required.releaseId ? related?.version : required.releaseId || related?.version;
     return [related?.title ?? required.id, release, related && !related.enabled && 'Disabled']
       .filter(Boolean)
       .join(' · ');
@@ -245,16 +247,16 @@ function ModDetailBody({ item, installed }: { item: InstalledPackage; installed:
     <>
       <dl className="grid gap-2 text-sm">
         <div>
-          <dt className="muted">Package ID</dt>
+          <dt className="muted">Package</dt>
           <dd>
-            <code>{item.id}</code>
+            <Identifier value={item.id} full label="Package" />
           </dd>
         </div>
         {item.releaseId && (
           <div>
             <dt className="muted">Installed release</dt>
             <dd>
-              <code>{item.releaseId}</code>
+              <Identifier value={item.releaseId} full label="Installed release" />
             </dd>
           </div>
         )}

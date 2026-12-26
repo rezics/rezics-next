@@ -3464,7 +3464,9 @@ credentials, approval references, private profile or suspension reason. These re
 `organization-membership-page-source.ts` is a separate Auth page read. It admits the roster with native
 `organization:membership`, seeks at most 21 full member UUID keys for a 20-row page, then verifies each displayed
 role at one authoritative read time and batches only the public identity allowlist. Its opaque cursor binds the
-organization and current viewer. Each row gets bounded read-only owner-cardinality evidence and distinct native
+organization and current viewer. After membership admission, project only the organization's public name and
+handle and the viewer's handle from the existing active account reads. These stay available across pages, even
+when the viewer has no row in the current window. Each row gets bounded read-only owner-cardinality evidence and distinct native
 role-change/removal advice; a member's self-leave advice has its own native check. The whole call observes at most
 20 current roles, 20 public identity lookups grouped by account route, 20 owner probes, and three separate action
 checks, in addition to the single 21-key candidate seek and fixed viewer/organization and preparation reads.

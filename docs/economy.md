@@ -83,6 +83,10 @@ includes a pending-only asset before its first credit and preserves zero positio
 
 With `wallet:transfer`, the Wallet resolves one exact current handle through
 `GET /v1/economy/transfer-recipient`. It offers only active, explicitly admitted recipients other than the sender.
+Wallet transfers, test funding, fixed-price sales and auctions take amounts in the displayed asset units.
+Web accepts ungrouped digits with the locale decimal separator and at most the asset scale in fractional
+digits. Pad the fraction with zeros, reject zero and overflow, and keep exact signed 64-bit integer strings
+through review, retries and dispatch. A change of payment asset clears the price.
 The review fixes the selected account ID, asset ID and exact positive integer minor units. Confirmation uses
 `POST /v1/economy/wallets/:assetId/transfers`. An uncertain response retains the same operands and command key.
 Kernel rechecks both parties' direct grants on submission and replay. A successful result returns the command
@@ -105,7 +109,11 @@ entries for the selected asset, including varied denominations, long references 
 Transfer, Spot settlement and related funding links open one exact Wallet receipt, independent of statement pagination.
 `GET /v1/economy/wallets/:assetId/statement/:transactionId` uses the current `wallet:read` admission and returns only
 the transaction's entry for that book, asset and wallet owner. The link carries the journal transaction UUID. The
-receipt retains the operation ID displayed in a normal statement, including any distinct wallet command ID.
+receipt retains the operation ID, including any distinct wallet command ID. Statement rows lead with the
+movement and signed change. A timestamp opens occasional reference details. A transfer links directly
+to its receipt. If the movement, signed changes, displayed time and available links match on the same
+page, a short operation reference distinguishes each row and its links. Keep exact values in selected
+receipts, copy actions and exports.
 
 Wallet CSV exports the displayed statement page after a fresh read for the same viewer, asset and statement cursor.
 The file contains UTC time, asset ID, scale, signed posted and held minor-unit deltas, and operation ID in statement
@@ -236,10 +244,18 @@ commit and license, and a matching custody decision. The source snapshot follows
 generations. Launcher withdrawal prevents new intake once the exact release ceases to be published. An accepted
 trade completes from its retained custody decision and ledger reservations. Free release installation uses Launcher.
 
-In the private Web Item Market, a seller selects a copy in [Inventory](inventory.md) or enters its exact item ID. Under `market:read`,
+In the private Web Item Market, a seller selects a copy in [Inventory](inventory.md) or chooses one from
+a bounded page of the same authorized inventory inside Market. A separate exact lookup also works without
+inventory admission. The market confirms ownership again after each selection. Under `market:read`,
 `GET /v1/economy/market/items/:itemId` returns the current holder's generation, marketability, and reservation state.
 It includes the active reservation's listing when it binds that holder and generation in the configured market.
 The read checks current direct Economy admission. Missing items and items held by another account have the same result.
+`GET /v1/economy/market/payment-assets` under the same action seeks transferable assets in the configured
+book by asset ID. It returns the codes and scales for one bounded page plus a continuation. A seller can
+receive an asset before holding a balance. Each listing and trade carries the scale for its own asset,
+independent of the selected payment page. One bounded lookup per result page joins the admitted item and
+asset keys to immutable terms. The copy name comes from the package and release or the definition,
+falling back to its item code for a standalone copy. Holder and eligibility evidence remain private.
 The seller submits the current generation, payment asset ID and exact integer price under `market:list`. To cancel
 an open listing, the seller submits its exact listing ID and revision under `market:cancel`. The market checks
 the current custody and listing state on each command. A retry retains the original command key and operands.
@@ -256,12 +272,17 @@ the configured book and item home. Return the same private receipt fields as the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
 
+The same copy can change hands repeatedly or return to auction. If the displayed item, status, amounts,
+times and other visible terms match, distinguish the rows and their links with a short trade, listing
+or auction reference. A canceled auction has no displayed close time. Hidden timestamps, generations
+and revisions cannot distinguish those receipts for the reader.
+
 ### Read one owned market item
 
 - Touches: The direct account grant, the custody item keyed by home and item ID, at most one active reservation for
   that item, and the exact listing when its reservation belongs to the configured market.
 - Bound: One item and one current reservation checked through the custody primary key and active-reservation
-  unique index, plus at most one exact listing lookup.
+  unique index, plus at most one exact listing lookup and its asset scale.
 - Growth check: Hold the target item, holder, reservation and listing fixed while growing unrelated custody items
   and closed reservations. The indexed probes must keep examining the same target neighborhood. Repeat for a
   missing ID and a different admitted account.

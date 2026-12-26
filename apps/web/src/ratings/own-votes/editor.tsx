@@ -1,3 +1,5 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { VoteReference, type VoteReferences } from '../vote-references';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../answer-recovery';
 import { voteDisplayScale } from '../question-contract';
 import { ResourceDetails } from '../../resource-details';
@@ -28,6 +30,7 @@ export type OwnVoteFeedback =
 
 export function OwnVoteEditor({
   entry,
+  references,
   locale,
   editing,
   dirty,
@@ -47,6 +50,7 @@ export function OwnVoteEditor({
   onReview,
 }: {
   entry: OwnVoteEntry;
+  references: VoteReferences;
   locale: string;
   editing: boolean;
   dirty: boolean;
@@ -218,9 +222,10 @@ export function OwnVoteEditor({
         </Button>
       ) : null}
       <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
-        <p className="mt-1 break-all" data-slot="own-vote-original-pair">
-          {entry.targetId} · {entry.questionId}
-        </p>
+        <dl className="space-y-3" data-slot="own-vote-original-pair">
+          <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
+          <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
+        </dl>
         {!editing || !editable || recovering ? (
           <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p>
         ) : null}
@@ -234,9 +239,13 @@ export function OwnVoteEditor({
             <AlertDialogDescription>
               <span className="block font-semibold text-foreground wrap-anywhere">
                 {ownVoteSubjectLabel(entry, locale)}
+                <VoteReference references={references} subject={entry.targetId} locale={locale} />
               </span>
               <span className="mb-2 block wrap-anywhere">
-                {entry.question.label} · {ownVoteValue(entry, locale)} · {audienceLabel(entry.own.audience)}
+                {entry.question.label}
+                <VoteReference references={references} question={entry.questionId} locale={locale} />
+                {' · '}
+                {ownVoteValue(entry, locale)} · {audienceLabel(entry.own.audience)}
               </span>
               {m.library_my_ratings_confirm_clear_text()}
             </AlertDialogDescription>

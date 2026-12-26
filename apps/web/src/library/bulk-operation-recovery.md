@@ -33,6 +33,11 @@ with the localized outcome and known reason. Expanding a row reveals its exact z
 resource family and ID, member ID when present and verbatim outcome and reason codes. Keep these details available
 before Undo. Known shelf states use the shelf labels. Preserve an unknown requested status as supplied.
 
+An occurrence removal keeps the work and original position beside its outcome. The restore deadline stays
+visible when an applied result has a receipt. Expanding a result distinguishes the exact Collection member,
+Subject and removal receipt with separate copy actions. Two occurrences of the same work can have different
+receipts. A retained attempt on another page keeps its original ordinal and Subject together in details.
+
 The separate `/:locale/library/operations/:id/undo`
 address consumes the authorized native deletion evidence through `bulkOperationUndoHref`; this reader never
 restores entries or infers receipts from applied outcomes.

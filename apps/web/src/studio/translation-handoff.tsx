@@ -1,3 +1,5 @@
+import { RevisionReference } from './version-reference';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -81,7 +83,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
     <div className="studio-stack min-w-0" aria-busy={loading}>
       <p className="studio-help">{copy.help}</p>
       <p className="studio-help break-all">
-        {copy.current} <bdi>{draftRevisionId}</bdi>
+        {copy.current} <ResourceIdentifier label={copy.current} value={draftRevisionId} locale={locale} />
       </p>
       <form
         className="studio-stack"
@@ -166,7 +168,11 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
                   </h3>
                   <p>{copy[item.status]}</p>
                   <p className="studio-help break-all">
-                    {m.studio_book_pinned_version({ revision: item.source.revisionId }, options)}
+                    <RevisionReference
+                      message={m.studio_book_pinned_version}
+                      value={item.source.revisionId}
+                      locale={options.locale}
+                    />
                   </p>
                   <ResourceDetails
                     label={m.studio_book_structure_version({}, options)}

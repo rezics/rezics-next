@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { Children, isValidElement, type ReactNode } from 'react';
@@ -212,7 +213,7 @@ test('reference repair blocks save until explicitly restoring the orphan; saved 
     expect(saved.references![0]!.target?.kind).toBe('revision');
     await view.click(view.button(m.knowledge_publication_review()));
     view.expectText('Exact revision');
-    view.expectText('a'.repeat(64));
+    view.expectText(shortenIdentifier('a'.repeat(64)));
     await view.click(view.button('Publish this exact version'));
     await view.findText(m.knowledge_publication_observed({}, { locale: 'en' }));
     expect(published[0]).toMatchObject({ revisionId: revisionB, previewSha256: 'b'.repeat(64) });
@@ -280,25 +281,34 @@ test('editing a private inspection address retires the read even when the same a
   const page = await harness();
   const saved = head();
   let finish!: () => void;
-  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
   const requests: (string | null)[] = [];
   try {
-    const view = await page.mount(address, operations(() => saved, {
-      inspectReference: async ({ notebookId }) => {
-        requests.push(notebookId);
-        if (!notebookId) return { state: 'unavailable' };
-        await pending;
-        return {
-          state: 'ready', documentId: theoremDocumentId, revisionId: revisionA,
-          sha256: 'a'.repeat(64), title: 'Previous notebook result', body: saved.body,
-        };
-      },
-    }));
+    const view = await page.mount(
+      address,
+      operations(() => saved, {
+        inspectReference: async ({ notebookId }) => {
+          requests.push(notebookId);
+          if (!notebookId) return { state: 'unavailable' };
+          await pending;
+          return {
+            state: 'ready',
+            documentId: theoremDocumentId,
+            revisionId: revisionA,
+            sha256: 'a'.repeat(64),
+            title: 'Previous notebook result',
+            body: saved.body,
+          };
+        },
+      }),
+    );
     await view.findText('Original exact theorem');
     await view.click(view.button('Inspect target'));
-    const field = await view.findInput('Private target notebook ID');
+    const field = await view.findInput('Private document link or notebook ID');
     field.closest('details')!.open = true;
-    await view.setInput(field, notebookId);
+    await view.setInput(field, `/en/knowledge/notebooks/${notebookId}/documents/${theoremDocumentId}`);
     await view.click(view.button('Private inspection'));
     await view.setInput(field, revisionC);
     await view.setInput(field, notebookId);

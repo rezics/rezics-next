@@ -119,7 +119,24 @@ export function createCloud(ctx: CloudContext) {
     async syncPending() {
       const entries = (await sync.list(account().accountId)).map(({ payload, key, attempts, status, retryAt }) => {
         const { kind, id, generation, revision, value } = payload;
-        return { key, attempts, status, retryAt, kind, id, generation, revision, deleted: value === null };
+        const title =
+          kind === 'profile' && value && 'label' in value
+            ? value.label
+            : kind === 'collection' && value && 'title' in value
+              ? value.title
+              : undefined;
+        return {
+          key,
+          attempts,
+          status,
+          retryAt,
+          kind,
+          id,
+          generation,
+          revision,
+          deleted: value === null,
+          ...(title && { title }),
+        };
       });
       return { origin: syncOrigin(ctx.catalogUrl), entries };
     },

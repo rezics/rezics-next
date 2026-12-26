@@ -46,7 +46,7 @@ views and invalidates outstanding reads.
 
 ### Local profile identity
 
-Each installation has one local Vault profile. Show its short ID and any paired account when
+Each installation has one local Vault profile. Show its nickname or short ID and any paired account when
 reviewing a login or choosing where to save. Provide the full ID in the unlocked profile menu.
 An optional nickname identifies this local copy only. Seal it under the local index key with its
 own context bound to the profile and device. Compare the prior value and manifest on writes.
@@ -115,7 +115,7 @@ choices from the resulting single version, including its current HTTPS origin.
 
 Keep deleted logins separate from fill and edit choices. On an explicit site request,
 show matching Trash summaries for that exact HTTPS origin, including deletion times
-and IDs for repeated names. Search the original vault’s Trash by item ID as well.
+and short references for otherwise identical summaries. Search the original vault’s Trash by item ID as well.
 Login, Password and Website addresses in summary lists and indexes use the host and
 port only. A deleted summary can identify a login without a recoverable password.
 
@@ -136,8 +136,9 @@ account for sign-in. Bind the shortcut to the same live request and exact writab
 child of the selected revision. Recompute eligibility from current summaries. Keep
 the ordinary chooser available and require separate **Fill login** consent. Undo
 and recovery confer no shortcut. For identical account labels in same-name vaults,
-show both item and vault IDs. Allow search terms to include either ID prefix starting
-at eight characters.
+show both item and vault references. Start with eight searchable characters and extend the prefix
+to distinguish choices. Keep the same reference in review, reveal its full value on hover or
+focus and copy the full value on activation. Allow search by prefix or full ID.
 
 Keep password results and undo attached to the selected item while its revision reloads.
 Immediate undo selects only the direct parent of the saved change. **Recover password**
@@ -219,7 +220,10 @@ progress refreshes membership and leaves unrelated device sessions intact. A mas
 replaces the protected profile key. It does not invalidate older exports, decrypted copies or a copied recovery code.
 
 Each revision has its own random key. A recipient gets an envelope only for authorized revisions.
-Compare both keys through a trusted channel before granting access. The owner signs recipient keys
+Offer recipients from existing non-emergency shares in the selected vault. For emergency
+invitations, use the owner's vaults. Resolve the exact profile on review, including for a new
+recipient, and never carry permissions from an earlier grant. Compare both keys through a trusted
+channel before granting access. The owner signs recipient keys
 and scope. Each encrypted revision includes the author's signature and the authority used to write it.
 A recipient pins the owner on first sync. The service remains trusted to order and deliver commits,
 enforce current membership and prevent replay of old grants. Withdrawing access stops future delivery.

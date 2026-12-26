@@ -1,4 +1,4 @@
-import type { BenchmarkAnswer, BenchmarkDetail, BenchmarkTarget } from '@rezics/document/benchmarks';
+import type { BenchmarkAnswer, BenchmarkDetail } from '@rezics/document/benchmarks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type FormEvent } from 'react';
@@ -9,6 +9,8 @@ import {
   heading,
   help,
   Multiline,
+  modelOptions,
+  targetKey,
   row,
   Select,
   SubjectField,
@@ -17,8 +19,6 @@ import {
   type Providers,
   type Send,
 } from './shared';
-
-const targetKey = ({ releaseId, provider }: BenchmarkTarget) => JSON.stringify([releaseId, provider]);
 
 function settings(form: FormData, prefix: string) {
   const temperature = value(form, prefix + 'temperature');
@@ -182,12 +182,7 @@ export function Participate({
   const options = run
     ? {
         '': m.benchmark_choose(),
-        ...Object.fromEntries(
-          available.map((model) => [
-            targetKey(model),
-            (labels.get(model.releaseId) ?? model.releaseId) + ' · ' + model.provider,
-          ]),
-        ),
+        ...modelOptions(available, labels),
       }
     : null;
 

@@ -11,6 +11,7 @@ export const hostDesktopCommands = [
   'saveCreativeTool',
   'forgetCreativeTool',
   'startCreativeTool',
+  'searchInstallGames',
   'searchInstallPlatforms',
   'scanGameFolder',
   'scanSteamCovers',

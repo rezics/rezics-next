@@ -349,6 +349,11 @@ and return in [Global](../stories/community/discussions/global-discussions.stori
 
 ## Writing a reply
 
+Identify the discussion by its title and a specific reply by its author and the excerpt already admitted
+for this reader. Keep withheld or deleted text out of inspection and recovery. Capture that context with
+the prepared submission. Editing or retrying still uses the exact original destination. A later change to
+the visible selection cannot silently redirect a submitted command.
+
 A reply starts with the [quick reply controls](../../../../docs/editor.md#complete-authoring). **Aa** reveals
 formatting and **Full editor** opens the writing workspace in place. Keep the same reply target, draft,
 attachments and send action through every mode. A refusal retains the current mode and writing. A confirmed
@@ -859,6 +864,12 @@ Behavior references: `legacy-final:packages/ui/src/components/document-body.tsx`
 (heading outline interaction). These are source/interaction references, not runtime or visual proof.
 
 ## Finding and inspecting returned revisions
+
+Show the text, author, licence and recorded vote with the revision. Use an admitted question name when
+it matches the citation. Keep the recorded units and question revision even when a current label is
+unavailable. The details panel offers compact copy controls for exact references. Compare unresolved
+references together so two IDs with matching ends are distinguishable. Copying and links use the full
+reference. A display label never replaces the recorded target.
 
 The [native page seam](post-history-lifetime.md#native-page-admission) checks the requested post, shared thread,
 unique revision identities and native maximum before any related reads. It preserves exact order, recorded

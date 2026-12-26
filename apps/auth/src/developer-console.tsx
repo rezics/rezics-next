@@ -4,6 +4,7 @@ import {
   developerPublicUrl,
   isDeveloperOrganizationId,
 } from '@rezics/auth-contract';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
@@ -11,10 +12,8 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
   AppWindow,
   ArrowLeft,
-  Check,
   CircleCheck,
   Clock,
-  Copy,
   FileDown,
   FlaskConical,
   Globe,
@@ -24,9 +23,10 @@ import {
   RefreshCw,
   Smartphone,
 } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { accountDataMessages } from './account-data-messages';
 import { appDirectoryMessages } from './app-directory-messages';
+import { AuthIdentifier } from './auth-identifier';
 import { AuthActions, authFocusClass, AuthNotice } from './auth-task-view';
 import { AuthButton, authLinkClass } from './button';
 import { clientLimit, developerRequest, type Client } from './developer-apps';
@@ -175,6 +175,11 @@ function AppList({ session }: { session: Session }) {
   const disabled = busy || !!editor;
   const full = apps.length >= clientLimit;
   const groups = Map.groupBy(apps, (client) => client.app_id);
+  const namesakes = identityPeers(
+    apps,
+    (client) => client.app_id,
+    (client) => [client.name],
+  );
   const form =
     editor?.action === 'create' ? (
       <RegistrationForm
@@ -232,20 +237,22 @@ function AppList({ session }: { session: Session }) {
       ) : null}
       {[...groups].map(([appId, clients]) => {
         const app = clients[0]!;
+        const peers = namesakes.get(appId);
+        const title = peers ? app.name + ' · ' + shortenIdentifier(appId, peers) : app.name;
+        const samePlatform = identityPeers(
+          clients,
+          (client) => client.client_id,
+          (client) => [client.platform],
+        );
         const listed = clients.filter((client) => client.status === 'published' && client.publication?.listed);
         return (
-          <section key={appId} className="grid gap-3" aria-label={app.name}>
+          <section key={appId} className="grid gap-3" aria-label={title}>
             <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 p-4">
-              <div className="grid min-w-0 flex-1 basis-full gap-1 wrap-anywhere sm:basis-48">
-                <h3 className="text-lg font-semibold tracking-tight">
+              <div className="flex min-w-0 flex-1 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere sm:basis-48">
+                <h3 aria-label={peers ? title : undefined} className="text-lg font-semibold tracking-tight">
                   <bdi>{app.name}</bdi>
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  {t.appId}{' '}
-                  <code dir="ltr" className="select-all">
-                    {appId}
-                  </code>
-                </p>
+                <AuthIdentifier value={appId} label={t.appId} peers={peers} />
               </div>
               {listed.length ? (
                 <a
@@ -258,7 +265,8 @@ function AppList({ session }: { session: Session }) {
                   <Globe size={16} aria-hidden="true" />
                   {appDirectoryMessages().detail}
                   <span className="sr-only">
-                    <bdi>{app.name}</bdi> {appId}
+                    {' '}
+                    <bdi>{title}</bdi>
                   </span>
                 </a>
               ) : null}
@@ -267,7 +275,7 @@ function AppList({ session }: { session: Session }) {
                   size="sm"
                   variant="outline"
                   disabled={disabled}
-                  aria-label={`${t.add} · ${app.name}`}
+                  aria-label={`${t.add} · ${title}`}
                   onClick={(event) => edit({ action: 'create', app }, event.currentTarget)}
                 >
                   <Plus size={16} aria-hidden="true" />
@@ -276,9 +284,16 @@ function AppList({ session }: { session: Session }) {
               ) : null}
             </header>
             {editor?.action === 'create' && editor.app?.app_id === appId ? form : null}
-            <ItemGroup className="auth-inventory-rows" aria-label={app.name}>
+            <ItemGroup className="auth-inventory-rows">
               {clients.map((client) => (
-                <ClientRow key={client.client_id} client={client} session={session} listed={listed} />
+                <ClientRow
+                  key={client.client_id}
+                  client={client}
+                  appTitle={title}
+                  peers={samePlatform.get(client.client_id)}
+                  session={session}
+                  listed={listed}
+                />
               ))}
             </ItemGroup>
           </section>
@@ -302,7 +317,19 @@ function AppList({ session }: { session: Session }) {
 const platformIcon = { web: Globe, desktop: Monitor, mobile: Smartphone };
 const statusIcon = { testing: FlaskConical, submitted: Clock, published: CircleCheck, retired: LockKeyhole };
 
-function ClientRow({ client, session, listed }: { client: Client; session: Session; listed: Client[] }) {
+function ClientRow({
+  client,
+  appTitle,
+  peers,
+  session,
+  listed,
+}: {
+  client: Client;
+  appTitle: string;
+  peers: readonly string[] | undefined;
+  session: Session;
+  listed: Client[];
+}) {
   const id = useId();
   const t = developerMessages();
   const { page, submit, edit, cancel } = session;
@@ -324,7 +351,7 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
   const publisher = page.kind === 'ready' ? page.inventory.organization : undefined;
   const target = confirmation && (
     <DeveloperTarget
-      name={client.name}
+      name={appTitle}
       platform={client.platform}
       publisher={publisher ? `@${publisher.handle}` : t.personal}
       callback={client.redirect_uri}
@@ -338,13 +365,18 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
           <h4 id={id} className="flex items-center gap-2 font-semibold">
             <Platform aria-hidden="true" size={16} />
             {t[client.platform]}
+            <span className="sr-only">
+              {' · '}
+              <bdi>{appTitle}</bdi>
+              {peers ? ' · ' + shortenIdentifier(client.client_id, peers) : ''}
+            </span>
           </h4>
           <Badge variant={client.status === 'published' ? 'default' : 'secondary'} className="h-auto min-h-5">
             <Status aria-hidden="true" />
             {t[client.status]}
           </Badge>
           {changed ? (
-            <p ref={outcome} tabIndex={-1} role="status" aria-describedby={id + '-client'} className={authFocusClass}>
+            <p ref={outcome} tabIndex={-1} role="status" aria-describedby={id} className={authFocusClass}>
               {t.saved}
             </p>
           ) : null}
@@ -355,11 +387,8 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
         <dl className="grid gap-2">
           <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
             <dt className="text-muted-foreground">{m.auth_owned_identifier()}</dt>
-            <dd className="flex items-center gap-2">
-              <code id={id + '-client'} dir="ltr" className="min-w-0 select-all">
-                {client.client_id}
-              </code>
-              <CopyIdentifier value={client.client_id} description={id + '-client'} />
+            <dd className="min-w-0">
+              <AuthIdentifier full value={client.client_id} label={m.auth_owned_identifier()} />
             </dd>
           </div>
           <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
@@ -384,7 +413,7 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
                 size="sm"
                 variant="outline"
                 disabled={disabled}
-                aria-describedby={id + '-client'}
+                aria-describedby={id}
                 onClick={(event) => edit({ action: 'submit', client_id: client.client_id }, event.currentTarget)}
               >
                 {client.feedback ? t.resubmit : t.submit}
@@ -395,7 +424,7 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
                 size="sm"
                 variant="outline"
                 disabled={disabled}
-                aria-describedby={id + '-client'}
+                aria-describedby={id}
                 onClick={(event) => edit({ action: 'unlist', client_id: client.client_id }, event.currentTarget)}
               >
                 {t.unlist}
@@ -405,7 +434,7 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
               size="sm"
               variant="ghost"
               disabled={disabled}
-              aria-describedby={id + '-client'}
+              aria-describedby={id}
               onClick={(event) => edit({ action: 'retire', client_id: client.client_id }, event.currentTarget)}
             >
               {t.retire}
@@ -434,11 +463,9 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
                   {listed
                     .filter((other) => other !== client)
                     .map((other) => (
-                      <p key={other.client_id}>
-                        {t[other.platform]} ·{' '}
-                        <code dir="ltr" className="select-all text-xs">
-                          {other.client_id}
-                        </code>
+                      <p key={other.client_id} className="flex flex-wrap items-baseline gap-x-2">
+                        {t[other.platform]}
+                        <AuthIdentifier full value={other.client_id} label={m.auth_owned_identifier()} />
                       </p>
                     ))}
                 </div>
@@ -462,42 +489,5 @@ function ClientRow({ client, session, listed }: { client: Client; session: Sessi
         ) : null}
       </ItemContent>
     </Item>
-  );
-}
-
-function CopyIdentifier({ value, description }: { value: string; description: string }) {
-  const [state, setState] = useState<'idle' | 'copying' | 'done' | 'failed'>('idle');
-  async function copy() {
-    setState('copying');
-    try {
-      await navigator.clipboard.writeText(value);
-      setState('done');
-    } catch {
-      setState('failed');
-    }
-  }
-  return (
-    <div className="grid max-w-36 justify-items-end text-xs">
-      <AuthButton
-        size="icon-sm"
-        className="ui-touch-target"
-        variant="ghost"
-        aria-label={m.auth_owned_copy()}
-        title={m.auth_owned_copy()}
-        aria-describedby={description}
-        disabled={state === 'copying'}
-        aria-busy={state === 'copying'}
-        onClick={copy}
-      >
-        {state === 'copying' ? null : state === 'done' ? (
-          <Check aria-hidden="true" size={16} />
-        ) : (
-          <Copy aria-hidden="true" size={16} />
-        )}
-      </AuthButton>
-      <span role="status" className={state === 'failed' ? 'text-right' : 'sr-only'}>
-        {state === 'failed' ? m.auth_owned_copy_failed() : state === 'done' ? m.auth_owned_copied() : ''}
-      </span>
-    </div>
   );
 }

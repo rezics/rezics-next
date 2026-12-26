@@ -1,10 +1,12 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { WalletReceiptLink } from './wallet-receipt-link';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { economyHref, marketPages, spotOrdersHref, walletStatementEntryHref, type MarketSearch } from './address';
+import { economyHref, marketPages, spotOrdersHref, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import type { CommandOutcome } from './commands';
-import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
+import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, economyTimeText, PageMoves } from './frame';
 import type { EconomyAdmission, SpotViewData } from './native';
 import { CommandStatus, SpotOrderForm, type SubmitEconomyCommand } from './spot-order-form';
 
@@ -168,11 +170,13 @@ function CancelOrder({
 function OrderFill({
   fill,
   instrument,
+  peers,
   wallet,
   locale,
 }: {
   fill: Fill;
   instrument: Instrument;
+  peers: ReadonlyMap<string, readonly string[]>;
   wallet: boolean;
   locale: string;
 }) {
@@ -204,9 +208,14 @@ function OrderFill({
             const asset = leg === 'base' ? instrument.baseAssetId : instrument.quoteAssetId;
             const operation = fill.statementOperations[leg];
             return (
-              <EconomyLink key={leg} href={walletStatementEntryHref(locale, asset, operation)}>
-                {m.economy_statement_asset({ asset })}
-              </EconomyLink>
+              <WalletReceiptLink
+                key={leg}
+                locale={locale}
+                asset={asset}
+                transaction={operation}
+                peers={peers.get(operation)}
+                label={m.economy_statement_asset({ asset })}
+              />
             );
           })}
         </div>
@@ -237,6 +246,21 @@ export function SpotView({
   const { selected, directory } = data;
   const { fills: _fillPosition, ...orderSearch } = search;
   const units = (value: string) => formatEconomyAmount(locale, value);
+  const fillPeers = identityPeers(
+    selected?.fills?.fills.flatMap((fill) =>
+      fill.status === 'settled' ? (['base', 'quote'] as const).map((leg) => ({ fill, leg })) : [],
+    ) ?? [],
+    ({ fill, leg }) => fill.statementOperations[leg],
+    ({ fill, leg }) => [
+      leg,
+      economyTimeText(fill.settledAt, locale),
+      units(fill.price),
+      units(fill.lots),
+      units(fill.baseUnits),
+      units(fill.quoteUnits),
+      units(fill.quoteFeeUnits),
+    ],
+  );
   const detail = selected?.order && selected.fills && (
     <EconomySection
       id="market-order"
@@ -275,7 +299,13 @@ export function SpotView({
         <ol className="divide-y">
           {selected.fills.fills.map((fill, index) => (
             <li key={index}>
-              <OrderFill fill={fill} instrument={selected.instrument} wallet={admission.wallet} locale={locale} />
+              <OrderFill
+                fill={fill}
+                instrument={selected.instrument}
+                peers={fillPeers}
+                wallet={admission.wallet}
+                locale={locale}
+              />
             </li>
           ))}
         </ol>

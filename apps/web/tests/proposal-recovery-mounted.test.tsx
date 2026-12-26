@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, createElement as h, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -48,7 +49,8 @@ test('the directory restores the exact labelled proposal found after a sparse pr
       return {
         subject: {
           state: 'available',
-          actions: inspections.length === 3 ? [] : [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+          actions:
+            inspections.length === 3 ? [] : [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
         },
         context: { state: 'available', actions: [] },
       };
@@ -60,7 +62,8 @@ test('the directory restores the exact labelled proposal found after a sparse pr
       if (lists.length === 1) return { kind: 'ready', proposals: [], next: cursor, session: 'directory-first' };
       if (lists.length === 2) return { kind: 'unavailable' };
       if (lists.length === 3) return { kind: 'ready', proposals: [proposal], next: null, session: 'directory-second' };
-      if (lists.length === 4) return { kind: 'ready', proposals: [proposal], next: null, session: 'contribution-session' };
+      if (lists.length === 4)
+        return { kind: 'ready', proposals: [proposal], next: null, session: 'contribution-session' };
       return { kind: 'ready', proposals: [], next: null, session: 'directory-after-restore' };
     },
   }));
@@ -135,9 +138,10 @@ test('the directory restores the exact labelled proposal found after a sparse pr
     await click(await until(() => button(host, m.contribution_retry({}, o))));
     expect(lists[2]?.data).toEqual(lists[1]?.data);
     expect(host.textContent).toContain(proposal.subjectLabel);
-    expect(host.textContent).toContain(proposal.subject);
-    expect(host.textContent).toContain(proposal.property);
-    expect(host.textContent).toContain(proposal.candidate);
+    expect(host.textContent).not.toContain(proposal.subject);
+    const { fallbackFieldName } = await import('../src/features/catalogue/field-name');
+    expect(host.textContent).toContain(fallbackFieldName(proposal.property, o.locale));
+    expect(host.textContent).toContain(shortenIdentifier(proposal.candidate));
     expect(host.querySelector('h2')?.textContent).toBe(proposal.subjectLabel);
     expect([...host.querySelectorAll('time')].map((node) => node.dateTime)).toEqual([
       proposal.purgeAfter,

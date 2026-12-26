@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, FileText, MoreHorizontal, Plus } from 'lucide-react';
@@ -6,7 +7,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
 import { ShellPathLink } from '../shell/path-link';
-import { manuscriptPlacementLink, bookTocIndex, moveBookOccurrence, type BookTocIndex, type BookTocRow } from './book-toc';
+import {
+  manuscriptPlacementLink,
+  bookTocIndex,
+  moveBookOccurrence,
+  type BookTocIndex,
+  type BookTocRow,
+} from './book-toc';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { sameExact } from './contract';
@@ -135,10 +142,8 @@ export function BookOrganizer({
           )}
         </p>
         <dl>
-          <dt>{m.studio_book_catalogue({}, { locale })}</dt>
-          <dd>{structure.catalogueId}</dd>
-          <dt>{m.exact_revision_id({}, { locale })}</dt>
-          <dd>{structure.revision}</dd>
+          <IdentifierDetail label={m.studio_book_catalogue({}, { locale })} value={structure.catalogueId} />
+          <IdentifierDetail label={m.exact_revision_id({}, { locale })} value={structure.revision} />
         </dl>
       </ResourceDetails>
     </section>

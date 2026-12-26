@@ -16,7 +16,7 @@ import {
   walletSearch,
   walletStatementEntryHref,
 } from '../src/economy/address';
-import { formatEconomyAmount } from '../src/economy/amount';
+import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from '../src/economy/amount';
 import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
 import { readEconomy, readEconomyMenuDestinations, runEconomyCommand } from '../src/economy/native';
 import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
@@ -315,6 +315,13 @@ test('an interrupted order reload keeps the exact structured idempotency key and
 test('ledger formatting and private addresses preserve exact decimal and opaque values', () => {
   expect(formatEconomyAmount('en', '9223372036854775807', 2)).toBe('92,233,720,368,547,758.07');
   expect(formatEconomyAmount('en', '-1', 2)).toBe('-0.01');
+  const maximum = '9223372036854775807';
+  expect(parseEconomyAmount('de', economyAmountInput('de', maximum, 2), 2)).toBe(maximum);
+  expect(parseEconomyAmount('de', '1,2', 2)).toBe('120');
+  expect(parseEconomyAmount('de', '1.000', 2)).toBeNull();
+  expect(parseEconomyAmount('en', '0.001', 2)).toBeNull();
+  expect(parseEconomyAmount('en', '1.0', 0)).toBeNull();
+  expect(parseEconomyAmount('en', '92233720368547758.08', 2)).toBeNull();
   expect(walletSearch({ asset: 'credit', before: '9223372036854775807' })).toEqual({
     asset: 'credit',
     before: '9223372036854775807',
@@ -479,7 +486,8 @@ test('shop checkout retains explicit consent, promotion code, exact quote and co
   expect(v.safeParse(shopRequest, { ...command, acceptTerms: false }).success).toBe(false);
   expect(v.safeParse(shopRequest, { ...command, code: 'wrong space' }).success).toBe(false);
   expect(v.safeParse(shopRequest, { ...command, ids: ['font', 'font'] }).success).toBe(false);
-  expect(pendingShopCommand(subject, storage).retain(command)).toBe(true);
+  const reviewed = { ...command, display: { title: 'Quay font', assetId: 'CREDIT', scale: 2, total: '125' } };
+  expect(pendingShopCommand(subject, storage).retain(reviewed)).toBe(true);
   expect(pendingShopCommand(other, storage).read()).toBeNull();
   const calls: unknown[] = [];
   const client = clientWith(async (request) => {
@@ -489,7 +497,7 @@ test('shop checkout retains explicit consent, promotion code, exact quote and co
   });
   expect(await requestShop(client, command)).toEqual({ kind: 'uncertain' });
   const retry = pendingShopCommand(subject, storage).read();
-  expect(retry).toEqual(command);
+  expect(retry).toEqual(reviewed);
   expect(await requestShop(client, retry!)).toEqual({ kind: 'accepted', orders: ['receipt'] });
   const write = [
     '/v1/assetShop/checkout',

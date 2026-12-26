@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../../resource-identifier';
 import { ReadingDate } from '../../../pages/reading-date';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SubjectRead } from '@rezics/client';
@@ -260,9 +261,10 @@ export function ReleaseStatementEvidence({
   const o = { locale: locale as never };
   return (
     <div className="min-w-0 space-y-2" data-slot="release-statement-evidence">
-      <p className="break-words text-sm text-muted-foreground">
-        {statement.property.id} · {statement.rezics.release}
-      </p>
+      <dl className="space-y-2 text-sm">
+        <IdentifierDetail label={m.identifiers_inspect_property({}, o)} value={statement.property.id} locale={locale} />
+        <IdentifierDetail label={m.value_proposal_release({}, o)} value={statement.rezics.release} locale={locale} />
+      </dl>
       {statement.qualifiers.map((part, index) => (
         <PropertyStatement key={index} property={part.property.id} statement={part} read={read} locale={locale} />
       ))}
