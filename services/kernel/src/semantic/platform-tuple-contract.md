@@ -72,16 +72,15 @@ The pinned inventories `packages/definitions/sources/bangumi.yaml` and `vndb.yam
   and language lists, even for an identified release, does not establish a finer platform/language assertion.
   Importers need explicit source association or a cited editorial assertion before producing the qualifier.
 
-Check the platform and its qualifiers together against actual released Concepts and release IDs.
-Use a false Cartesian match as a negative control. [Source field evidence](../../../../docs/research/index/metadata-filters.md)
-alone supplies neither a platform Concept ID nor a working converter.
+Use actual released Concepts and release IDs, including controls for a false Cartesian product.
+A reviewed source meaning alone cannot supply a platform Concept ID or prove a converter.
 The controlled native fixture's existing citation is editorial fixture evidence, not an asserted provider import
 or an external identity binding for Nintendo Switch or PC.
 
 Read-only reference evidence: the indexed Bangumi server at revision
 `1997713eafc51487cbea705b37011442f35539fa`, `openapi/components/subject_cat_game.yaml` and
 `pkg/vars/platform.go.json`, confirms game/software/add-on category dispatch. It supplies no release tuple or
-native platform IDs. No additional external research or new source pin is introduced.
+native platform IDs.
 
 ## Frozen API evidence and pending consumers
 
@@ -107,4 +106,4 @@ TypeList cells remain pending their owners' real bindings and producers. Existin
 specifications own that execution. This suite creates no second cross-surface writer, accepts no mock success,
 and makes no current cost, index-readiness, NOT or consumer-completion claim. The frozen cases verify the released
 admission; those owner dependencies remain separately required, including source-to-index/current matching, all
-six public query surfaces, privacy, runtime and main promotion.
+six public query surfaces, privacy and installed execution.

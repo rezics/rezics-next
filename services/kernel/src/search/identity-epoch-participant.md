@@ -117,7 +117,7 @@ digest under the same allocation. A legacy row without an intent also needs a re
 its original enrollment version. A delete requires its successful bulk item. Absence, a conflict, a different
 winner, or elapsed time leaves the dispatch unresolved. The
 [index erasure protocol](../../../../docs/search/publication.md#physical-replacement-and-capacity)
-sets the conditions for physical replacement and capacity. It does not settle an unresolved dispatch. The original UUID, token,
+specifies the native replacement and retirement path for unresolved dispatches. The original UUID, token,
 checkpoint and last-visible state stay intact until authorized native reconciliation.
 
 If that visibility read fails, the relay can still settle independently retained bulk receipts that need

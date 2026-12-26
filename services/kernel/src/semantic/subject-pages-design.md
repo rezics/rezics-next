@@ -1,11 +1,8 @@
-# Subject page feed implementation handoff
+# Subject page publication and repair
 
-This is the resolved implementation contract. It specifies production work for
-independent owning tasks; this change supplies acceptance and design only.
-The subject candidate primitive is an independent input, not a prerequisite for
-writing this specification. The research recommendation is background evidence;
-its former non-null time and immediate foreign completeness suggestions do not
-apply here.
+Start with [the directory feed](docs/subject-pages.md#subject-page-feed). Use this guide to decide when a page
+can be listed, when a modification time is known and how foreign changes converge.
+The [publication contract](subject-pages-slices.md) identifies the writer, dependency and repair boundaries.
 
 ## Public contract and candidate traversal
 
@@ -54,10 +51,6 @@ The continuation advances after the last processed candidate even when every
 candidate is omitted. An empty partition advances exactly one partition;
 no request searches subsequent partitions to fill output. Return null only at
 the terminal source step. No eligible-result LIMIT or OFFSET traversal.
-
-The full public service, global traversal, current disclosure, meaningful time
-and durable repair remain required after the candidate primitive lands. HTTP
-transport/schema and owning documentation adoption can land independently.
 
 ## Bounded disclosure and the resolved impossibility boundary
 
@@ -251,7 +244,7 @@ uses retained original owner evidence to hand off repair even after fanout
 completion, so finite quiescent catch-up settles. Current proof always rechecks
 positive evidence; lag grants neither disclosure nor a fabricated time.
 
-The [slice handoff](subject-pages-slices.md#partition-local-dependency-delivery)
+The [slice handoff](docs/page-delivery.md#partition-local-dependency-delivery)
 locates the exact existing `links.ts:linkProjection` / `applyChanges`,
 `events/log.ts:projectBatch`, event catalogue registration and Relay lifecycle
 patterns, additive schemas and transaction-only ports. Native store owns all
@@ -271,7 +264,7 @@ omission scheduler share that actual instance. The accessor must not manufacture
 same runtime implementation and durable queue through the existing worker
 lifecycle. Wire the source-fence Relay adapter into that lifecycle, including
 bounded fanout, retry and shutdown; no GET-triggered in-memory background scan.
-These are required implementation seams, not claims of present backend code.
+Check the current producer and receiver together before crediting a foreign change.
 
 Exact public runner interface:
 
@@ -295,12 +288,9 @@ phase switching cannot reset the per-step budget. A worker crash resumes from
 the committed checkpoint. Do not mark a lease wait or retry as completed work.
 
 Foreign media resource/publication metadata, summaries, inverse views, related
-subject display-label expansion and any additional page/view owner dependency
-need explicit enumeration and manager agreement before production if they
-contribute to the representation. They are not approved obligations inherited
-from the former broad proposal table. Semantic selected-cover identity is in
-scope; a new media-owner content clock is not implicitly in scope. The owning
-page implementation must reconcile its shown representation against this list.
+If a representation includes foreign media, publication metadata, summaries, inverse views or related
+labels, enumerate those dependencies and the exact owner capable of attesting each change.
+Semantic owns selected-cover identity. A separate media-owner clock cannot be inferred.
 
 ## Bootstrap, repair and historical evidence
 
@@ -362,7 +352,7 @@ Repeated reads/rebuilds with no public change retain exactly the same output
 and time; completed jobs do not spontaneously reschedule. Retry/lease recovery
 may replay work but cannot create a perpetual no-progress job chain.
 
-## Acceptance and independent remaining slices
+## Native acceptance
 
 The two acceptance files retain real `createKernel`, Access/grants and domain
 clock fixtures, current privacy, real display labels, keysets and growth limits.
@@ -391,40 +381,3 @@ nonidle bounded step. Retain constant rows/statements and logarithmic blocks,
 the shared harness slack, catalog/background accounting and actual owner-check
 work; subtract nothing. After repair, the preexisting anchor returns without a
 time field and repeated reads settle. 404/503 is never a passing cost sample.
-
-Ready independent implementation slices:
-
-1. Candidate primitive: the separately owned `subjectPage` source read and its
-   key-only sentinel. The full service still owns global signed continuation.
-2. Publication schema, local effective-time/component hooks and current bounded
-   witness reader. Export the production factory/runtime interface above.
-3. Durable bootstrap/repair worker and kernel mounting/omission scheduler;
-   wire bounded phases, replay and quiescent completion to the real worker.
-4. Source-fence effective-time persistence and Relay/fanout adapter. Preserve
-   original removal time through durable handoff without expanding owner scope.
-5. Public HTTP/schema transport and full traversal integration, using the source
-   primitive and publication runtime, with immediate final disclosure.
-6. Owning documentation adoption and web sitemap consumer of optional time.
-
-Slices can be implemented independently against these interfaces. Production
-acceptance requires their combined behavior. No change in this specification
-task implements product code, changes shared docs/callsites or waits for them.
-
-## Verification
-
-Root `bun scripts/typecheck.ts` passed. The focused command
-`bun run --cwd services/kernel check test/semantic/subject-pages.test.ts test/semantic/growth-subject-pages.test.ts`
-completed its preflight and ran both files against migrated PostgreSQL. It
-returned exit 1: six API tests and the growth test each reached their real
-HTTP 200 assertion and received 404 for the absent feed route. The existing
-base handoff recorded the same missing-backend failure for the original cases.
-The two new cases also fail at HTTP availability before resolving the proposed
-factory or writing their new fixtures. No static missing-module failure or
-skip substitutes for the backend assertion.
-
-No growth warmup or measured sample completed, and no repair implementation was
-loaded. Thus none of the legal scales, owner-check bounds, runner pages or new
-legacy fixtures is claimed to have passed against production. They are runnable
-acceptance for the independent implementation slices, with honest expected reds
-until those slices land. Only the three declared specification/test files are
-changed; execution logs are temporary files under `.temp/`.

@@ -1,0 +1,92 @@
+# Rating questions and facet choices
+
+[Kernel Search](../README.md)
+
+Parsing a question does not authorize using it as a search predicate. Account for each selected resource and retain a current proof of each offered value.
+
+## Review-backed question admission
+
+The mixed request parser now recognizes the closed `{ratingQuestion:{id:UUID}}` leaf. It counts every
+occurrence against the shared tree limits before deduplication. Catalogue and stored/saved definitions
+reject it; clients cannot supply revisions, witnesses or authorization flags. This parser addition does
+not install native mixed-query execution or the feed query parameter. The existing engine compiler rejects
+the leaf explicitly until the native selected-population branch is installed, including under NOT or OR.
+
+`rating-question-condition.ts` exports `resolveRatingQuestionConditions(deps, filter, context)`,
+`assertCurrentRatingQuestionConditions(deps, conditions, context)` and
+`qualifyRatingQuestionConditionWitnesses(deps, conditions, questionId, candidates, context)`.
+Resolution takes the expanded admitted request, reparses a private bounded copy, and resolves every distinct
+question using original Global `definitions:read` before enumeration. Boolean truth never skips a resource.
+The opaque request-bound result retains the complete frozen tree and exact native
+`{kind:'reviewQuestion',question,revision}` keys with canonical decimal revisions. Final assertion repeats
+metadata and authority; qualification delegates to Content's existing native witness reader, at most 160
+positional primary/witness pairs. A refused witness is not complete nonmembership or a complement.
+
+Resolution adds at most 32 native question authority/metadata reads; final assertion repeats those reads.
+Qualification retains Content's native disclosure cost in addition to Source work. No execution budget is
+inferred from the number of leaves or raw feed candidates. Compose the documented finite native producer
+bounds as constants with the retained Source bounds; no runtime price or prepaid funding protocol is needed.
+The question key is currently a standalone native bridge type, not a covered Source dependency. Search request
+execution still requires its own covered Source population, local baseline enrollment and reduction routing.
+Home's selected-question filter is limited to its already admitted lane windows and does not install the Search
+predicate or claim population coverage. The Home cursor binds the current question revision and full viewer
+selection; no substitute Search Source or observation is introduced.
+
+## Count-free facet pages
+
+The approved [public facet discovery contract](../../../../../docs/search/facets.md) is the single owner of the
+count-free continuation wire, with types in `facet-discovery-contract.ts`. The public service consumes
+`facet-discovery-runtime.ts`: it admits the entire request, authenticates per-property confidential cursors,
+resolves immutable native captures and requests one atomic native sibling page. It never calls the sampled
+`countFacets` helper. Required `next` represents eligible native lookahead or proved exhaustion; current labels
+and native ascending keys are preserved. Captured observation/build/generation locators stay encrypted.
+
+Trusted composition supplies `createSearchService({ facetProvider })`. The provider supplies the actual registered
+Source definition, complete pinned meaning, Search generation and `FacetNativeOperations` from
+`facet-discovery-native.ts`. `captureFacet({plan}, context)` returns existing `PublicFilterConsumerCapture`;
+`pageFacets({reads}, context)` reuses the actual retained consumer `query` execution created for preparation and owns
+shared nonnull START/FINAL, complete retained preparation, current original/terminal/contributor/target checks and
+eligible lookahead across all reads. A sibling page makes one indexed `size + 1` candidate seek; any currentness
+rejection retires that value generation before another sibling seek. Its `ready` branch is native evidence, never a
+callback that the HTTP caller can provide. Capture must deduplicate persisted jobs and resume the finite native
+frontier. The continuation runtime deliberately admits prepared snapshots only; direct execution stays closed.
+Missing native composition returns `503 index_not_ready` with `Retry-After: 1`, never preview values.
+
+`createFacetDiscoveryStorage` in `facet-discovery-storage.ts` implements Search's derived value preparation/storage.
+Its `prepareFacetStep(plan,queried,context,meter,readTextObservation?,execution)` consumes the actual Source binding and finite
+population, exhausts complete projections, folds the shared three-valued predicate, canonicalizes item targets,
+stages and indexes distinct native keys, and commits effects/frontier by version CAS. Text preparation requires
+the shared lifecycle's actual immutable PIT, checked through the same Source definition and native version;
+there is no local string matcher. An unscoped ordinary title facet opens the PIT only when its builder evaluates
+text membership. A ready generation still passes the exact prepared Source execution and page START/FINAL.
+One building/current generation, deadline leases, 24-hour idle expiration and
+bounded retired-row cleanup survive process loss. No caller can turn these derived rows into Source coverage.
+
+`readFacetCandidates(read,context)` returns private ordered candidates and their original/terminal support rows;
+it returns no public ready verdict or continuation. The native `pageFacets` executor must retain ALL siblings in
+its actual execution, share one START/FINAL and validate current contributor/target/foreign dependencies before
+turning those rows into `FacetNativePageResult`. `expireFacetStep(context)` reclaims at most 999 derived rows per
+step after marking the generation unavailable. These storage operations introduce no capture/bootstrap, Source
+mirror, scheduler or ACK writer. Shared native consumer capture/repair remains the sole lifecycle owner.
+
+Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
+captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for
+item labels) so Source coverage includes value membership without a second facet protocol. The selected
+resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
+population factory is `createFacetPopulationSource(config: Parameters<PublicFilterSourceFactory>[0])`, with
+`readFacetPopulationPage({population,frontier,inputLimit,capture})` and types in `facet-population-contract.ts`.
+Missing generation or meaning still returns `503 index_not_ready`.
+
+Scoped facet preparation, execution and current-reader admission are constructed from Search's Access
+observation port (`facet-access-port.ts`). `createScopedFacetApplication` owns Collection and Realm adapters plus
+admission; composition `search-access.ts` maps `AccessUnavailableError` and public `ProblemError` codes onto the
+existing native closed statuses (`unready`, `changed`, `unavailable`). Default public runtime and `createSearchService`
+bind that adapter. `scoped-facet-source.ts` no longer imports Access or HTTP problem types.
+
+Collection facets seed the exact native Collection Source observation through the installed Library capability with
+the verified reader before normal Scope preparation. The same committed text/filter predicate is prepared against
+that release and evaluated for every current member candidate; the retained source observation is rechecked before
+and after each candidate and membership read. Collection preparation and later membership work share the request's
+finite `ScopeWork` ledger. Each native candidate prefix is capped by the requested useful-page window and the
+Library Source ceiling of 100 keys. A changed Collection observation retires continuation with
+`search_restart_required`, allowing the corrected first traversal to resume.

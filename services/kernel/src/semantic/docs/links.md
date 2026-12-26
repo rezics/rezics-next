@@ -1,0 +1,130 @@
+# Receiving and publishing Links
+
+[Kernel Semantic](../README.md)
+
+Use the original Subject and revision to check outbound and inverse assertions. Page publication keeps a separate checkpoint.
+
+## Links projection write
+
+- Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
+- Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
+- Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+
+Each inbound receiving command [reads the latest redirect heads](../read-link-redirects.sql) once for
+the distinct targets in its page of at most 100 changes. A null head restores the original target.
+The observation stays inside the serializable command and is repeated on retries, later pages and
+forwarding to another home. Each statement and filter retains its own source revision, suppression,
+authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
+
+For ordinary delivery each connection may prepare the fixed lock and page
+claim and the single-subject receiver check. A single target name and a
+one-edge outbound page have their own statements. Wider name, receiver
+and outbound inputs keep independent planning. Only the exact compiled
+SQL receives each name. A query-only command forwards all current inputs
+in the same config as the name, including through a deadline wrapper.
+Every probe still runs in its own caller's snapshot. Preparation carries
+no prior result, transaction, grant or page membership to another request.
+
+The [initial Links receiver](../initial-link-page.ts) can combine 2–32 births
+with one direct target. Each source has one new Global, named relation and no
+other Links duty. Under the shared Links and Page lifecycle, an ordered discovery
+grant can write the inverse set before the holders. Its [native claims](../links-claim-initial-inverse.sql)
+require the immediate next position at each active home, all three original
+event payloads, current compact assertions, direct identities, original commits
+and every newly installed inverse with the target transaction ID. A missing
+proof rolls back the set. Only the target commits. Each ordinary `in:` receipt
+survives restart until its own Links checkpoint passes the original.
+
+Discovery acknowledges zero such sources. Each still owes its holder transaction
+and the check for a concurrent target rename. Ordered delivery recognizes the
+inverse receipt even when the Page checkpoint has already advanced. A withdrawn
+source or a newer version retains its existing copy gate and tombstone order.
+No projection result substitutes for current read authorization or disclosure.
+
+When holders run first, the first committed holder closes the set of started
+copies. Each already owns a grant, has released its source read and has a
+bounded deadline. No grant waits for a future arrival. A failed holder cannot
+lend its proof. An isolated birth without a prepared holder still pays
+separate holder and target commits.
+
+The [signed Book opening](../subject-birth-opening.ts) can prepare one compact
+named Global holder and its first count on the original writer. The existing
+visible target probe reads at most nine labels, accepting one through eight
+within 8 KiB from the sole foreign target. Only a receipt miss can allocate.
+After the ordinary fence, History and deferred checks, the
+[holder proof](../../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
+requires this transaction's authenticated terminal original, exact three
+events, compact fact, direct identity and open copy gate. A missing proof or
+busy gate leaves the ordinary receiver responsible.
+
+The original keeps its actor, operator and write basis. A separate copy ID
+and outbound receipt identify only this physical row. Commit checks its
+coordinates, original, system seal and absence of personal roles, locator
+and basis. A mismatched proof aborts the whole creation. This creates no
+extra position and advances no consumer. After restart the ordinary receiver
+must still verify the committed receipt, ordered cut, current target and
+inverse. [Signed coverage](../../../test/semantic/book-create-home.test.ts)
+includes replay, an unpaired restart, a forged original and a late role.
+
+The [private initial holder](../../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
+can install one new named Global edge and its first counter under the closed
+[reservation executor](../../command/projection.ts). The ordered grant must be
+immediately before the three exact original events. Require the terminal
+original's native transaction, current direct identity and visible first
+revision, a matching compact assertion, no candidate and the usual copy gate.
+Read target labels and type from their owner. The unchanged copy triggers,
+system actor seal and deferred absence of a personal role, locator or basis
+protect this separate receiving transaction. Other shapes and a definite
+pre-commit refusal keep the ordinary command and its own provenance.
+
+The private outbound receipt binds the original, observed active cut,
+receiving transaction and copy key until the Links checkpoint advances.
+Its receiver position is null. It creates no feed slot or author rights.
+An uncertain commit stops the grant. Restart reopens the receipt against the
+original native commit and active placement. A renamed or withdrawn copy
+cannot lend a prior key to a new inverse group. See the [lost reply,
+late role and grouped recovery tests](../../../test/semantic/links.test.ts).
+
+The receiver [reopens each holder](../links-initial-holders.sql) at its active source
+epoch and ordered checkpoint, with the exact outbound transaction, native commit
+and present source events. Discovery may still invite four or more ready homes to
+record their outbound pages independently. An interrupted or unpaired invitation
+keeps that receipt behind the unadvanced checkpoint for the next scan. Priority,
+minimized, deferred and multiple-change work keeps ordinary delivery.
+
+One target command checks current direct identity, type and order before applying
+the per-statement copy gates, erasure roles, revisions and counts. Ordered recovery
+checks for renames that missed the inverse, refreshing only a newer target key on a
+still-present holder. Each Links checkpoint retires only its own pages.
+When earlier work is parked, the [sparse scan](../relation-publication-scan.ts)
+also checks the current name after both physical pages and before recording
+completion. A correction requires a live scan and direct receiver in its
+writer. On interruption the two physical receipts survive independently.
+See [sparse restart](../../../test/semantic/context-default-current-reading.test.ts)
+and [signed rename and operator erasure](../../../test/semantic/book-create-erasure.test.ts).
+
+When both relays share lifecycle, the same target command can install the
+[matching Page dependency](page-delivery.md#partition-local-dependency-delivery).
+For N eligible origins this costs one target commit plus a separate holder
+commit per origin that did not already prepare its copy at creation.
+A lone private holder without an invitation can use that same target command
+when the Page checkpoint immediately precedes its sole dependency. Reopen
+the copy against the committed private transaction and compare its exact
+type and order in the inverse writer. On a changed target roll back the
+direct attempt, use ordinary receiving and reconcile the current key. A
+missing Page cut retains the ordinary path. This adds one holder lookup on
+an eligible solo grant. An unchanged, paired installation avoids the later
+key reconciliation and a separate Page write.
+Target-first delivery also pays one bounded claim statement with point reads per
+source, one receipt per inverse, and ordinary holder recovery and key checks.
+Independent Page confirmation still runs. [Native coverage](../../../test/semantic/links.test.ts)
+includes an altered payload, a lost result before eight holders, a rename
+after a private holder check, separate Page cuts and partial acknowledgement.
+
+### Cost of preparing a named holder on the original home
+
+Charge one extra local statement for each opening attempt, including rolled-back attempts.
+Measure the cost of creation and downstream Links work together. Compare the actual number of inverse
+commands and scalar grants for the same authorized Books, English labels, word counts and foreign keyword.
+Check both directions and the original source heads and Links checkpoints. Verify behavior with and without
+the independent Page checkpoint. An isolated batch cannot establish mixed throughput or latency.

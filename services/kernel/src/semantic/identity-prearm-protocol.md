@@ -1,7 +1,7 @@
 # Indexed pre-arm before native identity claims
 
 This is the implementation decision for the claim-to-Source visibility boundary in the
-[identity publication contract](identity-epoch-contract.md#required-registration-arm-and-finish-protocol).
+[identity publication contract](docs/identity-readers.md#required-registration-arm-and-finish-protocol).
 It specifies native transactions and required evidence; it does not attest runtime feasibility or Cost.
 Source owns its capture, inverse directory, summaries and repair implementation. Semantic owns preparation,
 claim admission and reconciliation. No new engine, public method, intent shape or participant is selected.
