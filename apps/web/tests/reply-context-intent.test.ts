@@ -74,10 +74,15 @@ test('stable uncited reviews and ordinary replies preserve keys and current targ
   }
 
   const reply = new ReplyIntent('reply-key');
-  const original = reply.prepare(draft, 'parent', scope);
+  const delegated = { ...draft, publishingAs: { accountId: 'represented', grantId: 'invitation' } };
+  const original = reply.prepare(delegated, 'parent', scope);
   reply.settle(false);
   expect(reply.selectParent('another-parent')).toBe(original.idempotencyKey);
-  expect(reply.canPrepare(draft, 'another-parent', scope)).toBe(false);
-  expect(reply.prepare(draft, 'parent', scope)).toBe(original);
+  expect(reply.canPrepare(delegated, 'another-parent', scope)).toBe(false);
+  expect(reply.canPrepare(draft, 'parent', scope)).toBe(false);
+  expect(reply.prepare(delegated, 'parent', scope)).toBe(original);
+  delegated.publishingAs.grantId = 'replacement';
+  expect(reply.canPrepare(delegated, 'parent', scope)).toBe(false);
+  expect(reply.original()?.publishingAs).toEqual({ accountId: 'represented', grantId: 'invitation' });
   expect(original).not.toHaveProperty('submissionContext');
 });

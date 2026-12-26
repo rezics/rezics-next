@@ -11,6 +11,7 @@ export const settingsReturnSections: readonly string[] = [
   '#privacy',
   '#profile',
   '#public-activity',
+  '#publishing',
   '#reading',
   '#search',
   '#verification',

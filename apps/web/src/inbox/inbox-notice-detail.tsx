@@ -158,6 +158,9 @@ export function InboxNoticeDetailView({
                       <InboxActorLabel actor={actorPresentation} />
                     </span>
                     {title ? <span className="text-sm text-muted-foreground">{summary}</span> : null}
+                    {notice.target.state === 'available' && notice.target.publishedByDelegate && (
+                      <span className="text-sm text-muted-foreground">{m.publishing_byline()}</span>
+                    )}
                   </p>
                 </div>
                 <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>

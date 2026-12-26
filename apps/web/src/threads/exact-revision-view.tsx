@@ -263,6 +263,7 @@ export function RevisionArticle({
       {!renderTools && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
           <Byline
+            publishedByDelegate={page.revision.publishedByDelegate}
             author={page.authors?.[page.revision.authorId]}
             createdAt={page.revision.revisedAt ?? page.revision.createdAt}
             now={page.now}

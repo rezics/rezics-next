@@ -51,6 +51,7 @@ import { ComposerAttachmentEpisode } from './thread-upload-episode/attachments';
 import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
 import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks';
+import { usePublishingChoice } from './publishing-choice';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { PublicationScope, SubjectPublicationScope } from './publication-scope';
@@ -98,6 +99,7 @@ type WritingRequest<Result, Value> = {
   action: WritingAction;
   target: string;
   revisionId?: string;
+  publisher?: string;
   acknowledged?: boolean;
   settleWriting?: (outcome: 'success' | 'refused' | 'unknown') => void;
 };
@@ -133,7 +135,7 @@ function WritingRequestRecovery({
   onKeepEditing,
 }: {
   command: ReplyCommand<unknown>;
-  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'revisionId'>;
+  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'revisionId' | 'publisher'>;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -159,6 +161,11 @@ function WritingRequestRecovery({
         {m.thread_recovery_heading()}
       </h3>
       <p className="font-medium">{writingActionLabel(request.action)}</p>
+      {command.publishingAs && (
+        <p className="text-sm">
+          {m.publishing_as()} <bdi className="font-medium">{request.publisher || command.publishingAs.accountId}</bdi>
+        </p>
+      )}
       <p role="status" aria-live="polite">
         {acknowledged ? m.thread_recovery_acknowledged() : m.thread_recovery_unknown()}
       </p>
@@ -738,6 +745,8 @@ type PostComposerProps<T, Context> = {
   boardId?: string;
   openingScope?: PublicationScope & { subjectId?: string };
   openingImages?: boolean;
+  publishingSupported?: boolean;
+  publishingRestricted?: boolean;
   opening?: {
     review?: boolean;
     reviewReturn?: string | undefined;
@@ -797,6 +806,8 @@ function PostComposerContent<T, Context = undefined>({
   boardId,
   openingScope,
   openingImages = true,
+  publishingSupported = false,
+  publishingRestricted = false,
   opening,
   slowModeScopeKey,
   slowModeCredentialMode,
@@ -875,12 +886,27 @@ function PostComposerContent<T, Context = undefined>({
   const submittingRef = useRef(false);
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
+  const publishing = usePublishingChoice({
+    session,
+    placeId: openingScope?.placeId ?? boardId,
+    threadId: containerId,
+    parentId: replyTargetId,
+    current: lifetime.current,
+    supported: publishingSupported,
+    restricted: publishingRestricted || pendingUploads > 0 || imageSources(body).length > 0,
+    locked: submitting || replyIntent.current.unresolved || !!acknowledged,
+    invalidate: () => {
+      invalidateWriting();
+      setFailure((previous) => (previous?.reason === 'rate-limited' || previous?.media ? previous : null));
+    },
+  });
   const commandContext = JSON.stringify([containerId, boardId, session?.subject, session?.csrfToken]);
   const uncertainChanged = !replyIntent.current.canPrepare(
     {
       title,
       body,
       mediaIds: mediaIdsFromSources(imageSources(body)),
+      ...publishing.author,
       ...(submissionContext === undefined ? {} : { submissionContext }),
     },
     replyTargetId ?? null,
@@ -889,6 +915,7 @@ function PostComposerContent<T, Context = undefined>({
   const writingAdmitted = opening?.admitted ?? canSubmit;
   const ready =
     editorReady &&
+    !publishing.blocked &&
     canStart &&
     canSubmit &&
     snapshotPhase === 'ready' &&
@@ -930,7 +957,7 @@ function PostComposerContent<T, Context = undefined>({
     containerId ??
     (openingImages && openingDestination ? { newThread: { ...openingDestination, idempotencyKey } } : undefined);
   const mediaUpload = useComposerUpload(uploadTarget, ownedMediaIds, lifetime);
-  const upload = uploadTarget ? mediaUpload.upload : undefined;
+  const upload = uploadTarget && !publishing.author.publishingAs ? mediaUpload.upload : undefined;
   const { check: checkMedia, checking } = useDraftMediaCheck(
     bodyRef,
     uploadTarget,
@@ -1365,6 +1392,7 @@ function PostComposerContent<T, Context = undefined>({
         title,
         body: bodyRef.current,
         mediaIds: mediaIdsFromSources(sources),
+        ...publishing.author,
         ...(submissionContext === undefined ? {} : { submissionContext }),
       };
       if (!replyIntent.current.canPrepare(draft, replyTargetId ?? null, commandContext)) return;
@@ -1378,6 +1406,7 @@ function PostComposerContent<T, Context = undefined>({
         credential: sessionCsrfToken(),
         locale,
         action: opening?.accountDraft ? 'create-draft' : titleRequired ? 'create' : 'reply',
+        ...(publishing.name ? { publisher: publishing.name } : {}),
         target: command.parentId ?? containerId ?? boardId ?? openingScope?.placeId ?? '',
       };
       lastAccountDraft.current = !!opening?.accountDraft;
@@ -1427,6 +1456,7 @@ function PostComposerContent<T, Context = undefined>({
           title: latestWorking.current.title,
           body: bodyRef.current,
           mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
+          ...publishing.author,
           ...(latestWorking.current.submissionContext === undefined
             ? {}
             : { submissionContext: latestWorking.current.submissionContext }),
@@ -1449,6 +1479,7 @@ function PostComposerContent<T, Context = undefined>({
         // stays pending until the observer sees its editable DOM.
         setEditorReady(false);
         setReplyMode('quick');
+        publishing.clear();
         setEditorGeneration((generation) => generation + 1);
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;
@@ -1594,6 +1625,7 @@ function PostComposerContent<T, Context = undefined>({
     >
       {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
       {replyContext}
+      {isReply && publishing.control}
       {hasPreview && <div className="mb-4">{recovery}</div>}
       <form
         id={formId}
@@ -1674,7 +1706,11 @@ function PostComposerContent<T, Context = undefined>({
                       variant="ghost"
                       className={cn(authoringActionClassName, 'max-md:size-11 max-md:p-0')}
                       disabled={submitting}
-                      onClick={() => onCollapse(bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved)}
+                      onClick={() => {
+                        const hasDraft = bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
+                        if (!hasDraft) publishing.clear();
+                        onCollapse(hasDraft);
+                      }}
                     >
                       <ChevronDownIcon aria-hidden className="md:hidden" />
                       <span className="max-md:sr-only">{m.action_cancel()}</span>
@@ -1690,7 +1726,7 @@ function PostComposerContent<T, Context = undefined>({
       </div>
       {opening ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
-          {opening.options}
+          {(!publishing.author.publishingAs || publishingRestricted) && opening.options}
           {opening.reviewScope &&
             canStart &&
             editorReady &&
@@ -1753,7 +1789,8 @@ function PostComposerContent<T, Context = undefined>({
           ) : (
             <>
               {opening.reviewReminder}
-              {opening.draftChoice}
+              {publishing.control && <div className="min-w-0 basis-full">{publishing.control}</div>}
+              {(!publishing.author.publishingAs || publishingRestricted) && opening.draftChoice}
               {inspection ? (
                 <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
               ) : null}
@@ -1780,9 +1817,11 @@ function PostComposerContent<T, Context = undefined>({
               <p>
                 {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
                   ? m.thread_write_wait()
-                  : lastAccountDraft.current && failure.reason === 'forbidden'
-                    ? m.thread_new_private_denied()
-                    : refusalText(failure)}
+                  : publishing.author.publishingAs && ['forbidden', 'not-found', 'invalid'].includes(failure.reason)
+                    ? m.publishing_unavailable()
+                    : lastAccountDraft.current && failure.reason === 'forbidden'
+                      ? m.thread_new_private_denied()
+                      : refusalText(failure)}
               </p>
               {!retryPosting &&
               failure.reason !== 'media-unavailable' &&

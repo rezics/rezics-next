@@ -28,6 +28,7 @@ import {
 import { forgetThreadSlug, rememberThreadSlug } from './thread-href';
 import { STANDARD_QUESTION_ID } from './review-vote';
 import { communityPollInput } from './community-poll-draft';
+import { publicationAuthor } from '../accounts/publishing/contract';
 import { isPublicationScopeId } from './publication-scope';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -169,6 +170,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   )
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
+  const author = publicationAuthor(input);
   const placeId = 'placeId' in input ? input.placeId : undefined;
   const subjectId = 'subjectId' in input ? input.subjectId : undefined;
   const question = 'question' in input;
@@ -189,6 +191,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   };
   if ('kind' in input && input.kind === 'review') {
     if (
+      author.publishingAs ||
       typeof subjectId !== 'string' ||
       question ||
       'subjectIds' in input ||
@@ -213,8 +216,14 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   )
     throw new Error('Invalid discussion draft');
   const subjectIds = discussionSubjectIds(input);
+  if (
+    author.publishingAs &&
+    (poll || visibility === 'draft' || question || subjectId || subjectIds.length || draft.mediaIds?.length)
+  )
+    throw new Error('Invalid delegated discussion');
   return {
     ...base,
+    ...author,
     ...(typeof subjectId === 'string' ? { subjectId } : {}),
     ...(subjectIds.length ? { subjectIds } : {}),
     ...(question ? { question: true as const } : {}),
@@ -285,7 +294,9 @@ export const replyToThread = createServerFn({ method: 'POST' })
     )
       throw new Error('Invalid thread id');
     const parentId = replyParentId(input);
-    return { ...draft, threadId: input.threadId, ...(parentId === undefined ? {} : { parentId }) };
+    const author = publicationAuthor(input);
+    if (author.publishingAs && draft.mediaIds?.length) throw new Error('Invalid delegated reply');
+    return { ...draft, ...author, threadId: input.threadId, ...(parentId === undefined ? {} : { parentId }) };
   })
   .handler(async ({ data }): Promise<{ ok: true; post: CreatedPost } | WriteFailure> => {
     setResponseHeader('cache-control', 'private, no-store');
