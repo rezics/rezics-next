@@ -57,6 +57,31 @@ the group. Results can remove one alternative. Mixed results need their own appl
 even if every displayed row is a Book. [Book recovery](reuse.md#correct-and-save-a-search) always
 leaves switching populations to the reader.
 
+## Edit a Book search
+
+From Books → Catalogue, submit part of a title and open **Edit search** to change the text
+and filters together. A title is ordinary search text. Keep the explicit ISBN lookup and
+Edition choice in Catalogue.
+
+[Book criteria](book-criteria.tsx) use the released facets of the selected record. Both bounds
+are inclusive whole counts in unit `1`. A missing count fails its bound. A Book can have
+`schema:wordCount` and `rezics:chapterCount`. An Edition can have its own chapter total.
+The source reports published chapters, including chapters unavailable for reading here.
+Keep words, chapters and pages separate. Never sum Editions. Two ranges require both facts.
+
+For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
+`schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.
+Require A and B and exclude C and D as `A AND B AND NOT C AND NOT D`. A repeated facet
+admits alternatives. A minus in a text expression excludes text. Only the native
+[negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
+Keep other clauses and saved references intact when removing one tag, including on an empty page.
+
+Released fields describe the request. Adding a range or Concept requires advanced search
+access. If the service reports closed and only these additions separate the request from a
+plain Book search, offer an explicit link that removes them, preserving text, exact Type and
+ordered display languages. Keep individual removal available without metadata. Leave scopes,
+operators, saved conditions and other refinements to their existing controls.
+
 ## Label the exact selection
 
 The [bounded preview](search-application.ts) gives resource language and Type the first slots,
@@ -67,8 +92,9 @@ priority. Never issue a request per chip. The selected kind and kind picker use
 
 For a flat conjunction of single-value types and direct properties, show individually removable
 clauses before title languages. Removing one preserves other occurrences of that property.
-Keep nested groups, qualifiers, inverse relations, concepts, ranges and alternatives together
-in the advanced editor. For a missing label, show that the name is unavailable. Keep the exact
+Apart from the direct Book tags above, keep nested groups, qualifiers, inverse relations,
+concepts, ranges and alternatives together in the advanced editor.
+For a missing label, show that the name is unavailable. Keep the exact
 ID, address and constraint in technical details. Use `search_constraint_identity_*` messages.
 Show private owner conditions by category only. [About these results](search-context/coverage.tsx)
 uses the executed request and admitted response labels. An unresolved scope cannot be called Global.
