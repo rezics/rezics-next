@@ -45,6 +45,11 @@ publish React notifications through this same observer without changing speciali
 
 ## Website sign-in
 
+An [interactive Book](../narrata/README.md#trial-and-library) can open while signed out. Its
+sign-in link returns to the selected public edition. The tab offers its trial separately after
+sign-in. Only an explicit transfer can add those visits to the account. No private cursor,
+command key or reader ID travels in the return URL.
+
 The ordinary successful return keeps the requested action, including a specific post and `#reply`.
 Header sign-in and sign-up preserve that fragment and known Settings sections. A private Library title
 lookup stays in its original visit. Writing remains with the editor and its admitted account and target.

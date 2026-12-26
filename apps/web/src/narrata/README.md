@@ -18,7 +18,10 @@ the page ends the trial. Signing in offers a choice to add the trial to the acco
 or keep the account route. The play URL contains only public reader coordinates. The release selects
 the program. Chapter, language, catalogue and work return information restores the original reader
 destination. **Read full chapter** opens the currently displayed chapter at its exact native body.
-The interactive save and the Library chapter checkpoint are independent.
+The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
+default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
+does not apply a rule. In play, changing the [chapter language](language.tsx) replaces the language in
+the reading address. Refresh preserves it without appending a visit.
 
 Each decision shows the applicable options. A disabled option may explain what is missing. Multiple
 answers are confirmed together. **Keep reading** replaces the active controls with the confirmed
@@ -58,34 +61,56 @@ Every chapter still needs its own native read. A publication need not fit in a s
 
 [Browser sessions](browser-session.tsx) isolate the account, credential lifetime, requested language and
 exact edition. The [Website handler](reader.server.ts) requires the matching session subject for private
-reads and checks origin and CSRF evidence for writes. Each request reopens the exact publication.
+reads and checks origin and CSRF evidence for writes. Requests for play reopen the exact publication.
 [Chapter delivery](native-content.server.ts) checks occurrence, selected language, native source,
 revision, SHA-256 and canonical document. Both manuscript and reused Post chapters use the existing
 Book reader addresses. Route windows, prior replies and visit lists request the chapter's decision
 program without its prose. The save carries no chapter prose or translated captions.
 
-The [session](session.ts) confirms an admitted destination before writing. The first decision creates
-progress. A lost response retains its operation ID and exact payload for retry. The Website uses
+The [session](session.ts) confirms an admitted destination before writing. A transient upstream failure
+invites a retry. A denied chapter supplies no text. Loss of the reader's session retires its private
+view. A lost save response retains its operation ID and exact payload for retry. The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
-the page only if it still matches that receipt. A conflicting update asks the reader to reload.
+the page only if it still matches that receipt. A conflicting update shows both positions when
+the original save is still readable. Reload follows the current save. Returning to this device's
+visit requires another deliberate choice against the newly observed revision.
 The [account store](../../../../services/kernel/src/application-data/README.md#gamebook-progress)
 retains independent histories for different releases. When the last played release differs, the
 reader can reopen it explicitly. Saved IDs never authorize reading its contents.
 
+### Trial and Library
+
+A [public trial](trial.ts) keeps up to 128 visits and 160 KiB in this tab. It never requests
+account progress. Signing in binds an offer to the first reader who returns to this edition in
+the tab. A transfer appends the trial as another path from the opening. The trial stores its
+operation key and original counters before submission so reloading can verify a lost response.
+An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
+a copy of the account history. Closing the tab can lose untransferred visits.
+
+[Continue](../library/README.md#interactive-reading) lists the last language saved with each edition.
+The reader can manage space there even after a source is withdrawn. Deleting progress removes the
+selected edition's paths, names and reached endings. Starting again keeps them.
+
 ## Atlas blocks in a passage
 
 The [Atlas disclosure adapter](atlas-choices.tsx) supplies the option IDs on the confirmed parent path
-only when an admitted Atlas has a choice hint it can use. History lookup stops when all requested
-keys have been found or the reader leaves. An abandoned sibling, a destination preview or an unconfirmed
+only when an admitted Atlas has a choice hint it can use. The timeline checks the current page
+first. It batches outstanding keys in groups of 24 against the same saved generation and revision.
+Only a tab trial walks its small in-memory route. Leaving the map cancels outstanding reads.
+An abandoned sibling, a destination preview or an unconfirmed
 operation cannot reveal an Atlas choice. Each Atlas checks its own sources and spoiler preferences.
 [World atlases](../../../../docs/atlas.md)
 
 ## Interactive previews
 
-The Storm Ledger uses real decisions with an in-memory source and save transport. Use it to read a note,
-return to the signal desk, choose a course, then return and choose the other ending. The large Harbor
-Lights canvases remain design examples for map navigation.
+The [full pilot](storm-ledger-pilot.stories.tsx) uses a bilingual manuscript and three endings.
+Compare the text, choices and map at the signal desk after lending or keeping the lamp.
+The smaller [reader fixtures](storm-ledger-reader.stories.tsx) isolate a detour and recovery cases.
+Both use the real interpreter with in-memory sources. The large Harbor Lights canvases explore map navigation.
 
+- [Play the first edition](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--first-edition)
+- [Review two histories after signing in](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--signed-in-with-two-paths)
+- [Manage saved editions](https://storybook.rezics.com/?path=/story/library-interactive-reading--manage)
 - [Start from Contents](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--story-contents)
 - [Play the story](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
 - [Browse an ending without moving the save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--independent-reading)

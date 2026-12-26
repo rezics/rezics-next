@@ -289,6 +289,20 @@ and continuation. Filters, opaque cursors, return admission and private no-store
 their existing owners. The cost remains one bounded member page and one supplied selected projection, with zero
 extra reads, lookup, refill or enrichment authority.
 
+## Interactive reading
+
+The unfiltered shelf shows the three most recently changed [Gamebook saves](../narrata/README.md#trial-and-library).
+[Continue](../routes/library/continue.tsx) offers eight editions per page, independent of the
+ordinary chapter list. Each row identifies the edition, visit, saved language and last change. The
+[Website](../narrata/saved-editions.server.ts) reopens the current publication and that exact edition
+before offering a link. The latest interactive release is a separate destination.
+
+The [private section](interactive-reading.tsx) follows the current Library reader. A change of account
+or credentials retires outstanding work. **Manage story saves** shows record and byte usage. It opens
+automatically at 90 percent of either limit. A reader with write access can delete a selected edition
+after confirmation, including one they can no longer open. Checking an uncertain deletion uses the
+same command and revision. The ordinary bookmark and other editions stay in place.
+
 ## Saved hosted Book chapters
 
 The unfiltered first shelf page previews the three newest saved chapters. Stack them on phones so a reader

@@ -16,14 +16,23 @@ to resume an active session. A print copy in Library can coexist with a digital 
 
 ## Play an interactive book
 
-Open a Gamebook's contents to see **Story route**. Sign in and choose **Start story** or
-**Continue story**. Follow the choices in the text. Some choices become available only
-after you have found a clue. Turn on **Show spoilers** to see where a branch leads.
+Open a Gamebook's contents to see **Story route**. Choose **Start story** or **Continue story**.
+Follow the choices in the text. A decision can change the words you read, the routes available
+to you and the clues you see on a map. Turn on **Show spoilers** to see where a branch leads.
 
-Use **Previous step** to go back one decision. **All visits** can take you back to a different
-ending, even after you have chosen another path. Two visits to the same chapter may offer
-different choices. A new edition keeps its own story progress.
+You can try a public story in one tab. Sign in before closing the tab to keep the trial.
+If you already have a saved path, you can add the trial and keep both. When browser storage
+is unavailable, the trial lasts only until you leave the page.
+
+Use **Previous step** to go back one decision. In **My visits**, bookmark a turning point,
+name an ending or revisit another path. **Start again** returns to the opening and keeps the
+earlier paths. Two visits to the same chapter may offer different choices.
 
 Switch to **Chapters** to browse the book freely. **Read full chapter** opens the current
 chapter from play. Reading ahead and updating your ordinary bookmark leave the story save
-where you last made a choice.
+where you last made a choice. Expand **Read alternate passages** to see how a paragraph can
+change without choosing a path.
+
+Use **Continue** in Library to reopen the edition you played, including on another device.
+A new edition keeps separate progress. To remove all your routes in one edition, choose
+**Manage story saves** and confirm the edition you want to delete.

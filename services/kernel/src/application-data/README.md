@@ -34,16 +34,30 @@ Website session separately checks chapter disclosure. A visit grants no Content 
 
 GET returns a [private window](../../../../packages/narrata/src/save.ts) at the saved cursor, or
 at the supplied `step`. The opening is synthesized from the published entry and writes nothing.
-A head records total appended visits and current cursor. Pages contain at most eight visits.
-A separate catalogue pointer names the edition last acted upon. No enumeration or whole-story
-download is required to resume.
+A head records the total visits, cursor, language, named turning points and reached endings.
+Pages contain up to eight visits. The newest surviving head for the catalogue identifies the last
+edition. `GET /v1/accounts/{accountId}/gamebooks` returns eight summaries at a time, newest change
+first, with a `before` continuation and namespace usage. The summaries omit names, text and choices.
+The Website checks the current and exact editions separately before adding titles and links.
 
-PUT accepts one visit whose parent matches the reviewed cursor, or a request to move to an
-existing step. The store compares generation and head revision under the namespace lock and commits
-the head, page and last edition together. The structured UUID idempotency key covers the account,
-publication and exact change. The durable receipt contains counters only. A retry can acknowledge a
-past revision, so the caller reads the current head before continuing. Branches share immutable
-ancestors. The normal namespace quota and account erasure rules apply.
+PUT appends a visit to the reviewed cursor, returns to an existing step, changes a marker, imports
+a tab trial or erases this edition. The [store](gamebook.ts) checks the generation and head revision.
+It commits the head and affected pages in one transaction. Import offsets all nonzero references,
+including return frames and fork positions. The trial and the previous paths share the opening.
+A quota failure rolls back the entire import. The UUID idempotency key covers the account, publication
+and exact change. A retry can acknowledge a past revision, so the caller reads the current head
+before continuing.
+
+The head retains one character per step through the cursor to identify current ancestors. A new choice
+extends that string and rewinding truncates it. Switching to an abandoned branch reconstructs the
+path from stored parent numbers. `GET …/saves/{releaseId}/hints` checks the generation and revision,
+then [filters indexed candidate pages](gamebook-choice-hints.sql) by that active path. A lookup accepts
+up to 24 option keys, optionally scoped to the exact occurrence. It never returns visit details.
+
+[Erasing an edition](gamebook-erase.sql) removes its pages and head, releases their quota and advances
+the namespace generation. Each surviving edition keeps its original generation. A stale device cannot
+recreate the erased save with an old write. The reader can still erase private progress after losing
+access to the source Book. Account deletion removes the entire namespace.
 
 ## Atlas exploration
 

@@ -171,9 +171,14 @@ source authority. The [Narrata compiler](../../../../packages/narrata/src/choice
 placement of choice blocks, their rules and unique choice and option identities within a chapter.
 Reusing a chapter is valid. The starting chapter must contain a choice. Every jump and call must
 address a chapter occurrence in this release. Each selected language must reproduce the default
-body's executable choices in order. Prose, translated text and choice block positions can vary.
+body's executable choices in order. Conditional passages retain the same identity, position between
+decisions, alternative IDs and ordered conditions. Prose, translated text and choice block positions
+among ordinary paragraphs can vary. Reusing a source preserves its option IDs. A remembered choice
+also carries its occurrence, so a later placement of that source has its own state.
 A rejected command returns private `400 invalid_request` details in `gamebook` with a reason,
-occurrence ID and applicable destination ID or language. It cannot replace the current release.
+occurrence ID and applicable destination ID or language. For a rule mismatch the result identifies the
+affected decision or variant, option or alternative and rule field where available. Studio uses those
+coordinates to reopen the authorised source. A rejected command cannot replace the current release.
 
 Direct publication checks only selected chapters. Staged publication waits for complete source
 membership, then advances through at most 20 placements per step, resolving destinations by
