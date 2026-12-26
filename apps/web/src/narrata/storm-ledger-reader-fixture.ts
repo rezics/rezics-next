@@ -8,6 +8,8 @@ import {
   start,
   type ChoiceOption,
   type SaveReceipt,
+  type Head,
+  reviseStory,
   type Visit,
 } from '@rezics/narrata';
 import { hostedBookAddressHref } from '../books/reader/address';
@@ -208,6 +210,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     for (const language of ['en', 'zh-Hans'] as const)
       translations[language] = translations[language].filter((row) => row.occurrenceId !== withdrawn);
   }
+  let head: Head = { count: visits.length, cursor, ...(cursor && { endings: [cursor] }) };
   const receipts = new Map<string, SaveReceipt>();
   const source: GamebookSource = {
     async chapter(occurrenceId, preference) {
@@ -222,11 +225,10 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     async languages() {
       return { items: ['en', 'zh-Hans'], nextCursor: null };
     },
-    async read(step = cursor) {
+    async read(step = head.cursor) {
       const first = firstOnPage(step);
       return {
-        count: visits.length,
-        cursor,
+        ...head,
         generation: 0,
         revision,
         writable: true,
@@ -247,7 +249,9 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
         throw new ReaderFailure('conflict');
       }
       if (input.expectedRevision !== revision) throw new ReaderFailure('conflict');
-      cursor = input.change.kind === 'visit' ? visits.push(input.change.visit) : input.change.step;
+      const next = reviseStory(head, input);
+      head = next.head;
+      visits.push(...next.appended);
       const receipt = { revision: ++revision, generation: 0 };
       receipts.set(key, receipt);
       if (interruption === 'uncertain') {

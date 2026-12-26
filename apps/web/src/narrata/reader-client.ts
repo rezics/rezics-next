@@ -60,6 +60,7 @@ export function narrataReaderClient(
     return data;
   }
   return {
+    anchorKey: ['rezics.story', viewer?.subject ?? 'trial', catalogueId, release].join('/'),
     async chapter(occurrence, preference) {
       return v.parse(chapterData, await load('chapter', occurrence, preference));
     },

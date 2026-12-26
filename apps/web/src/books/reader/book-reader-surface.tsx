@@ -1014,7 +1014,8 @@ function BookReaderView({
                   {...(online && !offline && state.state === 'ready'
                     ? {
                         renderExtension: story
-                          ? (occurrence: DocumentExtensionOccurrence) => online.freePassage(occurrence, locale) ?? online.renderBookAtlas(occurrence)
+                          ? (occurrence: DocumentExtensionOccurrence) =>
+                              online.freePassage(occurrence, locale) ?? online.renderBookAtlas(occurrence)
                           : online.renderBookAtlas,
                       }
                     : {})}
