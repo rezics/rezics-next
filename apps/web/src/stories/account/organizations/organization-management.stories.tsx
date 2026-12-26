@@ -140,6 +140,9 @@ export const Owner: Story = {
       'href',
       `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
     );
+    const create = canvas.getByRole('link', { name: m.managed_create_automation() });
+    await expect(create).toHaveAttribute('href', 'https://auth.example.test/automated/new#operator=' + organization.id);
+    await expect(create).toHaveAttribute('referrerpolicy', 'no-referrer');
     const roster = within(canvas.getByRole('region', { name: m.acctdirectory_members() }));
     const manage = roster.getByRole('link', { name: m.acctdirectory_manage_members() });
     await expect(canvas.getByRole('link', { name: '@' + organization.handle })).toBeVisible();
@@ -204,6 +207,7 @@ export const Member: Story = {
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
     await expect(view.queryByRole('link', { name: m.managed_actions_apps() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.managed_create_automation() })).toBeNull();
     await inspectOptions(context.canvasElement, 'member');
     await expect(view.getByRole('link', { name: m.managed_back() })).toHaveAttribute(
       'href',

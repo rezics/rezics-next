@@ -1,5 +1,5 @@
 import { pathManagerHref } from '../../paths/address';
-import { operatorOpeningFragment } from '@rezics/auth-contract';
+import { operatorOpeningFragment, operatorCreationFragment } from '@rezics/auth-contract';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
@@ -518,6 +518,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
 
 function Responsibilities({
   organization = false,
+  createHref,
   directory,
   page,
   cursors,
@@ -525,6 +526,7 @@ function Responsibilities({
 }: {
   directory?: boolean;
   organization?: boolean;
+  createHref?: string | undefined;
   page: Inventory['responsibilities'] | NonNullable<Detail['responsibilities']>;
   cursors: ManagementSearch;
   navigation?: WindowNavigation | undefined;
@@ -537,13 +539,18 @@ function Responsibilities({
       data-management-feed="operatorsCursor"
       className={regionClass}
     >
-      <ContentSectionHeader>
+      <ContentSectionHeader className="flex items-center justify-between flex-wrap gap-x-4">
         <ContentSectionTitle>
           <ContentItemHeading level={2} className="flex items-center gap-2 text-lg font-semibold">
             <Bot aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             {m.managed_operated_title()}
           </ContentItemHeading>
         </ContentSectionTitle>
+        {createHref && (
+          <a className={quietLink} href={createHref} referrerPolicy="no-referrer">
+            {m.managed_create_automation()}
+          </a>
+        )}
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
         <WindowControls navigation={navigation} cursor={page.next} field="operatorsCursor" cursors={cursors} />
@@ -984,6 +991,8 @@ function OrganizationManagement({
   const { account, role, members, responsibilities } = page.value;
   const projected = page.authNavigation?.accountId === account.id ? page.authNavigation : null;
   const membership = projected?.actions.members;
+  const create = responsibilities && viewerId ? issuerPage(page.issuer, '/automated/new') : null;
+  const selector = operatorCreationFragment(account.id);
   const apps = role === 'owner' && viewerId && projected?.viewerId === viewerId ? projected.actions.apps : null;
   return (
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
@@ -1090,7 +1099,13 @@ function OrganizationManagement({
           </ContentSectionBody>
         </ContentSection>
         {responsibilities && (
-          <Responsibilities organization page={responsibilities} cursors={cursors} navigation={navigation} />
+          <Responsibilities
+            organization
+            createHref={create && selector ? create + selector : undefined}
+            page={responsibilities}
+            cursors={cursors}
+            navigation={navigation}
+          />
         )}
       </div>
     </article>

@@ -247,7 +247,10 @@ Show the organization name and handle on both sides of that handoff. An admitted
 handle uses a short copyable reference beside its title. Its directory finder accepts that reference and
 the full ID even when member management is unavailable. Mark a visible roster identity as the viewer
 only when its account and membership IDs match the current session subject. Keep missing identities unlinked
-and omit their IDs. Name who operates each current automated account from the enclosing account context.
+and omit their IDs. Name who operates each current automated account from the enclosing account context. The managed
+organization’s responsibilities section can propose that organization for software account creation in
+Auth. Only the account reference travels in the fragment. An operator choice still needs fresh Auth
+admission, review and explicit confirmation.
 [Resource access](../apps/web/src/accounts/resource-access/README.md#review-and-return) checks its own grant authority.
 
 Settings show supplied name/handle and initials avatar, unnamed if neither exists, Identity unavailable if absent.
