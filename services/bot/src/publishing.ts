@@ -4,7 +4,7 @@ import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import {
   RemoteError,
   retryTime,
-  validGrant,
+  activeGrant,
   type Deployment,
   type Destination,
   type Kernel,
@@ -189,19 +189,15 @@ export class Publisher {
       }
       const opening = 'title' in destination;
       if (publishingAs) {
-        const grant = await this.api.grant(publishingAs).catch((error: unknown) => {
-          if (error instanceof RemoteError && error.status === 404) return null;
-          throw error;
-        });
+        const grant = await activeGrant(this.api, publishingAs, this.deployment.account);
         if (
           !grant ||
-          !validGrant(grant, publishingAs, this.deployment.account, Date.now()) ||
           grant.placeId !== job.placeId ||
           !grant.actions.includes(opening ? 'thread:create' : 'post:create') ||
           (grant.threadId && (opening || grant.threadId !== destination.threadId))
         ) {
           state.atomic(() => {
-            state.disconnect(job.user);
+            state.forgetBinding(job.user, publishingAs.grantId);
             state.enqueue(job, job.first, { kind: 'notice', text: words.stopped }, now);
           });
           return true;

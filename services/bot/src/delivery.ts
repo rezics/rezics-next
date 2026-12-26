@@ -1,5 +1,7 @@
 import { messages } from './messages.ts';
 import {
+  activeGrant,
+  GLOBAL,
   link,
   RemoteError,
   retryTime,
@@ -70,12 +72,60 @@ export class Delivery {
     return this.tg.send(room, text, reply);
   }
 
+  private async pairingSummary(row: Outgoing, payload: Extract<Payload, { kind: 'binding' }>) {
+    // A receipt can be queued across a disconnect or a change of author.
+    if (row.chat <= 0) return null;
+    const binding = this.state.binding(row.chat);
+    if (!binding || binding.grantId !== payload.grantId) return null;
+    const words = messages(row.language);
+    const { accountId, grantId } = binding;
+    const grant = await activeGrant(this.api, { accountId, grantId }, this.deployment.account).catch(
+      (error: unknown) => {
+        if (error instanceof RemoteError && !error.transient) return undefined;
+        throw error;
+      },
+    );
+    if (grant === undefined) return words.unavailable;
+    if (!grant) {
+      this.state.atomic(() => {
+        this.state.forgetBinding(row.chat, binding.grantId);
+        this.state.run(
+          'UPDATE outgoing SET payload=? WHERE id=?',
+          JSON.stringify({ kind: 'notice', text: words.stopped }),
+          row.id,
+        );
+      });
+      return words.stopped;
+    }
+    const place = grant.placeId === GLOBAL ? (words.zh ? '综合论坛' : 'Global') : grant.placeId;
+    const actions = grant.actions.map((action) =>
+      action === 'thread:create'
+        ? words.zh
+          ? '/thread 发起讨论'
+          : '/thread start discussions'
+        : words.zh
+          ? '/reply 回复帖子'
+          : '/reply reply to posts',
+    );
+    return [
+      ...(payload.connected ? [words.paired] : []),
+      words.zh ? `署名账号 ${grant.accountId}` : `Publishing as ${grant.accountId}`,
+      words.zh ? `发布位置 ${place}` : `Place ${place}`,
+      ...(grant.threadId ? [words.zh ? `仅限讨论 ${grant.threadId}` : `Only in thread ${grant.threadId}`] : []),
+      actions.join(' · '),
+      words.zh ? `授权到期时间 ${grant.expiresAt}` : `Grant expires ${grant.expiresAt}`,
+      words.accountControls,
+      `${this.deployment.web}/${row.language ?? 'en'}/settings#publishing`,
+    ].join('\n\n');
+  }
+
   private async direct(row: Outgoing, now: number) {
     const payload: Payload = JSON.parse(row.payload);
     const words = messages(row.language);
     let text: string | null = null;
     let card: Card | null = null;
     if (payload.kind === 'notice') text = payload.text;
+    else if (payload.kind === 'binding') text = await this.pairingSummary(row, payload);
     else if (payload.kind === 'pair') {
       const pending = this.state.one<{ nonce: string }>(
         'SELECT nonce FROM pairing WHERE user=? AND topic=? AND key=? AND expires>?',

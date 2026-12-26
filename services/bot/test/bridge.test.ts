@@ -189,12 +189,44 @@ test('pairing prompts, publication consent and delayed cards keep the initiating
     expect(f.sent.at(-1)!.text).toContain('/zh-Hans/settings#publishing?bot=');
     await f.send(code, sender);
     await f.deliver();
-    expect(f.sent.at(-1)!.text).toContain('公开发布');
+    const paired = f.sent.at(-1)!.text;
+    expect(paired).toContain('公开发布');
+    expect(paired).toContain(`署名账号 ${as.accountId}`);
+    expect(paired).toContain('综合论坛');
+    expect(paired).toContain('/reply 回复帖子');
+    expect(paired).not.toContain(as.grantId);
     await f.send(link(bot.web, shared), sender);
     await f.deliver();
     expect(f.sent.at(-1)!.text).toContain(link(bot.web, shared, 'zh-Hans'));
     await f.send(link(bot.web, shared), { chat: dm });
     expect(f.state.one<{ language: string }>('SELECT language FROM watches')?.language).toBe('zh-Hans');
+  } finally {
+    f.close();
+  }
+});
+
+test('private settings recheck the selected author and never send a stale pairing receipt', async () => {
+  const f = fixture();
+  try {
+    await f.send('/connect', { chat: dm });
+    await f.deliver();
+    await f.send(code, { chat: dm });
+    await f.send('/disconnect', { chat: dm });
+    await f.deliver();
+    await f.deliver();
+    expect(f.sent.some((row) => row.text.includes(as.accountId))).toBe(false);
+    await f.pair();
+    await f.send('/settings', { chat: dm });
+    await f.send('/connect', { chat: dm });
+    f.policy.active = false;
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain('Publishing stopped');
+    expect(f.state.binding(member.id)).toBeNull();
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain('pairing=');
+    expect(f.sent.filter((row) => row.room.chat === group.id).some((row) => row.text.includes(as.accountId))).toBe(
+      false,
+    );
   } finally {
     f.close();
   }

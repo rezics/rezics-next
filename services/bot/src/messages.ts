@@ -79,7 +79,10 @@ const english = {
   restartPair: 'Start with /connect and use the code in this same private conversation within 15 minutes.',
   grantFailed: 'This grant is unavailable, expired or assigned elsewhere. Start again with /connect.',
   paired:
-    'Connected. /settings shows your grant. /thread and /reply publish publicly under your REZICS account. Ordinary chat stays private unless you explicitly opt in. /disconnect removes this pairing.',
+    'Connected. Publishing is public. Ordinary chat stays here unless you opt in. Check this account again with /settings.',
+  accountControls:
+    '/disconnect removes the local pairing. To withdraw the publishing grant, revoke it in REZICS Settings.',
+  cadence: { live: 'live', daily: 'daily', weekly: 'weekly' },
   groupOff: 'Group publishing is off. An admin can use /settings.',
   groupRelayOff: 'Group relay is off.',
   needsBinding: 'Use /connect in private to pair your REZICS account first.',
@@ -186,8 +189,9 @@ const chinese: typeof english = {
   unknown: '用 /help 查看 REZICS 命令。',
   restartPair: '请先发送 /connect，并在 15 分钟内回到同一私聊发送绑定命令。',
   grantFailed: '此授权不可用、已过期或绑定了其他账号。请重新发送 /connect。',
-  paired:
-    '已绑定。用 /settings 查看授权。/thread 和 /reply 会以你的 REZICS 账号公开发布。默认不同步普通消息。/disconnect 可解除本地绑定。',
+  paired: '已绑定。用下方命令提交的内容会公开发布。默认不同步普通聊天。用 /settings 再次核对署名账号。',
+  accountControls: '/disconnect 解除本地绑定。如要收回发布权限，请在 REZICS 设置中撤销授权。',
+  cadence: { live: '实时', daily: '日报', weekly: '周报' },
   groupOff: '本群尚未开启发帖，管理员可用 /settings 设置。',
   groupRelayOff: '本群未开启机器人署名发布。',
   needsBinding: '请先私聊机器人，发送 /connect 绑定你的 REZICS 账号。',

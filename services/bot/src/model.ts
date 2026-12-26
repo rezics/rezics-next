@@ -140,6 +140,18 @@ export function address(web: string, input: string): Address | null {
   return post === undefined ? { threadId: path[2] } : { threadId: path[2], postId: post };
 }
 
+/** A missing assignment is terminal for this binding. A provider error must
+ * never clear the author's saved preferences or pending replacement. */
+export async function activeGrant(api: Kernel, as: PublishingAs, account: string) {
+  try {
+    const grant = await api.grant(as);
+    return validGrant(grant, as, account, Date.now()) ? grant : null;
+  } catch (error) {
+    if (error instanceof RemoteError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export function validGrant(grant: PublishingGrant, as: PublishingAs, account: string, now: number) {
   return (
     grant?.accountId === as.accountId &&

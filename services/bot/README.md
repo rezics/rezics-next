@@ -54,6 +54,8 @@ In groups, use the bot’s actual username, for example `/settings@MyReadingBot 
 
 **Trust the operator before issuing a grant.** The operator controls software with the granted publishing authority. `/disconnect` in private removes this bot’s local pairing, pending publications and automatic opt-ins. Revoke the grant in REZICS Settings to withdraw authority at the server. Neither action erases already published Posts. Never give the bot your password, account key or a sign-in token.
 
+The private confirmation and private `/settings` check the live grant and show the exact author account ID, permitted commands, destination, expiry and a direct link to manage access. Check the author before sending. Changing the pairing discards queued confirmations for the previous author. Group settings never show someone’s private pairing.
+
 ## Read, share and subscribe
 
 | Command                                          | Result                                                                                                                                                                        |

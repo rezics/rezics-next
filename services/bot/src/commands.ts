@@ -268,7 +268,9 @@ export class Commands {
             : 'on';
         return notice(
           [
-            words.mergeStatus + current + words.mergeInstructions,
+            words.mergeStatus +
+              (words.zh ? { off: '已关闭', smart: '本地模型判断', on: '按时间合并' }[current] : current) +
+              words.mergeInstructions,
             ...(model ? [words.mergeExplain + model.name + words.mergePrivacy] : []),
           ].join('\n\n'),
         );
@@ -285,14 +287,11 @@ export class Commands {
       };
     }
     if (command === 'settings') {
-      if (chat > 0)
-        return notice(
-          binding
-            ? words.zh
-              ? `已授权 ${binding.actions}。发布位置 ${binding.placeId}${binding.threadId ? ' · 讨论 ' + binding.threadId : ''}。授权有效期至 ${new Date(binding.expires).toISOString()}。/disconnect 解除本地绑定。`
-              : `Paired for ${binding.actions}. Place ${binding.placeId}${binding.threadId ? ' · Thread ' + binding.threadId : ''}. Grant expires ${new Date(binding.expires).toISOString()}. /disconnect removes this pairing.`
-            : words.connectHint,
-        );
+      if (chat > 0) {
+        if (!binding) return notice(words.connectHint);
+        return () =>
+          state.enqueue(input, input.message, { kind: 'binding', grantId: binding.grantId, connected: false }, now);
+      }
       if (!args)
         return notice(
           [
@@ -471,7 +470,11 @@ export class Commands {
     }
     if (command === 'subscriptions') {
       const watches = state.all<Watch>('SELECT * FROM watches WHERE chat=? AND topic=? ORDER BY id', chat, topic);
-      const lines = watches.map((w) => `${w.id} · ${w.schedule} · ${w.kind} ${w.source}`);
+      const lines = watches.map((w) => {
+        if (!words.zh) return `${w.id} · ${w.schedule} · ${w.kind} ${w.source}`;
+        const source = { subject: '条目', place: '发布位置', thread: '讨论' }[w.kind];
+        return `${w.id} · ${words.cadence[w.schedule]} · ${source} ${w.source === GLOBAL ? '综合论坛' : w.source}`;
+      });
       return notice([...(lines.length ? lines : [words.noSubs]), words.watchHint].join('\n'));
     }
     if (command === 'watch' || command === 'unwatch' || command === 'digest') {
@@ -526,7 +529,7 @@ export class Commands {
           input,
           ok
             ? words.zh
-              ? `已订阅新${source.kind === 'thread' ? '回复' : '讨论'} · ${schedule}。用 /subscriptions 管理。`
+              ? `已订阅新${source.kind === 'thread' ? '回复' : '讨论'} · ${words.cadence[schedule]}。用 /subscriptions 管理。`
               : `Following new ${source.kind === 'thread' ? 'replies' : 'discussions'} · ${schedule}. Manage with /subscriptions.`
             : words.subLimit,
           now,
@@ -581,7 +584,7 @@ export class Commands {
         Date.parse(grant.expiresAt),
         grant.actions.join(' '),
       );
-      this.notice(input, words.paired, now);
+      state.enqueue(input, input.message, { kind: 'binding', grantId, connected: true }, now);
     };
   }
 }

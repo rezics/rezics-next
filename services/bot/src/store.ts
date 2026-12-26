@@ -41,6 +41,7 @@ export type Job = Room & {
 export type Payload =
   | { kind: 'notice'; text: string }
   | { kind: 'pair'; language: string; key: string }
+  | { kind: 'binding'; grantId: string; connected: boolean }
   | { kind: 'card'; target: Target; label: string; full?: boolean };
 export type Outgoing = Room & { id: number; payload: string; reply: number | null; created: number; failures: number };
 export type Watch = Room & {
@@ -265,6 +266,11 @@ export class Store {
         now,
       );
     });
+  }
+
+  // A revoked or expired grant can coexist with an unrelated pairing challenge.
+  forgetBinding(user: number, grantId: string) {
+    this.run('DELETE FROM bindings WHERE user=? AND grantId=?', user, grantId);
   }
 
   disconnect(user: number) {
