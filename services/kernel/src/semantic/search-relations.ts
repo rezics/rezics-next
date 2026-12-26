@@ -859,6 +859,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )
           return null;
         try {
+          const qualifiers = conceptStatementQualifiers(request);
           createFilterConstruction(runtime.release).admitFilter({
             and: [
               { type: { in: [subject.type] } },
@@ -872,7 +873,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
                       ? {}
                       : { includeChildren: request.selection.includeChildren }),
                   },
-                  qualifiers: conceptStatementQualifiers(request),
+                  ...(qualifiers.length ? { qualifiers } : {}),
                 },
               },
             ],
