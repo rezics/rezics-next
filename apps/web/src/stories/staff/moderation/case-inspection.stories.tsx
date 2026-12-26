@@ -10,6 +10,7 @@ import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { prepareReportReads } from '../../moderation/reports/fixtures';
+import { ruleRef, rulesPath, rulesRevision } from '../../moderation/reports/rule';
 import { PageStory, PatternStory } from '../../page';
 import { queueViewports } from './fixtures';
 
@@ -186,9 +187,10 @@ export const ResolvedCase: Story = {
 };
 
 const prepareCase = prepareReportReads((url) => {
+  if (url.pathname === rulesPath) return rulesRevision;
   if (url.pathname !== `/v1/reports/${report.id}` || url.searchParams.has('view')) return;
   return {
-    report,
+    report: { ...report, reason: 'realm_rule', ruleRef },
     inspection: {
       reportedRevision: { state: 'available', value: revision.post, destination: null },
       currentTarget: {
@@ -205,6 +207,18 @@ const prepareCase = prepareReportReads((url) => {
     },
   };
 });
+
+export const CitedRule: Story = {
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={workbenchCaseHref(report.id, caseSearch)}
+      prepareFixture={prepareCase}
+    />
+  ),
+};
 
 export const CurrentRevisionReview: Story = {
   tags: ['interaction'],
@@ -224,6 +238,10 @@ export const CurrentRevisionReview: Story = {
     const url = new URL(back.getAttribute('href')!, window.location.origin);
     await expect(url.searchParams.get('cursor')).toBe('page-two');
     await expect(url.searchParams.get('place')).toBe(placeId);
+    await expect(view.getByRole('link', { name: m.moderation_rule_open() })).toHaveAttribute(
+      'href',
+      exactRevisionHref(ruleRef, getLocale()),
+    );
     const original = view.getByRole('link', { name: m.revision_history_open_exact() });
     await expect(original).toHaveAttribute(
       'href',

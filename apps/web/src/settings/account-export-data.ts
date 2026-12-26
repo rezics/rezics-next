@@ -108,9 +108,9 @@ export async function loadAccountExport(
           selected('preferences', async () => {
             const result = await client.accounts({ accountId }).preferences.get({
               headers: { authorization, 'cache-control': 'no-store' },
-              fetch: { signal, cache: 'no-store', redirect: 'error' },
+              fetch: { signal, cache: 'no-store', redirect: 'manual' },
             });
-            return result.error ? undefined : exportPreferenceValues(result.data);
+            return result.status === 200 && !result.error ? exportPreferenceValues(result.data) : undefined;
           }),
           selected('watches', () => exportWatches(client, accountId, continuation, signal)),
         ]);

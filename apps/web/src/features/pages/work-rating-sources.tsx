@@ -6,7 +6,14 @@ import type { ReadingDomain } from './reading-overview';
 import type { Figure, RatingQuestion } from './subject-ratings';
 import { readWorkRatingSources } from './work-rating-sources-actions';
 
-export type WorkRatingSource = { id: string; name: string; question: RatingQuestion; figure: Figure };
+export type WorkRatingSource = {
+  id: string;
+  name: string;
+  question: RatingQuestion;
+  figure: Figure;
+  /** Only a configured, disclosed work question supplies a voting destination. */
+  answerTarget?: string;
+};
 export type WorkRatingSources = {
   subjectId: string;
   press: WorkRatingSource | null;

@@ -344,12 +344,14 @@ export function LiteraryReaderEntry({
     }
     const target = currentFocus ? document.getElementById(literaryFocusId(currentFocus)) : null;
     if (target && document.activeElement === document.body) {
-      (target as HTMLElement).focus();
+      target.focus();
+      // A title at the bottom edge can leave the edition choice behind the phone navigation.
+      if (view === 'editions') target.closest('li[data-statement-id]')?.scrollIntoView?.({ block: 'nearest' });
       setFocusMissing(false);
     } else {
       setFocusMissing(!target);
     }
-  }, [requestedFocus, currentFocus, readingRetired, source, supplied]);
+  }, [requestedFocus, currentFocus, readingRetired, source, supplied, view]);
   return (
     <LiteraryReader
       key={captured.current.generation}

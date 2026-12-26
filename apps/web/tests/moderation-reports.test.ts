@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ruleRef } from '../src/stories/moderation/reports/rule';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -32,8 +33,8 @@ function report(
 test('a publication queue reads one filtered window without exposing reporter identities or hydrating targets', async () => {
   const calls: Request[] = [];
   const reports = [
-    report(1, { kind: 'post', id: id(50) }),
-    report(2, { kind: 'post', id: id(50) }),
+    { ...report(1, { kind: 'post', id: id(50) }), reason: 'realm_rule', ruleRef },
+    { ...report(2, { kind: 'post', id: id(50) }), reason: 'realm_rule', reporterId: null },
     report(3, { kind: 'thread', id: id(51) }),
     { ...report(4, { kind: 'post', id: id(52) }), target: { kind: 'subject', id: id(53) } },
   ];
@@ -69,6 +70,8 @@ test('a publication queue reads one filtered window without exposing reporter id
   });
   expect(page.next).toBe('next+page==');
   expect(page.cases[0]?.triage).toMatchObject({ urgent: true, assigneeId: id(900) });
+  expect(page.cases[0]?.ruleRef).toEqual(ruleRef);
+  expect(page.cases[1]?.ruleRef).toBeUndefined();
   expect(page.cases.map((item) => item.target.kind)).toEqual(['post', 'post', 'thread']);
   expect(JSON.stringify(page)).not.toContain('private-reporter');
   expect(JSON.stringify(page)).not.toContain(id(53));

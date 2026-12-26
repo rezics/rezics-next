@@ -1,7 +1,7 @@
 import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { setResponseHeader } from '@tanstack/react-start/server';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { ReleaseFidelitySession } from '../../features/catalogue/release-fidelity/session';
 import { getLocale } from '../../paraglide/runtime';
 import { releaseSearch, releaseVisitFromHash } from '../../features/catalogue/release-fidelity/navigation';
@@ -91,7 +91,7 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
           };
     if (!data.launcher || data.context !== candidateContext) return { id, identity };
     const { kernelClient } = await import('../../kernel/client');
-    const selected = await readProjectRelease(kernelClient(data.locale), id, data.launcher);
+    const selected = await readProjectRelease(kernelClient(data.locale), id, data.launcher, getRequest().signal);
     const alternatives =
       selected?.state === 'unavailable'
         ? selected.alternatives.map(({ ref, version }) => ({

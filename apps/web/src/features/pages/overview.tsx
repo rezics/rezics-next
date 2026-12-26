@@ -180,8 +180,6 @@ export type OverviewValue = {
    * node, which then renders nothing itself, and the subject's tags.
    */
   about?: { statements: string; facts: ReactNode; tags: ReactNode; bookDetails?: boolean };
-  /** Currently disclosed Global classification associations on this Subject read. */
-  classifications?: import('./subject-classification-assessment').DisclosedClassificationAssociation[];
   /** How each relation property reads on this page, from the definition release; absent properties have no label. */
   relations: Record<string, RelationDefinition>;
   /** Native admission for this page's exact released relation directions. */

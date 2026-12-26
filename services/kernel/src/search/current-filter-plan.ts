@@ -8,6 +8,7 @@ import {
   type OwnerLeaf,
 } from '@rezics/filter';
 import type { FactClause } from './disclosure/check.ts';
+import { isHolderCountRange, type CurrentLeafMatch } from './current-leaf.ts';
 import type { RelationFacetMatch } from './source.ts';
 
 export function currentRelationProperties(filter: FilterDocument | true, release: FilterRelease): string[] {
@@ -25,8 +26,8 @@ type CurrentPlan<Leaf> = {
   indices: Map<string, number>;
   /** Leaves with at least one occurrence under an even number of NOT nodes. */
   positive: Set<number>;
-  /** Require exactly one true/false/not_proven result per leaf before evaluating any Boolean node. */
-  evaluate(values: readonly RelationFacetMatch[]): RelationFacetMatch;
+  /** Require one aligned observation per leaf, including count presence before applying polarity. */
+  evaluate(values: readonly CurrentLeafMatch[]): RelationFacetMatch;
 };
 
 export type CurrentFilterPlan = CurrentPlan<FactClause>;
@@ -170,7 +171,8 @@ function compileCurrentPlan<Leaf>(
   const leaves: Leaf[] = [];
   const indices = new Map<string, number>();
   const positive = new Set<number>();
-  type Evaluate = (values: readonly RelationFacetMatch[]) => RelationFacetMatch;
+  const counts = new Set<number>();
+  type Evaluate = (values: readonly CurrentLeafMatch[]) => RelationFacetMatch;
   function visit(node: DiscoveryFilterDocument, negated = false): Evaluate {
     if ('and' in node) {
       const children = node.and.map((child) => visit(child, negated));
@@ -219,10 +221,13 @@ function compileCurrentPlan<Leaf>(
       index = leaves.length;
       indices.set(key, index);
       leaves.push(leaf);
+      if (native?.kind === 'catalogue' && isHolderCountRange(native.clause)) counts.add(index);
     }
     if (!negated) positive.add(index);
     const position = index;
-    return (values) => values[position]!;
+    // The same deduplicated count may occur under both signs. Give each missing occurrence
+    // the value that makes its signed literal fail, including through nested Boolean groups.
+    return (values) => (values[position] === 'absent_count' ? negated : values[position]!);
   }
   const evaluate = visit(filter);
   return {
@@ -234,7 +239,13 @@ function compileCurrentPlan<Leaf>(
         throw new Error('Malformed current filter results');
       for (let index = 0; index < values.length; index++) {
         const value = values[index];
-        if (!Object.hasOwn(values, index) || (value !== true && value !== false && value !== 'not_proven'))
+        if (
+          !Object.hasOwn(values, index) ||
+          (value !== true &&
+            value !== false &&
+            value !== 'not_proven' &&
+            !(value === 'absent_count' && counts.has(index)))
+        )
           throw new Error('Malformed current filter results');
       }
       return evaluate(values);

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { ruleReferences } from '../cited-rule';
 import type { WorkbenchCase } from '../workbench-queue/read';
 import { workbenchTriageTime } from './labels';
 import { WorkbenchTriageSummary } from './summary';
@@ -61,6 +62,9 @@ export function WorkbenchTriageCase({
               value={item.id}
             />
             <IdentifierDetail label={m.moderation_case_details_target_id()} value={item.target.id} />
+            {ruleReferences(item.ruleRef).map(({ label, value }) => (
+              <IdentifierDetail key={label} label={label} value={value} />
+            ))}
             {!report && item.decisionId ? (
               <IdentifierDetail label={m.moderation_case_details_decision_id()} value={item.decisionId} />
             ) : null}

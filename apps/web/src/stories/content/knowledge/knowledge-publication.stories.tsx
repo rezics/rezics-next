@@ -1,3 +1,4 @@
+import { editionAnalysis } from './edition-analysis';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useMemo, useState } from 'react';
@@ -46,7 +47,14 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   revise: 'available',
   publication: 'available',
 };
-type Scenario = 'Review' | 'PublishedWithNewDraft' | 'Conflict' | 'Uncertain' | 'Withdrawn' | 'InterruptedWithdrawal';
+type Scenario =
+  | 'Credit'
+  | 'Review'
+  | 'PublishedWithNewDraft'
+  | 'Conflict'
+  | 'Uncertain'
+  | 'Withdrawn'
+  | 'InterruptedWithdrawal';
 
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
   let interrupted: Parameters<KnowledgePrivateOperations['selectPublication']>[0] | undefined;
@@ -68,6 +76,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       ].join('\n\n'),
     ),
   };
+  if (scenario === 'Credit') head = { ...head, ...editionAnalysis() };
   return {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential' }),
     read: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential', head }),
@@ -83,9 +92,9 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
           licence: head.licence,
           subjectIds: head.subjectIds,
           body: head.body,
-          references: [],
+          references: head.references ?? [],
           sourceSha256: 'a'.repeat(64),
-          subjectId: prince.subject.id,
+          subjectId: head.subjectIds[0]!,
         },
       },
     }),
@@ -187,6 +196,8 @@ async function review(canvasElement: HTMLElement) {
   await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
   return canvas;
 }
+
+export const ReviewEditionCredit: Story = { args: { scenario: 'Credit' } };
 
 export const Review: Story = {
   args: { scenario: 'Review' },

@@ -1,3 +1,4 @@
+import { routeOf } from '../route/route.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -3499,6 +3500,13 @@ export function createPublicFilterCustody(
       text(input.use.token);
       requireValue(input.use.observation === input.queried.snapshot.observation);
       requireValue(Number.isInteger(input.afterOutputOrdinal) && input.afterOutputOrdinal >= 0);
+      if (input.titleWorks !== undefined)
+        requireValue(
+          input.afterOutputOrdinal === 0 &&
+            Array.isArray(input.titleWorks) &&
+            input.titleWorks.length === input.size &&
+            input.titleWorks.every((id) => typeof id === 'string' && routeOf(id) !== null),
+        );
       requireValue(Number.isInteger(input.size) && input.size >= 1 && input.size <= 200);
       return run(context, async (meter) =>
         transaction(meter, async (client) => {
@@ -3532,6 +3540,7 @@ export function createPublicFilterCustody(
             ),
             input.afterOutputOrdinal,
             input.size,
+            input.titleWorks,
           );
           const row = result.rows[0];
           if (!row) return { status: 'missing' as const, cost: meter };

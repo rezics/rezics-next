@@ -1,3 +1,9 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { useState } from 'react';
+import { PatternStory } from '../../page';
+import { ClassificationReaderContext } from '../../../features/pages/subject-classification-assessment-view';
+import type { ClassificationAssessmentTransport } from '../../../features/pages/subject-classification-assessment-controller';
+import type { ClassificationOwnState } from '../../../features/pages/subject-classification-assessment';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Release } from '@rezics/definitions';
 import type { Related, Subject } from '../../../subject/types';
@@ -92,7 +98,7 @@ function work(assertions: Stmt[]): Subject {
     type: 'schema:Book',
     release: 'storybook-release',
     revision: 1,
-    context: 'global',
+    context: PAGE_GLOBAL_CONTEXT,
     labels: { en: 'The Summer We Remember' },
     statements: { 'schema:genre': assertions },
   } as unknown as Subject;
@@ -148,3 +154,152 @@ export const WeightScaleBounds: Story = {
   args: { subject: work([statement(0, '+0.01'), statement(1, '+3'), statement(2, '+3.000000000000000001')]) },
 };
 export const SourceAttribution: Story = { args: { subject: work([statement(0)]) } };
+
+function exampleTransport(): ClassificationAssessmentTransport {
+  const ballots = new Map<string, ClassificationOwnState>();
+  const saved = statement(1).id;
+  ballots.set(saved, {
+    associationId: saved,
+    revision: '1',
+    assessment: 'oppose',
+    falsePositive: true,
+    hasBallot: true,
+    pending: false,
+  });
+  let interrupted: string | undefined;
+  return {
+    async read({ identity, expectedReader }) {
+      const { associationId } = identity;
+      if (associationId === saved) await new Promise((resolve) => setTimeout(resolve, 400));
+      const ballot = ballots.get(associationId);
+      return {
+        identity,
+        reader: expectedReader,
+        own:
+          associationId === statement(3).id
+            ? { kind: 'denied' }
+            : ballot?.hasBallot
+              ? { kind: 'acknowledged', value: ballot }
+              : {
+                  kind: 'absent',
+                  value: {
+                    associationId,
+                    revision: ballot?.revision ?? null,
+                    assessment: null,
+                    falsePositive: false,
+                    hasBallot: false,
+                    pending: false,
+                  },
+                },
+        aggregate: {
+          kind: 'ready',
+          value:
+            associationId === statement(0).id
+              ? {
+                  associationId,
+                  state: 'published',
+                  supportFraction: 0.6,
+                  supportCount: 6,
+                  opposeCount: 4,
+                  falsePositiveCount: 2,
+                  asOf: '2026-11-03T23:00:00.000Z',
+                  generation: '8',
+                  pending: 'unknown',
+                }
+              : { associationId, state: 'suppressed', pending: 'unknown' },
+        },
+        cost: { nativeCalls: 0, valuesProcessed: 2, bytesRetained: 0 },
+      };
+    },
+    async write(command) {
+      const { associationId } = command.identity;
+      if (associationId === statement(2).id) {
+        if (!interrupted) {
+          interrupted = command.idempotencyKey;
+          return { kind: 'uncertain', command };
+        }
+        if (command.idempotencyKey !== interrupted) return { kind: 'conflict', command };
+        interrupted = undefined;
+      }
+      const revision = String(Number(ballots.get(associationId)?.revision ?? 0) + 1);
+      const value = command.operands;
+      ballots.set(associationId, {
+        associationId,
+        revision,
+        hasBallot: value.kind === 'set',
+        pending: false,
+        assessment: value.kind === 'set' ? value.assessment : null,
+        falsePositive: value.kind === 'set' && value.falsePositive,
+      });
+      return {
+        kind: 'accepted',
+        command,
+        result: value.kind === 'set' ? { associationId, revision, delivery: 'enqueued' } : null,
+      };
+    },
+  };
+}
+
+const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: { en: 'Time loop' } } } as Related;
+function AssessmentReading({ args }: { args: Parameters<typeof SubjectConceptTags>[0] }) {
+  const [transport] = useState(exampleTransport);
+  return (
+    <PatternStory visitor="Signed In">
+      <main className="mx-auto max-w-3xl p-4">
+        <ClassificationReaderContext.Provider
+          value={{
+            session: 'signed-in',
+            reader: 'sample-reader',
+            csrfToken: 'example',
+            transport,
+            inventory: true,
+          }}
+        >
+          <SubjectConceptTags
+            {...args}
+            currentHref={args.currentHref?.replace(/^\/en\//, `/${getLocale()}/`)}
+            locale={getLocale()}
+            related={homonyms}
+            classification
+          />
+        </ClassificationReaderContext.Provider>
+      </main>
+    </PatternStory>
+  );
+}
+
+export const AssessTags: Story = {
+  render: (args) => <AssessmentReading args={args} />,
+};
+
+export const AssessFromLaterPage: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tag = await canvas.findByRole('link', { name: 'Lost letters' });
+    await expect(tag).toHaveAttribute('href', expect.stringContaining(statement(13).id));
+    await expect(canvas.queryByText(labels[14]!)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getByRole('button', { name: /Lost letters/ }));
+    const oppose = await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() });
+    await expect(oppose).not.toBeChecked();
+    await userEvent.click(oppose);
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_submit() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_own_oppose())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[1]!);
+    await expect(await canvas.findByRole('checkbox')).toBeChecked();
+    await userEvent.click(choices[0]!);
+    await expect(await canvas.findByRole('checkbox')).not.toBeChecked();
+    await expect(canvas.queryByRole('radio', { checked: true })).toBeNull();
+  },
+  args: {
+    currentHref:
+      '/en/subjects/' +
+      subjectId +
+      '/the-summer-we-remember/details#work-tags?property=schema%3Agenre&statement=' +
+      statement(13).id +
+      '&spoiler=0',
+  },
+};

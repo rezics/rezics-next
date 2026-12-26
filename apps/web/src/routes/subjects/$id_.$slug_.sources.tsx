@@ -1,3 +1,5 @@
+import { factCitation } from '../../knowledge/fact-citation';
+import { useSubjectNoteAction } from '../../knowledge/note-action';
 import { useEffect, useMemo, useState } from 'react';
 import { csrfHeaders } from '../../threads/composer';
 import { validatePageRealm } from '../../features/pages/view-cursor';
@@ -127,11 +129,28 @@ function SourcesRoute() {
       live = false;
     };
   }, [result, scope, realm, ownsRequest, request, original]);
+  // A member's refreshed read may include facts absent from the anonymous reading.
+  const publicFacts = useMemo(
+    () =>
+      new Set(
+        result.kind === 'ready' && !realm
+          ? result.page.fields.flatMap((field) =>
+              field.facts.flatMap((fact) => (fact.selection ? [factCitation(fact.selection)] : [])),
+            )
+          : [],
+      ),
+    [result, realm],
+  );
+  const noteAction = useSubjectNoteAction(locale);
   const selected =
     current?.scope === scope && current.source === result ? current.result : { kind: 'loading' as const };
   return (
     <SourcesPresentation
       result={currentReader && ownsRequest ? selected : { kind: 'loading' }}
+      citeFact={(target) => {
+        const citation = factCitation(target);
+        return publicFacts.has(citation) ? noteAction(target.subjectId, citation) : null;
+      }}
       reader={reader}
       {...(via ? { returnTo: via } : {})}
     />
@@ -145,11 +164,13 @@ function SourcesError({ reset }: { reset: () => void }) {
 
 function SourcesPresentation({
   result,
+  citeFact,
   reader = null,
   reset,
   returnTo,
 }: {
   result: SourcesResult | { kind: 'loading' };
+  citeFact?: React.ComponentProps<typeof SubjectSourcesPage>['citeFact'];
   reader?: string | null;
   reset?: () => void;
   returnTo?: string;
@@ -203,6 +224,7 @@ function SourcesPresentation({
     <SubjectSourcesPage
       result={result}
       routeFragment={fragment}
+      {...(citeFact ? { citeFact } : {})}
       locale={locale}
       {...(returnTo ? { returnTo } : {})}
       {...(observation ? { observation } : {})}

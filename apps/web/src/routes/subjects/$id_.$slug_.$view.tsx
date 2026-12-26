@@ -1,3 +1,5 @@
+import { ClassificationReaderContext } from '../../features/pages/subject-classification-assessment-view';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { questionListReturn } from '../../threads/publication-return';
 import { SubjectCommunityRealmSettings } from '../../community/subject-community-realm-settings';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
@@ -619,8 +621,9 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       resetScroll: false,
     });
   };
+  const inventory = useOperationAdmission('classification_ballot.own_page');
   if (!currentReader) return <PendingPage />;
-  return (
+  const content = (
     <SubjectViewPage
       readerPreferencesPending={personal.preferencesLoading}
       communityQueryKey={communityQueryKey}
@@ -691,5 +694,18 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       {...(nonce !== undefined ? { nonce } : {})}
       renderJsonLd={false}
     />
+  );
+  if (view !== 'details') return content;
+  return (
+    <ClassificationReaderContext.Provider
+      value={{
+        session: browserSession.state,
+        reader: personal.sessionReady ? personal.readerId : null,
+        csrfToken: browserSession.csrfToken,
+        inventory: inventory === 'available',
+      }}
+    >
+      {content}
+    </ClassificationReaderContext.Provider>
   );
 }

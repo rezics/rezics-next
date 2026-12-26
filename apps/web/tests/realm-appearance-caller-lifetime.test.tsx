@@ -141,7 +141,7 @@ const snapshotFor = (realmId = appearanceRealmId, head = configured.head): Realm
 const ready = (snapshot = snapshotFor()): RealmAppearanceRead => ({ kind: 'ready', snapshot });
 const explicitRules = (postId: string, revision = revisionId, title = `Rules ${postId}`): RealmAppearanceSelection => ({
   kind: 'rules',
-  rules: { postId, revisionId: revision, title, summary: 'Explicit fixture summary.' },
+  rules: { postId, revisionId: revision, title, summary: 'Explicit fixture summary.', sections: [] },
 });
 const explicitImageReference = (
   choice: Extract<RealmAppearanceChoice, { kind: 'image' }>,

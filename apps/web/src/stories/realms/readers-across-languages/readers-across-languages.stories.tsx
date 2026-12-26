@@ -53,6 +53,11 @@ type Canvas = { canvasElement: HTMLElement };
 const realmPath = `/realms/${interfaceRealmId}`;
 const realmAddressPath = `/realms/by-address/${interfaceRealmAddress}`;
 
+function discussionStartHref() {
+  const home = `/${getLocale()}${realmPath}`;
+  return `/${getLocale()}/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`;
+}
+
 function workName() {
   return pickText(interfaceWork.labels, getLocale(), 'en').text;
 }
@@ -64,6 +69,7 @@ async function realmHome(context: Canvas) {
   await expect(await view.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
   await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   const identity = view.getByRole('region', { name: interfaceRealmTitle });
+  await expect(within(identity).getByText(`r/${interfaceRealmAddress}`)).toBeVisible();
   await expect(
     identity.querySelector('[data-slot="community-banner-image"], [data-slot="board-banner-fallback"]'),
   ).toBeNull();
@@ -659,7 +665,7 @@ export const Member: Story = {
     await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
     await expect(await view.findByRole('link', { name: m.board_start_thread() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/discussions/new/${interfaceRealmId}`,
+      discussionStartHref(),
     );
     const guide = await view.findByText(m.gapwelcome_title(), { selector: 'summary' });
     await userEvent.click(guide);
@@ -790,7 +796,7 @@ export const Join: Story = {
     await expect(join.closest('[data-slot="realm-membership"]')).toHaveAttribute('data-native-advice', 'admitted');
     await expect(view.getByRole('link', { name: m.board_start_thread() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/discussions/new/${interfaceRealmId}`,
+      discussionStartHref(),
     );
     join.focus();
     await userEvent.keyboard('{Enter}');
@@ -821,13 +827,15 @@ export const StartDiscussion: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     const start = await view.findByRole('link', { name: m.board_start_thread() });
-    await expect(start).toHaveAttribute('href', `/${getLocale()}/discussions/new/${interfaceRealmId}`);
+    await expect(start).toHaveAttribute('href', discussionStartHref());
     await expect(view.queryByRole('button', { name: m.board_start_thread() })).toBeNull();
     await userEvent.click(start);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.thread_new_heading() })).toBeVisible();
     await expect(await canvas.findByRole('textbox', { name: m.thread_title_label() })).toBeVisible();
-    const back = canvas.getByRole('link', { name: m.realm_reading_return() });
+    const writer = within(canvas.getByRole('article'));
+    await expect(writer.getByText(`r/${interfaceRealmAddress}`)).toBeVisible();
+    const back = writer.getByRole('link', { name: interfaceRealmTitle });
     await expect(back).toHaveAttribute('href', `/${getLocale()}${realmPath}`);
     await userEvent.click(back);
     const restored = await realmHome(context);
@@ -847,11 +855,12 @@ export const GuestDiscussion: Story = {
     await expect(view.queryByRole('link', { name: m.board_start_thread() })).toBeNull();
     await userEvent.click(start);
     const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
-      name: m.account_action_dialog_title(),
+      name: m.board_start_thread(),
     });
+    await expect(dialog).toHaveTextContent(`${interfaceRealmTitle} · r/${interfaceRealmAddress}`);
     await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/discussions/new/${interfaceRealmId}`)}`,
+      `/auth/sign-in?return_to=${encodeURIComponent(discussionStartHref())}`,
     );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(start).toHaveFocus());
@@ -946,7 +955,7 @@ export const ReturnFromDiscussions: Story = {
     const list = within(await canvas.findByRole('region', { name: m.rw_discover_all() }));
     await expect(list.getByRole('link', { name: newestRealmDiscussions[3]!.title })).toBeVisible();
     const nav = within(canvas.getByRole('navigation', { name: m.realm_view_navigation() }));
-    const back = nav.getByRole('link', { name: interfaceRealmTitle });
+    const back = nav.getByRole('link', { name: `${interfaceRealmTitle} r/${interfaceRealmAddress}` });
     await expect(back).toHaveAttribute('href', `/${getLocale()}${realmPath}`);
     await userEvent.click(back);
     const restored = await realmHome(context);

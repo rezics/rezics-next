@@ -16,6 +16,8 @@ export function reportTargetKind(kind: 'account' | 'board' | 'manuscript' | 'thr
 
 export function submittedReason(reason: string): string {
   switch (reason) {
+    case 'realm_rule':
+      return m.report_realm_rule();
     case 'off_topic':
       return m.report_off_topic();
     case 'inappropriate':

@@ -612,6 +612,7 @@ export const quayPackRelease = subject(
 const gameAssets = [
   subject(933, 'rezics:CreativeAsset', 'Harbour Lights · North Quay at dawn', [
     gameStatement('rezics:assetKind', 'art'),
+    gameStatement('rezics:usesAsset', lanternVersion.id),
     gameStatement('schema:image', gameGallery[0]!.id),
     gameStatement('schema:author', gameId(8)),
   ]),

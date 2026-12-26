@@ -8,6 +8,7 @@ properties:
   rezics:chapter: 'capítulo'
   rezics:hostedChapter: 'Texto publicado'
   schema:wordCount: 'número de palabras'
+  rezics:chapterCount: 'Número de capítulos según la fuente'
   schema:exampleOfWork: versión, edición o traducción de
   schema:isbn: ISBN-13
   schema:publisher: editorial
@@ -77,6 +78,7 @@ propertyDescriptions:
   rezics:chapter: 'Un capítulo del índice de este libro o edición.'
   rezics:hostedChapter: 'El enlace del lector de REZICS a la versión publicada exacta del capítulo.'
   schema:wordCount: 'Número exacto de palabras de la obra como entero sin unidad; no caracteres ni páginas de una edición.'
+  rezics:chapterCount: 'Cita la fuente que indica el total de capítulos publicados de esta obra o edición. Registra cada edición por separado.'
   schema:exampleOfWork: 'La obra que materializa esta edición o lanzamiento; enlaza la obra misma, no un ejemplar personal.'
   schema:isbn: 'El ISBN-13 de la edición empieza por 978 o 979; los guiones son opcionales, por ejemplo 9780140328721 o 978-0-14-032872-1.'
   schema:publisher: 'Una persona u organización acreditada como editora de esta edición o lanzamiento.'

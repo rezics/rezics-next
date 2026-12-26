@@ -28,6 +28,28 @@ export function parseReferenceTarget(value: unknown) {
   if (value.kind === 'subject' && closed(value, ['kind', 'subjectId']) && id(value.subjectId))
     return { kind: 'subject', subjectId: value.subjectId } satisfies NativeReference['target'];
   if (
+    value.kind === 'fact' &&
+    closed(value, ['kind', 'subjectId', 'property', 'statementId', 'revision', 'release']) &&
+    id(value.subjectId) &&
+    id(value.statementId) &&
+    text(value.property) &&
+    /^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$/.test(value.property) &&
+    typeof value.revision === 'number' &&
+    Number.isSafeInteger(value.revision) &&
+    value.revision >= 1 &&
+    value.revision <= 2147483647 &&
+    typeof value.release === 'string' &&
+    /^sha256:[0-9a-f]{64}$/.test(value.release)
+  )
+    return {
+      kind: 'fact',
+      subjectId: value.subjectId,
+      property: value.property,
+      statementId: value.statementId,
+      revision: value.revision,
+      release: value.release,
+    } satisfies NativeReference['target'];
+  if (
     value.kind === 'conversation' &&
     closed(value, ['kind', 'conversationId', 'revisionId', 'messageId']) &&
     typeof value.conversationId === 'string' &&

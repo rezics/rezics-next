@@ -803,7 +803,9 @@ function RealmHome({
                 : undefined
             }
             onCompleted={onRealmCompleted}
-            onCheckMembership={!visit || currentView === 'home' ? onCheckMembership : undefined}
+            onCheckMembership={
+              page.realm.visibility === 'public' || !visit || currentView === 'home' ? onCheckMembership : undefined
+            }
             admissionReader={
               !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
             }

@@ -25,7 +25,7 @@ export type DiscoveryCardProps = Readonly<{
   actions?: ReactNode;
 }> &
   (
-    | Readonly<{ layout: 'row'; href: string; visual?: ReactNode; className?: string }>
+    | Readonly<{ layout: 'row'; href: string; reference?: string; visual?: ReactNode; className?: string }>
     | Readonly<{
         layout: 'tile';
         titleLink: ReactElement;
@@ -74,7 +74,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
   const linkPreview = {
     title: title.text,
     lang: title.lang,
-    subtitle: props.kindLabel,
+    subtitle: props.layout === 'row' && props.reference ? props.reference : props.kindLabel,
     description,
     descriptionLang: introduction?.lang,
     visual: portrait,
@@ -110,6 +110,17 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
           >
             <ContentItemTitleLink href={props.href} linkPreview={linkPreview} data-slot="list-row-link">
               {title.text}
+              {props.reference && (
+                <>
+                  {' '}
+                  <bdi
+                    dir="ltr"
+                    className="inline-block max-w-full ps-1 align-baseline text-sm wrap-anywhere font-medium text-muted-foreground"
+                  >
+                    {props.reference}
+                  </bdi>
+                </>
+              )}
             </ContentItemTitleLink>
           </ContentItemHeading>
           {summary && (

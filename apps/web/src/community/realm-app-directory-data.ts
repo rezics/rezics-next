@@ -47,7 +47,7 @@ export async function fetchRealmApps(
       headers: { accept: 'application/json' },
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      redirect: 'error',
+      redirect: 'manual',
       cache: 'no-store',
       signal,
     }),

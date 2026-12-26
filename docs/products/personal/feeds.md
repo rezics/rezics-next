@@ -24,6 +24,10 @@ Choose **Browse** there to look for more.
 
 ## Choose a Home feed
 
+Before signing in, use **Discover** to read introductions. If there are no recommendations,
+choose **Book catalogue** to look up a title or ISBN. A book can appear there even when it
+has no introduction on Home.
+
 **For You** combines discoveries with recent activity from sources you follow. **Following**
 shows updates from your follows. For older activity, visit the source directly. Following
 keeps up to 30 days or 2,000 activity references per reader, whichever limit comes first.

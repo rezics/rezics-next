@@ -22,6 +22,7 @@ import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
+import { ruleReferences } from '../cited-rule';
 import {
   createReporterHistoryJourney,
   type ReporterHistoryNavigation,
@@ -614,7 +615,7 @@ function HistoryEntry({
             </a>
           </ListRowControl>
         ) : null}
-        {code || selected || !targetHref || entry.revisionId ? (
+        {code || selected || !targetHref || entry.revisionId || entry.ruleRef ? (
           <ListRowControl className="min-w-0 max-w-full">
             <HistoryReference entry={entry} code={code} />
           </ListRowControl>
@@ -658,6 +659,10 @@ function HistoryReference({ entry, code }: { entry: ReporterHistoryEntry; code: 
           ? [{ label: m.reporter_status_target(), value: entry.target.id }]
           : []),
         ...(entry.revisionId ? [{ label: m.reporter_status_revision(), value: entry.revisionId }] : []),
+        // A report can cite a rule on the very Post that was later withheld.
+        ...ruleReferences(entry.ruleRef).filter(
+          ({ value }) => entry.targetSummary.state === 'available' || value !== entry.target.id,
+        ),
       ]}
     />
   );
