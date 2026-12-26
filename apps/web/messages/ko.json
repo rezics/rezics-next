@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "이 조건은 선택한 결과 유형에 적용되지 않습니다. 그래도 포함되어 있습니다. 제거하거나 변경하거나 결과 유형을 바꾸세요.",
   "search_refinement_owner_only": "유형과 속성 세부 조건은 카탈로그 결과에 적용됩니다. 사용하려면 카탈로그 결과 유형이나 모든 결과 유형을 선택하세요.",
   "search_refinement_partial": "이 세부 조건은 카탈로그 결과에만 적용됩니다. 선택한 다른 결과 유형은 제외됩니다.",
+  "search_resource_finish": "필터를 적용하기 전에 각 변경 사항을 확인하거나 취소하세요.",
   "search_resource_language": "리소스 언어",
   "search_resource_language_clear": "리소스 언어 지우기",
   "search_resource_language_current": "옵션은 {date} 기준입니다.",

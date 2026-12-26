@@ -572,6 +572,7 @@ export function SearchPage({
   const [revertedKey, setRevertedKey] = useState<string>();
   const [revertVersion, setRevertVersion] = useState(0);
   const conditionDraftState = useRef<ConditionEditorDraftState | undefined>(undefined);
+  const [editingResource, setEditingResource] = useState(false);
   const conditionDraftOwner = JSON.stringify([stateKey, session, data?.conditionMetadata?.digest]);
   const retainedConditionOwner = useRef(conditionDraftOwner);
   if (retainedConditionOwner.current !== conditionDraftOwner) {
@@ -953,9 +954,10 @@ export function SearchPage({
   // Do not revive an earlier preview after undoing an edit or dismissing the editor.
   useLayoutEffect(() => {
     setPreview(undefined);
-  }, [previewKey, rangeDraftState, draft]);
+  }, [previewKey, rangeDraftState, draft, editingResource]);
   const canPreview =
     !!editor &&
+    !editingResource &&
     data?.recovery?.status !== 'loading' &&
     hasResultSearchIntent(pendingRequest) &&
     !invalidRanges.length &&
@@ -1132,7 +1134,7 @@ export function SearchPage({
       event.preventDefault();
       return;
     }
-    if (composition.isComposing() || (editor && !editor.validate())) {
+    if (editingResource || composition.isComposing() || (editor && !editor.validate())) {
       event.preventDefault();
       return;
     }
@@ -1748,6 +1750,7 @@ export function SearchPage({
             <ConditionEditor
               key={`${stateKey}-${revertVersion}`}
               draftState={conditionDraftState}
+              onResourceEditing={setEditingResource}
               onDraftInput={() => setDraft((previous) => ({ ...previous }))}
               requestIdentity={JSON.stringify([stateKey, session])}
               requestResources={{ viewer: searchSessionSubject(session) }}
@@ -1808,7 +1811,12 @@ export function SearchPage({
           !standalone && !editor && 'lg:static',
         )}
       >
-        <Button type="submit" className="ui-touch-target" aria-describedby={`${applyDescriptionId}-${surface}`}>
+        <Button
+          type="submit"
+          disabled={editingResource}
+          className="ui-touch-target"
+          aria-describedby={`${applyDescriptionId}-${surface}`}
+        >
           {editor ? m.search_submit({}, options) : filterCopy.apply}
         </Button>
         {editor && (

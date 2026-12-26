@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "Esta condición no se aplica a los tipos de resultado seleccionados. Sigue incluida. Quítala, cámbiala o cambia los tipos de resultado.",
   "search_refinement_owner_only": "Los refinamientos de tipo y propiedad se aplican a los resultados del catálogo. Selecciona un tipo de resultado del catálogo, o todos los tipos de resultado, para usarlos.",
   "search_refinement_partial": "Estos refinamientos se aplican solo a resultados del catálogo. Se excluyen los demás tipos de resultado seleccionados.",
+  "search_resource_finish": "Confirma o cancela cada cambio antes de aplicar estos filtros.",
   "search_resource_language": "Idioma del recurso",
   "search_resource_language_clear": "Borrar idiomas de recursos",
   "search_resource_language_current": "Opciones actualizadas a {date}.",

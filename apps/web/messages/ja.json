@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "この条件は、選択した結果タイプには適用されません。条件は含まれたままです。削除するか、変更するか、結果タイプを切り替えてください。",
   "search_refinement_owner_only": "タイプとプロパティの絞り込みは、カタログの結果に適用されます。使うには、カタログの結果タイプか、すべての結果タイプを選択してください。",
   "search_refinement_partial": "これらの絞り込みは、カタログの結果だけに適用されます。選択した他の結果タイプは対象外です。",
+  "search_resource_finish": "フィルターを適用する前に、各変更を確定するかキャンセルしてください。",
   "search_resource_language": "リソースの言語",
   "search_resource_language_clear": "リソースの言語をクリア",
   "search_resource_language_current": "{date} 時点の選択肢です。",
