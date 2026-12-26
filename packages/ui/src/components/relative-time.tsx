@@ -13,7 +13,7 @@ const units = [
 ] as const;
 
 /** Elapsed units, independent of midnight, sorting or the surrounding posts. */
-function compactAge(instant: number, now: number | null, locale: string): string {
+export function compactAge(instant: number, now: number | null, locale: string): string {
   const age = now === null ? NaN : now - instant;
   // A scheduled release is a date, never a positive age.
   if (!Number.isFinite(age) || age < 0)
@@ -59,6 +59,11 @@ const snapshot = () => current;
 const serverTime = () => null;
 const fixedTime = () => () => {};
 
+function useActivityClock(now: number | undefined) {
+  const clock = useSyncExternalStore(now === undefined ? subscribe : fixedTime, snapshot, serverTime);
+  return now ?? clock;
+}
+
 /** Use inspect outside links and disclosure triggers to make the exact instant available on touch. */
 export function ActivityTime({
   value,
@@ -74,12 +79,12 @@ export function ActivityTime({
   inspect?: boolean;
   className?: string;
 }) {
-  const clock = useSyncExternalStore(now ? fixedTime : subscribe, now ? serverTime : snapshot, serverTime);
+  const clock = useActivityClock(now === undefined ? undefined : Date.parse(now));
   const [expanded, setExpanded] = useState(false);
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return null;
   const exact = fullDateTime(value, locale);
-  const text = compactAge(instant, now ? Date.parse(now) : clock, locale);
+  const text = compactAge(instant, clock, locale);
   return (
     <time {...attributes} dateTime={value} title={exact} aria-label={exact} className={className}>
       {inspect ? (
@@ -106,11 +111,11 @@ export function ActivityTime({
   );
 }
 
-/** A localized shelf date; shadcn has no relative date display. */
+/** Older shelf rows keep a calendar date so nearby entries can still be compared. */
 export function RelativeTime({
   value,
   locale,
-  now = new Date(),
+  now,
   timeZone,
 }: {
   value: string | Date;
@@ -119,26 +124,16 @@ export function RelativeTime({
   timeZone?: string;
 }) {
   const date = new Date(value);
-  const parts = (d: Date) => {
-    const values = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    }).formatToParts(d);
-    const get = (type: string) => Number(values.find((part) => part.type === type)?.value);
-    return Date.UTC(get('year'), get('month') - 1, get('day'));
-  };
-  const days = Math.round((parts(date) - parts(now)) / 86_400_000);
+  const clock = useActivityClock(now?.getTime());
+  const instant = date.getTime();
+  if (!Number.isFinite(instant)) return null;
+  const exact = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'long', timeZone }).format(date);
   const text =
-    days <= 0 && days > -7
-      ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day')
+    clock !== null && instant <= clock && clock - instant < 7 * day
+      ? compactAge(instant, clock, locale)
       : new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone }).format(date);
   return (
-    <time
-      dateTime={date.toISOString()}
-      title={new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(date)}
-    >
+    <time dateTime={date.toISOString()} title={exact} aria-label={exact}>
       {text}
     </time>
   );
