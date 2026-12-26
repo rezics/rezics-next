@@ -304,7 +304,7 @@ export function HomeFeedControls({
         </div>
         {open && selections.length > 0 && (
           <div className="max-h-[28dvh] shrink-0 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} />
+            <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} editing />
           </div>
         )}
       </div>
