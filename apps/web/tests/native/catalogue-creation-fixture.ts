@@ -8,8 +8,12 @@ import { chooseBrowserSelect } from '../support/browser-select.ts';
 import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
 
 export async function inspectCreatedSubjectId(receipt: Locator) {
-  await receipt.getByRole('button', { name: m.resource_id_inspect() }).click();
-  return (await receipt.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+  const action = receipt.getByRole('button', { name: new RegExp('^' + m.resource_id_copy()) });
+  await action.hover();
+  const tip = receipt.page().getByRole('tooltip');
+  const id = await tip.getByText(/^[0-9a-f-]{36}$/i).innerText();
+  await action.press('Escape');
+  return id.trim();
 }
 
 const serverFunctions = '**/_serverFn/**';
@@ -46,12 +50,7 @@ export async function withCommandRoute(
 }
 
 /** Complete the real server function and lose its reply before the browser receives it. */
-export async function loseCommandResponse(
-  page: Page,
-  marker: string,
-  submit: () => Promise<void>,
-  recovery: Locator,
-) {
+export async function loseCommandResponse(page: Page, marker: string, submit: () => Promise<void>, recovery: Locator) {
   let body = '';
   await withCommandRoute(
     page,

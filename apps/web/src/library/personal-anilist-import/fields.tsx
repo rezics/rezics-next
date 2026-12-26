@@ -1,6 +1,8 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { ImportDetails } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
-import type { AniListRow, AniListScoreFormat, AniListSourceField } from './contract';
+import type { AniListRowMeta, AniListRow, AniListScoreFormat, AniListSourceField } from './contract';
 import {
   aniListEmptyFields,
   aniListFieldLabel,
@@ -19,6 +21,20 @@ function Fact({ label, value, reason }: { label: string; value: string; reason?:
       <dd className="h-auto whitespace-normal [overflow-wrap:anywhere]">{value}</dd>
       {reason ? <dd className="h-auto text-sm text-muted-foreground [overflow-wrap:anywhere]">{reason}</dd> : null}
     </div>
+  );
+}
+
+export function AniListVoteTarget({ review }: { review: NonNullable<AniListRowMeta['scoreReview']> }) {
+  if (!review.targetId) return null;
+  return (
+    <ImportDetails>
+      <dl className="space-y-2">
+        <IdentifierDetail label={m.library_anilist_score_target()} value={review.targetId} />
+        {review.identityEpoch ? (
+          <Fact label={m.library_import_identity_version()} value={review.identityEpoch} />
+        ) : null}
+      </dl>
+    </ImportDetails>
   );
 }
 

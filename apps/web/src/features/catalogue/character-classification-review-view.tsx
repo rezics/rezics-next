@@ -76,12 +76,21 @@ function ClassificationValue({
   peers: string[];
 }) {
   const id = targetKey(statement);
+  if (id && !Object.hasOwn(read.public.related, id)) {
+    return (
+      <span className="text-muted-foreground">{m.classification_selected_hidden({}, { locale: locale as never })}</span>
+    );
+  }
+  const label = pageText(read.public.related[id]?.labels, locale).text;
+  const matches = peers.filter(
+    (peer) => peer !== id && pageText(read.public.related[peer]?.labels, locale).text === label,
+  );
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2">
       <div className="text-xl font-semibold leading-snug tracking-tight">
         <PartValue part={statement} read={read} locale={locale} />
       </div>
-      {id && <ResourceIdentifier value={id} peers={peers} locale={locale} />}
+      {id && (!label || matches.length > 0) && <ResourceIdentifier value={id} peers={matches} locale={locale} />}
     </div>
   );
 }
@@ -136,7 +145,7 @@ export function ClassificationSelectedValues({
               <p className="text-muted-foreground">{m.facts_selected_value({ number: index + 1 }, o)}</p>
             )}
             {target.state === 'hidden' ? (
-              <p className="text-muted-foreground">{m.classification_selected_hidden({ id: target.id }, o)}</p>
+              <p className="text-muted-foreground">{m.classification_selected_hidden({}, o)}</p>
             ) : compare ? (
               <StatementSummary
                 statement={{ ...classificationStatementInput(statement), rank: statement.rank }}

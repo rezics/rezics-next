@@ -69,6 +69,14 @@ function item(digest: string, nativeOrder: string, asOf: string, mean: number, m
 const selected = item(selectedDigest, '17', '2026-10-20', 7.2);
 const current = item(currentDigest, '22', '2026-11-01', 7.4);
 const history = item(historyDigest, '16', '2026-10-19', 7.1);
+const sameDayDigest = 'c'.repeat(30) + '0' + 'c'.repeat(33);
+const earlierSameDay = {
+  ...current,
+  digest: sameDayDigest,
+  nativeOrder: '21',
+  provenance: { ...current.provenance, digest: sameDayDigest },
+  payload: { ...current.payload, attribution: 'Bangumi source archive' },
+};
 const otherScale = item('f'.repeat(64), '13', '2026-10-15', 71, 100);
 const cleared: SourceObservationItem = {
   digest: clearDigest,
@@ -115,7 +123,7 @@ function response(
     ...(request.history || request.cursor
       ? {
           history: {
-            items: request.source === 'vndb' ? [] : request.cursor || !sparse ? [history] : [],
+            items: request.source === 'vndb' ? [] : !sparse ? [history] : request.cursor ? [earlierSameDay] : [],
             nextCursor: request.source === 'vndb' || request.cursor || !sparse ? null : 'opaque-native-cursor',
           },
         }
@@ -143,7 +151,9 @@ function ObservationStory({ mode }: { mode: Mode }) {
         if (mode === 'conflict' && attempts.current++ === 0) return { status: 409 };
         if (mode === 'retry' && attempts.current++ === 0) return { status: 503 };
         const head = input.source === 'vndb' ? cleared : current;
-        const selectedItem = [cleared, selected, otherScale, history].find((entry) => entry.digest === input.digest);
+        const selectedItem = [cleared, selected, otherScale, history, earlierSameDay].find(
+          (entry) => entry.digest === input.digest,
+        );
         return { status: 200, data: response(input, head, selectedItem, mode === 'sparse') };
       };
       return inspectSourceObservation(operation, request);

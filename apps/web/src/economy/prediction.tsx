@@ -1,9 +1,15 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
 import type { PredictionViewData } from './native';
 import { PredictionOrderPreview } from './prediction-review/order-preview';
-import { PredictionPositionReview, type PredictionPositionActivity } from './prediction-review/position';
+import {
+  PredictionPositionReview,
+  PredictionLiquidity,
+  type PredictionPositionActivity,
+} from './prediction-review/position';
 import type { SubmitEconomyCommand } from './spot-order-form';
 
 const outcomes = {
@@ -104,15 +110,27 @@ export function PredictionView({
               [m.economy_prediction_reason(), reasons[resolution.reason]()],
               [
                 m.economy_prediction_decided_at(),
-                <EconomyTime time={resolution.resolvedAt} locale={locale} timeZone={market.closeZone} />,
+                <details className="space-y-2">
+                  <NativeDisclosureSummary className="ms-auto w-fit cursor-pointer">
+                    <EconomyTime time={resolution.resolvedAt} locale={locale} timeZone={market.closeZone} />
+                    <span className="sr-only"> · {m.economy_prediction_decision_id()}</span>
+                  </NativeDisclosureSummary>
+                  <dl>
+                    <IdentifierDetail
+                      label={m.economy_prediction_decision_id()}
+                      value={resolution.id}
+                      locale={locale}
+                    />
+                  </dl>
+                </details>,
               ],
-              [m.economy_prediction_decision_id(), <code>{resolution.id}</code>],
             ]}
           />
         ) : (
           <p className="text-muted-foreground">{m.economy_prediction_unresolved()}</p>
         )}
       </EconomySection>
+      <PredictionPositionReview market={market} locale={locale} canReadWallet={canReadWallet} />
       <EconomySection title={m.economy_prediction_observations()}>
         {market.observations.length ? (
           <ul className="divide-y">
@@ -125,10 +143,20 @@ export function PredictionView({
                       m.economy_prediction_observed_at(),
                       <EconomyTime time={observation.observedAt} locale={locale} timeZone={market.closeZone} />,
                     ],
-                    [m.economy_prediction_reference(), observation.sourceReference],
-                    [m.economy_prediction_digest(), <code>{observation.sourceSha256}</code>],
+                    [m.economy_prediction_reference(), <bdi>{observation.sourceReference}</bdi>],
                   ]}
                 />
+                <details className="space-y-2 text-sm">
+                  <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+                    {m.economy_prediction_digest()}
+                  </NativeDisclosureSummary>
+                  <ResourceIdentifier
+                    value={observation.sourceSha256}
+                    label={m.economy_prediction_digest()}
+                    locale={locale}
+                    full
+                  />
+                </details>
               </li>
             ))}
           </ul>
@@ -136,12 +164,7 @@ export function PredictionView({
           <p className="text-muted-foreground">{m.economy_prediction_no_evidence()}</p>
         )}
       </EconomySection>
-      <PredictionPositionReview
-        market={market}
-        activity={linkedActivity}
-        locale={locale}
-        canReadWallet={canReadWallet}
-      />
+      <PredictionLiquidity activity={linkedActivity} open={market.state === 'open'} locale={locale} />
     </div>
   );
 }

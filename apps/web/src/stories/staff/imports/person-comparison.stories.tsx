@@ -1,3 +1,4 @@
+import { lookupFixture } from '../../support/subject-lookup';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { providerQueueFixture } from '../../../kernel/fake/provider-review-queue';
@@ -36,8 +37,23 @@ async function compare(canvasElement: HTMLElement, comparison: ReturnType<typeof
   for (const [index, original] of comparison.originals.entries()) {
     const group = within(view.getByRole('group', { name: index === 0 ? /^Bangumi/ : /^VNDB/ }));
     const source = group.getByRole('combobox', { name: m.person_review_claim_source() });
-    await selectSharedOption(source, original.source);
-    await userEvent.type(group.getByRole('textbox', { name: m.person_review_original() }), original.subject);
+    await selectSharedOption(source, index === 0 ? 'Bangumi' : 'VNDB');
+    if (index === 0) {
+      await userEvent.click(group.getByRole('button', { name: m.presentation_preview_exact() }));
+      await userEvent.type(group.getByRole('textbox', { name: m.person_review_original() }), original.subject);
+    } else {
+      const restore = lookupFixture(false, [
+        { id: original.subject, type: 'schema:Person', labels: { en: comparison.labels[index]! } },
+      ]);
+      try {
+        await userEvent.type(group.getByRole('combobox', { name: m.person_review_original() }), 'Akiyama');
+        await userEvent.click(
+          await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Akiyama Ren/ }),
+        );
+      } finally {
+        restore();
+      }
+    }
     await userEvent.type(group.getByRole('textbox', { name: m.person_review_source_key() }), original.externalId);
   }
   const submit = view.getByRole('button', { name: m.person_review_compare() });
@@ -48,7 +64,8 @@ async function compare(canvasElement: HTMLElement, comparison: ReturnType<typeof
   await expect(originalInput.validity.patternMismatch).toBe(true);
   await expect(comparison.compared).toHaveLength(0);
   await userEvent.clear(originalInput);
-  await userEvent.type(originalInput, comparison.originals[0].subject);
+  await userEvent.type(originalInput, 'https://rezics.com/en/subjects/' + comparison.originals[0].subject);
+  await expect(originalInput).toHaveValue(comparison.originals[0].subject);
   await userEvent.click(submit);
   for (const label of comparison.labels) await expect(await view.findByRole('link', { name: label })).toBeVisible();
   await expect(comparison.compared).toEqual([comparison.originals]);

@@ -13,6 +13,11 @@ The first offer waits for a different account to accept the complementary terms.
 An unmatched offer expires at the cutoff without a debit. A match protects both
 stakes. Check your own position before retrying an interrupted submission.
 
-After the challenge period, the recorded outcome determines settlement.
-Missing or conflicting evidence can void the result. Compare the return with the
-original terms and the [Wallet](wallet.md) statement.
+After the challenge period, missing or conflicting evidence can void the result.
+The decision can appear before settlement. Open the decision date to copy its
+reference or expand the digest for a source observation to compare it in full.
+
+Under **Your position**, compare the stake returned and any payout with the original terms.
+With [Wallet](wallet.md) access, follow the allocation, settlement or payout link to
+its statement entry. Expand **Transaction references** to copy the exact records.
+The trade receipt appears once settlement is complete.

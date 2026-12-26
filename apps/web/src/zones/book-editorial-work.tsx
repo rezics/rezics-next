@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { ZoneLanguage } from '@rezics/composition';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ResourceIdentifier } from '../resource-identifier';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { resolveConditionEntityLabels, searchConditionEntities } from '../search/condition-entity';
@@ -11,13 +12,15 @@ type WorkField = {
   locale: ZoneLanguage;
   workId: string | undefined;
   locked: boolean;
+  disabled?: boolean | undefined;
   onSelect: (workId: string) => void;
 };
 
 const workType = ['schema:Book'] as const;
 
 /** Resolve a saved ID only when its editor is opened. Never store search presentation in the Zone. */
-function WorkLookup({ locale, workId, locked, onSelect }: WorkField) {
+export function BookEditorialWork({ locale, workId, locked, onSelect, disabled }: WorkField) {
+  const [changing, setChanging] = useState(false);
   const options = { locale };
   const [choice, setChoice] = useState<EntityPickerSubject>();
   const [resolved, setResolved] = useState<{ id: string; title: string | null }>();
@@ -41,23 +44,45 @@ function WorkLookup({ locale, workId, locked, onSelect }: WorkField) {
     return () => controller.abort();
   }, [workId, locale, picked]);
 
+  const selected = workId && isZoneSubjectId(workId) ? workId : undefined;
   return (
-    <div className="min-w-0 space-y-2 pt-2">
-      {workId && isZoneSubjectId(workId) ? (
-        <p role="status" className="text-sm wrap-anywhere" dir="auto">
-          {label === undefined
-            ? m.candidate_loading({}, options)
-            : label
-              ? m.book_curate_selected({ title: label }, options)
-              : m.book_curate_unavailable({}, options)}
-        </p>
-      ) : null}
-      {!locked && (
+    <div className="min-w-0 space-y-2">
+      {selected && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="min-w-0 grow wrap-anywhere">
+            <p className="text-sm font-medium">{m.subject_work({}, options)}</p>
+            <p role="status">
+              {label === undefined ? (
+                m.candidate_loading({}, options)
+              ) : label ? (
+                <bdi>{label}</bdi>
+              ) : (
+                <>
+                  {m.book_curate_unavailable({}, options)}{' '}
+                  <ResourceIdentifier value={selected} label={m.subject_work({}, options)} locale={locale} />
+                </>
+              )}
+            </p>
+          </div>
+          {!locked && !disabled && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              aria-expanded={changing}
+              onClick={() => setChanging(!changing)}
+            >
+              {changing ? m.action_cancel({}, options) : m.catalogue_terms_action({}, options)}
+            </Button>
+          )}
+          {locked && <p className="basis-full text-sm text-muted-foreground">{m.book_curate_locked({}, options)}</p>}
+        </div>
+      )}
+      {!disabled && !locked && (!selected || changing) && (
         <EntityPicker
           label={m.book_curate_search({}, options)}
           src={coverSrc}
-          value={picked ? [picked] : []}
-          preserveSelectionOnSearch
+          value={[]}
           search={async (text, signal) =>
             (
               await searchConditionEntities(text, workType, { locale, available: true, workContext: true }, signal)
@@ -65,25 +90,12 @@ function WorkLookup({ locale, workId, locked, onSelect }: WorkField) {
           }
           onValueChange={([work]) => {
             if (!work) return;
+            setChanging(false);
             setChoice(work);
             onSelect(work.id);
           }}
         />
       )}
     </div>
-  );
-}
-
-export function BookEditorialWork(props: WorkField) {
-  const [open, setOpen] = useState(false);
-  return (
-    <NativeDisclosure
-      label={
-        props.locked ? m.subject_work({}, { locale: props.locale }) : m.book_curate_find({}, { locale: props.locale })
-      }
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      {open && <WorkLookup key={props.locale} {...props} />}
-    </NativeDisclosure>
   );
 }

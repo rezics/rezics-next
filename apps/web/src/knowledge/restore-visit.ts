@@ -26,10 +26,11 @@ export type KnowledgeRestoreOperations = Readonly<{
 }>;
 
 type RestoreStage =
-  | { phase: 'idle' | 'reading' | 'conflict' | 'preparing' | 'pending' | 'uncertain' }
+  | { phase: 'idle' | 'reading' }
+  | { phase: 'conflict' | 'preparing' | 'pending' | 'uncertain'; title: string }
   | { phase: 'error'; reason: KnowledgeRestoreFailure }
   | { phase: 'review'; preview: KnowledgeRestorePreview; preparationFailed?: true }
-  | { phase: 'done'; receipt: KnowledgeRestoreReceipt };
+  | { phase: 'done'; title: string; receipt: KnowledgeRestoreReceipt };
 type BackupStage =
   | { phase: 'idle' | 'reading' | 'saved' | 'save-failed' }
   | { phase: 'error'; reason: KnowledgeRestoreFailure };
@@ -182,7 +183,7 @@ export class KnowledgeRestoreVisit {
     const stage = this.value.restore;
     const bytes = this.bytes;
     if (!this.current() || stage.phase !== 'review' || !bytes) return;
-    this.publish({ restore: { phase: 'preparing' } });
+    this.publish({ restore: { phase: 'preparing', title: stage.preview.title } });
 
     let prepared: KnowledgePrivatePreparation;
     try {
@@ -212,18 +213,18 @@ export class KnowledgeRestoreVisit {
         credential: prepared.credential,
       }),
     });
-    await this.send();
+    await this.send(stage.preview.title);
   }
 
   async retry() {
     if (!this.current() || this.value.restore.phase !== 'uncertain') return;
-    await this.send();
+    await this.send(this.value.restore.title);
   }
 
-  private async send() {
+  private async send(title: string) {
     const intent = this.intent;
     if (!this.current() || !intent) return;
-    this.publish({ restore: { phase: 'pending' } });
+    this.publish({ restore: { phase: 'pending', title } });
 
     let result: KnowledgeRestoreResult;
     try {
@@ -238,18 +239,18 @@ export class KnowledgeRestoreVisit {
         (result.receipt.kind !== this.address.kind ||
           (this.address.kind === 'document' && result.receipt.value.notebookId !== this.address.notebookId)))
     ) {
-      this.publish({ restore: { phase: 'uncertain' } });
+      this.publish({ restore: { phase: 'uncertain', title } });
       return;
     }
 
     this.intent = null;
     if (result.state === 'conflict') {
-      this.publish({ restore: { phase: 'conflict' } });
+      this.publish({ restore: { phase: 'conflict', title } });
       return;
     }
     this.bytes = null;
     if (result.state === 'acknowledged') {
-      this.publish({ restore: { phase: 'done', receipt: result.receipt } });
+      this.publish({ restore: { phase: 'done', title, receipt: result.receipt } });
     } else if (!this.accessLost(result.state)) {
       this.publish({ restore: { phase: 'error', reason: result.state } });
     }

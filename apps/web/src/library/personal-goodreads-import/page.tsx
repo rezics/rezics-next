@@ -35,7 +35,7 @@ type Reviewed = {
   ordinal: number;
   title: string;
   targetId: string;
-  edition: string;
+  edition: GoodreadsChoice['edition'];
   state: string;
   stateId: string;
   token: string;
@@ -274,7 +274,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     });
   }
 
-  function review(row: GoodreadsRow, { editionLabel, stateLabel, ...body }: GoodreadsChoice) {
+  function review(row: GoodreadsRow, { edition, stateLabel, ...body }: GoodreadsChoice) {
     if (
       stage !== 'review' ||
       !row.rowToken ||
@@ -310,7 +310,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         ordinal: row.ordinal,
         title: row.title || m.library_goodreads_untitled(),
         targetId: body.targetId,
-        edition: editionLabel,
+        edition,
         state: stateLabel,
         stateId: body.state,
         token: result.value.reviewToken,

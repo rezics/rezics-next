@@ -193,7 +193,7 @@ export function ConnectedAppRow({
           </NativeDisclosureSummary>
           <div className="grid gap-3 pb-5 wrap-anywhere">
             <p>
-              <ClientIdentifier id={row.client_id} />
+              <ClientIdentifier id={row.client_id} peers={peers} />
             </p>
             {row.granted.length ? (
               <>

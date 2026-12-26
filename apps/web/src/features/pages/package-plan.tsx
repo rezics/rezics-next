@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import type { CataloguePlan } from '@rezics/distribution/catalogue';
 import type { SolveIssue } from '@rezics/distribution/solver';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -69,17 +71,55 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
   const previous = snapshot?.plan;
   const plan = state === 'idle' && snapshot?.input === choices ? previous : undefined;
   const entries = new Map(previous?.entries.map((row) => [row.id, row]));
+  const versions = new Map(previous?.candidates.map(({ releaseId, version }) => [releaseId, version]));
+  const entryName = (id: string) => {
+    const label = entries.get(id)?.label.trim();
+    const version = versions.get(id);
+    const title = label && label !== id ? label : '';
+    return version && title !== version ? [title, version].filter(Boolean).join(' · ') : title;
+  };
+  const ids = [
+    ...new Set([
+      ...entries.keys(),
+      ...versions.keys(),
+      ...(previous?.environment ?? []),
+      ...Object.keys(choices.pins),
+      ...Object.values(choices.pins),
+      ...Object.keys(choices.present),
+    ]),
+  ];
+  const peers = identityPeers(
+    ids,
+    (id) => id,
+    (id) => [entryName(id)],
+  );
+  const optionName = (id: string) => {
+    const name = entryName(id);
+    const reference = shortenIdentifier(id, peers.get(id));
+    return !name ? reference : peers.has(id) ? name + ' · ' + reference : name;
+  };
   const show = (id: string) => {
     const row = entries.get(id);
-    return row ? (
-      <Link
-        className={linkClass + ' ' + linkColor + ' hover:underline'}
-        href={subjectViewHref(row, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
-      >
-        <bdi>{row.label}</bdi>
-      </Link>
-    ) : (
-      <bdi>{id}</bdi>
+    const name = entryName(id);
+    return (
+      <>
+        {row && name ? (
+          <Link
+            className={linkClass + ' ' + linkColor + ' hover:underline'}
+            href={subjectViewHref(row, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
+          >
+            <bdi>{name}</bdi>
+          </Link>
+        ) : (
+          name
+        )}
+        {(!name || peers.has(id)) && (
+          <>
+            {' '}
+            <ResourceIdentifier value={id} locale={locale} peers={peers.get(id)} />
+          </>
+        )}
+      </>
     );
   };
   function change(part: Partial<PlanChoices>) {
@@ -145,11 +185,9 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
       {row.related && <span> · {show(row.related.releaseId)}</span>}
     </li>
   );
-  const labels = new Map(
-    previous?.candidates.map((item) => [item.packageId, entries.get(item.packageId)?.label ?? item.packageId]),
-  );
+  const packages = new Set(previous?.candidates.map((item) => item.packageId));
   const environment = [...new Set([...(previous?.environment ?? []), ...Object.keys(choices.present)])];
-  const pins = [...new Set([...labels.keys(), ...Object.keys(choices.pins)])].filter(
+  const pins = [...new Set([...packages, ...Object.keys(choices.pins)])].filter(
     (id) => choices.pins[id] || (previous?.candidates.filter((row) => row.packageId === id).length ?? 0) > 1,
   );
   return (
@@ -189,7 +227,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
                     checked={Object.hasOwn(choices.present, id)}
                     onChange={(event) => choose('present', id, event.target.checked ? '' : undefined)}
                   />
-                  <bdi>{entries.get(id)?.label ?? id}</bdi>
+                  <bdi>{optionName(id)}</bdi>
                 </label>
                 {Object.hasOwn(choices.present, id) && (
                   <Input
@@ -197,7 +235,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
                     value={choices.present[id]}
                     maxLength={128}
                     placeholder={m.package_plan_label({}, o)}
-                    aria-label={m.package_plan_label({}, o) + ' · ' + (entries.get(id)?.label ?? id)}
+                    aria-label={m.package_plan_label({}, o) + ' · ' + optionName(id)}
                     onChange={(event) => choose('present', id, event.target.value)}
                   />
                 )}
@@ -210,7 +248,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
             <legend className="mb-1 text-sm font-medium">{m.package_plan_pins({}, o)}</legend>
             {pins.map((id) => (
               <label className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere" key={id}>
-                <bdi>{labels.get(id) ?? id}</bdi>
+                <bdi>{optionName(id)}</bdi>
                 <NativeSelect
                   value={choices.pins[id] ?? ''}
                   onChange={(event) => choose('pins', id, event.target.value || undefined)}
@@ -220,11 +258,11 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
                     .filter((item) => item.packageId === id)
                     .map((row) => (
                       <NativeSelectOption key={row.releaseId} value={row.releaseId}>
-                        {entries.get(row.releaseId)?.label ?? row.version ?? row.releaseId}
+                        {optionName(row.releaseId)}
                       </NativeSelectOption>
                     ))}
                   {choices.pins[id] && !previous?.candidates.some((item) => item.releaseId === choices.pins[id]) && (
-                    <NativeSelectOption value={choices.pins[id]}>{choices.pins[id]}</NativeSelectOption>
+                    <NativeSelectOption value={choices.pins[id]}>{optionName(choices.pins[id]!)}</NativeSelectOption>
                   )}
                 </NativeSelect>
               </label>
@@ -261,7 +299,6 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
               {plan.result.selected.map((row) => (
                 <li key={row.releaseId}>
                   {show(row.releaseId)}{' '}
-                  {row.version && <code className="ms-1 text-muted-foreground">{row.version}</code>}
                   <ul className="ps-2 text-muted-foreground">
                     {plan.result.edges
                       .filter((edge) => edge.from?.releaseId === row.releaseId)

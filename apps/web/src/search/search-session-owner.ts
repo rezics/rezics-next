@@ -6,3 +6,15 @@ export function searchSessionOwner(session: Pick<BrowserSession, 'state' | 'subj
   if (session.state === 'signed-in' && session.subject) return JSON.stringify(['signed-in', session.subject]);
   return null;
 }
+
+/** The picker checks this hint against the prepared server reader before disclosing a private page. */
+export function searchSessionSubject(owner: string | null) {
+  if (!owner) return null;
+  try {
+    const value: unknown = JSON.parse(owner);
+    const subject = Array.isArray(value) && typeof value[1] === 'string' ? value[1] : null;
+    return subject && searchSessionOwner({ state: 'signed-in', subject }) === owner ? subject : null;
+  } catch {
+    return null;
+  }
+}

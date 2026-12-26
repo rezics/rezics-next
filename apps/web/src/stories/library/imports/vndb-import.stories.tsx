@@ -1,4 +1,8 @@
-import { VNDB_PAGE } from '../../../library/personal-list-import/contract';
+import { VndbRemoved } from '../../../library/personal-list-import/states';
+import { vndbReceiptRows } from '../../../library/personal-list-import/result-export';
+import { VndbResultList } from '../../../library/personal-list-import/result-list';
+import type { VndbEffect } from '../../../library/personal-list-import/controller';
+import { VNDB_PAGE, type VndbOutcome } from '../../../library/personal-list-import/contract';
 import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -331,6 +335,56 @@ export const Results: Story = {
     await inspectCurrentLibrary(canvasElement);
   },
 };
+// The source has gone. Only receipts retaining the same review, action and position can open a work.
+const previous = '3a208749-421e-41b9-9fe1-950b43afe995';
+const replacement = '3a208749-421e-41b9-9fe2-950b43afe995';
+const vote = 'ee7fc472-fac0-4584-8254-8cb8585ac421';
+const other = '83e139c0-4d38-4532-a24f-93e4dc1dcc30';
+const receipts: VndbOutcome[] = [
+  { ordinal: 0, reviewId: VNDB_LIFECYCLE_REVIEW, status: 'applied' },
+  { ordinal: 0, scoreReviewId: vote, status: 'applied' },
+  { ordinal: 1, reviewId: other, status: 'applied' },
+  { ordinal: 2, reviewId: previous, status: 'stale' },
+  { ordinal: 2, reviewId: replacement, status: 'stale' },
+  { ordinal: 4, reviewId: 'cd556edb-773a-4406-9a43-c0b901f9d259', status: 'failed' },
+];
+const effects: VndbEffect[] = [
+  {
+    ordinal: 0,
+    kind: 'entry-state',
+    reviewId: VNDB_LIFECYCLE_REVIEW,
+    targetId: VNDB_LIFECYCLE_TARGET,
+    status: 'applied',
+  },
+  { ordinal: 0, kind: 'score', reviewId: vote, targetId: VNDB_LIFECYCLE_TARGET, status: 'applied' },
+  { ordinal: 1, kind: 'entry-state', reviewId: other, targetId: reviewMedia[1]!.id, status: 'applied' },
+  { ordinal: 2, kind: 'entry-state', reviewId: previous, targetId: VNDB_LIFECYCLE_TARGET, status: 'stale' },
+  { ordinal: 2, kind: 'entry-state', reviewId: replacement, targetId: reviewMedia[1]!.id, status: 'stale' },
+  {
+    ordinal: 4,
+    kind: 'entry-state',
+    reviewId: 'e06639db-a5e9-412f-9930-616bc3d40e0e',
+    targetId: VNDB_LIFECYCLE_TARGET,
+    status: 'failed',
+  },
+];
+
+export const RemovedReceipts: Story = {
+  render: () => (
+    <div className="mx-auto max-w-5xl px-4 py-6">
+      <VndbRemoved outcomes={receipts} effects={effects} />
+    </div>
+  ),
+};
+export const WithdrawnReceipts: Story = {
+  render: () => (
+    <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+      <p role="status">{m.library_vndb_review_withdrawn()}</p>
+      <VndbResultList rows={vndbReceiptRows(receipts, effects)} context={{ stage: 'withdrawn' }} />
+    </div>
+  ),
+};
+
 export const LibraryReturn: Story = {
   args: { scenario: 'library' },
   play: async ({ canvasElement }) => {

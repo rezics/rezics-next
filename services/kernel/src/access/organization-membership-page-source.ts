@@ -32,7 +32,9 @@ export type MembershipPublicIdentity = {
 };
 export type OrganizationMembershipPage = {
   organizationId: string;
+  organization: Pick<MembershipPublicIdentity, 'handle' | 'displayName'>;
   viewer: {
+    handle: string | null;
     accountId: string;
     role: 'owner' | 'member';
     leave: MembershipActionAdvice;
@@ -248,7 +250,17 @@ export async function readOrganizationMembershipPage(
     requireAccessDeadline(context.deadline);
     return {
       organizationId,
-      viewer: { accountId: actor.accountId, role: viewerRole, leave },
+      organization: {
+        handle: organization.handle && organization.handle.length <= 256 ? organization.handle : null,
+        displayName:
+          organization.displayName && organization.displayName.length <= 256 ? organization.displayName : null,
+      },
+      viewer: {
+        accountId: actor.accountId,
+        handle: human.handle && human.handle.length <= 256 ? human.handle : null,
+        role: viewerRole,
+        leave,
+      },
       members,
     };
   } catch (error) {

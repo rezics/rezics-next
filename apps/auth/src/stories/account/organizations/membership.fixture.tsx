@@ -40,9 +40,10 @@ function member(id: string, handle: string | null) {
     actions: { changeRole: 'allowed', remove: 'allowed' },
   };
 }
+export const sameNameMembers = ['00000000-0000-4000-8a00-000000002200', '00000000-0000-4000-8b00-000000002200'];
 const moreMembers = [
   'Elena Park',
-  'Theo Hart',
+  'Elena Park',
   'June Santos',
   'Arun Bose',
   'May Chen',
@@ -56,7 +57,7 @@ const moreMembers = [
   'Ren Ito',
   'Sam Cole',
 ].map((displayName, index) => {
-  const id = '00000000-0000-4000-8000-0000000022' + String(index).padStart(2, '0');
+  const id = sameNameMembers[index] ?? '00000000-0000-4000-8000-0000000022' + String(index).padStart(2, '0');
   return { ...member(id, null), account: { id, kind: 'actor', displayName, handle: null } };
 });
 const lastOwner = {
@@ -163,8 +164,10 @@ function installRoster(role: Role, observation: Observation, scenario: Scenario)
       }
       return Response.json({
         organizationId,
+        organization: { handle: 'north-pier', displayName: 'North Pier Press' },
         viewer: {
           accountId: viewerId,
+          handle: role === 'owner' ? 'owner' : 'reader',
           role,
           leave: scenario === 'noLeave' ? 'unavailable' : role === 'owner' && !coOwner ? 'last-owner' : 'allowed',
         },

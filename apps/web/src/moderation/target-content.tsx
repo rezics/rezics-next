@@ -31,6 +31,34 @@ function availablePost(value: Record<string, unknown> | null) {
   return value?.availability === 'available' && !value.removed && value.body ? value : null;
 }
 
+// Keep the title subject to the same current target and reader as the evidence.
+export function ModerationTargetName({ target, id }: { target: ModerationTarget; id: string }) {
+  const session = useSession();
+  if (target.kind !== 'thread' || target.key !== 'thread:' + id) return null;
+  const evidence = moderationEvidence(target.value);
+  if (evidence) {
+    if (
+      evidence.state !== 'available' ||
+      evidence.exact ||
+      evidence.kind !== 'thread' ||
+      evidence.id !== id ||
+      evidence.thread?.id !== id ||
+      session.state !== 'signed-in' ||
+      session.subject !== evidence.viewerId
+    )
+      return null;
+    return evidence.thread.title ? <bdi>{evidence.thread.title}</bdi> : null;
+  }
+  const thread = nativeTarget(target);
+  return thread?.id === id &&
+    thread.availability === 'available' &&
+    !thread.removed &&
+    typeof thread.title === 'string' &&
+    thread.title ? (
+    <bdi>{thread.title}</bdi>
+  ) : null;
+}
+
 /** Use only the current document on screen, never the separately submitted report revision. */
 export function reviewedModerationRevision(target: ModerationTarget): string | null {
   const evidence = moderationEvidence(target.value);

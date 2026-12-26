@@ -156,8 +156,8 @@ export const SubmittedAnswer: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    await userEvent.click(await page.findByRole('button', { name: m.bd_collection_use() }));
-    await userEvent.type(page.getByLabelText(m.draft_preview_subject_id()), kestrel);
+    await userEvent.type(await page.findByRole('combobox', { name: m.conversation_release() }), 'Kestrel');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kestrel 3.2/ }));
     await userEvent.type(page.getByLabelText(m.benchmark_provider()), 'Station East');
     await userEvent.type(page.getByLabelText(m.benchmark_output()), '08:45');
     await userEvent.type(page.getByLabelText(m.benchmark_source()), 'https://example.org/december-trains');

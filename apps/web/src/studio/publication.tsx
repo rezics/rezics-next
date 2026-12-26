@@ -1,3 +1,4 @@
+import { RevisionReference } from './version-reference';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -50,7 +51,7 @@ export function SupersededRelease({
         {manuscriptCopy[locale].openBook}
       </a>
       <NativeDisclosure label={m.catalogue_technical_details({}, { locale })}>
-        {m.studio_book_history_release_title({ revision }, { locale })}
+        <RevisionReference value={revision} locale={locale} message={m.studio_book_history_release_title} full />
       </NativeDisclosure>
     </div>
   );
@@ -65,7 +66,7 @@ export function WithdrawalDetails({ revision, locale }: { revision: string; loca
       <p>{m.studio_withdraw_drafts({}, options)}</p>
       <p>{m.studio_withdraw_history({}, options)}</p>
       <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-        {m.studio_withdraw_release({ revision }, options)}
+        <RevisionReference value={revision} locale={locale} message={m.studio_withdraw_release} full />
       </NativeDisclosure>
     </div>
   );
@@ -264,9 +265,12 @@ export function StudioPublication({
           ) : null}
           {state.published.state === 'withdrawn' ? <p>{m.studio_withdraw_drafts({}, options)}</p> : releaseLinks}
           <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-            {state.published.state === 'withdrawn'
-              ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
-              : m.studio_release_receipt({ revision: state.published.revision }, options)}
+            <RevisionReference
+              full
+              message={state.published.state === 'withdrawn' ? m.studio_withdraw_receipt : m.studio_release_receipt}
+              value={state.published.revision}
+              locale={options.locale}
+            />
           </NativeDisclosure>
         </div>
       ) : null}
@@ -451,7 +455,12 @@ export function StudioPublication({
           ) : null}
           {review.target.kind === 'book' && !withdrawal ? (
             <NativeDisclosure label={m.studio_book_structure_version({}, options)}>
-              {m.studio_release_structure_revision({ revision: review.target.structureRevision }, options)}
+              <RevisionReference
+                full
+                message={m.studio_release_structure_revision}
+                value={review.target.structureRevision}
+                locale={options.locale}
+              />
             </NativeDisclosure>
           ) : null}
           {review.entries.some(({ document }) => 'documentId' in document) ? (
@@ -578,7 +587,13 @@ export function StudioPublication({
                   ) : null}
                   {book ? chapterCount(publication.entries.length) : articleCount(publication.entries.length)}
                 </p>
-                <p className="studio-break">{m.studio_release_revision({ revision: publication.revision }, options)}</p>
+                <p className="studio-break">
+                  <RevisionReference
+                    message={m.studio_release_revision}
+                    value={publication.revision}
+                    locale={options.locale}
+                  />
+                </p>
                 {publication.entries.length ? (
                   <details>
                     <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>

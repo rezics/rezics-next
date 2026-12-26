@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode } from 'react';
@@ -827,6 +828,9 @@ test('Context changes resume the exact directory page, cancel safely and retire 
   const { host } = mounted;
   const cursor = 'opaque+/book-editors==';
   const twin = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
+  const chosenCode = shortenIdentifier(fixture.editorial.id, [twin.id]);
+  const twinCode = shortenIdentifier(twin.id, [fixture.editorial.id]);
+  expect(chosenCode).not.toBe(twinCode);
   const searches = () => envelopes.filter((entry) => entry.mode === 'search').map((entry) => entry.data);
   let pending: ReturnType<typeof hold> | undefined;
   try {
@@ -837,16 +841,16 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await until(() => host.textContent!.includes(m.provider_scope_empty()));
     fixture.setDirectory([fixture.editorial, twin]);
     await click(host, m.setup_context_next());
-    await until(() => host.textContent!.includes(twin.id));
+    await until(() => host.textContent!.includes(twinCode));
     const choices = [...host.querySelectorAll('li')].filter((row) => row.textContent?.includes('Book editors'));
     expect(choices).toHaveLength(2);
-    expect(choices[0]!.textContent).toContain(fixture.editorial.id);
-    expect(choices[1]!.textContent).toContain(twin.id);
+    expect(choices[0]!.textContent).toContain(chosenCode);
+    expect(choices[1]!.textContent).toContain(twinCode);
     const staleChoose = retained(button(choices[1]!, m.provider_scope_choose()), 'onClick');
     await click(choices[0]!, m.provider_scope_choose());
     await until(() => host.textContent!.includes(m.provider_scope_selected({ label: 'Book editors' })));
-    expect(host.textContent).toContain(fixture.editorial.id);
-    expect(host.textContent).not.toContain(twin.id);
+    expect(host.textContent).toContain(chosenCode);
+    expect(host.textContent).not.toContain(twinCode);
     expect(searches()).toEqual([{ query: 'Book' }, { query: 'Book', cursor }]);
     fixture.editorial.labels.en = 'Book editors and translators';
     await load(host);
@@ -866,13 +870,13 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await flush();
     expect(window.document.activeElement?.textContent).toBe(m.rwqueuechoice_change());
     expect(host.querySelector('[role="checkbox"][aria-checked="true"]')).not.toBeNull();
-    expect(host.textContent).not.toContain(twin.id);
+    expect(host.textContent).not.toContain(twinCode);
     expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
     await click(host, providerSourceLabel('vndb'));
     expect(host.querySelector('[role="checkbox"]')).toBeNull();
     await click(host, m.rwqueuechoice_change());
-    await until(() => host.textContent!.includes(twin.id));
-    expect(host.querySelector('li[aria-current="true"]')?.textContent).toContain(fixture.editorial.id);
+    await until(() => host.textContent!.includes(twinCode));
+    expect(host.querySelector('li[aria-current="true"]')?.textContent).toContain(chosenCode);
     expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
     fixture.setDirectory([], cursor);
     await click(host, m.rwqueuechoice_previous());

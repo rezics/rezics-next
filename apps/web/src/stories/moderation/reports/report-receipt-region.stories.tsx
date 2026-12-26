@@ -96,7 +96,7 @@ export const TargetUnavailable: Story = {
     await expect(canvas.getByText(evidence)).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(canvas.getByText(`post ${submittedReport.target.id}`)).toBeVisible();
+    await expect(canvas.getByText(submittedReport.target.id)).toBeVisible();
     await expect(canvas.getByText(revisionId)).toBeVisible();
   },
 };
@@ -119,9 +119,7 @@ export const FullEvidence: Story = {
     ).toBeVisible();
     await expect(canvas.getByText(m.reporter_status_revision(), { exact: true })).toBeVisible();
     await expect(canvas.getByText(submittedReport.id, { exact: true })).toBeVisible();
-    await expect(
-      canvas.getByText(`${submittedReport.target.kind} ${submittedReport.target.id}`, { exact: true }),
-    ).toBeVisible();
+    await expect(canvas.getByText(submittedReport.target.id, { exact: true })).toBeVisible();
     await expect(canvas.getByText(revisionId, { exact: true })).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
   },
@@ -130,10 +128,16 @@ export const SubmittedDetails: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const timeline = within(canvas.getByRole('region', { name: m.reporter_status_timeline() }));
+    const marker = timeline.getByRole('button', { name: new RegExp(m.resource_id_copy()) });
+    marker.focus();
     await userEvent.tab();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByText(submittedReport.id)).toBeVisible();
-    await expect(canvas.getByText(revisionId)).toBeVisible();
+    const summary = canvas.getByText(m.reporter_status_reference(), { selector: 'summary' });
+    await expect(summary).toHaveFocus();
+    await userEvent.click(summary);
+    const references = within(canvasElement.querySelector('details')!);
+    await expect(references.getByText(submittedReport.id)).toBeVisible();
+    await expect(references.getByText(revisionId)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.reporter_status_copy() }));
     await waitFor(() =>
       expect([m.reporter_status_copied(), m.reporter_status_copy_failed()]).toContain(

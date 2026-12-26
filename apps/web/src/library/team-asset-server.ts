@@ -1,3 +1,5 @@
+import { readPageAuthors } from '../identity/read';
+import type { AccountChoice } from '../accounts/account-choice';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -54,6 +56,8 @@ const request = v.strictObject({
   locale: v.picklist(locales),
   task: v.variant('kind', [
     v.strictObject({ kind: v.literal('access') }),
+    v.strictObject({ kind: v.literal('licenses'), ownerId: uuid, before: v.optional(uuid), orderId: v.optional(uuid) }),
+    v.strictObject({ kind: v.literal('members'), ids: v.pipe(v.array(uuid), v.minLength(1), v.maxLength(12)) }),
     v.strictObject({
       kind: v.literal('page'),
       ownerId: uuid,
@@ -72,6 +76,8 @@ export type TeamTask = v.InferOutput<typeof request>['task'];
 export type TeamResult =
   | { kind: 'access'; write: boolean; upload: boolean; download: boolean }
   | { kind: 'page'; page: AssetWorkspacePage }
+  | { kind: 'licenses'; ownerId: string; licenses: NonNullable<AssetWorkspacePage['licenses']> }
+  | { kind: 'members'; accounts: AccountChoice[] }
   | { kind: 'receipt'; receipt: AssetWorkspaceReceipt }
   | { kind: 'uploaded'; received: number }
   | { kind: 'file'; file: ShopChunk }
@@ -117,6 +123,31 @@ export const workspaceRequest = createServerFn({ method: 'POST' })
           upload: operations.has('asset_workspace.upload'),
           download: operations.has('asset_workspace.file'),
         };
+      }
+      if (task.kind === 'members') {
+        // Supplement an existing roster with public names only. Changes always recheck membership.
+        const identities = await readPageAuthors(kernelClient(data.locale), task.ids, req.signal);
+        const accounts: AccountChoice[] = [];
+        for (const person of Object.values(identities ?? {})) {
+          if (person.state !== 'active') continue;
+          const { id, kind, displayName, handle } = person;
+          accounts.push({ id, kind, displayName, handle });
+        }
+        return { kind: 'members', accounts };
+      }
+      if (task.kind === 'licenses') {
+        const result = await api.get({
+          query: {
+            ownerId: task.ownerId,
+            view: 'licenses',
+            ...(task.before ? { before: task.before } : {}),
+            ...(task.orderId ? { orderId: task.orderId } : {}),
+          },
+          fetch,
+        });
+        const page = result.data;
+        if (!page?.licenses || page.ownerId !== task.ownerId || page.role !== 'owner') return refuse(result.status);
+        return { kind: 'licenses', ownerId: page.ownerId, licenses: page.licenses };
       }
       if (task.kind === 'page') {
         const result = await api.get({

@@ -56,7 +56,7 @@ Reopen the manager after changing the toggle. Reload the extension if Chrome sti
    Web's existing contribution flow. No source upload, sign-in or publication happens in Scripts.
    A local digest helps compare files. Check publisher identity and licensing independently.
 
-6. In **Community**, enter a Package Release title or exact ID. Review its evidence and follow the
+6. In **Community**, search by Package Release title or paste its REZICS link or exact ID. Review its evidence and follow the
    publisher link to obtain the file. Select the downloaded file on that row. Scripts rechecks the
    public release, verifies the length, SHA-256 and version, and adds the source for local review.
    A match establishes byte identity. Inspect the source before installation. Community sends a

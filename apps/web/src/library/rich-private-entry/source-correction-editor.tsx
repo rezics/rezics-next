@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -597,12 +598,10 @@ export function SourceCorrectionEditor({
       <header className="space-y-1">
         <h4 className="font-semibold">{m.library_rich_entry_source_correction_heading()}</h4>
         <p className="text-sm text-muted-foreground">{m.library_rich_entry_source_correction_help()}</p>
-        <p className="text-sm">
-          {m.library_rich_entry_review_binding({
-            provider: baseline.provider,
-            recordId: baseline.recordId,
-            revision: baseline.revision,
-          })}
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm [overflow-wrap:anywhere]">
+          <bdi>{baseline.provider}</bdi>
+          <ResourceIdentifier full value={baseline.recordId} label={m.library_rich_entry_record()} />
+          <span className="text-muted-foreground">{m.changes_revision({ revision: baseline.revision })}</span>
         </p>
       </header>
 

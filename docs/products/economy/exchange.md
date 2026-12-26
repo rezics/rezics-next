@@ -19,6 +19,8 @@ Cancellation frees only the portion still available to cancel.
 
 ## Trace a fill
 
-Use its [Wallet](wallet.md) receipt to follow the units and fees. An accepted order
-can wait for a match, and a match can await settlement. For a particular numbered
+An accepted order can wait for a match, and a match can await settlement.
+Once a fill settles, open either asset's [Wallet](wallet.md) statement to follow its
+units and fees. If fills look identical, the short references beside the links
+distinguish their entries. Select a reference to copy it in full. For a particular numbered
 copy, use the [item market](market.md) instead.

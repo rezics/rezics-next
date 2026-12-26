@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../resource-identifier';
+import { PreviewSubjectFields, previewTargets } from './preview-subject-fields';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -9,6 +11,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef, useState, ty
 import { m } from '../../paraglide/messages.js';
 import { AnonymousSessionContext } from '../../session/query';
 import { FeatureSlotsProvider } from '../../shell/feature-slots';
+import { referenceId } from '../../subject/pasted-reference';
 import { accountHref } from '../../subject/subject-href';
 import { dataComponents, PageData } from './data';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
@@ -116,7 +119,6 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
   const addressId = `${instance}-address`;
   const addressHelpId = `${instance}-address-help`;
   const realmId = `${instance}-realm`;
-  const realmHelpId = `${instance}-realm-help`;
   const headId = `${instance}-head`;
   const profileId = `${instance}-profile`;
   const templateId = `${instance}-template`;
@@ -130,10 +132,16 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
   const previewControlClass = 'ui-control';
   const previewSelectClass = 'w-full min-w-0 max-w-full';
   const [kind, setKind] = useState<'subject' | 'route'>(initial?.ok && 'route' in initial.target ? 'route' : 'subject');
-  const [address, setAddress] = useState(
-    initial?.ok ? ('subject' in initial.target ? initial.target.subject : initial.target.route) : '',
-  );
-  const [realm, setRealm] = useState(initial?.ok && 'subject' in initial.target ? (initial.target.realm ?? '') : '');
+  const [route, setRoute] = useState(initial?.ok && 'route' in initial.target ? initial.target.route : '');
+  const [choosing, setChoosing] = useState(false);
+  const [targets, setTargets] = useState(() => {
+    if (!initial?.ok || !('subject' in initial.target)) return previewTargets(locale);
+    return {
+      ...previewTargets(locale, initial.page),
+      subject: initial.target.subject,
+      realm: initial.target.realm ?? '',
+    };
+  });
   const [inspection, setInspection] = useState<PreviewInspection>(() =>
     initial ? { status: 'complete', context: { locale, read }, result: initial } : { status: 'idle' },
   );
@@ -183,9 +191,16 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
 
   async function inspect(event: FormEvent) {
     event.preventDefault();
-    if (!mounted.current) return;
+    if (!mounted.current || choosing || (kind === 'subject' && !targets.subject.trim())) return;
     const context = { locale, read };
     retire();
+    if (
+      kind === 'subject' &&
+      (!referenceId.test(targets.subject.trim()) || (targets.realm.trim() && !referenceId.test(targets.realm.trim())))
+    ) {
+      setInspection({ status: 'complete', context, result: { ok: false, reason: 'invalid' } });
+      return;
+    }
     const serial = request.current;
     const controller = new AbortController();
     lifetime.current = controller;
@@ -193,10 +208,10 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
     const input: PresentationPreviewInput = {
       target:
         kind === 'route'
-          ? { route: address.trim() }
+          ? { route: route.trim() }
           : {
-              subject: address.trim(),
-              ...(realm.trim() ? { realm: realm.trim() } : {}),
+              subject: targets.subject.trim(),
+              ...(targets.realm.trim() ? { realm: targets.realm.trim() } : {}),
             },
       locale: context.locale,
     };
@@ -229,9 +244,11 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
         </p>
       </header>
       <form onSubmit={inspect} className="space-y-3" aria-busy={busy}>
-        <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
           <Field className="min-w-0">
-            <FieldLabel htmlFor={kindId}>{m.presentation_preview_target({}, o)}</FieldLabel>
+            <FieldLabel className={kind === 'subject' ? 'sm:min-h-8' : undefined} htmlFor={kindId}>
+              {m.presentation_preview_target({}, o)}
+            </FieldLabel>
             <SharedSelect.Select
               value={kind}
               items={[
@@ -242,8 +259,9 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
                 if (value === null) return;
                 clear();
                 setKind(value as 'subject' | 'route');
-                setAddress('');
-                setRealm('');
+                setRoute('');
+                setTargets(previewTargets(locale));
+                setChoosing(false);
               }}
             >
               <SharedSelect.SelectTrigger id={kindId} className={previewSelectClass}>
@@ -259,50 +277,49 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               </SharedSelect.SelectContent>
             </SharedSelect.Select>
           </Field>
-          <Field className="min-w-0">
-            <FieldLabel htmlFor={addressId}>
-              {kind === 'subject' ? m.draft_preview_subject_id({}, o) : m.presentation_preview_route({}, o)}
-            </FieldLabel>
-            <Input
-              id={addressId}
-              value={address}
+          {kind === 'subject' ? (
+            <PreviewSubjectFields
+              locale={locale}
+              addressId={addressId}
+              realmId={realmId}
+              value={targets}
+              verifiedPage={result?.ok ? result.page : undefined}
+              change={(next) => {
+                if (next.subject !== targets.subject || next.realm !== targets.realm) clear();
+                setTargets(next);
+              }}
+              onEditingChange={setChoosing}
               required
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={kind === 'subject' ? 36 : 256}
-              aria-describedby={addressHelpId}
-              onChange={(event) => {
-                clear();
-                setAddress(event.target.value);
-              }}
             />
-            <p id={addressHelpId} className="text-sm text-muted-foreground wrap-anywhere">
-              {kind === 'subject' ? m.draft_preview_subject_help({}, o) : m.draft_preview_route_help({}, o)}
-            </p>
-          </Field>
+          ) : (
+            <Field className="min-w-0">
+              <FieldLabel htmlFor={addressId}>{m.presentation_preview_route({}, o)}</FieldLabel>
+              <Input
+                id={addressId}
+                value={route}
+                required
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={256}
+                aria-describedby={addressHelpId}
+                onChange={(event) => {
+                  clear();
+                  setRoute(event.target.value);
+                }}
+              />
+              <p id={addressHelpId} className="text-sm text-muted-foreground wrap-anywhere">
+                {m.draft_preview_route_help({}, o)}
+              </p>
+            </Field>
+          )}
         </div>
-        {kind === 'subject' && (
-          <Field>
-            <FieldLabel htmlFor={realmId}>{m.presentation_preview_realm({}, o)}</FieldLabel>
-            <Input
-              id={realmId}
-              value={realm}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={36}
-              aria-describedby={realmHelpId}
-              onChange={(event) => {
-                clear();
-                setRealm(event.target.value);
-              }}
-            />
-            <p id={realmHelpId} className="text-sm text-muted-foreground wrap-anywhere">
-              {m.presentation_preview_realm_help({}, o)}
-            </p>
-          </Field>
-        )}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" className={previewControlClass} disabled={busy} ref={closeFocus.inspectRef}>
+          <Button
+            type="submit"
+            className={previewControlClass}
+            disabled={busy || choosing || (kind === 'subject' && !targets.subject.trim())}
+            ref={closeFocus.inspectRef}
+          >
             {busy ? m.presentation_preview_loading({}, o) : m.presentation_preview_inspect({}, o)}
           </Button>
           {busy && (
@@ -355,16 +372,26 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
                   <dt id={profileId} className="text-muted-foreground wrap-anywhere">
                     {m.presentation_preview_profile({}, o)}
                   </dt>
-                  <dd tabIndex={0} aria-labelledby={profileId} className={`${referenceClassName} font-mono`}>
-                    {result.page.profile}
+                  <dd aria-labelledby={profileId} className={`${referenceClassName} font-mono`}>
+                    <ResourceIdentifier
+                      label={m.presentation_preview_profile({}, o)}
+                      locale={locale}
+                      value={result.page.profile}
+                      full
+                    />
                   </dd>
                   {result.page.subject && (
                     <>
                       <dt id={subjectId} className="text-muted-foreground wrap-anywhere">
                         {m.presentation_preview_terminal({}, o)}
                       </dt>
-                      <dd tabIndex={0} aria-labelledby={subjectId} className={`${referenceClassName} font-mono`}>
-                        {result.page.subject}
+                      <dd aria-labelledby={subjectId} className={`${referenceClassName} font-mono`}>
+                        <ResourceIdentifier
+                          label={m.presentation_preview_terminal({}, o)}
+                          locale={locale}
+                          value={result.page.subject}
+                          full
+                        />
                       </dd>
                     </>
                   )}
@@ -373,11 +400,16 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
                       <dt id={contextId} className="text-muted-foreground wrap-anywhere">
                         {m.presentation_preview_context({}, o)}
                       </dt>
-                      <dd tabIndex={0} aria-labelledby={contextId} className={referenceClassName}>
+                      <dd aria-labelledby={contextId} className={referenceClassName}>
                         {result.page.context.population.kind === 'realm'
                           ? `${result.page.context.population.title} · `
                           : ''}
-                        {result.page.context.id}
+                        <ResourceIdentifier
+                          label={m.presentation_preview_context({}, o)}
+                          locale={locale}
+                          value={result.page.context.id}
+                          full
+                        />
                       </dd>
                     </>
                   )}
@@ -401,7 +433,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
           </div>
           <div data-slot="published-presentation-preview" className="min-w-0 border-t border-border pt-6">
             <PublishedPresentationPage
-              key={`${result.page.profile}:${result.page.subject}:${request.current}`}
+              key={JSON.stringify([result.page.profile, result.page.subject, request.current])}
               result={result}
             />
           </div>

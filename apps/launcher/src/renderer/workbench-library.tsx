@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type { WorkbenchContext, WorkbenchContribution } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,10 +25,12 @@ export function useContributions(api: ContributionsApi, instanceId?: string) {
 export function WorkbenchCommand({
   api,
   command,
+  label,
   instanceId,
 }: {
   api: ContributionsApi;
   command: WorkbenchContribution;
+  label?: string;
   instanceId: string | undefined;
 }) {
   const field = useId();
@@ -34,7 +38,7 @@ export function WorkbenchCommand({
   const [output, setOutput] = useState<string>();
   const action = useAction();
   return (
-    <NativeDisclosure label={command.title}>
+    <NativeDisclosure label={label ?? command.title}>
       <form
         className="grid min-w-0 gap-2 wrap-anywhere"
         onSubmit={(event) => {
@@ -51,7 +55,9 @@ export function WorkbenchCommand({
           });
         }}
       >
-        <p className="muted">{command.id}</p>
+        <p className="muted">
+          Runs in <bdi>{command.extension}</bdi> <Identifier value={command.id} label="Command" />
+        </p>
         <Field>
           <FieldLabel htmlFor={field}>Command input (optional)</FieldLabel>
           <div className="flex flex-wrap gap-2">
@@ -93,6 +99,17 @@ export function Contributions({
   context: WorkbenchContext;
   instanceId?: string;
 }) {
+  const owners = new Map(context.surfaceSources?.map((item) => [item.extension, item.name]));
+  const repeated = identityPeers(
+    context.commands,
+    (row) => row.id,
+    (row) => [row.title],
+  );
+  const peers = identityPeers(
+    context.commands,
+    (row) => row.id,
+    (row) => [row.title, owners.get(row.extension) ?? row.extension],
+  );
   return (
     <>
       {context.views
@@ -100,7 +117,9 @@ export function Contributions({
         .map((view) => (
           <section key={view.id} className="grid min-w-0 gap-1 border-t border-border py-4 wrap-anywhere">
             <h2>{view.title}</h2>
-            <p className="muted">{view.extension}</p>
+            <p className="muted">
+              From <bdi>{owners.get(view.extension) ?? view.extension}</bdi>
+            </p>
             <p className="whitespace-pre-wrap text-sm">{view.text}</p>
           </section>
         ))}
@@ -108,7 +127,19 @@ export function Contributions({
         <section className="grid min-w-0 gap-1 border-t border-border py-4 wrap-anywhere">
           <h2>Extension commands</h2>
           {context.commands.map((command) => (
-            <WorkbenchCommand key={command.id} api={api} instanceId={instanceId} command={command} />
+            <WorkbenchCommand
+              label={[
+                command.title,
+                repeated.has(command.id) && (owners.get(command.extension) ?? command.extension),
+                peers.has(command.id) && shortenIdentifier(command.id, peers.get(command.id)),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              key={command.id}
+              api={api}
+              instanceId={instanceId}
+              command={command}
+            />
           ))}
         </section>
       )}

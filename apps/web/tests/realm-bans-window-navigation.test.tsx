@@ -84,7 +84,7 @@ test('exact inspection and Stay preserve review; Leave retires it before rereadi
     write: async () => (++writes, { ok: false, reason: 'unavailable' }),
   });
   await activate(m.realm_bans_next());
-  const account = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+  const account = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(account, realm);
     account.dispatchEvent(new window.Event('input', { bubbles: true }));

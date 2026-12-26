@@ -1567,7 +1567,9 @@ Desktop Subject pins use a credential-free, rate-limited `HEAD /_desktop/public-
 storing or reopening a pin. The current anonymous Global `pages.read` must resolve that exact Subject and its
 planned Subject body. `204` admits that identity. Concealment and identity redirects return `404`. Both outcomes
 echo the exact ID and locale in `X-Rezics-Public-Subject` and `X-Rezics-Public-Locale`, with `private, no-store`.
-An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
+Only an admitted 204 may include a localized public title in the percent-encoded
+`X-Rezics-Public-Title` header, limited to 48 Unicode code points and 576 encoded bytes. It supplies an
+in-memory Desktop menu label only. An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
 and reads current disclosure when opened.
 
 ### Selected-fact sources
@@ -1597,6 +1599,26 @@ bibliography, editorial notes and navigation preview. Retain all uses within the
 referenced footnotes of the displayed document. Leave the full reader reachable even without citations.
 It offers views by fact and by source when citations exist. Opening a use moves focus to the exact value.
 The return control restores the same citation disclosure. A general visit with `#references` starts by source.
+
+**Citation coverage.** On a general Sources visit choose **Coverage** or open `/subjects/{id}/{slug}/sources#coverage`.
+For example, a recording's booklet names a performer on two pages. Both uses count once for that credit.
+If the booklet and the album catalogue both identify the composition, each counts the composition once and neither
+is its only reference. Open **Values** for either entry, **Only reference** for a smaller set citing that
+entry alone, or **No citations shown** for gaps. **View fact** opens the exact selected value with its locators.
+**Back to coverage** returns to that value in the expanded group. In **By fact**, the field finder gives
+the cited fraction for fields with a mixture of cited and uncited values.
+
+This [analysis](entity-analysis.md) counts displayed statements in this Subject reading, including separate
+values of the same field. It uses the numbered bibliography above. Reference counts may overlap, and
+different entries can describe the same source. Count only citations attached to a value. A cited work,
+provider credit, or external link cannot support a statement just by appearing on the page. No citation
+shown means the reader sees none here. Visibility and source quality cannot be inferred from these counts.
+
+Use the current reader, language, Context, rank and spoiler selection. Start in field order and stop before
+a value would exceed 100 values or 200 displayed citation parts in total. Mark a partial comparison, or
+show an unavailable comparison if the first value cannot fit. **By fact** keeps the full reading. Reuse
+the existing bibliography in memory, with one expanded group and no additional requests. A new reading
+retires the comparison and its return target. Focused synopsis visits keep their own evidence.
 
 Keep the selected synopsis separate from a general Sources visit. Only the active disclosed passage can publish
 its statement, footnotes and correction controls to this Subject’s footer. Switching languages or candidates,
@@ -3060,7 +3082,9 @@ admits them. Display labels, redirected subjects and a concept alone cannot iden
 
 Association identity binds subject, candidate (`associationId`), released property, concept target, Global context,
 qualifier key (including spoiler) and optional release/revision supplied by native admission. Inspecting meaning reuses
-the existing value-explanation and Changes destinations.
+the existing value-explanation and Changes destinations. Matching property and concept labels carry a short
+association reference through selection. Association and provenance gives the exact reference, property,
+and supplied release and revision. The private assessment keeps its original operands when a linked summary moves.
 
 Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
 
@@ -3122,8 +3146,9 @@ The provider record link in Subject ratings and the selected Global classificati
 Sources route with the admitted provider and the exact `observation.digest` supplied by the current public source row.
 Rows without that optional digest keep the existing generic Sources destination; the Web consumer never invents or
 accepts a guessed digest from an input field. The route retains its current Realm context and uses the canonical
-Subject identity. The URL carries provider and digest only; provider alias, record, payload and signed history cursor
-remain in the mounted reader.
+Subject identity. The URL carries only the provider and digest. The mounted reader retains the
+alias, record, payload and signed history cursor. Keep the provider’s record code intact on the link. A digest
+shown beside a report copies the entire value. The imported score’s source details show the complete digest.
 
 Sources search validation preserves the URL's `provider` key through repeated router validation; conversion to the
 reader's `source` operand happens only when mounting the observation panel.

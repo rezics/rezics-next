@@ -1762,24 +1762,23 @@ Show work identity guidance only for a selected CreativeWork or its subtypes in 
 A specialist creator’s guide link can return to its direct creation entry. Keep private draft tokens and
 contextual addresses out of that return.
 
-Decision: the active guide opens on the first bounded page and provides separate localized label-prefix and
-exact-Type-ID inputs; next-page navigation follows the current prefix cursor. Active browsing uses the released
-Type directory and exact selected-Type descriptors. An explicit release digest continues to mean its immutable
-historical release.
-Decision: missing qualifier definitions on an exact Type descriptor are completed from that descriptor's
-release digest through the existing immutable release reader; admitted fields stay the descriptor's list, and
-a missing pin stays unread rather than becoming the active bundle.
-Decision: a pinned field opened from a validated editor return offers Compare current definition. That view
-resolves the original exact digest and the active pointer's exact digest independently, shows native
-differences side by side, and never substitutes the current release for an unavailable pin. Label differences
-are not definition changes. Comparison does not require the return URL, but the Compare control does.
-Decision: comparison reads stay bounded to the active pointer and the two exact releases; Type directory
-search is not used. Opening, switching and closing comparison keeps the original editor return, including
-its field and statement.
+Open the first bounded page of the released Type directory with a localized label-prefix search. Offer
+exact Type ID lookup in a separate disclosure. Follow the current prefix cursor for the next page. Keep
+previous rows visible and busy while the next page or prefix resolves. A different address retires local
+choices. Show results beside the selection on desktop. Keep phone lists short enough to reach the selection.
 
-Keep the selected Type ID beside its meaning. Show label-prefix results and the selected Type together on
-desktop. On phones keep the result list short enough to reach the selection. During paging and prefix changes
-keep the previous rows visible and busy until the new page resolves. A different address retires local choices.
+Lead with names in Type and field lists. Show a short reference for matching names, missing labels or a
+field found only through its ID. Keep the selected Type ID beside its meaning and let readers copy the
+exact value. Keep field identifiers with their definitions and release digests with their release.
+
+Read the exact selected Type descriptor. Complete missing qualifiers from its release digest through the
+immutable release reader and retain the descriptor's admitted fields. An explicit digest always identifies
+its historical release. Leave an unavailable pin unread.
+
+Offer Compare current definition on a pinned field opened with a validated editor return. A direct comparison
+can open without a return address. Resolve the active pointer and the two exact releases independently of
+directory search. Show native differences side by side and distinguish label changes from definition changes.
+Preserve the original editor return, field and statement when opening, switching and closing comparison.
 
 ### Publish a definition
 

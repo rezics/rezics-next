@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -143,11 +144,7 @@ export function AppealReviewDetail({
       />
       <ModerationActionRegion title={m.moderation_appeal_review()}>
         {originalTarget ? (
-          <ModerationActionTarget
-            kind={targetKindLabel(originalTarget.kind)}
-            id={originalTarget.id}
-            reference={{ label: m.moderation_case_details_appeal_id(), value: appeal.id }}
-          />
+          <ModerationActionTarget kind={targetKindLabel(originalTarget.kind)} id={originalTarget.id} />
         ) : (
           <p className="text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
         )}
@@ -179,7 +176,7 @@ export function AppealReviewDetail({
             ? [
                 {
                   label: m.moderation_appeal_original_target_label(),
-                  value: `${targetKindLabel(originalTarget.kind)} ${originalTarget.id}`,
+                  value: originalTarget.id,
                 },
               ]
             : []),
@@ -221,11 +218,12 @@ function CurrentDestination({ context }: { context: AppealTargetContext | undefi
     <div className="space-y-1 text-sm">
       <p className="wrap-anywhere">
         <Badge variant="outline">{targetKindLabel(destination.kind)}</Badge>{' '}
-        <code className="break-all">{destination.id}</code>
+        <ResourceIdentifier label={targetKindLabel(destination.kind)} value={destination.id} />
       </p>
       {destination.kind === 'thread' ? (
         <p className="wrap-anywhere">
-          {m.reporter_status_board()} <code className="break-all">{destination.boardId}</code>
+          {m.reporter_status_board()}{' '}
+          <ResourceIdentifier label={m.reporter_status_board()} value={destination.boardId} />
         </p>
       ) : null}
     </div>

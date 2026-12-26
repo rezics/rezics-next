@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
@@ -233,7 +234,7 @@ export const SelectedAppeal: Story = {
     await expect(within(decision).getByText(selectedAppeal.decision.statement)).toBeVisible();
     const target = view.getByRole('region', { name: m.moderation_current_target_label() });
     await expect(within(target).getByText(m.moderation_appeal_context_concealed())).toBeVisible();
-    await expect(view.getByText(selectedAppeal.decision.target!.id, { exact: true })).toBeVisible();
+    await expect(view.getByText(shortenIdentifier(selectedAppeal.decision.target!.id), { exact: true })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_uphold_action() })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_reverse_action() })).toBeVisible();
     const back = view.getByRole('link', { name: m.moderation_workbench_history_return() });

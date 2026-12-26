@@ -52,6 +52,10 @@ under its original authority, preserving predecessor history. If the selection f
 roster offers Retry at that coordinate directly. Neither path reopens the account or repeats a command.
 Returning restores keyboard focus to the still-current account button, otherwise the heading.
 
+When a disclosed member has no handle, compare the visible account references on the current page.
+Reuse the resulting short reference for inspection and action review of that exact account.
+Copying returns the full ID. The short text stays out of command and recovery data.
+
 Refresh account rechecks the ready selection's membership and action advice at the same roster coordinate.
 It uses the original selection address without a command intent. An entered absence can become a current
 membership, including after a temporary failure and an explicit retry of that read.
@@ -177,12 +181,12 @@ route and `admin-api.ts`; `/home/edge/projects/rezics/rezics/apps/web/features/r
 Open Members from Community in Manage Realm. A ready roster supplies the Realm name and authorizes the return
 to `/realms/$id/manage?section=community`. All other states link to the public Realm by ID without preloading it.
 A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages)
-found that public navigation displaced the first management input on phones. Put the exact Account lookup and
+found that public navigation displaced the first management input on phones. Put the Account lookup and
 roster directly below the title. Keep the section rail in Manage Realm. This destination has one roster.
 
 On desktop and phone, match a name to the supplied reference and membership state before inspecting the
-Account. A concealed row has no identity or controls. A row selection or exact ID lookup replaces the roster
-with one inspection. Keep the Account and Realm references available for review. Show addition, removal and
+Account. A concealed row has no identity or controls. A row selection, exact handle, profile link or Account ID opens one inspection.
+A handle lookup only addresses the selected read. Use that read for identity, membership proof and actions. Keep the Account and Realm references available for review. Show addition, removal and
 ban actions only on their own advice. Escape cancels an open add or remove review first. Closing an inspection
 restores the original roster coordinate and a still-current trigger or the roster heading.
 

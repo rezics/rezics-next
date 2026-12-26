@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ImportDetails } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type {
@@ -118,11 +119,13 @@ export function BangumiScoreReviewPanel({
                 })}
               </p>
               <ImportDetails>
-                <p>{m.library_bangumi_score_question_id({ id: review.native.questionId })}</p>
+                <dl>
+                  <IdentifierDetail label={m.library_bangumi_score_question_id()} value={review.native.questionId} />
+                </dl>
               </ImportDetails>
             </div>
           ) : (
-            <p className="text-sm">{m.library_bangumi_score_question_unavailable({ id: review.native.questionId })}</p>
+            <p className="text-sm">{m.library_bangumi_score_question_unavailable()}</p>
           )}
           <p className="h-auto text-sm [overflow-wrap:anywhere]">
             {current === null
@@ -197,8 +200,7 @@ export function BangumiScoreConfirmation({
 }) {
   const review = row.scoreReview;
   const selection = review?.native.selection ?? { action: 'preserve' as const };
-  const question =
-    review?.native.question?.label || review?.native.questionId || m.library_bangumi_score_question_missing();
+  const question = review?.native.question?.label || m.library_bangumi_score_question_missing();
   const revision = review?.native.question?.revision;
   const missingTarget = selection.action !== 'preserve' && !row.target;
   const missingQuestion = selection.action !== 'preserve' && !review?.native.question;

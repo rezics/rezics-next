@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -718,9 +719,7 @@ export const IndependentRecovery: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_open({}, options) }));
     await expect(await canvas.findByText(m.knowledge_history_unavailable({}, options))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry({}, options) }));
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_left({}, options)}: ${knowledgeRevisionId}` }),
-    ).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: 'A promise at the lighthouse', level: 3 })).toBeVisible();
     await expect(title).toHaveValue('Keep this local interpretation');
   },
 };
@@ -746,7 +745,9 @@ export const PublicationReturn: Story = {
     const details = preview.getByText(m.knowledge_workspace_details({}, options), { selector: 'summary' });
     await expect(details.closest('details')).not.toHaveAttribute('open');
     await userEvent.click(details);
-    await expect(within(details.closest('details')!).getAllByText(knowledgeOtherRevisionId)[0]).toBeVisible();
+    await expect(
+      within(details.closest('details')!).getAllByText(shortenIdentifier(knowledgeOtherRevisionId))[0],
+    ).toBeVisible();
     await expect(preview.getAllByText(publicCitation).length).toBeGreaterThan(0);
     await expect(preview.queryByText(privateCitation)).toBeNull();
     await expect(region.queryByRole('link', { name: m.knowledge_publication_exact({}, options) })).toBeNull();
@@ -761,7 +762,7 @@ export const PublicationReturn: Story = {
     await expect(canvas.getByRole('heading', { level: 1, name: documentTitle })).toBeVisible();
     await expect(canvas.getAllByText(publicCitation).length).toBeGreaterThan(0);
     await expect(canvas.queryByText(privateCitation)).toBeNull();
-    await expect(canvas.queryByText(notebookId)).toBeNull();
+    await expect(canvas.queryByText(shortenIdentifier(notebookId))).toBeNull();
     await expect(canvas.queryByText('Inspiration: the offered cup')).toBeNull();
     const editor = canvas.getByRole('link', { name: m.knowledge_workspace_return_editor({}, options) });
     await expect(new URL((editor as HTMLAnchorElement).href).pathname).toMatch(

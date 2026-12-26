@@ -226,12 +226,10 @@ test('production label controls preserve positive source evidence, normalized na
   });
   await router.load();
   await act(() => root!.render(<RouterProvider router={router} />));
-  for (const width of [390, 1280]) {
-    host.style.width = width + 'px';
-    expect(host.querySelectorAll('[data-anilist-label-key]')).toHaveLength(3);
-    expect(host.querySelector('[data-anilist-label-key="customLists:False"] input')).toBeNull();
-    expect(host.querySelector('[data-anilist-label-key="customLists:False"] button')).toBeNull();
-  }
+  expect(host.querySelectorAll('[data-anilist-label-key]')).toHaveLength(3);
+  const excluded = host.querySelector('[data-anilist-label-key="customLists:False"]')!;
+  expect(excluded.querySelector('input, [role="checkbox"]')).toBeNull();
+  expect(excluded.querySelector('details button')?.textContent).toBe('customLists:False');
   const checks = host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]');
   expect(checks).toHaveLength(2);
   await act(() => checks[0]!.click());

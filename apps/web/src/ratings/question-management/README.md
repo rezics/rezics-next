@@ -16,7 +16,10 @@ kept the selected scope visible beside the matching list. Here the active direct
 definition on wide screens. On phones the definition and its actions come first, with a keyboard jump to the
 directory. The exact selection can be retired or outside the current page. It owns its own caption history.
 A directory row gives the caption once, the rated object, range and step. The immutable meaning, scale and
-revision details come from the selected observation.
+revision details come from the selected observation. For matching captions on the same rated object and
+scale, show the same short reference in the directory, selected definition and confirmation. The definition
+revision disclosure offers the exact question reference. Caption history uses admitted author names and handles.
+Unnamed authors retain a copyable reference alongside their account status. Never infer an author from the viewer.
 
 Review one change at a time. Creation includes the rated object and scale in departure protection even before
 typing a caption. Caption review uses the current caption revision. Lifecycle confirmation names the selected

@@ -32,8 +32,10 @@ Check the destination in the restore preview before continuing.
 
 ## Associate an installation
 
-In **Settings**, choose **Installed from** for this installation and optionally paste the game's REZICS
-Subject ID. Clear the field to unlink the game. These changes preserve the installation ID, saves and
+In **Settings**, choose **Installed from** for this installation and optionally link the game to its REZICS
+catalogue entry. Search the public catalogue by title, REZICS link or exact identifier and choose the matching game.
+Only an explicit lookup sends text to the catalogue. Existing links stay in place until replaced or removed with
+**Remove link**. These changes preserve the installation ID, saves and
 manual collection memberships. [Saved searches](library.md#installation-and-ownership) and linked
 matches update from the new values. Ownership on any store is independent of these local settings.
 

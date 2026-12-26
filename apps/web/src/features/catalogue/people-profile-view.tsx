@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { profileFieldTarget } from './correction-field-address';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -183,17 +184,7 @@ function ProfileIntro({
               triggerLabel={`${m.people_profile_credit({}, o)} · ${m.profile_work_reference_details({}, o)}`}
             >
               <dl className="grid min-w-0 gap-2 py-2">
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground">{m.profile_work_reference_subject({}, o)}</dt>
-                  <dd className="min-w-0">
-                    <code
-                      tabIndex={0}
-                      className="block max-w-full select-text whitespace-normal [overflow-wrap:anywhere]"
-                    >
-                      {work.id}
-                    </code>
-                  </dd>
-                </div>
+                <IdentifierDetail label={m.profile_work_reference_subject({}, o)} value={work.id} locale={locale} />
               </dl>
             </ResourceDetails>
           </ContentItemFrame>

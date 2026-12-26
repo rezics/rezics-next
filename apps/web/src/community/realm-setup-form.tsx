@@ -12,7 +12,8 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
-import { ManagementReference } from './members/management-ui';
+import { IdentifierDetail } from '../resource-identifier';
+import { ManagementReferences } from './members/management-ui';
 import { isRealmContextId } from './realm-context';
 import { ContextIdentity, SetupContextPickerField } from './setup-context-picker-field';
 import {
@@ -460,12 +461,12 @@ function RealmSetupFormVisit({
             ) : null}
           </div>
           {!realm && (
-            <div className="text-sm">
+            <div className="flex items-center gap-2 text-sm">
               <p>{m.realm_setup_membership_hint()}</p>
               {caller.binding.subject && (
-                <p className="text-muted-foreground">
-                  {m.lifecycle_account_id()} · <ManagementReference>{caller.binding.subject}</ManagementReference>
-                </p>
+                <ManagementReferences>
+                  <IdentifierDetail value={caller.binding.subject} label={m.lifecycle_account_id()} />
+                </ManagementReferences>
               )}
             </div>
           )}

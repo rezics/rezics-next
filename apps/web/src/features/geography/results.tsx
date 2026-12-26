@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ListRow } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -107,6 +108,11 @@ export function GeoResultList({
 
   const heading = useRef<HTMLHeadingElement>(null);
   const rowPrefix = useId();
+  const namesakes = identityPeers(
+    page?.items ?? [],
+    (row) => row.subjectId,
+    (row) => [row.label, row.kind, row.distanceMeters === undefined ? null : Math.round(row.distanceMeters / 100)],
+  );
   const scrollRegion = useRef<HTMLDivElement>(null);
   function changePage(trail: readonly string[]) {
     heading.current?.focus();
@@ -181,6 +187,11 @@ export function GeoResultList({
                   />
                   <span id={rowPrefix + row.id} className="text-base font-semibold leading-snug wrap-anywhere">
                     {row.label}
+                    {namesakes.has(row.subjectId) && (
+                      <bdi dir="ltr" className="ms-1 font-mono text-xs font-normal text-muted-foreground">
+                        {shortenIdentifier(row.subjectId, namesakes.get(row.subjectId))}
+                      </bdi>
+                    )}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {layerLabel(row.kind, locale)}

@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { searchSubjectChoices } from '../subject/choice-search';
 import { pickText } from '@rezics/composition';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverOf, coverSubject } from '../media/summary';
@@ -6,7 +7,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { SuggestionResult } from '../search/suggestions';
-import { pickerSuggestionHref } from '../search/picker-suggestions';
+import { pickerSuggestionRequest } from '../search/picker-suggestions';
 import { hitYear } from '../search/results';
 import type { LibrarySubject } from './reads';
 import { displayLibraryTitle } from './title';
@@ -30,7 +31,14 @@ async function search(text: string, signal: AbortSignal, isCurrent: () => boolea
   };
   check();
   const locale = getLocale();
-  const response = await fetch(pickerSuggestionHref(text, locale), { signal });
+  const request = pickerSuggestionRequest(text, locale);
+  if (!request) return [];
+  if (request.exactId) {
+    const exact = await searchSubjectChoices(request.exactId, signal);
+    check();
+    return exact.map((subject) => ({ ...subject, ...(subject.types[0] ? { type: subject.types[0] } : {}) }));
+  }
+  const response = await fetch(request.href, { signal });
   check();
   if (!response.ok) throw new Error('Suggestions unavailable');
   const result = (await response.json()) as SuggestionResult;

@@ -230,7 +230,8 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
   const check = view.getByRole('button', { name: m.realm_claim_status_check_again() });
   await expect(check).toBeEnabled();
   back.focus();
-  for (const control of back.closest('header')!.querySelectorAll('button')) {
+  for (const control of back.closest('header')!.querySelectorAll('a, button')) {
+    if (control === back) continue;
     await userEvent.tab();
     await expect(control).toHaveFocus();
   }

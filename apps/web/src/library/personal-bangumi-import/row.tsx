@@ -20,7 +20,7 @@ import {
   bangumiNeedsReplace,
   bangumiTitle,
 } from './meaning';
-import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { ImportTargetPicker } from '../personal-list-import/target-picker';
 import { SUBJECT_ID } from './contract';
 import {
   BangumiScoreOutcomeView,
@@ -173,9 +173,9 @@ export function BangumiRowReview({
           />
         ) : null}
         {canTarget ? (
-          <ImportTargetById
+          <ImportTargetPicker
             help={m.library_bangumi_target_help()}
-            label={m.library_bangumi_target_id()}
+            label={m.library_copy_edition()}
             validId={SUBJECT_ID}
             inputMarker="data-bangumi-target"
             disabled={busy}

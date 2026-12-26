@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
@@ -86,7 +87,7 @@ test('mounted review shows native empty destination, confirms once and waits for
     await h.click('Private study notebook');
     expect(h.text()).toContain('No documents are available at this level.');
     await h.click('Review this destination');
-    expect(h.text()).toContain(id(20));
+    expect(h.text()).toContain(shortenIdentifier(id(20)));
     await h.click('Confirm private copy');
     expect(copies).toBe(1);
     expect(document.querySelector('a[href*="/documents/"]')).toBeNull();

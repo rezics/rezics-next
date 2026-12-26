@@ -12,7 +12,11 @@ Guests see the same action. Sign-in returns to creation for that Subject and any
 Copying returns to the cited publication. Neither return submits a command or reads private data before admission.
 The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
 notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
-the draft. Changing it preserves the writing. Structural identifiers and duplicate body preview are disclosures.
+the draft. Changing it preserves the writing. Choose by title and creation date. Only rows that still
+look alike need a compact code. Carry the same display label through the destination and copy review.
+Labels stay separate from the exact placement and notebook operands. Structural identifiers and the
+duplicate body preview are disclosures. Restore keeps the admitted title through retry and receipt,
+scoped to the current visit. The title never replaces the original file, digest or request binding.
 
 New private note in an open notebook uses `rootNotebookId` alone. A fresh owner metadata read supplies its title
 and Subject. A matching root outline supplies the structure revision, even for an empty notebook. A conflict
@@ -142,14 +146,16 @@ When reading, a numbered marker identifies the attached paragraph or heading as 
 phrase range. Follow it to the source row and use Back to passage to focus that marker, even when titles
 repeat. Trailing standalone labels for these references keep their block addresses on the corresponding
 rows. Other authored components remain in place. Public links open in another tab from the body. Escape
-in an inspection returns to its opener. Private inspection requires an explicit notebook ID and never
-adds it to a link. Changing that field retires displayed and pending results immediately. Returning to
+in an inspection returns to its opener. Private inspection offers the current notebook when available. A canonical private document link must
+identify this target, and explicit notebook ID entry remains available. The selection stays out of public
+links. Changing the field retires displayed and pending results immediately. Returning to
 an earlier address requires a fresh inspection. Tall targets start below the shell and inspection controls.
 Short targets stay centered.
 
-An owner editing a revision reference can choose a saved source from the same notebook. The picker
-reads one outline window at a time, excludes the current document and requires confirmation of the
-exact revision and digest. A short excerpt outside spoilers helps distinguish same-title notes during
+An owner can choose a live document or saved revision from the same notebook. The picker reads one
+outline window at a time and excludes the current document. Confirmation checks the reviewed revision
+and digest again. Live references recheck the current document and store only the document address.
+A pasted live link must be canonical. An exact citation or a private link cannot become a live public link. A short excerpt outside spoilers helps distinguish same-title notes during
 review and stays out of the draft. Confirmation fills the target and clears any previous target block. The author
 keeps the existing label and source block and decides when to apply the reference. No notebook title or
 private document title is inserted into the writing. A change of reader retires the selection.
@@ -233,9 +239,10 @@ shared editor owner's display-only hook; it must not alter snapshots or exported
 
 ## Revision history navigation
 
-Decision: keep one replacing metadata page, exact left/right revision IDs and a bounded window of successful
-request coordinates; reserve the twenty opaque-cursor slots for previous requests, the current request and native
-continuation. At the retained edge, Previous stops and explicit Restart reads the first page. Keyboard navigation
+Choose revisions by title and saved time. When both match, the choices include a distinct short code.
+Keep the selected labels and exact left and right revision IDs across page changes. One replacing metadata
+page and a bounded set of successful request coordinates share twenty opaque cursor slots across previous
+requests, the current request and native continuation. At the retained edge, Previous stops and explicit Restart reads the first page. Keyboard navigation
 alone requests focus, and unrelated movement cancels that request. The parent editor retains its draft and uncertain
 save intent throughout history actions.
 
@@ -279,7 +286,9 @@ citation and copy, independent historical selections, scoped continuation, unaut
 Each reference result offers a repair link when the current owner can revise. The link carries a visit token.
 The exact source revision, digest, reference ID and backlink target stay in an in-memory handoff bound to the
 current session, exposure observation and locale. The repair view verifies the saved edge and compares its target
-with a newly inspected exact replacement. Saving rereads the replacement and the current source, then sends the
+with a newly inspected exact replacement. Paste a same-site document or citation link, or choose the
+latest public version. Exact links retain their revision, digest, passage and publication checks. Manual
+coordinates remain available. Saving rereads the replacement and the current source, then sends the
 existing conditional revision command with only the selected manifest target changed. The body, role, source
 anchor and other references stay intact. A changed source or HTTP 412 requires selecting the reference again
 from Backlinks. An uncertain command retries the original key and payload.

@@ -9,7 +9,8 @@ test('allows only bounded disclosed identity, role and action advice across the 
   const page = organizationMembershipPage(
     {
       organizationId,
-      viewer: { accountId: viewerId, role: 'owner', leave: 'unavailable' },
+      organization: { handle: 'north', displayName: 'North Press' },
+      viewer: { accountId: viewerId, handle: 'editor', role: 'owner', leave: 'unavailable' },
       members: {
         state: 'ready',
         items: [
@@ -26,6 +27,8 @@ test('allows only bounded disclosed identity, role and action advice across the 
     organizationId,
     viewerId,
   );
+  expect(page.organization).toEqual({ handle: 'north', displayName: 'North Press' });
+  expect(page.viewer.handle).toBe('editor');
   expect(page.members.state === 'ready' && page.members.items[0]?.account).toEqual({
     id: memberId,
     kind: 'actor',
@@ -36,7 +39,8 @@ test('allows only bounded disclosed identity, role and action advice across the 
     organizationMembershipPage(
       {
         organizationId,
-        viewer: { accountId: viewerId, role: 'owner', leave: 'unavailable' },
+        organization: { handle: 'north', displayName: 'North Press' },
+        viewer: { accountId: viewerId, handle: 'editor', role: 'owner', leave: 'unavailable' },
         members: {
           state: 'ready',
           items: [
@@ -59,7 +63,8 @@ test('allows only bounded disclosed identity, role and action advice across the 
     organizationMembershipPage(
       {
         organizationId,
-        viewer: { accountId: viewerId, role: 'member', leave: 'last-owner' },
+        organization: { handle: 'north', displayName: 'North Press' },
+        viewer: { accountId: viewerId, handle: 'editor', role: 'member', leave: 'last-owner' },
         members: { state: 'unavailable' },
       },
       organizationId,
@@ -82,13 +87,16 @@ test('maximum escaped native roster is bounded, with opaque viewer identity and 
   });
   const body = {
     organizationId,
-    viewer: { accountId: viewer, role: 'member', leave: 'unavailable' },
+    organization: { handle: '\0'.repeat(256), displayName: '\0'.repeat(256) },
+    viewer: { accountId: viewer, handle: '\0'.repeat(256), role: 'member', leave: 'unavailable' },
     members: { state: 'ready', items, next: '\0'.repeat(4096) },
   };
   expect(
     new TextEncoder().encode(JSON.stringify(organizationMembershipPage(body, organizationId, viewer))).length,
   ).toBe(membershipResponseBytes.roster);
   for (const bad of [
+    { ...body, organization: { ...body.organization, email: 'private@example.test' } },
+    { ...body, organization: { ...body.organization, handle: 'a'.repeat(257) } },
     { ...body, viewer: { ...body.viewer, accountId: viewer + 'x' } },
     { ...body, members: { ...body.members, items: [items[0], items[0]] } },
     { ...body, members: { ...body.members, items: [{ ...items[0], accountId: 'opaque' }] } },

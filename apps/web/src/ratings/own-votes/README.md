@@ -66,10 +66,14 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 
 Decision: lead each row with its supplied Subject identity and exact original question, show the question’s display score including
 zero, and keep saved visibility and time together. Mark retired and read-only answers before opening the editor.
-Keep unsaved edits separate from the saved score. Repeat the work, question, saved value and audience
-inside clear confirmation. Show the range and step beside the score input. Outside editing, keep them in
-the original answer details alongside the original pair. Selection mounts a fresh editor, so confirmation
-never moves to another pair. Show order guidance below populated pages with a frontier. Reviewing the selected answer again
+If different Subjects or questions share the same visible title and caption, show a short copyable reference
+for the differing part of the pair. Public records use the public Subject. A private vote retains its original
+target even when two Subject links now reach the same page. Return focus to Manage answer.
+Keep unsaved edits separate from the saved score. Repeat the work, question, distinguishing reference,
+saved value and audience in clear confirmation. Show the scale beside the score input. Outside editing,
+keep the scale in the original answer details with labelled copies of the Subject and question references.
+Selection mounts a fresh editor, so confirmation never moves to another pair. Show order guidance below
+populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries
 remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.

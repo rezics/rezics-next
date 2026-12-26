@@ -26,6 +26,7 @@ export type EconomyAdmission = {
   buyItem: boolean;
   readOwnedItem: boolean;
   listItem: boolean;
+  readPaymentAssets?: boolean;
   cancelListing: boolean;
   auctions?: boolean;
   readAuction?: boolean;
@@ -105,6 +106,7 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
     buyItem: operations.has('market.buy'),
     readOwnedItem: operations.has('market.read_owned_item'),
     listItem: operations.has('market.list'),
+    ...(operations.has('market.read_payment_assets') ? { readPaymentAssets: true } : {}),
     cancelListing: operations.has('market.cancel'),
     ...(operations.has('market.read_auctions') ? { auctions: true } : {}),
     ...(operations.has('market.read_auction') ? { readAuction: true } : {}),
@@ -145,7 +147,7 @@ function readFailure(error: unknown): 'denied' | 'missing' | 'unavailable' {
   return 'unavailable';
 }
 
-async function inventoryDirectory<T>(read: Promise<T>) {
+async function privateDirectory<T>(read: Promise<T>) {
   try {
     return { kind: 'ready', value: await read } as const;
   } catch (error) {
@@ -163,8 +165,8 @@ async function inventory(
 ) {
   const route = client.economy.inventory;
   const [items, balances] = await Promise.all([
-    allowed.items ? inventoryDirectory(route.items.get(page(search.items)).then(resultData)) : null,
-    allowed.balances ? inventoryDirectory(route.balances.get(page(search.balances)).then(resultData)) : null,
+    allowed.items ? privateDirectory(route.items.get(page(search.items)).then(resultData)) : null,
+    allowed.balances ? privateDirectory(route.balances.get(page(search.balances)).then(resultData)) : null,
   ]);
   return { items, balances };
 }
@@ -236,7 +238,7 @@ function missingRecord(error: unknown) {
   throw error;
 }
 
-async function seller(client: KernelClient, search: MarketSearch) {
+async function ownedSelection(client: KernelClient, search: MarketSearch) {
   if (!search.item) return { ownedItem: { kind: 'none' }, cancelledListing: null } as const;
   const market = client.economy.market;
   const item = await market.items({ itemId: search.item }).get({ fetch }).then(resultData).catch(missingRecord);
@@ -257,6 +259,32 @@ async function seller(client: KernelClient, search: MarketSearch) {
   return { ownedItem: { kind: 'ready', item }, cancelledListing } as const;
 }
 
+async function seller(client: KernelClient, search: MarketSearch, allowed: EconomyAdmission) {
+  const selection = await ownedSelection(client, search);
+  const copy = selection.ownedItem.kind === 'ready' ? selection.ownedItem.item : null;
+  const copies =
+    !copy && allowed.inventory?.items && (allowed.listItem || allowed.cancelListing || search.panel === 'auctions')
+      ? await privateDirectory(client.economy.inventory.items.get(page(search.copies)).then(resultData))
+      : null;
+  const paymentAssets =
+    copy?.marketable &&
+    !copy.reserved &&
+    !copy.listing &&
+    search.panel !== 'auctions' &&
+    allowed.listItem &&
+    allowed.readPaymentAssets
+      ? await privateDirectory(
+          client.economy.market['payment-assets']
+            .get({
+              query: { limit, ...(search.assets ? { after: search.assets } : {}) },
+              fetch,
+            })
+            .then(resultData),
+        )
+      : null;
+  return { ...selection, copies, paymentAssets };
+}
+
 async function prediction(client: KernelClient, marketId: string) {
   return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
 }
@@ -268,9 +296,9 @@ async function auctions(client: KernelClient, search: MarketSearch, allowed: Eco
     allowed.readOwnAuctions ? route.mine.get(page(search.auctionReceipts)).then(resultData) : null,
     search.auction ? route({ auctionId: search.auction }).get({ fetch }).then(resultData) : null,
     allowed.listAuction && allowed.readAuctionOptions ? route.options.get({ fetch }).then(resultData) : null,
-    allowed.listAuction && allowed.readOwnedItem ? seller(client, search) : null,
+    allowed.listAuction && allowed.readOwnedItem ? seller(client, search, allowed) : null,
   ]);
-  return { open, own, selected, options, owned: owned?.ownedItem ?? null };
+  return { open, own, selected, options, owned };
 }
 
 export type PredictionViewData = Awaited<ReturnType<typeof prediction>>;
@@ -325,7 +353,9 @@ export async function readEconomy(
       if (!allowed.items) return { kind: 'denied' };
       const [data, owned] = await Promise.all([
         items(client, destination.search),
-        allowed.readOwnedItem ? seller(client, destination.search) : null,
+        allowed.readOwnedItem && (allowed.listItem || allowed.cancelListing || destination.search.item)
+          ? seller(client, destination.search, allowed)
+          : null,
       ]);
       return { kind: 'items', admission: allowed, data, seller: owned };
     }

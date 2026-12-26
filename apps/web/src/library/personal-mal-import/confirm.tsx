@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { useState } from 'react';
@@ -167,9 +168,11 @@ export function MalConfirmPage({
               )}
               <ImportTarget target={review.target} />
               <ImportDetails>
-                <p className="break-all">{review.version}</p>
+                <dl>
+                  <IdentifierDetail label={m.library_import_review_reference()} value={review.version} />
+                </dl>
               </ImportDetails>
-              <MalReviewedLabels review={review.labels} />
+              <MalReviewedLabels review={review.labels} picked={draft?.pickedLabels} />
               <ImportDetails title={m.library_mal_source_evidence_label()}>
                 <ImportSourceEvidence preview={row.sourcePreview ?? malSourcePreview(row)} />
               </ImportDetails>

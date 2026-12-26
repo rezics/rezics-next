@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import type { SourceObservationItem, SourceObservationProvider } from './contract';
 
@@ -17,6 +18,7 @@ export function ObservationFigures({
   if (!('scale' in left) || !('scale' in right)) return null;
   const o = { locale: locale as never };
   const sameRecord = left.sourceAlias === right.sourceAlias && left.sourceRecordId === right.sourceRecordId;
+  const records = [left.sourceRecordId, right.sourceRecordId];
   const sameScale = left.scale.min === right.scale.min && left.scale.max === right.scale.max;
   const ratingsComparable = sameRecord && sameScale;
   const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format;
@@ -47,9 +49,7 @@ export function ObservationFigures({
         <th scope="row" className="py-2 pe-1 text-start font-normal">
           {label}
           {different && (
-            <span className="block text-xs font-semibold sm:ms-2 sm:inline">
-              {m.rwsourcechange_different({}, o)}
-            </span>
+            <span className="block text-xs font-semibold sm:ms-2 sm:inline">{m.rwsourcechange_different({}, o)}</span>
           )}
         </th>
         <td className="py-2 ps-2 text-end">{cell(before)}</td>
@@ -70,20 +70,32 @@ export function ObservationFigures({
           {sameRecord && (
             <>
               {' · '}
-              <bdi>{left.sourceRecordId}</bdi>
+              <bdi>{shortenIdentifier(left.sourceRecordId)}</bdi>
             </>
           )}
         </caption>
         <thead className="border-b border-border">
           <tr className="align-bottom">
-            <th scope="col" className="w-[34%] pb-2 text-start">{m.rwsourcechange_figures({}, o)}</th>
-            <th scope="col" className="pb-2 ps-2 text-end">{m.source_observation_selected({}, o)}</th>
-            <th scope="col" className="pb-2 ps-2 text-end">{m.source_observation_current({}, o)}</th>
+            <th scope="col" className="w-[34%] pb-2 text-start">
+              {m.rwsourcechange_figures({}, o)}
+            </th>
+            <th scope="col" className="pb-2 ps-2 text-end">
+              {m.source_observation_selected({}, o)}
+            </th>
+            <th scope="col" className="pb-2 ps-2 text-end">
+              {m.source_observation_current({}, o)}
+            </th>
           </tr>
         </thead>
         <tbody>
           {!sameRecord && row(m.source_observation_alias({}, o), left.sourceAlias, right.sourceAlias, true)}
-          {!sameRecord && row(m.source_observation_record({}, o), left.sourceRecordId, right.sourceRecordId, true)}
+          {!sameRecord &&
+            row(
+              m.source_observation_record({}, o),
+              shortenIdentifier(left.sourceRecordId, records),
+              shortenIdentifier(right.sourceRecordId, records),
+              true,
+            )}
           {row(m.rwsourcechange_date({}, o), left.asOf, right.asOf, sameRecord)}
           {row(
             m.rwsourcechange_scale({}, o),
@@ -98,13 +110,15 @@ export function ObservationFigures({
               {row(m.rwsourcechange_rank({}, o), left.figures?.rank?.position, right.figures?.rank?.position)}
               {row(m.rwsourcechange_population({}, o), left.figures?.rank?.population, right.figures?.rank?.population)}
               {row(m.subject_ratings_distribution({}, o), completeness(leftBins), completeness(rightBins))}
-              {[...scores].sort((a, b) => a - b).map((score) =>
-                row(
-                  m.rwsourcechange_score({ score: number(score) }, o),
-                  leftBins?.bins.find((bin) => bin.score === score)?.count,
-                  rightBins?.bins.find((bin) => bin.score === score)?.count,
-                ),
-              )}
+              {[...scores]
+                .sort((a, b) => a - b)
+                .map((score) =>
+                  row(
+                    m.rwsourcechange_score({ score: number(score) }, o),
+                    leftBins?.bins.find((bin) => bin.score === score)?.count,
+                    rightBins?.bins.find((bin) => bin.score === score)?.count,
+                  ),
+                )}
             </>
           )}
         </tbody>

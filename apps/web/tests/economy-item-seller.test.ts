@@ -18,10 +18,13 @@ const marketPath = '/v1/economy/market';
 const ownedPath = `${marketPath}/items/${item}`;
 const listingPath = `${marketPath}/listings/${listing}`;
 const tradePath = `${marketPath}/trades/${trade}`;
-const ownItem = { itemId: item, generation, marketable: true, reserved: false, listing: null };
+const itemName = 'Northwind · 2.3.1';
+const ownItem = { itemId: item, itemName, generation, marketable: true, reserved: false, listing: null };
 const cancelled = {
   listingId: listing,
   itemId: item,
+  itemName,
+  scale: 2,
   generation,
   assetId: asset,
   amount,
@@ -30,6 +33,9 @@ const cancelled = {
   status: 'cancelled',
 };
 const completed = {
+  itemId: item,
+  itemName,
+  scale: 2,
   tradeId: trade,
   listingId: listing,
   assetId: asset,
@@ -112,6 +118,35 @@ test('seller read takes generation and cancellation from exact identities and re
   });
 });
 
+test('a market-only seller can price a known copy on a later page of payment assets', async () => {
+  const search = marketSearch({ panel: 'items', item, assets: 'points:1' });
+  const client = clientWith((request) => {
+    const url = new URL(request.url);
+    const path = decodeURIComponent(url.pathname);
+    if (path === '/v1/viewerActions')
+      return actions(subject, [
+        'market.read_listings',
+        'market.read_owned_item',
+        'market.list',
+        'market.read_payment_assets',
+      ]);
+    if (path === ownedPath) return Response.json(ownItem);
+    if (path === `${marketPath}/payment-assets`) {
+      expect(url.searchParams.get('after')).toBe('points:1');
+      return Response.json({ assets: [{ assetId: asset, scale: 2 }], next: null });
+    }
+    return directories(path);
+  });
+  expect(await readEconomy(client, subject, { kind: 'market', search })).toMatchObject({
+    kind: 'items',
+    seller: {
+      ownedItem: { item: ownItem },
+      copies: null,
+      paymentAssets: { kind: 'ready', value: { assets: [{ assetId: asset, scale: 2 }] } },
+    },
+  });
+});
+
 test('ordinary sign-in, a different actor, and a revoked seller grant disclose no owned item facts', async () => {
   for (const [account, operations] of [
     [subject, []],
@@ -144,6 +179,9 @@ test('seller commands send exact native units, generation, current revision and 
   const create = { kind: 'list-item', item, asset, generation, amount, key: listKey } satisfies SellerCommand;
   const cancel = { kind: 'cancel-listing', item, listing, revision: '1', key: cancelKey } satisfies SellerCommand;
   expect(readCommand({ ...create, amount: Number(amount) })).toBeNull();
+  expect(readCommand({ ...create, review: { itemId: item, itemName, assetId: asset, scale: 2, amount } })).toEqual(
+    create,
+  );
   expect(readCommand({ ...cancel, revision: '01' })).toBeNull();
   const attempts: unknown[] = [];
   const client = clientWith(async (request) => {

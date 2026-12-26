@@ -201,9 +201,9 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
             !expected ||
             !snapshots.some((item) => item.profileId === id && item.kind === expected && item.state !== 'deleting')
           )
-            throw new ReviewError('Choose a profile ID from a backup for this game type.');
+            throw new ReviewError('Choose an available backup for this game type.');
           warnings.push(
-            'This will recreate the profile for the selected backup ID and link this installation. Check the edition before restoring any saves.',
+            'This will recreate the profile for the selected backup and link this installation. Check the edition before restoring any saves.',
           );
         }
         if (

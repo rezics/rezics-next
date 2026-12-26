@@ -1,9 +1,8 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Bell } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import type { HomeIdentitySource, HomeIdentityState } from './account-identity';
 import { useAccountHomeIdentity } from './account-home';
-import { PrivateAccount } from './private-account';
+import { AccountDisclosure, PrivateAccount } from './private-account';
 import { AccountHomeGuide } from './account-home-guide';
 import { activityMessages } from './activity-messages';
 import { AuthNotice, authFocusClass } from './auth-task-view';
@@ -68,12 +67,7 @@ export function AccountHomeView({
           ) : null}
           {state.kind === 'ready' ? (
             <>
-              <details>
-                <NativeDisclosureSummary className="auth-disclosure">
-                  {m.auth_home_account_id()}
-                </NativeDisclosureSummary>
-                <code dir="ltr">{state.accountId}</code>
-              </details>
+              <AccountDisclosure accountId={state.accountId} />
               {state.unreviewed === true ? (
                 <AuthNotice role="alert" className="mb-2 border border-primary/30 bg-primary/5 p-0">
                   <a

@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import type { ConversationFormat } from '@rezics/conversation-export';
 import { downloadConversation } from './download';
 import { documentTextWithoutSpoilers } from '@rezics/document';
@@ -132,6 +134,11 @@ export function Transcript({
   const locale = getLocale();
   const { messages, participants } = conversation;
   const labels = useSubjectLabels([...conversationSubjects(conversation).keys()]);
+  const subjectNames = identityPeers(
+    conversation.subjectIds ?? [],
+    (id) => id,
+    (id) => [labels.get(id)],
+  );
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
   const [start, setStart] = useState(0);
@@ -280,7 +287,16 @@ export function Transcript({
               </a>
             )}
             {conversation.subjectIds?.map((id) => (
-              <SubjectLink key={id} labels={labels} id={id} fallback={m.knowledge_private_subject()} />
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-1" key={id}>
+                <SubjectLink labels={labels} id={id} fallback={m.knowledge_private_subject()} />
+                {(!labels.has(id) || subjectNames.has(id)) && (
+                  <ResourceIdentifier
+                    value={id}
+                    peers={subjectNames.get(id)}
+                    label={labels.get(id) ?? m.knowledge_private_subject()}
+                  />
+                )}
+              </span>
             ))}
           </div>
         </header>

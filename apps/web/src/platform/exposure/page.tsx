@@ -3,8 +3,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { PlatformReturn } from '../return-link';
-import { Availability } from './availability';
-import { exposureGroupLabel } from './groups';
+import { Availability, matchingExposureNames } from './availability';
+import { exposureGroupName } from './groups';
 import { ExposureReview, actionLabel, controlClass } from './review';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
@@ -51,6 +51,7 @@ function ExposureView({
     page.status === 'ready' ? (['open', 'close'] as const).filter((action) => page.current.actions[action]) : [];
   const current = page.status === 'ready' ? page.current : null;
   const discovery = page.discovery.status === 'available' ? page.discovery.groups.slice(0, 20) : null;
+  const names = !current && discovery ? matchingExposureNames(discovery) : null;
   const groups = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement>(null);
   const review = useRef<HTMLElement>(null);
@@ -149,11 +150,11 @@ function ExposureView({
                 </p>
                 <ul aria-label={m.exposure_groups()} aria-describedby="exposure-unknown" className="divide-y border-y">
                   {discovery.map((group) => {
-                    const label = exposureGroupLabel(group);
+                    const label = exposureGroupName(group);
                     return (
                       <li key={group} className="py-3">
-                        {label && <bdi title={group}>{label}</bdi>}
-                        {label?.toLowerCase() !== group && (
+                        <bdi title={group}>{label}</bdi>
+                        {names?.has(group) && (
                           <code className="ms-2 first:ms-0 select-all text-sm text-muted-foreground">{group}</code>
                         )}
                       </li>
@@ -173,7 +174,7 @@ function ExposureView({
               busy={busy}
               readOnly={!offered.length}
               review={(group) => intent?.group === group && change}
-              actions={({ group, open }) =>
+              actions={({ group, open }, label) =>
                 offered.length > 0 && (
                   <div className="flex min-w-0 flex-wrap gap-2">
                     {offered.map((action) => (
@@ -182,7 +183,7 @@ function ExposureView({
                         variant={open === (action === 'open') ? 'ghost' : 'outline'}
                         className={controlClass}
                         disabled={busy || !canReview}
-                        aria-label={m.exposure_action_group({ action: actionLabel(action), group })}
+                        aria-label={m.exposure_action_group({ action: actionLabel(action), group: label })}
                         onClick={(event) => {
                           opener.current = event.currentTarget;
                           focusAfter.current = 'review';

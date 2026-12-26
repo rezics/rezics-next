@@ -1,15 +1,23 @@
+import { isPositiveUnits } from '../../economy/address';
 import type { ItemViewData } from '../../economy/native';
 import type { FakeRoute } from '../fake-modules';
 import { storyViewerId } from './identities';
 
 type Listing = ItemViewData['listings']['listings'][number];
 type Trade = ItemViewData['trades']['trades'][number];
-type SellerState = 'available' | 'sold' | 'denied';
+type SellerState = 'resold' | 'market-only' | 'available' | 'sold' | 'denied';
 
 export const sellerItemId = 'fixture-private-release-with-a-long-identifier';
+export const sellerItemName = 'Northwind · 2.3.1';
+export const otherSellerItemId = 'fixture-private-release-with-b-long-identifier';
 export const missingSellerItemId = 'fixture-unowned-item';
 export const sellerListingId = 'a'.repeat(64);
 export const sellerTradeId = 'b'.repeat(64);
+export const repeatedTrades = [
+  sellerTradeId,
+  'b'.repeat(20) + '2' + 'b'.repeat(43),
+  'b'.repeat(20) + '3' + 'b'.repeat(43),
+];
 export const sellerAssetId = 'TEST-CREDIT';
 export const sellerPrice = '500';
 export const sellerProceeds = '475';
@@ -19,6 +27,8 @@ const hourMs = 60 * 60 * 1000;
 const generation = '7';
 
 const listingTerms = {
+  itemName: sellerItemName,
+  scale: 2,
   listingId: sellerListingId,
   itemId: sellerItemId,
   generation,
@@ -26,6 +36,9 @@ const listingTerms = {
   amount: sellerPrice,
 };
 const completedTrade = {
+  itemId: sellerItemId,
+  itemName: sellerItemName,
+  scale: 2,
   tradeId: sellerTradeId,
   listingId: sellerListingId,
   assetId: sellerAssetId,
@@ -35,10 +48,12 @@ const completedTrade = {
   status: 'completed',
 } as const;
 const sellerActions = [
+  { action: 'inventory:read', operations: ['inventory.items'] },
   {
     action: 'market:read',
     operations: [
       'market.read_owned_item',
+      'market.read_payment_assets',
       'market.read_listing',
       'market.read_listings',
       'market.read_trade',
@@ -93,7 +108,17 @@ function prepareItemMarketFixture(state: MarketFixture['state']) {
       listingKey: null,
       custodyReserved: false,
       purchase: state === 'purchase' ? purchaseFixture(Date.now()) : null,
-      trades: state === 'sold' ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }] : [],
+      trades:
+        state === 'resold'
+          ? repeatedTrades.map((tradeId, index) => ({
+              ...completedTrade,
+              tradeId,
+              listingId: String(index + 1).repeat(64),
+              startedAt: String(Date.UTC(2026, 11, 1, 0, index === 2 ? 0 : 1, 45 - index * 15)),
+            }))
+          : state === 'sold'
+            ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }]
+            : [],
     };
     active = fixture;
     return () => {
@@ -114,13 +139,16 @@ export function itemPurchaseAttempts() {
   return [...active.purchase.attempts];
 }
 
-export function sellerFixtureHolding() {
+export function sellerFixtureHolding(itemId = sellerItemId) {
+  const current = active?.listing?.itemId === itemId ? active.listing : null;
   return {
-    itemId: sellerItemId,
-    generation,
+    itemId,
+    definitionId: 'Northwind',
+    release: { packageId: 'Northwind', releaseId: '2.3.1' },
+    generation: itemId === sellerItemId ? generation : '2',
     marketable: true,
-    reserved: !!active?.custodyReserved,
-    listingId: active?.listing?.status === 'open' ? active.listing.listingId : null,
+    reserved: !!current && !!active?.custodyReserved,
+    listingId: current?.status === 'open' ? current.listingId : null,
   };
 }
 
@@ -154,8 +182,46 @@ export const routes: FakeRoute[] = [
       const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
       const resource = resources[0];
       if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== storyViewerId) return;
-      const viewerActions = fixture.purchase ? buyerActions : fixture.state === 'denied' ? [] : sellerActions;
+      const viewerActions = fixture.purchase
+        ? buyerActions
+        : fixture.state === 'denied'
+          ? []
+          : fixture.state === 'market-only'
+            ? sellerActions.filter((entry) => entry.action !== 'inventory:read')
+            : sellerActions;
       return { status: 200, resources: [{ ...resource, viewerActions }] };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/inventory/items',
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture || fixture.purchase) return;
+      return {
+        status: 200,
+        items: fixture.state === 'available' ? [sellerFixtureHolding(), sellerFixtureHolding(otherSellerItemId)] : [],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/market/payment-assets',
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture || fixture.purchase) return;
+      const assets = [
+        { assetId: sellerAssetId, scale: 2 },
+        { assetId: 'points', scale: 0 },
+      ];
+      if (fixture.state === 'market-only') {
+        const after = new URL(request.url).searchParams.get('after');
+        return after === sellerAssetId
+          ? { status: 200, assets: assets.slice(1), next: null }
+          : { status: 200, assets: assets.slice(0, 1), next: sellerAssetId };
+      }
+      return { status: 200, assets, next: null };
     },
   },
   {
@@ -164,10 +230,22 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      if (fixture.state !== 'available' || match?.[1] !== sellerItemId) return { status: 404, code: 'not_found' };
-      const reserved = fixture.custodyReserved;
-      const listing = reserved ? fixture.listing : null;
-      return { status: 200, itemId: sellerItemId, generation, marketable: true, reserved, listing };
+      const itemId = match?.[1];
+      if (
+        (fixture.state !== 'available' && fixture.state !== 'market-only') ||
+        (itemId !== sellerItemId && itemId !== otherSellerItemId)
+      )
+        return { status: 404, code: 'not_found' };
+      const copy = sellerFixtureHolding(itemId);
+      return {
+        status: 200,
+        itemId,
+        itemName: sellerItemName,
+        generation: copy.generation,
+        marketable: true,
+        reserved: copy.reserved,
+        listing: copy.reserved ? fixture.listing : null,
+      };
     },
   },
   {
@@ -204,7 +282,7 @@ export const routes: FakeRoute[] = [
       if (!key || typeof body !== 'object' || !body || !('revision' in body) || body.revision !== listing.revision)
         return { status: 400, code: 'invalid_request' };
       purchase.accepted = true;
-      fixture.trades.push({ ...completedTrade, startedAt: purchase.startedAt });
+      fixture.trades.push({ ...completedTrade, itemId: listing.itemId, startedAt: purchase.startedAt });
       return { status: 200, tradeId: sellerTradeId };
     },
   },
@@ -230,19 +308,35 @@ export const routes: FakeRoute[] = [
         !body ||
         typeof body !== 'object' ||
         !('itemId' in body) ||
-        body.itemId !== sellerItemId ||
+        (body.itemId !== sellerItemId && body.itemId !== otherSellerItemId) ||
         !('generation' in body) ||
-        body.generation !== generation ||
+        body.generation !== sellerFixtureHolding(body.itemId).generation ||
         !('assetId' in body) ||
-        body.assetId !== sellerAssetId ||
+        (body.assetId !== sellerAssetId && body.assetId !== 'points') ||
         !('amount' in body) ||
-        body.amount !== sellerPrice
+        !isPositiveUnits(body.amount)
       )
         return { status: 400, code: 'invalid_request' };
-      if (fixture.listingKey === key) return { status: 200, listingId: sellerListingId };
+      if (
+        fixture.listingKey === key &&
+        fixture.listing?.itemId === body.itemId &&
+        fixture.listing.assetId === body.assetId &&
+        fixture.listing.amount === body.amount
+      )
+        return { status: 200, listingId: sellerListingId };
       if (fixture.listing) return { status: 409, code: 'conflict' };
       fixture.listingKey = key;
-      fixture.listing = { ...listingTerms, expiresAt: String(Date.now() + hourMs), status: 'open', revision: '1' };
+      fixture.listing = {
+        ...listingTerms,
+        itemId: body.itemId,
+        generation: body.generation,
+        assetId: body.assetId,
+        scale: body.assetId === sellerAssetId ? 2 : 0,
+        amount: body.amount,
+        expiresAt: String(Date.now() + 30 * 60 * 1000),
+        status: 'open',
+        revision: '1',
+      };
       fixture.custodyReserved = true;
       // Store the accepted listing before withholding its acknowledgement.
       return { status: 503, code: 'dependency_unavailable' };
@@ -274,13 +368,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/economy/market/trades/${sellerTradeId}`,
-    story: ({ request }) => {
+    path: /^\/v1\/economy\/market\/trades\/([a-f0-9]{64})$/,
+    story: ({ request, match }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      return fixture.state === 'sold' || fixture.purchase?.accepted
-        ? { status: 200, __responseBody: completedTrade }
-        : { status: 404, code: 'not_found' };
+      const receipt = fixture.trades.find((entry) => entry.tradeId === match?.[1]);
+      if (!receipt) return { status: 404, code: 'not_found' };
+      const { startedAt: _time, ...details } = receipt;
+      return { status: 200, __responseBody: details };
     },
   },
 ];

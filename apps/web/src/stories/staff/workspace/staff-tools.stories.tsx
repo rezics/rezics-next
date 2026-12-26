@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
+import { exposureGroupName } from '../../../platform/exposure/groups';
 import { PageStory } from '../../page';
 
 import { type Access, longGroup, prepareStaffFixture, staffViewer } from './fixture';
@@ -95,7 +96,7 @@ export const PartialAccess: Story = {
 };
 
 function closeLabel() {
-  return m.exposure_action_group({ action: m.exposure_close(), group: longGroup });
+  return m.exposure_action_group({ action: m.exposure_close(), group: exposureGroupName(longGroup) });
 }
 
 export const ReviewAndReturn: Story = {

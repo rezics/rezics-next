@@ -1,6 +1,7 @@
 import { Globe, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -17,32 +18,6 @@ import {
 import { globalReviewContext } from './provider-queue';
 import { providerAlwaysCurrent, useProviderVisit } from './provider-visit';
 import { m } from '../../paraglide/messages.js';
-
-function ContextReference({ value, label, expanded }: { value: string; label: string; expanded: boolean }) {
-  const address = (
-    <bdi dir="ltr" className="select-all font-mono text-xs wrap-anywhere">
-      {value}
-    </bdi>
-  );
-  if (expanded)
-    return (
-      <p className="min-w-0 text-sm text-muted-foreground">
-        {label} · {address}
-      </p>
-    );
-  return (
-    <NativeDisclosure
-      className="text-muted-foreground"
-      label={
-        <>
-          {label} · <bdi dir="ltr">…{value.slice(-8)}</bdi>
-        </>
-      }
-    >
-      {address}
-    </NativeDisclosure>
-  );
-}
 
 export function ProviderContextChoiceField({
   source,
@@ -169,7 +144,7 @@ export function ProviderContextChoiceField({
         const resolved = providerContextLabel(result, locale, m.prq_global({}, o));
         const choice = { ...resolved, label: resolved.label || m.provider_scope_unnamed({}, o) };
         focus.current = 'change';
-        onChange({ ...choice, showReference: ambiguous(choice) });
+        onChange({ ...choice, preview: reference(choice, true) });
         setPhase('idle');
       }
     } catch {
@@ -189,13 +164,21 @@ export function ProviderContextChoiceField({
           ? m.prq_global({}, o)
           : pickText(context.labels, locale).text || m.provider_scope_unnamed({}, o),
     })) ?? [];
-  function ambiguous(choice: ProviderContextChoice) {
-    return (
-      choice.label === m.provider_scope_unnamed({}, o) ||
-      choice.label === m.prq_global({}, o) ||
-      rows.some((other) => other.id !== choice.id && other.label === choice.label) ||
-      (selected !== null && selected.id !== choice.id && selected.label === choice.label)
+  const visible = selected ? [...rows, selected] : rows;
+  const groups = (options: ProviderContextChoice[]) =>
+    identityPeers(
+      options,
+      (row) => row.id,
+      (row) => [row.label],
     );
+  const peers = groups(visible);
+  function reference(choice: ProviderContextChoice, resolved = false) {
+    if (choice.id === globalReviewContext) return;
+    const matches = (resolved ? groups([...visible, choice]) : peers).get(choice.id);
+    if (matches || choice.label === m.provider_scope_unnamed({}, o) || choice.label === m.prq_global({}, o)) {
+      return identifierPreview(choice.id, matches ?? []);
+    }
+    return choice.preview;
   }
   return (
     <FieldSet
@@ -218,12 +201,12 @@ export function ProviderContextChoiceField({
             <p className="text-sm font-medium wrap-anywhere" role="status">
               {m.provider_scope_selected({ label: selected.label }, o)}
             </p>
-            {selected.id !== globalReviewContext && (
-              <ContextReference
-                key={selected.id}
+            {reference(selected) && (
+              <ResourceIdentifier
                 value={selected.id}
+                preview={reference(selected)}
                 label={m.prq_context({}, o)}
-                expanded={selected.showReference || ambiguous(selected)}
+                locale={locale}
               />
             )}
           </div>
@@ -320,43 +303,47 @@ export function ProviderContextChoiceField({
                 {rows.length ? m.setup_context_results_label({}, o) : m.provider_scope_empty({}, o)}
               </ContentItemHeading>
               <ul className="min-w-0 divide-y">
-                {rows.map((context, index) => (
-                  <ContentItem
-                    key={context.id}
-                    title={context.label}
-                    headingLevel={3}
-                    aria-current={context.id === selected?.id ? 'true' : undefined}
-                    metadata={
-                      context.id !== globalReviewContext && (
-                        <div id={`${id}-reference-${index}`} className="min-w-0">
-                          <ContextReference
-                            value={context.id}
-                            label={m.prq_context({}, o)}
-                            expanded={ambiguous(context)}
-                          />
-                        </div>
-                      )
-                    }
-                    actions={
-                      context.id === selected?.id ? (
-                        <span className="text-sm font-medium">{m.setup_context_selected({}, o)}</span>
-                      ) : (
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="outline"
-                          aria-label={m.rwqueuechoice_choose({ label: context.label }, o)}
-                          aria-describedby={context.id === globalReviewContext ? undefined : `${id}-reference-${index}`}
-                          onClick={() => {
-                            if (page.contexts.some((entry) => entry.id === context.id)) void choose(context.id);
-                          }}
-                        >
-                          {m.provider_scope_choose({}, o)}
-                        </Button>
-                      )
-                    }
-                  />
-                ))}
+                {rows.map((context, index) => {
+                  const preview = reference(context);
+                  return (
+                    <ContentItem
+                      key={context.id}
+                      title={context.label}
+                      headingLevel={3}
+                      aria-current={context.id === selected?.id ? 'true' : undefined}
+                      metadata={
+                        preview && (
+                          <div id={`${id}-reference-${index}`} className="min-w-0">
+                            <ResourceIdentifier
+                              locale={locale}
+                              value={context.id}
+                              label={m.prq_context({}, o)}
+                              preview={preview}
+                            />
+                          </div>
+                        )
+                      }
+                      actions={
+                        context.id === selected?.id ? (
+                          <span className="text-sm font-medium">{m.setup_context_selected({}, o)}</span>
+                        ) : (
+                          <Button
+                            className="ui-control"
+                            type="button"
+                            variant="outline"
+                            aria-label={m.rwqueuechoice_choose({ label: context.label }, o)}
+                            aria-describedby={!preview ? undefined : `${id}-reference-${index}`}
+                            onClick={() => {
+                              if (page.contexts.some((entry) => entry.id === context.id)) void choose(context.id);
+                            }}
+                          >
+                            {m.provider_scope_choose({}, o)}
+                          </Button>
+                        )
+                      }
+                    />
+                  );
+                })}
               </ul>
               <div className="flex flex-wrap justify-between gap-2">
                 {pages.length > 1 && (

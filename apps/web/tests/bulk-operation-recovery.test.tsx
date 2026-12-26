@@ -384,7 +384,7 @@ test('separates the source list, repeated Subjects, cancellation progress and th
   const report = render('idle');
   expect(report).toContain(source);
   expect(report).toContain(m.bulk_operation_cancel_effect());
-  for (const id of members) expect(report).toContain(m.bulk_operation_member({ id }));
+  for (const id of members) expect(report).toContain([m.resource_id_copy(), m.bulk_operation_member(), id].join(' · '));
   const unresolved = render('uncertain');
   expect(unresolved).toContain(collectionId);
   expect(unresolved).not.toContain(source);

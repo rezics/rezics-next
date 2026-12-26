@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { exposureGroupName } from '../../../platform/exposure/groups';
 import { PlatformExposurePage } from '../../../platform/exposure/page';
 import type { Page } from '../../../platform/exposure/data';
 import { m } from '../../../paraglide/messages.js';
@@ -155,18 +156,24 @@ export const ManagementOnly: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_state_closed())).toBeVisible();
+    const group = 'catalogue_contribution_review_and_publication_notifications';
+    await expect(view.getByText(exposureGroupName(group))).toBeVisible();
+    await expect(view.queryByText(group)).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.exposure_show_source() }));
+    await expect(view.getByText(group)).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.exposure_hide_source() }));
     await expect(view.getByRole('link', { name: m.exposure_grants_link() })).toHaveAttribute(
       'href',
       localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`),
     );
     await expect(
       view.queryByRole('button', {
-        name: m.exposure_action_group({ action: m.exposure_open(), group: 'collections' }),
+        name: m.exposure_action_group({ action: m.exposure_open(), group: exposureGroupName('collections') }),
       }),
     ).toBeNull();
     await expect(
       view.queryByRole('button', {
-        name: m.exposure_action_group({ action: m.exposure_close(), group: 'collections' }),
+        name: m.exposure_action_group({ action: m.exposure_close(), group: exposureGroupName('collections') }),
       }),
     ).toBeNull();
   },
@@ -198,7 +205,9 @@ export const UncertainCommand: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await userEvent.click(
-      view.getByRole('button', { name: m.exposure_action_group({ action: m.exposure_open(), group: 'collections' }) }),
+      view.getByRole('button', {
+        name: m.exposure_action_group({ action: m.exposure_open(), group: exposureGroupName('collections') }),
+      }),
     );
     const review = view.getByRole('region', { name: m.exposure_confirm_title() });
     await expect(review).toHaveFocus();

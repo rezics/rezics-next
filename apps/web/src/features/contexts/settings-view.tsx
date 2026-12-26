@@ -1,4 +1,6 @@
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -173,6 +175,15 @@ export function ContextLabelRows({
   );
 }
 
+// The selected option can stay in view when the reader changes filters or pages.
+function policyPeers(snapshot: SettingsSnapshot, locale: string) {
+  return identityPeers(
+    filterSettings(snapshot, '', locale),
+    (choice) => choice.id,
+    (choice) => [pickText(choice.labels, locale).text],
+  );
+}
+
 export function SettingsPicker({
   locale,
   inventory,
@@ -196,6 +207,7 @@ export function SettingsPicker({
   const [requested, setRequested] = useState(1);
   const picker = useRef<HTMLElement>(null);
   const snapshot = inventory?.kind === 'ready' ? inventory.snapshot : null;
+  const peers = snapshot && policyPeers(snapshot, locale);
   const listed = snapshot ? filterSettings(snapshot, query, locale) : [];
   const page = pageSettings(listed, requested);
   const choice = selected && snapshot ? settingsChoice(snapshot, selected) : undefined;
@@ -286,19 +298,21 @@ export function SettingsPicker({
             {optionsOnPage.map((option) => {
               const title = pickText(option.labels, locale);
               const id = `${field}-policy-${option.id}`;
+              const matches = peers?.get(option.id);
               return (
                 <Field key={option.id} orientation="horizontal" className="min-h-11">
                   <RadioGroupItem id={id} aria-labelledby={`${id}-label`} value={option.id} />
                   <FieldLabel id={`${id}-label`} htmlFor={id} className="min-w-0">
-                    <span className="min-w-0">
-                      <span className="block font-medium" lang={title.lang ?? undefined}>
-                        {title.text || option.id}
-                      </span>
-                      {title.text ? (
-                        <span className="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                          {option.id}
-                        </span>
-                      ) : null}
+                    <span className="min-w-0 wrap-anywhere">
+                      {title.text && <bdi lang={title.lang ?? undefined}>{title.text}</bdi>}
+                      {(!title.text || matches) && (
+                        <>
+                          {' '}
+                          <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">
+                            {shortenIdentifier(option.id, matches)}
+                          </bdi>
+                        </>
+                      )}
                     </span>
                   </FieldLabel>
                 </Field>
@@ -348,10 +362,7 @@ export function SettingsDefaultsList({
                   {m.ctx_reader_rule_reference({ number: index + 1 }, o)}
                 </NativeDisclosureSummary>
                 <dl className="space-y-1 pb-2">
-                  <dt className="text-muted-foreground">{m.ctx_reader_property_key({}, o)}</dt>
-                  <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="auto">
-                    {property}
-                  </dd>
+                  <IdentifierDetail label={m.ctx_reader_property_key({}, o)} value={property} locale={locale} />
                 </dl>
               </details>
             </dd>
@@ -359,6 +370,46 @@ export function SettingsDefaultsList({
         );
       })}
     </dl>
+  );
+}
+
+function PolicyIdentity({
+  id,
+  release,
+  snapshot,
+  locale,
+  versionLabel,
+}: {
+  id: string;
+  release: string;
+  snapshot: SettingsSnapshot | null;
+  locale: string;
+  versionLabel: string;
+}) {
+  const o = options(locale);
+  const available = snapshot?.digest === release ? snapshot : null;
+  const choice = available ? settingsChoice(available, id) : undefined;
+  const title = choice && pickText(choice.labels, locale);
+  const peers = available ? policyPeers(available, locale).get(id) : undefined;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
+      {title?.text ? (
+        <bdi className="font-medium" lang={title.lang ?? undefined}>
+          {title.text}
+        </bdi>
+      ) : !choice ? (
+        <span>{m.ctx_reader_settings_selected({}, o)}</span>
+      ) : null}
+      {choice && (!title?.text || peers) && (
+        <ResourceIdentifier label={m.ctxw_setting({}, o)} value={id} peers={peers} locale={locale} />
+      )}
+      <ResourceDetails label={m.ctx_reader_settings_details({}, o)} locale={locale}>
+        <dl className="space-y-3 pb-3">
+          <IdentifierDetail label={m.ctxw_setting({}, o)} value={id} locale={locale} />
+          {release && <IdentifierDetail label={versionLabel} value={release} locale={locale} />}
+        </dl>
+      </ResourceDetails>
+    </div>
   );
 }
 
@@ -376,8 +427,7 @@ export function SettingsReview({
   changed?: boolean;
 }) {
   const o = options(locale);
-  const choice = preview.settings && snapshot ? settingsChoice(snapshot, preview.settings) : undefined;
-  const policyLabel = choice ? pickText(choice.labels, locale) : null;
+  const usable = snapshot?.digest === preview.release ? snapshot : null;
   return (
     <section
       className="min-w-0 space-y-4 rounded-xl bg-muted/50 p-4 [overflow-wrap:anywhere] sm:p-5"
@@ -399,14 +449,13 @@ export function SettingsReview({
       <div className="space-y-2">
         <h3 className="font-semibold">{m.ctxw_review_policy({}, o)}</h3>
         {preview.settings ? (
-          <>
-            <p {...(policyLabel?.lang ? { lang: policyLabel.lang } : {})}>{policyLabel?.text || preview.settings}</p>
-            {policyLabel?.text && <p className="font-mono text-sm [overflow-wrap:anywhere]">{preview.settings}</p>}
-            <p className="text-sm text-muted-foreground">
-              {m.ctxw_review_release({}, o)}:{' '}
-              <span className="font-mono [overflow-wrap:anywhere]">{preview.release}</span>
-            </p>
-          </>
+          <PolicyIdentity
+            id={preview.settings}
+            release={preview.release}
+            snapshot={usable}
+            locale={locale}
+            versionLabel={m.ctxw_review_release({}, o)}
+          />
         ) : (
           <p>{m.ctxw_review_none({}, o)}</p>
         )}
@@ -414,7 +463,7 @@ export function SettingsReview({
       {preview.settings ? (
         <div className="space-y-2">
           <h3 className="font-semibold">{m.ctxw_review_defaults({}, o)}</h3>
-          <SettingsDefaultsList locale={locale} snapshot={snapshot} defaults={preview.defaults} />
+          <SettingsDefaultsList locale={locale} snapshot={usable} defaults={preview.defaults} />
         </div>
       ) : null}
     </section>
@@ -438,8 +487,6 @@ export function CapturedSettings({
 }) {
   const o = options(locale);
   const usable = snapshot && captured.settings && snapshot.digest === captured.settings.release ? snapshot : null;
-  const choice = captured.settings && usable ? settingsChoice(usable, captured.settings.id) : undefined;
-  const title = choice ? pickText(choice.labels, locale) : null;
   const labelsState = labels ?? (usable ? 'ready' : undefined);
   return (
     <section className="min-w-0 space-y-3" data-context-captured-settings>
@@ -447,28 +494,15 @@ export function CapturedSettings({
       {mismatch && preview ? <p role="status">{m.ctxw_captured_mismatch({}, o)}</p> : null}
       {captured.settings ? (
         <div className="space-y-2">
-          <p className="font-medium" lang={title?.lang || undefined}>
-            {title?.text || m.ctx_reader_settings_selected({}, o)}
-          </p>
+          <PolicyIdentity
+            {...captured.settings}
+            snapshot={usable}
+            locale={locale}
+            versionLabel={m.ctxw_release({}, o)}
+          />
           {labelsState === 'loading' ? <p role="status">{m.ctxw_policy_loading({}, o)}</p> : null}
           {labelsState === 'denied' ? <p role="status">{m.ctxw_policy_denied({}, o)}</p> : null}
           {labelsState === 'unavailable' ? <p role="status">{m.ctxw_captured_unavailable({}, o)}</p> : null}
-          <ResourceDetails label={m.ctx_reader_settings_details({}, o)} locale={locale}>
-            <dl className="space-y-3 pb-3">
-              <div>
-                <dt className="text-muted-foreground">{m.ctxw_setting({}, o)}</dt>
-                <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="auto">
-                  {captured.settings.id}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.ctxw_release({}, o)}</dt>
-                <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="auto">
-                  {captured.settings.release}
-                </dd>
-              </div>
-            </dl>
-          </ResourceDetails>
         </div>
       ) : (
         <p>{m.ctxw_no_settings({}, o)}</p>

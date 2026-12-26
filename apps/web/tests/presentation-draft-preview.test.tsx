@@ -240,6 +240,7 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
         await capture();
         expect(calls).toHaveLength(0);
         expect(controls().getByRole('alert').textContent).toContain(m.draft_preview_address_required({}, { locale }));
+        await click(controls().getByRole('button', { name: m.presentation_preview_exact({}, { locale }) }));
         const address = controls().getByRole('textbox', { name: m.draft_preview_subject_id({}, { locale }) });
         await act(async () => user.type(address, recorded.subject.id));
         await chooseSelect(

@@ -56,6 +56,12 @@ export const subjects: Candidate[] = [
   geography,
 ];
 
+export const realms: Candidate[] = [
+  { id: '019ab702-a446-7000-8000-d0c14ec95c62', label: 'Coastal field notes', details: 'coast' },
+  { id: '019ab702-a446-7000-8000-d0c14ec95c63', label: 'Tide tables', details: '' },
+  { id: '019ab702-a446-7000-8000-d0c14ec95c64', label: 'Tide tables', details: '' },
+];
+
 export function reading(source: Source): PageReading {
   const { title, site, author, published } = source;
   return { kind: 'reading', title, site, author, published, mode: 'citation', quote: null, parts: [], metadata: [] };

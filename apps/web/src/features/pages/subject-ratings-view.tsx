@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ContextType, type ReactNode } from 'react';
@@ -551,12 +553,13 @@ function ImportedRatingSources({
                   <p>{m.subject_classification_source_alias({ alias: item.sourceAlias }, options)}</p>
                 )}
                 {item.observation && (
-                  <p>
-                    {m.subject_classification_source_unversioned(
-                      { digest: item.observation.digest.slice(0, 12) },
-                      options,
-                    )}
-                  </p>
+                  <dl className="min-w-0">
+                    <IdentifierDetail
+                      label={m.subject_classification_source_unversioned({}, options)}
+                      value={item.observation.digest}
+                      locale={locale}
+                    />
+                  </dl>
                 )}
                 {item.licence && <p>{m.rating_import_licence({ licence: item.licence }, options)}</p>}
                 {item.attribution && <p>{m.rating_import_attribution({ attribution: item.attribution }, options)}</p>}
@@ -595,12 +598,28 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
   if (comparisons.length === 0) return null;
   const selected = new Set(initial.map(({ realm }) => realm.id));
   const remaining = comparisons.filter(({ realm }) => !selected.has(realm.id));
+  const peers = identityPeers(
+    expanded ? comparisons : initial,
+    ({ realm }) => realm.id,
+    ({ realm }) => [realm.name],
+  );
   const rows = (items: Comparison[]) =>
     items.map(({ realm, figure: item }) => (
       <li key={realm.id} data-slot="rating-comparison" className="min-w-0">
         <ContentItemFrame as="div" data-slot="content-item-frame" className="min-w-0 space-y-2 py-3 wrap-anywhere">
           <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl">
             {realm.name}
+            {peers.has(realm.id) && (
+              <>
+                {' '}
+                <ResourceIdentifier
+                  value={realm.id}
+                  peers={peers.get(realm.id)}
+                  label={m.realm_resource_label({}, options)}
+                  locale={locale}
+                />
+              </>
+            )}
           </ContentItemHeading>
           <div data-content-item-slot="preview">
             <RatingAggregate figure={item} question={data.question} locale={locale} />

@@ -3,7 +3,7 @@ import {
   roleFirst,
   creditLabel,
   targetChoices,
-  targetPeers,
+  TargetDistinction,
   type ScopedTargetSearch,
 } from './credit-fields';
 import { currentPosition, replacePosition } from './work-parts-ordering';
@@ -12,7 +12,8 @@ import { workRoles } from './work-roles';
 import { chapterAppearance, chapterKind, chapterTag, currentKind, replaceKind } from './chapter-changes';
 import { ChapterKindField, ChapterSpoilerField } from './chapter-kind-field';
 import { partAction } from './catalogue-part-editor';
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
+import { CandidateSourceIdentity, candidateProviderName } from '../../subject/candidate-source-identity';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -32,7 +33,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
@@ -233,6 +234,7 @@ function RelationEditorLive({
   );
   const initialProposal = useRef(JSON.stringify([composition?.statement ?? blankDraft(initialProperty ?? ''), '']));
   const [slot, setSlot] = useState<RelationSlot | undefined>(composition?.slot ?? initialSlot);
+  const slotTarget = slot?.target ?? slot?.sameAs;
   const [candidate, setCandidate] = useState<Candidate>();
   const [rank, setRank] = useState<'normal' | 'preferred'>('normal');
   const [citation, setCitation] = useState('');
@@ -1956,15 +1958,11 @@ function RelationEditorLive({
                           />
                           {chosen &&
                             (field.group === 'credit' || !!partHeading) &&
-                            (peers.length > 0 ||
-                              !chosen.title ||
+                            !entityPickerDistinction(chosen)?.preview &&
+                            (!chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
-                              targetPeers(chosen).length > 0) && (
-                              <ResourceIdentifier
-                                value={chosen.id}
-                                peers={[...peers, ...targetPeers(chosen)]}
-                                locale={locale}
-                              />
+                              peers.length > 0) && (
+                              <ResourceIdentifier value={chosen.id} peers={peers} locale={locale} />
                             )}
                           {targetChecking && <p role="status">{m.candidate_loading({}, options)}</p>}
                           {targetFailureText && <p role="alert">{targetFailureText}</p>}
@@ -2044,9 +2042,18 @@ function RelationEditorLive({
                                 <bdi>{createdRelatedWork.label}</bdi>
                               </a>
                               <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
-                                <p className="break-all">
-                                  {createdRelatedWork.type} · <code>{createdRelatedWork.id}</code>
-                                </p>
+                                <dl className="grid min-w-0 gap-3 py-3 text-sm">
+                                  <IdentifierDetail
+                                    label={m.specialist_identity_subject_id({}, options)}
+                                    value={createdRelatedWork.id}
+                                    locale={locale}
+                                  />
+                                  <IdentifierDetail
+                                    label={m.specialist_identity_type({}, options)}
+                                    value={createdRelatedWork.type}
+                                    locale={locale}
+                                  />
+                                </dl>
                               </ResourceDetails>
                               <Button
                                 className="ui-control"
@@ -2597,9 +2604,24 @@ function RelationEditorLive({
                       )}
                     </p>
                     <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
-                      <p className="break-all font-mono text-xs">
-                        {id} · {slot.property} · {slot.target ?? slot.sameAs} {slot.key ?? ''}
-                      </p>
+                      <dl className="space-y-3">
+                        <IdentifierDetail label={m.work_parts_holder({}, options)} value={id} locale={locale} />
+                        <IdentifierDetail
+                          label={m.relation_property({}, options)}
+                          value={slot.property}
+                          locale={locale}
+                        />
+                        {slotTarget && (
+                          <IdentifierDetail label={m.relation_target({}, options)} value={slotTarget} locale={locale} />
+                        )}
+                        {slot.key && (
+                          <IdentifierDetail
+                            label={field.slotKey ? name(field.slotKey) : m.relation_qualifier({}, options)}
+                            value={slot.key}
+                            locale={locale}
+                          />
+                        )}
+                      </dl>
                     </ResourceDetails>
                     {!current.page.candidates.length && (
                       <p
@@ -2640,18 +2662,19 @@ function RelationEditorLive({
                                   ? m.candidate_provenance({}, options)
                                   : m.candidate_editorial({}, options)}
                               </NativeDisclosureSummary>
-                              <p>{m.work_parts_candidate({ candidate: item.id }, options)}</p>
+                              <p>
+                                {m.work_parts_candidate({}, options)}{' '}
+                                <ResourceIdentifier
+                                  full
+                                  value={item.id}
+                                  label={m.work_parts_candidate({}, options)}
+                                  locale={locale}
+                                />
+                              </p>
                               {item.source && 'source' in item.source && (
                                 <>
-                                  <p>
-                                    {item.source.source} · {item.source.external_id}
-                                  </p>
-                                  <p>
-                                    {m.candidate_source_revision({}, options)}: {item.source.record_revision}
-                                  </p>
-                                  <p>
-                                    {m.candidate_converter({}, options)}: {item.source.converter_revision}
-                                  </p>
+                                  <p>{candidateProviderName(item.source.source)}</p>
+                                  <CandidateSourceIdentity source={item.source} locale={locale} />
                                 </>
                               )}
                             </details>
@@ -2839,7 +2862,10 @@ function RelationEditorLive({
         </p>
       )}
       {proposedId && !consentEntry && !current?.page?.candidates.some((item) => item.id === proposedId) && (
-        <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>
+        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span>{m.work_parts_candidate({}, options)}</span>
+          <ResourceIdentifier label={m.work_parts_candidate({}, options)} value={proposedId} locale={locale} />
+        </div>
       )}
       {confirmation && !concealed && (
         <ContentItemFrame
@@ -2896,7 +2922,7 @@ function RelationEditorLive({
               publicRead={comparison ?? current.public}
               names={current.names}
               locale={locale}
-              peerIds={targetPeers(chosen)}
+              picked={current.authority?.disclosure === 'available' ? picked.current : undefined}
             />
           )}
           {reviewingConsent && (
@@ -3133,34 +3159,50 @@ function participantComparison(
 }
 
 function Statement({
-  peerIds = [],
+  picked,
   statement,
   publicRead,
   names,
   locale,
 }: {
-  peerIds?: string[];
+  picked?: Record<string, EntityPickerSubject> | undefined;
   statement: RelationDraft;
   publicRead: SubjectRead;
   names: Record<string, Record<string, string>>;
   locale: string;
 }) {
-  const subject =
-    statement.value.type === 'value' && typeof statement.value.content === 'string'
-      ? statement.value.content
-      : undefined;
-  const label = subject && pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
-  const peers = label
-    ? Object.keys(publicRead.related).filter(
-        (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
-      )
-    : [];
+  function value(snak: Snak) {
+    const content = <CandidateValue snak={snak} related={publicRead.related} locale={locale} />;
+    if (
+      snak.property.data_type !== 'wikibase-item' ||
+      snak.value.type !== 'value' ||
+      typeof snak.value.content !== 'string'
+    )
+      return content;
+    const subject = snak.value.content;
+    const label = pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
+    const target = picked?.[subject];
+    const selected = target?.id === subject && target.title === label ? target : undefined;
+    const peers = label
+      ? Object.keys(publicRead.related).filter(
+          (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
+        )
+      : [];
+    const distinction = entityPickerDistinction(selected);
+    if (!distinction && !peers.length) return content;
+    return (
+      <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {content}
+        <TargetDistinction target={selected} locale={locale} />
+        {!distinction?.preview && peers.length > 0 && (
+          <ResourceIdentifier value={subject} peers={peers} locale={locale} />
+        )}
+      </span>
+    );
+  }
   return (
     <div data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
-      <CandidateValue snak={statement} related={publicRead.related} locale={locale} />
-      {subject && (peers.length > 0 || peerIds.length > 0) && (
-        <ResourceIdentifier value={subject} peers={[...peers, ...peerIds]} locale={locale} />
-      )}
+      {value(statement)}
       {roleFirst(statement.qualifiers).map((snak, index) => (
         <div key={index}>
           <span className="text-muted-foreground">
@@ -3169,7 +3211,7 @@ function Statement({
               snak.property.id}
             :{' '}
           </span>
-          <CandidateValue snak={snak} related={publicRead.related} locale={locale} />
+          {value(snak)}
         </div>
       ))}
       <StatementReferenceGroups

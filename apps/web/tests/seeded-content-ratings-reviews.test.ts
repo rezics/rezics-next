@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { walkSiteOrigins, type WalkSiteOrigins as Stack } from '../scripts/walk-origins.ts';
 import { readWalkSeed, workIdentity } from '../scripts/walk-showcase.ts';
 import { expect, test } from 'bun:test';
@@ -430,7 +431,6 @@ async function reviewAndInspectCitation(
   await details.getByText(en.discussion_provenance_details_heading, { exact: true }).click();
   const provenance = en.thread_provenance_vote
     .replace('{units}', String(citation.units))
-    .replace('{questionId}', standardQuestion)
     .replace('{revision}', String(citation.revision));
   await details.getByText(provenance, { exact: true }).waitFor();
   const recorded = details.getByRole('link', { name: en.exact_revision_heading, exact: true });
@@ -444,7 +444,7 @@ async function reviewAndInspectCitation(
   await exact.getByRole('button', { name: en.thread_content_more_actions, exact: true }).click();
   await page.getByText(en.thread_provenance_heading, { exact: true }).click();
   const revisionDetails = page.getByRole('dialog', { name: en.thread_provenance_heading, exact: true });
-  await revisionDetails.getByText(firstPost.revisionId, { exact: true }).waitFor();
+  await revisionDetails.getByText(shortenIdentifier(firstPost.revisionId), { exact: true }).waitFor();
   await revisionDetails
     .locator('aside > dl dd')
     .filter({ hasText: value + '/10' })

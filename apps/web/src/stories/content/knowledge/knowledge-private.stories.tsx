@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -186,7 +187,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 async function revealExact(canvasElement: HTMLElement, value: string) {
-  const element = within(canvasElement).getAllByText(value, { exact: true })[0]!;
+  const element = within(canvasElement).getAllByText(shortenIdentifier(value), { exact: true })[0]!;
   const parents: HTMLDetailsElement[] = [];
   for (let node = element.parentElement; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) parents.unshift(node);

@@ -1,3 +1,6 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { ExistingLabelPicker } from '../existing-label-picker';
+import { EntryStateChoice, JournalSessionChoice } from './destinations';
 import { SubjectDestination } from '../subject-destination';
 import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -682,6 +685,7 @@ export function ArchiveEntryRecoveryView({
                     />
                   ) : row.section === 'journals' ? (
                     <JournalMappingForm
+                      viewer={journey!.visit.viewer}
                       key={row.ordinal + ':' + state!.upload!.id}
                       row={row}
                       disabled={selectionBlocked(row.ordinal)}
@@ -1136,6 +1140,7 @@ function MappingForm({
 }) {
   const [action, setAction] = useState('preserve');
   const [destination, setDestination] = useState('');
+  const [labelId, setLabelId] = useState('');
   const [mode, setMode] = useState('existing');
   const prefix = `archive-map-${row.ordinal}`;
   const labelModeOptions = [
@@ -1158,6 +1163,7 @@ function MappingForm({
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         const subjectId = String(values.get('subjectId'));
+        if (row.section === 'labels' && mode === 'existing' && !labelId) return;
         if (row.section === 'entries')
           onChoose(
             action === 'preserve'
@@ -1174,8 +1180,7 @@ function MappingForm({
           onChoose({
             ordinal: row.ordinal,
             kind: 'label',
-            target:
-              mode === 'create' ? { mode: 'create' } : { mode: 'existing', labelId: String(values.get('labelId')) },
+            target: mode === 'create' ? { mode: 'create' } : { mode: 'existing', labelId },
           });
         else
           onChoose({
@@ -1192,7 +1197,7 @@ function MappingForm({
             required
             value={destination}
             disabled={disabled}
-            label={m.library_archive_entry_subject_id()}
+            label={m.library_copy_edition()}
             onChange={(next) => {
               if (destination !== next) {
                 onEdit();
@@ -1214,6 +1219,7 @@ function MappingForm({
                 onValueChange={(value) => {
                   if (value !== null && value !== mode) {
                     onEdit();
+                    setLabelId('');
                     setMode(value);
                   }
                 }}
@@ -1233,18 +1239,13 @@ function MappingForm({
               </Select>
             </Field>
             {mode === 'existing' && (
-              <>
-                <label htmlFor={`${prefix}-label`}>{m.library_archive_entry_label_id()}</label>
-                <Input
-                  id={`${prefix}-label`}
-                  className="w-full"
-                  name="labelId"
-                  onChange={onEdit}
-                  pattern={uuidPattern}
-                  required
-                  autoComplete="off"
-                />
-              </>
+              <ExistingLabelPicker
+                selectedId={labelId}
+                onChange={(item) => {
+                  onEdit();
+                  setLabelId(item?.id ?? '');
+                }}
+              />
             )}
           </>
         ) : (
@@ -1279,22 +1280,18 @@ function MappingForm({
             </Field>
             {row.section === 'entries' && action !== 'preserve' && (
               <>
-                <label htmlFor={`${prefix}-state`}>{m.library_archive_entry_state_id()}</label>
                 {action === 'update' ? <p>{m.library_archive_present_replacement()}</p> : null}
-                <Input
-                  id={`${prefix}-state`}
-                  className="w-full"
-                  name="stateId"
-                  onChange={onEdit}
-                  required
-                  maxLength={64}
-                  autoComplete="off"
-                />
+                <EntryStateChoice key={destination} targetId={destination} onEdit={onEdit} />
               </>
             )}
           </>
         )}
-        <Button type="submit" variant="outline" className={control}>
+        <Button
+          disabled={row.section === 'labels' ? mode === 'existing' && !labelId : !destination}
+          type="submit"
+          variant="outline"
+          className={control}
+        >
           {m.library_archive_entry_select({ ordinal: row.ordinal })}
         </Button>
       </fieldset>
@@ -1361,23 +1358,24 @@ function AnnotationMappingForm({
   const prefix = `archive-annotation-${row.ordinal}`;
   const [target, setTarget] = useState<Awaited<ReturnType<typeof journey.findAnnotationEntry>>>();
   const [checking, setChecking] = useState(false);
-  const ids = useRef<HTMLDetailsElement>(null);
+  const alternatives = useRef<HTMLDetailsElement>(null);
   const archivedId =
     typeof row.evidence.subjectId === 'string' && uuid.test(row.evidence.subjectId) ? row.evidence.subjectId : null;
   const [subjectId, setSubjectId] = useState('');
-  const [incarnationId, setIncarnationId] = useState('');
-  const candidate = subjectId.trim() || archivedId;
+  const [custom, setCustom] = useState(false);
+  const candidate = custom ? subjectId : archivedId;
   return (
     <form
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
+        if (!target) return;
         onChoose({
           ordinal: row.ordinal,
           kind: 'annotation',
-          subjectId: String(values.get('subjectId')),
-          incarnationId: String(values.get('incarnationId')),
+          subjectId: target.subjectId,
+          incarnationId: target.incarnationId,
           fields: {
             note: fieldChoice(values, 'note'),
             priority: fieldChoice(values, 'priority'),
@@ -1386,6 +1384,18 @@ function AnnotationMappingForm({
       }}
     >
       <fieldset disabled={disabled || checking} className="space-y-3">
+        <details ref={alternatives} open={archivedId ? undefined : true} className="space-y-2">
+          <LibraryDisclosureSummary>{m.library_archive_compare_choose()}</LibraryDisclosureSummary>
+          <SubjectDestination
+            value={subjectId}
+            disabled={disabled || checking}
+            onChange={(value) => {
+              setCustom(true);
+              setSubjectId(value);
+              setTarget(undefined);
+            }}
+          />
+        </details>
         <Button
           type="button"
           className={control}
@@ -1397,9 +1407,7 @@ function AnnotationMappingForm({
             const found = await journey.findAnnotationEntry(row, candidate);
             setTarget(found);
             setChecking(false);
-            setIncarnationId(found?.incarnationId ?? '');
-            if (found) setSubjectId(found.subjectId);
-            if (ids.current) ids.current.open = !found;
+            if (!found && alternatives.current) alternatives.current.open = true;
           }}
         >
           {m.library_archive_compare_lookup()}
@@ -1423,38 +1431,7 @@ function AnnotationMappingForm({
             </a>
           </div>
         ) : null}
-        <details ref={ids} className="space-y-2">
-          <LibraryDisclosureSummary>{m.library_archive_compare_ids()}</LibraryDisclosureSummary>
-          <label htmlFor={`${prefix}-subject`}>{m.library_archive_entry_subject_id()}</label>
-          <Input
-            id={`${prefix}-subject`}
-            className="block w-full"
-            name="subjectId"
-            value={subjectId}
-            onChange={(event) => {
-              setSubjectId(event.currentTarget.value);
-              if (target) setIncarnationId('');
-              setTarget(undefined);
-            }}
-            required
-            pattern={uuidPattern}
-            autoComplete="off"
-          />
-          <label htmlFor={`${prefix}-incarnation`}>{m.library_archive_personal_incarnation()}</label>
-          <Input
-            id={`${prefix}-incarnation`}
-            className="block w-full"
-            name="incarnationId"
-            value={incarnationId}
-            onChange={(event) => {
-              setTarget(undefined);
-              setIncarnationId(event.currentTarget.value);
-            }}
-            required
-            pattern={uuidPattern}
-            autoComplete="off"
-          />
-        </details>
+
         <FieldChoiceSelect
           id={`${prefix}-note`}
           name="note"
@@ -1467,12 +1444,7 @@ function AnnotationMappingForm({
           label={m.library_archive_personal_priority()}
           disabled={disabled}
         />
-        <Button
-          disabled={!uuid.test(subjectId) || !uuid.test(incarnationId)}
-          type="submit"
-          variant="outline"
-          className={control}
-        >
+        <Button disabled={!target} type="submit" variant="outline" className={control}>
           {m.library_archive_entry_select({ ordinal: row.ordinal })}
         </Button>
       </fieldset>
@@ -1481,14 +1453,17 @@ function AnnotationMappingForm({
 }
 
 function JournalMappingForm({
+  viewer,
   row,
   disabled,
   onChoose,
 }: {
+  viewer: string;
   row: ArchiveRow;
   disabled: boolean;
   onChoose: (choice: ArchiveReviewItem) => void;
 }) {
+  const [destination, setDestination] = useState('');
   const prefix = `archive-journal-${row.ordinal}`;
   return (
     <form
@@ -1513,24 +1488,8 @@ function JournalMappingForm({
       }}
     >
       <fieldset disabled={disabled} className="space-y-3">
-        <label htmlFor={`${prefix}-subject`}>{m.library_archive_entry_subject_id()}</label>
-        <Input
-          id={`${prefix}-subject`}
-          className="block w-full"
-          name="subjectId"
-          required
-          pattern={uuidPattern}
-          autoComplete="off"
-        />
-        <label htmlFor={`${prefix}-session`}>{m.library_archive_personal_session()}</label>
-        <Input
-          id={`${prefix}-session`}
-          className="block w-full"
-          name="sessionId"
-          required
-          pattern={uuidPattern}
-          autoComplete="off"
-        />
+        <SubjectDestination required value={destination} disabled={disabled} onChange={setDestination} />
+        <JournalSessionChoice key={destination} targetId={destination} viewer={viewer} />
         <FieldChoiceSelect
           id={`${prefix}-start`}
           name="startDate"
@@ -1577,6 +1536,7 @@ function ObservationMappingForm({
   disabled: boolean;
   onChoose: (choice: ArchiveReviewItem) => void;
 }) {
+  const [destination, setDestination] = useState('');
   const prefix = `archive-observation-${row.ordinal}`;
   const [action, setAction] = useState<'admit' | 'correct'>('correct');
   const observation = row.evidence.observation as {
@@ -1639,22 +1599,9 @@ function ObservationMappingForm({
             <dt>{m.source_observation_provider()}</dt>
             <dd>{observation.provider}</dd>
           </div>
-          <div>
-            <dt>{m.source_observation_record()}</dt>
-            <dd>{observation.recordId}</dd>
-          </div>
+          <IdentifierDetail label={m.source_observation_record()} value={observation.recordId} />
         </dl>
-        <label htmlFor={`${prefix}-subject`} className="block space-y-1">
-          <span>{m.library_archive_entry_subject_id()}</span>
-          <Input
-            id={`${prefix}-subject`}
-            className="block w-full"
-            name="subjectId"
-            required
-            pattern={uuidPattern}
-            autoComplete="off"
-          />
-        </label>
+        <SubjectDestination required value={destination} disabled={disabled} onChange={setDestination} />
         <Field className="block space-y-1">
           <FieldLabel id={`${prefix}-action-label`} htmlFor={`${prefix}-action`}>
             {m.library_archive_entry_action()}

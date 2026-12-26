@@ -34,8 +34,8 @@ selection and results expire with the review and never enter the saved source pr
 1. Add **Video games** or **Visual novels**, or choose **Browse my Collections**. The picker lists your
    private, unlisted and public Collections, including manual, saved dynamic and built-in sources.
    Add the ones you want. A directory page lists up to 24 Collections without member previews.
-2. Move sources up or down or remove them. You can choose up to 32 distinct sources. A Collection ID
-   distinguishes two that share a title. Renaming a Collection in REZICS preserves the selection.
+2. Move sources up or down or remove them. You can choose up to 32 distinct sources. A short reference
+   distinguishes Collections with the same title and type. Renaming a Collection in REZICS preserves the selection.
 3. Choose **Read** on a selected row. Only this action and paging request entries. Each source retains
    its native order and occurrences. A dynamic Collection uses the current result of the native reader.
    Reading another source replaces the displayed page. A failed source leaves the other choices intact.
@@ -45,7 +45,7 @@ selection and results expire with the review and never enter the saved source pr
    sharing one Subject have separate buttons. Opening a game leaves the panel, so save any edits first.
 
 **Save selection** replaces the ordered list on this account. Expand **Previously saved order** to
-compare IDs with the current selection. Removing every source makes **Clear saved selection** available.
+compare source names with the current selection. Removing every source makes **Clear saved selection** available.
 This deletes just the source profile. The original Collections, Library entries and local games stay intact.
 Reload saved sources on the next device to resolve their current names there.
 
@@ -59,7 +59,7 @@ headers, in groups of four. Opening a Collection rechecks its header and request
 `library_entry:list` and `progress_session:list`. Native access decisions still apply on every page.
 
 - **Missing or no longer visible** covers a removed source and any source hidden by a native 404.
-  Launcher does not probe other routes to distinguish them. Retry or remove the ID.
+  Launcher does not probe other routes to distinguish them. Retry or remove that source.
 - **Access denied** means the required permissions are unavailable. A rejected bearer reports expired
   or revoked access. Review the device permissions and sign in again. An ended account session closes
   access to all its source results.

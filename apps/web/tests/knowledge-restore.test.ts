@@ -188,13 +188,13 @@ test('uncertain confirmation can only replay the original file, operands, creden
   await visit.confirm();
   await visit.select(new File(['replacement'], 'replacement.json'));
   await visit.confirm();
-  expect(visit.snapshot().restore.phase).toBe('uncertain');
+  expect(visit.snapshot().restore).toMatchObject({ phase: 'uncertain', title });
   expect(preparations).toBe(1);
   expect(sent).toHaveLength(1);
   await visit.retry();
   expect(sent[0]).toBe(sent[1]);
   expect(sent[1]).toMatchObject({ bytes: await file.text(), sha256, binding, address });
-  expect(visit.snapshot().restore.phase).toBe('done');
+  expect(visit.snapshot().restore).toMatchObject({ phase: 'done', title });
   disconnect();
 });
 

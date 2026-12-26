@@ -9,12 +9,15 @@ releases from creators. [Exchange](exchange.md) matches orders for interchangeab
 
 ## Sell one copy
 
-1. Open [Inventory](inventory.md). Check the item ID even if several copies share a release.
-2. Open the copy in the item market. Confirm its current availability.
-3. Choose the payment asset and enter the asking price in the units shown. Review the
-   exact item before submitting.
-4. Return to the listing to cancel while it remains open. An active reservation prevents
-   a second sale of that copy.
+1. Choose **List item** beside an available copy in [Inventory](inventory.md). Available copies of
+   the same release have separate short codes. Select a code to copy the full reference.
+2. Check the selected copy in Market. **Change item** opens the inventory chooser. If you
+   started in Market, choose a copy there or use **Find by item code** with its full reference.
+3. Select a payment asset. Enter the price as buyers should see it, using the decimal
+   separator shown in the field. Changing the asset clears the amount.
+4. Review the copy, price and payment asset, then submit the listing. If the reply is
+   interrupted, retry that request. You can cancel while the listing is open. The same
+   copy stays unavailable for another sale until its reservation clears.
 
 ## Buy and check delivery
 

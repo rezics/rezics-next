@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import type { ShopSubmission } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -48,12 +49,14 @@ function ResumeFile({
 
 function Submission({
   row,
+  scale,
   subject,
   locale,
   publish,
   run,
 }: {
   row: ShopSubmission;
+  scale: number | undefined;
   subject: string;
   locale: string;
   publish: boolean;
@@ -64,9 +67,10 @@ function Submission({
   const { submissionId, stamp } = row;
   return (
     <li className="space-y-3 py-4">
-      <SaleTerms value={row} locale={locale} accepted={row.accepted} />
+      <SaleTerms value={row} locale={locale} accepted={row.accepted} subject={subject} scale={scale} />
       <p className="text-sm">
-        <code>{submissionId}</code> · {row.ready ? m.economy_shop_staged() : m.economy_shop_pending()}
+        {row.ready ? m.economy_shop_staged() : m.economy_shop_pending()} ·{' '}
+        <ResourceIdentifier value={submissionId} locale={locale} />
       </p>
       {publish &&
         owner &&
@@ -143,6 +147,15 @@ export function ShopSubmissions({
   const visit = useId();
   const [before, setBefore] = useState<string>();
   const [draft, setDraft] = useState<Draft>();
+  const [composing, setComposing] = useState(false);
+  const sales = useQuery({
+    queryKey: ['economy-asset-proposal-terms', visit, subject],
+    enabled: composing && admission.sales && admission.publish,
+    queryFn: ({ signal }) => request({ kind: 'page', seller: true }, signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const currency = !sales.isError && sales.data?.kind === 'page' ? sales.data.page : null;
   const [formRevision, setFormRevision] = useState(0);
   const [featured, setFeatured] = useState<ShopSubmission>();
   const [busy, setBusy] = useState(false);
@@ -227,11 +240,13 @@ export function ShopSubmissions({
   }
   const start = (form: FormData) =>
     void run(async (_, signal, progress) => {
-      const fields = await prepareProposal(form, subject, signal, progress);
+      if (!currency) return;
+      const fields = await prepareProposal(form, subject, locale, currency.scale, signal, progress);
       const result = await request({ kind: 'page', seller: true }, signal);
       signal.throwIfAborted();
-      if (result.kind !== 'page') throw new Error('Selling unavailable');
-      setDraft({ ...fields, assetId: result.page.assetId, feeBps: result.page.feeBps });
+      if (result.kind !== 'page' || result.page.assetId !== currency.assetId || result.page.scale !== currency.scale)
+        throw new Error('Selling unavailable');
+      setDraft({ ...fields, assetId: result.page.assetId, scale: result.page.scale, feeBps: result.page.feeBps });
     });
   function submit(review: Draft) {
     void run(async (send, signal, progress) => {
@@ -280,14 +295,30 @@ export function ShopSubmissions({
       </div>
       <div className="space-y-4" inert={busy}>
         {admission.sales && admission.publish && (
-          <details key={formRevision} className="space-y-3">
+          <details
+            key={formRevision}
+            className="space-y-3"
+            onToggle={(event) => setComposing(event.currentTarget.open)}
+          >
             <summary className="cursor-pointer font-medium">{m.creator_new_offer()}</summary>
             <div hidden={!!draft}>
-              <ProposalForm review={start} subject={subject} />
+              {currency ? (
+                <ProposalForm
+                  key={JSON.stringify([subject, currency.assetId])}
+                  subject={subject}
+                  review={start}
+                  currency={currency}
+                  locale={locale}
+                />
+              ) : sales.isPending ? (
+                m.economy_loading()
+              ) : (
+                <EconomyNotice kind="unavailable" retry={() => void sales.refetch()} />
+              )}
             </div>
             {draft && (
               <div className="space-y-3">
-                <SaleTerms value={draft} locale={locale} />
+                <SaleTerms value={draft} locale={locale} subject={subject} scale={draft.scale} />
                 <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
                 <p className="text-sm">{m.economy_shop_submit_terms()}</p>
                 <div className="flex flex-wrap gap-2">
@@ -307,6 +338,7 @@ export function ShopSubmissions({
           {[...pinned, ...page.submissions].map((row) => (
             <Submission
               key={row.submissionId}
+              scale={page.currency?.assetId === row.assetId ? page.currency.scale : undefined}
               row={row}
               subject={subject}
               locale={locale}

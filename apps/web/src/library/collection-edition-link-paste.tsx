@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -139,6 +140,11 @@ export function CollectionEditionLinkPaste({
     }
   }
 
+  const peers = identityPeers(
+    review?.rows.flatMap((row) => (row.status === 'canonical' ? [{ id: row.id, title: row.title }] : [])) ?? [],
+    (row) => row.id,
+    (row) => [row.title],
+  );
   return (
     <section
       hidden={!ready}
@@ -165,7 +171,12 @@ export function CollectionEditionLinkPaste({
           }}
         />
       </label>
-      <Button className="ui-control" type="button" onClick={() => void preview()} disabled={!canStart || pending || (!!active && !finished)}>
+      <Button
+        className="ui-control"
+        type="button"
+        onClick={() => void preview()}
+        disabled={!canStart || pending || (!!active && !finished)}
+      >
         {m.library_collection_paste_preview()}
       </Button>
       {review && (
@@ -189,7 +200,12 @@ export function CollectionEditionLinkPaste({
                       }}
                     />
                     <span>
-                      {row.title} <span className="text-muted-foreground">({row.id})</span>
+                      {row.title}{' '}
+                      {peers.has(row.id) && (
+                        <bdi className="font-mono text-xs text-muted-foreground">
+                          {shortenIdentifier(row.id, peers.get(row.id))}
+                        </bdi>
+                      )}
                     </span>
                   </label>
                 ) : (
@@ -201,7 +217,7 @@ export function CollectionEditionLinkPaste({
                         : m.error_message()}
                   </p>
                 )}
-                <p className="text-sm text-muted-foreground">{row.input}</p>
+                {row.status !== 'canonical' && <p className="text-sm text-muted-foreground">{row.input}</p>}
                 {row.status === 'redirect' ? (
                   <a className="text-sm underline" href={row.href}>
                     {row.href}
@@ -227,7 +243,13 @@ export function CollectionEditionLinkPaste({
       )}
       {active?.command && !pending ? <p role="status">{m.library_collection_add_retry_action()}</p> : null}
       {active?.failed || error ? <p role="alert">{active?.failed ?? error}</p> : null}
-      <Button className="ui-control" type="button" variant="outline" disabled={pending || !!active?.command} onClick={onBack}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={pending || !!active?.command}
+        onClick={onBack}
+      >
         {m.library_collection_cancel()}
       </Button>
     </section>

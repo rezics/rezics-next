@@ -136,9 +136,7 @@ export const ProposeCorrection: Story = {
     await expect(await draft.findByText(m.relation_proposed())).toBeVisible();
     const review = within(await draft.findByRole('region', { name: m.relation_review_slot() }));
     await userEvent.click(review.getByText(m.candidate_editorial()));
-    await expect(
-      review.findByText(m.work_parts_candidate({ candidate: '00000000-0000-4000-8000-000000000804' })),
-    ).resolves.toBeVisible();
+    await expect(review.findByText('00000000-0000-4000-8000-000000000804')).resolves.toBeVisible();
     await userEvent.click(draft.getByRole('button', { name: m.rwworkpart_return() }));
     await expect(within(canvasElement).getByRole('button', { name: m.work_parts_correct() })).toHaveFocus();
     await expect(draft.getByText(m.relation_proposed())).toBeVisible();

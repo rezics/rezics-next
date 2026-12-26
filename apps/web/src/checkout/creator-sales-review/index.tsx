@@ -50,7 +50,7 @@ function ReviewPage({ sales, locale, reading }: Props) {
           document.getElementById('creator-sales-review-heading')?.focus();
         }}
       />
-      <CreatorSalesComparisonSelection reading={reading} visibleIds={visibleIds} />
+      <CreatorSalesComparisonSelection reading={reading} visibleIds={visibleIds} locale={locale} />
       {reading.comparisonOpen && <CreatorSalesComparison reading={reading} locale={locale} />}
       {visible.length === 0 ? (
         <div className="space-y-2" role="status">

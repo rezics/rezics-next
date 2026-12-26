@@ -186,6 +186,17 @@ export const UncertainSameCommandRetry = fixture({
   attempts: new Map([['0', attempt('uncertain')]]),
 });
 
+export const RetainedAttemptOnAnotherPage = fixture({
+  label: 'uncertain restore after paging',
+  state: {
+    read: 'ready',
+    operation: operation('remove_from_library', 2),
+    previous: true,
+    page: { outcomes: [outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null)], next: null },
+  },
+  attempts: new Map([['0', attempt('uncertain')]]),
+});
+
 export const WrongOperationAction = fixture({
   label: 'wrong operation action',
   state: readyState({ action: 'set_status', outcomes: [outcome('0', subjectId)] }),

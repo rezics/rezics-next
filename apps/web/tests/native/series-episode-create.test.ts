@@ -96,7 +96,10 @@ describe('series contributor creates an episode and returns to parts', () => {
         (url) => url.pathname.endsWith('/work-parts') && url.searchParams.get('child') === createdId,
       );
       await hydrate(page);
-      const located = page.getByRole('status').filter({ hasText: createdId });
+      const located = page
+        .getByRole('status')
+        .getByRole('link', { name: m.screen_episode_open_created(), exact: true });
+      if (await located.count()) expect(await located.getAttribute('href')).toContain(createdId);
       const onPage = page.locator('[data-created-child]');
       expect((await onPage.count()) + (await located.count())).toBeGreaterThan(0);
     } finally {

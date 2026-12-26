@@ -68,6 +68,7 @@ test('classification coverage is local to its period and independent from source
     kind: 'book',
     id: 'book',
     title: null,
+    createdAt: '2026-11-01T09:30:00Z',
     observedAt,
     more: false,
     changes: [
@@ -113,6 +114,7 @@ test('an unclassified revision stays inspectable alongside a release, including 
       kind: 'book',
       id: 'book',
       title: null,
+      createdAt: '2026-11-01T09:30:00Z',
       more: true,
       observedAt: '2024-03-01T01:00:00Z',
       changes: [

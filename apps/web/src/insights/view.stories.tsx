@@ -44,6 +44,7 @@ const book: BookActivity = {
   kind: 'book',
   id: id(9),
   title: 'The Last Night Train',
+  createdAt: '2026-11-01T09:30:00Z',
   observedAt,
   more: false,
   changes: [
@@ -123,7 +124,7 @@ export const DiscussionReports: Story = {
     await expect(dates).toHaveLength(28);
     await checkBounds(canvas.getByRole('article'));
     await userEvent.click(dates[21]!);
-    await expect(view.getByRole('link', { name: (name) => name.includes(id(5)) })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: (name) => name.includes(m.rw_insights_resolution()) })).toHaveAttribute(
       'href',
       expect.stringContaining('status=resolved'),
     );
@@ -175,8 +176,10 @@ export const AuthorChoosingABook: Story = {
         scope: { kind: 'all-homes', route: 1, crossHome: 'partial' },
       },
       books: [
-        { id: book.id, title: book.title },
-        { id: id(16), title: 'Return to the Salt Marsh · A Field Guide to the Lost Stations' },
+        { id: book.id, title: book.title, createdAt: book.createdAt },
+        { id: id(16), title: 'Return to the Salt Marsh · A Field Guide to the Lost Stations', createdAt: observedAt },
+        { id: id(17), title: null, createdAt: book.createdAt },
+        { id: id(18), title: null, createdAt: observedAt },
       ],
       next: null,
     },
@@ -187,6 +190,9 @@ export const AuthorChoosingABook: Story = {
       'href',
       expect.stringContaining('catalogueId=' + book.id),
     );
+    const unnamed = within(article).getAllByRole('link', { name: (name) => name.includes(m.rw_insights_untitled()) });
+    await expect(unnamed).toHaveLength(2);
+    await expect(unnamed[0]!.textContent).not.toBe(unnamed[1]!.textContent);
     await checkBounds(article);
   },
 };
@@ -203,7 +209,7 @@ export const ReleaseAndWithdrawal: Story = {
     await expect(dates[2]).toHaveAttribute('aria-pressed', 'true');
     await expect(view.getAllByRole('listitem')).toHaveLength(1);
     await checkBounds(article);
-    await expect(view.getByRole('link', { name: (name) => name.includes(id(10)) })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: (name) => name.includes(m.rw_insights_withdrawal()) })).toHaveAttribute(
       'href',
       expect.stringContaining('revisionId=' + id(10)),
     );
@@ -214,10 +220,9 @@ export const ReleaseAndWithdrawal: Story = {
     await expect(previous).toHaveAttribute('aria-pressed', 'true');
     await expect(view.getByRole('button', { name: m.rw_insights_all_dates() })).toHaveAttribute('aria-pressed', 'true');
     await checkBounds(article);
-    await expect(view.getByRole('link', { name: (name) => name.includes(id(8)) })).toHaveAttribute(
-      'href',
-      expect.stringContaining('revisionId=' + id(8)),
-    );
+    await expect(
+      view.getByRole('link', { name: (name) => name.includes(m.studio_book_history_release()) }),
+    ).toHaveAttribute('href', expect.stringContaining('revisionId=' + id(8)));
     await userEvent.click(current!);
     await expect(view.getAllByRole('listitem')).toHaveLength(3);
     await checkBounds(article);
@@ -243,7 +248,7 @@ export const OlderPublicationChanges: Story = {
     await expect(previous).toHaveAttribute('aria-pressed', 'true');
     await expect(view.getByText(m.rw_insights_partial())).toBeVisible();
     await expect(view.getByText(m.rw_insights_unclassified())).toBeVisible();
-    await expect(view.getByRole('link', { name: (name) => name.includes(id(7)) })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: (name) => name.includes(m.rw_insights_change()) })).toHaveAttribute(
       'href',
       expect.stringContaining('revisionId=' + id(7)),
     );
@@ -268,6 +273,7 @@ export const ExactOutline: Story = {
     page: {
       kind: 'version',
       id: book.id,
+      createdAt: book.createdAt,
       title: book.title,
       revisionId: id(11),
       withdrawn: false,
@@ -413,8 +419,7 @@ export const RoutedCaseReturn: Story = {
     const view = within(canvasElement);
     const ranges = () => within(view.getByRole('group', { name: m.rw_insights_range() })).getAllByRole('button');
     const dates = () => within(view.getByRole('toolbar', { name: m.rw_insights_daily() })).getAllByRole('button');
-    const action = () =>
-      view.getByRole('link', { name: (name) => name.includes(id(5)) && name.includes(m.rw_insights_filing()) });
+    const action = () => view.getByRole('link', { name: (name) => name.includes(m.rw_insights_filing()) });
     await view.findByRole('toolbar', { name: m.rw_insights_daily() });
     // This case was filed in the previous week and decided in the current one.
     ranges()[1]!.focus();
@@ -443,7 +448,7 @@ export const RoutedCaseReturn: Story = {
     source.back();
     await expect(await view.findByText(m.rw_insights_partial_empty())).toBeVisible();
     await expect(dates()[4]).toHaveAttribute('aria-pressed', 'true');
-    await expect(view.queryByRole('link', { name: (name) => name.includes(id(5)) })).toBeNull();
+    await expect(view.queryByRole('link', { name: (name) => name.includes(m.rw_insights_filing()) })).toBeNull();
     await expect(view.getByRole('heading', { level: 2, name: / · UTC$/ })).toHaveFocus();
   },
 };

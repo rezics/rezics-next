@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { loadPostHistoryPage } from '../src/threads/post-history-read';
@@ -39,8 +40,8 @@ test('mounted discussion, reply and review expose admitted context and exact rev
       expect(runtime.calls).toHaveLength(1);
       await view.inspect(2);
       const inspector = view.host.querySelector('[data-history-inspector]')!;
-      expect(inspector.textContent).toContain(runtime.envelope.revisions[1]!.revisionId);
-      expect(inspector.textContent).toContain(selected.subjectIds[0]!);
+      expect(inspector.textContent).toContain(shortenIdentifier(runtime.envelope.revisions[1]!.revisionId));
+      expect(inspector.textContent).toContain(shortenIdentifier(selected.subjectIds[0]!));
       expect(inspector.textContent).toContain('Merged terminal book');
       if (kind === 'review') {
         expect(inspector.textContent).toContain('Recorded rating question');
@@ -100,7 +101,8 @@ test('a bounded summary omission withholds presentation while an empty recorded 
       );
       if (subjectIds.length) {
         expect(view.host.textContent).not.toContain(m.post_history_targets_absent());
-        expect(view.host.textContent).toContain(m.post_history_original_target({ id: subjectIds[0]! }));
+        expect(view.host.textContent).toContain(m.post_history_original_target());
+        expect(view.host.textContent).toContain(shortenIdentifier(subjectIds[0]!, subjectIds));
       }
     } finally {
       await view.dispose();

@@ -94,6 +94,30 @@ const scopePath = /^\/v1\/checkIn\/(global|realms\/[^/]+)(\/xp(?:\/history)?)?$/
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (!active || active.scenario === 'denied') return;
+      const id = new URL(request.url).searchParams.get('ids');
+      const entry = storySubjects.slice(0, 2).find((item) => item.id === id);
+      if (!entry) return;
+      return {
+        status: 200,
+        previews: [
+          {
+            original: entry.id,
+            summary: {
+              id: entry.id,
+              types: [entry.type],
+              label: { value: entry.labels.en, language: 'en' },
+              cover: null,
+            },
+          },
+        ],
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/me/realms',
     story: ({ request }) => {
       const fixture = fixtureFor(request);

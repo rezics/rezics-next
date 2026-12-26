@@ -11,7 +11,7 @@ import { PrivateFollowCountsPageView } from '../src/library/private-follow-count
 const { Window } = await import('happy-dom');
 const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 
-test('malformed target context can be corrected with validated GET fields or cleared to own counts', () => {
+test('malformed target context offers a typed choice or a clean return to my counts', () => {
   const window = new Window({ url: 'https://site.test/en/library/follow-counts' });
   const host: HTMLDivElement = window.document.createElement('div');
   window.document.body.append(host);
@@ -37,39 +37,9 @@ test('malformed target context can be corrected with validated GET fields or cle
   expect(trigger.getAttribute('aria-labelledby')).toBe(labels[0]?.id);
   expect(trigger.getAttribute('aria-required')).toBe('true');
   expect(type.required).toBe(true);
-  expect(id.labels).toHaveLength(1);
-  expect(id.getAttribute('aria-describedby')).toBeTruthy();
-  expect(window.document.getElementById(id.getAttribute('aria-describedby')!)?.textContent).toBe(
-    m.library_follow_count_context_id_help(),
-  );
-  expect(form.getAttribute('autocomplete')).toBe('off');
-  expect(id.getAttribute('autocomplete')).toBe('off');
-  expect(id.value).toBe('');
+  expect(id).toBeNull();
   expect(type.value).toBe('');
   expect(form.checkValidity()).toBe(false);
-  type.value = 'collection';
-  id.value = 'malformed';
-  let submitted = false;
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    submitted = true;
-  });
-  trigger.focus();
-  expect(window.document.activeElement).toBe(trigger);
-  form.requestSubmit();
-  expect(submitted).toBe(false);
-  expect(id.validity.patternMismatch).toBe(true);
-  expect(id.value).toBe('malformed');
-  id.value = targetId + 'x';
-  expect(id.hasAttribute('maxlength')).toBe(false);
-  expect(form.checkValidity()).toBe(false);
-  id.value = targetId;
-  expect(form.checkValidity()).toBe(true);
-  expect([...new window.FormData(form)]).toEqual([
-    ['targetType', 'collection'],
-    ['targetId', targetId],
-  ]);
-  expect(clear.textContent).toBe(m.library_follow_count_context_clear());
   window.happyDOM.abort();
 });
 
@@ -88,7 +58,7 @@ test('empty and malformed contexts never supply a previous resource to the corre
     { targetType: 'realm', targetId, owner: 'another-viewer' },
   ]) {
     const html = render(search);
-    expect(html).toContain('name="targetId"');
+    expect(html).toContain('name="targetType"');
     expect(html).not.toContain(targetId);
     expect(html).not.toContain('another-viewer');
   }
@@ -112,7 +82,6 @@ test('correction focuses the first invalid control and offers only the three adm
     await act(async () => root.render(<FollowCountContextRecovery key="first" />));
     const form = host.querySelector('form')!;
     const trigger = selectTrigger(form);
-    const input = form.querySelector<HTMLInputElement>('input[name="targetId"]')!;
     const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     submit.focus();
     await act(async () => form.requestSubmit());
@@ -130,17 +99,21 @@ test('correction focuses the first invalid control and offers only the three adm
     await chooseSelect(trigger, m.library_following_kind_realm());
     expect(selectValue(trigger)).toBe('realm');
     expect(host.querySelector('[role="alert"]')).toBeNull();
-    input.value = targetId + 'x';
+    await act(async () => form.querySelector('summary')!.click());
+    const input = form.querySelector<HTMLInputElement>('input[type=text]')!;
+    async function paste(value: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+    }
+    await paste('/collections/' + targetId);
     submit.focus();
     await act(async () => form.requestSubmit());
     expect(document.activeElement).toBe(input);
-    expect(input.value).toBe(targetId + 'x');
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(m.rwcountfix_id());
     expect(selectValue(trigger)).toBe('realm');
-    await act(async () => {
-      input.value = targetId;
-      input.dispatchEvent(new window.Event('input', { bubbles: true }));
-    });
+    await paste('/realms/' + targetId + '/manage');
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(form.checkValidity()).toBe(true);
     expect(followCountsSearch(Object.fromEntries(new window.FormData(form)))).toEqual({
@@ -149,7 +122,7 @@ test('correction focuses the first invalid control and offers only the three adm
     });
     await act(async () => root.render(<FollowCountContextRecovery key="next" />));
     expect(selectValue(selectTrigger(host))).toBe('');
-    expect(host.querySelector<HTMLInputElement>('input[name="targetId"]')!.value).toBe('');
+    expect(host.querySelector('input[name="targetId"]')).toBeNull();
     expect(host.querySelector('[role="alert"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());

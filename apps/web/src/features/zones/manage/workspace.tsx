@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { pathManagerHref } from '../../../paths/address';
 import { websiteSignInHref } from '../../../session/return-target';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -250,8 +251,11 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
   const zones = visibleOutcome?.kind === 'ready' ? visibleOutcome.page.zones : [];
   const currentZones = zones.filter((zone) => result?.kind !== 'saved' || zone.id !== result.zone.id);
   const names = currentZones.map((item) => pickZoneName(item, locale));
-  const identities = currentZones.map((item, index) =>
-    JSON.stringify([names[index]!.text, item.navigation.slice(0, 3).map(({ route }) => route)]),
+  const identifiers = currentZones.map((item) => item.id);
+  const layouts = identityPeers(
+    currentZones,
+    (item) => item.id,
+    (item, index) => [names[index]!.text, ...item.navigation.slice(0, 3).map(({ route }) => route)],
   );
   const savedZone = result?.kind === 'saved' ? result.zone : null;
   const savedName = savedZone ? pickZoneName(savedZone, locale) : null;
@@ -486,8 +490,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           aria-label={input.deleted ? m.zones_owner_trash({}, options) : m.zones_owner_active({}, options)}
         >
           {currentZones.map((zone, index) => {
-            const identity = identities[index]!;
-            const ambiguous = identities.indexOf(identity) !== identities.lastIndexOf(identity);
+            const ambiguous = layouts.has(zone.id);
             const name = names[index]!;
             const title = name.text || m.zones_owner_unnamed({}, options);
             const repeated = names.some((other, i) => i !== index && other.text === name.text);
@@ -497,7 +500,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                 : title +
                   ' · ' +
                   (ambiguous || !name.text
-                    ? zone.id
+                    ? shortenIdentifier(zone.id, identifiers)
                     : zone.navigation
                         .slice(0, 3)
                         .map(({ route }) => route || m.zone_home({}, options))
@@ -551,7 +554,15 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                     ) : null}
                   </>
                 }
-                preview={<LayoutIdentity zone={zone} locale={locale} compact identify={!name.text || ambiguous} />}
+                preview={
+                  <LayoutIdentity
+                    zone={zone}
+                    locale={locale}
+                    compact
+                    identify={!name.text || ambiguous}
+                    peers={identifiers}
+                  />
+                }
                 actions={
                   input.deleted ? (
                     <div className="flex max-w-full flex-wrap items-center gap-2">

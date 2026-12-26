@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import type { PersonalEntry, PersonalEntryObservation, PersonalEntrySourceCorrection } from '@rezics/client';
@@ -148,6 +150,21 @@ export function EntryWorkspace({
         onCancel={source.onCancel}
         onEdit={source.onEdit}
       />
+    );
+  }
+
+  const observations = source.factsReady ? entry.sourceObservations : [];
+  const visibleFacts = (item: PersonalEntryObservation) => [
+    privacyText(item.privacy),
+    timestampText(item.sourceCreated),
+    timestampText(item.sourceUpdated),
+  ];
+  const providers = Map.groupBy(observations, (item) => item.provider);
+  const sourcePeers = new Map<string, ReturnType<typeof identityPeers>>();
+  for (const [provider, items] of providers) {
+    sourcePeers.set(
+      provider,
+      identityPeers(items, (item) => item.recordId, visibleFacts),
     );
   }
 
@@ -308,15 +325,40 @@ export function EntryWorkspace({
               {entry.sourceObservations.map((observation) => {
                 const identity = observation.provider + '\u0000' + observation.recordId;
                 const open = source.editorKey === identity;
-                const distinguishRecords = entry.sourceObservations.some(
-                  (item) => item.provider === observation.provider && item.recordId !== observation.recordId,
-                );
+                const peers = sourcePeers.get(observation.provider)?.get(observation.recordId);
+                const multiple = providers.get(observation.provider)!.length > 1;
+                const caption = [observation.provider, peers && shortenIdentifier(observation.recordId, peers)]
+                  .filter(Boolean)
+                  .join(' · ');
+                const target = multiple && !peers ? [caption, ...visibleFacts(observation)].join(' · ') : caption;
                 return (
-                  <li key={observation.provider + ':' + observation.recordId} className="min-w-0 py-3">
-                    <h4 className="mb-2 break-words font-medium">
-                      {observation.provider}
-                      {distinguishRecords ? <span className="break-all"> · {observation.recordId}</span> : null}
-                    </h4>
+                  <li key={identity} className="min-w-0 py-3">
+                    <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
+                      <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium [overflow-wrap:anywhere]">
+                        <bdi>{observation.provider}</bdi>
+                        {peers ? (
+                          <ResourceIdentifier
+                            value={observation.recordId}
+                            label={m.library_rich_entry_record()}
+                            peers={peers}
+                          />
+                        ) : null}
+                      </h4>
+                      <ResourceDetails
+                        label={m.library_insights_exact_details() + ' · ' + caption}
+                        triggerLabel={m.library_insights_exact_details() + ' · ' + target}
+                        className="text-sm"
+                      >
+                        <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
+                        <dl className="space-y-2">
+                          <IdentifierDetail label={m.library_rich_entry_record()} value={observation.recordId} />
+                          <div>
+                            <dt className="text-muted-foreground">{m.library_rich_entry_native_recorded()}</dt>
+                            <dd className="break-words">{observation.recordedAt}</dd>
+                          </div>
+                        </dl>
+                      </ResourceDetails>
+                    </div>
                     <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                       <div className="min-w-0 sm:col-span-2">
                         <dt className="text-sm font-medium">{m.library_rich_entry_privacy()}</dt>
@@ -332,30 +374,13 @@ export function EntryWorkspace({
                       </div>
                     </dl>
 
-                    <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
-                      <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
-                      <dl className="space-y-2">
-                        {!distinguishRecords ? (
-                          <div>
-                            <dt className="font-medium text-muted-foreground">{m.library_rich_entry_record()}</dt>
-                            <dd className="break-all">{observation.recordId}</dd>
-                          </div>
-                        ) : null}
-                        <div>
-                          <dt className="font-medium text-muted-foreground">
-                            {m.library_rich_entry_native_recorded()}
-                          </dt>
-                          <dd className="break-words">{observation.recordedAt}</dd>
-                        </div>
-                      </dl>
-                    </ResourceDetails>
-
                     <Button
                       size="sm"
                       type="button"
                       variant="outline"
                       className="ui-control-sm mt-3 w-full sm:w-auto"
                       disabled={!source.writeAllowed || annotation.pending || source.pending}
+                      aria-label={multiple ? m.library_rich_entry_edit_source_facts() + ' · ' + target : undefined}
                       onClick={(event) => source.onOpen(observation, event)}
                     >
                       {m.library_rich_entry_edit_source_facts()}

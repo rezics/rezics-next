@@ -43,6 +43,11 @@ An available result has `scope:selected_reported_year`, `dateSource:explicitly_r
 - `remainder`: exact undisplayed completion and repeat quantities plus the exact number of undisplayed profile groups.
 - `totals`: all included known and unknown groups. It is never the truncated top set alone.
 
+The profile table uses the recorded profile key. When two pins share it, show the distinguishing
+accepting Type or a short release digest. In current progress, lead with the unit and use the recorded
+measure, revision and pin only where they distinguish groups. Exact details retain the full pin and
+group meaning. Copying a release always includes the `sha256:` prefix.
+
 Each count set has `completedOccurrences` and `repeatOccurrencesWithinProfile`. The latter is occurrences minus
 distinct stored Subject identities **within that exact retained pin group and selected year**. Totals and remainder
 sum these group-local repeats; they are not global year repeats. One Subject with different accepted pins can have no

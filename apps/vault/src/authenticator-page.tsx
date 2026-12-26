@@ -1,3 +1,4 @@
+import { VaultOptions } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock3, Eye, EyeOff, FolderPlus, GitMerge, Plus, ArrowLeft, ShieldCheck } from 'lucide-react';
 import type { Content, Entry, View } from '@rezics/vault';
@@ -325,11 +326,7 @@ export function AuthenticatorPage({
                     }}
                   >
                     <option value="">{codes.all}</option>
-                    {vaults.map((v) => (
-                      <option key={v.directory.id} value={v.directory.id}>
-                        {v.name}
-                      </option>
-                    ))}
+                    <VaultOptions views={vaults} />
                   </NativeSelect>
                 )}
                 {(folders.size > 0 || activeFolder || destination) && (

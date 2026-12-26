@@ -113,17 +113,20 @@ export const deleteVndbImport = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => port(data.sender).delete(data));
 
 /** Bounded current occurrences for the explicitly selected work; never infer a start. */
-export const readVndbOccurrences = createServerFn({ method: 'GET' })
+export const readImportOccurrences = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {
     if (!input || typeof input !== 'object' || !('targetId' in input)) throw new Error('Invalid VNDB import');
-    return { targetId: requireId(input.targetId), sender: requireSender(input) };
+    const cursor = 'cursor' in input ? input.cursor : undefined;
+    if (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 4096))
+      throw new Error('Invalid occurrence cursor');
+    return { targetId: requireId(input.targetId), sender: requireSender(input), ...(cursor ? { cursor } : {}) };
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     const auth = await withVndbSession(getRequest(), env as Partial<SessionEnv>, originConfigured(), data.sender);
     if ('kind' in auth) return { kind: 'unavailable' as const };
     const response = await readerClient().progressSessions.get({
-      query: { subjectId: data.targetId, limit: 8 },
+      query: { subjectId: data.targetId, limit: 8, ...(data.cursor ? { cursor: data.cursor } : {}) },
       headers: { authorization: auth.authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });

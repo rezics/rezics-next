@@ -2,7 +2,7 @@ import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-
 import { pickText } from '@rezics/composition';
 import { WorkSections, workSectionTarget } from '../catalogue/work-sections';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { IdentifierDetail } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { useCandidateReading, type CandidateReading } from './candidate-reading-application';
 import { subjectHref } from '../../subject/load-subject';
@@ -625,27 +625,28 @@ function ConceptVisitView({
           <section className="space-y-2 text-sm">
             <details className="space-y-2">
               <DisclosureSummary className={linkClass}>{m.concept_visit_identity({}, o)}</DisclosureSummary>
-              <label className="block">
-                {m.concept_explore_identity({}, o)}
-                <Input
-                  className="font-mono"
-                  readOnly
+              <dl className="grid min-w-0 gap-3 py-3 wrap-anywhere">
+                <IdentifierDetail
+                  label={m.concept_explore_identity({}, o)}
                   value={read.public.subject.id}
-                  onFocus={(event) => event.currentTarget.select()}
+                  locale={locale}
                 />
-              </label>
-              <p>
-                {m.concept_explore_type({}, o)}: <code>{read.public.subject.type}</code>
-              </p>
-              <p>
-                {m.concept_explore_source_release({}, o)}: <code>{read.public.subject.release}</code>
-              </p>
-              <p>
-                {m.own_drafts_revision({}, o)}: {read.public.subject.revision}
-              </p>
-              <p>
-                {m.prq_context({}, o)}: <code>{read.public.subject.context}</code>
-              </p>
+                <IdentifierDetail
+                  label={m.concept_explore_type({}, o)}
+                  value={read.public.subject.type}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.concept_explore_source_release({}, o)}
+                  value={read.public.subject.release}
+                  locale={locale}
+                />
+                <div>
+                  <dt className="text-muted-foreground">{m.own_drafts_revision({}, o)}</dt>
+                  <dd>{read.public.subject.revision}</dd>
+                </div>
+                <IdentifierDetail label={m.prq_context({}, o)} value={read.public.subject.context} locale={locale} />
+              </dl>
             </details>
             {read.retired === true && <p role="status">{m.concept_explore_retired({}, o)}</p>}
             {read.retired === null && <p>{m.concept_explore_release_unknown({}, o)}</p>}
