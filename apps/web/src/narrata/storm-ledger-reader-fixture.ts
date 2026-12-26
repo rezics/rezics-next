@@ -1,9 +1,11 @@
 import { fromPlainText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import {
+  advance,
   compileChapter,
   choiceBlock,
   firstOnPage,
   saveLimits,
+  start,
   type ChoiceOption,
   type SaveReceipt,
   type Visit,
@@ -158,7 +160,7 @@ function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
   return { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: blocks } };
 }
 
-type Interruption = 'conflict' | 'uncertain';
+export type Interruption = 'conflict' | 'uncertain' | 'withdrawn';
 export async function openStormLedger(locale: Locale, interruption?: Interruption) {
   const initial: NarrataLanguage = locale.startsWith('zh-') ? 'zh-Hans' : 'en';
   async function chapters(language: NarrataLanguage) {
@@ -193,6 +195,18 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
   let cursor = 0;
   let revision = 0;
   const visits: Visit[] = [];
+  if (interruption === 'withdrawn') {
+    let current = start(occurrence('signal'));
+    for (const option of [1, 7, 4]) {
+      const row = translations[initial].find((row) => row.occurrenceId === current.position.occurrenceId)!;
+      current = advance(compileChapter(row.document), current, cursor, ['option:' + token(option)]);
+      cursor = visits.push(current);
+    }
+    revision = cursor;
+    // The saved ending has since lost its native source in both languages.
+    for (const language of ['en', 'zh-Hans'] as const)
+      translations[language] = translations[language].filter((row) => row.occurrenceId !== occurrence('rescued'));
+  }
   const receipts = new Map<string, SaveReceipt>();
   const source: GamebookSource = {
     async chapter(occurrenceId, preference) {

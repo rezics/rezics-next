@@ -33,11 +33,11 @@ import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/app-shell';
 import { sessionQuery } from '../session/query';
 import { PatternStory } from '../stories/page';
-import { openStormLedger } from './storm-ledger-reader-fixture';
+import { openStormLedger, type Interruption } from './storm-ledger-reader-fixture';
 import { GamebookSession } from './session';
 
 const { catalogue: catalogueId, release } = ids;
-type Preview = { fromChapter?: boolean; interruption?: 'conflict' | 'uncertain'; fromContents?: boolean };
+type Preview = { fromChapter?: boolean; interruption?: Interruption; fromContents?: boolean };
 type PreviewVisit = { entry: string; reader: Awaited<ReturnType<typeof openStormLedger>> };
 
 // Navigation creates a fresh controller as it does on the Website. Only the save transport survives.
@@ -183,6 +183,23 @@ type Story = StoryObj<typeof meta>;
 export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
+
+export const WithdrawnChapter: Story = {
+  args: { interruption: 'withdrawn' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.visit + ' 04');
+    await userEvent.click(canvas.getByRole('button', { name: copy.previous }));
+    await expect(await canvas.findByText(copy.visit + ' 03')).toBeVisible();
+    await userEvent.click(canvas.getByText(copy.history));
+    const page = within(canvasElement.ownerDocument.body);
+    const visits = within(await page.findByRole('dialog', { name: copy.history }));
+    const withdrawn = await visits.findByText(copy.unavailableChapter);
+    await expect(withdrawn.closest('button')).toBeDisabled();
+    await expect(visits.queryByText(/The harbor answered|港口回应了信号/)).toBeNull();
+  },
+};
 
 export const IndependentReading: Story = {
   play: async ({ canvasElement }) => {

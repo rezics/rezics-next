@@ -25,7 +25,7 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
 }
 
 export function Recovery({ session, onSaved }: { session: GamebookSession; onSaved?: () => void }) {
-  const { problem, busy, refresh, reading } = useReading(session);
+  const { problem, busy, refresh, reading, unavailableStep } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
   if (busy)
     return (
@@ -34,9 +34,34 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
       </span>
     );
   if (!problem) return null;
+  async function rewind(step: number) {
+    if (await session.revisit(step)) onSaved?.();
+  }
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="basis-full text-destructive">{copy[problem]}</span>
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      {unavailableStep && problem === 'unavailable' ? (
+        <div className="grid basis-full gap-1">
+          <span className="text-muted-foreground tabular-nums">
+            {copy.visit} {String(unavailableStep.timeline.page.cursor + 1).padStart(2, '0')}
+          </span>
+          <h2 className="font-work-title text-xl font-semibold">{copy.unavailableChapter}</h2>
+        </div>
+      ) : (
+        <span className="basis-full text-destructive">{copy[problem]}</span>
+      )}
+      {unavailableStep && !refresh && (
+        <>
+          <span className="mb-2 basis-full text-muted-foreground">{copy.keep}</span>
+          {unavailableStep.parent > 0 && (
+            <Button type="button" className="ui-control" onClick={() => void rewind(unavailableStep.parent)}>
+              {copy.previous}
+            </Button>
+          )}
+          <Button type="button" className="ui-control" variant="secondary" onClick={() => void rewind(0)}>
+            {copy.restart}
+          </Button>
+        </>
+      )}
       {problem === 'uncertain' && (
         <Button
           type="button"

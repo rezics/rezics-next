@@ -197,11 +197,11 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
-    lastStep.current = reading?.step;
-  }, [reading]);
+    lastStep.current = reading?.step ?? state.unavailableStep?.timeline.page.cursor;
+  }, [reading, state.unavailableStep]);
   if (!reading)
     return (
-      <div ref={recovery} tabIndex={-1} className="mx-auto w-full max-w-3xl">
+      <div ref={recovery} tabIndex={-1} className="mx-auto w-full max-w-3xl py-6 outline-none sm:py-8">
         <Recovery session={session} />
       </div>
     );

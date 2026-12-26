@@ -2,10 +2,12 @@ import type { Locale } from '../paraglide/runtime';
 import { contentsCopy } from './contents/copy';
 
 export function narrataReaderCopy(locale: Locale) {
+  const contents = contentsCopy(locale);
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
-    ...contentsCopy(locale),
+    ...contents,
+    unavailableChapter: contents.unavailable,
     start: t(
       'Start story',
       '开始故事',

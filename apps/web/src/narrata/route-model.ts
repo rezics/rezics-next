@@ -74,7 +74,7 @@ export async function localRoute(source: GamebookSource, reading: Reading, copy:
     .map(({ step, visit }, i) => {
       const body = rows[i];
       const next = stops[i - 1]?.visit;
-      if (!body) return { step, id: keyOf(visit), title: copy.unavailable, choices: [] };
+      if (!body) return { step, id: keyOf(visit), title: copy.unavailableChapter, choices: [] };
       return { step, ...node(visit, body, next?.selected, !!next && !next.selected.length) };
     })
     .reverse();

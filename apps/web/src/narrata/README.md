@@ -26,6 +26,10 @@ Returning to an earlier visit and choosing again preserves both paths. The list 
 parents and the selected option when the parent is readable in the same window. Changing the reading
 language resolves the same position in the selected translation. The interface language stays unchanged.
 
+If a saved chapter becomes unavailable, the reader can retry or explicitly return to its parent or
+the opening. The reader needs current access to the destination and a writable save. Losing access
+does not move the cursor, erase visits or reveal the missing chapter's title.
+
 ## Route and spoilers
 
 [Local route](route-model.ts) loads up to six recent visits along the current parent chain. The diagram
@@ -71,6 +75,7 @@ Lights canvases remain design examples for map navigation.
 - [Play the story](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
 - [Browse an ending without moving the save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--independent-reading)
 - [Revisit either ending](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--return-to-ending)
+- [Leave a withdrawn chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--withdrawn-chapter)
 - [Recover a lost acknowledgment](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--lost-confirmation)
 - [Reload a changed save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--progress-changed)
 - [Thousand-chapter map](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)

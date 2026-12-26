@@ -38,7 +38,7 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
             return {
               step,
               parent: visit.parent,
-              title: body?.title ?? copy.unavailable,
+              title: body?.title ?? copy.unavailableChapter,
               choice: selected.map((o) => o.label).join(' · '),
               available: !!body,
               ending: body ? decision(body.program, visit).status === 'finished' : false,
@@ -57,7 +57,7 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
     return () => {
       active = false;
     };
-  }, [timeline, last, reading, session, copy.unavailable, attempt]);
+  }, [timeline, last, reading, session, copy.unavailableChapter, attempt]);
 
   if (failed)
     return (
@@ -85,7 +85,7 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
                 type="button"
                 variant="ghost"
                 aria-current={current ? 'step' : undefined}
-                className="ui-control h-auto w-full justify-start gap-3 px-2 py-3 text-start font-normal whitespace-normal aria-[current=step]:bg-muted"
+                className="ui-control h-auto w-full justify-start gap-3 px-2 py-3 text-start font-normal whitespace-normal aria-[current=step]:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                 disabled={!row.available || (!current && !writable)}
                 onClick={() => revisit(row.step)}
               >
@@ -117,7 +117,7 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
                     {copy.current}
                   </>
                 ) : (
-                  <ArrowRight aria-hidden className="rtl:rotate-180" />
+                  row.available && writable && <ArrowRight aria-hidden className="rtl:rotate-180" />
                 )}
               </Button>
             </li>

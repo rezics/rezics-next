@@ -28,7 +28,7 @@ export function ContentsRoute({
   playHref: string;
   enter?: () => void;
 }) {
-  const { reading, busy, refresh } = useReading(session);
+  const { reading, busy, refresh, unavailableStep } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
   const actions = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -56,7 +56,7 @@ export function ContentsRoute({
           }}
         />
       ) : (
-        !busy && actions
+        !busy && !unavailableStep && actions
       )}
     </div>
   );
@@ -121,7 +121,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
         },
         () => {
           if (generation.current === request)
-            setNodes((previous) => new Map(previous).set(id, { id, title: copy.unavailable, choices: [] }));
+            setNodes((previous) => new Map(previous).set(id, { id, title: copy.unavailableChapter, choices: [] }));
         },
       )
       .finally(() => {

@@ -28,8 +28,10 @@ export type Reading = Stop & {
   timeline: Timeline;
   preference: Preference;
 };
+type UnavailableStep = Pick<Reading, 'timeline' | 'preference'> & { parent: number };
 export type ReaderState = {
   reading?: Reading;
+  unavailableStep?: UnavailableStep;
   busy?: 'loading' | 'saving';
   problem?: ReaderFailure['kind'];
   refresh?: boolean;
@@ -192,21 +194,33 @@ export class GamebookSession {
     this.state = state;
     for (const listener of this.listeners) listener();
   }
-  async open(preference: Preference = this.state.reading?.preference ?? this.scope.preference) {
+  async open(
+    preference: Preference = this.state.reading?.preference ??
+      this.state.unavailableStep?.preference ??
+      this.scope.preference,
+  ) {
     if (this.disposed || this.state.busy === 'saving') return;
     const { reading } = this.state;
     const opening = ++this.opening;
     this.pending = undefined;
     this.show({ busy: 'loading', ...(reading && { reading }) });
+    let unavailableStep: UnavailableStep | undefined;
     try {
       const page = this.mode === 'guest' ? empty : await this.source.read();
       if (this.opening !== opening) return;
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
+      const current = page.cursor > 0 && page.visits[page.cursor - page.first];
+      if (current && page.writable) unavailableStep = { timeline, preference, parent: current.parent };
       const next = await readStop(timeline, chapterReader(this.source, preference), preference, this.mode === 'play');
       if (this.opening === opening) this.show({ reading: next });
     } catch (error) {
       if (this.opening !== opening) return;
       const kind = problem(error);
+      // A referenced Post may have been withdrawn. Only an admitted save can offer a deliberate rewind.
+      if (unavailableStep && kind === 'denied') {
+        this.show({ unavailableStep, problem: 'unavailable' });
+        return;
+      }
       this.show({ ...(reading && kind !== 'denied' && { reading }), problem: kind, refresh: true });
     }
   }
@@ -231,27 +245,31 @@ export class GamebookSession {
     }
   }
   async revisit(step: number) {
-    const { reading, busy, refresh } = this.state;
-    if (this.disposed || !reading || busy || refresh || this.pending) return false;
-    if (step === reading.step) return true;
-    if (!reading.timeline.page.writable) return false;
-    return this.commit(reading, { kind: 'revisit', step });
+    const { reading, unavailableStep, busy, refresh } = this.state;
+    const origin = reading ?? unavailableStep;
+    if (this.disposed || !origin || busy || refresh || this.pending) return false;
+    if (step === reading?.step) return true;
+    if (unavailableStep && step !== 0 && step !== unavailableStep.parent) return false;
+    if (!origin.timeline.page.writable) return false;
+    return this.commit(origin, { kind: 'revisit', step });
   }
   async retry() {
-    const { reading, busy } = this.state;
-    if (this.disposed || !reading || busy || !this.pending) return false;
-    return this.commit(reading, this.pending.input.change, this.pending);
+    const { reading, unavailableStep, busy } = this.state;
+    const origin = reading ?? unavailableStep;
+    if (this.disposed || !origin || busy || !this.pending) return false;
+    return this.commit(origin, this.pending.input.change, this.pending);
   }
 
-  private async commit(reading: Reading, change: SaveRequest['input']['change'], retry?: SaveRequest) {
-    const { generation, revision } = reading.timeline.page;
+  private async commit(origin: Reading | UnavailableStep, change: SaveRequest['input']['change'], retry?: SaveRequest) {
+    const { generation, revision, count } = origin.timeline.page;
     const command = retry ?? { key: crypto.randomUUID(), input: { generation, expectedRevision: revision, change } };
-    this.show({ reading, busy: 'saving' });
+    const prior = 'chapter' in origin ? { reading: origin } : { unavailableStep: origin };
+    this.show({ ...prior, busy: 'saving' });
     let acknowledged = false;
     try {
-      const read = chapterReader(this.source, reading.preference);
+      const read = chapterReader(this.source, origin.preference);
       if (!retry) {
-        const visit = change.kind === 'visit' ? change.visit : await reading.timeline.at(change.step);
+        const visit = change.kind === 'visit' ? change.visit : await origin.timeline.at(change.step);
         const target = await read(visit.position.occurrenceId, this.mode === 'play');
         decision(target.program, visit);
       }
@@ -264,17 +282,17 @@ export class GamebookSession {
       if (
         page.revision !== revision + 1 ||
         page.generation !== generation ||
-        page.count !== reading.timeline.page.count + (change.kind === 'visit' ? 1 : 0) ||
-        page.cursor !== (change.kind === 'visit' ? reading.timeline.page.count + 1 : change.step)
+        page.count !== count + (change.kind === 'visit' ? 1 : 0) ||
+        page.cursor !== (change.kind === 'visit' ? count + 1 : change.step)
       )
         throw new ReaderFailure('conflict');
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
-      this.show({ reading: await readStop(timeline, read, reading.preference, this.mode === 'play') });
+      this.show({ reading: await readStop(timeline, read, origin.preference, this.mode === 'play') });
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
       if (kind !== 'uncertain') this.pending = undefined;
-      this.show({ reading, problem: kind, refresh: acknowledged || kind === 'conflict' || kind === 'uncertain' });
+      this.show({ ...prior, problem: kind, refresh: acknowledged || kind === 'conflict' || kind === 'uncertain' });
       return false;
     }
   }
