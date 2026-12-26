@@ -123,6 +123,7 @@ export {
   decodePreferenceShelfAdvice,
   decodePreferenceValues,
   PREFERENCE_READING_DEFAULTS,
+  PREFERENCE_SHELF_BOOK_ACTIONS,
   PREFERENCE_SHELF_LIMITS,
   type PreferenceActionAdvice,
   type PreferencePageAdvice,
