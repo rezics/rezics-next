@@ -25,7 +25,14 @@ export const visitSchema = t.Object(
     parent: step,
     selected: t.Array(t.String({ pattern: '^option:[0-9a-f]{32}$' }), { maxItems: choiceLimits.options }),
     position,
-    returns: t.Array(position, { maxItems: saveLimits.depth }),
+    returns: t.Array(t.Object({ ...position.properties, step: t.Optional(step) }, closed), {
+      maxItems: saveLimits.depth,
+    }),
+    transition: t.Optional(
+      t.Union([t.Literal('continue'), t.Literal('call'), t.Literal('goto'), t.Literal('return'), t.Literal('end')]),
+    ),
+    lastFork: t.Optional(step),
+    resumeStep: t.Optional(step),
     counters: t.Array(counter, { maxItems: saveLimits.counters }),
     ended: t.Boolean(),
   },
@@ -72,6 +79,9 @@ export function isVisit(input: unknown): input is Visit {
     new Set(visit.counters.map((c) => c.key)).size === visit.counters.length &&
     visit.counters.every((c) => c.key === c.key.trim() && c.key.length <= choiceLimits.key && c.value !== 0) &&
     (!visit.ended || !visit.returns.length) &&
+    (visit.lastFork === undefined || visit.lastFork <= visit.parent) &&
+    (visit.resumeStep === undefined || (visit.transition === 'return' && visit.resumeStep <= visit.parent)) &&
+    visit.returns.every((frame) => frame.step === undefined || frame.step <= visit.parent) &&
     new TextEncoder().encode(JSON.stringify(visit)).byteLength <= saveLimits.visitBytes
   );
 }
