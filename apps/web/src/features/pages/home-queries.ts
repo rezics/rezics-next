@@ -77,6 +77,9 @@ export const homePageQuery = (locale: string) =>
     ...publicRead,
     queryKey: ['home-page', locale],
     queryFn: ({ signal }) => readHomePage({ data: locale, signal }),
+    // A mounted stream already checks its own head. Avoid a second read and the catalogue fan-out on focus.
+    refetchOnWindowFocus: (query) => query.state.data?.feed.state !== 'ready',
+    refetchOnReconnect: (query) => query.state.data?.feed.state !== 'ready',
   });
 
 export const readPublicHomePage = createServerFn({ method: 'GET' })

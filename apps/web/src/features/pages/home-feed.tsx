@@ -67,6 +67,7 @@ import {
   followingEntryForReader,
   previousFeedPage,
   homeReplay,
+  incompleteHomeSource,
   type FeedBatch,
   type FeedPosition,
   HOME_FEED_BATCHES,
@@ -81,6 +82,10 @@ import {
   type FeedWindow,
   type HomeFeedResult,
 } from './home-feed-read';
+
+function idleHome() {
+  return !document.hidden && !globalThis.window.scrollY && document.activeElement === document.body;
+}
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
@@ -461,9 +466,7 @@ export function HomeFeed({
   );
   const replay =
     bindings?.snapshot.replay ?? (batches[0] && !batches[0].input.cursor ? homeReplay(batches[0].result) : undefined);
-  const incomplete = batches.find((batch) =>
-    Object.values(batch.result.page.sources).some((state) => state === 'preparing' || state === 'unavailable'),
-  );
+  const incomplete = batches.find((batch) => incompleteHomeSource(batch.result.page));
   const sources = incomplete?.result.page.sources ?? page?.sources;
 
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
@@ -577,9 +580,11 @@ export function HomeFeed({
   });
   const readingSession = useFeedContinuity({
     scope:
-      mounted && displayed && bindings && (signedIn ? reader : signedOut)
+      mounted && displayed && bindings && (signedIn ? reader : signedOut || incomplete)
         ? readingScope(locale, reader, tabId, displayed)
         : undefined,
+    // The public route can recover even when session discovery is down. Do not touch a reader's saved places.
+    persist: signedIn || signedOut,
     root: boundary,
     position: { cursor: displayed?.cursor, trail },
     rowAttribute: 'data-feed-id',
@@ -598,15 +603,15 @@ export function HomeFeed({
     })),
     order: selection,
     onOrder: setOrder,
-    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (signedIn ? readerReady : signedOut),
-    paused: filtersOpen || !!incomplete,
+    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
+    paused: filtersOpen,
     returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
     busy: busy || appending || !!refreshing || !!retryBatch,
     denied: result.state === 'denied' || result.state === 'auth' || result.state === 'closed',
-    readHead: async (signal) => {
+    readHead: async (signal, unseen) => {
       if (!bindings || !input) return;
       const head = await bindings.read(atPosition(input), signal);
-      if (signal.aborted || bindings.window.snapshot() !== bindings.snapshot) return;
+      if (signal.aborted || document.hidden || bindings.window.snapshot() !== bindings.snapshot) return;
       if (head.state !== 'ready') {
         if (head.state === 'auth' || head.state === 'denied' || head.state === 'closed' || head.code === 'not_found') {
           bindings.window.retire(head, input);
@@ -614,7 +619,9 @@ export function HomeFeed({
         }
         return;
       }
-      if (Object.values(head.page.sources).some((state) => state === 'preparing' || state === 'unavailable')) return;
+      const pending = incompleteHomeSource(head.page);
+      if (pending) return pending === 'preparing' ? 'unchanged' : undefined;
+      if (unseen && idleHome() && bindings.window.recoverHead(bindings.snapshot, head)) return 'unchanged';
       return tuning.visibleIds(head.page.feedItems);
     },
     move: (place, latest) => onVisit?.(place, latest),
@@ -1513,7 +1520,7 @@ export function HomeFeedConsumer({
   useEffect(() => {
     if (seed.current === initial) return;
     seed.current = initial;
-    if (!signedIn) window.adoptSeed(initial);
+    if (!signedIn) window.adoptSeed(initial, idleHome());
   }, [initial, signedIn, window]);
   useEffect(() => {
     if (tabs.waiting) return;
@@ -1612,7 +1619,12 @@ export function HomeFeedConsumer({
           return;
         }
         if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {
-          if (snapshot.refreshFailure || result.state !== 'ready') retry();
+          if (
+            snapshot.refreshFailure ||
+            result.state !== 'ready' ||
+            (!result.page.feedItems.length && incompleteHomeSource(result.page))
+          )
+            retry();
           return;
         }
         const { cursor: _cursor, ...selection } = snapshot.input;
