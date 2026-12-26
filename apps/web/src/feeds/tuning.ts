@@ -1,6 +1,16 @@
 import type { SidebarSettings } from '@rezics/client';
 import { parseTemplateJson } from '../templates/portable';
-import { isTuned, type Signals, type Tuning, terms, validSignals } from '@rezics/client/feed-tuning';
+import {
+  homeReservationOverlaps,
+  otherHomeTopics,
+  isTuned,
+  type Candidate,
+  type HomeTopics,
+  type Signals,
+  type Tuning,
+  terms,
+  validSignals,
+} from '@rezics/client/feed-tuning';
 export * from '@rezics/client/feed-tuning';
 
 // Portable recipes deliberately omit permissions, source selection, reading signals and account IDs.
@@ -22,9 +32,38 @@ export function readRecipe(text: string): Signals | undefined {
 }
 
 export function withTuning(settings: SidebarSettings, rule: Tuning): SidebarSettings {
-  const feedTuning = (settings.feedTuning ?? []).filter(({ id }) => id !== rule.id);
-  if (isTuned(rule) || rule.keep.length) feedTuning.push(rule);
+  const feedTuning = [...(settings.feedTuning ?? [])];
+  const index = feedTuning.findIndex(({ id }) => id === rule.id);
+  if (isTuned(rule) || rule.keep.length) {
+    if (index < 0) feedTuning.push(rule);
+    else feedTuning[index] = rule;
+  } else if (index >= 0) feedTuning.splice(index, 1);
   return { ...settings, feedTuning };
+}
+
+// A trial on another tab can both add a collision and mask one that returns on the next visit.
+export function reservationPreview(
+  items: readonly Candidate[],
+  draft: Tuning,
+  elsewhere: HomeTopics[],
+  settings: SidebarSettings,
+  source: string,
+) {
+  const active = homeReservationOverlaps(items, draft, elsewhere);
+  const saved = otherHomeTopics(settings, source);
+  if (source !== draft.id) {
+    const original = settings.feedTuning?.find((rule) => rule.id === source)?.homeOnly;
+    if (original?.length) saved.push({ id: source, phrases: original });
+  }
+  if (JSON.stringify(elsewhere) === JSON.stringify(saved))
+    return active.map((row) => ({ ...row, scope: 'both' as const }));
+  const account = homeReservationOverlaps(items, draft, saved);
+  const same = (row: (typeof active)[number]) => (other: (typeof active)[number]) =>
+    other.item === row.item && JSON.stringify(row.owners) === JSON.stringify(other.owners);
+  return [
+    ...active.map((row) => ({ ...row, scope: account.some(same(row)) ? ('both' as const) : ('session' as const) })),
+    ...account.filter((row) => !active.some(same(row))).map((row) => ({ ...row, scope: 'saved' as const })),
+  ];
 }
 
 // Recognize a small, inspectable phrase grammar offline. Leave free-form requests to the user's model.

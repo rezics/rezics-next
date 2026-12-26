@@ -48,8 +48,12 @@ share learning with other participating feeds or keep learning off.
 
 For an interest you want to keep separate, open **For You**, choose **Tune feed** and
 **Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
-recommendations will skip matches. You can still find them in Following or Search.
-Remove the phrase from Animation to release it.
+recommendations will skip matches. Following and Search keep their own selections.
+
+If a soundtrack matches words reserved for both Animation and Music, every Home
+recommendation tab skips it. Select the warning by **Save** to see examples from the
+current batch. Remove the matching phrase here or choose **Edit feed** to change the
+other tab. **Cancel** discards your changes. [How reservations overlap](../../feeds.md#keep-an-interest-separate)
 
 ## Keep a separate reading feed
 

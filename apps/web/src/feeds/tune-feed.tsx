@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -11,11 +12,14 @@ import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
 import { AdvancedRules, readFields, ruleFields } from './advanced-rules';
+import { HomeReservations } from './home-reservations';
 import { ItemFeedback, type Feedback } from './item-feedback';
 import { ModelAssist } from './model-assist';
 import type { NewMix } from './navigation';
 import {
   defaults,
+  reservationPreview,
+  type HomeTopics,
   lessToday,
   normalize,
   parseDirection,
@@ -42,12 +46,14 @@ const fields = (rule: Signals) => ({
 
 export function TuneFeed({
   rule,
-  temporary,
+  trial,
   items,
   previous,
   initialOrder,
   manual,
   elsewhere,
+  reservation,
+  editReservation,
   selected,
   interests,
   hasLearning,
@@ -58,12 +64,14 @@ export function TuneFeed({
   apply,
 }: {
   rule: Tuning;
-  temporary: boolean;
+  trial: 'active' | 'saved' | undefined;
   items: Candidate[];
   previous: number[] | undefined;
   initialOrder: string[] | undefined;
   manual: boolean;
-  elsewhere: { id: string; phrases: string[] }[];
+  elsewhere: HomeTopics[];
+  reservation: string | undefined;
+  editReservation: (owner: string, phrase: string) => void;
   selected: Candidate | undefined;
   interests: (draft: Tuning) => Interests | undefined;
   hasLearning: (draft: Tuning) => boolean;
@@ -77,11 +85,12 @@ export function TuneFeed({
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
   const [original] = useState(() => JSON.stringify(settings));
-  const [edit, setEdit] = useState(() => ({
+  const [originalEdit] = useState(() => ({
     ...fields(rule),
     homeOnly: rule.homeOnly?.join(', ') ?? '',
     today: lessToday(rule).join(', '),
   }));
+  const [edit, setEdit] = useState(originalEdit);
   const [until, setUntil] = useState(rule.pause?.until ?? 0);
   const [intent, setIntent] = useState('');
   const [pendingIntent, setPendingIntent] = useState(false);
@@ -99,20 +108,34 @@ export function TuneFeed({
   const duplicate = mode === 'new';
   const recommendations = home?.stream === 'home';
   const originalOnly = useRef(edit.homeOnly);
+  const onlyInput = useRef<HTMLInputElement>(null);
+  const focusPhrase = useRef(reservation);
   const occupied = duplicate && rule.homeOnly?.length ? [...elsewhere, { id, phrases: rule.homeOnly }] : elsewhere;
   const reserved = occupied.flatMap(({ phrases }) => phrases);
   const homeOnly = recommendations ? terms(edit.homeOnly) : [];
-  const draft: Tuning = {
-    id: duplicate ? mixId : id,
-    ...readFields(edit),
-    more: terms(edit.more),
-    less: terms(edit.less),
-    keep: terms(edit.keep),
-    ...(homeOnly.length && { homeOnly }),
-    ...(today.length && until > Date.now() ? { pause: { phrases: today, until } } : {}),
-    variety: edit.variety,
-    learning,
-  };
+  // Keep explicit default weights and other untouched fields through both Try and Save.
+  const onlyReservation =
+    recommendations &&
+    !duplicate &&
+    learning === rule.learning &&
+    until === (rule.pause?.until ?? 0) &&
+    (Object.keys(originalEdit) as (keyof typeof edit)[]).every(
+      (key) => key === 'homeOnly' || edit[key] === originalEdit[key],
+    );
+  const draft: Tuning = onlyReservation
+    ? { ...rule }
+    : {
+        id: duplicate ? mixId : id,
+        ...readFields(edit),
+        more: terms(edit.more),
+        less: terms(edit.less),
+        keep: terms(edit.keep),
+        ...(today.length && until > Date.now() ? { pause: { phrases: today, until } } : {}),
+        variety: edit.variety,
+        learning,
+      };
+  if (homeOnly.length) draft.homeOnly = homeOnly;
+  else delete draft.homeOnly;
   const occupiedKeys = new Set([...reserved, ...(draft.exclude ?? [])].map(normalize));
   const conflict =
     homeOnly.some((word) => occupiedKeys.has(normalize(word))) ||
@@ -131,6 +154,7 @@ export function TuneFeed({
       })
     : undefined;
   const preview = page?.items ?? [];
+  const overlaps = page && recommendations && !stale ? reservationPreview(items, draft, occupied, settings, id) : [];
   const current =
     selected && !manual
       ? rankPage(items, (x) => x, rule, interests(rule), initialOrder, { previous }).matches.get(selected.id)
@@ -153,6 +177,20 @@ export function TuneFeed({
     homeOnly: m.feeds_tune_only(),
   };
   const locked = busy || writing || stale;
+  useEffect(() => {
+    const input = onlyInput.current;
+    const word = focusPhrase.current;
+    if (locked || !word || !input) return;
+    focusPhrase.current = undefined;
+    input.focus();
+    const phrases = rule.homeOnly ?? [];
+    const index = phrases.indexOf(word);
+    if (index >= 0) {
+      const offset = phrases.slice(0, index).reduce((length, phrase) => length + phrase.length + 2, 0);
+      input.setSelectionRange(offset, offset + word.length);
+    }
+    input.scrollIntoView({ block: 'center' });
+  }, [locked, rule]);
   const full = feedLimitReached(settings);
   const disabled = locked || pendingIntent || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
   function change(patch: Partial<typeof edit>) {
@@ -214,7 +252,7 @@ export function TuneFeed({
         { ...settings, feedMixes: settings.feedMixes?.filter((mix) => mix.id !== id) ?? [] },
         id,
       );
-    } else if (existing && settings.feedMixes) {
+    } else if (existing && title !== existing.title && settings.feedMixes) {
       next.feedMixes = settings.feedMixes.map((mix) => (mix.id === id ? { ...mix, title: name } : mix));
     }
     if (!isSidebarSettings(next)) {
@@ -353,31 +391,35 @@ export function TuneFeed({
                     <label className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere">
                       <span>{labels.homeOnly}</span>
                       <Input
+                        ref={onlyInput}
                         value={edit.homeOnly}
                         maxLength={800}
                         aria-invalid={conflict}
                         onChange={(event) => change({ homeOnly: event.target.value })}
                       />
                     </label>
+                    {trial === 'saved' && !duplicate && <p role="status">{m.feeds_tune_only_edit_saved()}</p>}
                     <p className="text-xs text-muted-foreground">{m.feeds_tune_only_help()}</p>
-                    {occupied.length > 0 && (
-                      <NativeDisclosure label={m.feeds_tune_elsewhere()}>
-                        <ul className="grid gap-1 text-sm wrap-anywhere">
-                          {occupied.map((owner) => (
-                            <li key={owner.id}>
-                              <strong>
-                                <bdi>
-                                  {settings.feedMixes?.find((item) => item.id === owner.id)?.title ??
-                                    m.feeds_tabs_for_you()}
-                                </bdi>
-                              </strong>
-                              {' · '}
-                              <bdi>{owner.phrases.join(', ')}</bdi>
-                            </li>
-                          ))}
-                        </ul>
-                      </NativeDisclosure>
-                    )}
+                    <HomeReservations
+                      current={draft.id}
+                      title={name}
+                      elsewhere={occupied}
+                      overlaps={overlaps}
+                      dirty={
+                        duplicate ||
+                        edit !== originalEdit ||
+                        title !== (existing?.title ?? '') ||
+                        learning !== rule.learning ||
+                        !!intent ||
+                        !!transfer
+                      }
+                      locked={locked}
+                      release={(phrase) => {
+                        change({ homeOnly: homeOnly.filter((word) => word !== phrase).join(', ') });
+                        onlyInput.current?.focus();
+                      }}
+                      edit={editReservation}
+                    />
                   </>
                 )}
                 <label className="flex min-h-9 items-center gap-2">
@@ -488,7 +530,7 @@ export function TuneFeed({
                   {m.library_collection_delete()}
                 </Button>
               )}
-              {temporary && !duplicate && (
+              {trial === 'active' && !duplicate && (
                 <Button size="sm" variant="ghost" disabled={locked} onClick={() => apply(undefined, [])}>
                   {m.feeds_tune_undo()}
                 </Button>
@@ -514,18 +556,34 @@ export function TuneFeed({
               )}
             </div>
             <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4">
-              {duplicate ? (
+              {overlaps.length > 0 && (
                 <Button
-                  variant="ghost"
+                  type="button"
+                  size="sm"
+                  variant="link"
+                  className="h-auto min-h-9 w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
                   onClick={() => {
-                    setEdit({ ...edit, homeOnly: originalOnly.current });
-                    setMode('edit');
-                    setTitle(existing?.title ?? '');
+                    onlyInput.current?.focus();
+                    onlyInput.current?.scrollIntoView({ block: 'center' });
                   }}
                 >
-                  {m.action_cancel()}
+                  <TriangleAlert aria-hidden />
+                  {m.feeds_tune_only_hidden()}
                 </Button>
-              ) : (
+              )}
+              <Button
+                variant="ghost"
+                disabled={writing}
+                onClick={() => {
+                  if (!duplicate) return close();
+                  setEdit({ ...edit, homeOnly: originalOnly.current });
+                  setMode('edit');
+                  setTitle(existing?.title ?? '');
+                }}
+              >
+                {m.action_cancel()}
+              </Button>
+              {!duplicate && (
                 <Button
                   variant="outline"
                   disabled={locked || pendingIntent || !valid}

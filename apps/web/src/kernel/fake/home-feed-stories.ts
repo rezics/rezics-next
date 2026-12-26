@@ -41,6 +41,7 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 
 export type HomeFeedStory =
   | 'mixed'
+  | 'reservations'
   | 'continuous'
   | 'arrivals'
   | 'reading'
@@ -508,6 +509,32 @@ export function homeFeedStoryPage(
     summary: { id: first.id, type: first.type, types: [first.type], label, creativeWork: true, cover: null },
     destination: { kind: 'subject', id: first.id, title: label.value },
   };
+  if (state === 'reservations' && !kind && !realmId && !ratingQuestionId) {
+    return {
+      feedItems: ['动画剧情', '室内乐配乐', '动画配乐', '新书书评'].map((title, index): FeedItem => {
+        const id = `0193ca00-0000-7000-8000-00000000021${index}`;
+        const type = 'schema:Book';
+        return {
+          id: 'discovery:semantic:' + id,
+          source: 'discovery',
+          key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+          occurredAt: null,
+          summary: {
+            id,
+            type,
+            types: [type],
+            label: { value: title, language: 'zh-Hans' },
+            creativeWork: true,
+            cover: null,
+          },
+          destination: { kind: 'subject', id, title },
+        };
+      }),
+      sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+      asOf: '2026-11-01T18:00:00.000Z',
+      next: null,
+    };
+  }
   const followed: FeedItem = {
     id: `activity:${thread.thread.id}`,
     source: 'following',
