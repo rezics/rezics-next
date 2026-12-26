@@ -164,7 +164,8 @@ function PreparedJourney({ caller, scenario }: Props) {
         caller === 'edit' ? (
           <InlinePostEditor
             initialBody={body}
-            revisionId="prepared-source-revision"
+            destination="How does the fox describe a ritual?"
+            revisionId="0192f3a0-6c1e-7b2a-9d4e-000000000017"
             idempotencyKey="prepared-edit-command"
             containerId="prepared-thread"
             onCancel={() => setResult('Prepared cancel through the original editor.')}
@@ -180,8 +181,12 @@ function PreparedJourney({ caller, scenario }: Props) {
             initialKey="prepared-original-command"
             titleRequired={caller === 'new-thread'}
             {...(caller === 'new-thread'
-              ? { boardId: 'prepared-board' }
-              : { containerId: 'prepared-thread', replyTargetId: 'prepared-parent' })}
+              ? { boardId: 'prepared-board', destination: 'Everyday Questions' }
+              : {
+                  containerId: 'prepared-thread',
+                  replyTargetId: 'prepared-parent',
+                  destination: 'How does the fox describe a ritual? · Mira Okabe · The pauses change the scene.',
+                })}
             onSubmit={async () => {
               setResult(
                 scenario === 'unknown'
@@ -260,7 +265,8 @@ const inspect: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
     );
   await userEvent.click(await view.findByRole('button', { name: m.thread_inspection_open() }));
   const dialog = await screen.findByRole('dialog');
-  await expect(within(dialog).getByText(m.thread_inspection_reader())).toBeVisible();
+  await waitFor(() => expect(within(dialog).getByText(m.thread_inspection_reader())).toBeVisible());
+  if (args.caller === 'reply') await expect(dialog).toHaveTextContent('Mira Okabe · The pauses change the scene.');
   await expect(dialog.querySelectorAll('[data-slot="document-body"]').length).toBe(1);
   const measurements = within(dialog).getByText(m.thread_inspection_text_unit());
   await expect(measurements).not.toBeVisible();

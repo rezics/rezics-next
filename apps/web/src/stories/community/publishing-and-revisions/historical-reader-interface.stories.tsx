@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fromPlainText } from '@rezics/document';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -144,17 +145,20 @@ export const SameImmutableRevision: Story = {
       );
     }
     // Reach the actual primitive through the keyboard; no controlled open state is supplied.
-    for (let step = 0; step < 80 && document.activeElement !== triggers[0]; step += 1) await userEvent.tab();
+    const source = within(readers[0]!).getByRole('link', { name: m.exact_revision_back() });
+    source.focus();
+    for (let step = 0; step < 20 && source.ownerDocument.activeElement !== triggers[0]; step += 1)
+      await userEvent.tab();
     await expect(triggers[0]).toHaveFocus();
     await expect(triggers[0]!.matches(':focus-visible')).toBe(true);
     await expect(parseFloat(getComputedStyle(triggers[0]!).outlineWidth)).toBeGreaterThanOrEqual(2);
     const details = await openRevisionDetails(readers[0]!);
-    await expect(details.getByText(identity.postId, { exact: true })).toBeVisible();
-    await expect(details.getByText(identity.revisionId, { exact: true })).toBeVisible();
+    await expect(details.getByText(shortenIdentifier(identity.postId), { exact: true })).toBeVisible();
+    await expect(details.getByText(shortenIdentifier(identity.revisionId), { exact: true })).toBeVisible();
     await userEvent.click(details.getByText(m.discussion_provenance_details_heading()));
-    const reference = m.thread_provenance_subject_reference({ id: subjectReference });
+    const reference = shortenIdentifier(subjectReference);
     await expect(details.getByText(reference)).toBeVisible();
-    await expect(details.getByText((text) => text.includes(questionReference))).toBeVisible();
+    await expect(details.getByText((text) => text.includes(shortenIdentifier(questionReference)))).toBeVisible();
     await readable(details.getByText(reference).closest<HTMLElement>('[role="dialog"]')!);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(triggers[0]).toHaveFocus());

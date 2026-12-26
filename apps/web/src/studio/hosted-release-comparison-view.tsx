@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -37,19 +38,19 @@ function BodyPin({
 function PinReferences({ body, locale }: { body: ComparisonBody; locale: Locale }) {
   const copy = comparisonCopy[locale];
   return (
-    <dl className="grid min-w-0 gap-x-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-      <dt>{'documentId' in body.target ? copy.documentId : m.studio_revision_post({}, { locale })}</dt>
-      <dd className="break-all">
-        <bdi>{hostedTargetId(body.target)}</bdi>
-      </dd>
-      <dt>{m.studio_revision_id({}, { locale })}</dt>
-      <dd className="break-all">
-        <bdi>{body.target.revisionId}</bdi>
-      </dd>
-      <dt>{m.studio_revision_digest({}, { locale })}</dt>
-      <dd className="break-all">
-        <bdi>{body.target.sha256}</bdi>
-      </dd>
+    <dl className="grid min-w-0 gap-2 text-sm">
+      <IdentifierDetail
+        label={'documentId' in body.target ? copy.documentId : m.studio_revision_post({}, { locale })}
+        value={hostedTargetId(body.target)}
+        locale={locale}
+      />
+      <IdentifierDetail label={m.studio_revision_id({}, { locale })} value={body.target.revisionId} locale={locale} />
+      <div>
+        <dt>{m.studio_revision_digest({}, { locale })}</dt>
+        <dd className="break-all select-all">
+          <bdi>{body.target.sha256}</bdi>
+        </dd>
+      </div>
     </dl>
   );
 }
@@ -76,7 +77,13 @@ function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; lo
         className="studio-technical"
       >
         <p className="break-all">
-          {m.studio_book_history_occurrence({}, { locale })} · <bdi>{item.occurrenceId}</bdi>
+          {m.studio_book_history_occurrence({}, { locale })}{' '}
+          <ResourceIdentifier
+            full
+            label={m.studio_book_history_occurrence({}, { locale })}
+            value={item.occurrenceId}
+            locale={locale}
+          />
         </p>
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           {item.before ? (

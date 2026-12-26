@@ -1,3 +1,4 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useId, useRef, useReducer } from 'react';
@@ -382,71 +383,73 @@ export function BulkOperationUndoView({
                 {state?.read === 'ready' && visibleOutcomes.length === 0 ? (
                   <EmptyState title={m.bulk_operation_empty_page()} headingLevel={4} density="compact" role="status" />
                 ) : null}
-                <ul className="divide-y border-y">
-                  {visibleOutcomes.map((outcome) => {
-                    const attempt = attempts.get(outcome.ordinal);
-                    const operand = undoOperand(operation, outcome, now);
-                    const expired = outcome.deletion && Date.parse(outcome.deletion.restoreUntil) <= now;
-                    const targetId = outcomeTargetId(outcome.ordinal);
-                    const labelId = outcomeLabelId(outcome.ordinal);
-                    const preparationFailure =
-                      state?.failure && restoreFailureOrdinal.current === outcome.ordinal && !attempt
-                        ? state.failure
-                        : undefined;
-                    return (
-                      <li
-                        key={outcome.ordinal}
-                        id={targetId}
-                        ref={(node) => {
-                          if (node) outcomeTargets.current.set(outcome.ordinal, node);
-                          else outcomeTargets.current.delete(outcome.ordinal);
-                        }}
-                        tabIndex={-1}
-                        aria-labelledby={labelId}
-                        className="grid min-w-0 scroll-mt-24 items-start gap-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <OperationItem
-                            outcome={outcome}
-                            labelId={labelId}
-                            appliedLabel={m.library_bulk_undo_removal_applied()}
-                          />
-                          {outcome.deletion && (
-                            <p className="text-sm text-muted-foreground">
-                              {m.library_bulk_undo_deadline()} <OperationTime value={outcome.deletion.restoreUntil} />
-                            </p>
-                          )}
-                          {preparationFailure && <p>{readMessage(preparationFailure)}</p>}
-                        </div>
-                        <div className="min-w-0 text-sm sm:justify-self-end">
-                          {state?.preparing === outcome.ordinal ? (
-                            <p role="status">{m.library_bulk_undo_sending()}</p>
-                          ) : attempt ? (
-                            renderAttempt(outcome.ordinal, attempt)
-                          ) : !attempt && operand && writeAvailable ? (
-                            <Button
-                              className="ui-control-sm shrink"
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={busy || !csrfToken || state?.read !== 'ready'}
-                              aria-describedby={labelId}
-                              onClick={(event) =>
-                                beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
-                              }
-                            >
-                              {m.editor_undo()}
-                            </Button>
-                          ) : expired && outcome.state === 'applied' ? (
-                            <p className="font-medium">{m.library_bulk_undo_expired()}</p>
-                          ) : (
-                            <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <PreviewScope>
+                  <ul className="divide-y border-y">
+                    {visibleOutcomes.map((outcome) => {
+                      const attempt = attempts.get(outcome.ordinal);
+                      const operand = undoOperand(operation, outcome, now);
+                      const expired = outcome.deletion && Date.parse(outcome.deletion.restoreUntil) <= now;
+                      const targetId = outcomeTargetId(outcome.ordinal);
+                      const labelId = outcomeLabelId(outcome.ordinal);
+                      const preparationFailure =
+                        state?.failure && restoreFailureOrdinal.current === outcome.ordinal && !attempt
+                          ? state.failure
+                          : undefined;
+                      return (
+                        <li
+                          key={outcome.ordinal}
+                          id={targetId}
+                          ref={(node) => {
+                            if (node) outcomeTargets.current.set(outcome.ordinal, node);
+                            else outcomeTargets.current.delete(outcome.ordinal);
+                          }}
+                          tabIndex={-1}
+                          aria-labelledby={labelId}
+                          className="grid min-w-0 scroll-mt-24 items-start gap-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <OperationItem
+                              outcome={outcome}
+                              labelId={labelId}
+                              appliedLabel={m.library_bulk_undo_removal_applied()}
+                            />
+                            {outcome.deletion && (
+                              <p className="text-sm text-muted-foreground">
+                                {m.library_bulk_undo_deadline()} <OperationTime value={outcome.deletion.restoreUntil} />
+                              </p>
+                            )}
+                            {preparationFailure && <p>{readMessage(preparationFailure)}</p>}
+                          </div>
+                          <div className="min-w-0 text-sm sm:justify-self-end">
+                            {state?.preparing === outcome.ordinal ? (
+                              <p role="status">{m.library_bulk_undo_sending()}</p>
+                            ) : attempt ? (
+                              renderAttempt(outcome.ordinal, attempt)
+                            ) : !attempt && operand && writeAvailable ? (
+                              <Button
+                                className="ui-control-sm shrink"
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={busy || !csrfToken || state?.read !== 'ready'}
+                                aria-describedby={labelId}
+                                onClick={(event) =>
+                                  beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
+                                }
+                              >
+                                {m.editor_undo()}
+                              </Button>
+                            ) : expired && outcome.state === 'applied' ? (
+                              <p className="font-medium">{m.library_bulk_undo_expired()}</p>
+                            ) : (
+                              <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </PreviewScope>
               </section>
             )}
           </>

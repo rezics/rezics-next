@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   geoBatchGet,
   geoPlaceGet,
@@ -65,7 +66,7 @@ function mapRow(location: GeoLocation, distanceMeters?: number): GeoRow | undefi
   return {
     id: location.versionId,
     subjectId: location.subjectId,
-    label: location.subject.label || location.subjectId,
+    label: location.subject.label || shortenIdentifier(location.subjectId),
     kind: displayLayer(location.subject.type),
     areaBoundary: hasAreaBoundary(location.subject.type, location.geometry),
     geometry: location.geometry,
@@ -306,7 +307,7 @@ async function administrativeAreas(read: Read, location: GeoLocation): Promise<G
     if (!target || summary?.id !== target) continue;
     const kind = displayLayer(summary.type);
     if (kind !== 'cities' && kind !== 'areas') continue;
-    areas.set(target, { subjectId: target, label: summary.label?.value || target });
+    areas.set(target, { subjectId: target, label: summary.label?.value || shortenIdentifier(target) });
   }
   return ready([...areas.values()]);
 }

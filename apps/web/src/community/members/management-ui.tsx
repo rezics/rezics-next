@@ -1,16 +1,57 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import type { ComponentProps, ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
 /** Presentation only: callers retain disclosure, selection, focus and command ownership. */
-export function ManagementReference({ children }: { children: string }) {
+export function ManagementReference({
+  children,
+  label,
+  full = false,
+}: {
+  children: string;
+  label?: string;
+  full?: boolean;
+}) {
+  return <ResourceIdentifier value={children} label={label} full={full} />;
+}
+
+export function MemberReferences({ accountId, realmId }: { accountId: string; realmId: string }) {
   return (
-    <span
-      dir="ltr"
-      className="inline-block max-w-full select-all whitespace-normal break-all font-mono text-xs leading-6"
-    >
-      {children}
-    </span>
+    <ManagementReferences>
+      <IdentifierDetail label={m.realm_bans_details_account()} value={accountId} />
+      <IdentifierDetail label={m.realm_resource_label()} value={realmId} />
+    </ManagementReferences>
+  );
+}
+
+export function MemberReviewTarget({
+  account,
+  realmId,
+  realmLabel,
+}: {
+  account: { label: string; reference: string; accountId: string; accountKind?: string };
+  realmId: string;
+  realmLabel: string;
+}) {
+  const handle = account.reference === account.accountId ? null : (account.accountKind ? '@' : '') + account.reference;
+  return (
+    <div className="flex items-start gap-2">
+      <dl className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+        <ManagementField label={m.realm_bans_details_account()}>
+          <bdi>{account.label}</bdi>{' '}
+          {handle ? (
+            handle !== account.label && <bdi className="text-muted-foreground">{handle}</bdi>
+          ) : (
+            <ResourceIdentifier label={m.realm_bans_details_account()} value={account.accountId} />
+          )}
+        </ManagementField>
+        <ManagementField label={m.realm_resource_label()}>
+          <bdi>{realmLabel}</bdi>
+        </ManagementField>
+      </dl>
+      <MemberReferences accountId={account.accountId} realmId={realmId} />
+    </div>
   );
 }
 
@@ -46,13 +87,13 @@ export function ManagementReferences({
 }
 
 /** A supplied label leads; references stay selectable and never imply a profile destination. */
-export function ManagementIdentity({ label, reference }: { label: ReactNode; reference?: string }) {
+export function ManagementIdentity({ label, reference }: { label: ReactNode; reference?: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
       <div className="font-semibold leading-6">{label}</div>
       {reference ? (
         <p className="text-muted-foreground">
-          <ManagementReference>{reference}</ManagementReference>
+          <bdi>{reference}</bdi>
         </p>
       ) : null}
     </div>

@@ -1,6 +1,18 @@
+import { fallbackFieldName } from './field-name';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
+import { ResourceDetails } from '../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ListRow } from '@rezics/ui/list-row';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useSettingsSessionOwner } from '../../settings/settings-session-owner';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -68,11 +80,7 @@ export function ProposalRecoveryDirectory(props: OwnAccount) {
       tabIndex={-1}
       className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
-      {sameVisit ? (
-        <DirectoryReader {...entry} opened={opened} region={region} />
-      ) : (
-        <ReopenDirectory locale={locale} />
-      )}
+      {sameVisit ? <DirectoryReader {...entry} opened={opened} region={region} /> : <ReopenDirectory locale={locale} />}
     </section>
   );
 }
@@ -314,6 +322,7 @@ function Recovery({
 
   if (!credential()) return <ReopenDirectory locale={locale} />;
   const result = read.kind === 'observed' ? read.result : undefined;
+  const candidates = result?.kind === 'ready' ? result.proposals.map((proposal) => proposal.candidate) : [];
   return (
     <>
       {read.kind !== 'observed' && <p role="status">{m.contribution_loading({}, o)}</p>}
@@ -362,9 +371,8 @@ function Recovery({
                 const live = available?.address === address ? available : null;
                 const rowId = `${headingId}-${proposal.candidate}`;
                 const showDates = !address || withdrawn;
-                const description = [`${rowId}-summary`, showDates && `${rowId}-times`, `${rowId}-identity`]
-                  .filter(Boolean)
-                  .join(' ');
+                const field = fallbackFieldName(proposal.property, locale);
+                const description = [`${rowId}-summary`, showDates && `${rowId}-times`].filter(Boolean).join(' ');
                 return (
                   <ListRow
                     key={proposal.candidate}
@@ -378,12 +386,38 @@ function Recovery({
                         aria-describedby={description}
                         className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
                       >
-                        <bdi>{proposal.subjectLabel ?? proposal.subject}</bdi>
+                        <bdi>{proposal.subjectLabel || m.subject_value_unlabelled({}, o)}</bdi>
                       </h2>
-                      <p id={`${rowId}-summary`} className="text-sm">
-                        <span className="text-muted-foreground">{m.candidate_field({}, o)}</span>{' '}
-                        <bdi className="font-medium">{proposal.property}</bdi>
-                      </p>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+                        <span id={`${rowId}-summary`} className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+                          <bdi>{field}</bdi>
+                          <ResourceIdentifier
+                            value={proposal.candidate}
+                            peers={candidates}
+                            label={m.rwproposalback_id({}, o)}
+                            locale={locale}
+                          />
+                        </span>
+                        <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+                          <dl className="min-w-0 space-y-3">
+                            <IdentifierDetail
+                              label={m.specialist_identity_subject_id({}, o)}
+                              value={proposal.subject}
+                              locale={locale}
+                            />
+                            <IdentifierDetail
+                              label={m.candidate_field({}, o)}
+                              value={proposal.property}
+                              locale={locale}
+                            />
+                            <IdentifierDetail
+                              label={m.rwproposalback_id({}, o)}
+                              value={proposal.candidate}
+                              locale={locale}
+                            />
+                          </dl>
+                        </ResourceDetails>
+                      </div>
                     </div>
                     {showDates && (
                       <dl
@@ -400,19 +434,6 @@ function Recovery({
                         </dd>
                       </dl>
                     )}
-                    <dl
-                      id={`${rowId}-identity`}
-                      className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] content-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:col-start-1"
-                    >
-                      <dt>{m.rwproposalback_id({}, o)}</dt>
-                      <dd dir="ltr">{proposal.candidate}</dd>
-                      {proposal.subjectLabel && (
-                        <>
-                          <dt>{m.creator_editions_subject({}, o)}</dt>
-                          <dd dir="ltr">{proposal.subject}</dd>
-                        </>
-                      )}
-                    </dl>
                     {address ? (
                       <div className="min-w-0 space-y-3 md:col-span-full">
                         <ContributionLifecycle
@@ -420,6 +441,7 @@ function Recovery({
                           locale={locale}
                           restoreOnly
                           subjectLabel={proposal.subjectLabel}
+                          candidatePeers={candidates}
                           recoveryLinks={live && returnActions(proposal, live)}
                           transport={point(address)}
                           onClear={() => {

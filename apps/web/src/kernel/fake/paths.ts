@@ -24,7 +24,10 @@ function fixture() {
     policy: 'npm',
     visibility: 'public',
     version: 1,
-    grants: [{ accountId: '019b37c0-182e-7000-8000-000000000405', role: 'reader' }],
+    grants: [
+      { accountId: '019b37c0-182e-7000-8000-000000000405', role: 'reader' },
+      { accountId: '019b37c0-182e-7000-8000-000000000406', role: 'editor' },
+    ],
   };
   const namespaces: PathNamespace[] = [
     studio,
@@ -62,7 +65,46 @@ export function preparePaths() {
   };
 }
 
+const accounts = [
+  {
+    id: '019b37c0-182e-7000-8000-000000000405',
+    kind: 'actor',
+    displayName: 'Ari Chen',
+    handle: 'ari',
+    state: 'active',
+  },
+  {
+    id: '019b37c0-182e-7000-8000-000000000407',
+    kind: 'organization',
+    displayName: 'Aurora Editors',
+    handle: 'aurora',
+    state: 'active',
+  },
+  {
+    id: '019b37c0-182e-7000-8000-000000000408',
+    kind: 'actor',
+    displayName: 'Ari Chen',
+    handle: 'ari-archive',
+    state: 'active',
+  },
+];
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (!active) return;
+      const query = new URL(request.url).searchParams;
+      const ids = query.get('ids')?.split(',');
+      const handle = query.get('handle');
+      if (!ids && !handle) return;
+      return ok({
+        accounts: accounts.filter((item) => (ids ? ids.includes(item.id) : item.handle === handle)),
+        next: null,
+      });
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/paths\/(resolve|namespace|namespaces|bindings)$/,

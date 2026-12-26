@@ -5,7 +5,9 @@
 [My withdrawn proposals](../../routes/my/withdrawn-proposals.tsx) opens from Encyclopedia, the withdrawal
 receipt or Account settings. The signed-in author sees the first page after the current reader and
 credential are available. No background prefetch, directory search or public candidate read supplies it.
-A row identifies a proposal by Subject, field and candidate ID.
+Lead with the Subject, field and restore deadline. Keep the short proposal reference beside the field
+for matching a withdrawal receipt. Group the exact Subject, property and proposal IDs in the details.
+A restoration must address the same candidate that the person reviewed.
 The restore receipt settles the original command even if the follow-up read fails. Only a current, visible
 candidate on that same reader and address can offer a return. One separate Subject and Global Context action
 read checks `subject.list_candidates` for the exact editor link. The editor reads the candidate again.
@@ -194,10 +196,11 @@ The shared statement summary projects values through `PartValue`, preserves evid
 translated normal, preferred or deprecated rank meanings without reconstructing command operands.
 
 Album, Character, People, Literary, Screen, Addon, publication and changed-fact reviews adopt
-`statement-summary.tsx` directly within the catalogue UI boundary. Released property labels and identifiers
-remain visible for the main assertion, ordered qualifiers and each original reference group, including empty
-groups; `PartValue` owns value states, time precision, calendars and uncertainty. Missing labels retain their
-property identifiers. Each reference value is labelled by its own citation number and disclosed field in
+`statement-summary.tsx` directly within the catalogue UI boundary. Lead with the released labels on the main assertion, ordered qualifiers and each original
+reference group, including empty groups. Keep names and dates in the proposed column when a person picked
+a new target. Never use draft labels as current facts or as command operands. `PartValue` owns value states,
+time precision, calendars and uncertainty. Missing labels retain their property identifiers. Keep exact
+field IDs and normal rank in the technical disclosure. Keep preferred and deprecated ranks visible. Each reference value is labelled by its own citation number and disclosed field in
 that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
 Consumers retain their profile headings, admission notices, related labels and exact
 field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact

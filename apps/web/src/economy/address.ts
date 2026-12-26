@@ -20,6 +20,8 @@ export type MarketSearch = {
   receipts?: string;
   receipt?: string;
   item?: string;
+  copies?: string;
+  assets?: string;
   cancelledListing?: string;
   auction?: string;
   auctionOffers?: string;
@@ -111,6 +113,7 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
     return {
       panel,
       ...(isMarketId(value.auction) ? { auction: value.auction } : {}),
+      ...(cursor(value.copies) ? { copies: value.copies } : {}),
       ...(isNativeEconomyId(value.item) ? { item: value.item } : {}),
       ...(typeof value.auctionOffers === 'string' && cursor(value.auctionOffers)
         ? { auctionOffers: value.auctionOffers }
@@ -123,9 +126,11 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
   if (isSpotId(instrument)) search.instrument = instrument;
   if (search.instrument && isSpotId(order)) search.order = order;
   if (panel === 'items') {
+    if (cursor(value.copies)) search.copies = value.copies;
     if (isMarketId(value.receipt)) search.receipt = value.receipt;
     if (isNativeEconomyId(value.item)) {
       search.item = value.item;
+      if (isNativeEconomyId(value.assets)) search.assets = value.assets;
       if (isMarketId(value.cancelledListing)) search.cancelledListing = value.cancelledListing;
     }
   }
@@ -166,6 +171,8 @@ export type MarketPage =
   | 'orders'
   | 'fills'
   | 'trades'
+  | 'copies'
+  | 'assets'
   | 'listings'
   | 'receipts'
   | 'auctionOffers'

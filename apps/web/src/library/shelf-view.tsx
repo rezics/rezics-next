@@ -1,3 +1,4 @@
+import { OperationReference } from './bulk-operation-presentation';
 import { useShelfReturn } from './shelf-return';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
@@ -506,9 +507,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       {review.operationId && review.phase === 'complete' && controls.bulkStatusReadAdmitted && !controls.pending ? (
         <OperationDetailsLink id={review.operationId} />
       ) : review.operationId && review.phase !== 'ready' ? (
-        <p className="break-all text-muted-foreground">
-          {m.library_bulk_status_operation_id({ id: review.operationId })}
-        </p>
+        <OperationReference id={review.operationId} />
       ) : null}
       {review.phase === 'ready' ? (
         <p>{m.library_bulk_status_review_summary({ count: review.targets.length, status: review.stateLabel })}</p>

@@ -6,7 +6,8 @@ export const auctionFixtureId = 'ad'.repeat(32);
 export const auctionFixtureBid = 'bc'.repeat(32);
 export const auctionFixtureAsset = 'TEST-AUCTION-CREDIT';
 export const sellerAuctionId = 'ac'.repeat(32);
-export const sellerAuctionItem = 'fixture-auction-seller-release';
+export const sellerAuctionName = 'Winter light · 1.1';
+export const sellerAuctionItem = 'copy-1024';
 export const sellerAuctionAsset = 'points';
 export const sellerAuctionOpening = '40';
 
@@ -20,6 +21,7 @@ const buyerActions = [
   { action: 'market:buy', operations: ['market.bid_auction'] },
 ];
 const sellerActions = [
+  { action: 'inventory:read', operations: ['inventory.items'] },
   { action: 'market:read', operations: [...auctionReads, 'market.read_auction_options', 'market.read_owned_item'] },
   { action: 'market:list', operations: ['market.list_auction'] },
   { action: 'market:cancel', operations: ['market.cancel_auction'] },
@@ -28,6 +30,7 @@ const sellerActions = [
 const open: Auction = {
   auctionId: auctionFixtureId,
   itemId: 'Harbor-Atlas-042',
+  itemName: 'Harbor Atlas',
   generation: '4',
   closesAt: '1893456000000',
   openingAmount: '100',
@@ -50,6 +53,7 @@ const second: Auction = {
   ...open,
   auctionId: 'ae'.repeat(32),
   itemId: 'Winter-Print-108',
+  itemName: 'Winter Print',
   generation: '2',
   openingAmount: '45',
   assetId: 'points',
@@ -94,6 +98,7 @@ function openSellerAuction(openingAmount: string, closesAt: string): Auction {
   return {
     auctionId: sellerAuctionId,
     itemId: sellerAuctionItem,
+    itemName: sellerAuctionName,
     generation: sellerGeneration,
     openingAmount,
     closesAt,
@@ -158,6 +163,29 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: '/v1/economy/inventory/items',
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (fixture?.kind !== 'seller') return;
+      return {
+        status: 200,
+        items: [
+          {
+            itemId: sellerAuctionItem,
+            definitionId: 'Winter light',
+            release: { packageId: 'Winter light', releaseId: '1.1' },
+            generation: sellerGeneration,
+            marketable: true,
+            reserved: !!fixture.auction && fixture.auction.custodyReleaseStatus !== 'released',
+            listingId: null,
+          },
+        ],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: `/v1/economy/market/items/${sellerAuctionItem}`,
     story: ({ request }) => {
       const fixture = admitted(request);
@@ -166,6 +194,7 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         itemId: sellerAuctionItem,
+        itemName: sellerAuctionName,
         generation: sellerGeneration,
         marketable: true,
         reserved,

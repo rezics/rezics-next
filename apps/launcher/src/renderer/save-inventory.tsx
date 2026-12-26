@@ -1,3 +1,10 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import type { PrivateFileSnapshot } from '@rezics/client';
+import { Input } from '@rezics/ui/shadcn/input';
+import type { ProfileIndex, ProfileSelection } from '../shared/profiles-cloud';
+import { privateSaveKind } from '../shared/saves-cloud';
+import { Identifier } from './identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { saveKindNames } from '../shared/saves-cloud';
@@ -5,9 +12,201 @@ import { Failure, useAction } from './actions';
 import type { CloudProps } from './cloud-props';
 import { ConfirmAction } from './confirm-action';
 
+function summary(row: PrivateFileSnapshot) {
+  return [
+    saveKindNames[row.kind],
+    new Date(row.createdAt).toLocaleString(),
+    'Generation ' + row.generation,
+    row.state,
+    row.bytes.toLocaleString() + ' bytes',
+  ];
+}
+
+function backupPeers(rows: PrivateFileSnapshot[]) {
+  return identityPeers(rows, (row) => row.snapshotId, summary);
+}
+
+function Backup({ row, peers }: { row: PrivateFileSnapshot; peers: readonly string[] | undefined }) {
+  const [kind, time, ...meta] = summary(row);
+  return (
+    <>
+      <strong>
+        {kind} · {time} {peers && <Identifier value={row.snapshotId} peers={peers} label="Backup" />}
+      </strong>
+      <span className="muted">{meta.join(' · ')}</span>
+      <NativeDisclosure label="Verify backup">
+        <div className="mt-2 grid gap-1 text-sm">
+          <p>
+            Profile <Identifier value={row.profileId} full label="Profile" />
+          </p>
+          <p>
+            Backup <Identifier value={row.snapshotId} full label="Backup" />
+          </p>
+          {row.worldId && (
+            <p>
+              World <Identifier value={row.worldId} full label="World" />
+            </p>
+          )}
+          <p>
+            SHA-256 <Identifier value={row.sha256} full label="SHA-256" />
+          </p>
+        </div>
+      </NativeDisclosure>
+    </>
+  );
+}
+
+export function ProfileRecovery({
+  inspect,
+  instance,
+  index,
+  review,
+}: {
+  inspect(): Promise<{ snapshots: PrivateFileSnapshot[] }>;
+  instance: NonNullable<CloudProps['instance']>;
+  index: ProfileIndex;
+  review(input: ProfileSelection): void;
+}) {
+  const action = useAction();
+  const [backups, setBackups] = useState<PrivateFileSnapshot[]>();
+  const [query, setQuery] = useState('');
+  const [selected, select] = useState('');
+  const [name, setName] = useState('');
+  const [edition, setEdition] = useState('');
+  const [patch, setPatch] = useState('');
+  const linked = index.links.find((row) => row.instanceId === instance.id)?.profileId;
+  const reserved = new Set([
+    ...index.profiles.map((row) => row.id),
+    ...index.links.filter((row) => row.instanceId !== instance.id).map((row) => row.profileId),
+  ]);
+  const kind = privateSaveKind(instance);
+  const eligible = backups?.filter(
+    (row) =>
+      row.kind === kind &&
+      row.state !== 'deleting' &&
+      !reserved.has(row.profileId) &&
+      (!linked || linked === row.profileId),
+  );
+  const needle = query.trim().toLowerCase();
+  const matches =
+    eligible?.filter((row) =>
+      [...summary(row), row.profileId, row.snapshotId, row.worldId].some((value) =>
+        value?.toLowerCase().includes(needle),
+      ),
+    ) ?? [];
+  const peers = backupPeers(matches);
+  const choice = matches.find((row) => row.snapshotId === selected);
+  async function load() {
+    setBackups(undefined);
+    select('');
+    setQuery('');
+    const { snapshots } = await inspect();
+    setBackups(snapshots.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  }
+  return (
+    <NativeDisclosure label="Recover a profile from a cloud backup">
+      <div className="mt-3 grid min-w-0 gap-3">
+        <p className="muted">
+          {linked
+            ? 'Only backups for this installation’s missing profile are shown.'
+            : 'Choose a backup from the same game and edition.'}{' '}
+          Recovery links the profile to <bdi>{instance.name}</bdi> and leaves save files untouched.
+        </p>
+        <Failure error={action.error} />
+        {!choice && (
+          <>
+            <Button
+              variant="outline"
+              className="justify-self-start"
+              disabled={action.pending}
+              onClick={() => void action.run(load)}
+            >
+              {action.pending ? 'Finding backups…' : backups ? 'Refresh backups' : 'Show eligible backups'}
+            </Button>
+            {eligible && !eligible.length && <p role="status">No eligible backups found.</p>}
+            {!!eligible?.length && (
+              <>
+                <Input
+                  type="search"
+                  aria-label="Filter backups"
+                  placeholder="Date, profile or backup reference"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    select('');
+                  }}
+                />
+                {!matches.length && <p role="status">No matching backups.</p>}
+                <div className="grid max-h-96 gap-2 overflow-auto">
+                  {matches.map((row) => (
+                    <div key={row.snapshotId} className="grid min-w-0 gap-2 rounded-lg border p-3 wrap-anywhere">
+                      <Backup row={row} peers={peers.get(row.snapshotId)} />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="justify-self-start"
+                        aria-label={
+                          'Choose backup · ' +
+                          summary(row).join(' · ') +
+                          (peers.has(row.snapshotId)
+                            ? ' · ' + shortenIdentifier(row.snapshotId, peers.get(row.snapshotId))
+                            : '')
+                        }
+                        onClick={() => select(row.snapshotId)}
+                      >
+                        Choose backup
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {choice && (
+          <>
+            <div className="grid min-w-0 gap-2 rounded-lg border p-3 wrap-anywhere">
+              <Backup row={choice} peers={peers.get(choice.snapshotId)} />
+              <Button variant="outline" size="sm" className="justify-self-start" onClick={() => select('')}>
+                Change backup
+              </Button>
+            </div>
+            <label>
+              Recovered profile name
+              <Input maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label>
+              Edition
+              <Input maxLength={80} value={edition} onChange={(event) => setEdition(event.target.value)} />
+            </label>
+            <label>
+              Patch
+              <Input maxLength={80} value={patch} onChange={(event) => setPatch(event.target.value)} />
+            </label>
+            <Button
+              disabled={!name.trim()}
+              onClick={() =>
+                review({
+                  kind: 'profile',
+                  id: choice.profileId,
+                  instanceId: instance.id,
+                  draft: { label: name, edition, patch },
+                })
+              }
+            >
+              Review recovery
+            </Button>
+          </>
+        )}
+      </div>
+    </NativeDisclosure>
+  );
+}
+
 export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
   const [inventory, setInventory] = useState<Awaited<ReturnType<typeof api.inspectAccountStorage>>>();
   const action = useAction();
+  const peers = backupPeers(inventory?.snapshots ?? []);
   async function load() {
     setInventory(undefined);
     setInventory(await api.inspectAccountStorage());
@@ -21,7 +220,8 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
         </Button>
       </div>
       <p className="muted">
-        This includes backups for games no longer installed. To recover a missing profile, use its ID in Game profiles.
+        This includes backups for games no longer installed. For a missing profile, select the installation and choose
+        Recover a profile from a cloud backup in Game profiles.
       </p>
       <Failure error={action.error} />
       {inventory && (
@@ -32,26 +232,16 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
           </p>
           {inventory.snapshots.map((row) => (
             <div key={row.snapshotId} className="grid gap-2 rounded-lg border p-3 wrap-anywhere">
-              <strong>
-                {saveKindNames[row.kind]} · {new Date(row.createdAt).toLocaleString()}
-              </strong>
-              <span>
-                Profile <code className="select-all">{row.profileId}</code>
-              </span>
-              <span className="muted">
-                Generation {row.generation} · {row.state} · {row.bytes.toLocaleString()} bytes
-              </span>
-              <span className="select-all text-xs">SHA-256 {row.sha256}</span>
+              <Backup row={row} peers={peers.get(row.snapshotId)} />
               <div className="actions">
                 <ConfirmAction
                   destructive
                   label={row.state === 'deleting' ? 'Finish removal' : 'Delete cloud copy'}
                   title="Remove this account backup?"
                   description={
-                    'Generation ' +
-                    row.generation +
-                    ' for ' +
-                    row.profileId +
+                    summary(row).join(' · ') +
+                    ' · ' +
+                    shortenIdentifier(row.snapshotId, peers.get(row.snapshotId)) +
                     ' will be permanently removed from the cloud. Local files stay on this computer.'
                   }
                   confirm={async () => {

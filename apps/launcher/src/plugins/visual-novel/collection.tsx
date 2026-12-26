@@ -58,19 +58,20 @@ export function VisualNovelCollection({ games, library, open, openPanel }: Colle
       {!!recent.length && (
         <ul className="grid w-full min-w-0 gap-2 lg:grid-cols-2" aria-label="Recent reading">
           {recent.map(({ game, journal, at, played }) => {
-            const duplicate = library.index.editionLabels.has(game.id);
+            const edition = library.index.editionLabels.get(game.id);
             const source =
               game.installSource && game.installSource.platform !== 'unknown' && installSourceLabel(game.installSource);
-            const label = game.name + (duplicate ? ' · ' + [source, game.id].filter(Boolean).join(' · ') : '');
+            const label = game.name + (edition ? ' · ' + edition : '');
             return (
               <li key={game.id} className="grid min-w-0 content-start gap-1 rounded-lg bg-muted/45 p-3">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <strong className="text-sm wrap-anywhere">
                     <bdi>{game.name}</bdi>
                   </strong>
-                  {source && <bdi className="text-sm text-muted-foreground wrap-anywhere">{source}</bdi>}
+                  {(edition || source) && (
+                    <bdi className="text-sm text-muted-foreground wrap-anywhere">{edition || source}</bdi>
+                  )}
                 </div>
-                {duplicate && <small className="installation-id">{game.id}</small>}
                 <MetaLine
                   className="text-xs text-muted-foreground"
                   items={[

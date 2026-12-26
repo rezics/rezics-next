@@ -26,9 +26,7 @@ export const SteamShortcutChanged: Story = {
   beforeEach: withDesktop('steam-changed'),
   play: async ({ canvas, canvasElement, userEvent }) => {
     const desktop = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await canvas.findByRole('button', { name: /^Options for Night Train .*game-night-train-archive$/ }),
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: /^Options for Night Train .*Plan to read$/ }));
     await userEvent.click(await desktop.findByRole('menuitem', { name: 'Add to Steam' }));
     await userEvent.click(await desktop.findByRole('radio', { name: /North Pier/ }));
     await userEvent.click(await desktop.findByRole('button', { name: 'Review shortcut' }));

@@ -177,6 +177,7 @@ export type DesktopApi = CreativeToolsApi &
     scanVisualNovelFolder(requestId: string): Promise<DesktopVisualNovelScan | null>;
     discardVisualNovelScan(requestId: string): Promise<void>;
     importScannedVisualNovels(token: string, candidateIds: number[]): Promise<VisualNovelBatchResult[]>;
+    searchInstallGames(text: string): Promise<PlatformChoice[]>;
     searchInstallPlatforms(text: string): Promise<PlatformChoice[]>;
     searchVisualNovelSubjects(query: string, requestId?: string): Promise<VisualNovelSubjectMatch[]>;
     cancelVisualNovelSubjectSearch(requestId: string): Promise<void>;

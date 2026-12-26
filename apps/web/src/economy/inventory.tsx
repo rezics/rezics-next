@@ -2,13 +2,15 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Clock3, LockKeyhole, Package, Tag } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Exposure } from '../kernel/exposure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ItemIdentity } from './item-identity';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type InventorySearch } from './address';
 import { formatEconomyAmount } from './amount';
 import { EconomyDirectory, EconomyLink, EconomyNotice, PageMoves } from './frame';
 import type { EconomyAdmission, InventoryViewData } from './native';
 
-type HeldItem = Extract<InventoryViewData['items'], { kind: 'ready' }>['value']['items'][number];
+export type HeldItem = Extract<InventoryViewData['items'], { kind: 'ready' }>['value']['items'][number];
 type Quantity = Extract<InventoryViewData['balances'], { kind: 'ready' }>['value']['balances'][number];
 type View = {
   data: InventoryViewData;
@@ -19,25 +21,69 @@ type View = {
   canSubmit: boolean;
 };
 
+export function inventoryName(item: HeldItem) {
+  return item.release ? `${item.release.packageId} · ${item.release.releaseId}` : item.definitionId;
+}
+
+function state(item: HeldItem) {
+  if (item.listingId) return 'listed';
+  if (item.reserved) return 'reserved';
+  return item.marketable ? 'available' : 'bound';
+}
+const states = {
+  listed: [Tag, m.economy_inventory_listed],
+  reserved: [Clock3, m.economy_inventory_reserved],
+  available: [Package, m.economy_inventory_available],
+  bound: [LockKeyhole, m.economy_inventory_bound],
+} as const;
+
+export function inventoryPeers(items: HeldItem[], item: HeldItem) {
+  const name = inventoryName(item);
+  const status = state(item);
+  return items.filter((row) => state(row) === status && inventoryName(row) === name).map((row) => row.itemId);
+}
+
+export function InventoryCopy({ item, peers, locale }: { item: HeldItem; peers: string[]; locale: string }) {
+  const [Icon, status] = states[state(item)];
+  return (
+    <div className="min-w-0 flex-1 basis-40">
+      <h3 className="flex min-h-6 items-center font-semibold">
+        {peers.length > 1 || inventoryName(item) === item.itemId ? (
+          <ItemIdentity item={{ itemName: inventoryName(item), itemId: item.itemId }} peers={peers} locale={locale} />
+        ) : (
+          <bdi>{inventoryName(item)}</bdi>
+        )}
+      </h3>
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        {status()}
+      </p>
+    </div>
+  );
+}
+
 function ItemRow({
   item,
+  peers,
+  cursor,
   admission,
   locale,
   canSubmit,
-}: Pick<View, 'admission' | 'locale' | 'canSubmit'> & { item: HeldItem }) {
+}: Pick<View, 'admission' | 'locale' | 'canSubmit'> & {
+  item: HeldItem;
+  peers: string[];
+  cursor?: string | undefined;
+}) {
   const listed = item.listingId !== null;
   const available = item.marketable && !item.reserved && !listed;
-  const status = listed
-    ? m.economy_inventory_listed()
-    : item.reserved
-      ? m.economy_inventory_reserved()
-      : item.marketable
-        ? m.economy_inventory_available()
-        : m.economy_inventory_bound();
-  const name = item.release ? `${item.release.packageId} · ${item.release.releaseId}` : item.definitionId;
-  const Icon = listed ? Tag : item.reserved ? Clock3 : available ? Package : LockKeyhole;
+  const name = inventoryName(item);
+  const short = shortenIdentifier(item.itemId, peers);
+  const target = name === item.itemId ? short : peers.length > 1 ? `${name} · ${short}` : name;
   const market = (panel: 'items' | 'auctions') =>
-    economyHref(locale, { kind: 'market', search: { panel, item: item.itemId } }) + '#market-sell';
+    economyHref(locale, {
+      kind: 'market',
+      search: { panel, item: item.itemId, ...(cursor ? { copies: cursor } : {}) },
+    }) + '#market-sell';
   const sale = admission.items && admission.readOwnedItem && (listed || (available && canSubmit && admission.listItem));
   const auction =
     canSubmit &&
@@ -48,23 +94,7 @@ function ItemRow({
     admission.listAuction;
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 py-3">
-      <div className="min-w-0 flex-1 basis-48 space-y-1">
-        <h3 className="font-semibold">
-          <bdi>{name}</bdi>
-        </h3>
-        {item.itemId !== name && (
-          <p className="text-sm text-muted-foreground">
-            {m.economy_auction_item()}{' '}
-            <code className="select-all text-xs" dir="ltr">
-              {item.itemId}
-            </code>
-          </p>
-        )}
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-          {status}
-        </p>
-      </div>
+      <InventoryCopy item={item} peers={peers} locale={locale} />
       {(sale || auction) && (
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
           {sale && (
@@ -73,13 +103,13 @@ function ItemRow({
               href={market('items')}
             >
               {listed ? m.economy_inventory_listing() : m.economy_list_item()}
-              <span className="sr-only"> {item.itemId}</span>
+              <span className="sr-only"> {target}</span>
             </a>
           )}
           {auction && (
             <EconomyLink href={market('auctions')}>
               {m.economy_inventory_auction()}
-              <span className="sr-only"> {item.itemId}</span>
+              <span className="sr-only"> {target}</span>
             </EconomyLink>
           )}
         </div>
@@ -195,7 +225,15 @@ export function InventoryView({ data, search, locale, admission, retry, canSubmi
           items && items.length ? (
             <ul className="divide-y">
               {items.map((item) => (
-                <ItemRow key={item.itemId} item={item} locale={locale} admission={admission} canSubmit={canSubmit} />
+                <ItemRow
+                  key={item.itemId}
+                  item={item}
+                  peers={inventoryPeers(items, item)}
+                  cursor={search.items}
+                  locale={locale}
+                  admission={admission}
+                  canSubmit={canSubmit}
+                />
               ))}
             </ul>
           ) : (

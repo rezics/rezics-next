@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ResourceDetails } from '../../../resource-details';
@@ -645,12 +646,7 @@ function GraphMeaning({
       )}
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="mt-2 space-y-3 text-sm">
-          <div>
-            <dt className="text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
-            <dd>
-              <code>{subject.id}</code>
-            </dd>
-          </div>
+          <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={subject.id} locale={locale} />
           <div>
             <dt className="text-muted-foreground">{m.specialist_identity_type({}, o)}</dt>
             <dd>
@@ -659,30 +655,15 @@ function GraphMeaning({
           </div>
           {selection?.kind === 'edge' && statement && (
             <>
-              <div>
-                <dt className="text-muted-foreground">{m.catalogue_statement_id({}, o)}</dt>
-                <dd>
-                  <code>{statement.id}</code>
-                </dd>
-              </div>
+              <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
               <div>
                 <dt className="text-muted-foreground">{m.graph_explore_relation({}, o)}</dt>
                 <dd>
                   <code>{statement.property.id}</code>
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_from({}, o)}</dt>
-                <dd>
-                  <code>{selection.from}</code>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_to({}, o)}</dt>
-                <dd>
-                  <code>{selection.to}</code>
-                </dd>
-              </div>
+              <IdentifierDetail label={m.graph_explore_from({}, o)} value={selection.from} locale={locale} />
+              <IdentifierDetail label={m.graph_explore_to({}, o)} value={selection.to} locale={locale} />
             </>
           )}
         </dl>
@@ -721,12 +702,7 @@ function GraphBranches({
             </p>
             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="space-y-2 text-sm">
-                <div>
-                  <dt>{m.specialist_identity_subject_id({}, o)}</dt>
-                  <dd>
-                    <code>{branch.node}</code>
-                  </dd>
-                </div>
+                <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={branch.node} locale={locale} />
                 <div>
                   <dt>{m.graph_explore_relation({}, o)}</dt>
                   <dd>

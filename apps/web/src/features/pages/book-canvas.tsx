@@ -121,7 +121,6 @@ export function BookListDraft({ input, locale, fallback }: DraftBlock & { fallba
         label={paged ? m.bd_canvas_page({}, options) : m.bd_order_limit({}, options)}
         value={String(limit ?? '')}
       />
-      <Setting label={m.bd_canvas_id({}, options)} value={<bdi dir="ltr">{String(input.id ?? '')}</bdi>} />
     </Summary>
   );
 }

@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
@@ -106,7 +107,10 @@ export function PredictionView({
                 m.economy_prediction_decided_at(),
                 <EconomyTime time={resolution.resolvedAt} locale={locale} timeZone={market.closeZone} />,
               ],
-              [m.economy_prediction_decision_id(), <code>{resolution.id}</code>],
+              [
+                m.economy_prediction_decision_id(),
+                <ResourceIdentifier value={resolution.id} locale={locale} label={m.economy_prediction_decision_id()} />,
+              ],
             ]}
           />
         ) : (
@@ -126,7 +130,14 @@ export function PredictionView({
                       <EconomyTime time={observation.observedAt} locale={locale} timeZone={market.closeZone} />,
                     ],
                     [m.economy_prediction_reference(), observation.sourceReference],
-                    [m.economy_prediction_digest(), <code>{observation.sourceSha256}</code>],
+                    [
+                      m.economy_prediction_digest(),
+                      <ResourceIdentifier
+                        value={observation.sourceSha256}
+                        locale={locale}
+                        label={m.economy_prediction_digest()}
+                      />,
+                    ],
                   ]}
                 />
               </li>

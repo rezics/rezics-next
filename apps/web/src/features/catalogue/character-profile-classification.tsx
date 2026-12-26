@@ -1268,7 +1268,12 @@ function CharacterClassificationLive({
                                     {m.classification_create_missing({}, o)}
                                   </Button>
                                 )}
-                                {target && <ResourceIdentifier value={target} peers={peers} locale={locale} />}
+                                {target &&
+                                  picked[0]?.id !== target &&
+                                  Object.hasOwn(read.public.related, target) &&
+                                  !pageText(read.public.related[target]?.labels, locale).text && (
+                                    <ResourceIdentifier value={target} peers={peers} locale={locale} />
+                                  )}
                                 <DefinitionGuideLink
                                   locale={locale}
                                   field

@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -94,11 +95,11 @@ export function ImportTarget({
                     record?.title ??
                     (record === null ? m.library_subject_unavailable() : m.library_copy_lookup_loading())}
                 </bdi>
-                {!record && !edition ? <bdi className="text-xs text-muted-foreground">{target}</bdi> : null}
                 <span className="sr-only">{m.books_catalogue_new_tab()}</span>
               </span>
               <ArrowUpRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground" />
             </a>
+            {!edition && (record === null || previews.error(id)) && <ResourceIdentifier value={target} />}
           </div>
           {!edition && previews.error(id) ? (
             <Button type="button" variant="link" className="ui-control px-0" onClick={previews.retry}>

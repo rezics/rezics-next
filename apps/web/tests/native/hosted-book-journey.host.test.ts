@@ -2896,9 +2896,9 @@ nativeTest(
             .click();
           await ownerPage.getByRole('button', { name: 'Reread this exact saved version', exact: true }).click();
           await ownerPage.getByText(revisedText, { exact: true }).waitFor({ state: 'visible' });
-          await ownerPage.getByRole('button', { name: 'Book root', exact: true }).click();
+          await ownerPage.getByRole('button', { name: 'Top level', exact: true }).click();
           await ownerPage.getByRole('button', { name: 'Set public placement for the chapter', exact: true }).click();
-          await ownerPage.getByRole('button', { name: 'At parent’s end', exact: true }).click();
+          await ownerPage.getByRole('button', { name: 'At the end', exact: true }).click();
           const previousOwner = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
           expect(previousOwner.item.publicationId).toBe(control!.publicationRevisionId);
           const previousOutline = await readStructure(control!.author, control!.catalogueId);

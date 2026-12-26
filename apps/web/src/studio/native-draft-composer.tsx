@@ -1,3 +1,9 @@
+import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { RealmPicker, RealmName, type RealmChoice, type RealmPickerSource } from '../community/realm-picker';
+import { searchSubjectChoices } from '../subject/choice-search';
+import { coverSrc } from '../media/cover-src';
+import { ResourceIdentifier } from '../resource-identifier';
+import type { ArticlePublicationPresentation } from './publication-body';
 import { WritingTitle } from './writing-title';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
@@ -22,34 +28,59 @@ import { getLocale } from '../paraglide/runtime.js';
 import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { atlasEditor } from './atlas-editor';
-import type { NativeDraftCreate } from './contract';
+import type { NativeDraftCreate, PublicationReview, StudioSelection } from './contract';
 import type { StudioController } from './controller';
 import { StudioDraftPreview } from './draft-preview';
 import { workspaceEditorLabels } from './workspace-language';
 import { useAuthoringSelection } from './workbench-region';
 
 type DraftForm = {
-  placeId: string;
+  realm: RealmChoice | null;
   title: string;
   body: DocumentSnapshot;
   licence: string;
-  subjects: string;
+  subjects: EntityPickerSubject[];
   media: string;
   snapshot: 'ready' | 'pending' | 'invalid';
   snapshotGeneration: number;
   version: number;
 };
-type Submission = { version: number; title: string; placeId: string };
+export type DraftChoices = { realms?: RealmPickerSource; subjects?: EntityPickerSearch };
+type Submission = Pick<DraftForm, 'version' | 'title' | 'realm' | 'subjects'>;
+export type DraftPresentation = (review: PublicationReview) => ArticlePublicationPresentation;
+
+/** Local search hints stay outside the submitted command and only apply to the acknowledged opening. */
+function createdPresentation(submitted: Submission, selection: StudioSelection): DraftPresentation {
+  const { postId } = selection.revision.exact;
+  const boardId = selection.native?.boardId;
+  const { realm, subjects } = submitted;
+  return (review) => {
+    if (
+      !boardId ||
+      review.target.kind !== 'article' ||
+      review.target.document.postId !== postId ||
+      review.articleSnapshot?.boardId !== boardId
+    )
+      return {};
+    const ids = review.articleSnapshot.subjectIds;
+    return {
+      ...(realm ? { selectedRealm: realm } : {}),
+      subjectLabels: Object.fromEntries(
+        subjects.filter((item) => item.title && ids.includes(item.id)).map((item) => [item.id, item.title]),
+      ),
+    };
+  };
+}
 // Each view entry owns a visit, so callbacks from an earlier preview cannot revive on return.
 type DraftView = { mode: 'write' | 'preview' };
 
 function emptyForm(): DraftForm {
   return {
-    placeId: '',
+    realm: null,
     title: '',
     body: fromPlainText('', 'blocks'),
     licence: 'LicenseRef-rezics-terms',
-    subjects: '',
+    subjects: [],
     media: '',
     snapshot: 'ready',
     snapshotGeneration: 0,
@@ -60,12 +91,18 @@ function emptyForm(): DraftForm {
 /** One unsent document. The controller owns every sent intent and its explicit replay. */
 export function NativeDraftComposer({
   controller,
+  viewer,
+  choices,
+  onAcknowledged,
   active,
   disabled,
   onDepartureRiskChange,
   onCommandPendingChange,
   onCreated,
 }: {
+  viewer: string | null;
+  choices?: DraftChoices | undefined;
+  onAcknowledged: (labels: DraftPresentation) => void;
   controller: StudioController;
   active: boolean;
   disabled: boolean;
@@ -75,6 +112,9 @@ export function NativeDraftComposer({
 }) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [form, setForm] = useState(emptyForm);
+  const [editingRealm, setEditingRealm] = useState(false);
+  const [overLimit, setOverLimit] = useState(false);
+  const attached = useMemo(() => controller.documentMediaIds(form.body), [controller, form.body]);
   // The ref points at the same immutable form, allowing synchronous snapshot invalidation before React renders.
   const currentForm = useRef(form);
   const currentController = useRef(controller);
@@ -107,6 +147,8 @@ export function NativeDraftComposer({
   const ready =
     !disabled &&
     !ownsCommand &&
+    !editingRealm &&
+    (form.realm === null || form.realm.viewer === viewer) &&
     previewReady &&
     Boolean(form.title.trim() && form.licence.trim());
   // Metadata edits keep the reader in place. Every structured snapshot lifecycle, including equal bytes,
@@ -149,6 +191,7 @@ export function NativeDraftComposer({
     if (state.result === 'native-created') {
       submitted.current = null;
       setSubmission(null);
+      if (state.selected) onAcknowledged(createdPresentation(attempt, state.selected.source));
       // An acknowledgement belongs to the submitted form version, including its snapshot lifecycle.
       if (currentForm.current.version === attempt.version) {
         reset();
@@ -160,7 +203,7 @@ export function NativeDraftComposer({
       setSubmission(null);
       setFailed(true);
     }
-  }, [controller, state.operation, state.result, state.issue, onCreated]);
+  }, [controller, state.operation, state.result, state.issue, state.selected, onCreated, onAcknowledged]);
 
   useLayoutEffect(() => {
     const returning = active && !previouslyActive.current;
@@ -200,6 +243,8 @@ export function NativeDraftComposer({
   }
   function reset() {
     const next = emptyForm();
+    setOverLimit(false);
+    setEditingRealm(false);
     currentForm.current = next;
     setForm(next);
     editorGeneration.current++;
@@ -213,18 +258,25 @@ export function NativeDraftComposer({
     event.preventDefault();
     const draft = currentForm.current;
     if (!current() || !activeCanvas.current || disabled || submitted.current || draft.snapshot !== 'ready') return;
-    if (!draft.title.trim() || !draft.licence.trim() || !hasDocumentContent(draft.body))
-      return;
-    const placeId = draft.placeId.trim() || PAGE_GLOBAL_CONTEXT;
+    if (!draft.title.trim() || !draft.licence.trim() || !hasDocumentContent(draft.body)) return;
+    if (editingRealm || (draft.realm && draft.realm.viewer !== viewer)) return;
+    const placeId = draft.realm?.realmId ?? PAGE_GLOBAL_CONTEXT;
     const command: NativeDraftCreate = {
       placeId,
       title: draft.title,
       body: draft.body,
       licence: draft.licence,
-      subjectIds: draft.subjects.split(/[\s,]+/).filter(Boolean),
-      mediaIds: draft.media.split(/[\s,]+/).filter(Boolean),
+      subjectIds: draft.subjects.map((subject) => subject.id),
+      mediaIds: [
+        ...new Set([...controller.documentMediaIds(draft.body), ...draft.media.split(/[\s,]+/).filter(Boolean)]),
+      ],
     };
-    const attempt = { version: draft.version, title: draft.title, placeId };
+    const attempt: Submission = {
+      version: draft.version,
+      title: draft.title,
+      realm: draft.realm,
+      subjects: draft.subjects,
+    };
     submitted.current = attempt;
     setSubmission(attempt);
     setFailed(false);
@@ -315,7 +367,7 @@ export function NativeDraftComposer({
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{m.studio_account_review_destination({}, options)}</dt>
               <dd className="[overflow-wrap:anywhere]">
-                {submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
+                {submission.realm ? <RealmName choice={submission.realm} /> : m.ctxw_global({}, options)}
               </dd>
             </div>
           </dl>
@@ -395,26 +447,17 @@ export function NativeDraftComposer({
               : m.studio_workspace_unsaved({}, options)}
         </p>
       ) : null}
-      <NativeDisclosure
-        label={
-          <span className="wrap-anywhere">
-            {m.studio_account_review_destination({}, options)} ·{' '}
-            {!form.placeId.trim() || form.placeId.trim() === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : form.placeId}
-          </span>
-        }
-      >
-        <Field className="min-w-0 gap-2">
-          <FieldLabel htmlFor={`${id}-place`}>{m.studio_account_board({}, options)}</FieldLabel>
-          <Input
-            id={`${id}-place`}
-            value={form.placeId}
-            placeholder={m.ctxw_global({}, options)}
-            maxLength={128}
-            disabled={editingBlocked}
-            onChange={(event) => update({ placeId: event.target.value })}
-          />
-        </Field>
-      </NativeDisclosure>
+      <RealmPicker
+        key={generation}
+        viewer={viewer}
+        label={m.studio_account_review_destination({}, options)}
+        emptyLabel={m.ctxw_global({}, options)}
+        value={form.realm}
+        onEditingChange={setEditingRealm}
+        onValueChange={(realm) => update({ realm })}
+        disabled={editingBlocked}
+        source={choices?.realms}
+      />
       <NativeDisclosure label={m.studio_native_metadata({}, options)}>
         <FormFields>
           <Field className="min-w-0 gap-2 sm:col-span-2">
@@ -428,19 +471,38 @@ export function NativeDraftComposer({
               onChange={(event) => update({ licence: event.target.value })}
             />
           </Field>
-          <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-subjects`}>{m.own_drafts_subjects({}, options)}</FieldLabel>
-            <Input
-              id={`${id}-subjects`}
+          <Field className="min-w-0 gap-2 sm:col-span-2">
+            <span className="text-sm font-medium">{m.own_drafts_subjects({}, options)}</span>
+            <EntityPicker
+              key={generation}
+              multiple
+              label={m.own_drafts_subjects({}, options)}
+              placeholder={m.studio_account_subject_help({}, options)}
               value={form.subjects}
+              search={choices?.subjects ?? searchSubjectChoices}
+              src={coverSrc}
               disabled={editingBlocked}
-              aria-describedby={`${id}-subject-help`}
-              onChange={(event) => update({ subjects: event.target.value })}
+              onValueChange={(subjects) => {
+                setOverLimit(subjects.length > 128);
+                if (subjects.length <= 128) update({ subjects });
+              }}
             />
-            <FieldDescription id={`${id}-subject-help`}>{m.studio_account_subject_help({}, options)}</FieldDescription>
+            {overLimit && <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p>}
           </Field>
-          <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-media`}>{m.own_drafts_media({}, options)}</FieldLabel>
+          <Field className="min-w-0 gap-2 sm:col-span-2">
+            <FieldLabel htmlFor={id + '-media'}>{m.own_drafts_media({}, options)}</FieldLabel>
+            {attached.length > 0 && (
+              <div className="flex flex-wrap gap-3">
+                {attached.map((value) => (
+                  <ResourceIdentifier
+                    key={value}
+                    value={value}
+                    peers={attached}
+                    label={m.own_drafts_media({}, options)}
+                  />
+                ))}
+              </div>
+            )}
             <Input
               id={`${id}-media`}
               value={form.media}

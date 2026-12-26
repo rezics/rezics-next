@@ -12,7 +12,9 @@ import { m } from '../paraglide/messages.js';
 import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlements';
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
-import { historyScopes, historyReference } from './offer-identity';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
+import { historyScope } from './offer-identity';
 import { BuyerDirectory } from './buyer-layout';
 
 export function hasActiveAccess(record: BuyerEntitlement) {
@@ -120,7 +122,19 @@ export function EntitlementsPage({
           ...subjectCover(locale, record.targetSubjectId, m.entitlements_hidden_subject(), record.summary),
         }))
       : [];
-  const scopes = historyScopes(rows, (row) => row.subject.title);
+  const granted = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' });
+  const scopes = rows.map(historyScope);
+  const peers = identityPeers(
+    rows,
+    (row) => row.orderId,
+    (row, index) => [
+      row.subject.title,
+      scopes[index],
+      hasActiveAccess(row),
+      granted.format(new Date(row.grantedAt)),
+      row.revokeReason,
+    ],
+  );
   const repeat = rows.length >= 5;
   const controls = (footer = false) =>
     page.kind === 'ready' && (
@@ -150,12 +164,7 @@ export function EntitlementsPage({
             const { subject, cover } = record;
             const scope = scopes[index];
             const repeated = rows.some((row) => row.id !== record.id && row.subject.title === subject.title);
-            const reference = repeated
-              ? historyReference(
-                  record.orderId,
-                  rows.map((row) => row.orderId),
-                )
-              : null;
+            const matches = peers.get(record.orderId);
             return (
               <ContentItem
                 className="[&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring"
@@ -163,16 +172,16 @@ export function EntitlementsPage({
                 data-entitlement-id={record.id}
                 primaryLinkDataSlot="access-record"
                 title={subject.title}
-                {...(repeated
+                {...(repeated || matches
                   ? {
                       primaryLinkLabel: [
                         subject.title,
                         scope,
-                        reference,
+                        matches && shortenIdentifier(record.orderId, matches),
                         hasActiveAccess(record) ? m.entitlements_active() : m.entitlements_revoked(),
-                        new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-                          new Date(record.grantedAt),
-                        ),
+                        granted.format(new Date(record.grantedAt)),
+                        record.revokeReason &&
+                          (record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -190,10 +199,8 @@ export function EntitlementsPage({
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
                     {scope && <p>{scope}</p>}
-                    {repeated && (
-                      <p className="text-xs text-muted-foreground">
-                        {m.order_reference()} <span className="font-mono">{reference}</span>
-                      </p>
+                    {matches && (
+                      <ResourceIdentifier value={record.orderId} peers={matches} label={m.order_reference()} />
                     )}
                     {record.revokeReason && (
                       <p className="font-medium text-foreground">

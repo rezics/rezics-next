@@ -54,6 +54,16 @@ organization includes its current members. Grant the owning organization editor 
 to share editors across both. Grant it reader access in one to keep writes separate. Removing a member
 withdraws that grant's effect on the next request. Multiple grants give the strongest applicable role.
 
+Under **Title and access**, use **Add member** to look up an exact handle or account ID. Check the
+returned name, handle and organization status before saving. The selected account stays fixed through
+role changes and retries. Owner views read public names in one optional batch for the disclosed grants
+and owner. A missing name leaves the grant and its copyable reference available. Remove the grant
+explicitly to withdraw access.
+
+From a resource's More menu, Paths carries the selected resource into the namespace. For a new local
+name, find a Subject by title, link or ID, or look up an Account by exact handle or ID. A host-specific
+plugin identifier still comes from the host catalog.
+
 | Role | Actions |
 | --- | --- |
 | Reader | Resolve visible targets, browse names and find other names for a Resource |

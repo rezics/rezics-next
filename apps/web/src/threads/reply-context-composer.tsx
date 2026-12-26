@@ -1,3 +1,5 @@
+import { bylineIdentity } from './byline';
+import { replyParentExcerpt } from './reply-parent-read';
 import type { RefObject } from 'react';
 import { XIcon } from 'lucide-react';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
@@ -13,6 +15,7 @@ import type { SlowModeVisitOwner } from './slow-mode/contract';
 
 export function ThreadReplyComposer({
   parentId,
+  threadTitle,
   docked = false,
   parents,
   authors,
@@ -23,6 +26,7 @@ export function ThreadReplyComposer({
   ...composer
 }: {
   parentId: string | null;
+  threadTitle?: string | null | undefined;
   docked?: boolean;
   parents: ReplyParents;
   authors?: PageAuthors;
@@ -47,8 +51,31 @@ export function ThreadReplyComposer({
   onSubmit: (input: ReplyCommand) => Promise<{ ok: true; value: CreatedPost } | WriteFailure>;
   onSuccess: (post: CreatedPost) => void;
 }) {
+  // Reuse only the visible parent projection. A missing or withdrawn parent contributes no author or text.
+  const parent = parentId ? parents.get(parentId) : undefined;
+  const available =
+    parent && parent.id === parentId && parent.availability === 'available' && parent.body && authors
+      ? parent
+      : undefined;
+  const author = available?.authorId ? bylineIdentity(authors?.[available.authorId], authors) : undefined;
+  const destination = [
+    threadTitle,
+    parentId &&
+      (available
+        ? m.conversation_reply()
+        : parent?.availability === 'erased'
+          ? m.thread_reply_parent_deleted()
+          : m.thread_reply_parent_unavailable()),
+    author?.name,
+    author?.sharedName && author.secondaryHandle,
+    available?.publishedByDelegate && m.publishing_byline(),
+    available?.body && replyParentExcerpt(available.body),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <PostComposer<CreatedPost>
+      destination={destination || m.threads_untitled()}
       {...composer}
       docked={docked}
       canSubmit={canSubmit}

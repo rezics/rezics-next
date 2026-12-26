@@ -1,3 +1,5 @@
+import type { RealmPickerSource } from '../community/realm-picker';
+import type { CollectionPickerSource } from '../library/collection-picker';
 import type { FilterDocument } from '@rezics/filter';
 import type { ConditionIssue } from './condition-editor-model';
 
@@ -10,7 +12,12 @@ export type RequestResourceLabel = {
   id: string;
   labels: Record<string, string>;
 };
-export type RequestResourceInput = { labels?: readonly RequestResourceLabel[] };
+export type RequestResourceInput = {
+  labels?: readonly RequestResourceLabel[];
+  viewer?: string | null;
+  realms?: RealmPickerSource;
+  collections?: CollectionPickerSource;
+};
 
 const resourceKinds = new Set<RequestResourceKind>(['collection', 'realm']);
 const canonicalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

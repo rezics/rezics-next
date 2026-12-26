@@ -10,28 +10,32 @@ type Request = Readonly<{
 type Command = Request & Readonly<{
     operationId: string;
 }>;
-type PrivateListing = Readonly<{
-    listingId: string;
-    itemId: string;
-    generation: string;
+type PaymentAsset = Readonly<{
     assetId: string;
+    scale: number;
+}>;
+type ItemDisplay = Readonly<{
+    itemId: string;
+    itemName: string;
+}>;
+type PrivateListing = ItemDisplay & PaymentAsset & Readonly<{
+    listingId: string;
+    generation: string;
     amount: string;
     expiresAt: string;
     revision: string;
     status: 'open' | 'cancelled' | 'purchased';
 }>;
-type OwnedMarketItem = Readonly<{
-    itemId: string;
+type OwnedMarketItem = ItemDisplay & Readonly<{
     generation: string;
     marketable: boolean;
     reserved: boolean;
     listing: PrivateListing | null;
 }>;
-type PrivateTrade = Readonly<{
+type PrivateTrade = ItemDisplay & PaymentAsset & Readonly<{
     tradeId: string;
     listingId: string;
     status: 'preparing' | 'committing' | 'aborting' | 'completed' | 'aborted';
-    assetId: string;
     amount: string;
     fee: string;
     sellerNet: string;
@@ -48,6 +52,13 @@ type ListedTrade = PrivateTrade & Readonly<{
 export interface EconomyMarketPort {
     readonly bookId: string;
     readonly itemHomeId: string;
+    listPaymentAssets(input: Request & {
+        after: string;
+        limit: number;
+    }): Promise<{
+        assets: PaymentAsset[];
+        next: string | null;
+    }>;
     readOwnedItem(input: Request & {
         itemId: string;
     }): Promise<OwnedMarketItem>;
@@ -126,6 +137,111 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
     v1: {
         economy: {
             market: {
+                "payment-assets": {
+                    get: {
+                        body: unknown;
+                        params: {};
+                        query: {
+                            limit?: string | number;
+                            after?: string;
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                assets: {
+                                    assetId: string;
+                                    scale: number;
+                                }[];
+                                next: string | null;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        economy: {
+            market: {
                 items: {
                     ":itemId": {
                         get: {
@@ -138,14 +254,17 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
                             response: {
                                 200: {
                                     itemId: string;
+                                    itemName: string;
                                     generation: string;
                                     marketable: boolean;
                                     reserved: boolean;
                                     listing: {
-                                        listingId: string;
                                         itemId: string;
-                                        generation: string;
+                                        itemName: string;
                                         assetId: string;
+                                        scale: number;
+                                        listingId: string;
+                                        generation: string;
                                         amount: string;
                                         expiresAt: string;
                                         revision: string;
@@ -358,10 +477,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
                         response: {
                             200: {
                                 listings: {
-                                    listingId: string;
                                     itemId: string;
-                                    generation: string;
+                                    itemName: string;
                                     assetId: string;
+                                    scale: number;
+                                    listingId: string;
+                                    generation: string;
                                     amount: string;
                                     expiresAt: string;
                                     revision: string;
@@ -468,10 +589,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
                             headers: unknown;
                             response: {
                                 200: {
-                                    listingId: string;
                                     itemId: string;
-                                    generation: string;
+                                    itemName: string;
                                     assetId: string;
+                                    scale: number;
+                                    listingId: string;
+                                    generation: string;
                                     amount: string;
                                     expiresAt: string;
                                     revision: string;
@@ -794,9 +917,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
                         response: {
                             200: {
                                 trades: {
+                                    itemId: string;
+                                    itemName: string;
+                                    assetId: string;
+                                    scale: number;
                                     tradeId: string;
                                     listingId: string;
-                                    assetId: string;
                                     amount: string;
                                     fee: string;
                                     sellerNet: string;
@@ -1016,9 +1142,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
             }>>>;
         }>;
         200: import("typebox").TObject<{
+            itemId: import("typebox").TString;
+            itemName: import("typebox").TString;
+            assetId: import("typebox").TString;
+            scale: import("typebox").TInteger;
             tradeId: import("typebox").TString;
             listingId: import("typebox").TString;
-            assetId: import("typebox").TString;
             amount: import("typebox").TString;
             fee: import("typebox").TString;
             sellerNet: import("typebox").TString;
@@ -1123,9 +1252,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
             errors: unknown;
         };
         200: {
+            itemId: string;
+            itemName: string;
+            assetId: string;
+            scale: number;
             tradeId: string;
             listingId: string;
-            assetId: string;
             amount: string;
             fee: string;
             sellerNet: string;
@@ -1211,9 +1343,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
             errors: unknown;
         };
         200: {
+            itemId: string;
+            itemName: string;
+            assetId: string;
+            scale: number;
             tradeId: string;
             listingId: string;
-            assetId: string;
             amount: string;
             fee: string;
             sellerNet: string;
@@ -1324,9 +1459,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
                 }>>>;
             }>;
             200: import("typebox").TObject<{
+                itemId: import("typebox").TString;
+                itemName: import("typebox").TString;
+                assetId: import("typebox").TString;
+                scale: import("typebox").TInteger;
                 tradeId: import("typebox").TString;
                 listingId: import("typebox").TString;
-                assetId: import("typebox").TString;
                 amount: import("typebox").TString;
                 fee: import("typebox").TString;
                 sellerNet: import("typebox").TString;
@@ -1391,15 +1529,7 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
     };
     readonly authorize: (resource: Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<AccessCheck>;
     readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
-}) => Promise<Readonly<{
-    tradeId: string;
-    listingId: string;
-    status: 'preparing' | 'committing' | 'aborting' | 'completed' | 'aborted';
-    assetId: string;
-    amount: string;
-    fee: string;
-    sellerNet: string;
-}>>, {
+}) => Promise<PrivateTrade>, {
     params: import("typebox").TObject<{
         tradeId: import("typebox").TString;
     }>;
@@ -1503,9 +1633,12 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
             }>>>;
         }>;
         200: import("typebox").TObject<{
+            itemId: import("typebox").TString;
+            itemName: import("typebox").TString;
+            assetId: import("typebox").TString;
+            scale: import("typebox").TInteger;
             tradeId: import("typebox").TString;
             listingId: import("typebox").TString;
-            assetId: import("typebox").TString;
             amount: import("typebox").TString;
             fee: import("typebox").TString;
             sellerNet: import("typebox").TString;

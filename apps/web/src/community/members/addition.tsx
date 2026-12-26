@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
-import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
+import { MemberReviewTarget, ManagementReview } from './management-ui';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import type {
   MemberAdditionIntent,
@@ -260,16 +260,7 @@ export function MemberAddition({
       {state.kind === 'review' && intent ? (
         <>
           <p>{m.realm_members_add_review({ account: selected.identity.label, realm: realmLabel })}</p>
-          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <ManagementField label={m.realm_bans_details_account()}>
-              <ManagementReference>{selected.identity.accountId}</ManagementReference>
-            </ManagementField>
-            <ManagementField label={m.realm_review_realm()}>
-              <bdi>{realmLabel}</bdi>
-              <br />
-              <ManagementReference>{intent.realmId}</ManagementReference>
-            </ManagementField>
-          </dl>
+          <MemberReviewTarget account={selected.identity} realmId={intent.realmId} realmLabel={realmLabel} />
         </>
       ) : null}
       {state.kind === 'submitting' ? <p role="status">{m.realm_members_loading()}</p> : null}

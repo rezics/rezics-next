@@ -18,7 +18,8 @@ export type MembershipPublicIdentity = {
 };
 export type OrganizationMembershipPage = {
   organizationId: string;
-  viewer: { accountId: string; role: 'owner' | 'member'; leave: MembershipActionAdvice };
+  organization: Pick<MembershipPublicIdentity, 'handle' | 'displayName'>;
+  viewer: { accountId: string; handle: string | null; role: 'owner' | 'member'; leave: MembershipActionAdvice };
   members:
     | {
         state: 'ready';
@@ -52,6 +53,9 @@ function fields(value: Record<string, unknown>, names: string[]) {
 function text(value: unknown, max = 4096): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max;
 }
+function publicLabel(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= 256);
+}
 function advice(value: unknown): value is MembershipActionAdvice {
   return value === 'allowed' || value === 'last-owner' || value === 'unavailable';
 }
@@ -61,8 +65,8 @@ function publicIdentity(value: unknown, accountId: string): value is MembershipP
     fields(value, ['id', 'kind', 'handle', 'displayName']) &&
     value.id === accountId &&
     (value.kind === 'actor' || value.kind === 'organization') &&
-    (value.handle === null || (typeof value.handle === 'string' && value.handle.length <= 256)) &&
-    (value.displayName === null || (typeof value.displayName === 'string' && value.displayName.length <= 256))
+    publicLabel(value.handle) &&
+    publicLabel(value.displayName)
   );
 }
 
@@ -74,11 +78,16 @@ export function organizationMembershipPage(
 ): OrganizationMembershipPage {
   if (
     !record(value) ||
-    !fields(value, ['organizationId', 'viewer', 'members']) ||
+    !fields(value, ['organizationId', 'organization', 'viewer', 'members']) ||
     !id(value.organizationId) ||
     value.organizationId !== organizationId ||
+    !record(value.organization) ||
+    !fields(value.organization, ['handle', 'displayName']) ||
+    !publicLabel(value.organization.handle) ||
+    !publicLabel(value.organization.displayName) ||
     !record(value.viewer) ||
-    !fields(value.viewer, ['accountId', 'role', 'leave']) ||
+    !publicLabel(value.viewer.handle) ||
+    !fields(value.viewer, ['accountId', 'handle', 'role', 'leave']) ||
     !text(value.viewer.accountId, securityResponseLimits.id) ||
     value.viewer.accountId !== viewerAccountId ||
     (value.viewer.role !== 'owner' && value.viewer.role !== 'member') ||
@@ -92,7 +101,9 @@ export function organizationMembershipPage(
     if (!fields(value.members, ['state'])) throw new TransportDenied(503);
     return {
       organizationId,
+      organization: { handle: value.organization.handle, displayName: value.organization.displayName },
       viewer: {
+        handle: value.viewer.handle,
         accountId: viewerAccountId,
         role: value.viewer.role,
         leave: value.viewer.leave,
@@ -138,7 +149,13 @@ export function organizationMembershipPage(
   }
   return {
     organizationId,
-    viewer: { accountId: viewerAccountId, role: value.viewer.role, leave: value.viewer.leave },
+    organization: { handle: value.organization.handle, displayName: value.organization.displayName },
+    viewer: {
+      handle: value.viewer.handle,
+      accountId: viewerAccountId,
+      role: value.viewer.role,
+      leave: value.viewer.leave,
+    },
     members: { state: 'ready', items, next: value.members.next },
   };
 }

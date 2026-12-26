@@ -103,8 +103,10 @@ async function openTransferReview(canvasElement: HTMLElement) {
   const element = await screen.findByRole('alertdialog', { name: m.access_transfer_owner() });
   const dialog = within(element);
   await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
-  await expect(dialog.getByText(readerId, { selector: 'dd' })).toBeVisible();
-  await expect(dialog.getByText(snapshot.grants[0]!.valid, { selector: 'dd' })).toBeVisible();
+  await expect(dialog.getByText(m.access_identity_details(), { selector: 'summary' }).closest('details')!.open).toBe(
+    false,
+  );
+  await expect(dialog.getByText(readerId, { selector: 'code' })).not.toBeVisible();
   return element;
 }
 
@@ -149,6 +151,8 @@ export const AuthorityLost: Story = {
 async function review({ canvasElement }: { canvasElement: HTMLElement }) {
   const element = await openTransferReview(canvasElement);
   const dialog = within(element);
+  const toggle = dialog.getByText(m.access_identity_details(), { selector: 'summary' });
+  await userEvent.click(toggle);
   await expect(dialog.getByText(m.access_identity_resource_id())).toBeVisible();
   for (const value of [
     snapshot.resource.id,
@@ -158,14 +162,15 @@ async function review({ canvasElement }: { canvasElement: HTMLElement }) {
     readerId,
     snapshot.grants[0]!.valid,
   ]) {
-    const exact = dialog.getAllByText(value, { exact: true, selector: 'dd' })[0]!;
+    const entry = dialog.getAllByText(value, { exact: true, selector: 'dd, code' })[0]!;
+    const exact = entry.closest('button') ?? entry;
     await expect(exact).toBeVisible();
-    await expect(exact.closest('details')).toBeNull();
-    await expect(exact).toHaveClass('select-all', 'break-all');
+    await expect(exact.closest('details')!.open).toBe(true);
     await expect(exact.scrollWidth).toBeLessThanOrEqual(exact.clientWidth + 1);
     exact.focus();
     await expect(exact).toHaveFocus();
   }
+  await userEvent.click(toggle);
   await expect(dialog.getByText((text) => text.includes(m.access_transfer_responsibility()))).toBeVisible();
   await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
 }

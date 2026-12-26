@@ -611,7 +611,11 @@ same connected control and its text selection where the installed control suppor
 on that control rather than being recreated from draft state. Copy code owns the draft, departure decision and
 immutable native command. Inline creation stays a normal page form with the same departure protection.
 
-Keep the saved location, note and full holding ID visible when editing. The location field and any existing
+Identify each holding by edition, location, note, platform and loan state. Compare the displayed facts on this
+page and show a short reference only for otherwise indistinguishable copies or loans. An exact copy, editor,
+loan details and receipt keep exact references in the identifier disclosure. Preserve the full holding ID
+on printed or downloaded labels and accept those labels in exact lookup. Keep the saved location and note
+visible when editing. The location field and any existing
 platform are available immediately. More holds source, dates, note, condition and the picker for an unassigned
 platform. Invalid submission opens the required fields and focuses the first invalid control. Disclosure and
 presentation changes retain mounted fields and exact entered values. An unavailable point read keeps the saved
@@ -672,12 +676,11 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and
 correction reviews use the current page. Label selection can persist across pages of the same view. Select page keeps
 keyboard focus. The selection bar announces the count, keeps Review and Clear reachable and places secondary
-actions in its phone menu. Review pairs each title with its current status. Show full subject IDs for missing,
-unavailable or repeated titles across the entire selection. A single disclosure reveals the remaining IDs.
-When showing an ID, pair it with the first two available work facts bound to the current entry and locale.
+actions in its phone menu. Review pairs each title with its current status. Compare names across the entire
+selection. For unavailable or repeated titles, show the first two available work facts bound to the current entry
+and locale. Add a short reference only if those facts still do not distinguish the selected works.
 Keep their supplied roles and date precision. Never fetch extra details or infer an edition or creator.
-A numbered range lets readers inspect five works at a time inside the same surface. Changing the range or
-revealing identities never narrows the targets or triggers another read. Review offers only status choices shared
+A numbered range lets readers inspect five works at a time inside the same surface. Changing the range never narrows the targets or triggers another read. Review offers only status choices shared
 by the selected profiles and explains when none are available. Review retains the selection and returns focus
 to the visible launcher in the same bar, including after a change in viewport width. A changed row identity,
 state, selection, session or route invalidates the review and suppresses focus restoration into a retired visit.

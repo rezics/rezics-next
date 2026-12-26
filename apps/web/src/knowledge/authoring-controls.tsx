@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -7,7 +8,13 @@ import {
   type KnowledgePlacementChoice,
   type KnowledgeTemplateKind,
 } from './authoring.ts';
-import { KnowledgeDetails, knowledgeControl as controlClass, knowledgeSummary } from './workspace';
+import {
+  KnowledgeDetails,
+  KnowledgeIdentity,
+  KnowledgeSubjectIds,
+  knowledgeControl as controlClass,
+  knowledgeSummary,
+} from './workspace';
 
 function localeOptions(locale: string) {
   return { locale: locale as never };
@@ -121,17 +128,19 @@ export function KnowledgeTemplatePicker({
 export function KnowledgeDestinationReview({
   locale,
   destination,
+  detail,
   subjectIds,
 }: {
   locale: string;
   destination: KnowledgeAuthoringDestination;
+  detail?: string | undefined;
   subjectIds: readonly string[];
 }) {
   const options = localeOptions(locale);
   const parent =
     destination.parentPlacementId === null
       ? m.knowledge_private_destination_root({}, options)
-      : (destination.parentTitle ?? destination.parentPlacementId);
+      : (destination.parentTitle ?? shortenIdentifier(destination.parentPlacementId));
   return (
     <section className="min-w-0 space-y-1" aria-labelledby="knowledge-private-destination-review">
       <h2 id="knowledge-private-destination-review" className="text-sm text-muted-foreground">
@@ -142,6 +151,7 @@ export function KnowledgeDestinationReview({
           <dt className="sr-only">{m.knowledge_private_notebook_title({}, options)}</dt>
           <dd>
             <bdi>{destination.notebookTitle}</bdi>
+            {detail && <bdi className="ms-2 text-sm font-normal text-muted-foreground">{detail}</bdi>}
           </dd>
         </div>
         <div className="min-w-0">
@@ -156,22 +166,17 @@ export function KnowledgeDestinationReview({
       </dl>
       <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
         <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <div className="min-w-0 space-y-1">
-            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_notebook_id({}, options)}</dt>
-            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{destination.notebookId}</dd>
-          </div>
-          <div className="min-w-0 space-y-1">
-            <dt className="text-sm font-medium text-foreground">
-              {m.knowledge_private_structure_revision({}, options)}
-            </dt>
-            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">
-              {destination.structureRevisionId}
-            </dd>
-          </div>
-          <div className="min-w-0 space-y-1 sm:col-span-2">
-            <dt className="text-sm font-medium text-foreground">{m.knowledge_private_subject_ids({}, options)}</dt>
-            <dd className="min-w-0 break-all font-mono text-sm text-muted-foreground">{subjectIds.join(', ')}</dd>
-          </div>
+          <KnowledgeIdentity
+            label={m.knowledge_private_notebook_id({}, options)}
+            value={destination.notebookId}
+            locale={locale}
+          />
+          <KnowledgeIdentity
+            label={m.knowledge_private_structure_revision({}, options)}
+            value={destination.structureRevisionId}
+            locale={locale}
+          />
+          <KnowledgeSubjectIds label={m.knowledge_private_subject_ids({}, options)} ids={subjectIds} locale={locale} />
         </dl>
       </KnowledgeDetails>
     </section>

@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -229,6 +231,15 @@ export function IdentityIntakePanel({
     hit.summary?.label ??
     hit.labels[0] ?? { value: m.identity_intake_metadata_unavailable({}, options) };
 
+  const namesakes = identityPeers(
+    page?.results ?? [],
+    (hit) => hit.id,
+    (hit) => {
+      const labels = new Set(hit.labels.map((label) => label.value));
+      if (hit.summary?.label) labels.add(hit.summary.label.value);
+      return [primaryLabel(hit).value, hit.typeLabel, !!hit.summary?.creativeWork, ...[...labels].sort()];
+    },
+  );
   return (
     <section
       aria-labelledby={headingId}
@@ -313,8 +324,9 @@ export function IdentityIntakePanel({
                 (entry) => entry.value !== label.value || entry.language !== label.language,
               );
               const typeLabel = hit.typeLabel ?? m.identity_intake_metadata_unavailable({}, options);
-              const linkLabel = hit.labels[0]?.value ?? hit.summary?.label?.value ?? hit.id;
+              const linkLabel = hit.labels[0]?.value ?? hit.summary?.label?.value ?? '';
               const candidateId = `${panelId}-candidate-${encodeURIComponent(hit.id)}`;
+              const peers = namesakes.get(hit.id);
               const referenceId = `${candidateId}-reference`;
               const openActionId = `${candidateId}-open-action`;
               const newTabId = `${candidateId}-new-tab`;
@@ -329,16 +341,23 @@ export function IdentityIntakePanel({
                       <h4 id={candidateId} lang={label.language} dir="auto" className="font-semibold">
                         {label.value}
                       </h4>
-                      <p className="break-words text-sm text-muted-foreground">
-                        {m.catalogue_create_type({}, options)}: {typeLabel}
-                        {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}
-                      </p>
-                      <p id={referenceId} className="text-xs text-muted-foreground">
-                        <span className="sr-only">{m.specialist_identity_subject_id({}, options)} </span>
-                        <code dir="ltr" className="select-text wrap-anywhere">
-                          {hit.id}
-                        </code>
-                      </p>
+                      <div
+                        id={referenceId}
+                        className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+                      >
+                        <span>
+                          {typeLabel}
+                          {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}
+                        </span>
+                        {(!linkLabel || peers) && (
+                          <ResourceIdentifier
+                            value={hit.id}
+                            label={m.specialist_identity_subject_id({}, options)}
+                            peers={peers}
+                            locale={locale}
+                          />
+                        )}
+                      </div>
                       {summaryLabel &&
                         (summaryLabel.value !== label.value || summaryLabel.language !== label.language) &&
                         !alternateLabels.some(

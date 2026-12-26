@@ -169,11 +169,12 @@ function disclosedAccount(scope: ParentNode, expected: string) {
   for (const details of scope.querySelectorAll('details')) details.open = false;
   const fact = [...scope.querySelectorAll('dt')].find(
     (label) =>
-      label.textContent === m.realm_bans_details_account() && label.nextElementSibling?.textContent === expected,
+      label.textContent === m.realm_bans_details_account() &&
+      label.nextElementSibling?.textContent === shortenIdentifier(expected),
   )?.nextElementSibling;
   expect(fact).toBeDefined();
   expect(fact?.tagName).toBe('DD');
-  expect(fact?.textContent).toBe(expected);
+  expect(fact?.querySelector('button code')?.textContent).toBe(shortenIdentifier(expected));
   expect(fact?.closest('details:not([open]), [hidden], [aria-hidden="true"]')).toBeNull();
   return fact!;
 }
@@ -181,13 +182,15 @@ function listedAccount(expected: string) {
   const list = [...host.querySelectorAll('ul')].find(
     (node) => node.getAttribute('aria-label') === m.realm_bans_current(),
   );
-  const item = [...(list?.children ?? [])].find((node) => node.querySelector('h4')?.textContent?.includes(expected));
+  const item = [...(list?.children ?? [])].find(
+    (node) => node.querySelector('h4 button code')?.textContent === shortenIdentifier(expected),
+  );
   if (!item) throw new Error('The exact account must identify its own supplied ban row.');
   expect(item.tagName).toBe('LI');
   const heading = item.querySelector('h4')!;
   expect(heading.textContent).toContain(m.realm_bans_details_account());
   expect(heading.querySelector('code:not([hidden])')?.textContent).toBe(shortenIdentifier(expected));
-  expect(heading.querySelector('code[hidden]')?.textContent).toBe(expected);
+  expect(heading.textContent).not.toContain(expected);
   return item;
 }
 function confirmation(label: string) {
@@ -211,7 +214,7 @@ function disclosedModerator(scope: ParentNode) {
   const moderator = [...scope.querySelectorAll('dt')].find(
     (label) => label.textContent === m.realm_bans_details_moderator(),
   )?.nextElementSibling;
-  expect(moderator?.querySelector('code[hidden]')?.textContent).toBe(actor);
+  expect(moderator?.querySelector('button code')?.textContent).toBe(shortenIdentifier(actor));
   expect(moderator?.querySelector('a')).toBeNull();
 }
 function preciseDate(scope: ParentNode, date = suppliedAt) {
@@ -297,7 +300,7 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(source.lookups).toHaveLength(2);
   expect(source.reads).toEqual([undefined]);
   const banned = receipt(m.realm_bans_details_banned_heading());
-  expect(banned.querySelector('code[hidden]')?.textContent).toBe(accountId);
+  expect(banned.querySelector('button code')?.textContent).toBe(shortenIdentifier(accountId));
   const details = banned.querySelector('details')!;
   expect(details.open).toBe(false);
   expect(banned.querySelector('time')?.closest('details')).toBe(details);
@@ -323,7 +326,7 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(source.lookups).toHaveLength(2);
   expect(source.reads).toEqual([undefined, undefined]);
   const lifted = receipt(m.realm_bans_details_lifted_heading());
-  expect(lifted.querySelector('code[hidden]')?.textContent).toBe(accountId);
+  expect(lifted.querySelector('button code')?.textContent).toBe(shortenIdentifier(accountId));
   expect(lifted.textContent).toContain(m.realm_bans_receipt_latest());
   expect(lifted.nextElementSibling).toBe(banned);
   expect(banned.textContent).toContain(m.realm_bans_receipt_previous());

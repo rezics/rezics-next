@@ -5,6 +5,8 @@ import { readEditionCandidates } from './edition-candidates-read';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
+import { IdentifierDetail } from '../resource-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   EditionIdentitySummary,
@@ -418,6 +420,20 @@ export function EditionPublication({
     ? edition.identity?.subject
     : previewSource?.recognition?.subjects.find((subject) => subject.id === state.targetSubjectId);
   const recognized = target?.kind === 'available';
+  const subjects = new Map(previewSource?.recognition?.subjects.map((subject) => [subject.id, subject]));
+  const named = [...subjects.values()].filter((subject) => subject.kind === 'available');
+  const peers = identityPeers(
+    named,
+    (subject) => subject.id,
+    (subject) => [subject.label.value],
+  );
+  const choices = (previewSource?.subjectIds ?? []).map((id, index) => {
+    const subject = subjects.get(id);
+    const matches = peers.get(id);
+    const suffix =
+      subject?.kind !== 'available' ? ` (${index + 1})` : matches ? ' · ' + shortenIdentifier(id, matches) : '';
+    return { value: id, label: editionSubjectName(subject) + suffix, subject };
+  });
   // Media is part of the exact delivered source, never a separately retained image query.
   const images = useMemo(
     () =>
@@ -641,23 +657,11 @@ export function EditionPublication({
               </h2>
               <ResourceDetails label={m.edition_identity_details()} className="text-xs">
                 <dl className="space-y-3">
-                  <div>
-                    <dt>{m.exact_revision_post()}</dt>
-                    <dd className="select-all font-mono">{previewSource.postId}</dd>
-                  </div>
-                  <div>
-                    <dt>{m.exact_revision_id()}</dt>
-                    <dd className="select-all font-mono">{previewSource.revisionId}</dd>
-                  </div>
-                  <div>
-                    <dt>SHA-256</dt>
-                    <dd className="select-all font-mono">{previewSource.sha256}</dd>
-                  </div>
+                  <IdentifierDetail label={m.exact_revision_post()} value={previewSource.postId} />
+                  <IdentifierDetail label={m.exact_revision_id()} value={previewSource.revisionId} />
+                  <IdentifierDetail label="SHA-256" value={previewSource.sha256} />
                   {state.targetSubjectId && (
-                    <div>
-                      <dt>{m.edition_publication_subject()}</dt>
-                      <dd className="select-all font-mono">{state.targetSubjectId}</dd>
-                    </div>
+                    <IdentifierDetail label={m.edition_publication_subject()} value={state.targetSubjectId} />
                   )}
                 </dl>
               </ResourceDetails>
@@ -730,16 +734,7 @@ export function EditionPublication({
                   <SharedSelect.Select
                     value={state.targetSubjectId || null}
                     disabled={state.busy || !!state.intent || !!edition}
-                    items={[
-                      { value: null, label: m.edition_publication_choose_subject() },
-                      ...previewSource.subjectIds.map((id, index) => {
-                        const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
-                        return {
-                          value: id,
-                          label: `${editionSubjectName(subject)}${subject?.kind !== 'available' ? ` (${index + 1})` : ''}`,
-                        };
-                      }),
-                    ]}
+                    items={[{ value: null, label: m.edition_publication_choose_subject() }, ...choices]}
                     onValueChange={(value) => controller.chooseSubject(value ?? '')}
                   >
                     <SharedSelect.SelectTrigger
@@ -754,21 +749,17 @@ export function EditionPublication({
                         <SharedSelect.SelectItem value={null}>
                           {m.edition_publication_choose_subject()}
                         </SharedSelect.SelectItem>
-                        {previewSource.subjectIds.map((id, index) => {
-                          const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
-                          return (
-                            <SharedSelect.SelectItem
-                              key={id}
-                              className="[&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:wrap-anywhere"
-                              value={id}
-                              disabled={subject?.kind !== 'available'}
-                              lang={subject?.label?.language}
-                            >
-                              {editionSubjectName(subject)}
-                              {subject?.kind !== 'available' ? ` (${index + 1})` : ''}
-                            </SharedSelect.SelectItem>
-                          );
-                        })}
+                        {choices.map(({ value, label, subject }) => (
+                          <SharedSelect.SelectItem
+                            key={value}
+                            className="[&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:wrap-anywhere"
+                            value={value}
+                            disabled={subject?.kind !== 'available'}
+                            lang={subject?.label?.language}
+                          >
+                            {label}
+                          </SharedSelect.SelectItem>
+                        ))}
                       </SharedSelect.SelectGroup>
                     </SharedSelect.SelectContent>
                   </SharedSelect.Select>
@@ -852,7 +843,11 @@ export function EditionPublication({
                     ? m.edition_publication_confirm({
                         revision: editionRevisionDate(edition.identity?.revisionCreatedAt),
                         licence: edition.licence,
-                        subject: editionSubjectName(target),
+                        subject:
+                          editionSubjectName(target) +
+                          (peers.has(edition.targetSubjectId)
+                            ? ' · ' + shortenIdentifier(edition.targetSubjectId, peers.get(edition.targetSubjectId))
+                            : ''),
                       })
                     : m.edition_identity_recovery()}
                 </span>

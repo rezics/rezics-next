@@ -443,14 +443,12 @@ test('committing directory filters replaces the cursor and sends the complete se
     const identities = form.querySelector<HTMLDetailsElement>(
       '[data-slot="public-collection-discovery-identity-filters"]',
     )!;
-    expect(identities.open).toBe(false);
-    await act(async () => identities.querySelector('summary')!.click());
     expect(identities.open).toBe(true);
     const type = form.elements.namedItem('presentationKind') as HTMLSelectElement;
     expect(type.value).toBe('mixed');
     type.value = 'schema:Book';
-    (form.elements.namedItem('curator') as HTMLInputElement).value = '00000003-0000-7000-8000-000000000003';
-    (form.elements.namedItem('subject') as HTMLInputElement).value = '00000004-0000-7000-8000-000000000004';
+    expect((form.elements.namedItem('curator') as HTMLInputElement).type).toBe('hidden');
+    expect((form.elements.namedItem('subject') as HTMLInputElement).type).toBe('hidden');
     const order = form.elements.namedItem('order') as HTMLInputElement;
     expect(order.value).toBe('popular');
     expect(readCalls).toEqual(['old-window']);
@@ -459,13 +457,13 @@ test('committing directory filters replaces the cursor and sends the complete se
       await settle();
     });
     expect(view.router.history.location.href).toBe(
-      '/en/collections?presentationKind=schema%3ABook&curator=00000003-0000-7000-8000-000000000003&subject=00000004-0000-7000-8000-000000000004&order=popular',
+      '/en/collections?presentationKind=schema%3ABook&curator=00000001-0000-7000-8000-000000000001&subject=00000002-0000-7000-8000-000000000002&order=popular',
     );
     expect(readCalls).toEqual(['old-window', null]);
     expect(readRequests.at(-1)?.collectionDirectory).toEqual({
       presentationKind: 'schema:Book',
-      curator: '00000003-0000-7000-8000-000000000003',
-      subject: '00000004-0000-7000-8000-000000000004',
+      curator: '00000001-0000-7000-8000-000000000001',
+      subject: '00000002-0000-7000-8000-000000000002',
       order: 'popular',
     });
     expect(view.host.textContent).toContain('Filtered collection');

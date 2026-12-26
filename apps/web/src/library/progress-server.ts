@@ -4,7 +4,7 @@ import { hostedProgressSourceSchema, hostedCheckpointViewerSchema } from './host
 import { progressIndexAddress, progressSessionAddress } from './progress-address';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { progressFormChoices, type ProgressChoices } from './progress-profile';
+import { progressProfileChoices, progressFormChoices, type ProgressChoices } from './progress-profile';
 import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
 import { isPlatformClosedError } from '../session/reading-policy';
@@ -122,14 +122,13 @@ async function presentProgressIndex(page: ProgressIndex, locale: string): Promis
     [page.selectedSubject, ...page.sessions.flatMap((session) => [session.subject, session.versionSubject])],
     locale,
   );
-  if (page.selectedSubject) {
-    try {
-      const release = await readRelease();
-      page.progressChoices = progressFormChoices(release, page.selectedSubject.type, locale);
-    } catch (error) {
-      if (isPlatformClosedError(error)) throw error;
-      page.choicesUnavailable = true;
-    }
+  try {
+    const release = await readRelease();
+    page.profileChoices = progressProfileChoices(release, locale);
+    if (page.selectedSubject) page.progressChoices = progressFormChoices(release, page.selectedSubject.type, locale);
+  } catch (error) {
+    if (isPlatformClosedError(error)) throw error;
+    if (page.selectedSubject) page.choicesUnavailable = true;
   }
   return page;
 }

@@ -1,3 +1,5 @@
+import { PreviewSubjectFields, previewTargets } from './preview-subject-fields';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { profileDigest, UI_LOCALES, VIEWS, type PresentationProfile, type View } from '@rezics/composition';
@@ -93,6 +95,14 @@ function CapturedTarget({
         ? m.draft_preview_native_account({}, options)
         : m.draft_preview_native_route({}, options);
   const viewNames = presentationViewNames(locale);
+  const confirmed = kind === 'subject' && page ? previewTargets(locale, page) : undefined;
+  const renderSubject = (id: string) =>
+    confirmed?.entry?.id === id ? (
+      <bdi>{confirmed.entry.title}</bdi>
+    ) : (
+      <ResourceIdentifier value={id} locale={locale} label={m.draft_preview_subject_id({}, options)} />
+    );
+  const realm = realmOf(target);
 
   return (
     <dl className="grid min-w-0 gap-x-5 gap-y-3 border-y py-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -106,7 +116,7 @@ function CapturedTarget({
             </>
           )}
         </dt>
-        <dd className="mt-1 break-all font-medium">{identity}</dd>
+        <dd className="mt-1 wrap-anywhere font-medium">{kind === 'subject' ? renderSubject(identity) : identity}</dd>
       </div>
       <div className="min-w-0">
         <dt className="text-muted-foreground">{m.draft_preview_locale_label({}, options)}</dt>
@@ -122,15 +132,27 @@ function CapturedTarget({
       )}
       {kind === 'subject' && (
         <div className="min-w-0">
-          <dt className="text-muted-foreground">{m.presentation_preview_realm({}, options)}</dt>
-          <dd className="mt-1 break-all font-medium">{realmOf(target) ?? m.draft_preview_global_realm({}, options)}</dd>
+          <dt className="text-muted-foreground">{m.realm_resource_label({}, options)}</dt>
+          <dd className="mt-1 wrap-anywhere font-medium">
+            {realm ? (
+              confirmed?.population?.realmId === realm ? (
+                <bdi>{confirmed.population.title}</bdi>
+              ) : (
+                <ResourceIdentifier value={realm} locale={locale} label={m.realm_resource_label({}, options)} />
+              )
+            ) : (
+              m.draft_preview_global_realm({}, options)
+            )}
+          </dd>
         </div>
       )}
       {page && nativeIdentity !== identity && (
         <div className="min-w-0">
           <dt className="text-muted-foreground">{nativeLabel}</dt>
           <dd className="mt-1 break-all font-medium">
-            {nativeIdentity ?? m.draft_preview_native_identity_unavailable({}, options)}
+            {nativeIdentity && kind === 'subject'
+              ? renderSubject(nativeIdentity)
+              : (nativeIdentity ?? m.draft_preview_native_identity_unavailable({}, options))}
           </dd>
         </div>
       )}
@@ -158,9 +180,11 @@ export function DraftPreviewPanel({
   const queryClient = useQueryClient();
   const options = presentationMessageOptions(locale);
   const [kind, setKind] = useState<Kind>('subject');
-  const [addresses, setAddresses] = useState({ subject: '', account: '', route: '' });
-  const address = addresses[kind];
-  const [realm, setRealm] = useState('');
+  const [addresses, setAddresses] = useState({ account: '', route: '' });
+  const [targets, setTargets] = useState(() => previewTargets(locale));
+  const [choosing, setChoosing] = useState(false);
+  const address = kind === 'subject' ? targets.subject : addresses[kind];
+  const realm = targets.realm;
   const [view, setView] = useState<View>('overview');
   const [capture, setCapture] = useState<Capture | null>(null);
   const [output, setOutput] = useState<DraftPreviewResult | null>(null);
@@ -350,17 +374,9 @@ export function DraftPreviewPanel({
     redirect: m.presentation_preview_redirect,
   };
   const addressLabel =
-    kind === 'subject'
-      ? m.draft_preview_subject_id({}, options)
-      : kind === 'account'
-        ? m.draft_preview_account({}, options)
-        : m.presentation_preview_route({}, options);
+    kind === 'account' ? m.draft_preview_account({}, options) : m.presentation_preview_route({}, options);
   const addressHelp =
-    kind === 'subject'
-      ? m.draft_preview_subject_help({}, options)
-      : kind === 'account'
-        ? m.draft_preview_account_help({}, options)
-        : m.draft_preview_route_help({}, options);
+    kind === 'account' ? m.draft_preview_account_help({}, options) : m.draft_preview_route_help({}, options);
   const addressError =
     attempted && localErrors.addressError
       ? localErrors.addressError === 'required'
@@ -415,7 +431,7 @@ export function DraftPreviewPanel({
     event.preventDefault();
     setAttempted(true);
     if (localErrors.localeError || localErrors.addressError || localErrors.realmError || !candidateInput) return;
-    if (!lease.isCurrent()) return;
+    if (!lease.isCurrent() || choosing) return;
     const captured = { owner, input: candidateInput, digest: profileDigest(candidateInput.profile) };
     setCapture(captured);
     setOutput(null);
@@ -433,6 +449,7 @@ export function DraftPreviewPanel({
 
   function returnToEditor() {
     setReviewOpen(false);
+    setChoosing(false);
     onReturn?.();
   }
 
@@ -459,7 +476,9 @@ export function DraftPreviewPanel({
           <form onSubmit={takeCapture} aria-busy={busy} className="space-y-4">
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor={`${id}-kind`}>{m.presentation_preview_target({}, options)}</FieldLabel>
+                <FieldLabel className={kind === 'subject' ? 'sm:min-h-8' : undefined} htmlFor={`${id}-kind`}>
+                  {m.presentation_preview_target({}, options)}
+                </FieldLabel>
                 <SharedSelect.Select
                   value={kind}
                   items={[
@@ -470,6 +489,7 @@ export function DraftPreviewPanel({
                   onValueChange={(value) => {
                     if (!value || value === kind) return;
                     setKind(value as Kind);
+                    setChoosing(false);
                     setAttempted(false);
                   }}
                 >
@@ -491,46 +511,40 @@ export function DraftPreviewPanel({
                   </SharedSelect.SelectContent>
                 </SharedSelect.Select>
               </Field>
-              <Field data-invalid={!!addressError}>
-                <FieldLabel htmlFor={`${id}-address`}>{addressLabel}</FieldLabel>
-                <Input
-                  id={`${id}-address`}
-                  value={address}
-                  maxLength={kind === 'route' ? 512 : 64}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={!!addressError}
-                  aria-describedby={`${id}-address-help${addressError ? ` ${id}-address-error` : ''}`}
-                  onChange={(event) => setAddresses({ ...addresses, [kind]: event.target.value })}
+              {kind === 'subject' ? (
+                <PreviewSubjectFields
+                  locale={locale}
+                  addressId={id + '-address'}
+                  realmId={id + '-realm'}
+                  value={targets}
+                  verifiedPage={result?.ok && active?.input.locale === locale ? result.page : undefined}
+                  change={(next) => {
+                    if (next.subject !== targets.subject || next.realm !== targets.realm) setAttempted(false);
+                    setTargets(next);
+                  }}
+                  onEditingChange={setChoosing}
+                  subjectError={addressError}
+                  realmError={realmError}
                 />
-                <p id={`${id}-address-help`} className="text-sm text-muted-foreground">
-                  {addressHelp}
-                </p>
-                {addressError && (
-                  <p id={`${id}-address-error`} className="text-sm text-destructive" role="alert">
-                    {addressError}
-                  </p>
-                )}
-              </Field>
-              {kind === 'subject' && (
-                <Field data-invalid={!!realmError}>
-                  <FieldLabel htmlFor={`${id}-realm`}>{m.presentation_preview_realm({}, options)}</FieldLabel>
+              ) : (
+                <Field data-invalid={!!addressError}>
+                  <FieldLabel htmlFor={`${id}-address`}>{addressLabel}</FieldLabel>
                   <Input
-                    id={`${id}-realm`}
-                    value={realm}
-                    maxLength={36}
+                    id={`${id}-address`}
+                    value={address}
+                    maxLength={kind === 'route' ? 512 : 64}
                     autoComplete="off"
                     spellCheck={false}
-                    aria-invalid={!!realmError}
-                    aria-describedby={`${id}-realm-help${realmError ? ` ${id}-realm-error` : ''}`}
-                    onChange={(event) => setRealm(event.target.value)}
+                    aria-invalid={!!addressError}
+                    aria-describedby={`${id}-address-help${addressError ? ` ${id}-address-error` : ''}`}
+                    onChange={(event) => setAddresses({ ...addresses, [kind]: event.target.value })}
                   />
-                  <p id={`${id}-realm-help`} className="text-sm text-muted-foreground">
-                    {m.presentation_preview_realm_help({}, options)}
+                  <p id={`${id}-address-help`} className="text-sm text-muted-foreground">
+                    {addressHelp}
                   </p>
-                  {realmError && (
-                    <p id={`${id}-realm-error`} className="text-sm text-destructive" role="alert">
-                      {realmError}
+                  {addressError && (
+                    <p id={`${id}-address-error`} className="text-sm text-destructive" role="alert">
+                      {addressError}
                     </p>
                   )}
                 </Field>
@@ -573,7 +587,7 @@ export function DraftPreviewPanel({
               <span className="text-sm text-muted-foreground">
                 {m.draft_preview_locale_label({}, options)} · {locale}
               </span>
-              <Button ref={captureButton} type="submit" className={control} disabled={!lease.isCurrent()}>
+              <Button ref={captureButton} type="submit" className={control} disabled={!lease.isCurrent() || choosing}>
                 {active ? m.draft_preview_recapture({}, options) : m.draft_preview_capture({}, options)}
               </Button>
               {busy && (
@@ -626,14 +640,30 @@ export function DraftPreviewPanel({
               )}
               <ResourceDetails label={m.draft_preview_technical_details({}, options)} locale={locale}>
                 <dl className="grid min-w-0 gap-2 pt-2 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.draft_preview_digest_label({}, options)}</dt>
-                    <dd className="break-all font-mono">{active.digest}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.draft_preview_exact_target({}, options)}</dt>
-                    <dd className="break-all font-mono">{JSON.stringify(active.input.target)}</dd>
-                  </div>
+                  <IdentifierDetail
+                    label={m.draft_preview_digest_label({}, options)}
+                    value={active.digest}
+                    locale={locale}
+                  />
+                  {'subject' in active.input.target ? (
+                    <IdentifierDetail
+                      label={m.draft_preview_exact_target({}, options)}
+                      value={active.input.target.subject}
+                      locale={locale}
+                    />
+                  ) : (
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">{m.draft_preview_exact_target({}, options)}</dt>
+                      <dd className="wrap-anywhere">{identityOf(active.input.target)}</dd>
+                    </div>
+                  )}
+                  {'subject' in active.input.target && active.input.target.realm && (
+                    <IdentifierDetail
+                      label={m.realm_resource_label({}, options)}
+                      value={active.input.target.realm}
+                      locale={locale}
+                    />
+                  )}
                 </dl>
               </ResourceDetails>
             </section>

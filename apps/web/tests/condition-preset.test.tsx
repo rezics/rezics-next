@@ -18,9 +18,7 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-async function mounted(
-  run: (host: HTMLElement, render: (element: React.ReactNode) => Promise<void>) => Promise<void>,
-) {
+async function mounted(run: (host: HTMLElement, render: (element: React.ReactNode) => Promise<void>) => Promise<void>) {
   const locale = getLocale();
   const { host, root, close } = await mountDiscovery('/en/search');
   try {
@@ -41,7 +39,7 @@ async function choosePreset(picker: HTMLElement, locale: 'ja' | 'en') {
     query.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
   const trigger = selectTrigger(picker);
-  const label = `${bundledRelease.filters![preset]!.labels[locale]} (${preset})`;
+  const label = bundledRelease.filters![preset]!.labels[locale]!;
   const choice = (await selectOptions(trigger)).find((option) => option.textContent === label);
   expect(choice?.lang).toBe(locale);
   await chooseSelect(trigger, label);

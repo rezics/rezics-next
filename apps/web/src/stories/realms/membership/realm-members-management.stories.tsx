@@ -54,6 +54,7 @@ function fixture(
         };
   return {
     pageBound: 20,
+    findAccountId: async (handle) => (handle === 'alex' ? roster[0]!.identity.accountId : null),
     readPage: async (address) =>
       address.cursor === null
         ? page
@@ -79,8 +80,14 @@ function fixture(
                 reference: 'selected-account-reference',
                 label: 'Alex Chen',
               },
-              membershipInterval: address.membershipInterval ?? null,
-              membershipEpisode: address.membershipInterval ?? 'selected-absence-episode',
+              membershipInterval:
+                address.membershipInterval ??
+                roster.find((row) => row.identity.accountId === address.accountId)?.membershipInterval ??
+                null,
+              membershipEpisode:
+                address.membershipInterval ??
+                roster.find((row) => row.identity.accountId === address.accountId)?.membershipInterval ??
+                'selected-absence-episode',
               membership: state === 'pending' ? 'pending' : state.startsWith('addition-') ? 'none' : 'current',
               advice: state.startsWith('addition-')
                 ? { add: 'available', ban: 'unavailable', unban: 'unavailable' }
@@ -205,6 +212,15 @@ const inspectEnteredAccount = async (canvasElement: HTMLElement) => {
     '0192f3a0-6c1e-7b2a-9d4e-000000000301',
   );
   await userEvent.click(canvas.getByRole('button', { name: m.realm_members_lookup_account() }));
+};
+export const LookupByProfile: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(m.realm_bans_inspect_account()), '/@alex');
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_lookup_account() }));
+    await expect(await canvas.findByRole('heading', { name: m.realm_members_inspection() })).toHaveFocus();
+    await expect(canvas.getByText('Alex Chen')).toBeVisible();
+  },
 };
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
