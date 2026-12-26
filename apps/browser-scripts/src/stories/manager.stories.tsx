@@ -61,7 +61,7 @@ export const Community: Story = {
   name: 'Community release evidence',
   args: { visit: 'community' },
   async play({ canvas, userEvent }) {
-    const search = await canvas.findByRole('textbox', { name: 'Package release name or ID' });
+    const search = await canvas.findByRole('textbox', { name: 'Package release name, link or ID' });
     await waitFor(() => expect(search).toBeEnabled());
     await userEvent.type(search, 'Tides');
     await userEvent.click(canvas.getByRole('button', { name: 'Search REZICS' }));
