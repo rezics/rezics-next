@@ -177,6 +177,12 @@ an invitation for that viewer. Store only the explicitly saved reference and dis
 name in that account’s browser storage. Recheck the native grant when choosing an author.
 General Settings visits and authors with no saved invitation need no recipient lookup.
 
+For a direct grant, accept a handle or profile link. Parse the link locally and send only the handle or an
+explicit account reference to the authenticated review. A discussion or Realm link must identify a route
+on this site. A fragment pointing at one reply still scopes the grant to its discussion. Review the resolved
+account, destination and permitted actions before issuing access. Keep the exact automated account and
+operator available for verification when pairing a bot.
+
 A Telegram connection starts at `/{locale}/settings#publishing?bot={actorId}&pairing={challenge}`.
 Keep both values in the fragment, remove it on entry and carry only `#publishing` through sign-in.
 An anonymous document may keep the fragment in this tab for one return within 15 minutes.

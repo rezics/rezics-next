@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceIdentifier } from '../resource-identifier';
 import {
   BOOK_EDITORIAL_LIMITS,
   platformRegistry,
@@ -61,25 +63,27 @@ export function BookEditorialPlan({
                 <p className="line-clamp-3" dir="auto" lang={note.lang}>
                   {note.text.trim() || m.bd_desk_note_missing({}, options)}
                 </p>
-                <dl className="space-y-0.5 text-xs text-muted-foreground">
-                  {(
-                    [
-                      [m.subject_work({}, options), entry.workId],
-                      [m.bulk_operation_collection({}, options), entry.collectionId],
-                      [m.studio_book_catalogue({}, options), entry.catalogueId],
-                      [m.book_reader_chapter({}, options), entry.chapterId],
-                    ] as const
-                  ).map(([name, id], index) =>
-                    id ? (
-                      <div className="flex flex-wrap gap-x-2" key={index}>
-                        <dt>{name}</dt>
-                        <dd>
-                          <bdi dir="ltr">{id}</bdi>
-                        </dd>
-                      </div>
-                    ) : null,
-                  )}
-                </dl>
+                <NativeDisclosure label={m.bd_names_ids({}, options)} className="text-muted-foreground">
+                  <dl className="flex flex-wrap gap-x-4 text-xs">
+                    {(
+                      [
+                        [m.subject_work({}, options), entry.workId],
+                        [m.bulk_operation_collection({}, options), entry.collectionId],
+                        [m.studio_book_catalogue({}, options), entry.catalogueId],
+                        [m.book_reader_chapter({}, options), entry.chapterId],
+                      ] as const
+                    ).map(([name, id], index) =>
+                      id ? (
+                        <div key={index}>
+                          <dt>{name}</dt>
+                          <dd>
+                            <ResourceIdentifier value={id} label={name} locale={locale} />
+                          </dd>
+                        </div>
+                      ) : null,
+                    )}
+                  </dl>
+                </NativeDisclosure>
               </li>
             );
           })}
@@ -124,18 +128,19 @@ export function BookScheduleDay({
                     : m.bd_desk_free({}, options)}
           </p>
           {matches.map((entry) => (
-            <Button className="ui-control-sm" key={entry.id} type="button" size="sm" variant="outline" onClick={() => onEdit(entry.id)}>
+            <Button
+              className="ui-control-sm"
+              key={entry.id}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => onEdit(entry.id)}
+            >
               {m.bd_desk_edit({ position: entries.indexOf(entry) + 1 }, options)}
             </Button>
           ))}
           {!taken && !matches.length && !full && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="ui-control-sm"
-              onClick={() => onAdd(day)}
-            >
+            <Button type="button" size="sm" variant="outline" className="ui-control-sm" onClick={() => onAdd(day)}>
               {m.bd_desk_add({}, options)}
             </Button>
           )}

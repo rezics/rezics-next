@@ -318,12 +318,12 @@ export const SelectWithKeyboard: Story = {
 function ReplaceSelection(args: EntityPickerProps) {
   const [value, setValue] = useState<readonly EntityPickerSubject[]>([catalogue[0]!]);
   return (
-    <div className="grid gap-4">
-      <EntityPicker {...args} value={value} onValueChange={setValue} />
+    <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+      <EntityPicker {...args} name="subject" required value={value} onValueChange={setValue} />
       <Button type="button" disabled={!value.length}>
         Review choice
       </Button>
-    </div>
+    </form>
   );
 }
 
@@ -334,11 +334,16 @@ export const EditSingleChoice: Story = {
     const canvas = within(canvasElement);
     const input = canvas.getByRole<HTMLInputElement>('combobox');
     const review = canvas.getByRole('button', { name: 'Review choice' });
+    const form = input.closest('form')!;
+    const submitted = () => new FormData(form).getAll('subject');
+    await expect(submitted()).toEqual([catalogue[0]!.id]);
     await expect(review).toBeEnabled();
     // A replacement can arrive in one edit without passing through an empty value.
     await userEvent.type(input, 'Thur', { initialSelectionStart: 0, initialSelectionEnd: input.value.length });
     await enabled(/Thursday Next/);
     await expect(review).toBeDisabled();
+    await expect(form.checkValidity()).toBe(false);
+    await expect(submitted()).toEqual(['']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(input).toHaveValue(''));
     await expect(review).toBeDisabled();
@@ -346,6 +351,8 @@ export const EditSingleChoice: Story = {
     await choose(/Thursday Next/);
     await waitFor(() => expect(input).toHaveValue('Thursday Next'));
     await expect(review).toBeEnabled();
+    await expect(form.checkValidity()).toBe(true);
+    await expect(submitted()).toEqual([catalogue[3]!.id]);
   },
 };
 

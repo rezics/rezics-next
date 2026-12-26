@@ -103,11 +103,11 @@ export async function localPage(root: string, subjectId: string, before: string 
 
 type Change =
   | { kind: 'upload'; run: Run }
-  | { kind: 'retire'; id: string; revision: number }
+  | { kind: 'retire'; id: string; revision: number; when: string | null }
   | { kind: 'library'; state: EntryState; revision: number | null; incarnationId: string | null }
   | { kind: 'start'; unit: 'minute' | 'percent' }
-  | { kind: 'record'; sessionId: string; amount: string; unit: string; revision: number }
-  | { kind: 'complete' | 'abandon'; sessionId: string; revision: number }
+  | { kind: 'record'; sessionId: string; startedAt: string; amount: string; unit: string; revision: number }
+  | { kind: 'complete' | 'abandon'; sessionId: string; startedAt: string; revision: number }
   | { kind: 'rating'; units: number | null; revision: number | null };
 
 export type Pending = {
@@ -127,7 +127,7 @@ export function selectChange(view: ActivityView, choice: ActivityChoice): Change
   if (view.kind === 'history' && choice.kind === 'retire') {
     const record = view.records.find((item) => item.id === choice.id);
     requireActivity(record);
-    return { kind: 'retire', id: record.id, revision: record.revision };
+    return { kind: 'retire', id: record.id, when: record.when, revision: record.revision };
   }
   if (view.kind === 'library' && choice.kind === 'library') {
     requireActivity(choice.state !== view.entry?.state);
@@ -147,7 +147,7 @@ export function selectChange(view: ActivityView, choice: ActivityChoice): Change
     if (choice.kind === 'record' || choice.kind === 'complete' || choice.kind === 'abandon') {
       const session = view.sessions.find((row) => row.id === choice.sessionId);
       requireActivity(session?.state === 'active');
-      const base = { sessionId: session.id, revision: session.revision };
+      const base = { sessionId: session.id, startedAt: session.startedAt, revision: session.revision };
       if (choice.kind !== 'record') return { kind: choice.kind, ...base };
       requireActivity(
         session.mode === 'scalar_amount' &&
@@ -174,11 +174,15 @@ export function describe(item: Pending): ActivityItem {
   switch (change.kind) {
     case 'upload':
       requireActivity(validRun(change.run, subjectId) && key === change.run.originId);
-      summary = 'Upload private run ' + change.run.startedAt + ' · ' + change.run.durationSeconds + ' s · ' + key;
+      summary = 'Upload private run ' + change.run.startedAt + ' · ' + change.run.durationSeconds + ' s';
       break;
     case 'retire':
-      requireActivity(uuid(change.id) && revision(change.revision));
-      summary = 'Delete online Footprint ' + change.id + ' · revision ' + change.revision;
+      requireActivity(
+        uuid(change.id) &&
+          revision(change.revision) &&
+          (change.when === null || (typeof change.when === 'string' && change.when.length <= 64)),
+      );
+      summary = 'Delete online Footprint · ' + (change.when ?? 'Date unknown') + ' · revision ' + change.revision;
       break;
     case 'library':
       requireActivity(
@@ -207,7 +211,12 @@ export function describe(item: Pending): ActivityItem {
     case 'record':
     case 'abandon':
     case 'complete':
-      requireActivity(uuid(change.sessionId) && revision(change.revision));
+      requireActivity(
+        uuid(change.sessionId) &&
+          revision(change.revision) &&
+          typeof change.startedAt === 'string' &&
+          change.startedAt.length <= 64,
+      );
       if (change.kind === 'record') requireActivity(validAmount(change.amount, change.unit));
       summary =
         (change.kind === 'record'
@@ -216,14 +225,15 @@ export function describe(item: Pending): ActivityItem {
             ? 'Complete'
             : 'Abandon') +
         ' · session ' +
-        change.sessionId +
+        change.startedAt +
         ' · revision ' +
         change.revision;
       break;
     default:
       throw new ActivityError('The queued change cannot be read.');
   }
-  return { key, subjectId, status, summary };
+  const reference = change.kind === 'retire' ? change.id : 'sessionId' in change ? change.sessionId : key;
+  return { key, subjectId, instanceId, reference, status, summary };
 }
 
 export function destination({ subjectId, change }: Pending) {

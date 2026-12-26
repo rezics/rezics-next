@@ -1,3 +1,4 @@
+import { RecordedVote } from '../../threads/recorded-vote';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { PublicReplyParent } from '../feed/card-attribution';
@@ -68,14 +69,12 @@ export function SubjectCommunityPreview({
                   data-vote-revision={citation.revision}
                   data-units={citation.units}
                 >
-                  {m.thread_provenance_vote(
-                    {
-                      units: new Intl.NumberFormat(locale).format(citation.units),
-                      questionId: citation.questionId,
-                      revision: new Intl.NumberFormat(locale).format(citation.revision),
-                    },
-                    options,
-                  )}
+                  <RecordedVote
+                    units={new Intl.NumberFormat(locale).format(citation.units)}
+                    questionId={citation.questionId}
+                    revision={new Intl.NumberFormat(locale).format(citation.revision)}
+                    locale={locale}
+                  />
                 </p>
                 <p role="status" className="text-muted-foreground">
                   {m.search_review_historical_question_unavailable({}, options)}

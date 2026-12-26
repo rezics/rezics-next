@@ -66,6 +66,7 @@ test('offline visual novel settings retain the Subject without attempting a publ
         metadata: null,
       }),
       updateVisualNovelSettings: unexpected,
+      searchInstallGames: unexpected,
       searchInstallPlatforms: unexpected,
       searchVisualNovelSubjects: unexpected,
       cancelVisualNovelSubjectSearch: unexpected,

@@ -1,10 +1,11 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { CreativeTool, WorkspaceKey, Instance, WorkbenchContribution } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from '@rezics/ui/shadcn/command';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { AppWindow, PanelsTopLeft, Compass, Gamepad2, Layers3, Puzzle } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
-import { gameTerms, kinds } from './library-model';
+import { editionNames, gameTerms, kinds } from './library-model';
 
 export type PaletteSources = {
   instances: readonly Instance[];
@@ -47,13 +48,29 @@ function index(entry: Entry) {
 }
 
 function commandEntries(commands: readonly WorkbenchContribution[], game?: Instance) {
+  const titles = identityPeers(
+    commands,
+    (row) => row.id,
+    (row) => [row.title],
+  );
+  const peers = identityPeers(
+    commands,
+    (row) => row.id,
+    (row) => [row.title, row.extension],
+  );
   return commands.map((command) =>
     index({
       kind: 'Command',
       key: 'command/' + (game?.id ?? '') + '/' + command.id,
       title: command.title,
-      detail: command.id + ' · ' + (game ? 'Game · ' + game.name : 'Library'),
-      keywords: command.extension,
+      detail: [
+        game ? 'Game · ' + game.name : 'Library',
+        titles.has(command.id) && command.extension,
+        peers.has(command.id) && shortenIdentifier(command.id, peers.get(command.id)),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      keywords: command.extension + ' ' + command.id,
       target: { command, game },
     }),
   );
@@ -110,25 +127,14 @@ export function PaletteResults({
   const [query, setQuery] = useState('');
   const { instances, collections, destinations, tools, inWorkspace } = host;
   const games = useMemo(() => {
-    const names = new Set<string>();
-    const duplicate = new Set<string>();
-    for (const game of instances) {
-      const name = normalize(game.name);
-      if (names.has(name)) duplicate.add(name);
-      names.add(name);
-    }
+    const editions = editionNames(instances);
     return instances.map((game) =>
       index({
         kind: 'Game',
         key: 'game/' + game.id,
         game,
         title: game.name,
-        detail: [
-          kinds[game.kind],
-          game.minecraft?.version,
-          game.openSource?.version,
-          duplicate.has(normalize(game.name)) && game.id.slice(-8),
-        ]
+        detail: [kinds[game.kind], game.minecraft?.version, game.openSource?.version, editions.get(game.id)]
           .filter(Boolean)
           .join(' · '),
         keywords: gameTerms(game),

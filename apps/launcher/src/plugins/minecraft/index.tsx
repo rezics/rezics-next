@@ -49,7 +49,7 @@ function CreateMinecraftInstance({
 }: {
   api: PackImportApi &
     MinecraftCatalogueApi &
-    Pick<DesktopApi, 'createMinecraft'> &
+    Pick<DesktopApi, 'createMinecraft' | 'searchInstallGames'> &
     Partial<Pick<DesktopApi, 'chooseMinecraftJava'>>;
   done: (instance: Instance) => void;
   cancel: () => void;
@@ -201,6 +201,7 @@ function CreateMinecraftInstance({
           </p>
           <NativeDisclosure label={subjectId.trim() ? 'REZICS Subject selected' : 'Link a REZICS Subject (optional)'}>
             <InstanceSubjectField
+              search={api.searchInstallGames}
               id={fields + '-subject'}
               value={subjectId}
               change={setSubjectId}

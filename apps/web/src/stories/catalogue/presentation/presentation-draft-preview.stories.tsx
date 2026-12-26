@@ -164,6 +164,7 @@ type Story = StoryObj<typeof meta>;
 async function capture(canvasElement: HTMLElement) {
   const panel = await within(canvasElement).findByRole('region', { name: m.draft_preview_title() });
   const controls = within(panel);
+  await userEvent.click(controls.getByRole('button', { name: m.presentation_preview_exact() }));
   const subject = controls.getByRole('textbox', { name: m.draft_preview_subject_id() });
   await expect(subject).toHaveAccessibleDescription(m.draft_preview_subject_help());
   await userEvent.type(subject, recorded.subject.id);
@@ -206,6 +207,7 @@ export const PreviewAndReturn: Story = {
     }
     const controls = await capture(canvasElement);
     const active = within(canvas.getByRole('region', { name: m.presentation_preview_title() }));
+    await userEvent.click(active.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(active.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
     const inspect = active.getByRole('button', { name: m.presentation_preview_inspect() });
     await userEvent.click(inspect);

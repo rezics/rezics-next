@@ -42,6 +42,11 @@ export interface EntityPickerProps {
   /** The accessible name of the search box. */
   label: string;
   placeholder?: string;
+  inputId?: string | undefined;
+  /** Submit only committed subject IDs. Text in the search box is never a choice. */
+  name?: string | undefined;
+  required?: boolean | undefined;
+  errorId?: string | undefined;
   /** Configures an optional query action. Omit its query until a suggestion is available. */
   suggestedSearch?: { query?: string | undefined; label: string };
   /** Allows several subjects; each stays listed below the search box until removed. */
@@ -151,6 +156,10 @@ export function EntityPicker({
   src,
   label,
   placeholder,
+  inputId,
+  name,
+  required,
+  errorId,
   suggestedSearch,
   multiple = false,
   preserveSelectionOnSearch = false,
@@ -345,6 +354,8 @@ export function EntityPicker({
     <div data-slot="entity-picker" className={cn('grid min-w-0 gap-3', className)}>
       <Combobox
         items={currentResults.items}
+        name={name}
+        required={required}
         filter={null}
         multiple={multiple}
         disabled={isDisabled}
@@ -442,13 +453,15 @@ export function EntityPicker({
           }
         }}
         itemToStringLabel={(subject: EntityPickerSubject) => subject.title}
-        itemToStringValue={(subject: EntityPickerSubject) => subject.title}
+        itemToStringValue={(subject: EntityPickerSubject) => subject.id}
         isItemEqualToValue={(a: EntityPickerSubject, b: EntityPickerSubject) => a.id === b.id}
       >
         <ComboboxInput
           ref={inputRef}
+          id={inputId}
           aria-label={label}
-          aria-describedby={selectedChoice ? detailId : undefined}
+          aria-invalid={!!errorId || undefined}
+          aria-describedby={[selectedChoice && detailId, errorId].filter(Boolean).join(' ') || undefined}
           placeholder={placeholder}
           disabled={isDisabled}
           showTrigger={false}

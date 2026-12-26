@@ -303,7 +303,13 @@ export function ShopSubmissions({
             <summary className="cursor-pointer font-medium">{m.creator_new_offer()}</summary>
             <div hidden={!!draft}>
               {currency ? (
-                <ProposalForm key={currency.assetId} review={start} currency={currency} locale={locale} />
+                <ProposalForm
+                  key={JSON.stringify([subject, currency.assetId])}
+                  subject={subject}
+                  review={start}
+                  currency={currency}
+                  locale={locale}
+                />
               ) : sales.isPending ? (
                 m.economy_loading()
               ) : (

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openPostPanel } from './support/post-inspection';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
@@ -252,12 +253,8 @@ test('Subject discussion and review summaries keep native read destinations and 
           return text;
         };
         const citation = await inspect(first);
-        expect(citation).toContain(
-          m.thread_provenance_vote(
-            { units: '0', questionId: threads[0]!.voteCitation!.questionId, revision: '2' },
-            options,
-          ),
-        );
+        expect(citation).toContain(m.thread_provenance_vote({ units: '0', revision: '2' }, options));
+        expect(citation).toContain(shortenIdentifier(threads[0]!.voteCitation!.questionId));
         expect(citation).toContain(m.search_review_historical_question_unavailable({}, options));
         expect(await inspect(supplied[1]!)).toContain(m.thread_provenance_unscored({}, options));
         expect(await inspect(supplied[2]!)).toContain(m.subject_community_citation_unavailable({}, options));

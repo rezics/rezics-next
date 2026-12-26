@@ -477,7 +477,7 @@ export function NativeDraftComposer({
               key={generation}
               multiple
               label={m.own_drafts_subjects({}, options)}
-              placeholder={m.studio_account_subject_help({}, options)}
+              placeholder={m.subject_lookup_hint({}, options)}
               value={form.subjects}
               search={choices?.subjects ?? searchSubjectChoices}
               src={coverSrc}

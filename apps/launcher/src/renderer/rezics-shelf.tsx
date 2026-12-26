@@ -1,3 +1,6 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
+import { editionNames } from './library-model';
 import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -94,12 +97,19 @@ function Results({
     title,
     matches: installationIds.flatMap((id) => {
       const instance = byId.get(id);
-      return instance?.subjectId?.toLowerCase() === subjectId.toLowerCase() && matchesInstallation(instance, activeFilter)
+      return instance?.subjectId?.toLowerCase() === subjectId.toLowerCase() &&
+        matchesInstallation(instance, activeFilter)
         ? [instance]
         : [];
     }),
   }));
   const visible = installedOnly ? entries.filter(({ matches }) => matches.length > 0) : entries;
+  const editions = editionNames(instances);
+  const peers = identityPeers(
+    visible,
+    (row) => row.subjectId,
+    (row) => [row.title, ...row.matches.map((game) => [game.name, editions.get(game.id)].filter(Boolean).join(' · '))],
+  );
   return (
     <div className="grid min-w-0 gap-3">
       <div className="section-heading">
@@ -110,7 +120,7 @@ function Results({
           <InstallationFilters instances={instances} value={filter} change={setFilter} />
         )}
       </div>
-      {page.metadataUnavailable && <p className="muted">Titles are temporarily unavailable. Showing Subject IDs.</p>}
+      {page.metadataUnavailable && <p className="muted">Some catalogue titles are temporarily unavailable.</p>}
       {page.installationsUnavailable && (
         <p role="alert">Could not check local installations. Your online shelf is still available.</p>
       )}
@@ -121,7 +131,12 @@ function Results({
         {visible.map(({ title, subjectId, matches }) => (
           <li className="row-item row-content" key={subjectId}>
             <div className="row-text">
-              <strong className="wrap-anywhere">{title ? <bdi>{title}</bdi> : 'Subject ' + subjectId}</strong>
+              <strong className="wrap-anywhere">
+                <bdi>{title || matches[0]?.name || 'Title unavailable'}</bdi>{' '}
+                {((!title && !matches.length) || peers.has(subjectId)) && (
+                  <Identifier value={subjectId} peers={peers.get(subjectId)} label="Catalogue game" />
+                )}
+              </strong>
               {!page.installationsUnavailable && !matches.length && (
                 <span className="muted">No linked installation</span>
               )}
@@ -135,7 +150,8 @@ function Results({
                   className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
                   onClick={() => openGame(instance)}
                 >
-                  Open <bdi>{instance.name}</bdi> <ArrowRight aria-hidden="true" data-icon="inline-end" />
+                  Open <bdi>{[instance.name, editions.get(instance.id)].filter(Boolean).join(' · ')}</bdi>{' '}
+                  <ArrowRight aria-hidden="true" data-icon="inline-end" />
                 </Button>
               ))}
             </div>

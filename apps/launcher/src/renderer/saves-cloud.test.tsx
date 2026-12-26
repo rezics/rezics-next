@@ -78,7 +78,10 @@ test('an imported game shows its folder and file review, then downloads to histo
     );
     await click('Show all backups');
     expect(text()).toContain('Local game');
-    expect(text()).toContain(profileId);
+    expect(text()).toContain('Generation 4');
+    const verification = window.document.querySelector('details');
+    expect(verification?.open).toBeFalse();
+    expect(verification?.textContent).toContain(profileId);
     await click('Review upload');
     expect(text()).toContain(folder);
     expect(text()).toContain('player/slot.sav');
