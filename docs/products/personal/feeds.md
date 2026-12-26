@@ -67,6 +67,14 @@ Inside a Zone, **Save list as feed** keeps the particular list and tab you selec
 When the owner changes that list, you see the updated selection. If you lose access,
 you can still rename or remove the shortcut.
 
-In Books, pin up to two eligible selections on **Discover**. One place stays available
+## Try a topic in Books
+
+On the built-in Books **Discover** page, enter `music, architecture` under **What would you
+like to read?** and choose **Show books**. Each topic gets its own results. Change one while
+keeping the other in place. **Show other books** changes the selection. **See all** opens
+the full list. The title and ISBN search remains available in the header.
+
+Trying a topic lasts for this visit. Choose **Save as feed** to keep the exact search and
+its language. You can pin up to two eligible selections on **Discover**. One place stays available
 for exploration. Removing a Books pin leaves the saved feed and its sidebar and Home
 choices alone. Open **Catalogue** for the directory of works, series and editions.
