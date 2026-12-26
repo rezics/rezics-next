@@ -149,7 +149,7 @@ test('sort and display navigate complete queries; history restores the controls 
   const { createRoot } = await import('react-dom/client');
   const exposure = spyOn(await import('../src/kernel/viewer-exposure'), 'readViewerExposure').mockResolvedValue({
     subject: 'owner',
-    admitted: ['personal_library', 'reading_progress'],
+    admitted: ['personal_library', 'reading_progress', 'library_continue.list'],
   });
   const f = fixture(true);
   await f.router.load();

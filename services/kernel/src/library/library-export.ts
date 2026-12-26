@@ -46,7 +46,7 @@ type Capture = {
   expires_at: string;
   state: State;
 };
-const ACTIONS = [
+export const libraryExportActions = [
   'library_entry:list',
   'library_entry:read',
   'copy:list',
@@ -54,7 +54,7 @@ const ACTIONS = [
   'progress_session:read',
   'collection:read',
 ] as const;
-const groups = [
+export const libraryExportGroups = [
   ['personal_library', 'library_entry:list'],
   ['reading_progress', 'progress_session:list'],
   ['collections', 'collection:read'],
@@ -65,7 +65,7 @@ export function exportAuthorityTypes() {
 
 function owner(actor: Actor) {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-  if (routeOf(actor.accountId) === null || ACTIONS.some((action) => !actor.scopes.includes(action)))
+  if (routeOf(actor.accountId) === null || libraryExportActions.some((action) => !actor.scopes.includes(action)))
     throw new ProblemError('forbidden');
   return actor;
 }
@@ -184,7 +184,7 @@ export function createLibraryExport(deps: LibraryExportDependencies) {
   const clock = deps.clock ?? systemClock;
   async function admit(actor: Actor) {
     const account = owner(actor);
-    for (const [group, clientAction] of groups)
+    for (const [group, clientAction] of libraryExportGroups)
       await admitGroup({
         pool: deps.pool,
         access: () => deps.access,

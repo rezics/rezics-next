@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -554,8 +555,7 @@ export function createMalImport(deps: Dependencies) {
     personalEntries = createEntryPersonalCommands(deps);
   function owner(actor: Actor): AccountActor {
     if (actor.kind !== 'account') throw new ProblemError('authentication_required');
-    if (!actor.scopes.includes('library_entry:read') || !actor.scopes.includes('library_entry:update'))
-      throw new ProblemError('forbidden');
+    if (!ENTRY_REVIEW_ACTIONS.every((action) => actor.scopes.includes(action))) throw new ProblemError('forbidden');
     return actor;
   }
   async function authority(actor: Actor, deadline: number) {

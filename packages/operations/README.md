@@ -13,7 +13,7 @@ The adapter reads the remaining operations from the native mounts directly.
 | Entry | Use |
 | --- | --- |
 | `@rezics/operations` | Immutable descriptors, catalogue, rate declarations and protocol headers |
-| `@rezics/operations/protocol` | Session and idempotency header names |
+| `@rezics/operations/protocol` | Session and idempotency header names and exact Library exposure markers |
 | `@rezics/operations/paths` | Shared path helpers |
 | `@rezics/operations/resource` | Resource keys, Collection targets, summaries and membership |
 
@@ -26,8 +26,10 @@ at shared path prefixes. Operations sharing an action must agree on anonymous ac
 A public operation may accept optional bearer authentication.
 
 `requiredActions` and `requiredExposures` include the primary requirement when specified.
-A mount selects availability. The native owner checks client scopes, gate authority, object
-access and replay at execution. Native actions can exist without a public route.
+Declare only unconditional requirements and reuse the owner's scope and gate declarations at execution.
+The [discovery views](../../services/kernel/src/access/gates/README.md#discover-operations) project these lists as
+`x-required-actions` and `x-required-exposures`. A mount selects availability. The native owner checks client
+scopes, gate authority, object access and replay at execution. Native actions can exist without a public route.
 The Kernel records response privacy, raw input, custom reads and rate cost independently.
 `defineRateLimit` snapshots a family and a cost of one unit or the validated command count.
 

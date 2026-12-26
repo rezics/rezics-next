@@ -53,6 +53,8 @@ function project(
               operationId: operation.operationId,
               'x-action': operation['x-action'],
               'x-exposure': operation['x-exposure'],
+              'x-required-actions': operation['x-required-actions'],
+              'x-required-exposures': operation['x-required-exposures'],
             }
           : operation;
     }

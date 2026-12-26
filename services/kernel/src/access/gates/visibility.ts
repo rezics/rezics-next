@@ -25,6 +25,8 @@ export type VisibleOperation = {
   readonly operationId: string;
   readonly action: string;
   readonly exposure: 'public' | `gate:${string}`;
+  readonly requiredActions?: readonly string[];
+  readonly requiredExposures?: readonly string[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -226,5 +228,7 @@ export async function visibleOperations(input: DiscoveryInput): Promise<readonly
     operationId: operation.operationId,
     action: operation.action,
     exposure: operation.exposure.kind === 'public' ? 'public' : `gate:${operation.exposure.group}`,
+    ...(operation.requiredActions && { requiredActions: operation.requiredActions }),
+    ...(operation.requiredGroups && { requiredExposures: operation.requiredGroups.map((group) => `gate:${group}`) }),
   }));
 }

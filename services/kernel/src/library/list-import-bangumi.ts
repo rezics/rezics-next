@@ -350,6 +350,8 @@ export function bangumiMetadataProposals(evidence: BangumiRow['evidence']): Entr
     sourceUpdated: timestamp('updated_at'),
   };
 }
+export const bangumiReviewActions = ['library_entry:list', 'library_entry:update'] as const;
+
 export function createBangumiImport(deps: Dependencies) {
   const { pool, access, votes } = deps;
   const runner = createLibraryCommandRunner(deps);
@@ -397,7 +399,7 @@ export function createBangumiImport(deps: Dependencies) {
   const read = <T>(actor: Actor, body: (tx: CommandTransaction, a: AccountActor, route: number) => Promise<T>) =>
     authorizedRead(actor, ['library_entry:list'], body);
   const applyRead = <T>(actor: Actor, body: (tx: CommandTransaction, a: AccountActor, route: number) => Promise<T>) =>
-    authorizedRead(actor, ['library_entry:list', 'library_entry:update'], body);
+    authorizedRead(actor, bangumiReviewActions, body);
   const args = (a: AccountActor, id: string) => [requireRoute(a.accountId), a.accountId, id];
   async function header(tx: CommandTransaction, a: AccountActor, id: string, lock = false) {
     if (routeOf(id) !== routeOf(a.accountId)) throw new LibraryNotFoundError();

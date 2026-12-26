@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { t } from 'elysia';
 import { languageRanges } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -16,6 +17,7 @@ const uuid = t.String({ format: 'uuid' });
 const detail = (operation: string, write = false) => ({
   operationId: `library_import_goodreads.${operation}`,
   'x-action': write ? 'library_entry:update' : 'library_entry:read',
+  'x-required-actions': ENTRY_REVIEW_ACTIONS,
   'x-exposure': 'gate:library_portability',
   'x-private-response': true,
   'x-authority-anchor': 'own-account',

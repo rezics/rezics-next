@@ -14,7 +14,7 @@ import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
-import { createBangumiImport } from './list-import-bangumi.ts';
+import { bangumiReviewActions, createBangumiImport } from './list-import-bangumi.ts';
 import {
   BANGUMI_LIMITS,
   type BangumiRow,
@@ -90,6 +90,9 @@ function detail(operationId: string, write = true) {
     ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
   };
 }
+function reviewDetail(operationId: string) {
+  return { ...detail(operationId), 'x-required-actions': bangumiReviewActions };
+}
 async function admitted<T>(actor: Actor, run: () => Promise<T>): Promise<T> {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   try {
@@ -160,7 +163,7 @@ export function bangumiImportRoutes(
         headers: headers(),
         body: t.Object({ ordinal, target: t.Optional(id), score: t.Optional(scoreSelection) }, closed),
         response: { 200: result<{ ordinal: number; review: BangumiReview | null }>(), ...failures() },
-        detail: detail('library_bangumi.review'),
+        detail: reviewDetail('library_bangumi.review'),
       },
       ({ actor, params, body, headers, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -186,7 +189,7 @@ export function bangumiImportRoutes(
         body: t.Object({ ordinal, sourceReviewToken: id }, closed),
         response: { 200: result<{ ordinal: number; reviewToken: string }>(), ...failures() },
         detail: {
-          ...detail('library_bangumi.review_metadata'),
+          ...reviewDetail('library_bangumi.review_metadata'),
           'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes,
         },
       },
@@ -236,7 +239,7 @@ export function bangumiImportRoutes(
         ),
         response: { 200: result<Output<'applyMetadata'>>(), ...failures() },
         detail: {
-          ...detail('library_bangumi.apply_metadata'),
+          ...reviewDetail('library_bangumi.apply_metadata'),
           'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes,
         },
       },
@@ -275,7 +278,7 @@ export function bangumiImportRoutes(
           200: result<{ uploadId: string; outcomes: BangumiOutcome[]; remaining: number[] }>(),
           ...failures(),
         },
-        detail: { ...detail('library_bangumi.apply'), 'x-body-limit': BANGUMI_LIMITS.applyRequestBytes },
+        detail: { ...reviewDetail('library_bangumi.apply'), 'x-body-limit': BANGUMI_LIMITS.applyRequestBytes },
       },
       ({ actor, params, body, request, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -328,7 +331,7 @@ export function bangumiImportRoutes(
           closed,
         ),
         response: { 200: result<{ ordinal: number; labels: BangumiLabelState }>(), ...failures() },
-        detail: detail('library_bangumi.review_labels'),
+        detail: reviewDetail('library_bangumi.review_labels'),
       },
       ({ actor, params, body, headers, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -355,7 +358,7 @@ export function bangumiImportRoutes(
           200: result<{ uploadId: string; ordinal: number; outcomes: BangumiLabelOutcome[]; remaining: number[] }>(),
           ...failures(),
         },
-        detail: detail('library_bangumi.apply_labels'),
+        detail: reviewDetail('library_bangumi.apply_labels'),
       },
       ({ actor, params, body, request, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';

@@ -8,7 +8,14 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
-import { createCopyArchive, copyArchiveAuthorityTypes, type CopyArchiveDependencies } from './copy-archive.ts';
+import {
+  createCopyArchive,
+  copyArchiveAuthorityTypes,
+  copyArchiveGate,
+  copyArchiveProgressActions,
+  copyArchiveProgressGate,
+  type CopyArchiveDependencies,
+} from './copy-archive.ts';
 import { MAX_EPISODE_IDS } from './episode-progress.ts';
 import { MAX_PROGRESS_MEASURES } from './progress.ts';
 
@@ -62,16 +69,15 @@ function failures() {
 function detail(name: string, write = false, progressAction?: 'progress_session:read' | 'progress_session:create') {
   return {
     operationId: `library_copy_archive.${name}`,
-    'x-action': progressAction ?? 'copy:list',
-    'x-required-actions': progressAction
-      ? [
-          'copy:list',
-          progressAction,
-          ...(progressAction === 'progress_session:create' ? ['progress_session:read', 'progress_session:update'] : []),
-        ]
-      : ['copy:list'],
-    'x-exposure': progressAction ? 'gate:reading_progress' : 'gate:personal_library',
-    ...(progressAction ? { 'x-required-exposures': ['gate:personal_library', 'gate:reading_progress'] } : {}),
+    'x-action': progressAction ?? copyArchiveGate.clientAction,
+    'x-required-actions': [
+      copyArchiveGate.clientAction,
+      ...(progressAction ? copyArchiveProgressActions(progressAction) : []),
+    ],
+    'x-exposure': `gate:${progressAction ? copyArchiveProgressGate : copyArchiveGate.group}`,
+    ...(progressAction && {
+      'x-required-exposures': [`gate:${copyArchiveGate.group}`, `gate:${copyArchiveProgressGate}`],
+    }),
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': copyArchiveAuthorityTypes(),
     security: [{ bearerAuth: [] }],

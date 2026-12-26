@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -41,6 +42,7 @@ function detail(operation: string) {
   return {
     operationId: `library_import_anilist.${operation}`,
     'x-action': 'library_entry:update',
+    'x-required-actions': ENTRY_REVIEW_ACTIONS,
     'x-exposure': 'gate:library_portability',
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': Object.keys(bundledRelease.types),

@@ -40,7 +40,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     KERNEL_ORIGIN: 'https://kernel.test',
     AUTH_ISSUER: 'https://auth.test',
     API_RESOURCE: 'https://kernel.test',
-    WEBSITE_SCOPES: 'library_entry:read library_entry:update',
+    WEBSITE_SCOPES: 'library_entry:list library_entry:read library_entry:update progress_session:list',
     WEBSITE_CLIENT_ID: 'selection-test',
     WEBSITE_CLIENT_KEY: '{}',
     SESSIONS: { idFromName: (value: string) => value, get: () => ({ credential, credentialIfFresh: credential }) },

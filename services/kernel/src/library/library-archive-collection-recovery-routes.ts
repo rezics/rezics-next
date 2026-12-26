@@ -14,7 +14,10 @@ import type { KernelClock } from '../clock.ts';
 import { LIBRARY_ARCHIVE_LIMITS, LIBRARY_ARCHIVE_RECOVERY_LIMITS } from './library-archive.ts';
 import { exportSections } from './library-export-format.ts';
 import { exportAuthorityTypes } from './library-export.ts';
-import { createLibraryArchiveCollectionRecovery } from './library-archive-collection-recovery.ts';
+import {
+  collectionRecoveryActions,
+  createLibraryArchiveCollectionRecovery,
+} from './library-archive-collection-recovery.ts';
 
 const closed = { additionalProperties: false } as const;
 const text = t.String();
@@ -418,6 +421,9 @@ function detail(operationId: string, write = false) {
     // Owner-account admission. collection:read keeps its resource authority for every Collection read, so this
     // route uses its own action; the owner gate rejects anonymous actors.
     'x-action': 'library_archive:read',
+    ...((operationId === 'review' || operationId === 'apply') && {
+      'x-required-actions': ['library_archive:read', ...collectionRecoveryActions],
+    }),
     'x-exposure': 'gate:collections',
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': exportAuthorityTypes(),
