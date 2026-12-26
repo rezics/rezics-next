@@ -56,7 +56,13 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
       occurrenceIds: [gamebookEntryId],
     };
     expect(await f.post(path + ':publish', selection, { status: 400 })).toMatchObject({
-      gamebook: { reason: 'missing_destination', occurrenceId: gamebookEntryId, destinationId },
+      gamebook: {
+        reason: 'missing_destination',
+        occurrenceId: gamebookEntryId,
+        destinationId,
+        choicePointId: 'choice-point:' + '1'.repeat(32),
+        optionId: 'option:' + '2'.repeat(32),
+      },
     });
 
     const bind = book.occurrence(gamebookEntryId) + ':bindLanguage';
@@ -70,7 +76,12 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
       occurrenceIds: [gamebookEntryId, destinationId],
     };
     expect(await f.post(path + ':publish', all, { status: 400 })).toMatchObject({
-      gamebook: { reason: 'translation_mismatch', occurrenceId: gamebookEntryId, language: 'fr' },
+      gamebook: {
+        reason: 'translation_mismatch',
+        occurrenceId: gamebookEntryId,
+        language: 'fr',
+        optionId: 'option:' + '2'.repeat(32),
+      },
     });
     expect(await f.get(path, guest)).toMatchObject({ revisionId: expectedPublicationId, gamebookEntryId });
     const fixed = await translation(divergent.revisionId, await translated(destinationId));

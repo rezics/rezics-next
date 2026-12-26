@@ -4,6 +4,9 @@ import {
   advance,
   choiceBlock,
   compileChapter,
+  choiceMemoryKey,
+  storyMismatch,
+  variantBlock,
   InvalidMove,
   passage,
   start,
@@ -49,6 +52,7 @@ test('an indirect detour returns to the next decision even when translated parag
   const rest = book(text('Return after reading the entire note.'));
   expect(passage(rest, via).status).toBe('return');
   const back = advance(rest, via, 2, []);
+  expect(back).toMatchObject({ transition: 'return', resumeStep: 0, lastFork: 0 });
   expect(passage(translated, back).blocks.map((p) => p.content?.[0]?.text)).toEqual(['Three', 'Four']);
   const end = advance(home, back, 3, [choose.id]);
   expect(passage(home, end)).toMatchObject({ status: 'finished', blocks: [], options: [] });
@@ -72,4 +76,39 @@ test('selection checks use pre-choice state and effects run once in author order
   expect(result.selected).toEqual([a.id, b.id]);
   expect(result.counters).toEqual([{ key, value: 7 }]);
   expect(passage(chapter, result).status).toBe('finished');
+});
+
+test('a remembered choice belongs to its placement and translated prose cannot silently change branches', () => {
+  const lend = option(1, { kind: 'continue' }, { remember: true });
+  const keep = option(2, { kind: 'continue' });
+  const select = point(1, [lend, keep]);
+  const key = choiceMemoryKey(id(1), lend.id);
+  const variantId = 'variant:' + '1'.repeat(32);
+  const lamp = (line: string, value = 1) =>
+    variantBlock(
+      'lamp',
+      {
+        variantId,
+        alternatives: [{ id: 'alternative:' + '2'.repeat(32), when: [{ key, op: 'eq', value }], text: line }],
+      },
+      'The quay is dark.',
+    );
+  const chapter = book(select, lamp('Light on the water.'));
+  const french = book(text('Le quai'), select, lamp('Une lumière sur l’eau.'));
+  const arrive = (at: string, choice: string) => advance(chapter, start(at), 0, [choice]);
+  const first = arrive(id(1), lend.id);
+  expect(passage(french, first).blocks[0]).toMatchObject({
+    type: 'paragraph',
+    attrs: { id: 'lamp' },
+    content: [{ text: 'Une lumière sur l’eau.' }],
+  });
+  for (const visit of [arrive(id(2), lend.id), arrive(id(1), keep.id)]) {
+    expect(passage(chapter, visit).blocks[0]?.content?.[0]?.text).toBe('The quay is dark.');
+  }
+  expect(storyMismatch(chapter, french)).toBeNull();
+  expect(storyMismatch(chapter, book(select, lamp('Other', 0)))).toEqual({ variantId });
+  expect(storyMismatch(chapter, book(lamp('Before'), select))).toEqual({ variantId });
+  expect(storyMismatch(chapter, book(point(1, [{ ...lend, remember: false }, keep]), lamp('A')))).toMatchObject({
+    optionId: lend.id,
+  });
 });

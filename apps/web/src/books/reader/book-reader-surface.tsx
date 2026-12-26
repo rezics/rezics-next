@@ -1,3 +1,4 @@
+import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -121,6 +122,7 @@ export type HostedBookReaderProps = {
 
 /** A mounted reader usable with a supplied native projection source, without a second Studio/editor. */
 type OnlineFeatures = {
+  freePassage: typeof import('../../narrata/free-passage').freePassage;
   renderBookAtlas: typeof import('./atlas').renderBookAtlas;
   ChapterManuscriptDetails: typeof import('./book-subjects').ChapterManuscriptDetails;
 };
@@ -1010,7 +1012,12 @@ function BookReaderView({
                 <PostReadingBody
                   {...page.body}
                   {...(online && !offline && state.state === 'ready'
-                    ? { renderExtension: online.renderBookAtlas }
+                    ? {
+                        renderExtension: story
+                          ? (occurrence: DocumentExtensionOccurrence) =>
+                              online.freePassage(occurrence, locale) ?? online.renderBookAtlas(occurrence)
+                          : online.renderBookAtlas,
+                      }
                     : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}

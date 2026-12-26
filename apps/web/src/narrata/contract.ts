@@ -45,6 +45,7 @@ export type ChapterData = v.InferOutput<typeof chapterData>;
 export type LanguagePage = v.InferOutput<typeof languagePage>;
 export type SaveRequest = v.InferOutput<typeof saveRequest>;
 export type GamebookSource = {
+  anchorKey?: string;
   chapter(id: string, preference?: BookLanguagePreference): Promise<ChapterData>;
   program(id: string, preference?: BookLanguagePreference): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
