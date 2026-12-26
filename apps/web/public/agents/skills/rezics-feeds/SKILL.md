@@ -52,10 +52,13 @@ Use Search or the Book catalogue for a title lookup. A work missing from Home ca
 in the catalogue. Following and Continue can show works without an introduction.
 
 For another page, pass `next` unchanged as `cursor` with the same viewer and all original arguments.
-On a signed-in opening page, an optional `replay` can instead be used as the cursor to revisit that
-page under current access. Keep both tokens private. An empty page can still have a continuation.
-Stop at a null or repeated cursor or the reader's page budget. Restart an invalid or expired cursor without it and keep the selection. On denial or
-an unsupported selection, report the gap and stop. Never broaden the query to hide a refusal.
+The first page of anonymous Home, signed-in Home or Following can also include `replay`. Pass it
+as `cursor` with the same inputs to return to the original starting point. The service checks
+access again, so some items may have disappeared. Keep both tokens private.
+
+An empty page can still have a continuation. Stop at a null or repeated cursor or the reader's
+page budget. If a cursor is invalid or expired, restart without it and keep the selection.
+On denial or an unsupported selection, report the gap and stop. Never broaden the query to hide a refusal.
 
 ## Make a shortlist
 

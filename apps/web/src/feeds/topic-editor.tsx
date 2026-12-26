@@ -2,6 +2,7 @@ import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
 import { TermIdentity } from '../zones/term-identity';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -44,6 +45,51 @@ export function InterestEditor({ choices, compact }: { choices?: Interest[] | un
       </DialogTrigger>
       {open && <InterestForm choices={choices} close={() => setOpen(false)} />}
     </Dialog>
+  );
+}
+
+export function UnpinChoices({
+  pins,
+  locked,
+  unpin,
+}: {
+  pins: string[];
+  locked: boolean;
+  unpin: (id: string, keyboard: boolean) => void;
+}) {
+  const { settings } = useContext(SidebarContext);
+  const choices = pins.map((id) => ({
+    id,
+    title:
+      settings.topicFeeds?.find((item) => item.id === id)?.title ??
+      settings.searchFeeds?.find((item) => item.id === id)?.title ??
+      id,
+  }));
+  const peers = identityPeers(
+    choices,
+    (item) => item.id,
+    (item) => [item.title],
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap gap-1.5">
+      {choices.map(({ id, title }) => {
+        const matches = peers.get(id);
+        const label = matches ? title + ' · ' + shortenIdentifier(id, matches) : title;
+        return (
+          <Button
+            key={id}
+            variant="outline"
+            size="sm"
+            disabled={locked}
+            className="ui-touch-target h-auto max-w-full whitespace-normal py-1.5 text-start"
+            onClick={(event) => unpin(id, !event.detail)}
+          >
+            <PinOff aria-hidden />
+            <bdi className="min-w-0 wrap-anywhere">{m.books_discovery_unpin({ label })}</bdi>
+          </Button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -151,31 +197,10 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
         })}
       </div>
       {!!pins.length && (
-        <div className="flex flex-wrap gap-1.5">
-          <h3 className="w-full text-sm font-medium">{m.books_discovery_pinned()}</h3>
-          {pins.map((id) => {
-            const title =
-              settings.topicFeeds?.find((item) => item.id === id)?.title ??
-              settings.searchFeeds?.find((item) => item.id === id)?.title ??
-              id;
-            const label = m.books_discovery_unpin({ label: title });
-            return (
-              <Button
-                key={id}
-                variant="outline"
-                size="sm"
-                disabled={locked}
-                className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
-                onClick={() => setPins(pins.filter((key) => key !== id))}
-                aria-label={label}
-                title={label}
-              >
-                <PinOff aria-hidden />
-                <bdi className="min-w-0 wrap-anywhere">{title}</bdi>
-              </Button>
-            );
-          })}
-          <p className="w-full text-sm text-muted-foreground">{m.books_discovery_pin_hint()}</p>
+        <div className="min-w-0 space-y-1.5">
+          <h3 className="text-sm font-medium">{m.books_discovery_pinned()}</h3>
+          <UnpinChoices pins={pins} locked={locked} unpin={(id) => setPins(pins.filter((key) => key !== id))} />
+          <p className="text-sm text-muted-foreground">{m.books_discovery_pin_hint()}</p>
         </div>
       )}
       {!!hidden.length && (

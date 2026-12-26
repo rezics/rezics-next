@@ -60,6 +60,8 @@ test('a point repin followed by a default switch freezes the corrected manuscrip
     });
     await book.visibility(book.opening, 'published');
     const release = await book.activate(await book.prepare(switched.revisionId));
+    const description = await f.get(`${book.path}?kind=publication&includeEstimates=1`, guest);
+    expect(description.estimates).toEqual({ chapterCount: 1, characterCount: 14, wordCount: 2 });
     const selection = `kind=publication&revisionId=${release}`;
     expect((await f.get(`${base}/languages?${selection}`, guest)).items).toEqual(choices);
     expect(await f.get(`${base}/body?${selection}&language=en`, guest)).toMatchObject({

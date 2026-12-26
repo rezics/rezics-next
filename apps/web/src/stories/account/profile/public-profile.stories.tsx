@@ -151,30 +151,68 @@ export const SignedIn: Story = {
     await expect(view.queryByRole('link', { name: m.lifecycle_title() })).toBeNull();
   },
 };
-function linkedProfile(failReadback = false) {
+function linkedProfile(options?: Parameters<typeof installProfileAccessFixture>[1]) {
   return (
     <PageStory
       visitor="Signed In"
       accountId={profileReviewer}
       credentialMode="session"
       path="/@mira"
-      prepareFixture={() => installProfileAccessFixture('linked', failReadback)}
+      prepareFixture={() => installProfileAccessFixture('linked', options)}
     />
   );
 }
 export const LinkedProfile: Story = { render: () => linkedProfile() };
+export const FollowAsVisitor: Story = {
+  tags: ['interaction'],
+  render: () => linkedProfile(),
+  play: async ({ canvasElement }) => {
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    await userEvent.click(await view.findByRole('button', { name: m.library_follow_publicly() }));
+    const canvas = within(canvasElement);
+    const manage = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.library_following() }));
+      return within(await screen.findByRole('dialog', { name: `${m.library_follow_manage()} @mira` }));
+    };
+    const panel = await manage();
+    const visitor = await panel.findByRole('link', { name: m.library_follow_visitor() });
+    await expect(panel.getByRole('radio', { checked: true })).toHaveAccessibleName(
+      new RegExp(m.library_visibility_public()),
+    );
+    await userEvent.click(visitor);
+    await canvas.findByRole('link', { name: '@rowan' });
+    await canvas.findByRole('link', { name: /Mira Okabe/ });
+    const history = canvasElement.ownerDocument.defaultView!.history;
+    history.back();
+    const back = await manage();
+    await userEvent.click(await back.findByText(m.library_visibility_private()));
+    await expect(back.queryByRole('link', { name: m.library_follow_visitor() })).toBeNull();
+    await userEvent.click(back.getByRole('button', { name: m.library_subject_save() }));
+    await back.findByText(`${m.settings_saved()} · ${m.library_visibility_private()}`);
+    await userEvent.keyboard('{Escape}');
+    history.forward();
+    await canvas.findByText(m.library_following_page_empty());
+    await expect(canvas.queryByRole('link', { name: /Mira Okabe/ })).toBeNull();
+  },
+};
 export const FollowReadback: Story = {
-  render: () => linkedProfile(true),
+  render: () => linkedProfile({ failFollowReadback: true, collections: false }),
   play: async ({ canvasElement }) => {
     const view = await profileShellReady(canvasElement, 'Mira Okabe');
     const visibility = () => view.findByRole('button', { name: m.library_following() });
-    await userEvent.click(
-      await view.findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_public()}` }),
-    );
+    await userEvent.click(await view.findByRole('button', { name: m.library_follow_publicly() }));
     await view.findByText(m.library_following());
     const opener = await visibility();
     await userEvent.click(opener);
     const panel = within(await screen.findByRole('dialog'));
+    await panel.findByText(
+      m.library_follow_hidden({
+        collections: m.settings_public_collections(),
+        activity: m.settings_public_activity_heading(),
+      }),
+      { collapseWhitespace: false },
+    );
+    await expect(panel.queryByRole('link', { name: m.library_follow_visitor() })).toBeNull();
     await userEvent.click(await panel.findByText(m.library_visibility_private()));
     await userEvent.click(panel.getByRole('button', { name: m.library_subject_save() }));
     const retry = await panel.findByRole('button', { name: m.status_retry() });

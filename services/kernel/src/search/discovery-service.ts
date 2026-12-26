@@ -606,26 +606,26 @@ function executeDiscoverySearch(
           ? { collectionQuery: collectionDirectoryQuery(admitted.collectionDirectory) }
           : {}),
       };
-      // A Feed can revisit any previously consumed window. Retained Search cursors, in
-      // contrast, advance only the latest execution. Start each live window at the
-      // original ordered index key, under fresh scope, disclosure and work admission.
+      // A guest can reopen the first page, a signed reader any consumed window.
+      // Start at the original ordered key under fresh scope, disclosure and work admission.
+      const opening = context.feedWindow ?? introductions?.opening;
       let feedAfter: (string | number | null)[] | undefined;
-      if (context.feedWindow) {
+      if (opening) {
         if (
           request.cursor ||
           request.kindPage ||
           admitted.collectionDirectory ||
-          context.publishedHomeOrder ||
+          (context.feedWindow && context.publishedHomeOrder) ||
           admitted.sort === 'rating'
         )
           throw invalid('/cursor');
-        const budget = context.feedWindow.candidateLimit;
+        const budget = context.feedWindow?.candidateLimit;
         if (budget !== undefined && (!Number.isSafeInteger(budget) || budget < 2 * admitted.limit + 1))
           throw invalid('/limit');
-        if (context.feedWindow.after) {
+        if (opening.after !== undefined) {
           let saved: unknown;
           try {
-            saved = JSON.parse(context.feedWindow.after);
+            saved = JSON.parse(opening.after);
           } catch {
             throw invalid('/cursor');
           }
@@ -668,7 +668,7 @@ function executeDiscoverySearch(
           : undefined;
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
-      let homeAfter = home?.after;
+      let homeAfter = home?.after ?? feedAfter;
       const bookView = !introductions && !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
@@ -1035,7 +1035,10 @@ function executeDiscoverySearch(
             examined += rows.length;
             const { selected, current } = await selectRows(rows, rows.length < size);
             original.push({ rows, current });
-            if (selected.consumed > 0) homeAfter = rows[selected.consumed - 1]!.sort;
+            if (selected.consumed > 0) {
+              feedFirst ??= rows[0]!.sort;
+              homeAfter = rows[selected.consumed - 1]!.sort;
+            }
             exhausted = rows.length < size && selected.consumed === rows.length;
             if (exhausted || hits.length === admitted.limit) break;
           }
@@ -1129,10 +1132,10 @@ function executeDiscoverySearch(
               !lastUsed || selected.consumed === selectedCandidates.length
                 ? window.examined
                 : window.positions[result.hits.indexOf(lastUsed)]! + 1;
+            if (opening?.onFirst && consumed) feedFirst ??= result.hits[0]?.sort;
             if (context.feedWindow && consumed && result.hits.length) {
               // A Realm can reject the entire window, including the last raw candidate.
               // Keep the encrypted frontier in raw order, stopping before any unconsumed hit.
-              feedFirst ??= result.hits[0]!.sort;
               const through = consumed === window.examined ? result.hits.at(-1) : lastUsed;
               if (through) feedNext = through.sort;
             }
@@ -1443,12 +1446,12 @@ function executeDiscoverySearch(
               return JSON.stringify([feedRelease, registryDigest(), candidate.sort]);
             }),
           );
-          if (context.feedWindow?.onFirst && !feedAfter && feedFirst) {
+          if (opening?.onFirst && !feedAfter && feedFirst) {
             // Reopen at the original first identifier, including that item. The two
             // nonempty tie-breakers sort strictly after empty strings, even for a
             // descending identifier. Newer arrivals cannot push this window away.
             const start = [...feedFirst.slice(0, -2), '', ''];
-            context.feedWindow.onFirst(JSON.stringify([feedRelease, registryDigest(), start]));
+            opening.onFirst(JSON.stringify([feedRelease, registryDigest(), start]));
           }
           projected.next = exhausted
             ? null

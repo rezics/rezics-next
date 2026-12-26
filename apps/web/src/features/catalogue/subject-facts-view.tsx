@@ -1,4 +1,9 @@
-import { ArtworkProposal, ArtworkStatementPreview, ArtworkCredit } from '../../subject/artwork-editor';
+import {
+  ArtworkProposal,
+  ArtworkStatementPreview,
+  ArtworkCredit,
+  artworkStatementLabel,
+} from '../../subject/artwork-editor';
 import {
   canSaveCounts,
   countConflict,
@@ -193,7 +198,7 @@ function SelectedFacts({
         <ol className="grid min-w-0 grid-cols-3 gap-3">
           {selected.map((statement, index) => (
             <li key={statement.id} className="min-w-0 space-y-1">
-              <ArtworkStatementPreview statement={statement} locale={locale} compact />
+              <ArtworkStatementPreview statement={statement} locale={locale} variant="tile" />
               {editImage && <div className="flex justify-center">{editImage(statement.id, index)}</div>}
             </li>
           ))}
@@ -676,9 +681,11 @@ function FactField({
                       variant="outline"
                       className={factActionClassName}
                       disabled={!canStage || busy}
-                      aria-label={[m.facts_edit_field({}, o), m.facts_selected_value({ number: index + 1 }, o)].join(
-                        ' · ',
-                      )}
+                      aria-label={[
+                        m.facts_edit_field({}, o),
+                        artworkStatementLabel(selected[index]!, locale),
+                        m.facts_selected_value({ number: index + 1 }, o),
+                      ].join(' · ')}
                       onClick={(event) => stage(event, statement)}
                     >
                       {m.library_collection_edit({}, o)}
@@ -786,9 +793,13 @@ function FactField({
                 <>
                   {' '}
                   ·{' '}
-                  {sourceIndex >= 0
-                    ? m.facts_selected_value({ number: sourceIndex + 1 }, o)
-                    : m.correction_stale({}, o)}
+                  {sourceIndex < 0
+                    ? m.correction_stale({}, o)
+                    : artwork
+                      ? [m.facts_review_current({}, o), artworkStatementLabel(selected[sourceIndex]!, locale)].join(
+                          ' · ',
+                        )
+                      : m.facts_selected_value({ number: sourceIndex + 1 }, o)}
                 </>
               )}
             </ContentItemHeading>

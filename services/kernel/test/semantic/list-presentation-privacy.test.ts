@@ -75,6 +75,8 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     const book = await f.create('schema:Book', {
       'schema:author': author,
       'schema:wordCount': quantity('+123'),
+      'rezics:characterCount': quantity('+1400000'),
+      'rezics:chapterCount': quantity('+120'),
       'schema:datePublished': date,
     });
     const film = await f.create('schema:Movie', {
@@ -100,6 +102,40 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     expect(values.get(recipe)?.facts['schema:cookTime']).toHaveLength(1);
     expect(values.get(sparse)).toEqual({ id: sparse, facts: {} });
     expect(values.get(unknown)).toBeNull();
+    // The Search projection has the same four-property budget. Keep the date and author
+    // when both active ranges fit, and never borrow the parent Book's amounts.
+    const edition = await f.create('bf:Instance', {
+      'schema:exampleOfWork': book,
+      'schema:author': author,
+      'schema:datePublished': date,
+      'rezics:characterCount': quantity('+1250000'),
+      'rezics:chapterCount': quantity('+0'),
+    });
+    const cards = await readListPresentationFacts(await f.deps(), [book, edition], {
+      languages: ['en'],
+      workContext: true,
+      bookCounts: ['rezics:characterCount', 'rezics:chapterCount'],
+    });
+    const identity = {
+      'schema:author': values.get(book)!.facts['schema:author'],
+      'schema:datePublished': values.get(book)!.facts['schema:datePublished'],
+    };
+    expect(cards.get(book)?.facts).toEqual({
+      ...identity,
+      'rezics:characterCount': [{ kind: 'quantity', amount: '1400000', unit: '1' }],
+      'rezics:chapterCount': [{ kind: 'quantity', amount: '120', unit: '1' }],
+    });
+    expect(cards.get(edition)?.facts['rezics:characterCount']).toEqual([
+      { kind: 'quantity', amount: '1250000', unit: '1' },
+    ]);
+    const chapterCards = await readListPresentationFacts(await f.deps(), [edition], {
+      bookCounts: ['rezics:chapterCount'],
+    });
+    expect(chapterCards.get(edition)?.facts).toEqual({
+      ...identity,
+      'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
+      'rezics:chapterCount': [{ kind: 'quantity', amount: '0', unit: '1' }],
+    });
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
 
     const visit = await prepareListPresentationFacts(await f.deps(), [sparse]);

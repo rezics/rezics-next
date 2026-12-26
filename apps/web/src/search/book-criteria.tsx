@@ -8,6 +8,7 @@ import { XIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
 import { useSubjectLabels, type Labels } from '../subject/public-labels';
+import { bookCountNumber } from '../subject/book-length';
 import { ConditionConceptPicker } from './condition-concept-picker';
 import type { ConditionConceptLookup } from './condition-concept-model';
 import {
@@ -28,17 +29,7 @@ function countLabel(property: BookCount, options: Options) {
 }
 
 export function countRangeLabel(property: BookCount, range: FilterRange, options: Options) {
-  const format = (bound: number | string) => {
-    const digits = String(bound);
-    if (
-      property === bookCharacters &&
-      digits.length > 4 &&
-      digits.endsWith('0000') &&
-      (options.locale === 'zh-Hans' || options.locale === 'zh-Hant')
-    )
-      return digits.slice(0, -4) + (options.locale === 'zh-Hans' ? '万' : '萬');
-    return BigInt(digits).toLocaleString(options.locale);
-  };
+  const format = (bound: number | string) => bookCountNumber(property, String(bound), options.locale);
   const bounds =
     range.gte === undefined
       ? '≤ ' + format(range.lte!)

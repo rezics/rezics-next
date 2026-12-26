@@ -796,6 +796,39 @@ export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-
 export const CoverCrops: Story = {
   name: 'Choose artwork for different frames',
   args: { state: 'covers' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The landscape and square covers use one file. Propose another value, choose the landscape file and crop to 4:3. Cite the catalogue and compare with both existing frames. Switching files resets the crop position and zoom while keeping the citation and aspect ratio.',
+      },
+    },
+  },
+};
+export const ChangeCoverFile: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { state: 'covers' },
+  play: async ({ canvas }) => {
+    const square = await canvas.findByRole('button', { name: /1:1/ }, { timeout: 15_000 });
+    await userEvent.click(square);
+    await userEvent.click(await canvas.findByRole('button', { name: '4:3' }));
+    const portrait = await canvas.findByRole('button', {
+      name: (name) => name.startsWith(m.subject_artwork_choose_image({ index: 2 })),
+    });
+    await userEvent.click(portrait);
+    const before = canvas.getByRole('region', { name: m.facts_review_current() });
+    const after = canvas.getByRole('region', { name: m.facts_review_proposed() });
+    await expect(before).toHaveTextContent('1:1');
+    await expect(before).toHaveTextContent('120');
+    await expect(after).toHaveTextContent('4:3');
+    await expect(after).toHaveTextContent(m.subject_gallery_entry({ kind: m.subject_gallery_image(), index: 2 }));
+    await expect(canvas.getAllByRole('slider').map((control) => control.getAttribute('aria-valuenow'))).toEqual([
+      '50',
+      '50',
+      '100',
+    ]);
+    await expect(within(after).getByRole('link', { name: gameSource })).toHaveAttribute('href', gameSource);
+  },
 };
 export const GalleryCorrection: Story = {
   name: 'Correct a late screenshot after a preview failure',

@@ -127,7 +127,7 @@ function readPage(
   const replay = page.replay;
   if (
     replay !== undefined &&
-    (!personal ||
+    ((!personal && discovery !== 'ready') ||
       query.cursor !== undefined ||
       typeof replay !== 'string' ||
       !replay.length ||

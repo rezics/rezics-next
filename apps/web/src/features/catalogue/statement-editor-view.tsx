@@ -15,6 +15,8 @@ import {
   GalleryProposalImage,
   SubjectArtworkEditor,
   artworkQualifiers,
+  cropCaptionIncludes,
+  cropControlIncludes,
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
@@ -1217,9 +1219,11 @@ export function StatementFields({
           returnTo: guideReturn,
         }}
       />
-      <p className="text-sm text-muted-foreground">
-        <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-      </p>
+      {!imageSubject && (
+        <p className="text-sm text-muted-foreground">
+          <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+        </p>
+      )}
     </>
   );
   const introduction = isPostPlacement(draft.property.id) && definition?.datatype === 'monolingualtext';
@@ -1313,7 +1317,7 @@ export function StatementFields({
                     }}
                   />
                 )}
-                {!introduction && !bookCount && (
+                {!introduction && !bookCount && !artworkSubject && (
                   <p className="text-sm text-muted-foreground">
                     {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
                   </p>
@@ -1327,7 +1331,7 @@ export function StatementFields({
             hidden={
               ((pendingChoice || introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
               (!!imageSubject &&
-                !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
+                !(draft.qualifiers ?? []).some((part) => !cropControlIncludes(draft, part.property.id)))
             }
           >
             <ContentItemHeading
@@ -1337,7 +1341,7 @@ export function StatementFields({
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
             {(draft.qualifiers ?? []).map((part, index) =>
-              imageSubject && artworkQualifiers.includes(part.property.id) ? null : (
+              imageSubject && cropControlIncludes(draft, part.property.id) ? null : (
                 <PartEditor
                   localKey={identity(part).key}
                   control={partControl}
@@ -1715,21 +1719,23 @@ function StatementEditorLive({
         {galleryImage && draft.value.type === 'value' ? (
           <GalleryProposalImage media={draft.value.content} locale={locale} />
         ) : image ? (
-          <ArtworkStatementPreview statement={draft} locale={locale} />
+          <ArtworkStatementPreview statement={draft} source={current.source?.id} locale={locale} />
         ) : (
           <PartValue part={draft} read={current} locale={locale} />
         )}
       </div>
-      {galleryImage &&
-        draft.qualifiers?.map((part, index) => (
-          <div key={index} className="text-sm">
-            <span className="me-2 text-muted-foreground">
-              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                m.subject_value_unlabelled({}, o)}
-            </span>
-            <PartValue part={part} read={current} locale={locale} />
-          </div>
-        ))}
+      {(galleryImage || image) &&
+        draft.qualifiers
+          ?.filter((part) => !cropCaptionIncludes(draft, part.property.id))
+          .map((part, index) => (
+            <div key={index} className="text-sm">
+              <span className="me-2 text-muted-foreground">
+                {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                  m.subject_value_unlabelled({}, o)}
+              </span>
+              <PartValue part={part} read={current} locale={locale} />
+            </div>
+          ))}
     </div>
   );
   const dirty = !result && statementDraftChanged(baseline, draft);
@@ -1844,24 +1850,26 @@ function StatementEditorLive({
         ) : (
           <PartValue part={current.source} read={current} locale={locale} />
         )}
-        {current.source.qualifiers.map((part, index) => (
-          <div
-            key={index}
-            className={cn(
-              'grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3',
-              galleryImage && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3',
-            )}
-          >
-            <span className="text-sm text-muted-foreground">
-              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                m.subject_value_unlabelled({}, o)}
-              :{' '}
-            </span>
-            <div className="min-w-0">
-              <PartValue part={part} read={current} locale={locale} />
+        {current.source.qualifiers.map((part, index) =>
+          image && cropCaptionIncludes(current.source!, part.property.id) ? null : (
+            <div
+              key={index}
+              className={cn(
+                'grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3',
+                galleryImage && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3',
+              )}
+            >
+              <span className="text-sm text-muted-foreground">
+                {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                  m.subject_value_unlabelled({}, o)}
+                :{' '}
+              </span>
+              <div className="min-w-0">
+                <PartValue part={part} read={current} locale={locale} />
+              </div>
             </div>
-          </div>
-        ))}
+          ),
+        )}
         <StatementReferenceGroups
           references={current.source.references}
           locale={locale}

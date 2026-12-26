@@ -136,12 +136,6 @@ test('A moderator can take down one manuscript chapter and then the entire openi
     const publication = await book.activate(await book.prepare(draft.revisionId));
     await book.read(first, target, chapter, publication);
     const description = `${book.path}?kind=publication&includeTitle=1&includeEstimates=1`;
-    expect(await f.get(description, guest)).not.toHaveProperty('estimates');
-    await f.post(`${book.path}:publish`, {
-      expectedRevisionId: draft.revisionId,
-      expectedPublicationId: publication,
-      occurrenceIds: [first, second],
-    });
     expect((await f.get(description, guest)).estimates).toEqual({ chapterCount: 2, characterCount: 46, wordCount: 10 });
     const moderate = (id: string) => `/v1/manuscript-documents/${id}:takeDown`;
     const reason = { reason: 'Confirmed violation of publication rules' };

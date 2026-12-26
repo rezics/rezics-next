@@ -162,7 +162,7 @@ test('a late public default applies only to the untouched target, including on f
   await act(async () => buttons[0]!.focus());
   await settle(defaults, { accountId: 'viewer-one', choices: { follow: 'public' } });
   expect(buttons[0]!.getAttribute('aria-description')).toBe(m.library_follow_private_help());
-  expect(buttons[1]!.textContent).toContain(m.library_visibility_public());
+  expect(buttons[1]!.textContent).toBe(m.library_follow_publicly());
   for (const submit of buttons) await act(async () => submit.click());
   expect(writes.map(({ input }) => [input.targetId, input.audience])).toEqual([
     [firstTarget, 'private'],

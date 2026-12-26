@@ -204,7 +204,7 @@ describe('native private Following destination', () => {
     const control = collection.page.locator('[data-slot="follow-control"]');
     await control
       .getByRole('button', {
-        name: `${m.library_follow({}, en)} · ${m.library_visibility_private({}, en)}`,
+        name: m.library_follow_privately({}, en),
         exact: true,
       })
       .click();

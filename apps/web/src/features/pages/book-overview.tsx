@@ -117,13 +117,11 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
 }
 
 export function BookPublication({
-  words,
   forms,
   published,
   edition,
   locale,
 }: {
-  words: string | undefined;
   forms: string[];
   published: ReactNode;
   edition: boolean;
@@ -134,11 +132,9 @@ export function BookPublication({
   const formats = new Set(forms);
   // A hosted chapter also makes a paperback readable. It does not change the edition’s format.
   if (reading && !edition) formats.add(m.book_contents_web({}, o));
-  const parts = [...formats];
-  if (words !== undefined) parts.unshift(m.book_overview_words({ count: words }, o));
   return (
     <WorkPublication
-      parts={parts}
+      parts={[...formats]}
       published={published}
       dateLabel={edition ? m.book_overview_published({}, o) : m.book_overview_first_published({}, o)}
       slot="book-publication"
