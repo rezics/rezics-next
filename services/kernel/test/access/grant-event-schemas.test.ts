@@ -34,7 +34,7 @@ const cases = [
     type: `com.rezics.access.role-grant.${operation}.v1`,
     values: roles,
   })),
-  ...['create', 'revoke'].map((operation) => ({
+  ...['claim', 'create', 'revoke'].map((operation) => ({
     type: `com.rezics.access.assignment.${operation}.v1`,
     values: [assignment],
   })),
@@ -70,6 +70,7 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.role-grant.create.v1',
       'com.rezics.access.role-grant.change.v1',
       'com.rezics.access.role-grant.revoke.v1',
+      'com.rezics.access.assignment.claim.v1',
       'com.rezics.access.assignment.create.v1',
       'com.rezics.access.assignment.revoke.v1',
       'com.rezics.access.governance.bootstrapped.v1',

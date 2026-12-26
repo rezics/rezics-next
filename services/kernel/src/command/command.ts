@@ -1,3 +1,4 @@
+import { commandAssignment } from './assignment.ts';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
 import {
@@ -1299,7 +1300,11 @@ async function executeCommand<T>(
               events: jsonParameter(events),
               transaction_id: transactionId,
               basis: basis
-                ? { principal: options.principal, clientId: basis.clientId, requestedBy: basis.requestedBy }
+                ? {
+                    principal: options.principal,
+                    clientId: basis.clientId,
+                    requestedBy: commandAssignment(attempt!) ?? basis.requestedBy,
+                  }
                 : null,
               receipt: jsonParameter(receipt),
             };

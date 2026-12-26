@@ -1,3 +1,4 @@
+import { publishingPrincipal } from './publishing-principal.ts';
 import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
 import {
   anonymousSubjectPolicy,
@@ -365,6 +366,10 @@ export function authorizePreparedReadGate(
 /** Internal evidence lifetime for separately anchored command proofs. This is
  * read from the opaque registry, never from caller-supplied authorization JSON.
  */
+export function hasPublishingPrincipal(evidence: unknown, accountId: string): boolean {
+  return typeof evidence === 'object' && evidence !== null && prepared.get(evidence)?.principalId === accountId;
+}
+
 export function permissionEvidenceDeadline(evidence: unknown): number | undefined {
   return typeof evidence === 'object' && evidence !== null ? prepared.get(evidence)?.deadline : undefined;
 }
@@ -1107,7 +1112,13 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       const members: { accountId: string; automated: boolean }[] = [];
       if (actor.kind === 'account' && account) {
         members.push({ accountId: actor.accountId, automated: account.operatorAccountId !== null });
-        if (actor.requestedBy !== null) {
+        const publishing = attempt && publishingPrincipal(attempt, actor, action, resource);
+        if (publishing) {
+          deadline = Math.min(deadline, publishing.deadline);
+          requireAccessDeadline(deadline);
+          principalId = publishing.publication.accountId;
+          members.push({ accountId: principalId, automated: publishing.automated });
+        } else if (actor.requestedBy !== null) {
           const request = requestedByPattern.exec(actor.requestedBy);
           if (!request) return evidence;
           const principal = request[1]!;
