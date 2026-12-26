@@ -54,7 +54,9 @@ of up to 20 works in native ID order. Within that page the [preview](../apps/web
 rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate in normal title order.
+Search keep the complete Book predicate in normal title order. On small screens, six works
+from an unpinned sample fill two rows when it is the only shelf. With competing shelves each
+preview retains its own horizontal navigation.
 
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each
@@ -99,6 +101,9 @@ change retains the pin. The normal selection still reserves room for exploration
 
 Read one bounded native window per selected list. Render up to six current works on each shelf.
 A literal search consumes each ranked window in groups of six before requesting its next page.
+A failed read names the affected choice and keeps the other shelves usable. Recovery honors the
+server’s retry deadline and waits for an explicit retry. One action can retry all reads waiting
+for a cold index. An unsupported or denied choice has no automatic fallback.
 Keep pinned controls separate. Omit covers already shown on a pinned shelf and explain a complete
 overlap. Other selections can share a shelf. Each retains its own books, explanation, exact
 **See all** destination and save action. Back from a book, full list or saved feed restores the

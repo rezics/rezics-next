@@ -1579,6 +1579,7 @@
   "books_discovery_hidden": "非表示のテーマ",
   "books_discovery_hide": "本のおすすめで「{label}」を非表示にする",
   "books_discovery_hint": "テーマを1つか2つ、各48文字以内で入力してください。",
+  "books_discovery_limited": "検索は一時的に制限されています。",
   "books_discovery_match": "選んだ興味に基づくおすすめ",
   "books_discovery_more": "「{label}」の別の本を表示",
   "books_discovery_pin": "「{label}」をここに固定",

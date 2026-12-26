@@ -1579,6 +1579,7 @@
   "books_discovery_hidden": "Thèmes masqués",
   "books_discovery_hide": "Masquer « {label} » dans les suggestions de livres",
   "books_discovery_hint": "Saisissez un ou deux thèmes de 48 caractères maximum chacun.",
+  "books_discovery_limited": "La recherche est temporairement limitée.",
   "books_discovery_match": "Selon vos centres d’intérêt",
   "books_discovery_more": "Afficher d’autres livres pour {label}",
   "books_discovery_pin": "Épingler « {label} » ici",

@@ -25,10 +25,15 @@ export type TopicBook = {
   author?: string;
   summary: SubjectSummary;
 };
+export type BookReadFailure = {
+  state: 'preparing' | 'restart' | 'unavailable' | 'limited' | 'denied' | 'unsupported';
+  cursor?: string;
+  retryAt?: number | undefined;
+};
+export type BookFacets = { state: 'ready'; facets: BookFacet[] } | BookReadFailure;
 export type TopicPage =
   | { state: 'ready'; books: TopicBook[]; next: string | null; source?: string; primaryRoute?: string }
-  | { state: 'preparing'; cursor?: string }
-  | { state: 'restart' | 'unavailable' | 'denied' };
+  | BookReadFailure;
 
 export function interestKey({ property, scheme, concept }: Omit<DiscoveryTerm, 'label'>) {
   return [property, scheme, concept].join('/');

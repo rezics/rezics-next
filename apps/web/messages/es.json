@@ -1579,6 +1579,7 @@
   "books_discovery_hidden": "Temas ocultos",
   "books_discovery_hide": "Ocultar «{label}» en las sugerencias de libros",
   "books_discovery_hint": "Escribe uno o dos temas de hasta 48 caracteres cada uno.",
+  "books_discovery_limited": "La búsqueda está limitada temporalmente.",
   "books_discovery_match": "Según tus intereses",
   "books_discovery_more": "Ver otros libros de {label}",
   "books_discovery_pin": "Fijar «{label}» aquí",

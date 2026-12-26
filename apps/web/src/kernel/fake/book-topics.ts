@@ -4,9 +4,10 @@ import { catalogue, entryById } from '../fixtures/zone-catalogue';
 import { matches, searchHit } from '../fixtures/zone-catalogue-read';
 import { isRecord, languageList } from './languages';
 
-let visit: { plain: boolean } | undefined;
-export function prepareBookTopics(plain = false) {
-  const owner = (visit = { plain });
+let visit: { plain: boolean; pending: Set<string> } | undefined;
+export function prepareBookTopics(mode: 'catalogue' | 'plain' | 'cold' | 'limited' = 'catalogue') {
+  const pending = new Set(mode === 'cold' ? ['facets', 'all'] : mode === 'limited' ? ['crossing'] : []);
+  const owner = (visit = { plain: mode !== 'catalogue', pending });
   return () => {
     if (visit === owner) visit = undefined;
   };
@@ -22,6 +23,8 @@ export const routes: FakeRoute[] = [
       if (!visit) return;
       const input: unknown = await request.json();
       if (!isRecord(input) || !Array.isArray(input.facets) || !isRecord(input.filter)) return;
+      if (visit.pending.delete('facets'))
+        return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '4' } };
       const filter = parsePublicPageFilter(input.filter);
       const entries = visit?.plain ? [] : works.filter((entry) => matches(entry, filter));
       return {
@@ -53,6 +56,10 @@ export const routes: FakeRoute[] = [
         const { seriesVolumes, bookSummary } = await import('../fixtures/book-showcase');
         const locale = languageList(input.languages)[0] ?? 'en';
         const query = typeof input.text === 'string' ? input.text.toLowerCase() : '';
+        if (visit.pending.delete(query || 'all')) {
+          if (query) return { status: 429, code: 'rate_limited', headers: { 'retry-after': '4' } };
+          return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '4' } };
+        }
         const results = [
           ...classicBooks.map(({ id }) => classicSummary(id, locale)),
           ...seriesVolumes.map(({ id }) => bookSummary(id, locale)),

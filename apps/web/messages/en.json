@@ -1579,6 +1579,7 @@
   "books_discovery_hidden": "Hidden topics",
   "books_discovery_hide": "Hide {label} from book suggestions",
   "books_discovery_hint": "Enter one or two topics, up to 48 characters each.",
+  "books_discovery_limited": "Search is temporarily limited.",
   "books_discovery_match": "From your interests",
   "books_discovery_more": "Show other books for {label}",
   "books_discovery_pin": "Pin {label} here",
