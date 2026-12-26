@@ -16,7 +16,7 @@ import type { ResourceReader } from '../resource/reader.ts';
 import { builtinCollectionId } from '../library/index.ts';
 import { readFollowedAccounts } from '../library/followed-accounts.ts';
 import { createRealmCategoryFollowTargetAdapter } from '../library/domain.ts';
-import type { Elysia } from 'elysia';
+import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
 import { parseExposure } from '../access/gates/declaration.ts';
 import {
@@ -1166,14 +1166,12 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof withdrawnProposalRoutes>;
 export type Kernel = KernelComposition;
 
-/** createKernel guarantees one parameter name for each route position. */
+/* Eden consumes only the public route tree. Keep native decorations and request state on Kernel. */
 export type ClientKernel = Elysia<
   KernelComposition['~Prefix'],
   'local',
-  KernelComposition['~Singleton'],
-  KernelComposition['~Definitions'],
-  KernelComposition['~Metadata'],
-  KernelComposition['~Routes'] & DefinitionImportRoutes,
-  KernelComposition['~Ephemeral'],
-  KernelComposition['~Volatile']
+  DefaultSingleton,
+  { typebox: {}; error: [] },
+  DefaultMetadata,
+  KernelComposition['~Routes'] & DefinitionImportRoutes
 >;

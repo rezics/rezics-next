@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { DocumentSnapshot } from './snapshot.ts';
-
 import { Check } from 'typebox/schema';
 import * as t from './schema-builders.ts';
-import { normalizeDocument, parseDocument, type DocumentNode } from './snapshot.ts';
+import {
+  CoreSnapshotSchema,
+  normalizeDocument,
+  parseDocument,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from './snapshot.ts';
 
 export interface ConversationParticipant {
   id: string;
@@ -123,7 +127,8 @@ const message = t.Object(
     parentId: t.Optional(key),
     replyTo: t.Optional(key),
     addressedTo: t.Optional(t.Array(key, { maxItems: 32, uniqueItems: true })),
-    body: t.Unknown(),
+    // The shared wire schema checks the envelope. parseConversation checks the selected document profile.
+    body: t.Unsafe<DocumentSnapshot>(CoreSnapshotSchema),
     createdAt: t.Optional(t.String({ maxLength: 64, pattern: '^\\d{4}-\\d{2}-\\d{2}T.*(Z|[+-]\\d{2}:\\d{2})$' })),
     generation: t.Optional(generation),
     subjectIds: subjects,
@@ -430,7 +435,10 @@ export function forkConversation(source: PublishedConversation, messageId: strin
 
 /** Parent history determines branch selection. A reply alone never includes the replied-to turn. */
 export function branchIds(messages: readonly ConversationMessage[], leafId: string) {
-  requireValid(messages.some((message) => message.id === leafId), 'fork point');
+  requireValid(
+    messages.some((message) => message.id === leafId),
+    'fork point',
+  );
   const history = new Set([leafId]);
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!;

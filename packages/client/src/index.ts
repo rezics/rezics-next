@@ -1,4 +1,3 @@
-import type { ConversationAccounts, ConversationRoutes } from './conversations.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 export type {
   AssetWorkspacePage,
@@ -14,7 +13,6 @@ import type { Static } from 'typebox';
 import type { PublicationPreparationSchema } from './kernel/community/publication-preparation.ts';
 import type { DecisionPageSchema } from './kernel/content/decision-page.ts';
 import type { HostedPublicationActivationProgressSchema } from './kernel/content/hosted-publication-preparation-schemas.ts';
-import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -263,23 +261,7 @@ export type ProfileContributionSearchPage = ProfileContributionSearchCall['respo
 export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
 export type ImportedPreview = Routes['definitions']['imports']['post']['response'][200];
 
-// Eden derives the wire client from `~Routes`; the remaining Elysia generics
-// describe server composition and are not part of the client's type surface.
-type ClientApp = Elysia<
-  KernelType['~Prefix'],
-  'local',
-  DefaultSingleton,
-  { typebox: {}; error: [] },
-  DefaultMetadata,
-  Omit<KernelType['~Routes'], 'v1'> & {
-    v1: Omit<Routes, 'conversations' | 'accounts'> & {
-      conversations: ConversationRoutes;
-      accounts: ConversationAccounts<Routes['accounts']>;
-    };
-  }
->;
-
-export type KernelClient = ReturnType<typeof treaty<ClientApp>>['v1'];
+export type KernelClient = ReturnType<typeof treaty<KernelType>>['v1'];
 type ReadingPageCall = ReturnType<ReturnType<KernelClient['threads']>['reading-page']['get']>;
 /** Response declared by the mounted thread reading route. */
 export type ReadingPageResponse = NonNullable<Awaited<ReadingPageCall>['data']>;
@@ -439,7 +421,7 @@ export function createKernelClient(origin: string, options: KernelClientOptions 
   };
   // Eden fabricates a callable route for any property, including Promise resolution's
   // "then". Returning this client from an async reader must settle without a request.
-  return new Proxy(treaty<ClientApp>(origin, config).v1, {
+  return new Proxy(treaty<KernelType>(origin, config).v1, {
     get(target, property, receiver) {
       return property === 'then' ? undefined : Reflect.get(target, property, receiver);
     },

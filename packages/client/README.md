@@ -70,8 +70,8 @@ payment methods, Realm polls and tags, and personal VNDB imports. The generated 
 method includes Progress selection and conditional vote results. `ImportedPreview` is the 200 response of
 `definitions.imports.post`. When a mounted method is missing, fix its Kernel declaration and regenerate the client.
 
-The client narrows the generic JSON message bodies on Conversation routes to the document type validated by
-Content. Request headers, statuses and other fields come from the mounted method.
+Conversation routes share the Document snapshot schema for message bodies. Create, append and read
+methods carry that type directly. Content validates the selected document profile before accepting a turn.
 
 Decision: merge admission and poll types derive from the generated `subjects.$merge` 202 body and
 `subjectIdentityOperations` read route. Callers keep authenticated transport; a synchronous 200 merge is not admission.
