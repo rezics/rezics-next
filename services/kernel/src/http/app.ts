@@ -1,3 +1,4 @@
+import { isReadOnlyOperation } from './write-rate-routes.ts';
 import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
@@ -186,20 +187,11 @@ export function createApp({
     })
     .onAfterResponse(({ request }) => releaseIngressBody(request))
     .onError('global', ({ error, request, route }) => {
-      let action: string | undefined;
-      let mounted: MountedRoute | undefined;
-      try {
-        mounted = mountedFor(request, typeof route === 'string' ? route : undefined);
-        action = actionLabelOfMountedRoute(mounted);
-      } catch {
-        mounted = undefined;
-        action = undefined;
-      }
+      const mounted = mountedFor(request, typeof route === 'string' ? route : undefined);
+      const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
+      const readOnly = isReadOnlyOperation(request.method, detail);
       if (error instanceof PlatformClosedError) {
-        const read = action?.endsWith(':read') === true;
-        const effectStatus =
-          read || ['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) ? 'not_applicable' : 'not_applied';
-        const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
+        const effectStatus = readOnly ? 'not_applicable' : 'not_applied';
         const headers = new Headers({ 'content-type': 'application/problem+json' });
         if (detail?.['x-private-response'] === true) headers.set('cache-control', 'private, no-store');
         return new Response(
@@ -224,7 +216,7 @@ export function createApp({
         id: idFor(request),
         route: mounted?.path ?? (typeof route === 'string' ? route : undefined),
         observeWalkSubject: request.headers.get('x-rezics-walk-subject-read') === 'source-scheme',
-        ...(action ? { action } : {}),
+        readOnly,
       });
       // Log hidden server failures, including unavailable native dependencies, never request content.
       if (

@@ -17,6 +17,7 @@ const documentSchema = t.Object({
   paths: t.Record(t.String(), t.Record(t.String(), t.Object({ operationId: t.Optional(t.String()) }))),
   components: t.Object({
     schemas: t.Record(t.String(), t.Unknown()),
+    responses: t.Optional(t.Record(t.String(), t.Unknown())),
     securitySchemes: t.Record(t.String(), t.Unknown()),
   }),
 });

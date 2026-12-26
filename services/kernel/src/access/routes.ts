@@ -678,14 +678,7 @@ function failures() {
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
   }));
 }
 function publicReadFailures() {
@@ -1626,6 +1619,7 @@ export function accessRoutes(
         },
         detail: {
           operationId: 'account.lifecycle_review',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'account:read',
           security: [{ bearerAuth: [] }],

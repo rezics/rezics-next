@@ -26,7 +26,7 @@ export type SearchHit = {
   matchEvidence?: MatchEvidence;
 };
 
-const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+export const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 const DESCRIPTION_LIMIT = 200;
 const FACTS_PER_PROPERTY = 3;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });

@@ -909,7 +909,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
           return { result: { status: 200, body }, tokens: [] };
         } catch (error) {
           lifetime.check();
-          const response = problemResponse(error, { method: 'POST', id: Bun.randomUUIDv7(), action: 'subject:read' });
+          const response = problemResponse(error, { method: 'POST', id: Bun.randomUUIDv7(), readOnly: true });
           return { result: await lifetime.result(response), tokens: [] };
         }
       }

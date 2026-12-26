@@ -91,7 +91,6 @@ const failures = {
   410: problemSchema('command_result_erased'),
   413: problemSchema('content_too_large'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema(
     'overloaded',
     'deadline_exceeded',

@@ -51,7 +51,6 @@ function readFailures() {
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden', 'platform_closed'),
     404: problemSchema('not_found'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',
@@ -59,7 +58,6 @@ function readFailures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -195,7 +193,8 @@ export function revisionDisclosureRoutes(
               { actor: issuer, deadline: job.deadline },
             ),
           );
-          if (!authorization || request.headers.get('authorization') !== authorization) throw new ContentNotFoundError();
+          if (!authorization || request.headers.get('authorization') !== authorization)
+            throw new ContentNotFoundError();
           verifiedBearerExpiry(dependencies.access, issuer, { pool: dependencies.pool, deadline: job.deadline });
           for (const anchor of result.anchors)
             session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });

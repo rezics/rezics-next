@@ -108,6 +108,7 @@ export function launcherDistributionRoutes(
     413: problemSchema('content_too_large'),
   };
   const handoffDetail = {
+    'x-read-only': true,
     'x-action': 'launcher:read',
     'x-private-response': true,
   };
@@ -120,14 +121,7 @@ export function launcherDistributionRoutes(
     409: problemSchema('conflict'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
   };
   const reports = '/v1/launcher/reports';
   return app

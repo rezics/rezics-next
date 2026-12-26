@@ -37,14 +37,12 @@ export function economyMarketRepairRoutes(app: ReturnType<typeof createApp>, por
         403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
         404: problemSchema('not_found'),
         422: problemSchema('idempotency_conflict'),
-        429: problemSchema('rate_limited'),
         503: problemSchema(
           'dependency_unavailable',
           'deadline_exceeded',
           'overloaded',
           'partition_unavailable',
           'transaction_retry_exhausted',
-          'rate_limit_unavailable',
         ),
       },
       detail: {

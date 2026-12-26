@@ -165,7 +165,7 @@ test('the kernel contract documents Context creation and reads', () => {
   const paths = committedOpenApi().paths;
   const creation = paths['/v1/contexts']!.post!;
   expect(creation.operationId).toBe('context.create');
-  expect(Object.keys(creation.responses!).sort()).toEqual(['201', '400', '401', '403', '422', '503']);
+  expect(Object.keys(creation.responses!).sort()).toEqual(['201', '400', '401', '403', '422', '429', '503']);
   const read = paths['/v1/contexts/{id}']!.get!;
   expect(read.operationId).toBe('context.get');
   expect(Object.keys(read.responses!).sort()).toEqual(['200', '401', '404', '503']);

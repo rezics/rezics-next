@@ -7,12 +7,11 @@ import { actionCatalogue, type MountedRoute } from '../src/http/request.ts';
 export const ACTION_CONTRACT = resolve(import.meta.dir, '../../../contracts/actions.json');
 
 export function actionManifest(document: string): string {
-  const { paths } = JSON.parse(document) as { paths: Record<string, Record<string, { operationId: string }>> };
+  const { paths } = JSON.parse(document) as { paths: Record<string, Record<string, { 'x-requires-mount'?: string }>> };
   const routes: MountedRoute[] = [];
   for (const [path, operations] of Object.entries(paths)) {
     for (const [method, detail] of Object.entries(operations)) {
-      // These describe-only OpenAPI surfaces require explicit ports missing from the default production mount.
-      if (/^(?:asset_shop|asset_workspace)\.|^market\.[a-z_]*auction/.test(detail.operationId)) continue;
+      if (detail['x-requires-mount']) continue;
       routes.push({ path, method, hooks: { detail } });
     }
   }

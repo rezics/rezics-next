@@ -343,7 +343,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict', 'stale_cursor'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',

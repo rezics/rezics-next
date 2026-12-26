@@ -744,14 +744,12 @@ function writeFailures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -1556,14 +1554,12 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           204: t.Void(),
           ...readFailures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           503: problemSchema(
             'overloaded',
             'deadline_exceeded',
             'partition_unavailable',
             'transaction_retry_exhausted',
             'dependency_unavailable',
-            'rate_limit_unavailable',
           ),
         },
         detail: {
@@ -1571,7 +1567,6 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           'x-exposure': 'public',
           'x-action': 'realm:participate',
           'x-resource-types': ['community.realm'],
-          'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
       },
@@ -2064,7 +2059,8 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
       async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         for (const name of new URL(request.url).searchParams.keys())
-          if (!Object.hasOwn(RealmHomePublicationQuerySchema.properties, name)) throw new ProblemError('invalid_request');
+          if (!Object.hasOwn(RealmHomePublicationQuerySchema.properties, name))
+            throw new ProblemError('invalid_request');
         try {
           const page = await admission.run('normal', job, () =>
             createRealmHomePublicationReader(realmDependencies())(realmId, { actor, deadline: job.deadline }, query),
@@ -2803,7 +2799,6 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           200: strict(banPage()),
           ...readFailures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           503: writeFailures()[503],
         },
         detail: {
@@ -2811,7 +2806,6 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           'x-exposure': 'public',
           'x-action': 'realm:ban',
           'x-resource-types': ['community.realm'],
-          'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
       },

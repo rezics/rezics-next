@@ -213,7 +213,11 @@ test('legacy-owner declarations include the hidden provider route without x-acti
         return { allowed: true };
       },
     },
-  }).post('/v1/webhooks/stripe', { detail: { hide: true } }, () => 'accepted');
+  }).post(
+    '/v1/webhooks/stripe',
+    { detail: { hide: true, 'x-rate-limit': defineRateLimit({ family: 'provider', units: 1 }) } },
+    () => 'accepted',
+  );
   declareKernelWriteRates(app);
   expect((await app.handle(post('/v1/webhooks/stripe'))).status).toBe(200);
   expect(spends).toEqual([['provider', 1]]);

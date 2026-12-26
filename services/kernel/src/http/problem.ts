@@ -95,7 +95,7 @@ export function lostCommandReply(): Response {
 
 function effectStatus(
   method: string,
-  action: string | undefined,
+  readOnly: boolean | undefined,
   code: ProblemCode,
   error: unknown,
   applied: boolean,
@@ -107,8 +107,7 @@ function effectStatus(
     (error.effectStatus === 'not_applicable' || error.effectStatus === 'not_applied')
   )
     return error.effectStatus;
-  if (action && (code === 'account_suspended' ? action.endsWith(':read') : /:read(?:_|$)/.test(action)))
-    return 'not_applicable';
+  if (readOnly) return 'not_applicable';
   if (['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return 'not_applicable';
   return error === lostReply || isUnconfirmedCommandCommit(error) ? 'unknown' : 'not_applied';
 }
@@ -165,7 +164,7 @@ export function logDeadlineExceeded(context: { method: string; id: string; route
 
 export function problemResponse(
   error: unknown,
-  context: { method: string; id: string; action?: string; route?: string | undefined; observeWalkSubject?: boolean },
+  context: { method: string; id: string; readOnly?: boolean; route?: string | undefined; observeWalkSubject?: boolean },
 ): Response {
   const appliedError = error instanceof AppliedCommandResponseError ? error : undefined;
   const applied = appliedError !== undefined;
@@ -259,7 +258,7 @@ export function problemResponse(
     status: definition.status,
     code,
     retryable: definition.retryable,
-    effect_status: effectStatus(context.method, context.action, code, error, applied),
+    effect_status: effectStatus(context.method, context.readOnly, code, error, applied),
     request_id: context.id,
     ...(lastOwner || detail === undefined ? {} : { detail: truncateDetail(detail) }),
     ...(safeErrors ? { errors: safeErrors } : {}),

@@ -27,7 +27,6 @@ const failures = {
   404: problemSchema('not_found'),
   409: problemSchema('conflict'),
   413: problemSchema('content_too_large'),
-  429: problemSchema('rate_limited'),
   503: problemSchema(
     'semantic_not_ready',
     'index_not_ready',
@@ -35,7 +34,6 @@ const failures = {
     'partition_unavailable',
     'transaction_retry_exhausted',
     'deadline_exceeded',
-    'rate_limit_unavailable',
   ),
 };
 
@@ -150,7 +148,7 @@ export function goodreadsImportRoutes(
           closed,
         ),
         response: { 200: preview, ...failures },
-        detail: { ...detail('preview'), 'x-body-limit': GOODREADS_CSV_MAX_BYTES * 6 + 64 },
+        detail: { ...detail('preview'), 'x-read-only': true, 'x-body-limit': GOODREADS_CSV_MAX_BYTES * 6 + 64 },
       },
       ({ actor, body, request, admission, job, set }) =>
         run(set, () =>
@@ -170,7 +168,7 @@ export function goodreadsImportRoutes(
       {
         body: t.Object({ rowToken: token, targetId: uuid, state }, closed),
         response: { 200: review, ...failures },
-        detail: detail('review'),
+        detail: { ...detail('review'), 'x-read-only': true },
       },
       ({ actor, body, admission, job, set }) =>
         run(set, () =>

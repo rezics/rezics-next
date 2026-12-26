@@ -52,7 +52,6 @@ const validationFailures = {
   ...readFailures,
   409: problemSchema('template_read_only'),
   413: problemSchema('content_too_large'),
-  429: problemSchema('rate_limited'),
 };
 const writeFailures = {
   ...validationFailures,

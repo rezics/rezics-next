@@ -16,21 +16,35 @@ export async function kernelContract(): Promise<string> {
   composeCommunityDomainPorts();
   const pool = createPool('postgres://kernel.invalid/openapi');
   try {
-    return formatDocument(
-      openApiDocument(
-        createKernel({
-          pool,
-          routeKey: new Uint8Array(32),
-          receiptKeys: testReceiptKeys(),
-          // Contract construction mounts routes but never authorizes a request.
-          access: createAccess({ actions: new Map() }),
-          describeEconomyAuction: true,
-          describeEconomyInventory: true,
-          describeAssetShop: true,
-          describeAssetWorkspace: true,
-        }),
-      ),
+    const document = openApiDocument(
+      createKernel({
+        pool,
+        routeKey: new Uint8Array(32),
+        receiptKeys: testReceiptKeys(),
+        // Contract construction mounts routes but never authorizes a request.
+        access: createAccess({ actions: new Map() }),
+        describeEconomyAuction: true,
+        describeEconomyInventory: true,
+        describeAssetShop: true,
+        describeAssetWorkspace: true,
+      }),
     );
+    const ids = new Set<string>();
+    for (const [path, operations] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const id = operation.operationId;
+        if (typeof id !== 'string' || ids.has(id)) throw new Error(`${method} ${path} needs a unique operation ID`);
+        ids.add(id);
+        if (!Object.keys(operation.responses ?? {}).some((status) => /^2\d\d$/.test(status)))
+          throw new Error(`${id} must expose a success response`);
+        const json = operation.requestBody?.content?.['application/json'];
+        if (json && (!json.schema || Object.keys(json.schema).length === 0))
+          throw new Error(`${id} must publish its JSON request schema`);
+        if (operation['x-rate-limit'] && operation['x-read-only'] === true)
+          throw new Error(`${id} cannot declare both a read and a write budget`);
+      }
+    }
+    return formatDocument(document);
   } finally {
     await pool.end();
   }

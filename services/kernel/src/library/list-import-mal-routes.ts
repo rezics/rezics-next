@@ -96,7 +96,6 @@ const detail = (name: string) => ({
   'x-exposure': 'gate:library_portability',
   'x-authority-anchor': 'own-account',
   'x-authority-resource-types': Object.keys(bundledRelease.types),
-  'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
   security: [{ bearerAuth: [] }],
 });
 const result = t.Object({ id }, closed);
@@ -137,7 +136,7 @@ export function malImportRoutes(
         headers: headers(),
         body: t.Object({ xml: t.String({ maxLength: MAL_LIMITS.bytes }) }, closed),
         response: { 200: result, ...failures() },
-        detail: { ...detail('preview'), 'x-body-limit': MAL_LIMITS.wireBytes },
+        detail: { ...writeDetail('preview'), 'x-body-limit': MAL_LIMITS.wireBytes },
       },
       async ({ actor, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -209,7 +208,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: result, ...failures() },
-        detail: detail('review'),
+        detail: writeDetail('review'),
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -244,7 +243,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: t.Unsafe<Applied>(t.Any()), ...failures() },
-        detail: detail('apply'),
+        detail: writeDetail('apply'),
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -265,7 +264,7 @@ export function malImportRoutes(
           200: t.Object({ id, reviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
           ...failures(),
         },
-        detail: { ...detail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -334,7 +333,7 @@ export function malImportRoutes(
           200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['applyMetadata']>>>(t.Any()),
           ...failures(),
         },
-        detail: { ...detail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -368,7 +367,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: result, ...failures() },
-        detail: { ...detail('dates_review'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
+        detail: { ...writeDetail('dates_review'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -406,7 +405,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: t.Unsafe<DateApplied>(t.Any()), ...failures() },
-        detail: { ...detail('dates_apply'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
+        detail: { ...writeDetail('dates_apply'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -426,7 +425,7 @@ export function malImportRoutes(
         headers: headers(),
         body: t.Object({}, closed),
         response: { 200: result, ...failures() },
-        detail: detail('cancel'),
+        detail: writeDetail('cancel'),
       },
       async ({ actor, params, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -444,7 +443,7 @@ export function malImportRoutes(
         params,
         headers: headers(),
         response: { 200: result, ...failures() },
-        detail: detail('delete'),
+        detail: writeDetail('delete'),
       },
       async ({ actor, params, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -456,4 +455,8 @@ export function malImportRoutes(
           return command.value;
         }),
     );
+}
+
+function writeDetail(operation: string) {
+  return { ...detail(operation), 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) };
 }

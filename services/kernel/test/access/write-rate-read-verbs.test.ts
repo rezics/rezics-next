@@ -88,11 +88,15 @@ for (const action of ['media:read_reservation', 'moderation:read_reports']) {
   });
 }
 
-test('validated read and list families include bounded suffixes and exact custom POST methods', async () => {
+test('custom reads declare their semantics independently of the action', async () => {
   const { app, spend } = fixture();
-  const actions = ['probe:read', 'probe:list', 'probe:read_one_more', 'probe:list_reports'];
+  const actions = ['probe:read', 'probe:manage'];
   for (const [index, action] of actions.entries()) {
-    app.post(customMethod(`/probes/${index}/:id`, 'inspect'), { detail: detail(action) }, () => action);
+    app.post(
+      customMethod(`/probes/${index}/:id`, 'inspect'),
+      { detail: { ...detail(action), 'x-read-only': true } },
+      () => action,
+    );
   }
   for (const [index, action] of actions.entries()) {
     const response = await app.handle(send(`/probes/${index}/one:inspect`, 'POST', {}));
@@ -107,6 +111,8 @@ test('missing, malformed and unknown mutation metadata fail closed despite spoof
   let effects = 0;
   const invalid = [
     'probe:mutate',
+    'probe:read',
+    'probe:list',
     'probe:readwrite',
     'probe:reader',
     'probe:readdress',

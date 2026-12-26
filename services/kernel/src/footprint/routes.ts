@@ -93,7 +93,6 @@ const writeFailures = {
   410: problemSchema('command_result_erased'),
   413: problemSchema('content_too_large'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
 };
 
 function metadata(verb: string, write = false) {

@@ -45,7 +45,7 @@ function failure(error: unknown, writing: boolean) {
   return problemResponse(error, {
     method: 'POST',
     id: Bun.randomUUIDv7(),
-    action: writing ? 'subject:create' : 'subject:read',
+    readOnly: !writing,
   });
 }
 

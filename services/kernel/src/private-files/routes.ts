@@ -63,7 +63,6 @@ const writeFailures = {
   410: problemSchema('command_result_erased'),
   413: problemSchema('content_too_large'),
   422: problemSchema('private_file_integrity', 'idempotency_conflict'),
-  429: problemSchema('rate_limited'),
 };
 
 type Config = { pool: Pool; clock: () => Date; routeKey: Uint8Array };

@@ -1,3 +1,4 @@
+import { readOpenApi } from './support/committed-openapi.ts';
 import { ACTION_CONTRACT, actionManifest } from '../scripts/action-manifest.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { toOpenAPISchema, withHeaders } from '@elysia/openapi';
@@ -222,7 +223,7 @@ describe('mounted Kernel OpenAPI', () => {
   let operations: Record<string, unknown>[];
   beforeAll(async () => {
     generated = await kernelContract();
-    paths = JSON.parse(generated).paths;
+    paths = readOpenApi(generated).paths;
     operations = Object.values(paths).flatMap((path) => Object.values<Record<string, unknown>>(path));
   });
 
@@ -279,7 +280,7 @@ describe('mounted Kernel OpenAPI', () => {
       'document',
       'expected_head',
     ]);
-    expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '503']);
+    expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '429', '503']);
     const operations = imported.responses['200'].content['application/json'].schema.properties.operations;
     expect(operations).toMatchObject({ additionalProperties: false, type: 'object' });
     expect(operations.properties.grant.const).toBe('definition_publication');
@@ -302,7 +303,9 @@ describe('mounted Kernel OpenAPI', () => {
       },
     });
     const search = paths['/v1/subjects:search'].post.requestBody.content['application/json'].schema;
-    expect(search).toMatchObject({ additionalProperties: false, properties: { limit: { type: 'integer' } } });
+    expect(search.anyOf).toHaveLength(5);
+    for (const variant of search.anyOf) expect(variant.additionalProperties).toBe(false);
+    expect(search.anyOf[0].properties.limit).toMatchObject({ type: 'integer' });
     expect(paths['/v1/definitions/releases'].post['x-body-limit']).toBe(MAX_BODY_LIMIT());
     const record = operations.find((operation) => operation.operationId === 'progress_session.record');
     const continued = operations.find((operation) => operation.operationId === 'library_continue.list');

@@ -28,14 +28,7 @@ const problems = {
   400: problemSchema('invalid_request', 'invalid_cursor'),
   401: problemSchema('authentication_required', 'invalid_credentials'),
   403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
-  429: problemSchema('rate_limited'),
-  503: problemSchema(
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'rate_limit_unavailable',
-  ),
+  503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
 };
 
 function detail(operation: string, mutation = false) {

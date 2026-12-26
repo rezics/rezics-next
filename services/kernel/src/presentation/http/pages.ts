@@ -4,14 +4,17 @@ import { withHeaders } from '@elysia/openapi';
 import {
   PROFILE_ROUTE_MAX_LENGTH,
   PROFILE_ROUTE_PATTERN,
-  isView,
+  BOOK_REVIEW_STAR_BANDS,
+  SUBJECT_REVIEW_TITLE_LIMIT,
+  PROFILE_FORMAT,
+  VIEWS,
+  type PresentationProfile,
   parseSubjectReviewQuery,
-  type SubjectReviewQuery,
-  type PageContinuation,
-  type SubjectOverviewAddressRequest,
   type View,
 } from '@rezics/composition';
 import { t } from 'elysia';
+import { Compile } from 'typebox/compile';
+import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import { extendPageResponseSchema } from './page-contract.ts';
 import type { createApp } from '../../http/app.ts';
@@ -25,7 +28,7 @@ import { globalReadEligibility } from '../../semantic/eligibility.ts';
 import { createBookPagePublication } from '../../search/book-page-publication.ts';
 import { openBookCatalogue } from '../../search/http/catalogue-search.ts';
 import type { SearchServiceContract } from '../../search/service-contract.ts';
-import { validateHitOptions } from '../../search/hits.ts';
+import { LANGUAGE, validateHitOptions } from '../../search/hits.ts';
 import type { SessionComponent } from '../../tokens/session.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { profileSnapshot, ProfileInputError } from '../profile-cache.ts';
@@ -37,11 +40,98 @@ function resource() {
   return memoizedValue(resource, () => ({ route: 0, id: GLOBAL_CONTEXT }));
 }
 const closed = { additionalProperties: false } as const;
-const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-function profileRoute() {
-  return memoizedValue(profileRoute, () => new RegExp(PROFILE_ROUTE_PATTERN, 'u'));
+function pageSchemas() {
+  return memoizedValue(pageSchemas, () => {
+    const identifier = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+    const view = t.Unsafe<View>(t.Union(VIEWS.map((name) => t.Literal(name))));
+    const node = t.String({ pattern: '^[A-Za-z0-9_-]{1,64}$' });
+    const reviewQuery = t.Object(
+      {
+        q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
+        reviewTagId: t.Optional(identifier),
+        ratingQuestionId: t.Optional(identifier),
+        stars: t.Optional(t.Union(BOOK_REVIEW_STAR_BANDS.map((stars) => t.Literal(stars)))),
+      },
+      { ...closed, minProperties: 1 },
+    );
+    const targets = {
+      subject: t.Object(
+        {
+          subject: identifier,
+          realm: t.Optional(identifier),
+          board: t.Optional(identifier),
+          view: t.Optional(view),
+          sort: t.Optional(
+            t.Union([t.Literal('newest'), t.Literal('oldest')], { description: 'For discussion and reviews.' }),
+          ),
+          reviewQuery: t.Optional(reviewQuery),
+        },
+        {
+          ...closed,
+          dependentSchemas: {
+            sort: { required: ['view'], properties: { view: { enum: ['discussion', 'reviews'] } } },
+            reviewQuery: { required: ['view'], properties: { view: { const: 'reviews' } } },
+          },
+        },
+      ),
+      route: t.Object(
+        { route: t.String({ pattern: PROFILE_ROUTE_PATTERN, maxLength: PROFILE_ROUTE_MAX_LENGTH }) },
+        closed,
+      ),
+      account: t.Object(
+        { account: t.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' }), view: t.Optional(view) },
+        closed,
+      ),
+    };
+    const pageTarget = t.Union([targets.subject, targets.route, targets.account]);
+    const pageFields = {
+      target: pageTarget,
+      languages: t.Optional(
+        t.Array(t.String({ pattern: LANGUAGE.source, maxLength: 35 }), { minItems: 1, maxItems: 8, uniqueItems: true }),
+      ),
+      continuation: t.Optional(t.Object({ node, cursor: t.String({ minLength: 1 }) }, closed)),
+      stream: t.Optional(node),
+    };
+    const pageRequest = t.Object(
+      {
+        ...pageFields,
+        overviewAddress: t.Optional(
+          t.Object(
+            {
+              locale: t.String({ pattern: '^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$' }),
+              slug: t.String({ maxLength: 128 }),
+              unlabelled: t.String({ maxLength: 128 }),
+            },
+            { ...closed, description: 'Anonymous Subject overview without a continuation or redirect.' },
+          ),
+        ),
+      },
+      closed,
+    );
+    const previewRequest = t.Object(
+      {
+        ...pageFields,
+        profile: t.Unsafe<PresentationProfile>(
+          t.Object(
+            {
+              format: t.Literal(PROFILE_FORMAT),
+              generic: t.Object({}),
+              bases: t.Array(t.Object({ base: t.String() })),
+              types: t.Array(t.Object({ type: t.String() })),
+              routes: t.Array(t.Object({ route: t.String() })),
+            },
+            closed,
+          ),
+        ),
+      },
+      closed,
+    );
+
+    return { pageRequest, previewRequest, pageTarget, targets, validator: Compile(pageRequest) };
+  });
 }
-const handlePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+type PageRequest = Static<ReturnType<typeof pageSchemas>['pageRequest']>;
+type PreviewRequest = Static<ReturnType<typeof pageSchemas>['previewRequest']>;
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
 }
@@ -77,7 +167,7 @@ function pageResponse() {
 function draftResponse() {
   return memoizedValue(draftResponse, () =>
     extendPageResponseSchema({
-      draft: t.Object({ digest: t.String(), target: t.Any(), advice: t.Literal('allowed') }, closed),
+      draft: t.Object({ digest: t.String(), target: pageSchemas().pageTarget, advice: t.Literal('allowed') }, closed),
     }),
   );
 }
@@ -98,180 +188,81 @@ function reject(errors: FieldError[]): never {
   throw new ProblemError('invalid_request', { errors: sorted });
 }
 
-/**
- * Closed target: exactly one of a canonical subject id, a profile route key or an account handle. A subject or account
- * target may name one view; without it the page is the overview.
- */
-function targetOf(body: unknown): PageTarget {
+/** Validate the effective body, after a redirect replaces its target. Keep errors on the selected branch. */
+function readPageInput(input: unknown): { target: PageTarget } & Omit<PageRequest, 'target'> {
+  const { targets, pageRequest, validator } = pageSchemas();
+  if (!isRecord(input)) reject([{ pointer: '', code: 'invalid_type' }]);
   const errors: FieldError[] = [];
-  if (!isRecord(body)) reject([{ pointer: '', code: 'invalid_type' }]);
-  for (const key of Object.keys(body)) {
-    if (
-      key !== 'target' &&
-      key !== 'languages' &&
-      key !== 'continuation' &&
-      key !== 'stream' &&
-      key !== 'overviewAddress'
-    )
-      errors.push({ pointer: `/${segment(key)}`, code: 'unknown_field' });
+  for (const key of Object.keys(input)) {
+    if (!Object.hasOwn(pageRequest.properties, key))
+      errors.push({ pointer: '/' + segment(key), code: 'unknown_field' });
   }
-  if (!Object.hasOwn(body, 'target')) {
-    errors.push({ pointer: '/target', code: 'required' });
-    reject(errors);
-  }
-  const target = body.target;
+  const target = input.target;
   if (!isRecord(target)) {
-    errors.push({ pointer: '/target', code: 'invalid_type' });
+    errors.push({ pointer: '/target', code: Object.hasOwn(input, 'target') ? 'invalid_type' : 'required' });
     reject(errors);
   }
+  const named = (Object.keys(targets) as (keyof typeof targets)[]).filter((key) => Object.hasOwn(target, key));
+  if (named.length !== 1) reject([...errors, { pointer: '/target', code: 'invalid_type' }]);
+  const kind = named[0]!;
   for (const key of Object.keys(target)) {
-    if (
-      key !== 'subject' &&
-      key !== 'route' &&
-      key !== 'account' &&
-      key !== 'view' &&
-      key !== 'realm' &&
-      key !== 'board' &&
-      key !== 'sort' &&
-      key !== 'reviewQuery'
-    )
-      errors.push({ pointer: `/target/${segment(key)}`, code: 'unknown_field' });
+    const pointer = '/target/' + segment(key);
+    if (key === 'sort' && (kind !== 'subject' || (target.view !== 'reviews' && target.view !== 'discussion')))
+      errors.push({ pointer, code: 'unsupported' });
+    else if (key === 'reviewQuery' && (kind !== 'subject' || target.view !== 'reviews'))
+      errors.push({ pointer, code: 'unsupported' });
+    else if (!Object.hasOwn(targets[kind].properties, key)) errors.push({ pointer, code: 'unknown_field' });
   }
-  const named = ['subject', 'route', 'account'].filter((key) => Object.hasOwn(target, key));
-  let view: View | undefined;
-  if (Object.hasOwn(target, 'view')) {
-    if (!isView(target.view))
+  if (errors.length) reject(errors);
+  if (Object.hasOwn(input, 'languages')) validateHitOptions({ languages: input.languages });
+  if (!validator.Check(input)) {
+    const selected = Compile(targets[kind]);
+    for (const issue of selected.Errors(target)) {
+      if (issue.instancePath.startsWith('/reviewQuery')) {
+        if (!errors.some(({ pointer }) => pointer === '/target/reviewQuery'))
+          errors.push({ pointer: '/target/reviewQuery', code: 'invalid_format' });
+        continue;
+      }
+      const field = issue.instancePath.slice(1);
       errors.push({
-        pointer: '/target/view',
-        code: typeof target.view === 'string' ? 'invalid_format' : 'invalid_type',
+        pointer: '/target' + issue.instancePath,
+        code: field !== 'sort' && typeof target[field] !== 'string' ? 'invalid_type' : 'invalid_format',
       });
-    else if (named[0] === 'route') errors.push({ pointer: '/target/view', code: 'unknown_field' });
-    else view = target.view;
-  }
-  let realm: string | undefined;
-  if (Object.hasOwn(target, 'realm')) {
-    if (named[0] !== 'subject') errors.push({ pointer: '/target/realm', code: 'unknown_field' });
-    else if (typeof target.realm !== 'string' || !subjectIdPattern.test(target.realm))
-      errors.push({
-        pointer: '/target/realm',
-        code: typeof target.realm === 'string' ? 'invalid_format' : 'invalid_type',
-      });
-    else realm = target.realm;
-  }
-  // An untrusted exact Board operand. It selects entry advice only; the Subject threads read admits it.
-  let board: string | undefined;
-  if (Object.hasOwn(target, 'board')) {
-    if (named[0] !== 'subject') errors.push({ pointer: '/target/board', code: 'unknown_field' });
-    else if (typeof target.board !== 'string' || !subjectIdPattern.test(target.board))
-      errors.push({
-        pointer: '/target/board',
-        code: typeof target.board === 'string' ? 'invalid_format' : 'invalid_type',
-      });
-    else board = target.board;
-  }
-  const sort = target.sort;
-  if (sort !== undefined) {
-    if (named[0] !== 'subject' || (view !== 'reviews' && view !== 'discussion'))
-      errors.push({ pointer: '/target/sort', code: 'unsupported' });
-    else if (sort !== 'newest' && sort !== 'oldest') errors.push({ pointer: '/target/sort', code: 'invalid_format' });
-  }
-  let reviewQuery: SubjectReviewQuery | undefined;
-  if (Object.hasOwn(target, 'reviewQuery')) {
-    if (named[0] !== 'subject' || view !== 'reviews')
-      errors.push({ pointer: '/target/reviewQuery', code: 'unsupported' });
-    else {
-      try {
-        reviewQuery = parseSubjectReviewQuery(target.reviewQuery);
-        if (!reviewQuery) errors.push({ pointer: '/target/reviewQuery', code: 'invalid_format' });
-      } catch {
-        errors.push({ pointer: '/target/reviewQuery', code: 'invalid_format' });
+    }
+    if (errors.length) reject(errors);
+    for (const issue of validator.Errors(input)) {
+      const pointer = issue.instancePath;
+      if (pointer.startsWith('/overviewAddress')) reject([{ pointer: '/overviewAddress', code: 'invalid_format' }]);
+      if (issue.keyword === 'additionalProperties') {
+        for (const key of issue.params.additionalProperties)
+          errors.push({ pointer: pointer + '/' + segment(key), code: 'unknown_field' });
+      } else if (issue.keyword === 'required') {
+        for (const key of issue.params.requiredProperties)
+          errors.push({
+            pointer: pointer + '/' + segment(key),
+            code: key === 'node' ? 'invalid_format' : 'invalid_type',
+          });
+      } else {
+        errors.push({
+          pointer,
+          code: pointer === '/continuation' || pointer === '/continuation/cursor' ? 'invalid_type' : 'invalid_format',
+        });
       }
     }
-  }
-  if (named.length !== 1) {
-    errors.push({ pointer: '/target', code: 'invalid_type' });
     reject(errors);
   }
-  if (named[0] === 'subject') {
-    const subject = target.subject;
-    if (typeof subject !== 'string' || !subjectIdPattern.test(subject))
-      errors.push({
-        pointer: '/target/subject',
-        code: typeof subject === 'string' ? 'invalid_format' : 'invalid_type',
-      });
-    else if (errors.length === 0)
-      return {
-        subject,
-        ...(realm ? { realm } : {}),
-        ...(board ? { board } : {}),
-        ...(sort === 'newest' || sort === 'oldest' ? { sort } : {}),
-        ...(reviewQuery ? { reviewQuery } : {}),
-        ...(view ? { view } : {}),
-      };
-  } else if (named[0] === 'account') {
-    const account = target.account;
-    if (typeof account !== 'string' || !handlePattern.test(account))
-      errors.push({
-        pointer: '/target/account',
-        code: typeof account === 'string' ? 'invalid_format' : 'invalid_type',
-      });
-    else if (errors.length === 0) return { account, ...(view ? { view } : {}) };
-  } else {
-    const route = target.route;
-    const routeKey =
-      typeof route === 'string' && route.length <= PROFILE_ROUTE_MAX_LENGTH && profileRoute().test(route);
-    if (!routeKey)
-      errors.push({ pointer: '/target/route', code: typeof route === 'string' ? 'invalid_format' : 'invalid_type' });
-    else if (errors.length === 0) return { route };
+  const page: PageRequest = input;
+  if ('subject' in page.target && page.target.reviewQuery !== undefined) {
+    let query;
+    try {
+      query = parseSubjectReviewQuery(page.target.reviewQuery);
+    } catch {
+      reject([{ pointer: '/target/reviewQuery', code: 'invalid_format' }]);
+    }
+    if (!query) reject([{ pointer: '/target/reviewQuery', code: 'invalid_format' }]);
+    return { ...page, target: { ...page.target, reviewQuery: query } };
   }
-  reject(errors);
-}
-
-function continuationOf(body: unknown): PageContinuation | undefined {
-  if (!isRecord(body) || !Object.hasOwn(body, 'continuation')) return;
-  const value = body.continuation;
-  if (!isRecord(value)) reject([{ pointer: '/continuation', code: 'invalid_type' }]);
-  const errors: FieldError[] = [];
-  for (const key of Object.keys(value))
-    if (key !== 'node' && key !== 'cursor')
-      errors.push({ pointer: `/continuation/${segment(key)}`, code: 'unknown_field' });
-  if (typeof value.node !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value.node))
-    errors.push({ pointer: '/continuation/node', code: 'invalid_format' });
-  if (typeof value.cursor !== 'string' || value.cursor.length === 0)
-    errors.push({ pointer: '/continuation/cursor', code: 'invalid_type' });
-  if (errors.length) reject(errors);
-  if (typeof value.node !== 'string' || typeof value.cursor !== 'string') throw new Error('Invalid continuation');
-  return { node: value.node, cursor: value.cursor };
-}
-
-/** A selector is an address in this response's immutable composition, never a read descriptor. */
-function streamOf(body: unknown): string | undefined {
-  if (!isRecord(body) || !Object.hasOwn(body, 'stream')) return;
-  if (typeof body.stream !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(body.stream))
-    reject([{ pointer: '/stream', code: 'invalid_format' }]);
-  return body.stream as string;
-}
-
-function overviewAddressOf(body: unknown): SubjectOverviewAddressRequest | undefined {
-  if (!isRecord(body) || !Object.hasOwn(body, 'overviewAddress')) return;
-  const value = body.overviewAddress;
-  if (
-    !isRecord(value) ||
-    Object.keys(value).some((key) => key !== 'locale' && key !== 'slug' && key !== 'unlabelled') ||
-    typeof value.locale !== 'string' ||
-    !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(value.locale) ||
-    typeof value.slug !== 'string' ||
-    value.slug.length > 128 ||
-    typeof value.unlabelled !== 'string' ||
-    value.unlabelled.length > 128
-  )
-    reject([{ pointer: '/overviewAddress', code: 'invalid_format' }]);
-  return { locale: value.locale, slug: value.slug, unlabelled: value.unlabelled };
-}
-
-function languagesOf(body: unknown): readonly string[] | undefined {
-  if (!isRecord(body) || !Object.hasOwn(body, 'languages')) return undefined;
-  return validateHitOptions({ languages: body.languages }).languages;
+  return page;
 }
 
 function respond(result: PageWireResult, request: Request): Response {
@@ -328,7 +319,8 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
   const routed = (app as ReturnType<typeof createApp>).post(
     path,
     {
-      body: t.Any(),
+      // A 308 preserves the body. Validate the effective target only after applying the Location override.
+      body: t.Unsafe<Draft extends true ? PreviewRequest : PageRequest>({}),
       query: t.Object({ target: t.Optional(t.String()) }),
       response: {
         200: withHeaders(ok, { 'cache-control': t.String() }),
@@ -342,6 +334,16 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
       },
       detail: {
         operationId: draftPreview ? 'pages.preview_draft' : 'pages.read',
+        summary: draftPreview
+          ? 'Preview a draft profile as an anonymous reader'
+          : 'Resolve a Subject, route or account page',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: draftPreview ? pageSchemas().previewRequest : pageSchemas().pageRequest },
+          },
+        },
+        'x-read-only': true,
         'x-exposure': 'public',
         'x-action': draftPreview ? 'presentation:publish' : 'presentation:read',
         security: draftPreview ? [{ bearerAuth: [] }] : [{ bearerAuth: [] }, {}],
@@ -370,11 +372,11 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
       const actor = draftPreview ? ({ kind: 'anonymous' } as const) : caller;
       const previewComponents: SessionComponent[] = [];
       let captured: ReturnType<typeof profileSnapshot> | undefined;
-      let body = envelope;
+      let body: unknown = envelope;
       if (draftPreview) {
         if (caller.kind !== 'account') throw new ProblemError('forbidden');
         if (!isRecord(envelope)) reject([{ pointer: '', code: 'invalid_type' }]);
-        const { profile, ...page } = envelope;
+        const { profile, ...page } = envelope as Record<string, unknown>;
         body = page;
         try {
           // Detach before the first await, using exactly the publication validator and byte cap.
@@ -400,18 +402,14 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
           reject([{ pointer: '/target', code: 'invalid_format' }]);
         }
       }
-      const target = targetOf(
+      const { target, languages, continuation, stream, overviewAddress } = readPageInput(
         encodedTarget === null ? body : { ...(isRecord(body) ? body : {}), target: redirectedTarget },
       );
-      const languages = languagesOf(body);
-      const continuation = continuationOf(body);
-      const stream = streamOf(body);
       if (stream && (!('view' in target) || !target.view || target.view === 'overview'))
         reject([{ pointer: '/stream', code: 'unsupported' }]);
       if (stream && continuation && stream !== continuation.node)
         reject([{ pointer: '/stream', code: 'invalid_format' }]);
 
-      const overviewAddress = overviewAddressOf(body);
       if (
         overviewAddress &&
         (draftPreview ||

@@ -118,7 +118,6 @@ export function mediaModerationRoutes(
         404: problemSchema('not_found'),
         413: problemSchema('content_too_large'),
         422: problemSchema('idempotency_conflict', 'too_many_events'),
-        429: problemSchema('rate_limited'),
         500: problemSchema('internal_error'),
         503: problemSchema(
           'overloaded',
@@ -126,7 +125,6 @@ export function mediaModerationRoutes(
           'partition_unavailable',
           'transaction_retry_exhausted',
           'dependency_unavailable',
-          'rate_limit_unavailable',
         ),
       },
       detail: {

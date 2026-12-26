@@ -319,7 +319,17 @@ test('the kernel contract documents the definition operations', () => {
   expect(paths['/v1/definitions/active']!.get).toMatchObject({ operationId: 'definitions.read_active' });
   const activation = paths['/v1/definitions/releases/{digest}:activate']!.post!;
   expect(activation).toMatchObject({ operationId: 'definitions.activate', 'x-action': 'definitions:activate' });
-  expect(Object.keys(activation.responses!).sort()).toEqual(['200', '400', '401', '403', '404', '409', '422', '503']);
+  expect(Object.keys(activation.responses!).sort()).toEqual([
+    '200',
+    '400',
+    '401',
+    '403',
+    '404',
+    '409',
+    '422',
+    '429',
+    '503',
+  ]);
 });
 
 test('dedicated page-data reconciliation retains the historical release and does not reactivate a current pointer', async () => {

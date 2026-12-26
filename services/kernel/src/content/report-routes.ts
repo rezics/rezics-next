@@ -63,7 +63,6 @@ function readFailures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -73,7 +72,6 @@ function writeFailures() {
     403: problemSchema('forbidden'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
   }));
 }
 
@@ -127,18 +125,27 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
           operationId: 'moderation.tasks',
           'x-exposure': 'public',
           'x-action': 'moderation:read_reports',
-          description: 'My pending assignments and transfer offers, or one exact report by ID. Every result requires current report inspection.',
+          description:
+            'My pending assignments and transfer offers, or one exact report by ID. Every result requires current report inspection.',
           security: [{ bearerAuth: [] }],
         },
       },
       async ({ query, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         if (actor.kind !== 'account') throw new ProblemError('authentication_required');
-        return reportOperation(() => admission.run('normal', job, async () => {
-          const { anchor, ...page } = await readModerationTasks(dependencies, { actor, deadline: job.deadline }, query);
-          session.record(anchor);
-          return page;
-        }), true);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const { anchor, ...page } = await readModerationTasks(
+                dependencies,
+                { actor, deadline: job.deadline },
+                query,
+              );
+              session.record(anchor);
+              return page;
+            }),
+          true,
+        );
       },
     )
     .post(
@@ -148,7 +155,10 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
         body: strictContentSchema(TriageCommandSchema),
         response: {
-          200: withHeaders(t.Object({ reportId: t.String(), revision: t.Integer() }, { additionalProperties: false }), privateHeaders()),
+          200: withHeaders(
+            t.Object({ reportId: t.String(), revision: t.Integer() }, { additionalProperties: false }),
+            privateHeaders(),
+          ),
           ...writeFailures(),
           409: problemSchema('conflict'),
         },
@@ -157,18 +167,29 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
           'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
           'x-exposure': 'public',
           'x-action': 'moderation:takedown',
-          description: 'Change a pending report at its observed triage revision. An offered transfer completes when the recipient claims the case.',
+          description:
+            'Change a pending report at its observed triage revision. An offered transfer completes when the recipient claims the case.',
           security: [{ bearerAuth: [] }],
         },
       },
       async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         existingId(id);
-        return reportOperation(() => admission.run('normal', job, async () => {
-          const result = await triageReport(dependencies, actor, id, body, reportRequestContext(actor, request, job.deadline, undefined));
-          session.record(result);
-          return result.value;
-        }), true);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const result = await triageReport(
+                dependencies,
+                actor,
+                id,
+                body,
+                reportRequestContext(actor, request, job.deadline, undefined),
+              );
+              session.record(result);
+              return result.value;
+            }),
+          true,
+        );
       },
     )
     .post(
@@ -431,18 +452,22 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     async ({ params: { placeId }, query, request, actor, admission, job, session, set }) => {
       set.headers['cache-control'] = 'private, no-store';
       const { kind, ...page } = query;
-      return reportOperation(() => admission.run('normal', job, async () => {
-        const id = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
-        if (!id) throw new ProblemError('not_found');
-        return list(
-          { kind: 'board', id },
-          { actor, deadline: job.deadline, publicationPlaceId: placeId },
-          page,
-          request,
-          (operation) => operation(),
-          session,
-        );
-      }), true);
+      return reportOperation(
+        () =>
+          admission.run('normal', job, async () => {
+            const id = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
+            if (!id) throw new ProblemError('not_found');
+            return list(
+              { kind: 'board', id },
+              { actor, deadline: job.deadline, publicationPlaceId: placeId },
+              page,
+              request,
+              (operation) => operation(),
+              session,
+            );
+          }),
+        true,
+      );
     },
   );
   const thread = board.get(
@@ -586,15 +611,17 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
   ) {
     rejectRepeatedReportQueryKeys(request);
     existingId(target.id);
-    const authorityId = context.publicationPlaceId ?? (target.kind === 'subject' || target.kind === 'catalogue' ? GLOBAL_CONTEXT : target.id);
+    const authorityId =
+      context.publicationPlaceId ??
+      (target.kind === 'subject' || target.kind === 'catalogue' ? GLOBAL_CONTEXT : target.id);
     const nativeKind =
       context.publicationPlaceId && context.publicationPlaceId !== GLOBAL_CONTEXT
         ? 'realm'
         : target.kind === 'realm'
-        ? target.kind
-        : target.kind === 'catalogue' && query.targetKind === 'account'
-          ? 'account'
-          : undefined;
+          ? target.kind
+          : target.kind === 'catalogue' && query.targetKind === 'account'
+            ? 'account'
+            : undefined;
     return reportOperation(
       () =>
         admit(async () => {

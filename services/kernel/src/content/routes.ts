@@ -253,7 +253,7 @@ function writeFailures() {
   return memoizedValue(writeFailures, () => ({
     ...readFailures(),
     403: problemSchema('forbidden'),
-    429: problemSchema('rate_limited', 'board_slow_mode', {
+    429: problemSchema('board_slow_mode', {
       retryAt: t.Optional(t.String({ format: 'date-time' })),
       intervalSeconds: t.Optional(t.Integer({ minimum: 1, maximum: 86400 })),
     }),
@@ -263,7 +263,6 @@ function writeFailures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
@@ -1709,6 +1708,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'author_contributions.actions',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'thread:read',
           security: readSecurity,

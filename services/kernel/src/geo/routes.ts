@@ -12,6 +12,7 @@ function readDetail(operationId: 'geo.query' | 'geo.batch_get', bodyLimit: numbe
   return {
     operationId,
     'x-action': 'geo:read',
+    'x-read-only': true,
     'x-exposure': 'gate:geo_read',
     'x-private-response': true,
     'x-body-limit': bodyLimit,

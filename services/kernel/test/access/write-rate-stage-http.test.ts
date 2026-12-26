@@ -58,7 +58,7 @@ test('real socket attribution survives dynamic custom-method rewriting and ignor
 });
 
 test('dynamic read-only POST validation uses action-aware problems and spends no capacity', async () => {
-  const detail = { operationId: 'item.read', 'x-action': 'item:read', 'x-exposure': 'public' };
+  const detail = { operationId: 'item.read', 'x-read-only': true, 'x-action': 'item:read', 'x-exposure': 'public' };
   const app = createApp({ pool }).post('/items/:id', { detail }, () => {
     throw new Error('offline');
   });
@@ -72,7 +72,7 @@ test('dynamic read-only POST validation uses action-aware problems and spends no
 
 test('only preflight with native work needs a normal permit', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 0 });
-  const read = { operationId: 'item.read', 'x-action': 'item:read', 'x-exposure': 'public' };
+  const read = { operationId: 'item.read', 'x-read-only': true, 'x-action': 'item:read', 'x-exposure': 'public' };
   const write = {
     operationId: 'item.write',
     'x-action': 'item:update',
@@ -92,7 +92,7 @@ test('only preflight with native work needs a normal permit', async () => {
 });
 
 test('ALL-mounted read actions retain the common problem effect status', async () => {
-  const detail = { operationId: 'item.read', 'x-action': 'item:read', 'x-exposure': 'public' };
+  const detail = { operationId: 'item.read', 'x-read-only': true, 'x-action': 'item:read', 'x-exposure': 'public' };
   const app = createApp({ pool }).all('/read', { detail }, () => {
     throw new Error('offline');
   });

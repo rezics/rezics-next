@@ -130,14 +130,7 @@ const failures = {
   404: problemSchema('not_found'),
   409: problemSchema('conflict'),
   413: problemSchema('content_too_large'),
-  429: problemSchema('rate_limited'),
-  503: problemSchema(
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'rate_limit_unavailable',
-  ),
+  503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
 };
 
 type Action = 'account:read' | 'account:update' | 'exposure:manage_read' | 'exposure:open';

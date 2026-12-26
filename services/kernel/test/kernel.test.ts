@@ -355,7 +355,6 @@ const typed = [
   'GET /v1/subjects/:id/counts',
   'GET /v1/subjects/:id/figure',
   'GET /v1/subjects/:id/relations',
-  'GET /v1/subjects/graph',
   'GET /v1/subjects/:id/graph',
   'POST /v1/definitions/releases',
   'POST /v1/definitions/imports',
@@ -1023,7 +1022,10 @@ test('the Eden contract covers all supported routes and the default kernel omits
     ...assetWorkspaceRoutes,
     'POST /v1/economy/market/trades/:tradeId/$repair',
   ]);
-  expect(served.sort()).toEqual(typed.filter((route) => !optionalRoutes.has(route)).sort());
+  expect(paths['/v1/subjects/graph']).toBeUndefined();
+  expect(served.sort()).toEqual(
+    [...typed.filter((route) => !optionalRoutes.has(route)), 'GET /v1/subjects/graph'].sort(),
+  );
 });
 
 test('the ordinary kernel mounts activation commands with their retained operations', () => {

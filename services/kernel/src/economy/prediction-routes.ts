@@ -94,7 +94,6 @@ const failures = {
   401: problemSchema('authentication_required', 'invalid_credentials'),
   403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
   404: problemSchema('not_found'),
-  429: problemSchema('rate_limited'),
   503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
 };
 

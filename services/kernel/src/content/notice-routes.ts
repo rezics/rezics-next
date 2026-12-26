@@ -264,7 +264,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
       {
         params,
         body: strictContentSchema(t.Object({ muteId }, { additionalProperties: false })),
-        response: { 204: t.Void(), ...failures(), 429: problemSchema('rate_limited') },
+        response: { 204: t.Void(), ...failures() },
         detail: {
           operationId: 'notifications.clear_conversation_mute',
           'x-exposure': 'public',
@@ -305,7 +305,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
       {
         params: muteParams,
         body: strictContentSchema(muteState),
-        response: { 200: muteState, ...failures(), 429: problemSchema('rate_limited') },
+        response: { 200: muteState, ...failures() },
         detail: {
           operationId: 'notifications.set_conversation_mute',
           'x-exposure': 'public',
@@ -492,7 +492,6 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
           204: withHeaders(t.Void(), sessionHeader()),
           ...failures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           422: problemSchema('idempotency_conflict', 'too_many_events'),
         },
         detail: {
@@ -538,7 +537,6 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
           204: withHeaders(t.Void(), sessionHeader()),
           ...failures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           422: problemSchema('idempotency_conflict', 'too_many_events'),
         },
         detail: {

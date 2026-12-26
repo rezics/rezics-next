@@ -1,3 +1,4 @@
+import { isReadOnlyOperation } from '../http/write-rate-routes.ts';
 import { requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import { isIP } from 'node:net';
 import type { WriteRateContext, WriteRateLimiter } from './write-rate.ts';
@@ -42,33 +43,19 @@ export function createWriteRateStage(limiter: WriteRateLimiter, options: WriteRa
         : input.routes && mountedRouteCatalogue(input.routes).find(request, input.route);
     const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
     const declaration = detail?.['x-rate-limit'] as RateLimitDeclaration | undefined;
-    // Some private read routes share their authorization action with a write route; trust the mounted verb here.
-    const mountedMethod = mounted?.method.toUpperCase();
-    if (['GET', 'HEAD', 'OPTIONS'].includes(mountedMethod ?? '') && declaration === undefined) {
-      if (detail?.['x-action'] !== undefined) {
-        try {
-          actionLabelOfMountedRoute(mounted);
-        } catch (error) {
-          throwAccessUnavailable(error, context.deadline);
-          throw unavailable();
-        }
+    if (declaration === undefined) {
+      if (detail?.['x-action'] === undefined) {
+        if (isReadOnlyOperation(request.method)) return;
+        throw unavailable();
+      }
+      if (!mounted || !isReadOnlyOperation(mounted.method, detail)) throw unavailable();
+      try {
+        actionLabelOfMountedRoute(mounted);
+      } catch (error) {
+        throwAccessUnavailable(error, context.deadline);
+        throw unavailable();
       }
       return;
-    }
-    if (declaration === undefined) {
-      const action = detail?.['x-action'];
-      // Validated mounted read/list verbs also cover read-only custom methods.
-      if (typeof action === 'string') {
-        try {
-          // Require a nonempty suffix and the absolute end, including for line terminators.
-          if (/:(?:read|list)(?:_[a-z][a-z_]*)?(?![\s\S])/.test(actionLabelOfMountedRoute(mounted))) return;
-        } catch (error) {
-          throwAccessUnavailable(error, context.deadline);
-          throw unavailable();
-        }
-      }
-      if (action === undefined && ['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
-      throw unavailable();
     }
     let units: number;
     try {

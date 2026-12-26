@@ -46,12 +46,12 @@ const failure = () => ({
   404: problemSchema('not_found'),
   409: problemSchema('conflict'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
 });
 function detail(operation: string, scope: string, selling = false) {
   return {
     operationId: 'asset_shop.' + operation,
+    'x-requires-mount': 'asset-shop',
     'x-exposure': selling ? 'gate:selling' : 'gate:purchases',
     'x-action': 'asset_shop:' + scope,
     'x-authority-anchor': 'own-account',
@@ -121,7 +121,11 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
     )
     .post(
       '/v1/assetShop/quote',
-      { body: cart, response: { 200: quoteSchema, ...failure() }, detail: detail('quote', 'read') },
+      {
+        body: cart,
+        response: { 200: quoteSchema, ...failure() },
+        detail: { ...detail('quote', 'read'), 'x-read-only': true },
+      },
       (ctx) => visit(ctx, (shop, request) => shop.quote(request, ctx.body.ids, ctx.body.code)),
     )
     .get(

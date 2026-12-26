@@ -27,7 +27,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',

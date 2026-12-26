@@ -582,7 +582,7 @@ export function definitionRoutes(
           ),
           ...catalogueReadResponses(),
         },
-        detail: catalogueReadDetail('definition_catalogues.resolve_kinds'),
+        detail: { ...catalogueReadDetail('definition_catalogues.resolve_kinds'), 'x-read-only': true },
       },
       async ({ params, body, actor, admission, job }) => {
         try {

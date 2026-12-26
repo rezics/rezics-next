@@ -70,14 +70,12 @@ function writeFailures() {
     403: problemSchema('forbidden'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -208,6 +206,7 @@ export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dep
         },
         detail: {
           operationId: 'media.presentations',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'media:read',
           security: readSecurity,

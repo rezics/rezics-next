@@ -66,6 +66,7 @@ export function profileContributionSearchRoutes(
       },
       detail: {
         operationId: PROFILE_ACTIVITY_OPERATION,
+        'x-read-only': true,
         'x-exposure': 'gate:profile_search',
         'x-private-response': true,
         'x-action': 'subject:read',

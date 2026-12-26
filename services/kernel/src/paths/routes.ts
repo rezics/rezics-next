@@ -105,7 +105,6 @@ export function pathRoutes(app: ReturnType<typeof createApp>, config: Destinatio
           410: problemSchema('command_result_erased'),
           413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
-          429: problemSchema('rate_limited'),
         },
         detail: {
           ...detail('change'),

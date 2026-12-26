@@ -206,7 +206,6 @@ test('HTTP denied replay discloses neither stored body nor receipt and applies e
       problemResponse(error instanceof GrantDeniedError ? new ProblemError('forbidden') : error, {
         method: 'POST',
         id: 'resource-test',
-        action,
       }),
     )
     .post('/fixture/upsert', async () => {

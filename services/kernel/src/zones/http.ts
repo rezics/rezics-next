@@ -374,7 +374,7 @@ export function zoneRoutes(
             'retry-after': t.String(),
           }),
         },
-        detail: { ...detail('read_page', 'zone:read', true), 'x-private-response': true },
+        detail: { ...detail('read_page', 'zone:read', true), 'x-read-only': true, 'x-private-response': true },
       },
       async ({ params, body, actor, request, route, admission, job, session, set }) => {
         const result = await admission.run('normal', job, () =>

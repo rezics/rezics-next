@@ -117,7 +117,7 @@ export function passageNotebookRoutes(
       {
         body: strict(batch),
         response: { 200: preview, ...failures },
-        detail: detail('passage_notebook.preview', 'progress_session:list', true),
+        detail: { ...detail('passage_notebook.preview', 'progress_session:list', true), 'x-read-only': true },
       },
       ({ actor, admission, body, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';

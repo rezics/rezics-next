@@ -36,12 +36,12 @@ const errors = () => ({
   409: problemSchema('conflict'),
   413: problemSchema('content_too_large'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
 });
 function detail(operation: string, scope: string, write = false) {
   return {
     operationId: 'asset_workspace.' + operation,
+    'x-requires-mount': 'asset-workspace',
     'x-exposure': 'gate:personal_library',
     'x-action': 'asset_workspace:' + scope,
     'x-authority-anchor': 'own-account',

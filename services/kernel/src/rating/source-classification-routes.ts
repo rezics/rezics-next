@@ -120,7 +120,7 @@ export function sourceClassificationRouteDeclarations() {
         params,
         body: SourceClassificationBatchInputSchema(),
         response: { 200: SourceClassificationBatchSchema(), ...failures() },
-        detail: detail('rating.source_classifications_read'),
+        detail: { ...detail('rating.source_classifications_read'), 'x-read-only': true },
       },
     },
     route2: {

@@ -158,14 +158,12 @@ const writeFailures = {
   ...failures,
   409: problemSchema('conflict'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema(
     'dependency_unavailable',
     'deadline_exceeded',
     'overloaded',
     'partition_unavailable',
     'transaction_retry_exhausted',
-    'rate_limit_unavailable',
   ),
 };
 
@@ -234,7 +232,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: searchBody,
         response: { 200: lookupResult, ...failures },
-        detail: detail('geo.place_search', 'geo:read'),
+        detail: { ...detail('geo.place_search', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -252,7 +250,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: reverseBody,
         response: { 200: lookupResult, ...failures },
-        detail: detail('geo.place_reverse', 'geo:read'),
+        detail: { ...detail('geo.place_reverse', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -270,7 +268,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: PlaceDetailsInputSchema,
         response: { 200: PlaceDetailsSchema, ...failures },
-        detail: detail('geo.place_get', 'geo:read'),
+        detail: { ...detail('geo.place_get', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';

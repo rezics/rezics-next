@@ -339,11 +339,21 @@ export async function readViewerActions(
         // Only the ordinary projection consumes this packet. Keep the source, container,
         // gate, account and native eligibility decisions on their existing boundaries.
         const reader =
-          !deps.work && selected.size === 2 && selected.get('content.thread')?.length === 1 &&
-          selected.has('content.post') && !bindings.get(type)?.some((b) => b.fixedResourceId !== undefined)
+          !deps.work &&
+          selected.size === 2 &&
+          selected.get('content.thread')?.length === 1 &&
+          selected.has('content.post') &&
+          !bindings.get(type)?.some((b) => b.fixedResourceId !== undefined)
             ? directViewerReader(decisions)
             : undefined;
-        const packet = reader?.(client, { type, ids, readAction: owner.readAction, eligibility, time, actions: candidates });
+        const packet = reader?.(client, {
+          type,
+          ids,
+          readAction: owner.readAction,
+          eligibility,
+          time,
+          actions: candidates,
+        });
         const allowed = packet ? await packet : new Map<string, Readonly<Record<string, { allowed: boolean }>>>();
         for (const action of candidates) {
           if (allowed.has(action)) continue;
@@ -462,6 +472,7 @@ export function viewerActionsRoutes(
       },
       detail: {
         operationId: 'viewer_actions.read',
+        'x-read-only': true,
         'x-action': 'viewer_actions:read',
         'x-exposure': 'public',
         security: [{ bearerAuth: [] }, {}],

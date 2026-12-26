@@ -2,7 +2,9 @@ import { toOpenAPISchema } from '@elysia/openapi';
 import { unwrapSchema } from '@elysia/openapi/openapi';
 import type { AnyElysia } from 'elysia/base';
 import { customMethodPath } from './custom-method.ts';
-import { PROBLEMS, type ProblemCode } from './problem.ts';
+import { createHash } from 'node:crypto';
+import { kernelWriteRateFor } from './write-rate-routes.ts';
+import { problemSchema, PROBLEMS, type ProblemCode } from './problem.ts';
 
 const SECURITY_SCHEMES = {
   bearerAuth: { type: 'http', scheme: 'bearer' },
@@ -28,6 +30,7 @@ type OpenApiDocument = {
   paths: Record<string, Record<string, Operation>>;
   components: {
     schemas: Record<string, unknown>;
+    responses?: Record<string, Response>;
     securitySchemes: typeof SECURITY_SCHEMES;
   };
 };
@@ -215,6 +218,27 @@ function restoreJsonRequestBody(operation: Operation, route: Route): void {
   requestBody.content = { ...(requestBody.content ?? {}), 'application/json': { schema: openApiSchema } };
 }
 
+// Admission runs outside the handler. Compose these problems with all owner-specific variants and headers.
+function publishRateResponses(operation: Operation) {
+  const responses = (operation.responses ??= {});
+  for (const code of ['rate_limited', 'rate_limit_unavailable'] as const) {
+    const status = PROBLEMS[code].status;
+    const response = (responses[status] ??= { description: `Response for status ${status}` });
+    const content = (response.content ??= {});
+    const media = content['application/json'] ?? content['application/problem+json'] ?? {};
+    const schema = unwrapSchema(problemSchema(code));
+    const combined = media.schema ? { anyOf: [media.schema, schema] } : schema;
+    response.content = { 'application/problem+json': { ...media, schema: combined } };
+    response.headers = {
+      ...(isRecord(response.headers) ? response.headers : {}),
+      'Retry-After': {
+        description: 'Seconds until the next attempt when the request budget is exhausted or unavailable.',
+        schema: { type: 'integer', minimum: 1 },
+      },
+    };
+  }
+}
+
 function validateErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
   for (const [status, response] of Object.entries(operation.responses ?? {})) {
     const statusCode = Number(status);
@@ -242,8 +266,65 @@ function canonical(value: unknown): unknown {
   );
 }
 
+// Project first. Never include an invisible operation's schemas or responses in a viewer's document.
+function referencedSchemas(paths: OpenApiDocument['paths'], schemas: Record<string, unknown>) {
+  if (Object.keys(schemas).length === 0) return {};
+  const used: Record<string, unknown> = Object.create(null);
+  function visit(value: unknown) {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isRecord(value)) return;
+    if (typeof value.$ref === 'string' && value.$ref.startsWith('#/components/schemas/')) {
+      const name = value.$ref.split('/')[3]!.replaceAll('~1', '/').replaceAll('~0', '~');
+      if (!Object.hasOwn(schemas, name)) throw new Error(`Missing schema ${name}`);
+      if (!Object.hasOwn(used, name)) {
+        used[name] = schemas[name];
+        visit(used[name]);
+      }
+    }
+    for (const child of Object.values(value)) visit(child);
+  }
+  visit(paths);
+  return used;
+}
+
+/** Input is canonical. Share only byte-identical error responses, including their headers and descriptions. */
 export function formatDocument(document: OpenApiDocument): string {
-  return `${JSON.stringify(canonical(document), null, 2)}\n`;
+  const paths: OpenApiDocument['paths'] = {};
+  const repeated = new Map<string, { status: string; response: Response; uses: Record<string, Response>[] }>();
+  for (const [path, operations] of Object.entries(document.paths)) {
+    const published: Record<string, Operation> = {};
+    paths[path] = published;
+    for (const [method, operation] of Object.entries(operations)) {
+      if (!operation.responses) {
+        published[method] = operation;
+        continue;
+      }
+      const responses = { ...operation.responses };
+      published[method] = { ...operation, responses };
+      for (const [status, response] of Object.entries(responses)) {
+        if (!/^[45]\d\d$/.test(status)) continue;
+        const key = status + JSON.stringify(response);
+        const group = repeated.get(key);
+        if (group) group.uses.push(responses);
+        else repeated.set(key, { status, response, uses: [responses] });
+      }
+    }
+  }
+  const responses: Record<string, Response> = {};
+  for (const [key, { status, response, uses }] of repeated) {
+    if (uses.length < 2) continue;
+    const name = `Problem${status}_${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+    if (Object.hasOwn(responses, name)) throw new Error(`Duplicate component name ${name}`);
+    responses[name] = response;
+    const reference = { $ref: '#/components/responses/' + name };
+    for (const use of uses) use[status] = reference;
+  }
+  const components = {
+    ...(Object.keys(responses).length ? { responses: canonical(responses) } : {}),
+    schemas: canonical(referencedSchemas(document.paths, document.components.schemas)),
+    securitySchemes: document.components.securitySchemes,
+  };
+  return `${JSON.stringify({ ...document, components, paths }, null, 2)}\n`;
 }
 
 export function openApiDocument(app: AnyElysia): OpenApiDocument {
@@ -264,6 +345,11 @@ export function openApiDocument(app: AnyElysia): OpenApiDocument {
       validateSecurity(operation, method, route.path);
       restoreJsonRequestBody(operation, route);
       if (route.hooks?.detail?.['x-body-mode'] !== 'raw') validateRequestBody(operation, method, route.path);
+      const rate = kernelWriteRateFor(app, route) ?? route.hooks?.detail?.['x-rate-limit'];
+      if (rate) {
+        operation['x-rate-limit'] = rate;
+        publishRateResponses(operation);
+      }
       validateErrorResponses(operation, method, route.path, schemas);
     }
   }

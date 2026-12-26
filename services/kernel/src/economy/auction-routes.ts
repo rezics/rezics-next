@@ -155,6 +155,7 @@ function isAuctionPosition(value: readonly (string | number)[]): value is Econom
 function detail(operationId: string, action: 'market:read' | 'market:list' | 'market:buy' | 'market:cancel') {
   return {
     operationId,
+    'x-requires-mount': 'economy-auction',
     'x-exposure': 'gate:economy',
     'x-action': action,
     'x-authority-anchor': 'own-account',
@@ -172,7 +173,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }

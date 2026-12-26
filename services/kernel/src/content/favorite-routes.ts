@@ -49,7 +49,6 @@ const writeFailures = {
   410: problemSchema('command_result_erased'),
   413: problemSchema('content_too_large'),
   422: problemSchema('idempotency_conflict', 'too_many_events'),
-  429: problemSchema('rate_limited'),
 };
 
 function detail(operationId: string, write = false, body = false) {

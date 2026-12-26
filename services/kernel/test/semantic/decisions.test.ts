@@ -595,6 +595,16 @@ test('the kernel contract documents decisions and adoption at their custom-metho
   ] as const) {
     const operation = paths[path]!.post!;
     expect([path, operation.operationId]).toEqual([path, operationId]);
-    expect(Object.keys(operation.responses!).sort()).toEqual(['200', '400', '401', '403', '404', '409', '422', '503']);
+    expect(Object.keys(operation.responses!).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '404',
+      '409',
+      '422',
+      '429',
+      '503',
+    ]);
   }
 });

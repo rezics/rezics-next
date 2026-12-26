@@ -90,14 +90,12 @@ export function mediaImportRoutes(
           403: problemSchema('forbidden'),
           409: problemSchema('conflict'),
           422: problemSchema('idempotency_conflict', 'too_many_events'),
-          429: problemSchema('rate_limited'),
           503: problemSchema(
             'overloaded',
             'deadline_exceeded',
             'partition_unavailable',
             'transaction_retry_exhausted',
             'dependency_unavailable',
-            'rate_limit_unavailable',
           ),
         },
         detail: {

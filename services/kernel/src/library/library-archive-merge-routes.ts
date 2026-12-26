@@ -377,6 +377,7 @@ export function libraryArchiveMergeRoutes(
         },
         detail: {
           ...detail('library_archive_merge.preflight', 'library_entry:read'),
+          'x-read-only': true,
           description: 'Compare selected archive rows and explicit targets. Does not save a review or restore rows.',
         },
       },

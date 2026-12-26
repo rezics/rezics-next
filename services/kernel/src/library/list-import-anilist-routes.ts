@@ -47,7 +47,6 @@ function detail(operation: string) {
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': Object.keys(bundledRelease.types),
     security: [{ bearerAuth: [] }],
-    'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
   };
 }
 async function command<T>(run: () => Promise<T>) {
@@ -98,7 +97,7 @@ export function aniListImportRoutes(
           closed,
         ),
         response: { 200: t.Object({ id, count: t.Integer() }, closed), ...failures() },
-        detail: detail('preview'),
+        detail: writeDetail('preview'),
       },
       ({ actor, body, headers }) =>
         command(() =>
@@ -190,7 +189,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: detail('review'),
+        detail: writeDetail('review'),
       },
       ({ actor, params, body, headers }) => {
         const { ordinal, ...input } = body;
@@ -221,7 +220,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: detail('apply'),
+        detail: writeDetail('apply'),
       },
       ({ actor, params, body, request }) =>
         command(() => imports().apply(actor, params.importId, body.confirmations, request.signal)),
@@ -250,7 +249,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: { ...detail('dates_review'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
+        detail: { ...writeDetail('dates_review'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
       },
       ({ actor, params, body, headers }) =>
         command(() =>
@@ -291,7 +290,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: { ...detail('dates_apply'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
+        detail: { ...writeDetail('dates_apply'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
       },
       ({ actor, params, body, request }) =>
         command(() => imports().applyConsumptionDates(actor, params.importId, body, request.signal)),
@@ -311,7 +310,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: { ...detail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       ({ actor, params, body, headers }) =>
         command(() =>
@@ -380,7 +379,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: { ...detail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       ({ actor, params, body, request }) =>
         command(() =>
@@ -421,7 +420,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: detail('review_labels'),
+        detail: writeDetail('review_labels'),
       },
       ({ actor, params, body, headers }) => {
         const { ordinal, ...input } = body;
@@ -452,7 +451,7 @@ export function aniListImportRoutes(
           ),
           ...failures(),
         },
-        detail: detail('apply_labels'),
+        detail: writeDetail('apply_labels'),
       },
       ({ actor, params, body, request }) =>
         command(() => imports().applyLabels(actor, params.importId, body.confirmations, request.signal)),
@@ -467,11 +466,15 @@ export function aniListImportRoutes(
         headers: headers(),
         body: t.Object({ remove: t.Optional(t.Boolean()) }, closed),
         response: { 200: t.Object({ cancelled: t.Boolean() }, closed), ...failures() },
-        detail: detail('cancel'),
+        detail: writeDetail('cancel'),
       },
       ({ actor, params, body, headers }) =>
         command(() =>
           imports().cancel(actor, params.importId, idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), body.remove),
         ),
     );
+}
+
+function writeDetail(operation: string) {
+  return { ...detail(operation), 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) };
 }

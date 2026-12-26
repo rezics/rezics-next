@@ -52,7 +52,7 @@ function fixture(maximum = 205, source = pool) {
       },
     )
     .post('/report', { detail: detail('report:create', 'report') }, () => ++effects)
-    .post('/read', { detail: detail('subject:read') }, () => 'read')
+    .post('/read', { detail: { ...detail('subject:read'), 'x-read-only': true } }, () => 'read')
     .post('/unknown', { detail: unknownDetail }, () => ++effects);
 }
 const request = (path: string, count?: number, headers: Record<string, string> = {}) =>
@@ -179,8 +179,7 @@ test('the default kernel composition declares every mounted write and installs t
   });
   const writes = mountedRouteCatalogue(app).routes.filter((route) => {
     const detail = route.hooks?.detail as Record<string, unknown> | undefined;
-    const action = detail?.['x-action'];
-    const readOnly = typeof action === 'string' && /:(?:read|list)(?:_[a-z][a-z_]*)?(?![\s\S])/.test(action);
+    const readOnly = detail?.['x-read-only'] === true;
     return !['GET', 'HEAD', 'OPTIONS'].includes(route.method) && !readOnly;
   });
   expect(writes.length).toBeGreaterThan(0);
@@ -305,7 +304,7 @@ test('malformed bearer retains authentication semantics and never spends', async
 });
 
 test('semantic read-only POST failures use the common action-aware problem envelope', async () => {
-  const app = createApp({ pool }).post('/read', { detail: detail('subject:read') }, () => {
+  const app = createApp({ pool }).post('/read', { detail: { ...detail('subject:read'), 'x-read-only': true } }, () => {
     throw new Error('unavailable');
   });
   const response = await app.handle(request('/read'));

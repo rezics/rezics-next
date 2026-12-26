@@ -160,7 +160,6 @@ export function failures() {
     409: problemSchema('stale_cursor', 'media_unavailable'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',
@@ -168,7 +167,6 @@ export function failures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -764,7 +762,10 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
           200: withHeaders(strictContentSchema(KnowledgeDocumentRestorePreviewSchema), responseHeaders),
           ...failures(),
         },
-        detail: portabilityDetail('knowledge_document.restore_preview', false, KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT),
+        detail: {
+          ...portabilityDetail('knowledge_document.restore_preview', false, KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT),
+          'x-read-only': true,
+        },
       },
       async ({ actor, params: { id }, body, admission, job, session }) => {
         requireAccount(actor);
@@ -836,7 +837,10 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
           200: withHeaders(strictContentSchema(KnowledgeNotebookRestorePreviewSchema), responseHeaders),
           ...failures(),
         },
-        detail: portabilityDetail('knowledge_notebook.restore_preview', false, KNOWLEDGE_BACKUP_BYTE_LIMIT),
+        detail: {
+          ...portabilityDetail('knowledge_notebook.restore_preview', false, KNOWLEDGE_BACKUP_BYTE_LIMIT),
+          'x-read-only': true,
+        },
       },
       async ({ actor, body, admission, job, session }) => {
         requireAccount(actor);

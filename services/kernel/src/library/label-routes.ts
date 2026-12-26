@@ -486,6 +486,7 @@ export function personalLabelRoutes(
         },
         detail: {
           ...detail('consolidation_review', 'library_entry:read', false),
+          'x-read-only': true,
           description:
             'Pure review of at most 16 explicit assignments, four per page. Also requires library_entry:update. No confirmation or movement is performed.',
         },

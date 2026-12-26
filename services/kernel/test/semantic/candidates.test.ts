@@ -433,7 +433,7 @@ test('the kernel contract documents proposals, candidates and revisions', () => 
     [
       paths['/v1/subjects/{id}/candidates']!.post!,
       'subject.propose',
-      ['201', '400', '401', '403', '404', '422', '503'],
+      ['201', '400', '401', '403', '404', '422', '429', '503'],
     ],
     [paths['/v1/subjects/{id}/candidates']!.get!, 'subject.list_candidates', ['200', '400', '401', '404', '503']],
     [paths['/v1/subjects/{id}/revisions']!.get!, 'subject.list_revisions', ['200', '400', '401', '404', '503']],

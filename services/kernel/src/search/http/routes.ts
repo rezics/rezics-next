@@ -441,6 +441,7 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.search',
+          'x-read-only': true,
           [requiresNativeAdmission]: true,
           'x-exposure': 'public',
           'x-action': 'subject:read',
@@ -1258,6 +1259,7 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.facets',
+          'x-read-only': true,
           description:
             'Optional languages selects one label per facet value in preference order. Omit it to return all labels.',
           'x-exposure': 'gate:search_advanced',
