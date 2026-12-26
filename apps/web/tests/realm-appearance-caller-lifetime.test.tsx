@@ -109,7 +109,7 @@ const { RealmAppearancePanel } = await import('../src/community/realm-presentati
 const { RealmAppearanceSettings } = await import('../src/community/realm-presentation-settings');
 const { createRealmAppearance } = await import('../src/community/realm-presentation');
 const { createRealmAppearanceCallerLifetime } = await import('../src/community/realm-appearance-caller-lifetime');
-const { configured, image } = await import('../src/kernel/fake/community');
+const { available, configured, image } = await import('../src/kernel/fake/community');
 const { m } = await import('../src/paraglide/messages.js');
 const paraglide = await import('../src/paraglide/runtime.js');
 const originalGetLocale = paraglide.getLocale;
@@ -492,6 +492,51 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     oldHeadResponse.resolve(explicitRules(imageId, revisionId, 'Old head result'));
     await act(async () => tick());
     expect(within(host).queryByText('Old head result')).toBeNull();
+  });
+
+  test('discarding the appearance draft requires confirmation against the still-visible Realm revision', async () => {
+    const writes: RealmAppearanceCommand[] = [];
+    await mountSettings(
+      {
+        ...baseAdapter(),
+        read: async () => ready({ ...available, head: nextHead }),
+        change: async (command) => {
+          writes.push(command);
+          return { kind: 'conflict' };
+        },
+      },
+      ready(available),
+    );
+    const view = within(host);
+    const page = within(host.ownerDocument.body);
+    const banner = within(view.getByRole('group', { name: m.realm_appearance_banner() }));
+    await user.click(banner.getByRole('button', { name: m.realm_appearance_clear() }));
+    const clear = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
+    await user.click(clear.getByRole('button', { name: m.realm_appearance_clear() }));
+    await user.click(view.getByRole('button', { name: m.realm_appearance_save() }));
+    await user.click(await view.findByRole('button', { name: m.realm_appearance_refresh() }));
+    const adopt = () => view.findByRole('button', { name: m.realm_appearance_use_current() });
+    await user.click(await adopt());
+    await page.findByRole('alertdialog');
+
+    // The open confirmation covered only the banner. The new read also changes the attached rules.
+    settingsInitial = ready({
+      ...available,
+      head: id(32),
+      rules: configured.rules,
+      presentation: { ...available.presentation, rules: null },
+    });
+    await paint(<SettingsHarness />);
+    expect(page.queryByRole('alertdialog')).toBeNull();
+    await view.findByText(m.realm_appearance_add_on_save());
+    await view.findByText(m.realm_appearance_remove_on_save());
+    await user.click(await adopt());
+    const dialog = within(await page.findByRole('alertdialog'));
+    await user.click(dialog.getByRole('button', { name: m.realm_appearance_discard() }));
+    await view.findByText(m.realm_appearance_no_rules());
+    expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
+    expect(view.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    expect(writes).toHaveLength(1);
   });
 
   test('the current visit retains uncertain save identity and explicit conflict review uses the current head', async () => {
