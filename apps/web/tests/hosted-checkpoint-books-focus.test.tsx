@@ -25,6 +25,9 @@ const restoreDomGlobals = installDomGlobals({
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 afterAll(async () => {
+  mock.module('../src/library/hosted-checkpoint-read', () => actualRead);
+  mock.module('@tanstack/react-start/server', () => actualServer);
+  mock.module('@tanstack/react-start', () => actualStart);
   mock.restore();
   await window.happyDOM.close();
   restoreDomGlobals();
@@ -35,9 +38,13 @@ const reads: {
   signal: AbortSignal;
   complete: (result: HostedCheckpointResult) => void;
 }[] = [];
-mock.module('@tanstack/react-start', () => start);
-mock.module('@tanstack/react-start/server', () => start);
+const actualStart = { ...(await import('@tanstack/react-start')) };
+const actualServer = { ...(await import('@tanstack/react-start/server')) };
+mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
+mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
+const actualRead = { ...(await import('../src/library/hosted-checkpoint-read')) };
 mock.module('../src/library/hosted-checkpoint-read', () => ({
+  ...actualRead,
   checkLibraryHostedChapter: () => {
     throw new Error('Paging must never check a particular chapter');
   },
