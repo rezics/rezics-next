@@ -728,6 +728,38 @@ pages. Standalone Screen creation remains unchanged.
 Decision: confirmed admitted series membership may enter Episode POST; a failed or omitted relationship is completed
 through the existing relation proposal and never reported as linked from the create response.
 
+### Chapter annotations and reading links
+
+Open **Edit chapters** from the Chapters or Read online tab of a Global table of contents. **Add chapter** searches
+existing Chapters and offers the missing-work creation flow. Choose a type for this placement, enter the
+printed position independently and cite the source. A contributor can also open an existing Chapter and
+use **Edit chapter** to correct its tags, appearances or reading links.
+
+For a long work, jump to a printed number and select up to sixteen entries across the bounded pages.
+Review one change across that selection. The current public Chapter type choices come from
+`GET /v1/subjects/chapter-kinds`. The reviewed [vocabulary](../packages/definitions/src/reviewed-vocabulary.json)
+links each choice to a disclosed Concept. **Unclassified** removes the optional qualifier.
+
+- A type correction replaces only `rezics:chapterKind` on the holder's `rezics:chapter` statement.
+  Each placement keeps its `wdt:P642` discriminator, `schema:position`, other qualifiers and evidence.
+  Two uses of one Chapter can have different types.
+- A tag or appearance proposes `schema:keywords` or `schema:character` on the Chapter itself.
+  Pick the spoiler level and, for an appearance, optionally add a role. Repeated uses share one proposal.
+  A previously occupied slot requires a separate correction against the current selection.
+
+Each reviewed command rechecks its exact slot before the first write and uses its own retry key.
+A lost acknowledgement replays the same body. If the read failed before the write, retry repeats that read.
+The [chapter editor](../apps/web/src/features/catalogue/chapter-annotations.tsx) retains outcomes per entry
+and opens the existing candidate comparison for an acknowledged proposal. Reviewers accept and adopt
+separately. The placement list rereads after selection. Drafts and proposals have no public filter effect.
+
+For an unlinked Web reading, copy its exact link in the reader. Open the matching entry from the chapter
+editor or add it first. On **Edit chapter** choose **Link a reading** and verify the displayed publication
+title. Explicitly select the matching table-of-contents entry to include its statement UUID as
+`rezics:chapterPlacement` on `rezics:hostedChapter`. This distinguishes repeated uses of the Chapter.
+Current Content disclosure determines whether the exact reading is available. Publishing it and proposing
+a catalogue correction require separate permissions.
+
 ## Browser flow: game and visual-novel works
 
 `/{locale}/catalogue/game` is the profile-guided entry in catalogue creation. Game, visual-novel, add-on and
