@@ -23,6 +23,34 @@ SET row_security = off;
 CREATE SCHEMA application_data;
 
 
+--
+-- Name: gamebook_choices(uuid, text, jsonb); Type: FUNCTION; Schema: application_data; Owner: -
+--
+
+CREATE FUNCTION application_data.gamebook_choices(owner_id uuid, page_id text, body jsonb) RETURNS text[]
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT ARRAY(
+    SELECT owner_id::text || '/' || application_data.gamebook_edition(page_id) || '/' || hint.key
+    FROM jsonb_path_query(body, '$.visits[*]') AS v(item)
+    CROSS JOIN LATERAL jsonb_array_elements_text(jsonb_path_query_array(v.item, '$.selected[*]')) AS answer(option_id)
+    CROSS JOIN LATERAL (VALUES (option_id), ('picked:' || (v.item->>'chosenAt') || '/' || option_id)) AS hint(key)
+    WHERE hint.key IS NOT NULL
+  )
+$_$;
+
+
+--
+-- Name: gamebook_edition(text); Type: FUNCTION; Schema: application_data; Owner: -
+--
+
+CREATE FUNCTION application_data.gamebook_edition(record_id text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT split_part(record_id, '/', 1) || '/' || split_part(record_id, '/', 2)
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -93,10 +121,35 @@ ALTER TABLE ONLY application_data.record
 
 
 --
+-- Name: gamebook_catalogue_heads; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE INDEX gamebook_catalogue_heads ON application_data.record USING btree (route, account_id, split_part(record_id, '/'::text, 1), change_no DESC) WHERE ((app = 'gamebook'::text) AND (kind = 'head'::text));
+
+
+--
+-- Name: gamebook_edition_records; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE INDEX gamebook_edition_records ON application_data.record USING btree (route, account_id, application_data.gamebook_edition(record_id), (
+CASE
+    WHEN ((app = 'gamebook'::text) AND (kind = 'page'::text)) THEN (split_part(record_id, '/'::text, 3))::integer
+    ELSE NULL::integer
+END)) WHERE (app = 'gamebook'::text);
+
+
+--
+-- Name: gamebook_recent_heads; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE INDEX gamebook_recent_heads ON application_data.record USING btree (route, account_id, change_no DESC) WHERE ((app = 'gamebook'::text) AND (kind = 'head'::text));
+
+
+--
 -- Name: gamebook_selected_options; Type: INDEX; Schema: application_data; Owner: -
 --
 
-CREATE INDEX gamebook_selected_options ON application_data.record USING gin (jsonb_path_query_array(value, '$."visits"[*]."selected"[*]'::jsonpath)) WHERE ((app = 'gamebook'::text) AND (kind = 'page'::text));
+CREATE INDEX gamebook_selected_options ON application_data.record USING gin (application_data.gamebook_choices(account_id, record_id, value)) WITH (fastupdate=off) WHERE ((app = 'gamebook'::text) AND (kind = 'page'::text));
 
 
 --
