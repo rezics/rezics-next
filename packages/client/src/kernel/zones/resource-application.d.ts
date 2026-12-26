@@ -25,10 +25,12 @@ export declare function requireZoneResourceRuntime(dependencies: ZoneResourceRun
 export declare function resolveZonePage(dependencies: ZoneResourceRuntimeDependencies, actor: ZoneActor, zoneId: string, path: string, deadline: number): Promise<{
     id: string;
     route: string;
+    title: string | null;
 } | null>;
 export declare function zonePageById(dependencies: ZoneResourceRuntimeDependencies, actor: ZoneActor, zoneId: string, pageId: string, deadline: number): Promise<{
     id: string;
     route: string;
+    title: string | null;
 } | null>;
 export { pickZoneName } from '@rezics/composition';
 export { bindZoneResourceAccess, zoneResourceAccess, tryZoneResourceAccess };

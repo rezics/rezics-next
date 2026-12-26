@@ -28,6 +28,7 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
     resolvePage: (actor: ZoneActor, zoneId: string, target: ZonePageTarget, deadline: number) => Promise<{
         id: string;
         route: string;
+        title: string | null;
     } | null>;
     metadata: (actor: ZoneActor, id: string, deadline: number) => Promise<{
         zone: {
