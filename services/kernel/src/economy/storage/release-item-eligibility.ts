@@ -2,6 +2,8 @@ export type ReleaseItemReference = Readonly<{ packageId: string; releaseId: stri
 
 export type ReleaseItemRegistration = Readonly<{
   itemId: string;
+  definitionId?: string;
+  marketable?: boolean;
   holderId: string;
   release: ReleaseItemReference;
 }>;

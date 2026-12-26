@@ -30,6 +30,36 @@ export type WalletBalancePage = Readonly<{
     next: string | null;
 }>;
 export declare const WALLET_BALANCE_PAGE_LIMIT = 100;
+export type InventoryItem = Readonly<{
+    itemId: string;
+    definitionId: string;
+    generation: string;
+    marketable: boolean;
+    reserved: boolean;
+    listingId: string | null;
+    release: {
+        packageId: string;
+        releaseId: string;
+    } | null;
+}>;
+export type InventoryItemPage = Readonly<{
+    items: InventoryItem[];
+    next: string | null;
+}>;
+export type EconomyPageRequest = Readonly<{
+    accountId: string;
+    after?: string;
+    limit: number;
+}>;
+type InventoryRequest = EconomyPageRequest & Readonly<{
+    deadline: number;
+}>;
+export interface EconomyInventoryPort {
+    readonly bookId: string;
+    readonly itemHomeId?: string;
+    listItems(input: InventoryRequest): Promise<EconomyResult<InventoryItemPage>>;
+    listBalances(input: InventoryRequest): Promise<EconomyResult<WalletBalancePage>>;
+}
 export type WalletEntry = Readonly<{
     position: string;
     operationId: string;
@@ -156,11 +186,7 @@ export type SpotFillSettlement = Readonly<{
     feeAccountId: string;
 }>;
 export interface EconomyWalletPort {
-    listBalances(input: Readonly<{
-        accountId: string;
-        after?: string;
-        limit: number;
-    }>): Promise<EconomyResult<WalletBalancePage>>;
+    listBalances(input: EconomyPageRequest): Promise<EconomyResult<WalletBalancePage>>;
     readBalance(input: WalletKey): Promise<EconomyResult<WalletBalance>>;
     readStatement(input: WalletKey & Readonly<{
         before?: string;
@@ -176,7 +202,10 @@ export interface EconomyWalletPort {
 }
 /** Trusted owner operations. HTTP entry points use EconomyWalletPort. */
 export interface EconomyLedger extends EconomyWalletPort {
-    provisionAsset(input: EconomyAsset): Promise<EconomyResult<EconomyAsset>>;
+    provisionAsset(input: EconomyAsset & {
+        readonly inventory?: boolean;
+    }): Promise<EconomyResult<EconomyAsset>>;
+    listInventoryBalances(input: EconomyPageRequest): Promise<EconomyResult<WalletBalancePage>>;
     issue(input: WalletCommand & Readonly<{
         amount: string;
     }>): Promise<EconomyResult<EconomyReceipt>>;

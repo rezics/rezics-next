@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeEconomyMarket, readEconomyMarketConfig } from '../../src/composition/economy-market.ts';
-import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
+import { createNativeEconomyInventory, createNativeEconomyLedger } from '../../src/composition/economy.ts';
 import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
 import { createNativeMarket } from '../../src/economy/storage/market-runner.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -26,6 +26,8 @@ const bookId = `http-market:${crypto.randomUUID()}`;
 const itemHomeId = `http-items:${crypto.randomUUID()}`;
 const marketScope = ['market:read', 'market:list', 'market:buy', 'market:cancel'];
 const base = '/v1/economy/market';
+const inventoryPath = '/v1/economy/inventory/items';
+const inventoryScope = ['inventory:read'];
 const tradePath = `${base}/trades`;
 const itemPath = (itemId: string) => `${base}/items/${itemId}`;
 const assetId = 'test-market-credit';
@@ -99,7 +101,16 @@ beforeAll(async () => {
       routeKey: new Uint8Array(32),
       requestDeadlineMs: 30_000,
       tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(37)]]) },
-      ...(market === undefined ? {} : { economyMarket: market }),
+      ...(market === undefined
+        ? {}
+        : {
+            economyMarket: market,
+            economyInventory: createNativeEconomyInventory(db.pool, {
+              bookId: market.bookId,
+              itemHomeId: market.itemHomeId,
+              node: 'b',
+            }),
+          }),
       writeRate: {
         async spend() {
           return { allowed: true as const };
@@ -161,6 +172,8 @@ test('private market trades a separately eligible published release and recovers
   const buyerToken = await signer(buyer, marketScope);
   const viewerToken = await signer(viewer, marketScope);
   const readOnly = await signer(seller, ['market:read']);
+  const sellerInventory = await signer(seller, inventoryScope);
+  const buyerInventory = await signer(buyer, inventoryScope);
   const writeOnly = await signer(seller, ['market:list', 'market:cancel']);
   const ordinaryToken = await signer(ordinary, marketScope);
   const listingRequest = listingCommand('first-item', 'listing');
@@ -281,6 +294,19 @@ test('private market trades a separately eligible published release and recovers
   });
   expect((await request(ownedPath, buyerToken)).status).toBe(404);
 
+  // Inventory reveals the exact release without the approval evidence or the owner's identity.
+  const copy = {
+    itemId: registration.itemId,
+    definitionId: `release:${release.packageId}:${release.releaseId}`,
+    generation: '1',
+    marketable: true,
+    reserved: true,
+    listingId,
+    release,
+  };
+  expect(await (await request(inventoryPath, sellerInventory)).json()).toEqual({ items: [copy], next: null });
+  expect((await request(ownedPath, sellerInventory)).status).toBe(403);
+  expect((await request(inventoryPath, sellerToken)).status).toBe(403);
   await revoke(seller);
   expect((await request(`${listingPath}/purchases`, buyerToken, operation('buy'))).status).toBe(404);
   expect((await request(listingPath, sellerToken)).status).toBe(403);
@@ -309,6 +335,11 @@ test('private market trades a separately eligible published release and recovers
     listing: { listingId, revision: '1', status: 'purchased' },
   });
 
+  expect(await (await request(inventoryPath, sellerInventory)).json()).toEqual({
+    items: [{ ...copy, listingId: null }],
+    next: null,
+  });
+
   // The item home delivers after escrow, then loses its acknowledgement to the market worker.
   expect(await native.sweep(8)).toMatchObject({
     acknowledged: [`market:prepare_item:${tradeId}`, `market:prepare_funds:${tradeId}`],
@@ -331,6 +362,11 @@ test('private market trades a separately eligible published release and recovers
   const delivered = await deliver();
   expect(delivered).toMatchObject({ kind: 'ok', value: { observedGeneration: 2n } });
   expect(await deliver()).toEqual(delivered);
+  expect(await (await request(inventoryPath, sellerInventory)).json()).toEqual({ items: [], next: null });
+  expect(await (await request(inventoryPath, buyerInventory)).json()).toEqual({
+    items: [{ ...copy, generation: '2', listingId: null, reserved: false }],
+    next: null,
+  });
   expect(await (await request(`${tradePath}/${tradeId}`, buyerToken)).json()).toMatchObject({ status: 'committing' });
 
   const expiry = await db.admin.query(
@@ -584,6 +620,60 @@ test('an owner reads exact market eligibility and a hold without learning anothe
   expect(await (await request(itemPath(otherItem), token)).json()).toEqual({ ...owned, reserved: false });
 });
 
+test('Inventory seeks only the holder’s copies and rechecks grant, scope and cursor on every page', async () => {
+  const token = await signer(viewer, inventoryScope);
+  const registration = { holderId: viewer, itemId: 'copy-a', definitionId: 'figurine', marketable: false };
+  const second = { ...registration, itemId: 'copy-b', marketable: true };
+  expect(await native.custody.register(registration)).toMatchObject({ kind: 'ok' });
+  expect(await native.custody.register({ ...registration, definitionId: 'other' })).toEqual({ kind: 'conflict' });
+  expect(await native.custody.register(second)).toMatchObject({ kind: 'ok' });
+  expect(
+    await native.custody.reserveManagedListing({
+      ...second,
+      bookId: 'test:auction',
+      listingId: 'auction-copy-b',
+      reservationId: 'auction-hold',
+      generation: 1n,
+    }),
+  ).toMatchObject({ kind: 'ok' });
+
+  const first = await request(`${inventoryPath}?limit=1`, token);
+  expect(first.headers.get('cache-control')).toBe('private, no-store');
+  const { items, next } = await first.json();
+  const copy = {
+    itemId: registration.itemId,
+    definitionId: registration.definitionId,
+    generation: '1',
+    marketable: false,
+    reserved: false,
+    listingId: null,
+    release: null,
+  };
+  expect(items).toEqual([copy]);
+  expect(next).toBeString();
+  const query = `?limit=1&cursor=${encodeURIComponent(next)}`;
+  const continuation = inventoryPath + query;
+  expect(await (await request(continuation, token)).json()).toEqual({
+    items: [{ ...copy, itemId: second.itemId, reserved: true, marketable: true }],
+    next: null,
+  });
+  expect((await request(continuation, await signer(seller, inventoryScope))).status).toBe(400);
+  expect((await request(continuation, await signer(ordinary, inventoryScope))).status).toBe(403);
+  expect((await request('/v1/economy/inventory/balances' + query, token)).status).toBe(400);
+  const other = mount(marketFor({ bookId, itemHomeId: 'other-home' }).port);
+  expect((await request(continuation, token, undefined, other)).status).toBe(400);
+  expect(await marketOperations(token, viewer)).toEqual(
+    expect.arrayContaining(['inventory.items', 'inventory.balances']),
+  );
+  await revoke(viewer);
+  try {
+    expect((await request(continuation, token)).status).toBe(403);
+    expect(await marketOperations(token, viewer)).not.toContain('inventory.items');
+  } finally {
+    await grant(viewer);
+  }
+});
+
 test('market configuration has no default and requires complete owner and fee bindings', () => {
   expect(readEconomyMarketConfig({})).toBeUndefined();
   const complete = {
@@ -593,6 +683,7 @@ test('market configuration has no default and requires complete owner and fee bi
     KERNEL_ECONOMY_MARKET_POLICY_VERSION: '12',
   };
   expect(() => readEconomyMarketConfig({ ...complete, KERNEL_ECONOMY_MARKET_FEE_BPS: '10001' })).toThrow();
-  expect(() => readEconomyMarketConfig({ KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: itemHomeId })).toThrow();
+  expect(readEconomyMarketConfig({ KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: itemHomeId })).toBeUndefined();
+  expect(() => readEconomyMarketConfig({ KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID: feeAccountId })).toThrow();
   expect(readEconomyMarketConfig(complete)).toEqual({ itemHomeId, feeAccountId, feeBps: 2500n, policyVersion: 12n });
 });

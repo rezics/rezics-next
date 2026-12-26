@@ -62,6 +62,7 @@
   ["geo:manage",{"anonymous":false}],
   ["geo:read",{"anonymous":false}],
   ["geo:subscribe",{"anonymous":false,"authority":"own-account"}],
+  ["inventory:read",{"anonymous":false,"authority":"own-account"}],
   ["knowledge_notebook:read",{"anonymous":false,"x-resource-types":["content.knowledge_notebook"]}],
   ["knowledge_notebook:revise",{"anonymous":false,"x-resource-types":["content.knowledge_notebook"]}],
   ["launcher:moderate",{"anonymous":false}],

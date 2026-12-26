@@ -429,7 +429,7 @@
         "services/kernel/src/economy/storage/item-custody.ts",
         "services/kernel/src/economy/storage/spot-store.ts"
       ],
-      "allowedDependencies": ["kernel-economy-contract", "kernel-economy-core"],
+      "allowedDependencies": ["kernel-economy-contract", "kernel-economy-core", "kernel-platform"],
       "capabilities": ["economy-ledger"],
       "postgresPaths": ["services/kernel/src/economy/ledger.ts", "services/kernel/src/economy/storage/**"]
     },
@@ -1098,6 +1098,7 @@
         "services/kernel/src/work/**",
         "services/kernel/src/http/**",
         "services/kernel/src/economy/routes.ts",
+        "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",

@@ -1,5 +1,13 @@
 import type { PoolClient } from 'pg';
-import { isEconomyBookId } from '../contract.ts';
+import { pg } from '../../database/pg-fragment.ts';
+import {
+  isEconomyBookId,
+  WALLET_BALANCE_PAGE_LIMIT,
+  type EconomyPageRequest,
+  type EconomyResult,
+  type InventoryItem,
+  type InventoryItemPage,
+} from '../contract.ts';
 import type { MarketItemReservationProof, MarketListingProof, MarketTradeAck } from '../market/trade.ts';
 import { encodeMarketRecord } from './market-codec.ts';
 import type { MarketOwnerProofs, MarketStoreDatabase } from './market-store.ts';
@@ -43,11 +51,14 @@ export interface ItemCustodyAuthority {
 export type CustodiedItem = Readonly<{
   homeId: string;
   itemId: string;
+  definitionId: string;
   holderId: string;
   generation: bigint;
   marketable: boolean;
   releaseSource: ReleaseItemEvidence | null;
 }>;
+
+type ItemRegistration = Readonly<{ itemId: string; holderId: string; marketable: boolean; definitionId?: string }>;
 
 type ItemReservation = Readonly<{
   bookId: string;
@@ -128,13 +139,16 @@ async function lockOperation(client: Query, type: 'listing' | 'trade', homeId: s
   );
 }
 
+// An issuer can supply a group. Otherwise copies of one release share its source identity.
+const definition = pg`COALESCE(item.definition_id,
+  'release:' || (item.release_source ->> 'packageId') || ':' || (item.release_source ->> 'releaseId'), item.item_id)`;
+
 async function loadItem(client: Query, homeId: string, itemId: string, lock = false): Promise<CustodiedItem | null> {
-  const { rows } = await client.query<ItemRow>(
-    `SELECT home_id AS "homeId", item_id AS "itemId", holder_id AS "holderId", generation::text, marketable,
-        release_source AS "releaseSource"
-     FROM economy.market_item WHERE home_id = $1 AND item_id = $2 ${lock ? 'FOR UPDATE' : ''}`,
-    [homeId, itemId],
-  );
+  const query =
+    pg`SELECT home_id AS "homeId", item_id AS "itemId", holder_id AS "holderId", generation::text, marketable,
+        ${definition} AS "definitionId", release_source AS "releaseSource"
+     FROM economy.market_item item WHERE home_id = ${homeId} AND item_id = ${itemId} ${lock ? pg`FOR UPDATE` : pg``}`.compile();
+  const { rows } = await client.query<ItemRow>(query.text, query.values);
   const row = rows[0];
   return row ? { ...row, generation: BigInt(row.generation) } : null;
 }
@@ -311,27 +325,97 @@ async function applyItemTrade(
   }
 }
 
+// A managed hold has no deadline. Preparation and abort fences outlive a fixed-price offer.
+const heldReservation = pg`LEFT JOIN LATERAL (
+  SELECT book_id, listing_id, reservation_id, protected_until, phase
+  FROM economy.market_item_listing
+  WHERE home_id = item.home_id AND item_id = item.item_id
+    AND holder_id = item.holder_id AND generation = item.generation
+    AND phase IN ('reserved', 'prepared', 'fenced')
+    AND (phase <> 'reserved' OR protected_until IS NULL
+      OR protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
+  LIMIT 1
+) hold ON true`;
+
+/** Resolve the holder, current generation, reservation and manageable listing in one statement snapshot. */
+export async function listInventoryItems(
+  client: Query,
+  homeId: string,
+  bookId: string,
+  input: EconomyPageRequest,
+): Promise<EconomyResult<InventoryItemPage>> {
+  const { accountId, after, limit } = input;
+  if (
+    !custodyKey.test(homeId) ||
+    !isEconomyBookId(bookId) ||
+    !custodyKey.test(accountId) ||
+    (after !== undefined && !custodyKey.test(after)) ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > WALLET_BALANCE_PAGE_LIMIT
+  )
+    return { kind: 'invalid_operation' };
+  const query = pg`WITH page AS MATERIALIZED (
+          SELECT home_id, item_id, holder_id, generation, marketable, definition_id, release_source
+          FROM economy.market_item
+          WHERE home_id = ${homeId} AND holder_id = ${accountId} AND item_id > ${after ?? ''}
+          ORDER BY item_id LIMIT ${limit + 1}
+        )
+        SELECT item.item_id AS "itemId", ${definition} AS "definitionId",
+          item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
+          offer.listing_id AS "listingId",
+          CASE WHEN item.release_source IS NOT NULL THEN jsonb_build_object(
+            'packageId', item.release_source ->> 'packageId', 'releaseId', item.release_source ->> 'releaseId'
+          ) END AS release
+        FROM page item
+        ${heldReservation}
+        LEFT JOIN LATERAL (
+          SELECT listing_id FROM economy.market_listing
+          WHERE book_id = ${bookId} AND book_id = hold.book_id AND listing_id = hold.listing_id
+            AND item_home_id = item.home_id AND item_id = item.item_id AND reservation_id = hold.reservation_id
+            AND hold.protected_until IS NOT NULL AND hold.phase = 'reserved' AND item.marketable
+            AND listing_id ~ '^[0-9a-f]{64}$' AND payload ->> 'status' = 'open'
+            AND payload #>> '{item,holderId}' = item.holder_id
+            AND payload #>> '{item,generation,$marketInteger}' = item.generation::text
+            AND (payload #>> '{expiresAt,$marketInteger}')::bigint >
+              floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint
+          LIMIT 1
+        ) offer ON true
+        ORDER BY item.item_id`.compile();
+  const { rows } = await client.query<InventoryItem>(query.text, query.values);
+  const items = rows.slice(0, limit);
+  return { kind: 'ok', value: { items, next: rows.length > limit ? items.at(-1)!.itemId : null } };
+}
+
+function validRegistration(input: ItemRegistration | ReleaseItemRegistration) {
+  const valid = (id: string) => typeof id === 'string' && custodyKey.test(id);
+  return (
+    valid(input.itemId) && valid(input.holderId) && (input.definitionId === undefined || valid(input.definitionId))
+  );
+}
+
 /** Trusted item-home operations. The HTTP boundary must admit the current actor before invoking them. */
 export function createItemCustody(database: MarketStoreDatabase, homeId: string, authority: ItemCustodyAuthority) {
   if (!custodyKey.test(homeId)) throw new Error('Invalid item custody home ID');
 
   function registerItem(
-    input: Readonly<{ itemId: string; holderId: string; marketable: boolean }>,
+    input: ItemRegistration,
     releaseSource: ReleaseItemEvidence | null,
   ): Promise<Result<{ itemId: string }>> {
     const source = releaseSource === null ? null : JSON.stringify(releaseSource);
+    const values = [homeId, input.itemId, input.holderId, input.marketable, source, input.definitionId ?? null];
     return database.transaction(async (client) => {
       const { rowCount } = await client.query(
-        `INSERT INTO economy.market_item (home_id, item_id, initial_holder_id, holder_id, marketable, release_source)
-         VALUES ($1, $2, $3, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING`,
-        [homeId, input.itemId, input.holderId, input.marketable, source],
+        `INSERT INTO economy.market_item (home_id, item_id, initial_holder_id, holder_id, marketable, release_source, definition_id)
+         VALUES ($1, $2, $3, $3, $4, $5::jsonb, $6) ON CONFLICT DO NOTHING`,
+        values,
       );
       if (rowCount === 1) return ok({ itemId: input.itemId });
       const existing = await client.query(
         `SELECT 1 FROM economy.market_item
          WHERE home_id = $1 AND item_id = $2 AND initial_holder_id = $3 AND marketable = $4
-           AND release_source IS NOT DISTINCT FROM $5::jsonb`,
-        [homeId, input.itemId, input.holderId, input.marketable, source],
+           AND release_source IS NOT DISTINCT FROM $5::jsonb AND definition_id IS NOT DISTINCT FROM $6`,
+        values,
       );
       return existing.rowCount === 1 ? ok({ itemId: input.itemId }) : { kind: 'conflict' };
     });
@@ -434,43 +518,34 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       if (!custodyKey.test(input.itemId) || !custodyKey.test(input.holderId) || !isEconomyBookId(input.bookId))
         return Promise.resolve(null);
       return database.read(async (client) => {
-        const { rows } = await client.query<HeldItemListingState>(
-          `SELECT item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
-                  CASE WHEN hold.protected_until IS NOT NULL AND hold.book_id = $4
-                    AND hold.holder_id = item.holder_id AND hold.generation = item.generation
+        const query = pg`SELECT item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
+                  CASE WHEN hold.protected_until IS NOT NULL AND hold.book_id = ${input.bookId}
                     THEN hold.listing_id END AS "listingId"
            FROM economy.market_item item
-           LEFT JOIN economy.market_item_listing hold
-             ON hold.home_id = item.home_id AND hold.item_id = item.item_id
-             AND hold.phase IN ('reserved', 'prepared', 'fenced')
-             AND (hold.phase <> 'reserved'
-               OR hold.protected_until IS NULL
-               OR hold.protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
-           WHERE item.home_id = $1 AND item.item_id = $2 AND item.holder_id = $3`,
-          [homeId, input.itemId, input.holderId, input.bookId],
-        );
+           ${heldReservation}
+           WHERE item.home_id = ${homeId} AND item.item_id = ${input.itemId} AND item.holder_id = ${input.holderId}`.compile();
+        const { rows } = await client.query<HeldItemListingState>(query.text, query.values);
         return rows[0] ?? null;
       });
     },
 
-    register(
-      input: Readonly<{ itemId: string; holderId: string; marketable: boolean }>,
-    ): Promise<Result<{ itemId: string }>> {
-      if (![input.itemId, input.holderId].every((id) => custodyKey.test(id)) || typeof input.marketable !== 'boolean')
+    register(input: ItemRegistration): Promise<Result<{ itemId: string }>> {
+      if (!validRegistration(input) || typeof input.marketable !== 'boolean')
         return Promise.resolve({ kind: 'invalid_request' });
       return registerItem(input, null);
     },
 
     async registerReleaseItem(input: ReleaseItemRegistration): Promise<Result<{ itemId: string }>> {
       if (
-        ![input.itemId, input.holderId].every((id) => custodyKey.test(id)) ||
+        !validRegistration(input) ||
+        (input.marketable !== undefined && typeof input.marketable !== 'boolean') ||
         !validReleaseItemReference(input.release)
       )
         return { kind: 'invalid_request' };
       if (!authority.releaseItems) return { kind: 'not_eligible' };
       const source = await resolveReleaseItemEvidence(authority.releaseItems, homeId, input);
       if (!source) return { kind: 'not_eligible' };
-      return registerItem({ ...input, marketable: true }, source);
+      return registerItem({ ...input, marketable: input.marketable ?? true }, source);
     },
 
     async reserveListing(input: ListingReservation): Promise<Result<MarketListingProof>> {

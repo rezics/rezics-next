@@ -172,6 +172,7 @@ CREATE TABLE economy.asset (
     asset_id text NOT NULL,
     scale smallint NOT NULL,
     transferable boolean NOT NULL,
+    inventory boolean DEFAULT false NOT NULL,
     CONSTRAINT asset_asset_id_check CHECK (((char_length(asset_id) >= 1) AND (char_length(asset_id) <= 64))),
     CONSTRAINT asset_book_id_check CHECK (((char_length(book_id) >= 1) AND (char_length(book_id) <= 64))),
     CONSTRAINT asset_scale_check CHECK (((scale >= 0) AND (scale <= 18)))
@@ -688,8 +689,10 @@ CREATE TABLE economy.market_item (
     generation bigint DEFAULT 1 NOT NULL,
     marketable boolean NOT NULL,
     release_source jsonb,
+    definition_id text,
+    CONSTRAINT market_item_definition_id_check CHECK (((char_length(definition_id) >= 1) AND (char_length(definition_id) <= 64))),
     CONSTRAINT market_item_generation_check CHECK ((generation > 0)),
-    CONSTRAINT market_item_release_source_valid CHECK (((release_source IS NULL) OR ((marketable AND (jsonb_typeof(release_source) = 'object'::text) AND (release_source ?& ARRAY['packageId'::text, 'releaseId'::text, 'repository'::text, 'commit'::text, 'license'::text, 'decisionId'::text, 'policyVersion'::text]) AND ((length((release_source ->> 'packageId'::text)) >= 1) AND (length((release_source ->> 'packageId'::text)) <= 160)) AND ((length((release_source ->> 'releaseId'::text)) >= 1) AND (length((release_source ->> 'releaseId'::text)) <= 128)) AND ((length((release_source ->> 'repository'::text)) >= 1) AND (length((release_source ->> 'repository'::text)) <= 2048)) AND ((length((release_source ->> 'commit'::text)) >= 1) AND (length((release_source ->> 'commit'::text)) <= 128)) AND ((length((release_source ->> 'license'::text)) >= 1) AND (length((release_source ->> 'license'::text)) <= 128)) AND ((length((release_source ->> 'decisionId'::text)) >= 1) AND (length((release_source ->> 'decisionId'::text)) <= 128)) AND ((length((release_source ->> 'policyVersion'::text)) >= 1) AND (length((release_source ->> 'policyVersion'::text)) <= 128))) IS TRUE)))
+    CONSTRAINT market_item_release_source_valid CHECK (((release_source IS NULL) OR (((jsonb_typeof(release_source) = 'object'::text) AND (release_source ?& ARRAY['packageId'::text, 'releaseId'::text, 'repository'::text, 'commit'::text, 'license'::text, 'decisionId'::text, 'policyVersion'::text]) AND ((length((release_source ->> 'packageId'::text)) >= 1) AND (length((release_source ->> 'packageId'::text)) <= 160)) AND ((length((release_source ->> 'releaseId'::text)) >= 1) AND (length((release_source ->> 'releaseId'::text)) <= 128)) AND ((length((release_source ->> 'repository'::text)) >= 1) AND (length((release_source ->> 'repository'::text)) <= 2048)) AND ((length((release_source ->> 'commit'::text)) >= 1) AND (length((release_source ->> 'commit'::text)) <= 128)) AND ((length((release_source ->> 'license'::text)) >= 1) AND (length((release_source ->> 'license'::text)) <= 128)) AND ((length((release_source ->> 'decisionId'::text)) >= 1) AND (length((release_source ->> 'decisionId'::text)) <= 128)) AND ((length((release_source ->> 'policyVersion'::text)) >= 1) AND (length((release_source ->> 'policyVersion'::text)) <= 128))) IS TRUE)))
 );
 
 
@@ -863,6 +866,7 @@ CREATE TABLE economy."position" (
     restricted bigint DEFAULT 0 NOT NULL,
     revision bigint DEFAULT 0 NOT NULL,
     account_role text DEFAULT 'wallet'::text NOT NULL,
+    inventory boolean DEFAULT false NOT NULL,
     CONSTRAINT position_account_role_check CHECK ((account_role = ANY (ARRAY['wallet'::text, 'issuer'::text, 'provider_clearing'::text, 'chargeback_receivable'::text, 'creator_expense'::text, 'creator_payable'::text]))),
     CONSTRAINT position_balance_by_role_check CHECK ((((account_role = 'wallet'::text) AND ((posted)::numeric >= ((held)::numeric + (restricted)::numeric))) OR ((account_role = 'creator_payable'::text) AND (posted >= held) AND (restricted = 0)) OR ((account_role <> ALL (ARRAY['wallet'::text, 'creator_payable'::text])) AND (held = 0) AND (restricted = 0)))),
     CONSTRAINT position_check CHECK (((held >= 0) AND (restricted >= 0))),
@@ -1172,6 +1176,14 @@ CREATE TABLE economy.spot_settlement (
     CONSTRAINT spot_settlement_digest_check CHECK ((octet_length(digest) = 32)),
     CONSTRAINT spot_settlement_fill_id_check CHECK (((char_length(fill_id) >= 1) AND (char_length(fill_id) <= 255)))
 );
+
+
+--
+-- Name: asset asset_inventory_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.asset
+    ADD CONSTRAINT asset_inventory_key UNIQUE (book_id, asset_id, inventory);
 
 
 --
@@ -1844,6 +1856,13 @@ CREATE INDEX hold_due_idx ON economy.hold USING btree (book_id, expires_at, asse
 
 
 --
+-- Name: market_item_holder_page; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX market_item_holder_page ON economy.market_item USING btree (home_id, holder_id, item_id);
+
+
+--
 -- Name: market_item_release_decision; Type: INDEX; Schema: economy; Owner: -
 --
 
@@ -1925,6 +1944,13 @@ CREATE INDEX pending_deposit_wallet_asset_page ON economy.pending_deposit USING 
 --
 
 CREATE INDEX position_expirable_credit_idx ON economy."position" USING btree (book_id, asset_id, account_id) WHERE ((account_role = 'wallet'::text) AND (posted > 0));
+
+
+--
+-- Name: position_inventory_page; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX position_inventory_page ON economy."position" USING btree (book_id, account_id, asset_id) WHERE ((account_role = 'wallet'::text) AND inventory AND (posted > 0));
 
 
 --
@@ -2491,11 +2517,11 @@ ALTER TABLE ONLY economy.pending_deposit
 
 
 --
--- Name: position position_book_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+-- Name: position position_asset_inventory_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
 --
 
 ALTER TABLE ONLY economy."position"
-    ADD CONSTRAINT position_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
+    ADD CONSTRAINT position_asset_inventory_fkey FOREIGN KEY (book_id, asset_id, inventory) REFERENCES economy.asset(book_id, asset_id, inventory);
 
 
 --

@@ -5,7 +5,11 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeEconomyTestFunding } from '../../src/composition/economy-test-funding.ts';
 import type { EconomyWalletPort, WalletBalancePage } from '../../src/economy/contract.ts';
-import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
+import {
+  createNativeEconomyInventory,
+  createNativeEconomyLedger,
+  createNativeEconomyWallet,
+} from '../../src/composition/economy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -78,6 +82,7 @@ let senderToken: string;
 let readOnlyToken: string;
 let ordinaryToken: string;
 let nativeSenderToken: string;
+let inventoryToken: string;
 let nativeReceiverToken: string;
 let nativeTransferOnlyToken: string;
 let receiptOwnerToken: string;
@@ -177,11 +182,17 @@ beforeAll(async () => {
     sign(receiptReader, ['wallet:read']),
     sign(receiptOwner, ['wallet:transfer']),
   ]);
+  inventoryToken = await sign(nativeSender, ['inventory:read']);
   mount = (port?: EconomyWalletPort) =>
     createKernel({
       pool: db.pool,
       routeKey: new Uint8Array(32),
-      ...(port === undefined ? {} : { economy: port }),
+      ...(port === undefined
+        ? {}
+        : {
+            economy: port,
+            economyInventory: createNativeEconomyInventory(db.pool, { bookId, node: 'b' }),
+          }),
       writeRate: {
         async spend() {
           return { allowed: true as const };
@@ -397,6 +408,8 @@ test('signed wallet discovery pages native positions and pending-only assets wit
   const unknownBalanceAsset = 'g-provisioned';
   const controlAsset = 'h-control';
   const moreAssets = Array.from({ length: 17 }, (_, index) => `w-${index.toString().padStart(2, '0')}`);
+  const heldAsset = moreAssets.at(-1)!;
+  const materials = new Set([pendingAsset, overlapAsset, zeroAsset, heldAsset]);
   for (const id of [
     pendingAsset,
     overlapAsset,
@@ -407,7 +420,9 @@ test('signed wallet discovery pages native positions and pending-only assets wit
     controlAsset,
     ...moreAssets,
   ]) {
-    expect(await ledger.provisionAsset({ id, scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
+    expect(
+      await ledger.provisionAsset({ id, scale: 0, transferable: true, inventory: materials.has(id) }),
+    ).toMatchObject({ kind: 'ok' });
   }
   for (const [id, accountId, amount] of [
     [overlapAsset, nativeSender, '9007199254740993'],
@@ -504,6 +519,20 @@ test('signed wallet discovery pages native positions and pending-only assets wit
     [endsAt],
   );
 
+  expect(await ledger.provisionAsset({ id: assetId, scale: 0, transferable: true, inventory: true })).toEqual({
+    kind: 'operation_conflict',
+  });
+  expect(
+    await ledger.reserve({
+      accountId: nativeSender,
+      assetId: heldAsset,
+      holdId: 'all-materials',
+      operationId: 'reserve-all-materials',
+      amount: '1',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }),
+  ).toMatchObject({ kind: 'ok' });
+
   async function page(query = '', token = nativeSenderToken): Promise<WalletBalancePage> {
     const response = await request(`${walletsPath}${query}`, token, undefined, nativeApp);
     expect(response.status).toBe(200);
@@ -559,6 +588,31 @@ test('signed wallet discovery pages native positions and pending-only assets wit
     expect(point.status).toBe(200);
     expect(await point.json()).toEqual(view);
   }
+  // No item home is installed here. Inventory still returns confirmed materials through the same book.
+  const inventoryPath = '/v1/economy/inventory/balances';
+  const inventory = (suffix = '') => request(inventoryPath + suffix, inventoryToken, undefined, nativeApp);
+  expect((await request(inventoryPath, nativeSenderToken, undefined, nativeApp)).status).toBe(403);
+  expect((await request(walletsPath, inventoryToken, undefined, nativeApp)).status).toBe(403);
+  expect((await request('/v1/economy/inventory/items', inventoryToken, undefined, nativeApp)).status).toBe(404);
+  const materialsPage = await inventory('?limit=1');
+  expect(materialsPage.headers.get('cache-control')).toBe('private, no-store');
+  const { balances, next } = await materialsPage.json();
+  expect(balances).toEqual([first.balances[1]]);
+  expect(next).toBeString();
+  const continuation = `?limit=1&cursor=${encodeURIComponent(next)}`;
+  expect(await (await inventory(continuation)).json()).toEqual({
+    balances: [
+      {
+        asset: { id: heldAsset, scale: 0, transferable: true },
+        posted: '1',
+        held: '1',
+        pending: '0',
+        restricted: '0',
+        available: '0',
+      },
+    ],
+    next: null,
+  });
   const history = await request(`${walletsPath}/${zeroAsset}/statement`, nativeSenderToken, undefined, nativeApp);
   expect(history.status).toBe(200);
   expect((await history.json()).entries.map((entry: { kind: string }) => entry.kind)).toEqual(['transfer', 'issue']);
@@ -596,6 +650,7 @@ test('signed wallet discovery pages native positions and pending-only assets wit
     expect((await request(walletsPath, token, undefined, nativeApp)).status).toBe(403);
   }
   const closedApp = mount();
+  expect((await request(inventoryPath, inventoryToken, undefined, closedApp)).status).toBe(503);
   expect((await request(walletsPath, undefined, undefined, closedApp)).status).toBe(403);
   const unbound = await request(walletsPath, nativeSenderToken, undefined, closedApp);
   expect(unbound.status).toBe(503);
@@ -607,6 +662,7 @@ test('signed wallet discovery pages native positions and pending-only assets wit
   expect(
     (await request(`${walletsPath}?limit=1&after=${overlapAsset}`, nativeSenderToken, undefined, nativeApp)).status,
   ).toBe(403);
+  expect((await inventory(continuation)).status).toBe(403);
   await expect(nativeWallet.listBalances({ accountId: nativeSender, limit: 20 })).rejects.toMatchObject({
     code: 'platform_closed',
   });

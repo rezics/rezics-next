@@ -6,6 +6,7 @@ import type {
   CreatorRail,
 } from './storage/creator-contract.ts';
 import type { PoolClient } from 'pg';
+import { pg } from '../database/pg-fragment.ts';
 import {
   isEconomyBookId,
   WALLET_BALANCE_PAGE_LIMIT,
@@ -13,6 +14,7 @@ import {
   type EconomyAsset,
   type EconomyFailure,
   type EconomyLedger,
+  type EconomyPageRequest,
   type EconomyReceipt,
   type EconomyResult,
   type ExpiredAssetProgram,
@@ -21,6 +23,7 @@ import {
   type HoldAllocationPurpose,
   type SpotFillSettlement,
   type WalletBalance,
+  type WalletBalancePage,
   type WalletEntry,
 } from './contract.ts';
 
@@ -119,7 +122,8 @@ type AllocationRow = Omit<HoldAllocation, 'allocatedAt' | 'resolvedAt'> & {
   allocatedAt: Date;
   resolvedAt: Date | null;
 };
-type Context = Readonly<{ client: Query; bookId: string; asset: EconomyAsset; accountId: string }>;
+type AssetDefinition = EconomyAsset & Readonly<{ inventory: boolean }>;
+type Context = Readonly<{ client: Query; bookId: string; asset: AssetDefinition; accountId: string }>;
 type Namespace = 'wallet' | 'owner';
 type Plan = Readonly<{
   deltas: readonly Delta[];
@@ -185,19 +189,21 @@ function available(position: Pick<Position, 'posted' | 'held' | 'restricted'>): 
   return BigInt(position.posted) - BigInt(position.held) - BigInt(position.restricted);
 }
 
-const walletBalanceColumns = `asset.asset_id AS id, asset.scale, asset.transferable,
+const walletBalanceColumns = pg`asset.asset_id AS id, asset.scale, asset.transferable,
   COALESCE(position.account_role, 'wallet') AS "accountRole",
   COALESCE(position.posted, 0)::text AS posted, COALESCE(position.held, 0)::text AS held,
   (CASE WHEN program.expires_at <= statement_timestamp()
     THEN COALESCE(position.posted - position.held, 0)
     ELSE COALESCE(position.restricted, 0) END)::text AS restricted,
   COALESCE(pending.units, 0)::text AS pending`;
-const walletBalanceJoins = `LEFT JOIN economy.asset_program AS program
+function walletBalanceJoins(account: ReturnType<typeof pg>) {
+  return pg`LEFT JOIN economy.asset_program AS program
     ON program.book_id = asset.book_id AND program.asset_id = asset.asset_id
   LEFT JOIN economy.position AS position
-    ON position.book_id = asset.book_id AND position.asset_id = asset.asset_id AND position.account_id = $3
+    ON position.book_id = asset.book_id AND position.asset_id = asset.asset_id AND position.account_id = ${account}
   LEFT JOIN economy.pending_deposit AS pending
-    ON pending.book_id = asset.book_id AND pending.asset_id = asset.asset_id AND pending.wallet_id = $3`;
+    ON pending.book_id = asset.book_id AND pending.asset_id = asset.asset_id AND pending.wallet_id = ${account}`;
+}
 
 function walletBalanceOf(row: BalanceRow): WalletBalance {
   const { id, scale, transferable, posted, held, restricted, pending } = row;
@@ -211,9 +217,9 @@ function walletBalanceOf(row: BalanceRow): WalletBalance {
   };
 }
 
-async function getAsset(client: Query, bookId: string, assetId: string): Promise<EconomyAsset | undefined> {
-  const result = await client.query<EconomyAsset>(
-    'SELECT asset_id AS id, scale, transferable FROM economy.asset WHERE book_id = $1 AND asset_id = $2',
+async function getAsset(client: Query, bookId: string, assetId: string): Promise<AssetDefinition | undefined> {
+  const result = await client.query<AssetDefinition>(
+    'SELECT asset_id AS id, scale, transferable, inventory FROM economy.asset WHERE book_id = $1 AND asset_id = $2',
     [bookId, assetId],
   );
   return result.rows[0];
@@ -288,11 +294,11 @@ async function lockPositions(
   const { client, bookId, asset } = context;
   const roleOf = (id: string): AccountRole => controls.get(id) ?? (id === issuerAccount ? 'issuer' : 'wallet');
   await client.query(
-    `INSERT INTO economy.position (book_id, asset_id, account_id, account_role)
-     SELECT $1, $2, account_id, account_role
+    `INSERT INTO economy.position (book_id, asset_id, account_id, account_role, inventory)
+     SELECT $1, $2, account_id, account_role, $5
        FROM unnest($3::uuid[], $4::text[]) AS keys(account_id, account_role) ORDER BY account_id
      ON CONFLICT DO NOTHING`,
-    [bookId, asset.id, keys, keys.map(roleOf)],
+    [bookId, asset.id, keys, keys.map(roleOf), asset.inventory],
   );
   const result = await client.query<Position>(
     `SELECT account_id::text AS "accountId", account_role AS "accountRole", posted::text, held::text, restricted::text, revision::text
@@ -599,6 +605,54 @@ export function createEconomyLedger(
   bookId: string,
 ): EconomyLedger & NativeFundingLedger & { creatorClearing: CreatorClearing } {
   if (!isEconomyBookId(bookId)) throw new TypeError('Invalid Economy book ID');
+
+  function listBalances(
+    input: EconomyPageRequest,
+    view: 'wallet' | 'inventory',
+  ): Promise<EconomyResult<WalletBalancePage>> {
+    const accountId = walletAccount(input.accountId);
+    const { limit } = input;
+    if (
+      accountId === null ||
+      (input.after !== undefined && !validIdentifier(input.after)) ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > WALLET_BALANCE_PAGE_LIMIT
+    )
+      return Promise.resolve(failure('invalid_operation'));
+    return database.read(async (client) => {
+      const book = pg`${bookId}`;
+      const owner = pg`${accountId}`;
+      const after = pg`${input.after ?? ''}`;
+      const size = pg`${limit + 1}`;
+      // Seek the partial index before the limit. Only Wallet also includes zero and pending-only positions.
+      const positions = pg`SELECT asset_id FROM economy.position
+        WHERE book_id = ${book} AND account_id = ${owner} AND account_role = 'wallet' AND asset_id > ${after}
+          ${view === 'inventory' ? pg`AND inventory AND posted > 0` : pg``}
+        ORDER BY asset_id LIMIT ${size}`;
+      const page =
+        view === 'inventory'
+          ? positions
+          : pg`
+        (${positions}) UNION
+        (SELECT asset_id FROM economy.pending_deposit
+         WHERE book_id = ${book} AND wallet_id = ${owner} AND units > 0 AND asset_id > ${after}
+         ORDER BY asset_id LIMIT ${size})
+        ORDER BY asset_id LIMIT ${size}`;
+      const query = pg`WITH page AS MATERIALIZED (${page})
+           SELECT ${walletBalanceColumns}
+           FROM page JOIN economy.asset AS asset ON asset.book_id = ${book} AND asset.asset_id = page.asset_id
+           ${walletBalanceJoins(owner)}
+           ORDER BY page.asset_id`.compile();
+      const { rows } = await client.query<BalanceRow>(query.text, query.values);
+      const shown = rows.slice(0, limit);
+      if (shown.some((row) => row.accountRole !== 'wallet')) return failure('invalid_operation');
+      return success({
+        balances: shown.map(walletBalanceOf),
+        next: rows.length > limit ? shown.at(-1)!.id : null,
+      });
+    });
+  }
 
   function command(
     input: Operation,
@@ -1230,24 +1284,25 @@ export function createEconomyLedger(
       });
     },
     provisionAsset(input) {
-      const { id, scale, transferable } = input;
+      const { id, scale, transferable, inventory = false } = input;
       if (
         !validIdentifier(id) ||
         !Number.isInteger(scale) ||
         scale < 0 ||
         scale > 18 ||
-        typeof transferable !== 'boolean'
+        typeof transferable !== 'boolean' ||
+        typeof inventory !== 'boolean'
       )
         return Promise.resolve(failure('invalid_operation'));
       return database.transaction(async (client) => {
         await client.query(
-          'INSERT INTO economy.asset (book_id, asset_id, scale, transferable) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-          [bookId, id, scale, transferable],
+          'INSERT INTO economy.asset (book_id, asset_id, scale, transferable, inventory) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
+          [bookId, id, scale, transferable, inventory],
         );
         const asset = await getAsset(client, bookId, id);
         if (asset === undefined) throw new Error('Provisioned Economy asset is missing');
-        return asset.scale === scale && asset.transferable === transferable
-          ? success(asset)
+        return asset.scale === scale && asset.transferable === transferable && asset.inventory === inventory
+          ? success({ id, scale, transferable })
           : failure('operation_conflict');
       });
     },
@@ -1392,8 +1447,9 @@ export function createEconomyLedger(
         await client.query("SET LOCAL lock_timeout = '1s'");
         // Mint locks the issuer before checking expiry. Wait out any admitted mint, including the first.
         await client.query(
-          `INSERT INTO economy.position (book_id, asset_id, account_id, account_role)
-           VALUES ($1, $2, $3, 'issuer') ON CONFLICT DO NOTHING`,
+          `INSERT INTO economy.position (book_id, asset_id, account_id, account_role, inventory)
+           SELECT book_id, asset_id, $3, 'issuer', inventory FROM economy.asset
+           WHERE book_id = $1 AND asset_id = $2 ON CONFLICT DO NOTHING`,
           [bookId, assetId, issuerAccount],
         );
         await client.query(
@@ -1449,58 +1505,19 @@ export function createEconomyLedger(
       });
     },
 
-    listBalances(input) {
-      const accountId = walletAccount(input.accountId);
-      const { after = '', limit } = input;
-      if (
-        accountId === null ||
-        (input.after !== undefined && !validIdentifier(input.after)) ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > WALLET_BALANCE_PAGE_LIMIT
-      )
-        return Promise.resolve(failure('invalid_operation'));
-      return database.read(async (client) => {
-        // Cap both sources before deduplicating and project the page from the same statement snapshot.
-        const { rows } = await client.query<BalanceRow>(
-          `WITH candidates AS (
-             (SELECT asset_id FROM economy.position
-              WHERE book_id = $1 AND account_id = $3 AND account_role = 'wallet' AND asset_id > $2
-              ORDER BY asset_id LIMIT $4)
-             UNION
-             (SELECT asset_id FROM economy.pending_deposit
-              WHERE book_id = $1 AND wallet_id = $3 AND units > 0 AND asset_id > $2
-              ORDER BY asset_id LIMIT $4)
-           ), page AS (
-             SELECT asset_id FROM candidates ORDER BY asset_id LIMIT $4
-           )
-           SELECT ${walletBalanceColumns}
-           FROM page JOIN economy.asset AS asset ON asset.book_id = $1 AND asset.asset_id = page.asset_id
-           ${walletBalanceJoins}
-           ORDER BY page.asset_id`,
-          [bookId, after, accountId, limit + 1],
-        );
-        const shown = rows.slice(0, limit);
-        if (shown.some((row) => row.accountRole !== 'wallet')) return failure('invalid_operation');
-        return success({
-          balances: shown.map(walletBalanceOf),
-          next: rows.length > limit ? shown.at(-1)!.id : null,
-        });
-      });
-    },
+    listBalances: (input) => listBalances(input, 'wallet'),
+    listInventoryBalances: (input) => listBalances(input, 'inventory'),
 
     readBalance(input) {
       const accountId = walletAccount(input.accountId);
       const { assetId } = input;
       if (accountId === null || !validIdentifier(assetId)) return Promise.resolve(failure('invalid_operation'));
       return database.read(async (client) => {
-        const { rows } = await client.query<BalanceRow>(
-          `SELECT ${walletBalanceColumns}
+        const query = pg`SELECT ${walletBalanceColumns}
            FROM economy.asset AS asset
-           ${walletBalanceJoins}
-           WHERE asset.book_id = $1 AND asset.asset_id = $2`,
-          [bookId, assetId, accountId],
-        );
+           ${walletBalanceJoins(pg`${accountId}`)}
+           WHERE asset.book_id = ${bookId} AND asset.asset_id = ${assetId}`.compile();
+        const { rows } = await client.query<BalanceRow>(query.text, query.values);
         const row = rows[0];
         if (row === undefined) return failure('asset_missing');
         if (row.accountRole !== 'wallet') return failure('invalid_operation');

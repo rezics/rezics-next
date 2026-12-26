@@ -1,9 +1,10 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { BoundedReadDeadlineError, withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
-import type { EconomyLedger, EconomyResult, EconomyWalletPort } from '../economy/contract.ts';
+import type { EconomyInventoryPort, EconomyLedger, EconomyResult, EconomyWalletPort } from '../economy/contract.ts';
 import { createEconomyLedger, type EconomyDatabase } from '../economy/ledger.ts';
+import { listInventoryItems } from '../economy/storage/item-custody.ts';
 import { ProblemError } from '../http/problem-error.ts';
 
 const budgetMillis = 2_000;
@@ -42,29 +43,63 @@ export function createNativeEconomyDatabase(pool: Pool, requestDeadline = Number
   };
 }
 
-/** Book-owner storage for test issuance and source-bound settlement. Private HTTP uses the wallet port below. */
+/** Book-owner storage for test issuance and source-bound settlement. Private HTTP uses the admitted ports below. */
 export function createNativeEconomyLedger(pool: Pool, bookId: string): EconomyLedger {
   return createEconomyLedger(createNativeEconomyDatabase(pool), bookId);
 }
 
-export function createNativeEconomyWallet(
+type Connection = Pick<PoolClient, 'query'>;
+type Owner = { bookId: string; node: string };
+
+function admittedEconomy(pool: Pool, { node }: Owner) {
+  return function admitted<T>(
+    { accountId, recipientId, deadline }: { accountId: string; recipientId?: string; deadline?: number },
+    operation: (client: Connection) => Promise<EconomyResult<T>>,
+  ): Promise<EconomyResult<T>> {
+    return createNativeEconomyDatabase(pool, deadline).transaction<T>(async (client) => {
+      const admission = await lockNativeEconomyAdmission(client, {
+        node,
+        accountId,
+        ...(recipientId === undefined ? {} : { recipientId }),
+      });
+      if (admission === 'unavailable') return { kind: 'unavailable' };
+      if (admission === 'source_denied') throw new ProblemError('platform_closed');
+      if (admission === 'recipient_denied') throw new ProblemError('not_found');
+      return operation(client);
+    });
+  };
+}
+
+// The closed-over connection retains the owner locks until the outer commit.
+function ledgerOn(client: Connection, bookId: string) {
+  return createEconomyLedger({ transaction: (work) => work(client), read: (work) => work(client) }, bookId);
+}
+
+export function createNativeEconomyInventory(
   pool: Pool,
-  { bookId, node }: { bookId: string; node: string },
-): EconomyWalletPort {
-  const database = createNativeEconomyDatabase(pool);
+  config: Owner & { itemHomeId?: string },
+): EconomyInventoryPort {
+  const { bookId, itemHomeId } = config;
+  const admitted = admittedEconomy(pool, config);
+  return {
+    bookId,
+    ...(itemHomeId === undefined ? {} : { itemHomeId }),
+    listItems: (input) =>
+      admitted(input, (client) => {
+        if (!itemHomeId) throw new ProblemError('dependency_unavailable');
+        return listInventoryItems(client, itemHomeId, bookId, input);
+      }),
+    listBalances: (input) => admitted(input, (client) => ledgerOn(client, bookId).listInventoryBalances(input)),
+  };
+}
+
+export function createNativeEconomyWallet(pool: Pool, config: Owner): EconomyWalletPort {
+  const request = admittedEconomy(pool, config);
   function admitted<T>(
     parties: { accountId: string; recipientId?: string },
     operation: (ledger: EconomyWalletPort) => Promise<EconomyResult<T>>,
   ): Promise<EconomyResult<T>> {
-    return database.transaction<T>(async (client) => {
-      const admission = await lockNativeEconomyAdmission(client, { node, ...parties });
-      if (admission === 'unavailable') return { kind: 'unavailable' };
-      if (admission === 'source_denied') throw new ProblemError('platform_closed');
-      if (admission === 'recipient_denied') throw new ProblemError('not_found');
-      // The closed-over connection retains the owner locks until the outer commit.
-      const ledger = createEconomyLedger({ transaction: (work) => work(client), read: (work) => work(client) }, bookId);
-      return operation(ledger);
-    });
+    return request(parties, (client) => operation(ledgerOn(client, config.bookId)));
   }
   return {
     listBalances: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.listBalances(input)),

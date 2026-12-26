@@ -14,7 +14,7 @@ import { routeOf } from '../route/route.ts';
 import type { createApp } from '../http/app.ts';
 import { WALLET_BALANCE_PAGE_LIMIT, type EconomyResult, type EconomyWalletPort } from './contract.ts';
 
-type WalletScope = {
+export type EconomyScope = {
   actor: Actor;
   authorize(resource: Resource): Promise<AccessCheck>;
   admission: Admission;
@@ -27,7 +27,7 @@ const positive = t.String({ maxLength: 19, pattern: '^[1-9][0-9]*$' });
 const signed = t.String({ maxLength: 20, pattern: '^(?:0|-?[1-9][0-9]*)$' });
 const params = t.Object({ assetId }, closed);
 const asset = t.Object({ id: assetId, scale: t.Integer(), transferable: t.Boolean() }, closed);
-const balance = t.Object(
+export const walletBalanceSchema = t.Object(
   {
     asset,
     posted: amount,
@@ -92,7 +92,7 @@ function failures() {
   };
 }
 
-function valueOf<T>(result: EconomyResult<T>): T {
+export function economyValue<T>(result: EconomyResult<T>): T {
   switch (result.kind) {
     case 'ok':
       return result.value;
@@ -120,7 +120,10 @@ function valueOf<T>(result: EconomyResult<T>): T {
   }
 }
 
-async function requireWalletOwner(pool: Pool, { actor, authorize, job, admission }: WalletScope): Promise<string> {
+export async function requireEconomyAccount(
+  pool: Pool,
+  { actor, authorize, job, admission }: EconomyScope,
+): Promise<string> {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   const route = routeOf(actor.accountId);
   if (route === null) throw new ProblemError('forbidden');
@@ -169,7 +172,10 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
         ),
         response: {
           200: t.Object(
-            { balances: t.Array(balance, { maxItems: WALLET_BALANCE_PAGE_LIMIT }), next: t.Union([assetId, t.Null()]) },
+            {
+              balances: t.Array(walletBalanceSchema, { maxItems: WALLET_BALANCE_PAGE_LIMIT }),
+              next: t.Union([assetId, t.Null()]),
+            },
             closed,
           ),
           ...failures(),
@@ -178,9 +184,9 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         return ctx.admission.run('normal', ctx.job, async () =>
-          valueOf(
+          economyValue(
             await port().listBalances({
               accountId,
               limit: ctx.query.limit ?? 20,
@@ -209,7 +215,7 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         const handle = normalizeLookupHandle(ctx.query.handle);
         return ctx.admission.run('normal', ctx.job, async () => {
           port();
@@ -225,14 +231,14 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       '/v1/economy/wallets/:assetId',
       {
         params,
-        response: { 200: balance, ...failures() },
+        response: { 200: walletBalanceSchema, ...failures() },
         detail: detail('wallet.read', 'wallet:read'),
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         return ctx.admission.run('normal', ctx.job, async () =>
-          valueOf(await port().readBalance({ accountId, assetId: ctx.params.assetId })),
+          economyValue(await port().readBalance({ accountId, assetId: ctx.params.assetId })),
         );
       },
     )
@@ -249,9 +255,9 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         return ctx.admission.run('normal', ctx.job, async () => {
-          const value = valueOf(
+          const value = economyValue(
             await port().readStatement({
               accountId,
               assetId: ctx.params.assetId,
@@ -272,9 +278,9 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         return ctx.admission.run('normal', ctx.job, async () => {
-          const value = valueOf(await port().readStatementEntry({ accountId, ...ctx.params }));
+          const value = economyValue(await port().readStatementEntry({ accountId, ...ctx.params }));
           if (value === null) throw new ProblemError('not_found');
           return value;
         });
@@ -294,14 +300,14 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const accountId = await requireWalletOwner(deps.pool, ctx);
+        const accountId = await requireEconomyAccount(deps.pool, ctx);
         const key = idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]);
         const recipientId = ctx.body.recipientId.toLowerCase();
         if (recipientId === accountId) throw new ProblemError('invalid_request');
         return ctx.admission.run('normal', ctx.job, async () => {
           const wallet = port();
           await requireActiveRecipient(deps.pool, ctx.job.deadline, recipientId);
-          return valueOf(
+          return economyValue(
             await wallet.transfer({
               accountId,
               assetId: ctx.params.assetId,

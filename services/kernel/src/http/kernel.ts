@@ -46,6 +46,7 @@ import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
+import { inventoryBalanceRoutes, inventoryItemRoutes } from '../economy/inventory-routes.ts';
 import { geoRoutes } from '../geo/routes.ts';
 import { composeGeoReader, type KernelGeoDependencies } from '../composition/geo.ts';
 import { composeGeoGazetteer } from '../composition/geo-gazetteer.ts';
@@ -68,7 +69,7 @@ import type { WorkspacePort } from '../library/workspace.ts';
 import type { AssetShopPort } from '../commerce/asset-shop-contract.ts';
 import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
 import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
-import type { EconomyWalletPort } from '../economy/contract.ts';
+import type { EconomyInventoryPort, EconomyWalletPort } from '../economy/contract.ts';
 import { listFavorites } from '../content/index.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
@@ -208,6 +209,8 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   buyerPaymentMethods?: BuyerPaymentMethodsRail;
   achievementNode?: string;
   economy?: EconomyWalletPort;
+  economyInventory?: EconomyInventoryPort;
+  describeEconomyInventory?: true;
   geo?: KernelGeoDependencies;
   geoSpatial?: GeoSpatialProjection;
   economySpot?: SpotAccessPort;
@@ -437,6 +440,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
   });
+  // Auth derives the inventory scope from the default mount, including before a book is configured.
+  const inventory = { pool: dependencies.pool, cursorKeys: tokens, clock, inventory: dependencies.economyInventory };
+  inventoryBalanceRoutes(app as unknown as ReturnType<typeof createApp>, inventory);
+  if (dependencies.economyInventory?.itemHomeId || dependencies.describeEconomyInventory)
+    inventoryItemRoutes(app as unknown as ReturnType<typeof createApp>, inventory);
   economySpotRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     cursorKeys: tokens,
@@ -1165,6 +1173,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof commerceRoutes> &
   ReturnType<typeof buyerPaymentMethodRoutes> &
   ReturnType<typeof economyRoutes> &
+  ReturnType<typeof inventoryBalanceRoutes> &
+  ReturnType<typeof inventoryItemRoutes> &
   ReturnType<typeof geoRoutes> &
   ReturnType<typeof placeRoutes> &
   ReturnType<typeof geoSubscriptionRoutes> &
