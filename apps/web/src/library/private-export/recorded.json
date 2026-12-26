@@ -3,9 +3,9 @@
     "format": "https://rezics.com/formats/library-export",
     "version": 1,
     "coverage": "private-library-owner-facts-v1",
-    "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
-    "capturedAt": "2026-11-14 21:43:47.25+00",
-    "expiresAt": "2026-11-14 21:58:47.25+00",
+    "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
+    "capturedAt": "2026-12-26 08:49:26.588+00",
+    "expiresAt": "2026-12-26 09:04:26.588+00",
     "privacy": "private",
     "completeness": "supported-native-facts",
     "sections": [
@@ -42,200 +42,212 @@
     },
     "fullExport": false,
     "state": "collecting",
-    "first": "AQF7ImUiOjEsImEiOlswLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.EYSl_QTrekXGZDwyZDaNPndgcko7kFKc3lhf9i3lFBQ"
+    "first": "AQF7ImUiOjEsImEiOlswLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.k7pyA3ITH1W7dL64KkiH0YPykWBZAM6Tita_dKOYUjk"
   },
   "pages": [
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.SR0cCYMk9rXedOcSMTNj9ZqubpabvfgOJ5u44ejPMa0",
+      "next": "AQF7ImUiOjEsImEiOlsxLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.ZndI-jx7YG9fWns_PiTo1Y2El-bVLBKGBXxGgK3e1l4",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsyLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.EOeflEHqOSZHz4Y4_-hwZ95h-EJ1uxk0uXAe_Pymcfg",
+      "next": "AQF7ImUiOjEsImEiOlsyLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.CDurX5Mj3GkZ7PdWt_h5TpOyyv69rYi9PGon9TXSPA4",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlszLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.FMsMH5arDzX82hspxqfTe3OZj8fg4VErN0iM8zipmsU",
+      "next": "AQF7ImUiOjEsImEiOlszLCIiLCIiLDAsMCwiW1swLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.x35mSC3W_ZFHZFnIZjlicGxOXp7Ip6MQmtGLNETjT5M",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
           "section": "sessions",
-          "mode": "completed_units",
-          "unit": "chapter",
+          "mode": "scalar_amount",
+          "unit": "page",
           "state": "active",
           "total": null,
           "amount": null,
           "locator": null,
           "position": null,
           "revision": 1,
-          "session_id": "01a1dc04-c38c-7333-90a5-2200f5e773c3",
-          "started_at": "2026-11-14 21:43:47.25+00",
-          "subject_id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
+          "session_id": "01a2b18a-a11c-705b-92dd-220012f42ae5",
+          "started_at": "2026-12-26 08:49:26.588+00",
+          "subject_id": "01a2b18a-6428-704b-bd67-2200f3c73155",
           "completed_at": null,
           "last_changed_at": null,
           "version_subject_id": null,
           "additional_measures": [],
-          "library_profile_pin": null,
+          "library_profile_pin": {
+            "profileId": "book.reading",
+            "provenance": "profile",
+            "acceptingType": "schema:Book",
+            "releaseDigest": "sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac"
+          },
           "completed_unit_count": 0,
+          "episode_completed_count": 0,
           "subject_id_reference": {
-            "id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
-            "href": "https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40"
+            "id": "01a2b18a-6428-704b-bd67-2200f3c73155",
+            "href": "https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155"
           }
         },
         {
           "section": "sessions",
-          "mode": "completed_units",
-          "unit": "chapter",
+          "mode": "scalar_amount",
+          "unit": "page",
           "state": "active",
           "total": null,
           "amount": null,
           "locator": null,
           "position": null,
           "revision": 1,
-          "session_id": "01a1dc04-c39f-73dd-9e3b-22004c174c7d",
-          "started_at": "2026-11-14 21:43:47.25+00",
-          "subject_id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
+          "session_id": "01a2b18a-a129-7178-9d4e-22006299843c",
+          "started_at": "2026-12-26 08:49:26.588+00",
+          "subject_id": "01a2b18a-6428-704b-bd67-2200f3c73155",
           "completed_at": null,
           "last_changed_at": null,
           "version_subject_id": null,
           "additional_measures": [],
-          "library_profile_pin": null,
+          "library_profile_pin": {
+            "profileId": "book.reading",
+            "provenance": "profile",
+            "acceptingType": "schema:Book",
+            "releaseDigest": "sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac"
+          },
           "completed_unit_count": 0,
+          "episode_completed_count": 0,
           "subject_id_reference": {
-            "id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
-            "href": "https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40"
+            "id": "01a2b18a-6428-704b-bd67-2200f3c73155",
+            "href": "https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155"
           }
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOls0LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.V6EPsdle9EfkJp0D8IaJXh1Pu7nFK5vnO7sb_OFiWaU",
+      "next": "AQF7ImUiOjEsImEiOls0LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.RSUoxVijBmPW6ZiBjsQqy0cle7MNw3jpwX9OUfQrm8Q",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOls1LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.Y3vxMguJVROyJlrhrBj5CeayiGSXsdnQvV7dp6ROTDQ",
+      "next": "AQF7ImUiOjEsImEiOls1LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.2s_pFGNIptTiHnf07M6KoZljoWsG_6TExcnC0iThiDc",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOls2LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.l4v6TszjFuC-cURmurLTaugNKzQIkMGpoMJD8XP9I3k",
+      "next": "AQF7ImUiOjEsImEiOls2LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.XeG1a5cJNhDopUbYg4P5hdFx1UeHvdmxrUh3V5_PbZg",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOls3LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.oYEehqZJrJ_vhSlc6L6UFKsN-OiRNZa8tOmszl9jCYY",
+      "next": "AQF7ImUiOjEsImEiOls3LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.5PdsG-ZTfVUNcLQyQA5wtuow_vPXHcyHhB1CPvu1az0",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOls4LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.f3BzKQQXe-gmiOy_RXlhuPM0Hhf5ww_kCogtnoRYMW0",
+      "next": "AQF7ImUiOjEsImEiOls4LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.bP87T4NN9JQplxQcrmeVOzHgOnXSKh0HxENLnys8k6s",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOls5LCIiLCIiLDIsMTE3MiwiW1swLDBdLFswLDBdLFswLDBdLFsyLDExNzJdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.PNN3m6sHHbdtxAW-wB73KRalEdU1iII8JzFMeoKkJQY",
+      "next": "AQF7ImUiOjEsImEiOls5LCIiLCIiLDIsMTU1NCwiW1swLDBdLFswLDBdLFswLDBdLFsyLDE1NTRdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.pWVpgfJFwfqJQrfD4t8Hp1dv4JmVd10TweJIuHRIHaE",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.bM-ggqqNmVXRFZ22P4YYPLCkcAMIewW_EXlEfPbsBb4",
+      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.NS4UtV_OavfMtXZBIg-Tgr_K3ekX86f89mcF0zFLPX8",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiMDFhMWRjMDQtYzM4Yy03MzMzLTkwYTUtMjIwMGY1ZTc3M2MzIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.ybXEJqhOv9zbbMSjOj-aOtHkY3SLOJPj8vANYiY5Bp0",
+      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiMDFhMmIxOGEtYTExYy03MDViLTkyZGQtMjIwMDEyZjQyYWU1IiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.cX128zgRu0rYkWDdtj111Y8y1n1kDllmFY6qfsVb_zQ",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiMDFhMWRjMDQtYzM5Zi03M2RkLTllM2ItMjIwMDRjMTc0YzdkIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.XO25_im6-BcQP2HUwH9LOMd4WVmVMvtgpTMc_NZhmW8",
+      "next": "AQF7ImUiOjEsImEiOlsxMCwiIiwiMDFhMmIxOGEtYTEyOS03MTc4LTlkNGUtMjIwMDYyOTk4NDNjIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.UkEZab5vbJWBqYYxDvXlQY7850rUyBLK_5Pii8_zsVs",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.N9_H3nxwtYeKgNbTpHvPrDh7mnuYn919vGhCsFO3zU0",
+      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.joTH41jKP9rm0A7leu1qWzoFJzCJl3bwj8hQWuqQFlU",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiMDFhMWRjMDQtYzM4Yy03MzMzLTkwYTUtMjIwMGY1ZTc3M2MzIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.isaDSdFt507DY0CRQ6s0bOHmIbZVSIuCh-tB3621h0k",
+      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiMDFhMmIxOGEtYTExYy03MDViLTkyZGQtMjIwMDEyZjQyYWU1IiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.aPPtZM9YruG8KepVrtMVKT6-H1PqC5yK8LF_EJv5ZVc",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiMDFhMWRjMDQtYzM5Zi03M2RkLTllM2ItMjIwMDRjMTc0YzdkIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.P1DcLLFzXjKoLSQcJRhadyeSDMZdg9_qoZAXBLAClc8",
+      "next": "AQF7ImUiOjEsImEiOlsxMSwiIiwiMDFhMmIxOGEtYTEyOS03MTc4LTlkNGUtMjIwMDYyOTk4NDNjIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.YLkoVUOCEQRD7cHFC_j3CNoYwUzwl3cRj5L5NmcJtIw",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMiwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.rWNFQzQUfK7NglaD2938WlryZn7h9k9cGPXDTWhk5AU",
+      "next": "AQF7ImUiOjEsImEiOlsxMiwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.rKSJgldv4VqZ0QN6OwISdyAxZ2oyIRucjowb1Qob6-M",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxMywiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.eI3FhfPTHDLDzeOCiDtmOXOYMFLhoel9QvFx4YR0Y6s",
+      "next": "AQF7ImUiOjEsImEiOlsxMywiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.9uMRXLr_6Gu7LMBdttC01mXVL9Ghk-Z5Luu_7MzZJa4",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxNCwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.EeqltVr3bv0WeL8lBUHZee02DBnhu0MpWIeIQAG1LSM",
+      "next": "AQF7ImUiOjEsImEiOlsxNCwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.evRNrKPYRnLgFeuFcjOerD15j3zTcNvMvkL6rrkiIFQ",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxNSwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.zZpDFtqdSoc2UKbbrBjvIKmDpecxiG-fda8nHQl0Xfw",
+      "next": "AQF7ImUiOjEsImEiOlsxNSwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.ZLPZapDxok_nFZy-EVim6diHiXxxCD50kyPG7jdDFfw",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxNiwiIiwiIiwyLDExNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.zPVf8Mudfsn19fcq6W1wbwN5LfW4fFiZiqbO8WR21xk",
+      "next": "AQF7ImUiOjEsImEiOlsxNiwiIiwiIiwyLDE1NTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.Hre19XLdDhm0fgem34FeNShko-MDP916_1jl1GO2LGk",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
@@ -243,63 +255,73 @@
           "state": "active",
           "journal": {
             "revision": 1,
-            "sessionId": "01a1dc04-c38c-7333-90a5-2200f5e773c3",
+            "sessionId": "01a2b18a-a11c-705b-92dd-220012f42ae5",
             "startDate": { "year": 2004 },
             "assessment": { "units": null, "meaningRevision": 1 },
             "finishDate": null,
             "reflection": ""
           },
-          "accountId": "01a1dc04-3b1c-7062-ab77-22003c8df62f",
-          "sessionId": "01a1dc04-c38c-7333-90a5-2200f5e773c3",
-          "startedAt": "2026-11-14 21:43:47.25+00",
-          "subjectId": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
+          "accountId": "01a2b18a-6428-704a-a95d-2200e5cc7199",
+          "sessionId": "01a2b18a-a11c-705b-92dd-220012f42ae5",
+          "startedAt": "2026-12-26 08:49:26.588+00",
+          "subjectId": "01a2b18a-6428-704b-bd67-2200f3c73155",
           "completedAt": null,
           "lastChangedAt": null,
           "progressRevision": 1,
           "versionSubjectId": null,
-          "libraryProfilePin": null
+          "libraryProfilePin": {
+            "profileId": "book.reading",
+            "provenance": "profile",
+            "acceptingType": "schema:Book",
+            "releaseDigest": "sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac"
+          }
         },
         {
           "section": "journals",
           "state": "active",
           "journal": {
             "revision": 1,
-            "sessionId": "01a1dc04-c39f-73dd-9e3b-22004c174c7d",
+            "sessionId": "01a2b18a-a129-7178-9d4e-22006299843c",
             "startDate": { "year": 2004 },
             "assessment": { "units": 0, "meaningRevision": 1 },
             "finishDate": null,
             "reflection": ""
           },
-          "accountId": "01a1dc04-3b1c-7062-ab77-22003c8df62f",
-          "sessionId": "01a1dc04-c39f-73dd-9e3b-22004c174c7d",
-          "startedAt": "2026-11-14 21:43:47.25+00",
-          "subjectId": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
+          "accountId": "01a2b18a-6428-704a-a95d-2200e5cc7199",
+          "sessionId": "01a2b18a-a129-7178-9d4e-22006299843c",
+          "startedAt": "2026-12-26 08:49:26.588+00",
+          "subjectId": "01a2b18a-6428-704b-bd67-2200f3c73155",
           "completedAt": null,
           "lastChangedAt": null,
           "progressRevision": 1,
           "versionSubjectId": null,
-          "libraryProfilePin": null
+          "libraryProfilePin": {
+            "profileId": "book.reading",
+            "provenance": "profile",
+            "acceptingType": "schema:Book",
+            "releaseDigest": "sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac"
+          }
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOlsxNywiIiwiIiw0LDIyMjEsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.bTeT07WFe8cE3CZqe_5-1F5W8NItDixD3QXxOwSq9F8",
+      "next": "AQF7ImUiOjEsImEiOlsxNywiIiwiIiw0LDI5MzksIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.HH4towoci__OtoDmhuKu7OnLKfEZRDV7UKzLfqzKjPY",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
           "section": "vndbUploads",
           "state": "cancelled",
-          "upload_id": "01a1dc04-3b1c-7064-b819-2200c08c5382",
-          "expires_at": "2026-11-15 21:43:47.25+00"
+          "upload_id": "01a2b18a-6428-704c-99dd-22007d2b7a73",
+          "expires_at": "2026-12-27 08:49:26.588+00"
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOlsxOCwiIiwiIiw1LDIzNTgsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.pzwqLDaNQ_7XzeuYRg28T8kaGOjGdEdHaP-LjDm0ASY",
+      "next": "AQF7ImUiOjEsImEiOlsxOCwiIiwiIiw1LDMwNzcsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFswLDBdLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.GHod4X1YYzO9VjkNUKVz82vaQ-9oUZUniI0pw_pJClE",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
@@ -332,7 +354,7 @@
             "suggestedRole": null,
             "retainedReason": "Native state, labels, metadata and occurrence dates each require explicit review and consent; unsupported fields remain private evidence."
           },
-          "upload_id": "01a1dc04-3b1c-7064-b819-2200c08c5382"
+          "upload_id": "01a2b18a-6428-704c-99dd-22007d2b7a73"
         },
         {
           "section": "vndbEvidence",
@@ -348,36 +370,36 @@
             "suggestedRole": null,
             "retainedReason": "Export metadata and exact original XML remain private source evidence."
           },
-          "upload_id": "01a1dc04-3b1c-7064-b819-2200c08c5382"
+          "upload_id": "01a2b18a-6428-704c-99dd-22007d2b7a73"
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOlsxOCwiIiwiMDFhMWRjMDQtM2IxYy03MDY0LWI4MTktMjIwMGMwOGM1MzgyIiw3LDM2MzUsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFsyLDEyNzddLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.Nj2WdAYEkh-aY6CEjYNR9vxJT7PvnYz0jxZHjCeQ3qk",
+      "next": "AQF7ImUiOjEsImEiOlsxOCwiIiwiMDFhMmIxOGEtNjQyOC03MDRjLTk5ZGQtMjIwMDdkMmI3YTczIiw3LDQzNTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFsyLDEyNzddLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.ZO4OvVumuXdFzdEA1agguIA0V2nkD89BtKF26-_DY3s",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsxOSwiIiwiIiw3LDM2MzUsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFsyLDEyNzddLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk0NjkyNjI3MjUwfQ.Hokk-nNfsXPv9Zbnla9M9ZtXC4MYfVqtFJiqk8-TG-o",
+      "next": "AQF7ImUiOjEsImEiOlsxOSwiIiwiIiw3LDQzNTQsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFsyLDEyNzddLFswLDBdLFswLDBdLFswLDBdXSJdLCJ0IjoxNzk4Mjc0OTY2NTg4fQ.YumXZ5wA3ANdzcL_IijEstiAV-e-HI1alNq20nUmzV4",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
           "section": "anilistUploads",
           "cancelled": true,
           "row_count": 1,
-          "upload_id": "01a1dc04-3b1c-7064-b819-2200c08c5382",
+          "upload_id": "01a2b18a-6428-704c-99dd-22007d2b7a73",
           "score_format": "POINT_10_DECIMAL"
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOlsyMCwiIiwiIiw4LDM3NzksIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFsyLDEyNzddLFsxLDE0NF0sWzAsMF0sWzAsMF1dIl0sInQiOjE3OTQ2OTI2MjcyNTB9.JsORAAWINohgL-YKImK9qdj0Ew4c2kqNIl-W7L5J-S4",
+      "next": "AQF7ImUiOjEsImEiOlsyMCwiIiwiIiw4LDQ0OTgsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFsyLDEyNzddLFsxLDE0NF0sWzAsMF0sWzAsMF1dIl0sInQiOjE3OTgyNzQ5NjY1ODh9._ZTXikspRu9LKoclGLnqgFGsAea53hNretuVi8kSHJQ",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [
         {
@@ -418,41 +440,41 @@
             "identifiers": [{ "source": "anilist", "externalId": "1" }],
             "scoreLexeme": "0"
           },
-          "upload_id": "01a1dc04-3b1c-7064-b819-2200c08c5382"
+          "upload_id": "01a2b18a-6428-704c-99dd-22007d2b7a73"
         }
       ],
-      "next": "AQF7ImUiOjEsImEiOlsyMCwiIiwiMDFhMWRjMDQtM2IxYy03MDY0LWI4MTktMjIwMGMwOGM1MzgyIiw5LDQ2NTMsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFsyLDEyNzddLFsxLDE0NF0sWzEsODc0XSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.fo24WJGHMbF7L_1cGxwMKcDTZ_1i53Iy3t1dz_NL9P4",
+      "next": "AQF7ImUiOjEsImEiOlsyMCwiIiwiMDFhMmIxOGEtNjQyOC03MDRjLTk5ZGQtMjIwMDdkMmI3YTczIiw5LDUzNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFsyLDEyNzddLFsxLDE0NF0sWzEsODc0XSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.u7K28LwxnIg91F6X6a0i-DmKvPtaJuWf8Rz_jcdcuDU",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "collecting",
       "records": [],
-      "next": "AQF7ImUiOjEsImEiOlsyMSwiIiwiIiw5LDQ2NTMsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMTcyXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMDQ5XSxbMSwxMzddLFsyLDEyNzddLFsxLDE0NF0sWzEsODc0XSxbMCwwXV0iXSwidCI6MTc5NDY5MjYyNzI1MH0.9FT2OCRfA-I9owtSqFprOw59PA1Epqt8lMjOvX_jUX8",
+      "next": "AQF7ImUiOjEsImEiOlsyMSwiIiwiIiw5LDUzNzIsIltbMCwwXSxbMCwwXSxbMCwwXSxbMiwxNTU0XSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMCwwXSxbMiwxMzg1XSxbMSwxMzhdLFsyLDEyNzddLFsxLDE0NF0sWzEsODc0XSxbMCwwXV0iXSwidCI6MTc5ODI3NDk2NjU4OH0.MWW5Ss2_1r_0z0aIKwGjiiZ74sYAG6KgWhORO2GlyOk",
       "manifest": null
     },
     {
-      "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
+      "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
       "state": "ready",
       "records": [
         {
           "section": "hostedReading",
-          "subject_id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
-          "subject_id_reference": {
-            "id": "01a1dc04-3b1c-7063-9a8b-220031ccab40",
-            "href": "https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40"
-          },
-          "catalogue_id": "01a1dc04-c3a6-759e-9fb2-2200784fe183",
-          "publication_revision_id": "01a1dc04-c3a6-759f-9307-22000a13d6ae",
-          "occurrence_id": "01a1dc04-c3a6-75a0-95e6-22005904ef67",
-          "target_post_id": "0192f3a0-6c1e-7b2a-9d4e-220000000001",
-          "target_revision_id": "01a1dc04-c3a6-75a1-b96c-22006d5ed17a",
+          "subject_id": "01a2b18a-6428-704b-bd67-2200f3c73155",
+          "catalogue_id": "01a2b18a-a12d-7655-b97e-22000ecf359a",
+          "publication_revision_id": "01a2b18a-a12d-7656-ae2e-2200c4504a3d",
+          "occurrence_id": "01a2b18a-a12d-7657-9b48-22005d0d3525",
+          "target_revision_id": "01a2b18a-a12d-7658-87f9-2200bf868a01",
           "target_sha256": "0707070707070707070707070707070707070707070707070707070707070707",
-          "bodyLanguage": "zh-Hans",
           "document_block_id": "chapter-text",
           "document_offset": 12,
           "revision": "1",
-          "changed_at": "2026-11-14T21:43:47.250000Z"
+          "changed_at": "2026-12-26T08:49:26.588000Z",
+          "target_post_id": "0192f3a0-6c1e-7b2a-9d4e-220000000001",
+          "bodyLanguage": "zh-Hans",
+          "subject_id_reference": {
+            "id": "01a2b18a-6428-704b-bd67-2200f3c73155",
+            "href": "https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155"
+          }
         }
       ],
       "next": null,
@@ -460,9 +482,9 @@
         "format": "https://rezics.com/formats/library-export",
         "version": 1,
         "coverage": "private-library-owner-facts-v1",
-        "exportId": "9c215c27-307d-8f07-8553-2200a374657c",
-        "capturedAt": "2026-11-14 21:43:47.25+00",
-        "expiresAt": "2026-11-14 21:58:47.25+00",
+        "exportId": "3cd3311f-4e02-8a0f-a99c-2200ceb080c7",
+        "capturedAt": "2026-12-26 08:49:26.588+00",
+        "expiresAt": "2026-12-26 09:04:26.588+00",
         "privacy": "private",
         "completeness": "supported-native-facts",
         "sections": [
@@ -499,12 +521,12 @@
         },
         "fullExport": false,
         "rows": 10,
-        "recordBytes": 5387,
+        "recordBytes": 6106,
         "sectionTotals": {
           "entries": { "rows": 0, "recordBytes": 0 },
           "labels": { "rows": 0, "recordBytes": 0 },
           "assignments": { "rows": 0, "recordBytes": 0 },
-          "sessions": { "rows": 2, "recordBytes": 1172 },
+          "sessions": { "rows": 2, "recordBytes": 1554 },
           "holdings": { "rows": 0, "recordBytes": 0 },
           "collections": { "rows": 0, "recordBytes": 0 },
           "collectionPins": { "rows": 0, "recordBytes": 0 },
@@ -517,8 +539,8 @@
           "malEvidence": { "rows": 0, "recordBytes": 0 },
           "annotations": { "rows": 0, "recordBytes": 0 },
           "provenance": { "rows": 0, "recordBytes": 0 },
-          "journals": { "rows": 2, "recordBytes": 1049 },
-          "vndbUploads": { "rows": 1, "recordBytes": 137 },
+          "journals": { "rows": 2, "recordBytes": 1385 },
+          "vndbUploads": { "rows": 1, "recordBytes": 138 },
           "vndbEvidence": { "rows": 2, "recordBytes": 1277 },
           "anilistUploads": { "rows": 1, "recordBytes": 144 },
           "anilistEvidence": { "rows": 1, "recordBytes": 874 },
@@ -527,5 +549,5 @@
       }
     }
   ],
-  "artifact": "{\"manifest\":{\"format\":\"https://rezics.com/formats/library-export\",\"version\":1,\"coverage\":\"private-library-owner-facts-v1\",\"exportId\":\"9c215c27-307d-8f07-8553-2200a374657c\",\"capturedAt\":\"2026-11-14 21:43:47.25+00\",\"expiresAt\":\"2026-11-14 21:58:47.25+00\",\"privacy\":\"private\",\"completeness\":\"supported-native-facts\",\"sections\":[\"entries\",\"labels\",\"assignments\",\"sessions\",\"holdings\",\"collections\",\"collectionPins\",\"bangumiUploads\",\"bangumiEvidence\",\"malImports\",\"units\",\"history\",\"occurrences\",\"malEvidence\",\"annotations\",\"provenance\",\"journals\",\"vndbUploads\",\"vndbEvidence\",\"anilistUploads\",\"anilistEvidence\",\"hostedReading\"],\"omissions\":{\"trash\":\"excluded; current live facts and retained session history only\",\"providerIdentifiers\":\"only explicitly reviewed owner observations and retained import evidence; no shared custody scan or inferred identifiers\",\"personalImportEvidence\":\"retained Bangumi, unexpired MAL and VNDB, and retained AniList parsed rows; raw uploads, wrapper documents, credentials and review/apply capabilities excluded\",\"commerce\":\"excluded; orders and financial evidence use Commerce retention/export policy\",\"publication\":\"excluded; stored rules only, no dynamic evaluation or working publication output\",\"reimport\":\"reviewed recovery of supported native facts only; unsupported evidence never authorizes execution\"},\"fullExport\":false,\"rows\":10,\"recordBytes\":5387,\"sectionTotals\":{\"entries\":{\"rows\":0,\"recordBytes\":0},\"labels\":{\"rows\":0,\"recordBytes\":0},\"assignments\":{\"rows\":0,\"recordBytes\":0},\"sessions\":{\"rows\":2,\"recordBytes\":1172},\"holdings\":{\"rows\":0,\"recordBytes\":0},\"collections\":{\"rows\":0,\"recordBytes\":0},\"collectionPins\":{\"rows\":0,\"recordBytes\":0},\"bangumiUploads\":{\"rows\":0,\"recordBytes\":0},\"bangumiEvidence\":{\"rows\":0,\"recordBytes\":0},\"malImports\":{\"rows\":0,\"recordBytes\":0},\"units\":{\"rows\":0,\"recordBytes\":0},\"history\":{\"rows\":0,\"recordBytes\":0},\"occurrences\":{\"rows\":0,\"recordBytes\":0},\"malEvidence\":{\"rows\":0,\"recordBytes\":0},\"annotations\":{\"rows\":0,\"recordBytes\":0},\"provenance\":{\"rows\":0,\"recordBytes\":0},\"journals\":{\"rows\":2,\"recordBytes\":1049},\"vndbUploads\":{\"rows\":1,\"recordBytes\":137},\"vndbEvidence\":{\"rows\":2,\"recordBytes\":1277},\"anilistUploads\":{\"rows\":1,\"recordBytes\":144},\"anilistEvidence\":{\"rows\":1,\"recordBytes\":874},\"hostedReading\":{\"rows\":1,\"recordBytes\":734}}},\"records\":[{\"section\":\"sessions\",\"mode\":\"completed_units\",\"unit\":\"chapter\",\"state\":\"active\",\"total\":null,\"amount\":null,\"locator\":null,\"position\":null,\"revision\":1,\"session_id\":\"01a1dc04-c38c-7333-90a5-2200f5e773c3\",\"started_at\":\"2026-11-14 21:43:47.25+00\",\"subject_id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"completed_at\":null,\"last_changed_at\":null,\"version_subject_id\":null,\"additional_measures\":[],\"library_profile_pin\":null,\"completed_unit_count\":0,\"subject_id_reference\":{\"id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"href\":\"https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40\"}},{\"section\":\"sessions\",\"mode\":\"completed_units\",\"unit\":\"chapter\",\"state\":\"active\",\"total\":null,\"amount\":null,\"locator\":null,\"position\":null,\"revision\":1,\"session_id\":\"01a1dc04-c39f-73dd-9e3b-22004c174c7d\",\"started_at\":\"2026-11-14 21:43:47.25+00\",\"subject_id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"completed_at\":null,\"last_changed_at\":null,\"version_subject_id\":null,\"additional_measures\":[],\"library_profile_pin\":null,\"completed_unit_count\":0,\"subject_id_reference\":{\"id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"href\":\"https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40\"}},{\"section\":\"journals\",\"state\":\"active\",\"journal\":{\"revision\":1,\"sessionId\":\"01a1dc04-c38c-7333-90a5-2200f5e773c3\",\"startDate\":{\"year\":2004},\"assessment\":{\"units\":null,\"meaningRevision\":1},\"finishDate\":null,\"reflection\":\"\"},\"accountId\":\"01a1dc04-3b1c-7062-ab77-22003c8df62f\",\"sessionId\":\"01a1dc04-c38c-7333-90a5-2200f5e773c3\",\"startedAt\":\"2026-11-14 21:43:47.25+00\",\"subjectId\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"completedAt\":null,\"lastChangedAt\":null,\"progressRevision\":1,\"versionSubjectId\":null,\"libraryProfilePin\":null},{\"section\":\"journals\",\"state\":\"active\",\"journal\":{\"revision\":1,\"sessionId\":\"01a1dc04-c39f-73dd-9e3b-22004c174c7d\",\"startDate\":{\"year\":2004},\"assessment\":{\"units\":0,\"meaningRevision\":1},\"finishDate\":null,\"reflection\":\"\"},\"accountId\":\"01a1dc04-3b1c-7062-ab77-22003c8df62f\",\"sessionId\":\"01a1dc04-c39f-73dd-9e3b-22004c174c7d\",\"startedAt\":\"2026-11-14 21:43:47.25+00\",\"subjectId\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"completedAt\":null,\"lastChangedAt\":null,\"progressRevision\":1,\"versionSubjectId\":null,\"libraryProfilePin\":null},{\"section\":\"vndbUploads\",\"state\":\"cancelled\",\"upload_id\":\"01a1dc04-3b1c-7064-b819-2200c08c5382\",\"expires_at\":\"2026-11-15 21:43:47.25+00\"},{\"section\":\"vndbEvidence\",\"ordinal\":0,\"evidence\":{\"kind\":\"vn\",\"title\":\"\",\"fields\":{\"notes\":{\"raw\":null,\"kind\":\"missing\"},\"score\":{\"raw\":\"0\",\"kind\":\"invalid\"},\"status\":{\"raw\":\"Unfamiliar\",\"kind\":\"value\",\"value\":\"Unfamiliar\"},\"privacy\":{\"raw\":null,\"kind\":\"missing\"},\"started\":{\"raw\":\"2004-02-00\",\"kind\":\"value\",\"value\":\"2004-02\",\"precision\":\"month\"},\"finished\":{\"raw\":null,\"kind\":\"missing\"},\"progress\":{\"raw\":null,\"kind\":\"missing\"},\"progressMeasure\":{\"raw\":null,\"kind\":\"missing\"}},\"labels\":[\"Unfamiliar\"],\"ordinal\":0,\"evidence\":{\":@\":{\"id\":\"v1\"},\"vn\":[{\"vote\":[{\"#text\":\"0\"}]},{\"started\":[{\"#text\":\"2004-02-00\"}]},{\"label\":[{\"#text\":\"Unfamiliar\"}]}]},\"identifier\":{\"kind\":\"vn\",\"value\":\"v1\",\"provider\":\"vndb\"},\"suggestedRole\":null,\"retainedReason\":\"Native state, labels, metadata and occurrence dates each require explicit review and consent; unsupported fields remain private evidence.\"},\"upload_id\":\"01a1dc04-3b1c-7064-b819-2200c08c5382\"},{\"section\":\"vndbEvidence\",\"ordinal\":1,\"evidence\":{\"kind\":\"retained\",\"title\":\"\",\"fields\":{},\"labels\":[],\"ordinal\":1,\"evidence\":{\"attributes\":{\"version\":\"1.0\"}},\"identifier\":null,\"suggestedRole\":null,\"retainedReason\":\"Export metadata and exact original XML remain private source evidence.\"},\"upload_id\":\"01a1dc04-3b1c-7064-b819-2200c08c5382\"},{\"section\":\"anilistUploads\",\"cancelled\":true,\"row_count\":1,\"upload_id\":\"01a1dc04-3b1c-7064-b819-2200c08c5382\",\"score_format\":\"POINT_10_DECIMAL\"},{\"section\":\"anilistEvidence\",\"ordinal\":0,\"evidence\":{\"group\":null,\"fields\":[{\"field\":\"mediaId\",\"reason\":\"No native admission for this field; retained privately\",\"validity\":\"valid\"},{\"field\":\"score\",\"reason\":\"Original POINT_10_DECIMAL; no exact conversion to native units. Owner choice is required.\",\"validity\":\"valid\"},{\"field\":\"notes\",\"reason\":\"No native admission for this field; retained privately\",\"validity\":\"unknown\"},{\"field\":\"status\",\"reason\":\"Review native state role mapping\",\"validity\":\"invalid\"},{\"field\":\"startedAt\",\"reason\":\"Fuzzy components retained exactly; no historical session admission\",\"validity\":\"invalid\"}],\"evidence\":{\"notes\":null,\"score\":0,\"status\":\"FUTURE_STATUS\",\"mediaId\":1,\"startedAt\":{\"day\":0,\"year\":2004,\"month\":null}},\"identifiers\":[{\"source\":\"anilist\",\"externalId\":\"1\"}],\"scoreLexeme\":\"0\"},\"upload_id\":\"01a1dc04-3b1c-7064-b819-2200c08c5382\"},{\"section\":\"hostedReading\",\"subject_id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"subject_id_reference\":{\"id\":\"01a1dc04-3b1c-7063-9a8b-220031ccab40\",\"href\":\"https://rezics.com/subjects/01a1dc04-3b1c-7063-9a8b-220031ccab40\"},\"catalogue_id\":\"01a1dc04-c3a6-759e-9fb2-2200784fe183\",\"publication_revision_id\":\"01a1dc04-c3a6-759f-9307-22000a13d6ae\",\"occurrence_id\":\"01a1dc04-c3a6-75a0-95e6-22005904ef67\",\"target_post_id\":\"0192f3a0-6c1e-7b2a-9d4e-220000000001\",\"target_revision_id\":\"01a1dc04-c3a6-75a1-b96c-22006d5ed17a\",\"target_sha256\":\"0707070707070707070707070707070707070707070707070707070707070707\",\"bodyLanguage\":\"zh-Hans\",\"document_block_id\":\"chapter-text\",\"document_offset\":12,\"revision\":\"1\",\"changed_at\":\"2026-11-14T21:43:47.250000Z\"}]}"
+  "artifact": "{\"manifest\":{\"format\":\"https://rezics.com/formats/library-export\",\"version\":1,\"coverage\":\"private-library-owner-facts-v1\",\"exportId\":\"3cd3311f-4e02-8a0f-a99c-2200ceb080c7\",\"capturedAt\":\"2026-12-26 08:49:26.588+00\",\"expiresAt\":\"2026-12-26 09:04:26.588+00\",\"privacy\":\"private\",\"completeness\":\"supported-native-facts\",\"sections\":[\"entries\",\"labels\",\"assignments\",\"sessions\",\"holdings\",\"collections\",\"collectionPins\",\"bangumiUploads\",\"bangumiEvidence\",\"malImports\",\"units\",\"history\",\"occurrences\",\"malEvidence\",\"annotations\",\"provenance\",\"journals\",\"vndbUploads\",\"vndbEvidence\",\"anilistUploads\",\"anilistEvidence\",\"hostedReading\"],\"omissions\":{\"trash\":\"excluded; current live facts and retained session history only\",\"providerIdentifiers\":\"only explicitly reviewed owner observations and retained import evidence; no shared custody scan or inferred identifiers\",\"personalImportEvidence\":\"retained Bangumi, unexpired MAL and VNDB, and retained AniList parsed rows; raw uploads, wrapper documents, credentials and review/apply capabilities excluded\",\"commerce\":\"excluded; orders and financial evidence use Commerce retention/export policy\",\"publication\":\"excluded; stored rules only, no dynamic evaluation or working publication output\",\"reimport\":\"reviewed recovery of supported native facts only; unsupported evidence never authorizes execution\"},\"fullExport\":false,\"rows\":10,\"recordBytes\":6106,\"sectionTotals\":{\"entries\":{\"rows\":0,\"recordBytes\":0},\"labels\":{\"rows\":0,\"recordBytes\":0},\"assignments\":{\"rows\":0,\"recordBytes\":0},\"sessions\":{\"rows\":2,\"recordBytes\":1554},\"holdings\":{\"rows\":0,\"recordBytes\":0},\"collections\":{\"rows\":0,\"recordBytes\":0},\"collectionPins\":{\"rows\":0,\"recordBytes\":0},\"bangumiUploads\":{\"rows\":0,\"recordBytes\":0},\"bangumiEvidence\":{\"rows\":0,\"recordBytes\":0},\"malImports\":{\"rows\":0,\"recordBytes\":0},\"units\":{\"rows\":0,\"recordBytes\":0},\"history\":{\"rows\":0,\"recordBytes\":0},\"occurrences\":{\"rows\":0,\"recordBytes\":0},\"malEvidence\":{\"rows\":0,\"recordBytes\":0},\"annotations\":{\"rows\":0,\"recordBytes\":0},\"provenance\":{\"rows\":0,\"recordBytes\":0},\"journals\":{\"rows\":2,\"recordBytes\":1385},\"vndbUploads\":{\"rows\":1,\"recordBytes\":138},\"vndbEvidence\":{\"rows\":2,\"recordBytes\":1277},\"anilistUploads\":{\"rows\":1,\"recordBytes\":144},\"anilistEvidence\":{\"rows\":1,\"recordBytes\":874},\"hostedReading\":{\"rows\":1,\"recordBytes\":734}}},\"records\":[{\"section\":\"sessions\",\"mode\":\"scalar_amount\",\"unit\":\"page\",\"state\":\"active\",\"total\":null,\"amount\":null,\"locator\":null,\"position\":null,\"revision\":1,\"session_id\":\"01a2b18a-a11c-705b-92dd-220012f42ae5\",\"started_at\":\"2026-12-26 08:49:26.588+00\",\"subject_id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"completed_at\":null,\"last_changed_at\":null,\"version_subject_id\":null,\"additional_measures\":[],\"library_profile_pin\":{\"profileId\":\"book.reading\",\"provenance\":\"profile\",\"acceptingType\":\"schema:Book\",\"releaseDigest\":\"sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac\"},\"completed_unit_count\":0,\"episode_completed_count\":0,\"subject_id_reference\":{\"id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"href\":\"https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155\"}},{\"section\":\"sessions\",\"mode\":\"scalar_amount\",\"unit\":\"page\",\"state\":\"active\",\"total\":null,\"amount\":null,\"locator\":null,\"position\":null,\"revision\":1,\"session_id\":\"01a2b18a-a129-7178-9d4e-22006299843c\",\"started_at\":\"2026-12-26 08:49:26.588+00\",\"subject_id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"completed_at\":null,\"last_changed_at\":null,\"version_subject_id\":null,\"additional_measures\":[],\"library_profile_pin\":{\"profileId\":\"book.reading\",\"provenance\":\"profile\",\"acceptingType\":\"schema:Book\",\"releaseDigest\":\"sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac\"},\"completed_unit_count\":0,\"episode_completed_count\":0,\"subject_id_reference\":{\"id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"href\":\"https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155\"}},{\"section\":\"journals\",\"state\":\"active\",\"journal\":{\"revision\":1,\"sessionId\":\"01a2b18a-a11c-705b-92dd-220012f42ae5\",\"startDate\":{\"year\":2004},\"assessment\":{\"units\":null,\"meaningRevision\":1},\"finishDate\":null,\"reflection\":\"\"},\"accountId\":\"01a2b18a-6428-704a-a95d-2200e5cc7199\",\"sessionId\":\"01a2b18a-a11c-705b-92dd-220012f42ae5\",\"startedAt\":\"2026-12-26 08:49:26.588+00\",\"subjectId\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"completedAt\":null,\"lastChangedAt\":null,\"progressRevision\":1,\"versionSubjectId\":null,\"libraryProfilePin\":{\"profileId\":\"book.reading\",\"provenance\":\"profile\",\"acceptingType\":\"schema:Book\",\"releaseDigest\":\"sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac\"}},{\"section\":\"journals\",\"state\":\"active\",\"journal\":{\"revision\":1,\"sessionId\":\"01a2b18a-a129-7178-9d4e-22006299843c\",\"startDate\":{\"year\":2004},\"assessment\":{\"units\":0,\"meaningRevision\":1},\"finishDate\":null,\"reflection\":\"\"},\"accountId\":\"01a2b18a-6428-704a-a95d-2200e5cc7199\",\"sessionId\":\"01a2b18a-a129-7178-9d4e-22006299843c\",\"startedAt\":\"2026-12-26 08:49:26.588+00\",\"subjectId\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"completedAt\":null,\"lastChangedAt\":null,\"progressRevision\":1,\"versionSubjectId\":null,\"libraryProfilePin\":{\"profileId\":\"book.reading\",\"provenance\":\"profile\",\"acceptingType\":\"schema:Book\",\"releaseDigest\":\"sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac\"}},{\"section\":\"vndbUploads\",\"state\":\"cancelled\",\"upload_id\":\"01a2b18a-6428-704c-99dd-22007d2b7a73\",\"expires_at\":\"2026-12-27 08:49:26.588+00\"},{\"section\":\"vndbEvidence\",\"ordinal\":0,\"evidence\":{\"kind\":\"vn\",\"title\":\"\",\"fields\":{\"notes\":{\"raw\":null,\"kind\":\"missing\"},\"score\":{\"raw\":\"0\",\"kind\":\"invalid\"},\"status\":{\"raw\":\"Unfamiliar\",\"kind\":\"value\",\"value\":\"Unfamiliar\"},\"privacy\":{\"raw\":null,\"kind\":\"missing\"},\"started\":{\"raw\":\"2004-02-00\",\"kind\":\"value\",\"value\":\"2004-02\",\"precision\":\"month\"},\"finished\":{\"raw\":null,\"kind\":\"missing\"},\"progress\":{\"raw\":null,\"kind\":\"missing\"},\"progressMeasure\":{\"raw\":null,\"kind\":\"missing\"}},\"labels\":[\"Unfamiliar\"],\"ordinal\":0,\"evidence\":{\":@\":{\"id\":\"v1\"},\"vn\":[{\"vote\":[{\"#text\":\"0\"}]},{\"started\":[{\"#text\":\"2004-02-00\"}]},{\"label\":[{\"#text\":\"Unfamiliar\"}]}]},\"identifier\":{\"kind\":\"vn\",\"value\":\"v1\",\"provider\":\"vndb\"},\"suggestedRole\":null,\"retainedReason\":\"Native state, labels, metadata and occurrence dates each require explicit review and consent; unsupported fields remain private evidence.\"},\"upload_id\":\"01a2b18a-6428-704c-99dd-22007d2b7a73\"},{\"section\":\"vndbEvidence\",\"ordinal\":1,\"evidence\":{\"kind\":\"retained\",\"title\":\"\",\"fields\":{},\"labels\":[],\"ordinal\":1,\"evidence\":{\"attributes\":{\"version\":\"1.0\"}},\"identifier\":null,\"suggestedRole\":null,\"retainedReason\":\"Export metadata and exact original XML remain private source evidence.\"},\"upload_id\":\"01a2b18a-6428-704c-99dd-22007d2b7a73\"},{\"section\":\"anilistUploads\",\"cancelled\":true,\"row_count\":1,\"upload_id\":\"01a2b18a-6428-704c-99dd-22007d2b7a73\",\"score_format\":\"POINT_10_DECIMAL\"},{\"section\":\"anilistEvidence\",\"ordinal\":0,\"evidence\":{\"group\":null,\"fields\":[{\"field\":\"mediaId\",\"reason\":\"No native admission for this field; retained privately\",\"validity\":\"valid\"},{\"field\":\"score\",\"reason\":\"Original POINT_10_DECIMAL; no exact conversion to native units. Owner choice is required.\",\"validity\":\"valid\"},{\"field\":\"notes\",\"reason\":\"No native admission for this field; retained privately\",\"validity\":\"unknown\"},{\"field\":\"status\",\"reason\":\"Review native state role mapping\",\"validity\":\"invalid\"},{\"field\":\"startedAt\",\"reason\":\"Fuzzy components retained exactly; no historical session admission\",\"validity\":\"invalid\"}],\"evidence\":{\"notes\":null,\"score\":0,\"status\":\"FUTURE_STATUS\",\"mediaId\":1,\"startedAt\":{\"day\":0,\"year\":2004,\"month\":null}},\"identifiers\":[{\"source\":\"anilist\",\"externalId\":\"1\"}],\"scoreLexeme\":\"0\"},\"upload_id\":\"01a2b18a-6428-704c-99dd-22007d2b7a73\"},{\"section\":\"hostedReading\",\"subject_id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"catalogue_id\":\"01a2b18a-a12d-7655-b97e-22000ecf359a\",\"publication_revision_id\":\"01a2b18a-a12d-7656-ae2e-2200c4504a3d\",\"occurrence_id\":\"01a2b18a-a12d-7657-9b48-22005d0d3525\",\"target_revision_id\":\"01a2b18a-a12d-7658-87f9-2200bf868a01\",\"target_sha256\":\"0707070707070707070707070707070707070707070707070707070707070707\",\"document_block_id\":\"chapter-text\",\"document_offset\":12,\"revision\":\"1\",\"changed_at\":\"2026-12-26T08:49:26.588000Z\",\"target_post_id\":\"0192f3a0-6c1e-7b2a-9d4e-220000000001\",\"bodyLanguage\":\"zh-Hans\",\"subject_id_reference\":{\"id\":\"01a2b18a-6428-704b-bd67-2200f3c73155\",\"href\":\"https://rezics.com/subjects/01a2b18a-6428-704b-bd67-2200f3c73155\"}}]}"
 }

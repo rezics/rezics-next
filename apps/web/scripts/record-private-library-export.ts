@@ -16,7 +16,7 @@ function docker(args: string[]) {
 async function recordExport(): Promise<number> {
   const { startPostgresContainer } = await import(`${kernel}/scripts/check.ts`);
   const { migrate } = await import(`${kernel}/scripts/database.ts`);
-  const { bundledRelease } = await import('@rezics/definitions/bundled');
+  const { bundledRelease, bundledDigest } = await import('@rezics/definitions/bundled');
   const { parseVndb } = await import(`${kernel}/src/library/list-import-vndb-parser.ts`);
   const { parseAniList } = await import(`${kernel}/src/library/list-import-anilist-parser.ts`);
   const { newId } = await import(`${kernel}/src/route/route.ts`);
@@ -79,13 +79,19 @@ async function recordExport(): Promise<number> {
       `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id) VALUES($1,$2,'schema:Book',$3)`,
       [route, subject, owner],
     );
+    const acceptedPin = {
+      provenance: 'profile',
+      releaseDigest: bundledDigest,
+      acceptingType: 'schema:Book',
+      profileId: 'book.reading',
+    };
     for (const units of [null, 0]) {
       await sql(
         `INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit,
       completed_unit_count,state,revision,started_at,transaction_id,journal_revision,journal_start_year,
-      journal_reflection,journal_assessment_meaning_revision,journal_assessment_units)
-      VALUES($1,$2,$3,$4,'completed_units','chapter',0,'active',1,$5,$2,1,2004,'',1,$6)`,
-        [route, owner, newId(route), subject, clock.toISOString(), units],
+      journal_reflection,journal_assessment_meaning_revision,journal_assessment_units,library_profile_pin)
+      VALUES($1,$2,$3,$4,'scalar_amount','page',0,'active',1,$5,$2,1,2004,'',1,$6,$7)`,
+        [route, owner, newId(route), subject, clock.toISOString(), units, acceptedPin],
       );
     }
     await sql(
