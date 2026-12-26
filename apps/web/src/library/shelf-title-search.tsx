@@ -5,7 +5,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { shelfHref, shelfPrefixLimit, type ShelfPresentationIntent, type ShelfSort } from './shelf-params';
+import { shelfHref, shelfTitleLimit, type ShelfPresentationIntent, type ShelfSort } from './shelf-params';
 
 export function ShelfTitleSearch({
   view,
@@ -32,7 +32,7 @@ export function ShelfTitleSearch({
         scopeLabel,
         placeholder: m.library_title_prefix(),
         query,
-        maxLength: shelfPrefixLimit,
+        maxLength: shelfTitleLimit,
         onSubmit(text: string) {
           if (isCurrent && !isCurrent()) return;
           const href = text ? first + '&' + new URLSearchParams({ titlePrefix: text }) : clear;
@@ -64,7 +64,7 @@ export function ShelfTitleSearch({
           <Input
             type="search"
             name="titlePrefix"
-            maxLength={shelfPrefixLimit}
+            maxLength={shelfTitleLimit}
             aria-label={label}
             autoComplete="off"
             placeholder={m.library_title_prefix()}

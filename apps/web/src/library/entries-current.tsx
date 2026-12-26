@@ -13,6 +13,8 @@ import { m } from '../paraglide/messages.js';
 import type { LibraryEntryStateWrite } from './entries-read';
 import {
   shelfHref,
+  shelfTitleFilter,
+  type ShelfTitleFilter,
   shelfLayouts,
   shelfSizes,
   explicitShelfDisplay,
@@ -107,7 +109,7 @@ export function DisplayControls({
   locale: string;
   display: Display;
   label?: string;
-  filterSort?: ShelfSort;
+  filterSort?: ShelfSort & ShelfTitleFilter;
   cursor?: string;
   tableAvailable?: boolean;
   presentation?: ShelfPresentationResolution;
@@ -126,8 +128,8 @@ export function DisplayControls({
   };
   const labelSearch = label ? { label } : {};
   const restoreHref = shelfHref(locale, {
-    ...(stateSearch.titlePrefix
-      ? { titlePrefix: stateSearch.titlePrefix, orderBy: 'title', direction: stateSearch.direction ?? 'desc' }
+    ...(stateSearch.titleContains || stateSearch.titlePrefix
+      ? { ...shelfTitleFilter(stateSearch), orderBy: 'title', direction: stateSearch.direction ?? 'desc' }
       : {}),
     ...(label ? labelSearch : typeSearch),
     ...(state ? { state } : {}),
@@ -147,6 +149,8 @@ export function DisplayControls({
   };
   const clearStateView: ShelfPresentationIntent = { ...stateSearch };
   delete clearStateView.state;
+  delete clearStateView.cursor;
+  delete clearStateView.page;
   const viewDetails = (
     <>
       <a className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })} href={restoreHref}>

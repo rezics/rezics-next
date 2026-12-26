@@ -47,6 +47,7 @@ import {
   type ShelfLayout,
   type ShelfSize,
   type ShelfSort,
+  type ShelfTitleFilter,
   type ShelfSearch,
 } from './shelf-params';
 import { shelfColumnLabel } from './shelf-columns';
@@ -118,7 +119,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   toggleSelection: () => void;
   correctionAvailable: boolean;
   sort?: ShelfSort;
-  filterSort?: ShelfSort & { titlePrefix?: string };
+  filterSort?: ShelfSort & ShelfTitleFilter;
   type?: string;
   layout: ShelfLayout;
   size: ShelfSize;
@@ -740,7 +741,8 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   const navigate = useNavigate();
   const entries = useOperation('library_entry.list');
   const progress = useOperation('progress_session.list');
-  const sortable = entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix;
+  const sortable =
+    entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix && !controls.filterSort?.titleContains;
   const chosen = (shelfColumns(controls.columns) ?? shelfColumnIds.join(',')).split(',');
   const columns: ShelfColumn[] = shelfColumnIds.map((id) => ({
     id,
@@ -864,7 +866,7 @@ type ShelfEntriesProps = {
   layout: ShelfLayout;
   size: ShelfSize;
   sort?: ShelfSort;
-  filterSort?: ShelfSort & { titlePrefix?: string };
+  filterSort?: ShelfSort & ShelfTitleFilter;
   columns?: string;
   cursor?: string;
   pageNumber?: number;
@@ -882,7 +884,15 @@ export function ShelfEntries(props: ShelfEntriesProps) {
   const sourceUrl = new URL(location.href, 'https://shelf.invalid');
   for (const field of ['columns', 'layout', 'size']) sourceUrl.searchParams.delete(field);
   const population = props.isCurrent
-    ? JSON.stringify([props.type, props.state, props.sort, props.cursor, props.pageNumber])
+    ? JSON.stringify([
+        props.type,
+        props.state,
+        props.sort,
+        props.filterSort?.titleContains,
+        props.filterSort?.titlePrefix,
+        props.cursor,
+        props.pageNumber,
+      ])
     : sourceUrl.href;
   const context = `${session.subject ?? session.state}:${props.locale}:${population}`;
   const [source, setSource] = useState({
