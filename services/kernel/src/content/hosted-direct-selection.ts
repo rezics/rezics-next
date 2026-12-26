@@ -28,7 +28,10 @@ type DirectSelection = Readonly<{
   recordedAt: string;
   expectedDraftRevisionId: string;
 }> &
-  (Readonly<{ kind: 'structure' }> | Readonly<{ kind: 'publication'; expectedPublicationId: string | null }>);
+  (
+    | Readonly<{ kind: 'structure' }>
+    | Readonly<{ kind: 'publication'; expectedPublicationId: string | null; gamebookEntryId: string | null }>
+  );
 
 /** Public request ingestion initializes the existing ordered owner directly. Work and storage follow only
  * the bounded input, never the prior book, its revision history or an old implementation format. */
@@ -163,6 +166,7 @@ export async function commitHostedDirectSelection(
       ...recorded,
       revisionKind: 'publication',
       expectedPublicationId: selection.expectedPublicationId,
+      gamebookEntryId: selection.gamebookEntryId,
       snapshot: { ...snapshot, generationKind: 'candidate' },
     });
 }

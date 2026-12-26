@@ -16,6 +16,8 @@ import {
   authorDetail,
   writeDetail,
   failures as readFailures,
+  gamebookFailure,
+  rethrowInvalidGamebook,
   operation as readOperation,
 } from './hosted-chapter-http.ts';
 import { readHostedPublicationComparison } from './hosted-publication-comparison.ts';
@@ -106,6 +108,7 @@ async function operation<T>(run: () => Promise<T>): Promise<T> {
       throw new ProblemError('not_found');
     if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError)
       throw new ProblemError('forbidden');
+    rethrowInvalidGamebook(error);
     if (error instanceof HostedPublicationActivationIneligibleError)
       throw new ProblemError('precondition_failed', { extensions: { reason: error.reason } });
     if (
@@ -235,6 +238,7 @@ export function hostedPublicationPreparationRoutes(
         response: {
           202: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
+          400: gamebookFailure(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release' },
       },
@@ -308,6 +312,7 @@ export function hostedPublicationPreparationRoutes(
         response: {
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
+          400: gamebookFailure(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_advance' },
       },
