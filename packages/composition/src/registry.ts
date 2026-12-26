@@ -82,6 +82,7 @@ export type PageRead =
   | BookEditorialRead
   | BookFeedRead
   | { kind: 'members'; source: MemberSource; filter?: string; sort: 'id'; limit: number; cursor?: string }
+  | { kind: 'relatedWorks'; id: string; context?: string; limit: number; preview: boolean; cursor?: string }
   | { kind: 'subject'; id: string; context?: string }
   | {
       kind: 'links';
@@ -481,6 +482,23 @@ export const platformRegistry = defineRegistry({
               ...(page.context ? { context: page.context.id } : {}),
               property: props.property as string,
               limit: props.paged === true ? Math.min(12, props.limit as number) : (props.limit as number),
+            },
+    },
+    {
+      type: 'RelatedWorks',
+      props: Type.Object(
+        { limit: Type.Integer({ minimum: 1, maximum: 12 }), paged: Type.Optional(Type.Boolean()) },
+        closed,
+      ),
+      read: (props, page) =>
+        page.subject === null
+          ? null
+          : {
+              kind: 'relatedWorks',
+              id: page.subject,
+              ...(page.context ? { context: page.context.id } : {}),
+              limit: props.limit as number,
+              preview: props.paged !== true,
             },
     },
     {

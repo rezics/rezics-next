@@ -24,7 +24,7 @@ import { validateSearchLimit } from '../search/hits.ts';
 import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
 import type { PublicInverseVisit } from '../semantic/public-inverse.ts';
 export { publicInverseVisit } from '../semantic/public-inverse.ts';
-import { decodeSession, encodeSession, mergeSession } from '../tokens/session.ts';
+import { type SessionComponent, decodeSession, encodeSession, mergeSession } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
 export { MAX_PAGE_READS } from '@rezics/composition';
@@ -197,6 +197,25 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
           ...(typeof descriptor.context === 'string' ? { context: descriptor.context } : {}),
         };
       }
+    } else if (descriptor.kind === 'relatedWorks') {
+      unknownFields(descriptor, ['kind', 'id', 'context', 'limit', 'cursor', 'preview'], pointer, errors);
+      if (typeof descriptor.id !== 'string' || !UUID_PATTERN.test(descriptor.id))
+        addError(errors, pointer + '/id', 'invalid_format');
+      else if (typeof descriptor.preview !== 'boolean') addError(errors, pointer + '/preview', 'invalid_type');
+      else if (
+        typeof descriptor.limit !== 'number' ||
+        !Number.isInteger(descriptor.limit) ||
+        descriptor.limit < 1 ||
+        descriptor.limit > 12
+      )
+        addError(errors, pointer + '/limit', 'out_of_range');
+      else
+        canonicalDescriptor = {
+          kind: descriptor.kind,
+          id: descriptor.id,
+          limit: descriptor.limit,
+          preview: descriptor.preview,
+        };
     } else if (descriptor.kind === 'links' || descriptor.kind === 'relations') {
       unknownFields(
         descriptor,
@@ -377,6 +396,7 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
     if (canonicalDescriptor === undefined) continue;
     if (
       canonicalDescriptor.kind === 'subject' ||
+      canonicalDescriptor.kind === 'relatedWorks' ||
       canonicalDescriptor.kind === 'links' ||
       canonicalDescriptor.kind === 'relations'
     ) {
@@ -389,6 +409,7 @@ function validateReads(reads: unknown): PreparedRead<PageRead>[] {
     if (
       canonicalDescriptor.kind === 'links' ||
       canonicalDescriptor.kind === 'relations' ||
+      canonicalDescriptor.kind === 'relatedWorks' ||
       canonicalDescriptor.kind === 'subjectThreads' ||
       canonicalDescriptor.kind === 'search' ||
       canonicalDescriptor.kind === 'members'
@@ -771,7 +792,11 @@ function inverseGroup(reads: readonly PreparedRead[], { visit, unlikely }: Publi
   if (
     reads.some(
       ({ descriptor: d }) =>
-        (d.kind !== 'links' && d.kind !== 'relations' && d.kind !== 'subjectThreads' && d.kind !== 'collections') ||
+        (d.kind !== 'links' &&
+          d.kind !== 'relations' &&
+          d.kind !== 'relatedWorks' &&
+          d.kind !== 'subjectThreads' &&
+          d.kind !== 'collections') ||
         d.id !== visit.subject,
     )
   )
@@ -814,6 +839,13 @@ function coveredLinksPage({ status, body, headers }: PageResult) {
 }
 
 export async function readPage(options: {
+  relatedWorks?: (
+    descriptor: Extract<PageRead, { kind: 'relatedWorks' }>,
+    language: string | null,
+    seen: readonly SessionComponent[],
+  ) => Promise<
+    { body: unknown; component: SessionComponent } | { error: 'invalid_cursor' | 'stale_cursor' } | undefined
+  >;
   inverse?: PublicInverse;
   bookCatalogue?: BookCatalogueReader;
   dispatch: (request: Request) => Promise<Response>;
@@ -899,6 +931,22 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
   const execute = async (read: PreparedRead, dispatch = options.dispatch): Promise<DispatchResult> => {
     lifetime.check();
     const descriptor = read.descriptor;
+    if (descriptor.kind === 'relatedWorks') {
+      budget.charge(nativeCost(read));
+      const seen = credentials.session
+        ? (decodeSession(options.session.ring, options.session.scope, credentials.session) ?? [])
+        : [];
+      const page = await options.relatedWorks?.(descriptor, credentials.language, seen).catch(() => undefined);
+      lifetime.check();
+      if (!page) return { result: { status: 503, body: { code: 'dependency_unavailable' } }, tokens: [] };
+      if ('error' in page)
+        return {
+          result: { status: page.error === 'invalid_cursor' ? 400 : 409, body: { code: page.error } },
+          tokens: [],
+        };
+      forwardToken(encodeSession(options.session.ring, options.session.scope, [page.component]));
+      return { result: { status: 200, body: page.body }, tokens: [] };
+    }
     if (options.bookCatalogue && descriptor.kind === 'search') {
       const request = bookTypeListRequest(descriptor.body, descriptor.cursor);
       if (request) {

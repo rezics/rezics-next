@@ -282,6 +282,27 @@ node's native links/relations/subject-threads read and retains ordinary subject/
 Search and subject-thread descriptors return 204 with an empty body; they are unrequested, not empty lists. Clients retain independent group state or
 offer a fresh-start link when opening a continued document directly. Full-document planning bounds still apply.
 
+### Book related works
+
+The Book's `RelatedWorks` page node uses the observed Subject and selected Context on the
+same page deadline. Semantic checks the release, authorization and link coverage, probes for
+populated inbound and outbound ranges, then follows each populated range with the native
+authorized links or relations reader. A sparse page with a continuation is still open. Discovery
+accepts public, current assertions without a spoiler or with an exact zero spoiler level.
+Higher levels retain their native disclosure controls in the directed lists.
+
+The [ordering and admission rules](../../../../packages/composition/src/related-works.ts)
+collapse targets by the authorized summary identity before slicing. Each reason retains the
+property, direction, holder and statement. Overview returns one reason per title and a `more`
+flag. The full directory includes additional reasons and opaque next and previous cursors.
+A second page returns to the start without a cursor. No total is inferred. Each continuation
+rechecks disclosure and binds the original request, release, subject epoch and ordered evidence.
+A changed ordering or an expired cursor returns 409. A malformed cursor returns 400.
+
+At most 28 native windows of 64 across all ranges and 256 admitted assertions can supply one
+read. An incomplete union fails the section with 503. Every native stream remains independently
+queryable through the same Relations document.
+
 ### Work franchise overview
 
 The [showcase-work entry](../../../../apps/web/src/features/pages/showcase-work/index.ts) exports WorkFranchiseReading, selectWorkFranchiseRegion, loadSubjectPage and subjectBody. The selector accepts a page and a node/property/direction with an optional cursor, then returns the exact page, selected window and continuation; a mismatch or continuation from another node returns undefined. Failed or withheld selection remains selected. onContinue receives only that node's continuation, and the grouped renderer performs no acquisition.
