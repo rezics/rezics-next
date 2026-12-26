@@ -163,12 +163,20 @@ function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
 }
 
 export type Interruption = 'conflict' | 'uncertain' | 'withdrawn' | 'withdrawn-detour';
-export async function openStormLedger(locale: Locale, interruption?: Interruption) {
+export type PrepareChapter = (
+  scene: Scene,
+  language: NarrataLanguage,
+  original: DocumentSnapshot,
+  occurrenceId: typeof occurrence,
+) => DocumentSnapshot;
+
+export async function openStormLedger(locale: Locale, interruption?: Interruption, prepare?: PrepareChapter) {
   const initial: NarrataLanguage = locale.startsWith('zh-') ? 'zh-Hans' : 'en';
   async function chapters(language: NarrataLanguage) {
     return Promise.all(
       story.map(async (scene, index) => {
-        const document = manuscript(scene, language);
+        const original = manuscript(scene, language);
+        const document = prepare ? prepare(scene, language, original, occurrence) : original;
         const { exact } = await createIllustrativeBookBody(
           document,
           id(index + 10),
