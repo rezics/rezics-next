@@ -31,7 +31,7 @@ function prepareLibraryVisit() {
   };
 }
 
-function SubjectLabelsStory({ count = 3 }: { count?: number }) {
+function SubjectLabelsStory({ count = 3, prefix }: { count?: number; prefix?: boolean }) {
   setFakeAdmitted([
     'personal_library',
     'collections',
@@ -42,7 +42,7 @@ function SubjectLabelsStory({ count = 3 }: { count?: number }) {
     'library_label.assign',
     'library_label.unassign',
   ]);
-  setLibraryLabelStorySizes({ subject: count, scenario: 'subject' });
+  setLibraryLabelStorySizes({ subject: count, scenario: prefix ? 'prefix' : 'subject' });
   return <PageStory visitor="Signed In" {...member} prepareFixture={prepareLibraryVisit} path={pagePaths.subject} />;
 }
 
@@ -87,6 +87,25 @@ export const PickerOpen: Story = {
     const input = await canvas.findByRole('textbox', { name: m.library_subject_label_name() });
     await userEvent.type(input, 'New shelf label');
     await canvas.findByRole('button', { name: m.library_subject_label_create({ name: 'New shelf label' }) });
+  },
+};
+
+export const ExactNameAcrossPages: Story = {
+  name: 'Keep an exact match across multilingual prefix pages',
+  render: () => <SubjectLabelsStory count={1} prefix />,
+  play: async (context) => {
+    const canvas = await labelsReady(context, 1);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_subject_label_add() }));
+    const input = await canvas.findByRole('textbox', { name: m.library_subject_label_name() });
+    const draft = '  Cafe\u0301\u3000 读  ';
+    await userEvent.type(input, draft);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_label_more() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Café 读 20' })).toHaveFocus());
+    await expect(input).toHaveValue(draft);
+    await expect(canvas.getByRole('button', { name: 'Café 读' })).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: m.library_subject_label_create({ name: 'Café 读' }) }),
+    ).toBeNull();
   },
 };
 
