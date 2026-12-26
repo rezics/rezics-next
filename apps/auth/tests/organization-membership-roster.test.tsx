@@ -43,7 +43,8 @@ const profile = membership.membershipProfile()!;
 const page = (cursor?: string, organizationId = org): membership.MembershipPage => ({
   kind: 'ready',
   organizationId,
-  viewer: { accountId: account, role: 'owner', leave: 'unavailable' },
+  organization: { handle: organizationId === org ? 'north-pier' : 'west-pier', displayName: null },
+  viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'unavailable' },
   members: {
     state: 'ready',
     next: `${cursor ?? 'first'}/+opaque=`,
@@ -187,7 +188,8 @@ test('same-turn activation issues one read; empty pages with next remain navigab
   list.mockResolvedValueOnce({
     kind: 'ready',
     organizationId: org,
-    viewer: { accountId: account, role: 'owner', leave: 'unavailable' },
+    organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+    viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'unavailable' },
     members: { state: 'ready', holders: [], next: 'empty/+next=' },
   });
   await flush(() => {
@@ -224,15 +226,8 @@ test('backward rows select through the native point read; Stay makes zero reads 
   await mount();
   await click(m.auth_inventory_next());
   await click(m.auth_members_previous_page());
-  const details = host.querySelector('details')!;
-  await flush(() => {
-    details.open = true;
-  });
-  const beforeDisclosure = requests.length;
-  await flush(() => {
-    details.open = false;
-  });
-  expect(requests).toHaveLength(beforeDisclosure);
+  expect(host.textContent).toContain('@reader');
+  expect(host.textContent).toContain('@north-pier');
   await click(m.auth_members_change_role());
   expect(requests.at(-1)).toBe('/account-management/organizations/member');
   const selected = membership.readMembershipCommand();
@@ -254,7 +249,7 @@ test('backward rows select through the native point read; Stay makes zero reads 
   expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
 });
 
-test('replacement and synchronous retirement remove private rows, disclosure, cursor controls and late callbacks', async () => {
+test('replacement and synchronous retirement remove private rows, cursor controls and late callbacks', async () => {
   await mount();
   await click(m.auth_inventory_next());
   const detached = button(m.auth_inventory_next());
@@ -270,13 +265,13 @@ test('replacement and synchronous retirement remove private rows, disclosure, cu
   await flush(() => pending.resolve(page()));
   expect(currentSignal.aborted).toBe(false);
   expect(list.mock.calls).toHaveLength(count);
-  expect(host.textContent).not.toContain(org);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).toContain('@west-pier');
   await flush(() => {
-    host.querySelector('details')!.open = true;
     window.dispatchEvent(new dom.Event('pagehide'));
-    expect(host.textContent).not.toContain(member);
-    expect(host.textContent).not.toContain(other);
-    expect(host.querySelector('details')).toBeNull();
+    expect(host.textContent).not.toContain('@reader');
+    expect(host.textContent).not.toContain('@owner');
+    expect(host.textContent).not.toContain('@west-pier');
     expect(host.querySelector('nav')).toBeNull();
     detached.click();
   });
@@ -295,5 +290,5 @@ test('private retirement between activation and its clean departure promise prev
     window.dispatchEvent(new dom.Event('pagehide'));
   });
   expect(list.mock.calls).toHaveLength(count);
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@reader');
 });
