@@ -33,6 +33,7 @@ export function PublicationIsbnWorkPicker({
         <h2 className="text-lg font-semibold">{chooseBook}</h2>
         <EntityPicker
           label={chooseBook}
+          inlineResults
           placeholder={m.book_curate_search({}, options)}
           value={[]}
           src={coverSrc}
