@@ -1,0 +1,33 @@
+---
+title: "Ratings and reviews"
+description: "Rate the exact work you used, decide whether to quote a score and find your review later."
+---
+
+A rating answers a question about a particular Subject. A review opens a discussion in
+which you can explain your answer. You can do either one on its own.
+
+## Rate a work
+
+Open the work or edition and check the question. The standard scale runs from 0 to 10
+in half-point steps. Choose a score and its audience, then save. A new rating starts
+private. Revisit it in **Library** under **My ratings**.
+
+Private and public answers both count anonymously in eligible group scores. Clear your
+answer to stop counting it. Zero is a valid rating. A work or release needs five votes
+before its average appears. Read the group name beside the score to distinguish Global
+from a particular [Realm](realms.md).
+
+## Write a review
+
+1. Open **Reviews** on the work and start a review. Choose Global or a Realm you have joined.
+   You can review the same work in different places. An existing review in that place
+   opens for you to revisit.
+2. Write the review. **Show in review** makes the selected score visible to the review's
+   readers, even if your saved rating is private. Leave it unchecked to keep the score out
+   of the text.
+3. Publish and follow replies in the thread. **Your reviews** finds your writing across
+   places. If your opinion changes, edit the review and use **Check current answer** to
+   update the quoted score. Changing a rating alone keeps the published quotation intact.
+
+Ratings and reviews are planned for the first public release. Sorting by Realm ratings
+is planned for later. Private Realm scores stay out of public search.
