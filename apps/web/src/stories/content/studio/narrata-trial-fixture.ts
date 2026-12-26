@@ -1,5 +1,5 @@
 import { fromPlainText, type DocumentNode } from '@rezics/document';
-import { choiceBlock, choiceMemoryKey, variantBlock, type ChoiceOption } from '@rezics/narrata';
+import { choiceBlock, choiceMemoryKey, compileChapter, variantBlock, type ChoiceOption } from '@rezics/narrata';
 import type { ManuscriptInput } from '../../../studio/manuscript-contract';
 
 const token = (n: number) => n.toString().padStart(32, '0');
@@ -102,9 +102,11 @@ export function signalDesk(id: (n: number) => string, french = false) {
   );
 }
 
-export function trialChapters(id: (n: number) => string) {
+export function trialChapters(id: (n: number) => string, problems = false) {
+  const desk = signalDesk(id);
+  if (problems) compileChapter(desk.body).choices[1]!.options[2]!.outcome = { kind: 'goto', occurrenceId: id(308) };
   return [
-    { document: 73, occurrence: 74, input: signalDesk(id) },
+    { document: 73, occurrence: 74, input: desk },
     {
       document: 76,
       occurrence: 77,
@@ -115,6 +117,7 @@ export function trialChapters(id: (n: number) => string) {
           id: option(7),
           label: 'Tie up the boat and return',
           outcome: { kind: 'return' },
+          ...(problems && { enabledIf: [{ key: 'trust', op: 'ge' as const, value: 2 }] }),
           effects: [{ key: 'trust', op: 'add', value: 1 }],
         }),
       ),
@@ -131,7 +134,7 @@ export function trialChapters(id: (n: number) => string) {
             id: option(8),
             label: 'Wait for another whistle',
             outcome: { kind: 'goto', occurrenceId: id(79) },
-            effects: [{ key: 'whistles', op: 'add', value: 1 }],
+            effects: [{ key: 'whistles', op: 'add', value: problems ? 0 : 1 }],
             visibleIf: [{ key: 'whistles', op: 'lt', value: 2 }],
           },
           {
@@ -143,5 +146,14 @@ export function trialChapters(id: (n: number) => string) {
         ),
       ),
     },
+    ...(problems
+      ? [
+          {
+            document: 305,
+            occurrence: 306,
+            input: chapter('The waiting room', 'The benches are empty.'),
+          },
+        ]
+      : []),
   ];
 }

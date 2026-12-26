@@ -3,14 +3,11 @@ import {
   compileChapter,
   InvalidStoryBlock,
   isVisit,
-  readVariant,
   replayTrial,
   start,
   trialMove,
-  trialLimits,
   type Chapter,
   type ChoiceOption,
-  type StoryLocation,
   type TrialAddress,
   type TrialProblem,
   type TrialProgram,
@@ -41,18 +38,6 @@ export type TrialFrame = {
   document: DocumentSnapshot;
   chapter: Chapter;
 };
-
-export function markerFor(chapter: Chapter, location: StoryLocation) {
-  if (location.markerId) return location.markerId;
-  if (location.choicePointId) {
-    const index = chapter.choices.findIndex((choice) => choice.choicePointId === location.choicePointId);
-    if (index >= 0) return String(chapter.blocks[chapter.offsets[index]!]!.attrs!.id);
-  }
-  if (location.variantId) {
-    const block = chapter.blocks.find((block) => readVariant(block)?.variantId === location.variantId);
-    if (block) return String(block.attrs!.id);
-  }
-}
 
 export function addressedChoice(chapter: TrialProgram, step: TrialStep | TrialAddress) {
   return chapter.choices.find((choice) => choice.choicePointId === step.choicePointId);
@@ -156,10 +141,15 @@ export class TrialBook {
     return null;
   }
 
-  async frame(occurrenceId: string, signal: AbortSignal): Promise<TrialFrame> {
+  async readDocument(occurrenceId: string, signal: AbortSignal) {
     const row = await this.verify(occurrenceId, signal);
     const document =
       occurrenceId === this.local.occurrenceId ? this.local.body : (await this.source.read(row, signal)).body;
+    return { row, document };
+  }
+
+  async frame(occurrenceId: string, signal: AbortSignal): Promise<TrialFrame> {
+    const { row, document } = await this.readDocument(occurrenceId, signal);
     const chapter = compileChapter(document);
     for (const choice of chapter.choices)
       for (const option of choice.options) this.labels.set(occurrenceId + '/' + option.id, option.label);
@@ -262,7 +252,7 @@ export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortS
 
 export async function rerunTrial(book: TrialBook, route: TrialRoute, signal: AbortSignal): Promise<TrialPlay> {
   const { read, seen } = book.programs(signal);
-  const result = await replayTrial(read, route, undefined, trialLimits.recordedSteps);
+  const result = await replayTrial(read, route);
   const { problem } = result;
   const visits = [...result.visits];
   // A missing or invalid destination leaves the last playable decision on screen.

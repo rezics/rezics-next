@@ -3,7 +3,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronRight, CornerUpLeft } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { DraftIssue, type DraftChapter } from './narrata-draft';
 import { choiceCopy } from './narrata-choice-copy';
 import { trialCopy } from './narrata-trial-copy';
@@ -58,6 +58,7 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
   const { locale } = book.binding;
   const copy = trialCopy(locale);
   const labels = choiceCopy[locale];
+  const heading = useRef<HTMLHeadingElement>(null);
   const [focus, setFocus] = useState(frame.row.occurrenceId);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(10);
@@ -89,6 +90,10 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
       setFocus(id);
       setQuery('');
       setLimit(10);
+      requestAnimationFrame(() => {
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({ block: 'nearest' });
+      });
     });
   }
 
@@ -121,8 +126,10 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
     references.filter(({ occurrenceId, key }) => occurrenceId === focus || current.writes.has(key)),
   );
   const linked = new Set(
-    chapters.flatMap(({ links }) =>
-      links.flatMap(({ outcome }) => ('occurrenceId' in outcome ? [outcome.occurrenceId] : [])),
+    chapters.flatMap(({ id, links }) =>
+      links.flatMap(({ outcome }) =>
+        'occurrenceId' in outcome && outcome.occurrenceId !== id ? [outcome.occurrenceId] : [],
+      ),
     ),
   );
   const unattached =
@@ -131,19 +138,22 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
       : [];
   const title = (id: string) => {
     const chapter = book.directory.get(id);
-    return chapter ? chapter.number + '. ' + book.title(id) : book.title(id);
+    if (chapter) return chapter.number + '. ' + book.title(id);
+    return book.rows.get(id)?.title ?? (book.more ? labels.unknown : labels.missing);
   };
   return (
     <section className="grid min-w-0 gap-3 border-t pt-3">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-lg font-semibold">{title(focus)}</h3>
+        <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold">
+          {title(focus)}
+        </h3>
         {first !== focus && (
           <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => setEntry(focus)}>
             {copy.startHere}
           </Button>
         )}
       </div>
-      <NativeDisclosure label={copy.search + ' · ' + loaded + (book.more ? '+' : '')}>
+      <NativeDisclosure key={focus} label={copy.search + ' · ' + loaded + (book.more ? '+' : '')}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -221,7 +231,11 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
                     <button
                       type="button"
                       title={copy.inspect}
-                      onClick={() => select(destination)}
+                      onClick={() =>
+                        !book.more && !book.directory.has(destination)
+                          ? jump({ ...link, reason: 'missing' })
+                          : select(destination)
+                      }
                       className="ui-touch-target flex max-w-[55%] items-center gap-1 rounded px-1 text-end text-sm hover:bg-muted"
                     >
                       {outcome.kind === 'call' && <CornerUpLeft className="size-3 shrink-0" aria-hidden />}

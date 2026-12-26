@@ -521,6 +521,47 @@ Save the draft, then [associate its saved version with the chapter language](#ch
 Each language retains its own title, prose, replies and reasons for unavailable options.
 A wording change keeps the decision identities.
 
+## Draft trials and route inspection
+
+Follow [Play an unpublished chapter](manuscript-workspace.md#play-an-unpublished-chapter) for the
+author workflow. [TrialHost](narrata-trial-entry.tsx) keeps the editor mounted and loads the panel on
+demand. A trial belongs to one editor, owner session, Book placement and language. Its history,
+recorded inputs and chosen opening live in memory. It uses the [reader passage](../narrata/passage.tsx)
+and shared interpreter. Atlas receives only decisions on the current trial path. The trial has no
+reader save, Library or publication command port.
+
+[DraftSource](narrata-draft.ts) pages the private outline and reads the exact occurrence, selected
+language, revision and body digest. The server rechecks the owner and authorization epoch on private
+reads. [TrialBook](narrata-trial-session.ts) freezes the outline revision and overlays the working
+body only at the active placement. A resumed trial keeps that copy. Replay captures a new one.
+A session change or loss of the active placement retires the trial. A transport failure preserves
+the last action for retry. Missing destinations remain distinct from interrupted reads.
+
+[Trial routes](../../../../packages/narrata/src/trial.ts) record the entry and ordered occurrence,
+decision and option IDs with each expected transition and destination. Replay checks each input
+against the current decision and stops at the first divergence. Labels can change freely. The
+inspector exposes the route and any failing step under **Source details**. Simulations use a local
+starting decision and supplied values. They never enter the saved route set or the coverage report.
+
+Sampling tries recorded routes first within 512 steps. It then explores in deterministic breadth-first
+order, up to 24 routes, 32 steps per route and 192 moves in total. Manual replay uses the entire
+selected route. A repeated position with different values or a different return stack can lead
+somewhere new. The inspector warns about a repeated state only when the checked transitions show
+no path from it to an ending. Coverage counts options tried at observed decisions. Inspect incoming
+links separately, in batches of 20 chapters. A missing incoming link is reported only after a
+complete scan of the available placements.
+
+[Release diagnostics](gamebook-release-source.tsx) use the rejected candidate’s placement and
+language. [Source links](narrata-source-address.ts) carry a focus hint. Studio independently admits
+the placement and translation before opening the field. Conditional rule comparisons can identify
+the group, row and field within the option. The
+[publication checks](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases)
+own release acceptance for direct, prepared and single-chapter changes.
+
+The [Play a draft stories](../stories/content/studio/narrata-trial.stories.tsx) cover two routes
+through a shared chapter, an interrupted read, a blocked return, an unlinked appendix, a loop and
+a bilingual release with an omitted destination and a changed rule.
+
 ## Working preview
 
 The native first-save preview and the acknowledged-draft preview use `StudioDraftPreview` for the region, title

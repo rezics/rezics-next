@@ -42,6 +42,7 @@ import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptRecovery } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
+  exactTarget,
   ManuscriptEditorVisit,
   validManuscriptTitle,
   type ManuscriptBinding,
@@ -182,7 +183,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       if (!visit.isCurrent() || jumped.current || !canvas.isConnected) return;
       const block = canvas.querySelector('[data-block-id="' + CSS.escape(marker) + '"]');
       if (!block?.querySelector('[data-choice-edit], [data-variant-edit]')) return;
-      jumped.current = focusStoryBlock(canvas, marker, address.optionId, address.field);
+      jumped.current = focusStoryBlock(canvas, marker, address);
       if (jumped.current) observer.disconnect();
     };
     const observer = new MutationObserver(focus);
@@ -493,7 +494,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             locale, viewer: binding.viewer, current: visit.isCurrent, publicationId: owner?.item.publicationId,
             outline: { catalogueId: selection.catalogueId, revision: placement.revisionId, native: hostedOutlineWindowNative },
             local: {
-              occurrenceId: placement.occurrenceId, language: placement.language ?? null, exact: saved,
+              occurrenceId: placement.occurrenceId, language: placement.language ?? null, exact: exactTarget(saved),
               title: working.title, body: working.body, dirty,
             },
           } : null}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { compileChapter, InvalidStoryBlock, type TrialAddress, type TrialRoute } from '@rezics/narrata';
+import { InvalidStoryBlock, type TrialAddress, type TrialReason, type TrialRoute } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -9,7 +9,6 @@ import type { TrialCommand, TrialEditor } from './narrata-trial-entry';
 import { TrialInspector, type Inspection } from './narrata-trial-inspector';
 import {
   chooseTrial,
-  markerFor,
   recordedRoute,
   rerunTrial,
   rewindTrial,
@@ -17,7 +16,7 @@ import {
   TrialBook,
   type TrialPlay,
 } from './narrata-trial-session';
-import { focusStoryBlock, type StoryJump } from './narrata-source-address';
+import { focusStoryBlock, sourceMarker, type StoryJump } from './narrata-source-address';
 import { TrialSourceView, type TrialOrigin } from './narrata-trial-source';
 import { stepTitle, TrialPlayView } from './narrata-trial-view';
 
@@ -49,12 +48,12 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const [inspection, setInspection] = useState<Inspection>();
   const [origin, setOrigin] = useState<TrialOrigin>();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<{ message: string; retry?: () => void }>();
   const [saved, setSaved] = useState<CapturedRoute[]>([]);
   const [entry, setEntry] = useState<string>();
   const paused = useRef<TrialPlay | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
-  const focus = useRef<{ marker: string; optionId?: string; field?: StoryJump['field'] } | null>(null);
+  const focus = useRef<{ marker: string; address: StoryJump } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const issued = useRef<TrialCommand | null>(null);
 
@@ -96,11 +95,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         if (control.signal.aborted) return;
         if (!binding.current() || (error instanceof DraftIssue && error.kind === 'retired')) {
           retire();
-          setFailure(m.studio_workspace_ended({}, { locale }));
+          setFailure({ message: m.studio_workspace_ended({}, { locale }) });
         } else if (error instanceof InvalidStoryBlock || (error instanceof DraftIssue && error.kind === 'invalid'))
-          setFailure(copy.invalid);
-        else if (error instanceof DraftIssue && error.kind === 'missing') setFailure(copy.missing);
-        else setFailure(m.studio_workspace_unavailable({}, { locale }));
+          setFailure({ message: copy.invalid });
+        else if (error instanceof DraftIssue && error.kind === 'missing') setFailure({ message: copy.missing });
+        else setFailure({ message: m.studio_workspace_unavailable({}, { locale }), retry: () => run(work) });
       })
       .finally(() => {
         if (request.current !== control) return;
@@ -159,25 +158,30 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     });
   }
 
-  function jump(book: TrialBook, address: TrialAddress) {
+  function jump(book: TrialBook, address: TrialAddress & { reason?: TrialReason; failedRule?: number }) {
     run(async (signal) => {
-      const frame = await book.frame(address.occurrenceId, signal);
+      const frame = await book.readDocument(address.occurrenceId, signal);
+      const { reason, failedRule } = address;
+      const target: StoryJump = {
+        ...address,
+        ...(reason === 'missing' || reason === 'changed_outcome' ? { field: 'destination' as const } : {}),
+        ...(reason === 'disabled' || reason === 'hidden'
+          ? {
+              field: 'rules' as const,
+              ruleGroup: reason === 'disabled' ? ('enabledIf' as const) : ('visibleIf' as const),
+              ...(failedRule !== undefined && { ruleRow: String(failedRule) }),
+            }
+          : {}),
+      };
       if (address.occurrenceId === binding.local.occurrenceId && editor.current) {
-        const marker = markerFor(compileChapter(binding.local.body), address);
+        const marker = sourceMarker(binding.local.body, address);
         if (marker && editor.current.querySelector('[data-block-id="' + CSS.escape(marker) + '"]')) {
-          const reason = 'reason' in address ? address.reason : undefined;
-          const field =
-            reason === 'missing' || reason === 'changed_outcome'
-              ? ('destination' as const)
-              : reason === 'disabled' || reason === 'hidden'
-                ? ('rules' as const)
-                : undefined;
-          focus.current = { marker, ...(address.optionId && { optionId: address.optionId }), ...(field && { field }) };
+          focus.current = { marker, address: target };
           close();
           return;
         }
       }
-      setOrigin({ book, frame, address });
+      setOrigin({ book, frame, address: target });
     });
   }
 
@@ -197,13 +201,15 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     available({ paused: !!paused.current, recorded: !!saved.length });
   }, [available, play, saved]);
   useEffect(() => {
-    if (!open || busy) return;
+    if (!open) return;
     const frame = requestAnimationFrame(() => {
       panel.current?.focus({ preventScroll: true });
-      panel.current?.scrollIntoView({ block: 'nearest' });
+      panel.current?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [play, open, origin, inspection]);
+  }, [play, open, origin, inspection, failure]);
+  const active = origin ?? inspection ?? play;
+  const book = active?.book;
   useEffect(() => {
     if (!open) return;
     const check = () => {
@@ -211,16 +217,18 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         stop();
         retire();
         setOpen(false);
-      } else if (play && !request.current)
+      } else if (active && !request.current && !failure)
         run(async (signal) => {
-          await play.book.verify(play.frame.row.occurrenceId, signal);
+          const { book, frame } = active;
+          await book.verify(book.local.occurrenceId, signal);
+          if (frame.row.occurrenceId !== book.local.occurrenceId) await book.verify(frame.row.occurrenceId, signal);
         });
     };
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
-  }, [open, play, binding]);
+  }, [open, active, binding, failure]);
 
-  const book = origin?.book ?? inspection?.book ?? play?.book;
+  const activeRoute = play && saved.length ? JSON.stringify(recordedRoute(play)) : undefined;
   const description = book?.overlay ? copy[book.overlay] + ' · ' + book.local.title : copy.session;
   const changed =
     play &&
@@ -242,16 +250,20 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         if (value || !binding.current()) return;
         const target = focus.current;
         focus.current = null;
-        if (target && editor.current && focusStoryBlock(editor.current, target.marker, target.optionId, target.field))
-          return;
+        if (target && editor.current && focusStoryBlock(editor.current, target.marker, target.address)) return;
         restore();
       }}
     >
       <div ref={panel} tabIndex={-1} data-private-writing className="grid min-w-0 gap-3 py-1 outline-none">
         {failure && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+            {failure.message}
+            {failure.retry && (
+              <Button variant="outline" type="button" className="ui-control" onClick={failure.retry}>
+                {m.studio_workspace_retry({}, { locale })}
+              </Button>
+            )}
+          </div>
         )}
         {busy && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -287,7 +299,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                   play={play}
                   busy={busy}
                   changed={!!changed}
-                  recorded={saved.some(({ key }) => key === captured(play).key)}
+                  recorded={saved.some(({ key }) => key === activeRoute)}
                   choose={(ids) => run(async (signal) => show(await chooseTrial(play, ids, signal)))}
                   reset={(values) =>
                     run(async (signal) => {

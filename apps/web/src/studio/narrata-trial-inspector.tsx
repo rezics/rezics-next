@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { sampleTrials, type TrialAddress, type TrialReport, type TrialResult, type TrialRoute } from '@rezics/narrata';
+import { useEffect, useRef, useState } from 'react';
+import {
+  sampleTrials,
+  type TrialAddress,
+  type TrialReason,
+  type TrialReport,
+  type TrialResult,
+  type TrialRoute,
+} from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Play, Trash2 } from 'lucide-react';
@@ -14,7 +21,7 @@ export type InspectorProps = {
   inspection: Inspection;
   saved: CapturedRoute[];
   run: (work: (signal: AbortSignal) => Promise<void>) => void;
-  jump: (address: TrialAddress) => void;
+  jump: (address: TrialAddress & { reason?: TrialReason }) => void;
   replay: (route: TrialRoute) => void;
   forget: (key: string) => void;
   setEntry: (first: string) => void;
@@ -105,10 +112,20 @@ function Report({ report, props }: { report: TrialReport; props: InspectorProps 
     jump,
   } = props;
   const copy = trialCopy(book.binding.locale);
+  const summary = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      summary.current?.focus({ preventScroll: true });
+      summary.current?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [report]);
   const decisions = new Set(report.coverage.map(({ occurrenceId, choicePointId }) => occurrenceId + choicePointId));
   return (
     <div className="grid min-w-0 gap-2 border-t pt-3">
-      <h3 className="font-semibold">{copy.observed}</h3>
+      <h3 ref={summary} tabIndex={-1} className="font-semibold">
+        {copy.observed}
+      </h3>
       <p role="status">
         {copy.coverage} · {report.coverage.filter((item) => item.selected).length}/{report.coverage.length}
       </p>

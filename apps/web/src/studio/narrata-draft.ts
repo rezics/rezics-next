@@ -50,18 +50,14 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
     if (!current()) throw new DraftIssue('retired');
   }
 
-  async function request<T>(
-    signal: AbortSignal,
-    run: () => Promise<StudioResult<T>>,
-    fallback: 'unavailable' | 'missing' = 'unavailable',
-  ) {
+  async function request<T>(signal: AbortSignal, run: () => Promise<StudioResult<T>>) {
     check(signal);
     const result = await run().catch(() => null);
     check(signal);
     if (result?.ok) return result.value;
     if (result?.error.kind === 'denied') throw new DraftIssue('retired');
     if (result?.error.kind === 'invalid') throw new DraftIssue('invalid');
-    throw new DraftIssue(fallback);
+    throw new DraftIssue(result?.error.notFound ? 'missing' : 'unavailable');
   }
 
   async function page(cursor: string | null, signal: AbortSignal): Promise<DraftPage> {
@@ -98,7 +94,7 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
   const location = (id: string) => slots.get(id) ?? { path: '', number: 0 };
   async function chapter(occurrenceId: string, language: string | null, signal: AbortSignal): Promise<DraftChapter> {
     const data = { ...address, occurrenceId, frozen: true as const, query: { language } };
-    const result = await request(signal, () => readHostedDraftLanguages({ data, signal }), 'missing');
+    const result = await request(signal, () => readHostedDraftLanguages({ data, signal }));
     if (!('occurrence' in result)) throw new DraftIssue('invalid');
     const { title, target, selectedLanguage } = result.occurrence;
     return { occurrenceId, ...location(occurrenceId), title, target, language: selectedLanguage ?? null };
@@ -106,7 +102,7 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
 
   async function languages(occurrenceId: string, cursor: string | null, signal: AbortSignal): Promise<DraftPage> {
     const data = { ...address, occurrenceId, frozen: true as const, query: { cursor } };
-    const result = await request(signal, () => readHostedDraftLanguages({ data, signal }), 'missing');
+    const result = await request(signal, () => readHostedDraftLanguages({ data, signal }));
     if (!('items' in result)) throw new DraftIssue('invalid');
     return {
       items: result.items.map(({ title, target, language }) => ({
@@ -137,7 +133,7 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
       return { body, target: { catalogueId, documentId, revisionId, sha256 } };
     }
     const data = { ...address, occurrenceId, language, target };
-    const body = await request(signal, () => readHostedDraftBody({ data, signal }), 'missing');
+    const body = await request(signal, () => readHostedDraftBody({ data, signal }));
     return { body, target };
   }
   return { page, chapter, languages, read };

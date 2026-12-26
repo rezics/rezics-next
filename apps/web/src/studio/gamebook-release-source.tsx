@@ -7,7 +7,7 @@ import { manuscriptPlacementLink } from './book-toc';
 import type { GamebookProblem } from './gamebook-release';
 import { hostedOutlineWindowNative } from './hosted-actions';
 import type { HostedOwnerViewer } from './hosted-contract';
-import { createDraftSource, type DraftChapter } from './narrata-draft';
+import { createDraftSource, DraftIssue, type DraftChapter } from './narrata-draft';
 import { sourceHash, sourceMarker } from './narrata-source-address';
 import { choiceCopy } from './narrata-choice-copy';
 import { trialCopy } from './narrata-trial-copy';
@@ -46,7 +46,14 @@ function ruleDifference(locale: Locale, a?: ChoiceOption, b?: ChoiceOption) {
         y = after[i];
       if (x && y && x.key === y.key && x.op === y.op && x.value === y.value) continue;
       const format = (rule: typeof x) => (rule ? rule.key + ' ' + comparisons[rule.op] + ' ' + rule.value : '—');
-      return { title: choiceCopy[locale][name], before: format(x), after: format(y) };
+      return {
+        title: choiceCopy[locale][name],
+        before: format(x),
+        after: format(y),
+        ruleGroup: name,
+        ruleRow: String(i),
+        rulePart: x?.key !== y?.key ? ('key' as const) : x?.op !== y?.op ? ('op' as const) : ('value' as const),
+      };
     }
   }
 }
@@ -88,12 +95,17 @@ export function GamebookReleaseSource({
         problem.reason === 'empty_entry' ? undefined : excerpt((await book.read(row, signal)).body, problem);
       const view: SourceView = { problem, row, text: snippet?.text };
       if (problem.reason === 'translation_mismatch' && snippet?.option && row.language) {
-        const canonical = await book.chapter(problem.occurrenceId, null, signal);
-        const baseline = excerpt((await book.read(canonical, signal)).body, problem);
-        view.comparison = {
-          language: canonical.language,
-          difference: ruleDifference(locale, baseline?.option, snippet.option),
-        };
+        try {
+          const canonical = await book.chapter(problem.occurrenceId, null, signal);
+          const baseline = excerpt((await book.read(canonical, signal)).body, problem);
+          view.comparison = {
+            language: canonical.language,
+            difference: ruleDifference(locale, baseline?.option, snippet.option),
+          };
+        } catch (error) {
+          // A failed comparison can still leave a verified source for the mismatched translation.
+          if (signal.aborted || (error instanceof DraftIssue && error.kind === 'retired')) return;
+        }
       }
       if (!signal.aborted && current()) setOrigin(view);
     };
@@ -113,7 +125,12 @@ export function GamebookReleaseSource({
           ...(problem.reason === 'missing_destination'
             ? { field: 'destination' as const }
             : difference
-              ? { field: 'rules' as const }
+              ? {
+                  field: 'rules' as const,
+                  ruleGroup: difference.ruleGroup,
+                  ruleRow: difference.ruleRow,
+                  rulePart: difference.rulePart,
+                }
               : {}),
         })
       : null;

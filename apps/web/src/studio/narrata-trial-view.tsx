@@ -342,7 +342,7 @@ export function TrialPlayView({
               disabled={recorded}
               onClick={record}
             >
-              {recorded ? copy.recorded : copy.record}
+              {recorded ? copy.captured : copy.record}
             </Button>
           )}
           <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={inspect}>

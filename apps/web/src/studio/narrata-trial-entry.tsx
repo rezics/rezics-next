@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import type { Locale } from '../paraglide/runtime.js';
 
 import type { TrialBinding } from './narrata-trial-session';
-import { trialCopy } from './narrata-trial-copy';
+import { trialMenuCopy } from './narrata-trial-menu';
 
 const TrialPanel = lazy(() => import('./narrata-trial-panel').then(({ TrialPanel }) => ({ default: TrialPanel })));
 
@@ -58,7 +58,7 @@ export function TryChoice({ markerId }: { markerId: string }) {
 export function TrialActions() {
   const trial = useContext(TrialContext);
   if (!trial) return null;
-  const copy = trialCopy(trial.locale);
+  const copy = trialMenuCopy(trial.locale);
   const { launch } = trial;
   const entries: MenuEntry[] = [];
   if (trial.paused)
@@ -104,7 +104,9 @@ export function TrialHost({
   disabled: boolean;
   children: ReactNode;
 }) {
-  const scope = binding && JSON.stringify([binding.viewer, binding.outline.catalogueId, binding.local.occurrenceId]);
+  const scope =
+    binding &&
+    JSON.stringify([binding.viewer, binding.outline.catalogueId, binding.local.occurrenceId, binding.local.language]);
   const [request, setRequest] = useState<{ command: TrialCommand; scope: string }>();
   const [changed, setChanged] = useState<{ revision: string; scope: string }>();
   const [available, setAvailable] = useState({ paused: false, recorded: false });

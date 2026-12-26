@@ -87,6 +87,41 @@ After changing a placement, **Find last edited chapter** looks up that occurrenc
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
 Confirming removes just that occurrence from the draft. Earlier releases keep their original outlines.
 
+## Play an unpublished chapter
+
+Open a chapter from its placement in the table of contents. Choose **Play draft** →
+**Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
+is still available, or the first accessible chapter. To try a different opening, choose
+**Route inspector**, find the chapter and choose **Use as trial opening**. This changes only
+the trial in this editor.
+
+The trial includes a copy of the text you are editing, even before you save. Other placements
+keep the versions in the draft outline, including other uses of the same chapter. Studio marks
+unsaved edits and a saved version newer than the outline. A failed read can be retried at the
+same decision. A missing destination points back to the choice that led there.
+
+- Open **Story state** to see which values changed, why options are hidden or disabled and
+  where a detour returns. Select a decision to open its source, or go back and try another option.
+- Choose **Back to editing** to return to your text. **Resume trial** uses the same versions and
+  decisions as before. **Replay after edits** runs the most recent route against the edited draft.
+  If a step no longer works, choose **Go to source**, repair it and replay again.
+- Choose **Record route** to keep the path so far. Returning to the editor or rewinding also keeps
+  a completed sequence of decisions. Open **Route inspector** to replay or remove individual routes.
+  Trials and routes last only while this editor is open. Playing here never publishes the Book or
+  changes your reader progress.
+- **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
+  such as a lamp already in hand. Simulations leave the paused trial and its coverage alone.
+
+In **Route inspector**, choose **Search entire outline** to find a chapter by number, title or part.
+Compare repeated titles by their placement and part path. **Check incoming links** reads up to 20
+additional chapters at a time. Follow an outgoing destination to inspect that chapter, or select
+the option text to edit its source. An appendix can intentionally have no incoming choice.
+
+**Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
+opening. Check the coverage and any limits shown alongside the results. A warning means the sample
+encountered a problem or missed an exit. You can replay the inputs and try a different path.
+[Publication checks](#opening-visibility-and-publication) run separately on the exact release.
+
 ## Reuse an earlier version
 
 Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
@@ -162,6 +197,10 @@ in the submitted pages. A preparation keeps its original entry when resumed. To 
 a new preparation.
 
 If a choice prevents publication, check the indicated placement, destination and body language.
+For an omitted chapter in a direct release, include the indicated destination in the selection and
+review again. For a broken link or a translation with different rules, choose **Go to source** where
+available. Studio opens the affected chapter in a separate tab and focuses the indicated field.
+Saving a translation leaves the default chapter in place.
 Open [Translate](README.md#translate-decisions-and-passages) in the target draft to bring over
 the source decisions, conditions and effects while keeping existing translated text. Fill in
 missing alternatives, save and associate that version with the chapter language before preparing
