@@ -5,7 +5,7 @@ WAL replay and isolation. This procedure governs the recovered application's aut
 The full admission process still needs a rehearsal. Backup freshness alone cannot establish admission.
 
 The policy owners are [architecture](../architecture.md), [deletion](../deletion.md#account-erasure),
-[Auth admission](../../services/auth/README.md#restored-database-admission),
+[Auth admission](../../services/auth/restore.md#restored-database-admission),
 [Access replay](../../services/kernel/src/access/auth-erasure-contract.md#auth-obligation-discovery) and
 [external copies](../../services/auth/src/external-custody-contract.md#restore-admission-and-replay).
 

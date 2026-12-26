@@ -53,7 +53,7 @@ the platform's privacy contact. The deletion confirmation names that channel. Se
 of each data owner. The confirmation also describes the terminal barrier, retained contributions and attribution,
 operator/ownership consequences, and lists every owned OAuth client. Owned OAuth clients are deleted with the
 account through the [Auth schema](../../../auth/db/schema.sql)'s `auth_client_userId_fkey` cascade; this ends other
-people's grants to those clients as well. [Retention gaps](retention-contract.md#known-retention-gaps) and [Auth gaps](../../../auth/README.md#remaining-producer-and-composition-gaps)
+people's grants to those clients as well. [Retention gaps](retention-contract.md#known-retention-gaps) and [Auth gaps](../../../auth/erasure.md#what-can-still-block-erasure)
 still require evidence before claiming completion.
 
 A deleted account's public identity is `{ id, state, kind }` only. Contribution attribution on retained public

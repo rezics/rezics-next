@@ -69,7 +69,7 @@ Auth composes this installed finite SDK overload through one caller-owned invoca
 its copies share the original deadline, signal and irreversible dispatch reservations.
 It retains success/error attempts and failed dispatches. Technical and personal payload
 removal uses the installed `maintainWorkflowOnce` native pool/restore/fence boundary;
-Auth's [retention cost](../../../../auth/README.md#cost-derivation) adds admitted custody,
+Auth's [retention cost](../../../../auth/retention.md#cost-derivation) adds admitted custody,
 recorder, request-trigger and artifact minimization work. The legacy one-argument
 `retireWorkflow` overload retains its old retry behavior; it is not Auth's maintenance path.
 

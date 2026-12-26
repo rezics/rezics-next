@@ -73,7 +73,7 @@ both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main
 issuer `/device` address. Neither code travels in that URL.
 
 An access token lasts up to five minutes and stays in memory. Each device grant has a new P-256 key.
-Launcher signs a fresh [DPoP proof](../../services/auth/README.md#device-authorization) for each issuer request
+Launcher signs a fresh [DPoP proof](../../services/auth/device-authorization.md#device-authorization) for each issuer request
 and protected API call. Only an explicitly remembered device stores its private signing key and rotating
 refresh credential in the profile's `rezics-device.vault`. The whole record is protected by Electron
 safeStorage and bound to the profile, issuer and API origins. Linux requires a supported protected

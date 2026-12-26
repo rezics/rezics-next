@@ -156,7 +156,7 @@ feature that uses them, such as `Discover/Components/Discovery Card`. Browse gen
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
 
-[Account Web](../../auth/README.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
+[Account Web](../../auth/development.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
 security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
 Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
 the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.

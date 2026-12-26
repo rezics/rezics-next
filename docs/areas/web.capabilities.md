@@ -355,7 +355,7 @@ Choose the module closest to the operation. For shared route ownership see
 | Realm page composition, catalogue/ranking handoff and selected publication | [Page lifetime](../../apps/web/src/community/realm-page-lifetime.md), [catalogue entry](../../apps/web/src/community/realm-catalogue-navigation.md), [publication](../../apps/web/src/community/realm-publication-lifetime.md) |
 | Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue/corrections.md#specialist-reading-and-correction) |
 | Resource/acting-as/transfer identity and lifecycle fixture reconciliation | [Resource access](../../apps/web/src/accounts/resource-access/README.md#recognizable-and-exact-identity), [lifecycle](../../apps/web/src/accounts/lifecycle-controls/README.md) |
-| Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/README.md#operator-transfer) |
+| Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/automation.md#operator-transfer) |
 | Subject ratings, populations and sourced classification/Character identity | [Subject pages](../catalogue/scores.md#scores-on-pages) |
 | Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |

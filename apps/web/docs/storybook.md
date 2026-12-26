@@ -230,7 +230,7 @@ build carries the identity into `build.json` while refreshing its publication co
 Identity examines `apps/web/.storybook`,
 `apps/web/src` (including recorded responses), `apps/web/public`, shared preview scripts, translation sources,
 reachable `packages/*/src` and their build configs. Full builds also include child catalogues such as
-[Account Web](../../auth/README.md#account-web-storybook). The key includes workspace and root manifests, `bun.lock`, `bunfig.toml`, the screenshot/build scripts, relevant Storybook
+[Account Web](../../auth/development.md#account-web-storybook). The key includes workspace and root manifests, `bun.lock`, `bunfig.toml`, the screenshot/build scripts, relevant Storybook
 environment values, Bun and Node versions, and the explicit build mode. Commit history and screenshot count do not
 enter the key. The cache holds at most two completed site trees and one in-progress build workspace; construction is
 serialized, and a changed key waits up to ten minutes for an idle lease before reporting a full cache. A failed build

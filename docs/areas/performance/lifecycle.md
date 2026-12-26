@@ -125,7 +125,7 @@ bun run --cwd services/kernel check test/rating/identity-repair.test.ts test/rat
 
 ## Auth workflow retention
 
-[Auth retention](../../../services/auth/README.md#workflow-history-retention)
+[Auth retention](../../../services/auth/retention.md#workflow-history-retention)
 uses the supported SDK status scan. `openWorkflowStatusScan` freezes an
 application, creation cutoff and upper key. `readWorkflowStatusScanPage`
 examines up to 1,000 raw keys. Checkpoint the last examined key even when

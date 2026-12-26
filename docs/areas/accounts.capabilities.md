@@ -136,7 +136,7 @@ independent clients.
   Library permission and unavailable titles. Verify the preview session cannot issue an HTTP API token.
 - Register with and without optional scopes. Check unavailable fields, switched accounts, changed values,
   sign-in alone and independent choices. Confirm the ID token omits optional data and UserInfo
-  returns only approved fields. Narrow access in [Manage sharing](../../apps/auth/README.md#manage-sharing),
+  returns only approved fields. Narrow access in [Manage sharing](../../apps/auth/consent.md#manage-sharing),
   try an older revision and verify the five-minute limit from approval. Check the activity alert and ensure
   a grant for another client of the same app is unchanged.
 - In a writable Realm, choose two reviewed apps and change their order. Verify the original head cannot
@@ -149,14 +149,14 @@ independent clients.
   leaves sign-in working, a suspended owner disappears and suspension of a client retires it permanently.
 - Under [Download my data](../../apps/web/src/settings/data-access.md#download-my-data), select private categories,
   confirm file contents across multiple watch parts, try a session replacement mid-read and independently
-  verify the Library archive against its manifest. Follow the [Auth export](../../apps/auth/README.md#sign-in-and-app-data)
+  verify the Library archive against its manifest. Follow the [Auth export](../../apps/auth/home.md#sign-in-and-app-data)
   link and download all three categories. Check paging, cursor expiry, cross-account refusal, the unchanged
   security alert and the absence of secrets and continuation state from every file.
 
 ## Launcher device authorization
 
 The [Accounts contract](../accounts/clients.md#launcher-device-authorization) and
-[issuer endpoints](../../services/auth/README.md#device-authorization) own behavior. The entry remains gated.
+[issuer endpoints](../../services/auth/device-authorization.md#device-authorization) own behavior. The entry remains gated.
 
 - The mounted Auth page tests cover code entry, signed-in review and account switch, an explicit Allow or Deny,
   refusal of a stale review and the named renewal notice. The mounted Security page test reviews removing one

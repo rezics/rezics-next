@@ -1,7 +1,7 @@
 # Clients, consent and sharing
 
 [Account rules](../accounts.md) · [Developer guide](../products/platform/developers.md) ·
-[Connected apps and security](../../apps/auth/README.md#security)
+[Connected apps and security](../../apps/auth/security.md#security)
 
 An account identifies the actor. A client identifies the application making a request. The website
 and importer use first-party standing consent within their registered ceilings. Each Launcher session
@@ -32,10 +32,10 @@ Reading status never grants permission to browse or edit the Library.
 An approval involving optional requests replaces the previous selection for that client. A sign-in
 requesting nothing extra leaves earlier approvals unchanged. Declining changes nothing. A service can
 read the approved snapshot and unchanged identity fields for up to five minutes from approval. At
-[Manage sharing](../../apps/auth/README.md#manage-sharing), stop any category without signing out.
+[Manage sharing](../../apps/auth/consent.md#manage-sharing), stop any category without signing out.
 Stopping access cannot recall a service’s saved copies. Removing the connection in Security also invalidates
 its outstanding code and UserInfo capability. Connect never gives apps a Kernel bearer or changes the
-authentication floor. [Protocol and review](../../services/auth/README.md#developer-clients-and-sign-in-with-rezics)
+authentication floor. [Protocol and review](../../services/auth/connect.md#developer-clients-and-sign-in-with-rezics)
 
 Public identity, personal data access, Realm recommendations, installation with resource permissions and autonomous operation
 are independent decisions. The developer client does not create an automated account. Future data products
@@ -46,8 +46,8 @@ an app connection. A file alone cannot establish which REZICS account supplied i
 
 ### Review connected apps
 
-From the [Account home](../../apps/auth/README.md#account-home) open Security to inspect credentials,
-sessions, devices and connected applications. [Recent security activity](../../apps/auth/README.md#recent-security-activity)
+From the [Account home](../../apps/auth/home.md#account-home) open Security to inspect credentials,
+sessions, devices and connected applications. [Recent security activity](../../apps/auth/home.md#recent-security-activity)
 shows up to 20 recent successful events without collecting additional device identifiers. Home signals
 new activity until the person marks that exact history reviewed. Review never authorizes the underlying
 actions or changes access. [Exports](preferences.md#download-personal-data) separate Account
@@ -80,13 +80,13 @@ clients show the reviewed links during sign-in. Suspension permanently retires t
 
 ### Directory and Realm shortcuts
 
-The public [app directory](../../apps/auth/README.md#app-directory) is opt-in for each published client.
+The public [app directory](../../apps/auth/consent.md#app-directory) is opt-in for each published client.
 Opening a service homepage grants no permissions. Unlisting one client leaves sign-in and existing connections
 intact. The app remains visible if another eligible client is still listed.
 
 A [Realm manager](../../apps/web/src/community/realm-management/README.md) can select up to four listed
 apps for readers. Open **Settings** to add, reorder or remove them. Home and About resolve the current
-public listings. A reader opens the [app detail](../../apps/auth/README.md#app-directory) to check the
+public listings. A reader opens the [app detail](../../apps/auth/consent.md#app-directory) to check the
 publisher, destination and policies before visiting. Withdrawing the last eligible listing hides the
 shortcut on the next read. The manager can remove its ID even while it is unavailable.
 
@@ -126,7 +126,7 @@ cannot authorize a request. Remembering a device protects its private signing ke
 A device sign-out or detected refresh reuse prevents new API admissions and renewal for that session. Other
 devices and the browser stay signed in. Account-wide security actions and Sign out other sessions still have
 their ordinary, wider effect. A device label or local installation identifier never identifies an account or
-authorizes an API request. See the [issuer protocol](../../services/auth/README.md#device-authorization).
+authorizes an API request. See the [issuer protocol](../../services/auth/device-authorization.md#device-authorization).
 
 ## Importer and account-wide consent
 
@@ -160,4 +160,4 @@ preparation and command admission remain authoritative.
 [Grant and scope evaluation](access.md#effective-permission)
 
 [importer-credentials]: ../../services/importer/src/api/credentials.ts
-[auth-http]: ../../services/auth/README.md#public-http-contract
+[auth-http]: ../../services/auth/protocol.md#public-http-contract
