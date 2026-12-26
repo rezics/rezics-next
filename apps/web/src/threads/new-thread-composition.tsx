@@ -343,20 +343,29 @@ function NewThreadEditor({
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
   const draftChoice =
     bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
-      <Field orientation="horizontal" className="min-h-10 min-w-0 flex-1 gap-2" inert={!editable}>
-        <Checkbox
-          id={draftOptionId}
-          checked={accountDraft}
-          disabled={!editable}
-          onCheckedChange={(checked) => {
-            if (!lifetime.isEditable(ticket)) return;
-            setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
-          }}
-        />
-        <FieldLabel htmlFor={draftOptionId} className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal">
-          {m.thread_new_private_option()}
-        </FieldLabel>
-      </Field>
+      <>
+        <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
+          {m.thread_new_private_help()}
+        </p>
+        <Field orientation="horizontal" className="min-h-10 min-w-0 grow basis-40 gap-2" inert={!editable}>
+          <Checkbox
+            id={draftOptionId}
+            aria-describedby={`${draftOptionId}-help`}
+            checked={accountDraft}
+            disabled={!editable}
+            onCheckedChange={(checked) => {
+              if (!lifetime.isEditable(ticket)) return;
+              setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
+            }}
+          />
+          <FieldLabel
+            htmlFor={draftOptionId}
+            className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal"
+          >
+            {m.thread_new_private_option()}
+          </FieldLabel>
+        </Field>
+      </>
     ) : null;
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>

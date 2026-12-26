@@ -867,6 +867,7 @@ export const QuestionChoicesSameInputRetry: Story = {
     await expect(await dialog.findByText(m.home_questions_unavailable())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_retry() }));
     await waitForLastQuestionPage(dialog);
+    await waitFor(() => expect(select).toHaveFocus());
     await userEvent.click(select);
     await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
     await expect(dialog.getByRole('option', { name: firstQuestion.label })).toHaveAttribute('aria-selected', 'true');
@@ -945,6 +946,7 @@ export const QuestionSelectionLost: Story = {
     await expect(canvas.getByRole('button', { name: m.home_question_clear() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.home_question_clear() }));
     await expect(canvas.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+    await expect(dialog.getByRole('combobox', { name: m.home_question_label() })).toHaveFocus();
   },
 };
 

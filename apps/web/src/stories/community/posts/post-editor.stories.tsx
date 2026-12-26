@@ -315,10 +315,29 @@ export const NewThreadLong: Story = {
     await attach('second.png');
     await expect(await view.findByRole('button', { name: m.editor_retry_upload() })).toBeEnabled();
     await expect(view.getByText(m.thread_attachment_reservation_unknown())).toBeVisible();
-    await attach('rejected.png');
+    const publication = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="publication-actions"]')!);
+    const review = () => publication.getByRole('button', { name: new RegExp(m.thread_attachment_review()) });
+    const unknown = view.getByText(m.thread_attachment_reservation_unknown()).closest<HTMLElement>('[role="group"]')!;
+    review().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(unknown).toHaveFocus();
+    await expect(within(unknown).queryByRole('button', { name: m.thread_attachment_replace() })).toBeNull();
+    await attach('second.png');
     await expect(await view.findByText(m.editor_upload_rejected())).toBeVisible();
-    await expect(view.getByRole('button', { name: m.thread_attachment_replace() })).toBeEnabled();
+    const refused = view.getByText(m.editor_upload_rejected()).closest<HTMLElement>('[role="group"]')!;
+    await expect(within(refused).getByRole('button', { name: m.thread_attachment_replace() })).toBeEnabled();
+    review().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(unknown).toHaveFocus();
+    await userEvent.click(within(unknown).getByRole('button', { name: new RegExp(m.thread_attachment_review()) }));
+    await expect(refused).toHaveFocus();
+    await userEvent.click(within(refused).getByRole('button', { name: m.thread_attachment_remove() }));
+    await expect(refused).not.toBeInTheDocument();
+    await expect(unknown).toBeVisible();
     await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
+    const editor = view.getByRole('textbox', { name: m.thread_new_body_label() });
+    await expect(editor).toHaveFocus();
+    await expect(editor).toHaveTextContent('Has anyone seen a third version?');
   },
 };
 export const NewThreadDeparture: Story = {

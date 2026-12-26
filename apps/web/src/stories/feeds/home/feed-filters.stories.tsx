@@ -22,7 +22,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { Button } from '@rezics/ui/shadcn/button';
 
-type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed';
+type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed' | 'refused';
 function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; initial?: State }) {
   const locale = getLocale();
   const [client] = useState(() => new QueryClient());
@@ -62,7 +62,7 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
               label="Prepared source state"
               value={state}
               onValueChange={setState}
-              items={(['ready', 'preparing', 'denied', 'lost', 'delayed'] as const).map((value) => ({
+              items={(['ready', 'preparing', 'denied', 'lost', 'delayed', 'refused'] as const).map((value) => ({
                 value,
                 label: value,
               }))}
@@ -95,6 +95,8 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
           read={async (next) => {
             setReads((value) => value + 1);
             setInput(next);
+            if (next.ratingQuestionId && currentState.current === 'refused')
+              return { state: 'unavailable', code: 'dependency_unavailable' };
             return { state: 'ready', page };
           }}
           readKinds={async (cursor) =>
@@ -298,8 +300,35 @@ export const UnavailableRetainedChoice: Story = {
     await chooseSelectValue(canvas.getByLabelText('Prepared source state'), 'lost');
     await userEvent.click(filterTrigger(canvasElement));
     dialog = within(canvas.getByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: m.home_question_refresh() }));
-    await expect(dialog.getAllByText(m.home_questions_lost()).length).toBeGreaterThan(0);
+    const retry = dialog.getByRole('button', { name: m.home_question_refresh() });
+    await userEvent.click(retry);
+    const question = dialog.getByRole('combobox', { name: m.home_question_label() });
+    await waitFor(() => expect(question).toHaveAccessibleDescription(m.home_questions_lost()));
+    await expect(retry).toHaveAccessibleDescription(m.home_questions_lost());
+    await expect(question).toHaveTextContent(homeQuestionStoryPage().ratingQuestions[0]!.label);
+  },
+};
+export const QuestionFeedRefusal: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { initial: 'refused' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = homeQuestionStoryPage().ratingQuestions[0]!;
+    const trigger = filterTrigger(canvasElement);
+    await userEvent.click(trigger);
+    const dialog = within(canvas.getByRole('dialog'));
+    await chooseQuestion(dialog, first.label);
+    const question = dialog.getByRole('combobox', { name: m.home_question_label() });
+    await waitFor(() => expect(question).toHaveAccessibleDescription(m.home_question_feed_unavailable()));
+    await userEvent.keyboard('{Escape}');
+    const summary = within(canvas.getByRole('list', { name: m.refinement_selected() }));
+    await userEvent.click(summary.getByText(m.home_question_feed_unavailable()));
+    await userEvent.click(canvas.getByRole('button', { name: 'Release prepared selection' }));
+    await userEvent.click(summary.getByRole('button', { name: m.home_question_refresh() }));
+    await waitFor(() => expect(summary.queryByText(m.home_question_feed_unavailable())).toBeNull());
+    await expect(summary.getByText(first.label)).toBeVisible();
+    await expect(canvas.getByLabelText('Prepared current request')).toHaveTextContent(first.id);
+    await expect(trigger).toHaveFocus();
   },
 };
 export const OpenSheetAccountReplacement: Story = {
