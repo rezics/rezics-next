@@ -120087,62 +120087,266 @@
                                 "additionalProperties": false,
                                 "properties": {
                                   "about": {
-                                    "anyOf": [
-                                      {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "language": {
+                                        "type": "string"
+                                      },
+                                      "photos": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "alt": {
+                                              "maxLength": 4096,
+                                              "type": "string"
+                                            },
+                                            "image": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "containerId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "credit": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "license": {
+                                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                      "type": "string"
+                                                    },
+                                                    "obligations": {
+                                                      "items": {
+                                                        "enum": [
+                                                          "cc:Attribution",
+                                                          "cc:ShareAlike",
+                                                          "cc:Notice",
+                                                          "cc:SourceCode"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "maxItems": 4,
+                                                      "type": "array",
+                                                      "uniqueItems": true
+                                                    },
+                                                    "rightsHolder": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "via": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "name": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "type": "string"
+                                                        },
+                                                        "url": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "name",
+                                                        "url"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "rightsHolder",
+                                                    "via",
+                                                    "license",
+                                                    "obligations"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "digest": {
+                                                  "pattern": "^[0-9a-f]{64}$",
+                                                  "type": "string"
+                                                },
+                                                "focalPoint": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "x": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    },
+                                                    "y": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "height": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "id": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "placeholder": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "color": {
+                                                      "pattern": "^#[0-9a-f]{6}$",
+                                                      "type": "string"
+                                                    },
+                                                    "thumbhash": {
+                                                      "maxLength": 44,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "thumbhash",
+                                                    "color"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "variants": {
+                                                  "items": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "format": {
+                                                        "enum": [
+                                                          "avif",
+                                                          "webp"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "height": {
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      },
+                                                      "width": {
+                                                        "maximum": 2560,
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "format",
+                                                      "width",
+                                                      "height"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "maxItems": 12,
+                                                  "minItems": 1,
+                                                  "type": "array"
+                                                },
+                                                "width": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "containerId",
+                                                "digest",
+                                                "width",
+                                                "height",
+                                                "variants",
+                                                "placeholder",
+                                                "focalPoint",
+                                                "credit"
+                                              ],
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "image",
+                                            "alt"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 32,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "revision": {
                                         "additionalProperties": false,
                                         "properties": {
-                                          "language": {
+                                          "postId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
+                                          "revisionId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           }
                                         },
                                         "required": [
-                                          "language",
-                                          "text"
+                                          "postId",
+                                          "revisionId"
                                         ],
                                         "type": "object"
                                       },
-                                      {
-                                        "additionalProperties": false,
-                                        "properties": {
-                                          "language": {
-                                            "type": "string"
-                                          },
-                                          "revision": {
-                                            "additionalProperties": false,
-                                            "properties": {
-                                              "postId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              },
-                                              "revisionId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              }
+                                      "subjectMentions": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "label": {
+                                              "maxLength": 2048,
+                                              "minLength": 1,
+                                              "type": "string"
                                             },
-                                            "required": [
-                                              "postId",
-                                              "revisionId"
-                                            ],
-                                            "type": "object"
+                                            "offset": {
+                                              "maximum": 4095,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            },
+                                            "subjectId": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            }
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
-                                            "type": "string"
-                                          }
+                                          "required": [
+                                            "subjectId",
+                                            "offset",
+                                            "label"
+                                          ],
+                                          "type": "object"
                                         },
-                                        "required": [
-                                          "language",
-                                          "revision"
-                                        ],
-                                        "type": "object"
+                                        "maxItems": 8,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "text": {
+                                        "maxLength": 2048,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "truncated": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
-                                    ]
+                                    },
+                                    "required": [
+                                      "language",
+                                      "revision"
+                                    ],
+                                    "type": "object"
                                   },
                                   "authors": {
                                     "items": {
@@ -120553,7 +120757,8 @@
                                   "types",
                                   "label",
                                   "creativeWork",
-                                  "cover"
+                                  "cover",
+                                  "about"
                                 ],
                                 "type": "object"
                               }
@@ -122077,7 +122282,8 @@
                                     ]
                                   },
                                   "excerpt": {
-                                    "maxLength": 640,
+                                    "maxLength": 2048,
+                                    "minLength": 1,
                                     "type": "string"
                                   },
                                   "id": {
@@ -122615,6 +122821,24 @@
                                     ],
                                     "type": "object"
                                   },
+                                  "revision": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "postId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "revisionId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "postId",
+                                      "revisionId"
+                                    ],
+                                    "type": "object"
+                                  },
                                   "subject": {
                                     "additionalProperties": false,
                                     "properties": {
@@ -122638,11 +122862,45 @@
                                       "null"
                                     ]
                                   },
+                                  "subjectMentions": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "maxLength": 2048,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "offset": {
+                                          "maximum": 4095,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        },
+                                        "subjectId": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "subjectId",
+                                        "offset",
+                                        "label"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 8,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
                                   "title": {
                                     "type": [
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "truncated": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "viewerReaction": {
                                     "enum": [
@@ -123492,62 +123750,266 @@
                                 "additionalProperties": false,
                                 "properties": {
                                   "about": {
-                                    "anyOf": [
-                                      {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "language": {
+                                        "type": "string"
+                                      },
+                                      "photos": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "alt": {
+                                              "maxLength": 4096,
+                                              "type": "string"
+                                            },
+                                            "image": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "containerId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "credit": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "license": {
+                                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                      "type": "string"
+                                                    },
+                                                    "obligations": {
+                                                      "items": {
+                                                        "enum": [
+                                                          "cc:Attribution",
+                                                          "cc:ShareAlike",
+                                                          "cc:Notice",
+                                                          "cc:SourceCode"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "maxItems": 4,
+                                                      "type": "array",
+                                                      "uniqueItems": true
+                                                    },
+                                                    "rightsHolder": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "via": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "name": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "type": "string"
+                                                        },
+                                                        "url": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "name",
+                                                        "url"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "rightsHolder",
+                                                    "via",
+                                                    "license",
+                                                    "obligations"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "digest": {
+                                                  "pattern": "^[0-9a-f]{64}$",
+                                                  "type": "string"
+                                                },
+                                                "focalPoint": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "x": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    },
+                                                    "y": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "height": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "id": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "placeholder": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "color": {
+                                                      "pattern": "^#[0-9a-f]{6}$",
+                                                      "type": "string"
+                                                    },
+                                                    "thumbhash": {
+                                                      "maxLength": 44,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "thumbhash",
+                                                    "color"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "variants": {
+                                                  "items": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "format": {
+                                                        "enum": [
+                                                          "avif",
+                                                          "webp"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "height": {
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      },
+                                                      "width": {
+                                                        "maximum": 2560,
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "format",
+                                                      "width",
+                                                      "height"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "maxItems": 12,
+                                                  "minItems": 1,
+                                                  "type": "array"
+                                                },
+                                                "width": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "containerId",
+                                                "digest",
+                                                "width",
+                                                "height",
+                                                "variants",
+                                                "placeholder",
+                                                "focalPoint",
+                                                "credit"
+                                              ],
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "image",
+                                            "alt"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 32,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "revision": {
                                         "additionalProperties": false,
                                         "properties": {
-                                          "language": {
+                                          "postId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
+                                          "revisionId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           }
                                         },
                                         "required": [
-                                          "language",
-                                          "text"
+                                          "postId",
+                                          "revisionId"
                                         ],
                                         "type": "object"
                                       },
-                                      {
-                                        "additionalProperties": false,
-                                        "properties": {
-                                          "language": {
-                                            "type": "string"
-                                          },
-                                          "revision": {
-                                            "additionalProperties": false,
-                                            "properties": {
-                                              "postId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              },
-                                              "revisionId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              }
+                                      "subjectMentions": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "label": {
+                                              "maxLength": 2048,
+                                              "minLength": 1,
+                                              "type": "string"
                                             },
-                                            "required": [
-                                              "postId",
-                                              "revisionId"
-                                            ],
-                                            "type": "object"
+                                            "offset": {
+                                              "maximum": 4095,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            },
+                                            "subjectId": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            }
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
-                                            "type": "string"
-                                          }
+                                          "required": [
+                                            "subjectId",
+                                            "offset",
+                                            "label"
+                                          ],
+                                          "type": "object"
                                         },
-                                        "required": [
-                                          "language",
-                                          "revision"
-                                        ],
-                                        "type": "object"
+                                        "maxItems": 8,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "text": {
+                                        "maxLength": 2048,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "truncated": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
-                                    ]
+                                    },
+                                    "required": [
+                                      "language",
+                                      "revision"
+                                    ],
+                                    "type": "object"
                                   },
                                   "authors": {
                                     "items": {
@@ -124050,62 +124512,266 @@
                                 "additionalProperties": false,
                                 "properties": {
                                   "about": {
-                                    "anyOf": [
-                                      {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "language": {
+                                        "type": "string"
+                                      },
+                                      "photos": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "alt": {
+                                              "maxLength": 4096,
+                                              "type": "string"
+                                            },
+                                            "image": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "containerId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "credit": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "license": {
+                                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                      "type": "string"
+                                                    },
+                                                    "obligations": {
+                                                      "items": {
+                                                        "enum": [
+                                                          "cc:Attribution",
+                                                          "cc:ShareAlike",
+                                                          "cc:Notice",
+                                                          "cc:SourceCode"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "maxItems": 4,
+                                                      "type": "array",
+                                                      "uniqueItems": true
+                                                    },
+                                                    "rightsHolder": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "via": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "name": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "type": "string"
+                                                        },
+                                                        "url": {
+                                                          "maxLength": 1024,
+                                                          "minLength": 1,
+                                                          "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "name",
+                                                        "url"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "rightsHolder",
+                                                    "via",
+                                                    "license",
+                                                    "obligations"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "digest": {
+                                                  "pattern": "^[0-9a-f]{64}$",
+                                                  "type": "string"
+                                                },
+                                                "focalPoint": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "x": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    },
+                                                    "y": {
+                                                      "maximum": 1,
+                                                      "minimum": 0,
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "height": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "id": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "placeholder": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "color": {
+                                                      "pattern": "^#[0-9a-f]{6}$",
+                                                      "type": "string"
+                                                    },
+                                                    "thumbhash": {
+                                                      "maxLength": 44,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "thumbhash",
+                                                    "color"
+                                                  ],
+                                                  "type": [
+                                                    "object",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "variants": {
+                                                  "items": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "format": {
+                                                        "enum": [
+                                                          "avif",
+                                                          "webp"
+                                                        ],
+                                                        "type": "string"
+                                                      },
+                                                      "height": {
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      },
+                                                      "width": {
+                                                        "maximum": 2560,
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "format",
+                                                      "width",
+                                                      "height"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "maxItems": 12,
+                                                  "minItems": 1,
+                                                  "type": "array"
+                                                },
+                                                "width": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "containerId",
+                                                "digest",
+                                                "width",
+                                                "height",
+                                                "variants",
+                                                "placeholder",
+                                                "focalPoint",
+                                                "credit"
+                                              ],
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "image",
+                                            "alt"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 32,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "revision": {
                                         "additionalProperties": false,
                                         "properties": {
-                                          "language": {
+                                          "postId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
+                                          "revisionId": {
+                                            "format": "uuid",
                                             "type": "string"
                                           }
                                         },
                                         "required": [
-                                          "language",
-                                          "text"
+                                          "postId",
+                                          "revisionId"
                                         ],
                                         "type": "object"
                                       },
-                                      {
-                                        "additionalProperties": false,
-                                        "properties": {
-                                          "language": {
-                                            "type": "string"
-                                          },
-                                          "revision": {
-                                            "additionalProperties": false,
-                                            "properties": {
-                                              "postId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              },
-                                              "revisionId": {
-                                                "format": "uuid",
-                                                "type": "string"
-                                              }
+                                      "subjectMentions": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "label": {
+                                              "maxLength": 2048,
+                                              "minLength": 1,
+                                              "type": "string"
                                             },
-                                            "required": [
-                                              "postId",
-                                              "revisionId"
-                                            ],
-                                            "type": "object"
+                                            "offset": {
+                                              "maximum": 4095,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            },
+                                            "subjectId": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            }
                                           },
-                                          "text": {
-                                            "maxLength": 160,
-                                            "minLength": 1,
-                                            "type": "string"
-                                          }
+                                          "required": [
+                                            "subjectId",
+                                            "offset",
+                                            "label"
+                                          ],
+                                          "type": "object"
                                         },
-                                        "required": [
-                                          "language",
-                                          "revision"
-                                        ],
-                                        "type": "object"
+                                        "maxItems": 8,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
+                                      "text": {
+                                        "maxLength": 2048,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "truncated": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
-                                    ]
+                                    },
+                                    "required": [
+                                      "language",
+                                      "revision"
+                                    ],
+                                    "type": "object"
                                   },
                                   "authors": {
                                     "items": {
@@ -124789,7 +125455,8 @@
                                     "type": "string"
                                   },
                                   "excerpt": {
-                                    "maxLength": 160,
+                                    "maxLength": 2048,
+                                    "minLength": 1,
                                     "type": "string"
                                   },
                                   "id": {
@@ -124996,6 +125663,10 @@
                                     "type": "array"
                                   },
                                   "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "question": {
                                     "const": true,
                                     "type": "boolean"
                                   },
@@ -125334,11 +126005,63 @@
                                     ],
                                     "type": "object"
                                   },
+                                  "revision": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "postId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "revisionId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "postId",
+                                      "revisionId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "subjectMentions": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "maxLength": 2048,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "offset": {
+                                          "maximum": 4095,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        },
+                                        "subjectId": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "subjectId",
+                                        "offset",
+                                        "label"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 8,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
                                   "title": {
                                     "type": [
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "truncated": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "viewerReaction": {
                                     "enum": [
@@ -125644,7 +126367,8 @@
                                     "type": "string"
                                   },
                                   "excerpt": {
-                                    "maxLength": 160,
+                                    "maxLength": 2048,
+                                    "minLength": 1,
                                     "type": "string"
                                   },
                                   "id": {
@@ -126331,6 +127055,54 @@
                                     ],
                                     "type": "object"
                                   },
+                                  "revision": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "postId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "revisionId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "postId",
+                                      "revisionId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "subjectMentions": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "maxLength": 2048,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "offset": {
+                                          "maximum": 4095,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        },
+                                        "subjectId": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "subjectId",
+                                        "offset",
+                                        "label"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 8,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
                                   "threadId": {
                                     "format": "uuid",
                                     "type": "string"
@@ -126340,6 +127112,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "truncated": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "viewerReaction": {
                                     "enum": [

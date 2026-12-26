@@ -463,6 +463,21 @@
       "postgresPaths": ["services/kernel/src/commerce/**"]
     },
     {
+      "id": "kernel-benchmark-reports",
+      "kind": "core",
+      "owner": "content",
+      "paths": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts"
+      ],
+      "publicEntries": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts"
+      ],
+      "allowedDependencies": ["benchmark-reports", "definitions"],
+      "capabilities": ["benchmark-report-ingestion", "benchmark-report-disclosure"]
+    },
+    {
       "id": "kernel-benchmark-provider",
       "kind": "adapter",
       "owner": "content",
@@ -477,6 +492,8 @@
       "owner": "content",
       "paths": ["services/kernel/src/content/**", "services/kernel/db/content/**"],
       "excludes": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts",
         "services/kernel/src/content/community-projection/**",
         "services/kernel/src/content/contract/**",
         "services/kernel/src/content/core/**",
@@ -524,6 +541,8 @@
         "services/kernel/src/content/read-source-fences.sql"
       ],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
@@ -531,6 +550,7 @@
         "filter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-benchmark-reports",
         "kernel-benchmark-provider",
         "kernel-commerce",
         "kernel-community",
@@ -1676,6 +1696,7 @@
         "apps/web/src/features/pages/home-route-view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
         "browser-reader-lifetime",
         "operations-resource",
         "client",
@@ -2014,6 +2035,7 @@
         "apps/web/src/features/catalogue/character-public-reading/view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
         "browser-reader-lifetime",
         "client",
         "composition",
@@ -2180,6 +2202,8 @@
         "apps/web/src/editor/preference-version.ts"
       ],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "operations-resource",
         "browser-reader-lifetime",
         "client",
@@ -2289,10 +2313,20 @@
       "capabilities": ["source-conversion"]
     },
     {
+      "id": "index-analytics",
+      "kind": "core",
+      "owner": "search",
+      "paths": ["packages/composition/src/analysis.ts"],
+      "publicEntries": ["@rezics/composition/analysis"],
+      "allowedDependencies": [],
+      "capabilities": ["index-analytics"]
+    },
+    {
       "id": "composition",
       "kind": "core",
       "owner": "search",
       "paths": ["packages/composition/src/**", "packages/composition/profiles/**", "packages/composition/schema/**"],
+      "excludes": ["packages/composition/src/analysis.ts"],
       "publicEntries": [
         "@rezics/composition",
         "@rezics/composition/display",
@@ -2430,12 +2464,50 @@
       "capabilities": ["definitions-compiler-host"]
     },
     {
+      "id": "document-schema",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
+      "publicEntries": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "benchmark-reports",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/document/src/benchmark-reports.ts"],
+      "publicEntries": ["@rezics/document/benchmark-reports"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["benchmark-report-comparison"]
+    },
+    {
+      "id": "benchmark-tasks",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/document/src/benchmark-tasks.ts"],
+      "publicEntries": ["@rezics/document/benchmark-tasks"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["benchmark-task-scoring"]
+    },
+    {
       "id": "document",
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/document/src/**", "packages/document/schema/**"],
-      "publicEntries": ["@rezics/document", "@rezics/document/atlas", "@rezics/document/schema/*.json"],
-      "allowedDependencies": [],
+      "excludes": [
+        "packages/document/src/schema-builders.ts",
+        "packages/document/src/benchmark-fields.ts",
+        "packages/document/src/benchmark-reports.ts",
+        "packages/document/src/benchmark-tasks.ts"
+      ],
+      "publicEntries": [
+        "@rezics/document",
+        "@rezics/document/atlas",
+        "@rezics/document/benchmarks",
+        "@rezics/document/schema/*.json"
+      ],
+      "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],
       "capabilities": ["document-rendering"]
     },
     {
@@ -2507,6 +2579,8 @@
       "paths": ["packages/client/src/**"],
       "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "access-policy",
         "auth-contract",
         "bounds",

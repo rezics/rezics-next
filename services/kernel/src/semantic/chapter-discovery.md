@@ -24,6 +24,13 @@ a currently disclosed publication, occurrence and exact body can appear. An ambi
 explicit `rezics:chapterPlacement` on the reading link. The original Web directory still includes unlinked
 occurrences. A reader link never substitutes for permission to open the text.
 
+[Edition comparison](../../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions)
+uses separate unfiltered catalogue windows. Align only the disclosed Chapter IDs. An entry without a match
+cannot establish that another edition omits the chapter. In hosted search, the publication association
+establishes the holder. Use the [shared placement rule](../../../../packages/composition/src/chapter-discovery.ts)
+with that holder’s current memberships. Only one exact qualifier can select a repeated placement.
+Duplicate, mistyped or unknown qualifiers cannot act as implicit links.
+
 ## Match rules
 
 Combine the supplied dimensions on the same placement. Search the localized title after Unicode compatibility

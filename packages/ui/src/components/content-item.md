@@ -28,7 +28,9 @@ selection and focus/return. A destination row does not acquire selected detail a
 `@rezics/ui/content-item` exports `ContentItem` and `ContentItemProps`. Props include ordinary `li` attributes
 except `title` and `children`; `title` is the supplied heading content, with optional `href` and `titleLang`.
 `headingLevel` accepts 2, 3 or 4 and defaults to 2. Optional `visual`, `context`, `metadata`, `preview`, `state`,
-`actions` and `trailing` regions retain their distinct order and purpose. `forceOverlay` keeps an explicit selection or story
+`actions` and `trailing` regions retain their distinct order and purpose. A `context` function can place the supplied heading inside a compact
+identity row. Render that heading once so its level and the primary destination keep their accessible name.
+`forceOverlay` keeps an explicit selection or story
 preview visible without changing the hit area. Use `as="div"` inside an owning list item to keep one row and
 its additional context together. Owners supply their surrounding list, current data, action state and destinations.
 

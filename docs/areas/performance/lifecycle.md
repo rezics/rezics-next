@@ -52,8 +52,8 @@ exercises the refusal.
 
 ## Work retention and recovery
 
-Use the [installed cleanup and replay protocol](../../../services/kernel/src/work/README.md#installed-queue-controls-and-cleanup-replay)
-and [native writer retirement](../../../services/kernel/src/work/README.md#native-workflow-writer-retirement).
+Use the [installed cleanup and replay protocol](../../../services/kernel/src/work/docs/retention.md#installed-queue-controls-and-cleanup-replay)
+and [native writer retirement](../../../services/kernel/src/work/docs/retirement.md#native-workflow-writer-retirement).
 Freeze the application and cutoff. Check the production selector on the acquired
 pool client. Interrupt on each side of the durable batch checkpoint and resume
 with the same workflow identity. Verify owned row and byte counts, permanent
@@ -65,7 +65,7 @@ repeated empty selection.
 | Basic selection | Exercise empty, short (10), full (1,000) and eligible backlog at 64, 512 and 4,096. Separate the two-batch sweep. |
 | Foreign-key cascades | Seed all eight SDK families. Vary operations fanout at 1, 8 and 64, then each payload family independently. Pack inserts by parent and retain the 32,768-row planner floor to exercise indexed equality deletion. |
 | Payload | Map harness scales 1, 8 and 64 to 1,024, 8,192 and 65,536 admitted payload bytes. Include mixed maximum, unrelated payload, sparse and deep cases. |
-| Status and steps | Read [exact status and both step pages](../../../services/kernel/src/work/README.md#workflow-status-and-step-reads) by actual workflow ID and SDK indexes with unrelated history at 64, 512 and 4,096. |
+| Status and steps | Read [exact status and both step pages](../../../services/kernel/src/work/docs/status.md#workflow-status-and-step-reads) by actual workflow ID and SDK indexes with unrelated history at 64, 512 and 4,096. |
 
 Use a separate application and seed identity for each series. Derive deletion
 work from reached payload rows, bytes and cascades. For a 1,000-ID batch, raw
@@ -80,7 +80,7 @@ bun run --cwd services/kernel check test/work/retention-selector.test.ts test/wo
 bun run --cwd services/kernel check test/work/growth-work-client.test.ts
 ```
 
-The [Work cost derivation](../../../services/kernel/src/work/README.md#cost-workflow-retention-batch)
+The [Work cost derivation](../../../services/kernel/src/work/docs/retention.md#cost-workflow-retention-batch)
 covers the selector and fanout. Check payload, family count, sparse and
 interrupted recovery independently.
 
@@ -125,7 +125,7 @@ bun run --cwd services/kernel check test/rating/identity-repair.test.ts test/rat
 
 ## Auth workflow retention
 
-[Auth retention](../../../services/auth/README.md#workflow-history-retention)
+[Auth retention](../../../services/auth/retention.md#workflow-history-retention)
 uses the supported SDK status scan. `openWorkflowStatusScan` freezes an
 application, creation cutoff and upper key. `readWorkflowStatusScanPage`
 examines up to 1,000 raw keys. Checkpoint the last examined key even when

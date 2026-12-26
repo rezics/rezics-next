@@ -231,10 +231,10 @@ The historical extension alone retains its thread-container contract; current na
   one-boolean watch states are retained. There is no read history or action polling. At most twenty reaction and
   twenty watch readbacks can be in flight for a full region.
 - **Bound:** Source row ≤2 MiB + 64 KiB JSON bytes; page ≤`limit * rowBytes + 64 KiB`, or 43,319,296 at twenty;
-  card extension ≤32 KiB; normalized thread ≤48 KiB. Text fields ≤4096 UTF-16 units, excerpts 280, licences 128,
+  card extension ≤32 KiB; normalized thread ≤48 KiB. Text fields ≤4096 UTF-16 units, review summaries 280, discussion openings 2048, licences 128,
   language tags 64, timestamps 40, decimal source/freshness positions 20. Realm title ≤2048 units/4096 UTF-8 bytes.
-  Native media admission inspects ≤32 supplied images within 32 KiB and retains the first two in supplied order.
-  Each retained card has ≤2 images with ≤12 derivatives each, hence ≤40 images/480 derivative entries per full region;
+  Native media admission inspects ≤32 supplied images within 32 KiB and respects the document order.
+  Each retained card has ≤32 images with ≤12 derivatives each, hence ≤640 images/7,680 derivative entries per full region,
   media credit text ≤1024 units, credit licence ≤80 ASCII characters, ≤4 unique obligations, dimensions ≤65536,
   placeholders ≤128/64 units. Seven reaction counters per thread are never summed. Counts are safe integers,
   scale units 0–4096, revisions positive int32. Action advice is capped at 512 KiB JSON per card, two references,

@@ -15,8 +15,11 @@ import {
 } from '../knowledge-routes.ts';
 import { KnowledgeIdSchema as id } from '../knowledge-schemas.ts';
 import { strictContentSchema } from '../schema-validation.ts';
-import { changeBenchmark } from './commands.ts';
-import { readBenchmarks } from './reads.ts';
+import { changeBenchmarkReport } from '../benchmark-reports/commands.ts';
+import { readBenchmarkReports } from '../benchmark-reports/reads.ts';
+import { invalid } from '../benchmark-shared/model.ts';
+import { changeBenchmarkTask } from './commands.ts';
+import { readBenchmarkTasks } from './reads.ts';
 
 export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   return app
@@ -36,7 +39,17 @@ export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       },
       async ({ actor, query, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        return operation(() => admission.run('normal', job, () => readBenchmarks(deps, actor, query, job.deadline)));
+        return operation(() =>
+          admission.run('normal', job, async () => {
+            const { view, ...filter } = query;
+            if (view === 'reports') {
+              const page = await readBenchmarkReports(deps, actor, filter, job.deadline);
+              return { ...page, items: [], providers: [] };
+            }
+            if (filter.against) invalid();
+            return readBenchmarkTasks(deps, actor, filter, job.deadline);
+          }),
+        );
       },
     )
     .post(
@@ -65,9 +78,12 @@ export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         set.headers['cache-control'] = 'private, no-store';
         const account = requireAccount(actor);
         const result = await operation(() =>
-          admission.run('normal', job, () =>
-            changeBenchmark(deps, account, params.accountId, body, commandContext(request, job.deadline)),
-          ),
+          admission.run('normal', job, () => {
+            const context = commandContext(request, job.deadline);
+            return body.kind === 'report' || body.kind === 'withdrawReport'
+              ? changeBenchmarkReport(deps, account, params.accountId, body, context)
+              : changeBenchmarkTask(deps, account, params.accountId, body, context);
+          }),
         );
         session.record(result);
         return result.value;

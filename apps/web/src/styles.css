@@ -154,3 +154,105 @@ html[data-client-load-failed]:not([data-hydrated]) [data-client-load-recovery] {
 html[data-client-load-failed]:not([data-hydrated]) [data-session-pending] {
   display: none;
 }
+
+/* A feed disclosure keeps the native keyboard target, including before hydration. */
+.feed-passage {
+  overflow-anchor: none;
+}
+
+.feed-passage:not([data-measured]) > [data-disclosure-preview] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.feed-passage > details:not([open]) {
+  display: contents;
+}
+
+/* Disclosed labels remain mutually exclusive even when rendered as flex children. */
+.feed-passage > details:not([open]) > summary > [data-disclosure-state='open'],
+.feed-passage > details[open] > summary > [data-disclosure-state='closed'] {
+  display: none;
+}
+
+.feed-passage .feed-expand-label {
+  display: inline-block;
+  min-width: 2.75rem;
+  padding-inline: 0.25rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  color: var(--primary);
+}
+
+.feed-passage > details > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--primary);
+}
+
+.feed-passage > details > summary::after {
+  display: none;
+}
+
+.feed-passage > details:not([open]) > summary {
+  margin-block: calc((1.55rem - 2.75rem) / 2);
+  vertical-align: baseline;
+}
+
+.feed-passage > details[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.feed-passage > details[open] > summary {
+  order: 1;
+  align-self: center;
+  padding-inline: 1rem;
+  margin-top: 0.5rem;
+}
+
+@media (width < 48rem) {
+  .feed-passage > details[open] > summary {
+    position: sticky;
+    bottom: calc(max(var(--bottom-nav-height, 0px), env(safe-area-inset-bottom, 0px)) + 0.625rem);
+    z-index: 25;
+  }
+
+  .feed-passage > details[open] > summary[data-floating] {
+    color: var(--foreground);
+    background: var(--background);
+    box-shadow:
+      0 2px 12px #0002,
+      0 1px 2px #0001,
+      inset 0 0 0 1px var(--border);
+  }
+
+  /* Feather only the lines passing under a floating control. The last line and gallery stay clear. */
+  .feed-passage > details[open]:has(> summary[data-floating]:not([data-clipped]))::after {
+    content: '';
+    position: sticky;
+    z-index: 24;
+    order: 2;
+    bottom: max(var(--bottom-nav-height, 0px), env(safe-area-inset-bottom, 0px));
+    height: 4.5rem;
+    margin-top: -4.5rem;
+    background: linear-gradient(to bottom, transparent, var(--background) 88%);
+    pointer-events: none;
+  }
+
+  .feed-passage > details[open] > summary[data-clipped]:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

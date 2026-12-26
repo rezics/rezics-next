@@ -1,8 +1,8 @@
 # Engineering reference
 
 Start with the [product model](product-model.md) for the boundaries between the index, domain
-data, analytics, applications and services. The [product guide](products/index.md) explains
-the user journey. Use this directory to find the rule behind a step and the code that owns it.
+data, analytics, applications and services. Use the [module map](architecture/README.md) to
+find the code owner. Use the [product guide](products/index.md) to reproduce a journey.
 Check [release scope](scope.md) before treating an implemented capability as publicly available.
 
 ## Index & Analytics

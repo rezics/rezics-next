@@ -24,7 +24,7 @@ visibility descriptions. Each draft button's accessible name includes its visibl
 the current draft uses Shell's focus handoff to restore the existing editor's focus and selection after dismissal.
 The original `pages-studio-workbench--book` story renders this same workspace and controller in AppShell.
 
-Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context).
+Apply the shared [navigation and working-context rules](../../../../packages/ui/docs/overlays.md#navigation-selection-and-working-context).
 The central canvas leads with current document or organization context and its available primary task. Version
 inspection provides an explicit return to the same editor; technical revision evidence stays secondary. Publication
 inclusion, review and confirmation remain a separate central task, never navigation controls. An unavailable native

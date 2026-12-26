@@ -49,7 +49,7 @@ checked before disclosure and revalidated by the owning admitted plan; preparati
 Collection list previews remain read-only and never reserve Members preparation; the common Members GET is the sole
 preparation entry point because it carries the current bound Source and filter read.
 Accounts owns the additive fenced event-free operational transaction plus atomic durable intent/native SPEC.
-Use only its actual [Core contract/export](../../services/kernel/src/command/README.md#operational-transactions):
+Use only its actual [Core contract/export](../../services/kernel/src/command/docs/operational.md#operational-transactions):
 the adopted mechanism uses same-client DBOS `enqueueInTransaction`, native Access/current-T finalization and
 partition/account fences with existing DBOS recovery, not a separate intent table or relay. Executor source and
 its frozen contract are now present. Library has native reservation, exact touch and step admission. Positioned

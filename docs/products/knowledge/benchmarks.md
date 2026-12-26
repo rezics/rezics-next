@@ -29,8 +29,22 @@ investigate the difference even when neither lab published its prompts or answer
    reference to the same experiment. A lab that changed the language or allowed
    tools may be answering a different question.
 
-With matching conditions the gap is six percentage points. If conditions are
-unknown, keep the two observations separate. A missing result leaves a gap.
+With matching conditions the gap is six percentage points, even if both labs call
+their results “Table 2”. Include a link to each paper so readers can check the tables.
+Two different tables in one paper may describe separate runs. Check the original
+before treating them as copies. If conditions are unknown, keep the observations
+separate. **Not reported** means the source provided no value for that field.
+A reported zero is still a measurement.
+
+Two people might copy the same table. If both record 88% but one gives 400
+examples and the other gives 200, the comparison flags the sample sizes.
+If one leaves the sample size blank, check the original table before deciding
+whether both copied the same result.
+
+To cite a public report, open it under **Sources** and choose **Copy link**.
+Return to the comparison to check the other report. You can copy a link to the
+whole comparison when both reports are public.
+
 See [Index & Analytics](analytics.md) for comparisons across other kinds of records.
 
 ## Contribute a measurement
@@ -45,9 +59,8 @@ for each release when known. A citation lets others check the claim. Keep your o
 declaration distinct from published evidence and from measurements made through REZICS.
 
 Choose **Private** to keep the report to yourself or **Public** to let others inspect it.
-Choose **Save report**. You can share a comparison link when both reports are public.
-To correct a score, open your report, choose **Withdraw report** and submit the corrected
-values. Withdrawing a report also removes it from comparisons.
+Choose **Save report**. To correct a score, open your report, choose **Withdraw report**
+and submit the corrected values. Withdrawing a report also removes it from comparisons.
 
 ## Inspect individual answers
 

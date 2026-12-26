@@ -207,8 +207,7 @@ viewer, credential, full row and resolved Subject identity, question revision an
 Retired lifetimes cannot dispatch or publish into a newer reader. A score of zero remains distinct from absence;
 entry and score commands are independent.
 
-Native all-pool accounting and connected browser inspection remain controller acceptance; no per-seek cap, second
-cursor or runtime funding protocol is introduced here.
+Native all-pool accounting and connected browser inspection require separate verification.
 
 The Search-only current private rows may include `resolvedSubjectId`, copied from the already prepared identity
 mapping. This field is private envelope evidence, never a public summary or cache field; adding it must still fit the

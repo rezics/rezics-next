@@ -1,7 +1,7 @@
 # Interactive Books
 
 A Gamebook is a hosted Book. Authors add [decisions in Studio](../studio/book-structure.md#interactive-chapter-choices)
-and select a [starting chapter at publication](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases).
+and select a [starting chapter at publication](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases).
 The [interpreter](../../../../packages/narrata/README.md) runs in the reader. No separate program build,
 publication registry, external narrative service or per-book Worker configuration is required.
 
@@ -127,7 +127,11 @@ operation cannot reveal an Atlas choice. Each Atlas checks its own sources and s
 The [full pilot](storm-ledger-pilot.stories.tsx) uses a bilingual manuscript and three endings.
 Compare the text, choices and map at the signal desk after lending or keeping the lamp.
 The smaller [reader fixtures](storm-ledger-reader.stories.tsx) isolate a detour and recovery cases.
-Both use the real interpreter with in-memory sources. The large Harbor Lights canvases explore map navigation.
+Both use the real interpreter with in-memory sources. Sign the reused register at departure,
+at landing or both. Rewind, then verify that only the current signatures affect the wording.
+[Revise the signal](continuous-reading.stories.tsx) keeps the earlier branch in My visits.
+[Saved editions](saved-stories.stories.tsx) cover repeated titles, read-only access and a lost
+deletion response. The large Harbor Lights canvases explore map navigation.
 
 - [Play the first edition](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--first-edition)
 - [Review two histories after signing in](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--signed-in-with-two-paths)

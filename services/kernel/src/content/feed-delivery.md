@@ -20,9 +20,10 @@ Web chooses `mix=explore` for For You and named Home variants. Accept it only on
 the signed-in Home stream. Continue stays outside this mix. Following contributes up
 to `min(4,floor(limit/3))` current candidates. Discovery gets the remaining places. A
 quiet inbox releases all its places. An exact kind, Realm or question keeps its ordinary
-scope. Without a kind, admit the full Search population only with the current Search
-grant. The smaller catalogue population remains available on its own authority. Templates
-have a separate catalogue and consume positions without supplying a Home card.
+scope. Without a kind, a current Search grant also admits other eligible Search owners.
+Every recommended Subject still requires a [selected introduction](#subject-introductions).
+The public introduction population remains available on its own authority. Templates have a
+separate catalogue and consume positions without supplying a Home card.
 
 Optional `focus` supplies up to eight comma-separated literal phrases, 48 characters each
 and 512 UTF-8 bytes together. Search admits the positive alternatives once per read.
@@ -115,19 +116,18 @@ three sources. A thread about a Book remains kind `thread`, a reply remains `pos
 and a Collection containing Books remains `collection`. An attached Subject or follow
 reason does not change the primary kind or grant disclosure. Following and Continue
 retain all their original current owner, body, parent, container and erasure checks.
-The catalogue mix sends an exact `kind.in` population to the existing native Discovery provider
-before it enumerates candidates. Without a kind selector that mix uses Book,
-Book Series and Edition. An exact selection of one of these kinds narrows that public
-population. Other exact kinds require the existing Search gate. The selector still applies
-to all three lanes while the default bibliographic population applies only to Discovery.
+The default public Home population includes Subject introductions across the Semantic registry.
+An explicit kind adds an exact `kind.in` predicate before enumeration. Books, Series and Editions
+retain public catalogue admission for explicit selection. Other explicit kinds need the existing Search
+gate. Broader signed-in discovery can combine Subject introductions and other eligible owners.
 Native release/input refusal, including
 `unsupported_query` (422), is returned as its actual problem rather than an unavailable
 lane or an all-kind fallback. Genuine dependency/preparation failures retain their
 existing source states.
 
 With Search closed, the Home picker reads the three exact public catalogue identities from the
-released Type directory as one bounded choice page. It uses the same bibliographic classification
-as native Home and Book Catalogue Search. Admitted Search still supplies its native paginated
+released Type directory as one bounded choice page. These choices follow Book Catalogue Search. They do not limit
+the unfiltered Home introduction population. Admitted Search still supplies its native paginated
 kind choices. A cursor from that directory requires a restart if the gate closes.
 
 Each item has a stable native `id`, `source`, canonical `key`, nullable `occurredAt`,
@@ -136,9 +136,12 @@ and titles, never external URLs. A post preserves both `threadId` and `postId` f
 consumer's canonical thread route and post fragment. Continue also carries the original
 native Continue subject, state and session. Thread/post summaries use native current
 read fields. Their optional `author` carries only the currently disclosed Accounts display name, handle and avatar;
-optional `excerpt` contains native document plain text, with whitespace collapsed, capped at 160 Unicode code points
-and cut before a grapheme would cross the cap. Empty or withheld bodies omit the excerpt; missing identities omit
-the author, with no identifier fallback. No row ratings are added. Collection summaries contain its current ID, title and description.
+the optional `excerpt` contains authored prose from that Post. Preserve paragraph breaks and omit headings,
+quotations, captions, technical blocks and concealed text. The opening carries at most 2,048 Unicode code points
+ending at a grapheme boundary and eight disclosed Subject references. A reference binds the exact displayed
+label at its UTF-16 offset. Mark omitted continuations with `truncated` and retain the exact revision identity.
+Photo-only entries need no prose. A missing identity omits the author. Collection summaries keep their own
+title and description.
 
 Each response carries at most 20 rows. [Continuous Home reading](../../../../apps/web/src/features/feed/home.md#feed-browsing)
 retains at most four responses in one mounted list. The rating-question directory returns at most 20 choices.
@@ -165,8 +168,8 @@ Continue are `not_requested`. Authenticated responses are `private, no-store`; s
 preparation belongs to the consumer. Current actor-home lifecycle and credential floor,
 `follow:list`, and the personal Library gate admit Following. Home additionally requires
 `library_entry:list`, `progress_session:list`, the personal Library gate with the original
-Library action, and the reading-progress gate. The bibliographic discovery population is
-public with both Search groups closed. Refusal and closed gates remain RFC 9457 problems. Admission is never converted
+Library action, and the reading-progress gate. The public Home introduction population remains available
+with both Search groups closed. Refusal and closed gates remain RFC 9457 problems. Admission is never converted
 into an empty or unavailable lane.
 
 The existing `KernelDependencies.discovery` supplies DiscoverySearch unchanged, including
@@ -178,28 +181,34 @@ manufactured. Every requested source independently reports `ready`, `preparing` 
 `unavailable`; only ready empty means known empty. One failed source leaves the others
 usable. Raw dependency errors, reason counts and hidden references are not returned.
 
-### Work recommendations
+### Subject introductions
 
-Discovery and Following can present a selected creative work as a post on Home. The work supplies the title,
-the credited authors and the cover. The selected Global About Post supplies the body. A reader opens the
-official revision in place using the ordinary post disclosure above the picture. Links on names open their
-Subjects. The title, image, votes, discussion and Library actions keep the original work destination. Continue
-keeps its reading state. These choices leave membership, deduplication, rank and cursor positions unchanged.
+Home recommends a Subject through its effective Global `rezics:aboutPost` selection. Every Subject type
+can supply one. The selected language, Post and revision must still be readable for this Subject. The
+editorial choice is independent of labels, cover, description, work classification and authors.
+Following and Continue retain their native membership rules. Ordinary Search and catalogue entry points
+retain their own populations.
 
-The optional `summary.authors` lists up to three disclosed `schema:author` items in credit order. The optional
-`summary.about` contains the selected language and an opening paragraph of up to 160 Unicode code points,
-with marked spoilers withheld and grapheme boundaries intact. A complete plain paragraph needs no further
-request. Longer or rich documents carry the exact Post and revision IDs. A Post with images or concealed
-content alone can still open without preview text. Opening one reads that revision with the native article
-reader. The public work description supplies an independent localized fallback when the
-opening is missing. Web can still show the title without any of these fields.
+The internal Home predicate narrows indexed candidates to Subjects with an About statement. In mixed
+discovery other owners remain eligible. The scope participates in the physical query, dependencies and
+cursor binding. After ordinary disclosure and before page selection, resolve the current placements and
+their exact published revisions in batches of up to 100 Subjects. Consume ineligible raw positions within
+the same candidate budget. Retain the first observed identity for each placement within this request.
+A stale index match alone cannot authorize an introduction.
 
-Composition runs on at most 20 selected rows, shared by work ID. One Subject summary observation requests
-a 16:9 cover in the cover role. A second bounded Semantic observation selects author credits and one About
-placement per work. The publisher closes both observations before returning their fields. Content uses the
-same two exact publication observations as rules, with up to 32 parents for each selected Post. It reads body
-bytes in a final authorized revision batch and verifies their digest and work association. A changed or denied
-placement cannot supply text. No candidate expansion or per-card browser lookup is needed.
+Only the selected page reads bodies. Recheck the Semantic placement, the Content publication, its
+Subject association and body digest. Drop a withdrawn or changed selection without adopting its replacement.
+A temporary dependency failure preserves the retry position. Return the exact language and revision in
+`summary.about` even when the entire Post fits or uses only photos. Its optional text, structured references
+and continuation follow the same rules as ordinary Posts. The separate catalogue description stays available
+for tuning. It cannot supply an introduction. Only eligible works can add up to three author credits or
+personal Library controls.
+
+Post photos follow the document's first visible occurrence, then other declared attachments. Exclude
+concealed and decorative images and previews of embedded objects. Check each image against the owning
+thread. Batch the first image from each Post before later images, with up to 32 declared media per Post
+and 32 IDs per read. Omit unavailable images. Do not repeat an admitted gallery photo as a cover.
+The [Web reader](../../../../apps/web/src/features/feed/README.md#content-previews) owns line fitting and inspection.
 
 ## Page positions and cost
 
@@ -266,7 +275,7 @@ the private page boundary or anonymous discovery's native freshness timestamp.
 ### Published order for anonymous default Home
 
 With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Realm, or rating-question
-selectors. The view covers the ordinary Book, Series and Edition population in native name order. It uses the same
+selectors. The view covers the indexed Subject introduction candidates in native name order. It uses the same
 physical generation, Source registration, and PIT retirement as other Discovery observations. The short-lived Search
 frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
 first-page path available. An expired or retired publication requires restart for its continuations. The view expires

@@ -8,7 +8,6 @@ import { publicFilterRegistrationIdentity } from './public-filter-custody.ts';
 import { encode } from './public-filter-codec.ts';
 import { discoveryIndexName } from './indices.ts';
 import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
-import { homeDiscoverySelection } from '../content/feed-discovery.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
@@ -24,12 +23,12 @@ export type BookCandidateCoverage =
     };
 
 export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
-  const { kinds, filter } = homeDiscoverySelection(undefined);
-  if (!kinds.every((kind) => registry.entries.some((entry) => entry.kind === kind))) return;
+  if (!registry.entries.some((entry) => entry.owner === 'semantic')) return;
   return {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
-    filterDocument: filter,
+    feedIntroductions: 'subjects',
+    filterDocument: undefined,
     text: undefined,
     sort: 'name',
     size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),

@@ -15,7 +15,7 @@ Match the reference viewport when comparing control order and geometry.
 
 ## Search and order
 
-On a page with one main searchable list, the [header search](../../../apps/web/src/search/README.md#page-presets)
+On a page with one main searchable list, the [header search](../../../apps/web/src/search/header.md#page-presets)
 starts on that list. Name the scope before typing, including in the compact trigger. On a book’s Reviews page
 search the reviews for that book. On its overview a search has several plausible targets. Use the wider
 scope there, and reserve local inputs for distinct jobs such as choosing one exact work to add to a list.

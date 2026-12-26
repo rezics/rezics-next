@@ -270,7 +270,7 @@ be prepared by bounded durable work.
   preparation and its work intent for the viewer, Collection, validated filter, order and accepted
   release and meaning. It writes no domain state, header, grant, event or receipt. [Continue](continue.md#http-contract)
   GET starts no work. The Zone POST protocol is separate.
-- Accounts owns the [operational transaction](../../services/kernel/src/command/README.md#operational-transactions)
+- Accounts owns the [operational transaction](../../services/kernel/src/command/docs/operational.md#operational-transactions)
   and atomic intent with account, Access and gate fences. Use the same PostgreSQL client for DBOS
   transactional enqueue and DBOS recovery. No separate relay, queue, intent table, `runCommand`,
   `noEffect` or enqueue after commit can replace it. The

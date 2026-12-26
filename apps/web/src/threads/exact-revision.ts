@@ -5,6 +5,7 @@ import type { DocumentMentions } from '@rezics/editor/reader';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
 import { readDocumentMentions } from '../kernel/mentions';
 import { isPlatformClosedError } from '../kernel/platform-closed';
+import { subjectAboutTranslations } from '../subject/about-selection';
 import { threadTitle } from './thread-href';
 import { isPublicationScopeId } from './publication-scope';
 import {
@@ -17,6 +18,7 @@ type RevisionResource = ReturnType<ReturnType<KernelClient['posts']>['revisions'
 export type ExactRevisionResponse = NonNullable<Awaited<ReturnType<RevisionResource['get']>>['data']>;
 export type ExactRevision = Extract<ExactRevisionResponse['post'], { availability: 'available' }>;
 export type ExactRevisionIdentity = { postId: string; revisionId: string };
+export type ExactProseRead = true | { subjectId: string; language: string };
 export type ExactRevisionState =
   | { state: 'loading' }
   | { state: 'unavailable'; status: number }
@@ -79,6 +81,7 @@ export async function loadExactRevision(
   client: KernelClient,
   identity: ExactRevisionIdentity,
   authorization: string | null = null,
+  prose?: ExactProseRead,
 ): Promise<ExactRevisionState> {
   const options = authorization ? { headers: { authorization } } : {};
   try {
@@ -102,11 +105,35 @@ export async function loadExactRevision(
     if (thread.id !== revision.threadId) return { state: 'unavailable', status: 404 };
     const opening = thread.firstPost;
     const [authors, mentions, documentMedia, rulesRealm] = await Promise.all([
-      readPageAuthors(client, [revision.authorId]),
-      readDocumentMentions(client, revision.translation ? [revision.body, revision.translation.body] : [revision.body]),
-      loadRevisionDocumentMedia(client, revisionDocumentImageIds([revision]), authorization),
-      readRulesRealm(client, thread.placeId, revision, authorization),
+      readPageAuthors(client, prose ? [] : [revision.authorId]),
+      readDocumentMentions(
+        client,
+        !prose && revision.translation ? [revision.body, revision.translation.body] : [revision.body],
+      ),
+      loadRevisionDocumentMedia(client, prose ? [] : revisionDocumentImageIds([revision]), authorization),
+      prose ? undefined : readRulesRealm(client, thread.placeId, revision, authorization),
     ]);
+    // A withdrawn About can still exist in history. Recheck the selected language at the original destination.
+    if (prose && prose !== true) {
+      if (revision.visibility !== 'published' || !revision.subjectIds.includes(prose.subjectId))
+        return { state: 'unavailable', status: 404 };
+      const placement = await client.subjects({ id: prose.subjectId }).get({
+        ...options,
+        fetch: { cache: 'no-store', redirect: 'manual' },
+      });
+      if (placement.status === 308) return { state: 'unavailable', status: 404 };
+      if (placement.status !== 200 || placement.error || !placement.data?.subject)
+        return failure(placement.status, placement.error);
+      const { subject, summary } = placement.data;
+      const selected =
+        subject.id === prose.subjectId &&
+        (!summary || summary.id === prose.subjectId) &&
+        subject.context === PAGE_GLOBAL_CONTEXT
+          ? subjectAboutTranslations(subject)?.get(prose.language)
+          : undefined;
+      if (selected?.postId !== identity.postId || selected.revisionId !== identity.revisionId)
+        return { state: 'unavailable', status: 404 };
+    }
     return {
       state: 'ready',
       revision,

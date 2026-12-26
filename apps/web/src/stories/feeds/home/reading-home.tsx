@@ -3,7 +3,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { PageStory } from '../../page';
 
-// The discussion reached from Home checks the signed-in reader before requesting reply status.
+// Route visits to the discussion and its recorded revision must use the same reader as Home.
 export function ReadingHome(
   props: Pick<ComponentProps<typeof PageStory>, 'visitor' | 'path' | 'onReady' | 'homeFeedFixture'>,
 ) {
@@ -11,7 +11,7 @@ export function ReadingHome(
     <PageStory
       {...props}
       accountId={props.visitor === 'Signed In' ? discussionReaderId : undefined}
-      prepareSessionOnEntry={props.visitor === 'Signed In'}
+      credentialMode={props.visitor === 'Signed In' ? 'session' : 'anonymous'}
       homeFeedFixture={props.homeFeedFixture ?? 'reading'}
       prepareFixture={prepareStoryServerRequests}
     />

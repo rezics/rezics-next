@@ -67,11 +67,13 @@ async function records(id: string, query: ChapterQuery, request: Request) {
       )
         continue;
     }
+    const ordinal = row.qualifiers.find((part) => part.property.id === 'schema:position')?.value;
+    const printed = ordinal?.type === 'value' && typeof ordinal.content === 'string' ? ordinal.content : undefined;
     const label = classicSummary(chapter.id, locale).label;
     if (query.text && !label.value.toLocaleLowerCase().includes(query.text.toLocaleLowerCase())) continue;
     matches.push({
       chapter: { id: chapter.id, label },
-      placement: { holder, position: String(position), statement: row.id },
+      placement: { holder, ...(printed && { position: printed }), statement: row.id },
       ...(hostedHref ? { hostedHref } : {}),
       ...(volume
         ? {

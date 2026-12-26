@@ -18,7 +18,7 @@ Keep Reviews, Collections, Realms and other offered reading destinations in a wr
 public content. Use one column on phones. Omit the list when its only destination is the current page.
 Preserve each view's own exact or lower-bound count. Realms requires explicit publication and
 Collections navigation requires the current operation grant. Use the
-[resolved account views](../../../../../packages/composition/README.md#presentation-profile) for Details.
+[resolved account views](../../../../../packages/composition/profiles.md#presentation-profile) for Details.
 A direct visit to a missing view returns to the same profile with a localized notice. A named
 page outside the strip keeps its profile return link and shows the other destinations together. The
 full native overview and publication decisions still govern direct visits. Switching views starts a new

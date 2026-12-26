@@ -26,6 +26,7 @@ import {
   atlasCovers,
   ferryman,
   ferrymanIntroduction,
+  ferryImage,
   atlasIntroduction,
   atlasIntroductionChinese,
   atlasEditorial,
@@ -789,15 +790,15 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 // An official illustrated introduction without a prose opening. Keep the image description on the image.
-const ferryPicture = '0193c100-0001-7000-8000-000000000001';
+const ferryPicture = ferryImage.image.id;
 const ferryBase = communityThread('discussion', false, ferryman);
 const ferryArticle = {
   ...ferryBase.firstPost,
   id: ferrymanIntroduction.postId,
   revisionId: ferrymanIntroduction.revisionId,
-  threadId: bookId(2132),
+  threadId: ferryImage.image.containerId,
   mediaIds: [ferryPicture],
-  body: fromMarkdown(`![A paper lantern drifting above a boat at night](${ferryPicture})`),
+  body: fromMarkdown(`![${ferryImage.alt}](${ferryPicture})`),
 };
 const ferryThread = { ...ferryBase, id: ferryArticle.threadId, title: 'The last boat', firstPost: ferryArticle };
 
@@ -1058,19 +1059,7 @@ export const routes: FakeRoute[] = [
       if (ids?.length !== 1 || ids[0] !== ferryPicture) return;
       return {
         status: 200,
-        images: [
-          {
-            id: ferryPicture,
-            containerId: ferryThread.id,
-            digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
-            width: 320,
-            height: 480,
-            variants: [{ format: 'webp', width: 320, height: 480 }],
-            placeholder: null,
-            focalPoint: null,
-            credit: null,
-          },
-        ],
+        images: [ferryImage.image],
       };
     },
   },

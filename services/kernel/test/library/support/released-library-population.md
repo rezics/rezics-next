@@ -255,7 +255,7 @@ Read-only reference surfaces inspected: the indexed BookWyrm `bookwyrm/models/sh
 Bangumi `openapi/components/user_subject_collection.yaml` and `user_subject_collection_modify_payload.yaml` separate
 tags/state; Mealie `tests/integration_tests/public_explorer_tests/test_public_cookbooks.py` public/private exact-ID
 controls and `tests/integration_tests/user_household_tests/test_group_cookbooks.py` native create/read patterns.
-Paths and revisions are recorded in `/home/edge/projects/rezics/rezics-next/.reference/INDEX.md`. No source was copied,
+Paths and revisions are recorded in `.reference/INDEX.md`. No source was copied,
 executed or modified. The API acceptance gaps report supplies evidence; adopted owner wire takes precedence.
 
 ## Cost

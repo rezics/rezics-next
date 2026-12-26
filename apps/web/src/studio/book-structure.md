@@ -105,7 +105,7 @@ language again, including a code entered by hand. Compare the current title and 
 ones before attaching or replacing. A selected row must still resolve to the same title, default status and
 exact target before replacement or removal. Only the unchanged canonical body can declare the default language.
 
-The [language lookup](../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages) can
+The [language lookup](../../../../services/kernel/src/content/hosted-authoring.md#chapter-body-languages) can
 fall back to the canonical chapter when the requested language is absent or inaccessible. Studio warns that
 attaching could replace an unseen version. A failed lookup cannot confirm a change. **Review language removal**
 requires a matching, disclosed alternative before confirmation. The default stays protected.
@@ -234,7 +234,7 @@ a complete scan of the available placements.
 [Release diagnostics](gamebook-release-source.tsx) identify the rejected placement and language.
 [Source links](narrata-source-address.ts) carry a focus hint. Studio checks access to the placement
 and translation before opening the field. Rule comparisons can identify the group, row and field.
-[Publication checks](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases)
+[Publication checks](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases)
 govern direct, prepared and single-chapter changes.
 
 ### Walk through a new Book
@@ -248,6 +248,8 @@ the first as the **Gamebook starting chapter**.
 [Review and publish](manuscript-workspace.md#opening-visibility-and-publication) the exact versions.
 The story keeps this release until reload.
 
+In [NewChapter and Translation](../stories/content/studio/narrata-author.stories.tsx), check which
+option a condition remembers after duplicating a choice and after translating it.
 The [draft stories](../stories/content/studio/narrata-trial.stories.tsx) also cover two routes through
 a shared chapter, a
 [delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)

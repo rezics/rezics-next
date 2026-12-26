@@ -94,8 +94,8 @@ shared alias moves and on recovery of an observed alias move.
 
 Only the [background Book population](../discovery-candidate-coverage.ts) requests
 `populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
-name-order and physical `name_sort` dependencies alongside type, text, ID, keyword and word
-count. A visitor's relevance query still requests its own narrow set. On the active mixed
+name order, physical `name_sort` and Home `rezics:aboutPost` dependencies alongside type, text,
+ID, keyword and word count. A visitor's relevance query still requests its own narrow set. On the active mixed
 allocation a name-ordered Home or Kind page can use an original only after the ordinary
 [domain and coverage proof](../../../db/semantic/schema.sql) confirms its release, registered
 kinds, complete dependency set, settled receiver and current privacy. Search never substitutes

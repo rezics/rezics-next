@@ -184,7 +184,7 @@ require combined native verification.
   state checks, and transaction commit/rollback. Static declarations permit known dispatch; native source, owner,
   scope and identity checks establish currentness. Collection state reads use literal statement caps;
   Search's existing bounded work remains responsible for its nested filter evidence.
-- [Core operational transactions](../command/README.md#operational-transactions) provide an event-free
+- [Core operational transactions](../command/docs/operational.md#operational-transactions) provide an event-free
   fenced transaction with same-client DBOS intent. Verify each consumer’s preparation and custody separately.
 
 - `createCollectionSource` composes current native authorization, scoped observations and indexed canonical

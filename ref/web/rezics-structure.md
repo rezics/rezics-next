@@ -25,7 +25,7 @@ placement, discovery, authority and return. Check each walk before changing the 
 Use one [shell navigation host](../../apps/web/src/shell/README.md#current-workspace-navigation). In a dedicated
 workspace the local rail replaces the browsing list. Keep a short way out and a consistent
 account control. Avoid two competing sidebars. Preserve the current shell in reading mode. Use the
-[shared rows, menus, forms and disclosures](../../packages/ui/README.md#navigation-selection-and-working-context).
+[shared rows, menus, forms and disclosures](../../packages/ui/docs/overlays.md#navigation-selection-and-working-context).
 The route owns unsaved state above the responsive navigation. Only the selected section starts its detailed read.
 
 ### Accounts and identity

@@ -150,4 +150,4 @@ repeats that exact command's authorization, exposure and receipt lookup before d
 operands. Include the producer's question/lifecycle, identity and own-vote fences, receipt digest, native vote,
 component/aggregate work and transaction commit/rollback in the same caller cost. Guard bytes, checkpoints and outcomes
 remain within the existing 48 MiB document and 512 KiB result caps; no new cap, scan or measurement writer is added.
-Full producer cost and growth at scale remain unmeasured controller acceptance.
+Full producer cost and growth at scale remain unmeasured.
