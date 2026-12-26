@@ -13,7 +13,19 @@ type ContractDocument = ReturnType<typeof openApiDocument>;
 const documentSchema = t.Object({
   openapi: t.String(),
   info: t.Object({ title: t.String(), version: t.String() }),
-  paths: t.Record(t.String(), t.Record(t.String(), t.Object({ operationId: t.Optional(t.String()) }))),
+  paths: t.Record(
+    t.String(),
+    t.Record(
+      t.String(),
+      t.Object({
+        operationId: t.String(),
+        'x-action': t.String(),
+        'x-exposure': t.String(),
+        'x-required-actions': t.Optional(t.Array(t.String())),
+        'x-required-exposures': t.Optional(t.Array(t.String())),
+      }),
+    ),
+  ),
   components: t.Object({
     schemas: t.Record(t.String(), t.Unknown()),
     responses: t.Optional(t.Record(t.String(), t.Unknown())),

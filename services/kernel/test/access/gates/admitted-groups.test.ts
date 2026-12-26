@@ -332,6 +332,7 @@ test('An open Library advertises only the exact control operations covered by ea
     const writeOperations = [
       'library_operation.preview',
       'library_operation.confirm',
+      'library_operation.cancel',
       'library_entry.restore',
       'library_entry_state_history.restore',
       'library_label.assign',

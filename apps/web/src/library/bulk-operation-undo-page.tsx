@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { viewerExposureLifetime } from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { csrfHeaders } from '../threads/composer';
-import { usePrivateReportOrigin } from './private-report-current-origin';
+import { bulkOperationRead, usePrivateReportOrigin } from './private-report-current-origin';
 import { readBulkOperation } from './bulk-operation-recovery-server';
 import { prepareBulkOperationUndo } from './bulk-operation-undo-server';
 import { receiveUndoEvidence } from './bulk-operation-undo-evidence';
@@ -36,9 +36,9 @@ function UndoReader({
   const model = useRef<BulkOperationUndo | null>(null);
   const attempted = useRef(false);
   const [visible, setVisible] = useState<{ version: string; state: UndoState }>();
-  const current = () => hydrated && origin.capture('personal_library')();
+  const current = () => hydrated && origin.capture(...bulkOperationRead)();
   const restore = () => current() && origin.capture('library_entry.restore')();
-  const version = origin.version('personal_library');
+  const version = origin.version(...bulkOperationRead);
   const locale = getLocale();
   useEffect(() => {
     const viewer = origin.read().subject;
@@ -52,11 +52,11 @@ function UndoReader({
       {
         current: owned,
         capture: () => {
-          const eligible = origin.capture('personal_library');
+          const eligible = origin.capture(...bulkOperationRead);
           const captured = admission;
           return () => captured === admission && eligible();
         },
-        captureRestore: () => origin.capture('personal_library', 'library_entry.restore'),
+        captureRestore: () => origin.capture(...bulkOperationRead, 'library_entry.restore'),
         restore,
         csrf: () => origin.read().csrfToken,
         headers: () => new Headers(csrfHeaders()),
@@ -66,7 +66,7 @@ function UndoReader({
         prepare: (target, headers) => prepareBulkOperationUndo({ data: target, headers }),
         sender: () => restorePersonalLibraryEntryAction,
       },
-      () => setVisible({ version: origin.version('personal_library'), state: reader.state }),
+      () => setVisible({ version: origin.version(...bulkOperationRead), state: reader.state }),
     );
     model.current = reader;
     const watch = origin.watch(() => reader.retireEvidence());

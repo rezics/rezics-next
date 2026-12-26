@@ -18,6 +18,7 @@ export const LIBRARY_OPERATION_MARKERS = Object.freeze([
   'library_label.unassign',
   'library_operation.preview',
   'library_operation.confirm',
+  'library_operation.cancel',
   'library_operation.get',
   'library_operation.outcomes',
   'library_continue.list',

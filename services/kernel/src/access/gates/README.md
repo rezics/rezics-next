@@ -122,8 +122,8 @@ which holds the viewer's authenticated identity evidence. The read additionally 
 `subject.create`, `realm.create` and `provider_review.list` when each exact mounted operation is visible. These
 operation markers enable shell journeys without inferring endpoint support from group admission; native exposure and
 authorization stay unchanged. The [shared Library marker list](../../../../../packages/operations/src/protocol.ts)
-requires a signed-in viewer with every declared scope, even when the gates are open. In particular, bulk preview
-and confirmation require `library_entry:update`. The operation and its outcomes require `library_entry:list`.
+requires a signed-in viewer with every declared scope, even when the gates are open. In particular, bulk preview,
+confirmation and cancellation require `library_entry:update`. The operation and its outcomes require `library_entry:list`.
 Target permissions still apply. These markers add no Access or SQL calls. The read sends `cache-control: no-store`.
 
 Studio calls this read with `X-Rezics-Studio-Feature: studio_device_drafts` or `studio_book_import` for a
