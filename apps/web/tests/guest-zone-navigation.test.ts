@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
-import { guestSidebarZoneIds, loadShellGuestZones } from '../src/shell/guest-zone-navigation';
+import { guestSidebarZoneIds, loadShellGuestZones, siteZoneShortcuts } from '../src/shell/guest-zone-navigation';
 import { refreshFollowing, shellFollowingQueryKey } from '../src/library/mine-following-refresh';
 import { zoneImageSrc } from '../src/zones/appearance';
 import { anonymousZoneFetch } from '../src/zones/public-zone-read';
@@ -97,4 +97,20 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
     { id: realms, kind: 'zone', title: '交流の案内', titleLanguage: 'ja', path: `/zones/${realms}` },
   ]);
   expect(requested.toSorted()).toEqual(ordered.toSorted());
+  expect((await siteZoneShortcuts(client, {}, 'en')).map((row) => row.path)).toEqual([
+    '/zones',
+    '/realms/directory',
+    '/books',
+  ]);
+  const selected = await siteZoneShortcuts(
+    client,
+    {
+      ZONES_DIRECTORY_ZONE_ID: zones,
+      REALMS_DIRECTORY_ZONE_ID: realms,
+      BOOKS_ZONE_ID: unlisted,
+      GUEST_SIDEBAR_ZONE_IDS: [realms, catalogue, zones].join(','),
+    },
+    'ja',
+  );
+  expect(selected.map((row) => row.id)).toEqual([zones, realms, catalogue]);
 });

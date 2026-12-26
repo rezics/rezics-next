@@ -5,6 +5,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { ArrowDown, ArrowUp, SlidersHorizontal, GripVertical, Plus, Settings2, X } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
+import { feedLimitReached, toggleFeedPin, type PinnableFeed } from '../feeds/model';
+import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
 import type { ShellCommunity } from './community-navigation';
 import { SidebarContext } from './sidebar-controls';
 import {
@@ -79,7 +81,15 @@ function NewLink({ pathname, add }: { pathname: string; add: (key: string) => vo
   );
 }
 
-export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]; pathname: string }) {
+export function SidebarCustomizer({
+  items,
+  pathname,
+  inline = false,
+}: {
+  items: ShellCommunity[];
+  pathname: string;
+  inline?: boolean;
+}) {
   const { settings, busy, save } = useContext(SidebarContext);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
@@ -90,6 +100,15 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
   const [original, setOriginal] = useState('');
   const changed = open && original !== JSON.stringify(settings);
   if (!save) return null;
+  const feeds = sidebarFeeds(draft);
+  const unplaced = [...feeds.entries()].filter(([id]) => !draft.sections.some((s) => s.id === id));
+  const atCapacity = (feed: PinnableFeed) =>
+    'sources' in feed && feedLimitReached(draft) && !draft.feeds?.some((item) => item.id === feed.id);
+  function changePin(feed: PinnableFeed) {
+    const updated = toggleFeedPin(draft, feed);
+    const next = sidebarFeeds(updated);
+    setDraft({ ...updated, sections: arrangeSources(updated.sections, next) });
+  }
   const patch = (section: SidebarSection, change: Partial<SidebarSection>) =>
     setDraft({ ...draft, sections: draft.sections.map((s) => (s === section ? { ...section, ...change } : s)) });
   const reorder = (from: number, to: number) => setDraft({ ...draft, sections: move(draft.sections, from, to) });
@@ -110,7 +129,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
         if (next) {
           setReset(false);
           setOriginal(JSON.stringify(settings));
-          setDraft(settings);
+          setDraft({ ...settings, sections: arrangeSources(settings.sections, sidebarFeeds(settings)) });
           setExpanded(undefined);
           setError(false);
           setName('');
@@ -118,7 +137,10 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
         setOpen(next);
       }}
     >
-      <DialogTrigger className={`${shellNavigationLinkClass} w-full text-muted-foreground`}>
+      <DialogTrigger
+        render={inline ? <Button variant="outline" type="button" /> : undefined}
+        className={inline ? undefined : `${shellNavigationLinkClass} w-full text-muted-foreground`}
+      >
         <Settings2 aria-hidden className="size-4" />
         {m.sidebar_customize()}
       </DialogTrigger>
@@ -126,9 +148,30 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
         <DialogTitle className="pe-9">{m.sidebar_customize()}</DialogTitle>
         <fieldset disabled={busy} className="min-w-0 overflow-y-auto overscroll-contain px-1">
           <p className="py-2 text-muted-foreground">{m.sidebar_hint()}</p>
+          {unplaced.length > 0 && (
+            <label className="flex flex-wrap items-center justify-between gap-2 pb-3">
+              {m.feeds_pin()}
+              <NativeSelect
+                value=""
+                className="w-full sm:max-w-64"
+                onChange={(event) => {
+                  const feed = feeds.get(event.target.value);
+                  if (feed && !feed.pinned && !atCapacity(feed)) changePin(feed);
+                }}
+              >
+                <option value="">{m.feeds_title()}</option>
+                {unplaced.map(([id, feed]) => (
+                  <option key={id} value={id} disabled={atCapacity(feed)}>
+                    {feed.title}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
           <div className="divide-y border-t">
             {draft.sections.map((section, index) => {
-              const title = sectionTitle(section);
+              const feed = feeds.get(section.id);
+              const title = feed?.title ?? sectionTitle(section);
               const kind = subscription(section.id);
               const custom = section.id.startsWith('custom:');
               const favorite = section.id === 'favorites';
@@ -168,23 +211,27 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
                         type="checkbox"
                         className="size-4 shrink-0 accent-primary"
                         checked={section.visible}
-                        onChange={(e) => patch(section, { visible: e.target.checked })}
+                        disabled={feed && atCapacity(feed)}
+                        title={feed && atCapacity(feed) ? m.feeds_limit() : undefined}
+                        onChange={(e) => (feed ? changePin(feed) : patch(section, { visible: e.target.checked }))}
                       />
                       {title}
                     </label>
                     <Reorder index={index} length={draft.sections.length} onMove={(to) => reorder(index, to)} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="aria-expanded:bg-muted"
-                      aria-expanded={expanded === section.id}
-                      aria-label={m.sidebar_options() + ' · ' + title}
-                      title={m.sidebar_options()}
-                      onClick={() => setExpanded(expanded === section.id ? undefined : section.id)}
-                    >
-                      <SlidersHorizontal aria-hidden />
-                    </Button>
+                    {(!feed || 'sources' in feed) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="aria-expanded:bg-muted"
+                        aria-expanded={expanded === section.id}
+                        aria-label={m.sidebar_options() + ' · ' + title}
+                        title={m.sidebar_options()}
+                        onClick={() => setExpanded(expanded === section.id ? undefined : section.id)}
+                      >
+                        <SlidersHorizontal aria-hidden />
+                      </Button>
+                    )}
                   </div>
                   <div
                     hidden={expanded !== section.id}
@@ -342,7 +389,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
             <Button
               type="button"
               variant="outline"
-              disabled={!name.trim() || draft.sections.length >= 32}
+              disabled={!name.trim() || draft.sections.filter((s) => !s.id.startsWith('feed:')).length >= 32}
               onClick={() => {
                 const id = 'custom:' + crypto.randomUUID();
                 setExpanded(id);
@@ -388,16 +435,11 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               setReset(true);
               setError(false);
               setExpanded(undefined);
-              setDraft(
-                settings.feeds ||
-                  settings.feedTabs ||
-                  settings.feedMixes ||
-                  settings.feedTuning ||
-                  settings.topicFeeds ||
-                  settings.interests
-                  ? { ...settings, ...defaultSidebar }
-                  : defaultSidebar,
-              );
+              setDraft({
+                ...settings,
+                ...defaultSidebar,
+                sections: arrangeSources(defaultSidebar.sections, sidebarFeeds(settings)),
+              });
             }}
           >
             {m.editor_preferences_reset()}

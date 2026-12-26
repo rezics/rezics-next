@@ -1,3 +1,4 @@
+import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
 import { m } from '../paraglide/messages.js';
 import type { ShellCommunity, ShellFollowType } from './community-navigation';
 import type { SidebarSettings } from './sidebar-settings';
@@ -54,13 +55,15 @@ export function allTitle(kind: Subscription) {
 }
 
 export const defaultSidebar: SidebarSettings = {
-  sections: [...Object.keys(subscriptions), 'favorites', 'recent', 'updates', 'owned', 'joined'].map((id) => ({
-    id,
-    visible: id === 'zones' || id === 'realms',
-    collapsed: false,
-    limit: 6,
-    items: [],
-  })),
+  sections: ['feed:channels', ...Object.keys(subscriptions), 'favorites', 'recent', 'updates', 'owned', 'joined'].map(
+    (id) => ({
+      id,
+      visible: id === 'zones' || id === 'realms' || id === 'feed:channels',
+      collapsed: id === 'feed:channels',
+      limit: 6,
+      items: [],
+    }),
+  ),
   favorites: [],
   hidden: [],
   directories: {},
@@ -71,11 +74,15 @@ export function sidebarSettings(saved: SidebarSettings | null): SidebarSettings 
   const sections = saved.sections.filter(
     (section) =>
       defaultSidebar.sections.some((s) => s.id === section.id) ||
+      section.id.startsWith('feed:') ||
       (section.id.startsWith('custom:') && section.title?.trim()),
   );
   return {
     ...saved,
-    sections: [...sections, ...defaultSidebar.sections.filter((s) => !sections.some((t) => t.id === s.id))],
+    sections: arrangeSources(
+      [...sections, ...defaultSidebar.sections.filter((s) => !sections.some((t) => t.id === s.id))],
+      sidebarFeeds(saved),
+    ),
   };
 }
 

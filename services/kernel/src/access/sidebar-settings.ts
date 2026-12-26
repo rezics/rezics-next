@@ -39,16 +39,28 @@ const feed = Type.Object(
 );
 
 const feedId = Type.Union([uuid, literals(['home', 'following', ...sources] as const)]);
-const phrases = Type.Array(Type.String({ minLength: 1, maxLength: 48, pattern: '^[^\\u0000-\\u001f\\u007f]+$' }), {
+const phrase = Type.String({ minLength: 1, maxLength: 48, pattern: '^[^\\u0000-\\u001f\\u007f]+$' });
+const phrases = Type.Array(phrase, {
   maxItems: 8,
   uniqueItems: true,
 });
+const weight = Type.Integer({ minimum: 0, maximum: 100 });
+const weights = Type.Object(
+  { position: weight, more: weight, less: weight, affinity: weight, variety: weight },
+  closed,
+);
+const cap = Type.Object({ phrase, percent: Type.Integer({ minimum: 5, maximum: 95, multipleOf: 5 }) }, closed);
 const tuning = Type.Object(
   {
     id: feedId,
     more: phrases,
     less: phrases,
     keep: phrases,
+    allOf: Type.Optional(phrases),
+    anyOf: Type.Optional(phrases),
+    exclude: Type.Optional(phrases),
+    caps: Type.Optional(Type.Array(cap, { maxItems: 4 })),
+    weights: Type.Optional(weights),
     pause: Type.Optional(
       Type.Object({ phrases, until: Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }) }, closed),
     ),
@@ -73,6 +85,11 @@ const term = Type.Object(
       pattern: '^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$',
     }),
   },
+  closed,
+);
+const hiddenTerm = Type.Object({ ...term.properties, scheme: Type.Optional(uuid) }, closed);
+const searchFeed = Type.Object(
+  { id: uuid, title, pinned: Type.Boolean(), query: Type.String({ minLength: 1, maxLength: 4096 }) },
   closed,
 );
 const nodeId = Type.String({ pattern: '^[A-Za-z0-9_-]{1,64}$' });
@@ -113,7 +130,7 @@ export const sidebarSettingsSchema = Type.Object(
         },
         closed,
       ),
-      { maxItems: 32 },
+      { maxItems: 72 },
     ),
     favorites: keys,
     hidden: keys,
@@ -121,7 +138,9 @@ export const sidebarSettingsSchema = Type.Object(
     feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
     feedMixes: Type.Optional(Type.Array(mix, { maxItems: 32 })),
     interests: Type.Optional(Type.Array(term, { maxItems: 16 })),
+    hiddenBookInterests: Type.Optional(Type.Array(hiddenTerm, { maxItems: 16 })),
     topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
+    searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
     feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
     feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
   },
@@ -134,7 +153,7 @@ export const sidebarSettingsSchema = Type.Object(
 
 export type SidebarSettings = Static<typeof sidebarSettingsSchema>;
 
-function termKeys(terms: Static<typeof term>[]) {
+function termKeys(terms: Static<typeof hiddenTerm>[]) {
   const keys = new Set<string>();
   for (const { property, scheme, concept, label } of terms) {
     if (!label.isWellFormed() || label.trim() !== label) return;
@@ -143,9 +162,38 @@ function termKeys(terms: Static<typeof term>[]) {
   if (keys.size === terms.length) return [...keys].sort();
 }
 
+const searchKeys = new Set([
+  'q',
+  'syntax',
+  'type',
+  'kinds',
+  'language',
+  'condition',
+  'filter',
+  'sort',
+  'geo',
+  'ratingPopulation',
+]);
+function validSearch(query: string) {
+  const params = new URLSearchParams(query);
+  if (params.toString() !== query) return false;
+  const seen = new Set<string>();
+  let intent = false;
+  for (const [key, value] of params) {
+    if (![key, value].every((text) => text.isWellFormed() && !/[\u0000-\u001f\u007f]/u.test(text))) return false;
+    const field = /^[fr]\.\S+$/u.test(key);
+    if (!field && !searchKeys.has(key)) return false;
+    if (seen.has(key) && key !== 'kinds' && key !== 'language' && !key.startsWith('f.')) return false;
+    seen.add(key);
+    if (value.trim() && (field || ['q', 'type', 'kinds', 'condition', 'filter', 'geo'].includes(key))) intent = true;
+  }
+  return intent;
+}
+
 export function isSidebarSettings(value: unknown): value is SidebarSettings {
   if (!Value.Check(sidebarSettingsSchema, value)) return false;
   const ids = new Set<string>();
+  if (value.sections.filter((section) => !section.id.startsWith('feed:')).length > 32) return false;
   const validText = (text: string) => text.isWellFormed();
   for (const { id, title, items } of value.sections) {
     if (ids.has(id) || !validText(id) || !items.every(validText)) return false;
@@ -166,7 +214,11 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     if (unmatchedEvents.size) return false;
     feedIds.add(id);
   }
-  if (feedIds.size + (value.feedMixes?.length ?? 0) + (value.topicFeeds?.length ?? 0) > 32) return false;
+  if (
+    feedIds.size + (value.feedMixes?.length ?? 0) + (value.topicFeeds?.length ?? 0) + (value.searchFeeds?.length ?? 0) >
+    32
+  )
+    return false;
   for (const { id, title } of value.feedMixes ?? []) {
     if (feedIds.has(id) || !validText(title) || !title.trim()) return false;
     feedIds.add(id);
@@ -176,14 +228,24 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
   for (const rule of value.feedTuning ?? []) {
     if (!feedIds.has(rule.id) || tuned.has(rule.id)) return false;
     tuned.add(rule.id);
+    const caps = rule.caps?.map(({ phrase }) => phrase) ?? [];
+    if (new Set(caps.map((term) => term.normalize('NFKC').toLowerCase())).size !== caps.length) return false;
     if (
-      [...rule.more, ...rule.less, ...rule.keep, ...(rule.pause?.phrases ?? [])].some(
-        (term) => !validText(term) || term.trim() !== term || /[,，、;；]/u.test(term),
-      )
+      [
+        ...rule.more,
+        ...rule.less,
+        ...rule.keep,
+        ...(rule.pause?.phrases ?? []),
+        ...(rule.allOf ?? []),
+        ...(rule.anyOf ?? []),
+        ...(rule.exclude ?? []),
+        ...caps,
+      ].some((term) => !validText(term) || term.trim() !== term || /[,，、;；]/u.test(term))
     )
       return false;
   }
   if (value.interests && !termKeys(value.interests)) return false;
+  if (value.hiddenBookInterests && !termKeys(value.hiddenBookInterests)) return false;
   // Topic feeds can be tabs, but their exact catalogue queries cannot take ranking rules.
   const topics = new Set<string>();
   for (const { id, title, terms, zone } of value.topicFeeds ?? []) {
@@ -193,6 +255,13 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     const query = JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, predicate]);
     if (topics.has(query)) return false;
     topics.add(query);
+    feedIds.add(id);
+  }
+  const searches = new Set<string>();
+  for (const { id, title, query } of value.searchFeeds ?? []) {
+    if (feedIds.has(id) || !validText(title) || !title.trim() || !validSearch(query) || searches.has(query))
+      return false;
+    searches.add(query);
     feedIds.add(id);
   }
   if (value.feedTabs?.some((id) => !feedIds.has(id))) return false;

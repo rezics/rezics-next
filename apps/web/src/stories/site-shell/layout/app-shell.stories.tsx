@@ -334,13 +334,16 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
     );
-    await expect(within(realms).queryByRole('link', { name: m.following_kind_realm() })).toBeNull();
+    await expect(within(realms).getByRole('link', { name: m.following_kind_realm() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/feeds/realms`,
+    );
     await expect(surface.queryByRole('link', { name: m.nav_search() })).toBeNull();
 
     const toggle = within(zones).getByRole('button', { name: m.following_kind_zone() });
     await userEvent.click(toggle);
     await expect(zone).not.toBeVisible();
-    await expect(within(zones).getByRole('link', { name: m.rw_zones_all() })).toBeVisible();
+    await expect(within(zones).queryByRole('link', { name: m.rw_zones_all() })).toBeNull();
     await expect(realm).toBeVisible();
     if (compactPhone()) {
       await userEvent.keyboard('{Escape}');

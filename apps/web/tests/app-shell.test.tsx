@@ -160,8 +160,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         label="Account tools"
       />,
     );
-    for (const destination of ['/orders', '/moderation/workbench'])
-      expect(tools).toContain(`href="/en${destination}"`);
+    for (const destination of ['/orders', '/moderation/workbench']) expect(tools).toContain(`href="/en${destination}"`);
     for (const path of ['/library/collections', '/inbox', '/studio', '/drafts', '/knowledge'])
       expect(tools).not.toContain(`href="/en${path}"`);
     const visitor = html(
@@ -221,7 +220,9 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         ]}
       />,
     );
-    const activeRealm = renderedDocument(communities).querySelector('a[href="/en/realms/reading"][aria-current="page"]');
+    const activeRealm = renderedDocument(communities).querySelector(
+      'a[href="/en/realms/reading"][aria-current="page"]',
+    );
     expect(activeRealm?.textContent).toContain('Reading together');
     expect(communities.match(/data-slot="avatar"/g)).toHaveLength(3);
     const sidebar = renderedDocument(communities);
@@ -233,8 +234,10 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     expect(zones).toContain('href="/en/zones/realm-directory"');
     expect(realms).not.toContain('href="/en/realms/directory"');
     expect(realms).toContain('Reading together');
-    expect(zones?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=zone"');
-    expect(realms?.match(/href="[^"]+"/)?.[0]).toBe('href="/en/library/following?kind=realm"');
+    expect(zones.match(/href="[^"]+"/g)?.at(-1)).toBe('href="/en/library/following?kind=zone"');
+    expect(realms.match(/href="[^"]+"/g)?.at(-1)).toBe('href="/en/library/following?kind=realm"');
+    expect(realms).toContain('href="/en/feeds/realms"');
+    expect(zones).not.toContain('href="/en/feeds/zones"');
     const empty = html(<SideNav pathname="/en" items={[]} />);
     expect(empty).toContain('href="/en/feeds/channels"');
     expect(empty).toContain('href="/en/library/following?kind=zone"');
@@ -254,8 +257,9 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
         items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]}
       />,
     );
-    expect(onlyZones).toContain('href="/en/realms/directory"');
-    expect(onlyZones).toContain('href="/en/zones"');
+    expect(onlyZones).toContain('href="/en/zones/z"');
+    expect(onlyZones).not.toContain('All Zones');
+    expect(onlyZones).not.toContain('All Realms');
     expect(onlyZones).not.toContain('href="/en/feeds/');
     expect(onlyZones).not.toContain('href="/en/library/following');
     const phone = html(
@@ -306,13 +310,7 @@ test('Create gives the same session feedback on phone and desktop and preserves 
     } else if (session === 'unavailable') expect(panel).toContain(`href="${signIn}"`);
     if (session === 'unavailable') expect(panel).toContain('Account status unavailable');
     const phone = html(
-      <PhoneNavigationView
-        pathname="/en/books"
-        session={session}
-        returnTo={destination}
-        library
-        account={null}
-      />,
+      <PhoneNavigationView pathname="/en/books" session={session} returnTo={destination} library account={null} />,
     );
     if (session !== 'signed-in') {
       expect(phone).toContain('href="/en/discover"');
