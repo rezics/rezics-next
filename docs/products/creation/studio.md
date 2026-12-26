@@ -26,14 +26,16 @@ Use **Organize** to arrange the outline. When you are ready for readers, go to
 In a new book, open the first chapter from the table of contents. Write a scene in which a
 ferryman asks to borrow your lamp.
 
-1. Put the cursor in a paragraph. Choose **Reader choice** or type `/choice`. Write “Lend him
-   the lamp” and “Keep it”. Leave both on **Keep reading**. Under the first option’s **Reply
-   and rules**, turn on **Remember this option** and apply the choice.
+1. Start a new paragraph after the ferryman’s question. Choose **Reader choice** or type
+   `/choice`. Write “Lend him the lamp” and “Keep it”. Leave both on **Keep reading**.
+   Expand **Keep reading** under “Lend him the lamp”, open **Reply and rules**, turn on
+   **Remember this option** and choose **Apply**.
 2. After the choice, insert a **Conditional passage**. Write a default line about the lamp
    in your hand. Add an alternative about a light moving across the water. Under **Read when**,
-   choose **Previous choice**, this chapter, “Lend him the lamp” and **Chosen**. Apply the passage.
+   choose **Previous choice**, **This chapter** and “Lend him the lamp”. Leave **Chosen**
+   selected. Apply the passage.
 3. Choose **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
-   water. In **Story state**, find the decision and choose **Rewind here**. Keep the lamp and
+   water. Expand **Story state** on a phone. Choose **Rewind here** beside the decision. Keep the lamp and
    check for the default line. **Back to editing** returns to the chapter. Choose **Replay after
    edits** to check a changed rule.
 
