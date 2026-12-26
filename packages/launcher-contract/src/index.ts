@@ -2,6 +2,7 @@ import type { PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 import type {
+  MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
   MinecraftPreparation,
   MinecraftPreparationMode,
@@ -670,6 +671,8 @@ export interface LauncherApi
   currentModrinthPack(instanceId: string): Promise<ModrinthPackPreview | null>;
   repairModrinthPack(instanceId: string, control?: ModrinthPackInstallControl): Promise<number>;
   exportModrinthPack(instanceId: string, destination: string): Promise<string>;
+  readMinecraftDownloadSource(): Promise<MinecraftDownloadSource>;
+  setMinecraftDownloadSource(source: MinecraftDownloadSource): Promise<MinecraftDownloadSource>;
   prepareMinecraft(instanceId: string): Promise<Instance>;
   startMinecraftPreparation(
     instanceId: string,

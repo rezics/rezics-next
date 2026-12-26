@@ -7,6 +7,7 @@ import {
   footprintRecordingChangedChannel,
   installedChangedChannel,
   launchReportChangedChannel,
+  minecraftDownloadSourceChannel,
   minecraftPreparationChannel,
   minecraftSignInChannel,
   modFolderChangedChannel,
@@ -68,6 +69,11 @@ const api: DesktopApi = {
     const receive = () => listener();
     ipcRenderer.on(minecraftSignInChannel, receive);
     return () => ipcRenderer.removeListener(minecraftSignInChannel, receive);
+  },
+  onMinecraftDownloadSourceChanged(listener) {
+    const receive = () => listener();
+    ipcRenderer.on(minecraftDownloadSourceChannel, receive);
+    return () => ipcRenderer.removeListener(minecraftDownloadSourceChannel, receive);
   },
   onMinecraftPreparation(listener) {
     const receive = (_event: Electron.IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value);

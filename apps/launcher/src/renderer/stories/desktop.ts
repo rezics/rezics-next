@@ -1,6 +1,6 @@
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
-import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
+import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
 
@@ -30,6 +30,8 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
         )
       : undefined;
   const sessions = signal<Session | null>();
+  const sourceChanged = signal<void>();
+  let source: MinecraftDownloadSource = 'official';
   const overlays = signal<OverlayStatus>();
   const preferences = signal<OverlayPreferences>();
   let overlay: OverlayPreferences = { enabled: true, shortcut: 'ctrl-shift-space' };
@@ -127,6 +129,13 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
+    readMinecraftDownloadSource: async () => source,
+    setMinecraftDownloadSource: async (value) => {
+      source = value;
+      sourceChanged.publish();
+      return value;
+    },
+    onMinecraftDownloadSourceChanged: sourceChanged.subscribe,
     readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
     minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
     readMinecraftSignIn: async () => ({ state: 'idle' }),

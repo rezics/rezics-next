@@ -198,7 +198,7 @@ export class Minecraft {
     if (!assetIndex) throw new Error('This Minecraft release is missing its asset index.');
     const hash = v.parse(Sha1, assetIndex.sha1);
     const index = folder.getAssetsIndex(usesNamedAssets(version) ? version.assets : hash);
-    await downloads.install(assetIndex, index);
+    await downloads.install(assetIndex, index, { metadata: true });
     signal.throwIfAborted();
     if (logging?.client?.file) {
       const file = logging.client.file;
@@ -228,7 +228,7 @@ export class Minecraft {
     const { signal } = job;
     signal.throwIfAborted();
     const connection = new Agent({ connections: 6, headersTimeout: 30_000, bodyTimeout: 30_000 });
-    const downloads = new MinecraftDownloads(connection, signal);
+    const downloads = new MinecraftDownloads(connection, signal, job.downloads, job.reportDownloads);
     let aborted: Promise<void> | undefined;
     const abort = () => {
       aborted = connection.destroy(new Error('Game preparation was cancelled.'));

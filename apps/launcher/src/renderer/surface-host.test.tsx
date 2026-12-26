@@ -139,6 +139,8 @@ test('public Minecraft and novel overview widgets invoke the host and keep game 
       onMinecraftSignInChanged: () => () => {},
       startMinecraftPreparation: start,
       readMinecraftPreparation: async () => null,
+      readMinecraftDownloadSource: async () => 'official',
+      onMinecraftDownloadSourceChanged: () => () => {},
       readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
       onLaunchReportChanged: () => () => {},
     });

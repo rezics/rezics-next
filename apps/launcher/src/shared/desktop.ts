@@ -243,6 +243,7 @@ export type DesktopApi = CreativeToolsApi &
     onOverlayStatus(listener: (value: OverlayStatus) => void): () => void;
     onOverlayPreferences(listener: (value: OverlayPreferences) => void): () => void;
     onMinecraftSignInChanged(listener: () => void): () => void;
+    onMinecraftDownloadSourceChanged(listener: () => void): () => void;
     onMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
@@ -263,6 +264,7 @@ export type DesktopRpc = Omit<
   | 'onOverlayStatus'
   | 'onOverlayPreferences'
   | 'onMinecraftSignInChanged'
+  | 'onMinecraftDownloadSourceChanged'
   | 'onMinecraftPreparation'
   | 'onPackageInstallProgress'
   | 'onAutomaticBackup'
@@ -282,6 +284,7 @@ export const sessionChannel = 'rezics-launcher:session';
 export const overlayStatusChannel = 'rezics-launcher:overlay-status';
 export const overlayPreferencesChannel = 'rezics-launcher:overlay-preferences';
 export const minecraftSignInChannel = 'rezics-launcher:minecraft-sign-in';
+export const minecraftDownloadSourceChannel = 'rezics-launcher:minecraft-download-source';
 export const minecraftPreparationChannel = 'rezics-launcher:minecraft-preparation';
 export const packageInstallProgressChannel = 'rezics-launcher:package-install-progress';
 export const automaticBackupChannel = 'rezics-launcher:automatic-backup';

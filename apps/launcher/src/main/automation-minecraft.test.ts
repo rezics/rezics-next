@@ -120,6 +120,7 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
 
   try {
     await cli('start-minecraft-sign-in', {}, /start the terminal host with serve/);
+    await cli('set-minecraft-download-source', 'bmclapi');
     await mkdir(join(directory, 'wrong'));
     if (windows) {
       // Use the installed runtime for both probe paths. No JDK, compiler download or game is involved.
@@ -197,10 +198,14 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
       major: 21,
       architecture,
     });
+    await cli('set-minecraft-download-source', 'https://mirror.invalid/', /official or bmclapi/);
+    expect(await cli('minecraft-download-source')).toBe('bmclapi');
     const initial = await cli('prepare-minecraft', { instanceId, mode: 'install' });
     await observe(() => host!.core.readMinecraftPreparation(instanceId), 'phase', 'assets');
+    await cli('set-minecraft-download-source', 'official');
     expect(await cli('minecraft-preparation', instanceId)).toMatchObject({
       id: initial.id,
+      downloads: { preferred: 'bmclapi' },
       phase: 'assets',
       progress: { completed: 1, total: 2 },
     });
@@ -210,7 +215,11 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
     await observe(() => host!.core.readMinecraftPreparation(instanceId), 'state', 'cancelled');
     const repaired = await cli('prepare-minecraft', { instanceId, mode: 'repair' });
     await observe(() => host!.core.readMinecraftPreparation(instanceId), 'state', 'ready');
-    expect(await cli('minecraft-preparation', instanceId)).toMatchObject({ id: repaired.id, state: 'ready' });
+    expect(await cli('minecraft-preparation', instanceId)).toMatchObject({
+      id: repaired.id,
+      state: 'ready',
+      downloads: { preferred: 'official' },
+    });
     metadataAvailable = false;
     expect(await cli('check-minecraft-java', instanceId)).toEqual(checked);
     await cli('start-game', instanceId, /Sign in again or choose a saved Minecraft profile/);
