@@ -63,7 +63,7 @@ in browser storage or a shared query.
 
 Require saved edits and explicit confirmation for subtree trash and restore.
 The [lifecycle contract](../../../../docs/knowledge/access.md#access-and-lifecycle)
-and [native owner](../../../../services/kernel/src/content/README.md#trash-and-restore-lifecycle)
+and [native owner](../../../../services/kernel/src/content/knowledge-contract.md#trash-and-restore-lifecycle)
 define the operation. See the [routes](../../../../services/kernel/src/content/knowledge-routes.ts)
 and [schemas](../../../../services/kernel/src/content/knowledge-schemas.ts) for the wire format.
 

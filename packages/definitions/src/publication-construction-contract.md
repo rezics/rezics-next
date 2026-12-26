@@ -1,7 +1,7 @@
 # Definition publication construction bounds
 
 [Definitions](../docs/authoring.md#compiler-layers) owns release validity; [Filter](../../filter/README.md) owns admission meaning;
-[Semantic publication](../../../services/kernel/src/semantic/README.md#definition-publish) owns commands and stored
+[Semantic publication](../../../services/kernel/src/semantic/docs/cost-definitions.md#definition-publish) owns commands and stored
 reads. Construction now uses linear uniqueness diagnostics and owned facet/declaration indexes in the actual
 validator, saved-filter validation, public Filter entry points and publication/read callers. The release schema,
 format, catalogue, canonical digest identity and pattern policy remain unchanged.

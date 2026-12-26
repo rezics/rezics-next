@@ -127,9 +127,9 @@ owner, preserved occurrences and current disclosure on the next read.
 
 ## Native account erasure participant
 
-[Accounts](../../../services/kernel/src/access/README.md#erasure-consumers) coordinates
+[Accounts](../../../services/kernel/src/access/erasure-contract.md#erasure-consumers) coordinates
 [erasure](../../deletion.md#account-erasure). Search is responsible for its own
-[live copies and acknowledgement](../../../services/kernel/src/search/README.md#native-account-participant).
+[live copies and acknowledgement](../../../services/kernel/src/search/docs/erasure.md#native-account-participant).
 Observe the following independently in the [participant cases](../../../services/kernel/test/search/erasure-participant.test.ts).
 
 1. **Registration and absence of data.** Check both Search tombstone handlers in the full

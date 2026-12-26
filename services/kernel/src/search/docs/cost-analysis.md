@@ -27,7 +27,7 @@ close and recompute it on one read-only transaction within the original deadline
 A previously accepted sibling cannot cross that boundary. Metered callers keep
 distinct transaction controls. Fixed statements can reuse plans under the
 database's normal planner. No permission, prior result or selected key survives
-a read. [Publication costs](../../../../../docs/development/performance/projection-span.md)
+a read. [Publication costs](../../../../../docs/development/performance/search-service.md#publication-work)
 
 Ordinary, unmetered creation on the native rated Source and Library reader
 can request the [complete first revision](../../semantic/book-index-opening.ts)

@@ -2,7 +2,7 @@
 
 [Kernel Search](../README.md)
 
-[Search request types](http/search-request.ts) fix the transport. [Query repair](../text-query-repair.md) handles invalid text and recovery.
+[Search request types](../http/search-request.ts) fix the transport. [Query repair](../text-query-repair.md) handles invalid text and recovery.
 
 ## HTTP response families
 
@@ -29,7 +29,7 @@ their response definitions and adapters in `http/{catalogue,releases,facets,sugg
 admits and dispatches requests. Family changes belong in their module. Shared envelope or route changes must name
 an after dependency on their current owner.
 
-[Search request schemas](http/search-request.ts) define the SDK and OpenAPI variants for Subject pages, mixed
+[Search request schemas](../http/search-request.ts) define the SDK and OpenAPI variants for Subject pages, mixed
 Discovery, grouped releases, release children and map clusters. The route validates field syntax at ingress
 and checks the selected mode's fields after its access gate. A release group page takes `cursor`. A child page
 takes `work` and optionally `childCursor`. Sending either child field to a Subject or Discovery search fails.

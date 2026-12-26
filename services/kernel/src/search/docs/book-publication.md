@@ -134,7 +134,7 @@ those bytes and reopen once under the same deadline. First takes an ordinary
 opening. Next follows the caller's original signed rank. Assemble the requested
 facets for the replacement page.
 
-The [issuer](http/public-book-issuers.ts) lets the stock roster enroll as
+The [issuer](../http/public-book-issuers.ts) lets the stock roster enroll as
 usual for a predicate without a prior publication. With at least three Normal
 permits, a replacement issuer for a previously published predicate can open
 alone. Offer paid waits even to identical Firsts arriving before its stock
@@ -163,7 +163,7 @@ A successful promotion by any real reader of the same request on that
 listener can also wake these originals. A wake-up conveys no proof.
 
 On a dedicated Search listener with at least three Normal positions,
-keep one within the existing total for [replacement](http/book-turn.ts).
+keep one within the existing total for [replacement](../http/book-turn.ts).
 One real First for a vacant, previously published request can use it.
 Its signed Next must present the matching credit within the same 50 ms.
 The scheduler cannot create either read. Ordinary work stays within the
@@ -178,7 +178,7 @@ new publication before doing native work. Expiry or cancellation removes
 only the caller's own waiting record. A current, disclosed First with
 no Next, or a current second page with more results, retires the empty
 scheduling hint. No signed continuation or newer publication is removed.
-See the [recovery trial](../../../../../docs/development/performance/search-service.md#can-an-expired-window-be-rebuilt-under-load).
+See the [recovery trial](../../../../../docs/development/performance/search-service.md#expiry-under-load).
 
 When there is no single waiting position, a previously published predicate
 may use a First roster on its own Normal grant. The bounded First directory
@@ -198,7 +198,7 @@ A miss releases the grant before ordinary reentry. Missing room takes the
 ordinary path. The original deadline applies throughout. Other listeners,
 predicates and continuations never join this issuer.
 
-The [warm reader](http/public-book-reads.ts) can group at most eight requests
+The [warm reader](../http/public-book-reads.ts) can group at most eight requests
 on one listener for the same entry and page role. Each follower spends a Normal
 queue position. One Normal permit funds the sealed group, retaining continuation
 priority for Next. An idle page starts immediately. While a read of the same page

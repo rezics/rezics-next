@@ -72,7 +72,7 @@ This applies to account-agent verification and reversal as well as ordinary merg
 a derived account agent into a catalogue survivor despite the ordinary account-agent merge prohibition. Source
 follows keep their original subject IDs. Re-key only the affected originals' derived pairs and support into the new
 canonical partition, in durable pages of at most 100 rows, as a registered Library step inside
-[Semantic's scoped identity epoch job](../../services/kernel/src/semantic/README.md#durable-publication-and-caller-contract).
+[Semantic's scoped identity epoch job](../../services/kernel/src/semantic/docs/identity.md#durable-publication-and-caller-contract).
 Total merge/unmerge work is O(pairs of the affected originals), with indexed probes per row. Reads never pay that cost.
 
 The ordering obligation is:

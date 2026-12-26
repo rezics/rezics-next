@@ -89,7 +89,7 @@ accepted profile pin or state sibling. Liked and Everything are separate populat
 
 ## Likes by audience
 
-The [Content Like commands](../../services/kernel/src/content/README.md#likes-and-votes) let a person Like a
+The [Content Like commands](../../services/kernel/src/content/reactions-contract.md#likes-and-votes) let a person Like a
 Subject, thread or post, change who can see the Like, and remove it. A new Like starts private unless
 the reader chooses public or sets a public default. Changing the default leaves existing records alone.
 The owner's Likes list can show both audiences together or either separately. Only the public subset can

@@ -60,7 +60,7 @@ or whole-slot observation. A readable terminal never makes a hidden original pub
 [State reduction](records.md#owner-state-write-order) compares live states and retained clears.
 Identity maintenance only rekeys derived data.
 
-The existing [fixed participant](../../services/kernel/src/semantic/identity-epoch-contract.md#complete-library-canonical-coverage-under-the-fixed-participant)
+The existing [fixed participant](../../services/kernel/src/semantic/docs/identity-participants.md#complete-library-canonical-coverage-under-the-fixed-participant)
 named `library-private-follow-counts` covers every Library canonical record, including the owner
 candidate directory, support records and concurrent first-apply rekeys. Its acknowledgement must
 cover prior removals, additions and fences, the exact native transaction, component, job, epoch,

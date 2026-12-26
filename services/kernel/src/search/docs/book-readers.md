@@ -22,7 +22,7 @@ of the original rank. Each reader still reads its own identity evidence and prov
 rank, Source, Access and disclosure at FINAL. It encodes its own cursor position. The original execution
 owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving
 after the roster seal joins a fresh opening unless the [whole public result](book-publication.md#public-book-rank-publication)
-has separately qualified. [HTTP admission](http/stock-book-rank-openings.ts) ·
+has separately qualified. [HTTP admission](../http/stock-book-rank-openings.ts) ·
 [Native rank custody](../stock-book-rank-window.ts)
 
 At both page openings, [composition](../../composition/discovery-adapters.ts) can bind the
@@ -48,7 +48,7 @@ the normal permit and queue limits. They can occupy up to one quarter of the wai
 displace the newest ordinary entry when the queue is full. When both queues have waiting requests, three
 ordinary starts separate preferred starts. A missing credit follows ordinary admission. Both paths run
 current native Source, Access and disclosure checks. [Admission scheduler](../../http/admission.ts) ·
-[Continuation binding](http/stock-book-rank-openings.ts)
+[Continuation binding](../http/stock-book-rank-openings.ts)
 
 When one opening serves several anonymous visitors, the listener tags their individual credits
 with a local group ID. Up to eight returning visitors with unspent credits for that group and

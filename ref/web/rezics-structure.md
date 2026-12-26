@@ -105,7 +105,7 @@ counts as an estimate of pending contributions across the encyclopedia.
    The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
    covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
    Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
-3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
+3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
    A previous page is available only on a path the reader followed. Turning back one list preserves the other.

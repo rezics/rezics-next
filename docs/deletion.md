@@ -38,7 +38,7 @@ Author thread erasure is an AIP-151/DBOS workflow. It first makes the thread log
 bodies to physical `NULL` in bounded steps of at most 100 posts, authorizing each selected post against current
 authority. Revocation stops later effects. Progress reports `processedPosts`, `erasedRevisions` and `steps`, never a
 full count; terminal errors keep native `google.rpc.Status` and HTTP RFC 9457 forms. Point erasure and takedown remain
-synchronous. See [Content deletion](../services/kernel/src/content/README.md#deletion) for its native contract.
+synchronous. See [Content deletion](../services/kernel/src/content/revisions-contract.md#deletion) for its native contract.
 
 ## Account erasure
 
@@ -122,7 +122,7 @@ Each owner documents in its README which records it soft-deletes, how restore wo
 ### Realm membership at deletion entry
 
 Realm membership is not an organization ownership or operator responsibility. Access's
-[Realm transition coordination contract](../services/kernel/src/access/README.md#realm-transition-coordination-and-deletion-entry)
+[Realm transition coordination contract](../services/kernel/src/access/memberships-contract.md#realm-transition-coordination-and-deletion-entry)
 requires an exact committed-publication or cancellation proof to close each transient hold, retaining the inverse
 until authoritative leave or post-erasure cleanup. An in-flight or uncertain transition still prevents tombstone
 before T, the erasure obligation and its event. The default native membership workflow now closes only its exact
@@ -159,7 +159,7 @@ gate in each remote target transaction; Accounts owns exact outcome disposition 
 The current runtime has no complete producer-family declaration and cannot issue aggregate coverage across routing
 changes. Auth's committed copies proof is required independently of its final ACK. The separate shared-history ACK
 rejects incomplete coverage and, when enabled, emits only a closed technical version/outcome marker.
-[Access's implementation status](../services/kernel/src/access/README.md#delivered-preference-history-coverage)
+[Access's implementation status](../services/kernel/src/access/history-contract.md#preference-history-coverage)
 lists the concrete remaining producer, scope, consumer and routing proof gaps. These local pages do not establish
 Commerce's mandatory unused-account `none` result.
 

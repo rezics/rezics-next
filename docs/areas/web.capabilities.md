@@ -361,7 +361,7 @@ Choose the module closest to the operation. For shared route ownership see
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
 | Server drafts and current-context post history | [Drafts](../../apps/web/src/threads/own-drafts/README.md), [history](../../apps/web/src/threads/post-history-lifetime.md) |
 | Settings watch inventory and current Inbox context/individual acknowledgement | [Settings](../../apps/web/src/settings/notifications.md#watches), [Inbox](../../apps/web/src/inbox/README.md) |
-| Ordered Source closure and useful default coverage | [Search Source delivery](../../services/kernel/src/search/README.md#source-closure-delivery-order) |
+| Ordered Source closure and useful default coverage | [Search Source delivery](../../services/kernel/src/search/docs/runtime.md#source-closure) |
 
 ## Second-scope interfaces
 

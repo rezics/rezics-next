@@ -746,7 +746,7 @@ boundary; moderator removal and account erasure keep their independent native ob
 reauthorize first and return the committed result without performing the new-effect guard again.
 
 When the last owner tries to leave, `communityProblem` preserves `RealmLastOwnerError` for the central
-[HTTP 409 mapping](../access/README.md#native-realm-ownership). The response carries `realm_last_owner`
+[HTTP 409 mapping](../access/memberships-contract.md#native-realm-ownership). The response carries `realm_last_owner`
 without owner or grant evidence. Missing sources and unrelated denials retain their own native errors.
 The localized `/access/{resourceId}` page provides the authorized owner grant and transfer controls.
 Leave itself never transfers ownership. See `test/community/owner-leave.test.ts`.
@@ -858,7 +858,7 @@ host and request points, one conditional write and the existing bounded receipt 
 Community's registered account-erasure participant is the only coordinator and acknowledgement writer.
 
 1. On entering the membership phase, `eraseAccountMembershipsPage` calls the installed Access
-   [owner discovery port](../access/README.md#native-realm-ownership). Creation, transfer, succession and
+   [owner discovery port](../access/memberships-contract.md#native-realm-ownership). Creation, transfer, succession and
    approved claims can all establish ownership without a join. The participant stages the exact owner keys in
    `member_locator` on the account home, alongside the ordinary membership projector's keys. Repeating a page
    before checkpoint is harmless. The raw Access cursor advances even when no Realm matches.
@@ -914,7 +914,7 @@ ordinary absence-only terminalization before terminal release. When supplied its
 terminalization also records its cancellation proof in that same transaction. The shared Accounts workflow releases
 the source checkout before consuming proof on the account anchor. Publication retains the membership and inverse.
 
-[Access consumes the transition proof](../access/README.md#realm-transition-coordination-and-deletion-entry)
+[Access consumes the transition proof](../access/memberships-contract.md#realm-transition-coordination-and-deletion-entry)
 only after verifying the full native receipt key, transaction and committed response. Missing or conflicting
 evidence leaves the account hold in place. Source proofs remain physical custody obligations until erasure
 producers settle them.
@@ -940,7 +940,7 @@ The first protected joins can reach publication in reverse permission-time order
 of the shared member role retries the whole command once on its exact grant constraint, under the original
 deadline. The retry restores current initiator consent, membership, grants and ban checks. A persistent conflict
 or revoked permission still refuses publication. Ban publication and its receipt replay pass the actual Realm
-and publication transaction to [Accounts](../access/README.md#membership-work) for follow cleanup.
+and publication transaction to [Accounts](../access/memberships-contract.md#membership-work) for follow cleanup.
 [Native role races](../../test/community/membership.test.ts) and
 [protected membership visits](../../test/community/membership-publication-authority.test.ts) exercise the grant,
 terminal release, replay and independent explicit follow.
@@ -1425,7 +1425,7 @@ it owns same-Realm matching-purpose permanent claims and current download author
 roll back the settings command with uniform 409 `media_unavailable`. No media pipeline or board
 overrides are implemented here.
 
-Content's [community presentation contract](../content/README.md#community-presentation) owns the shared DTO.
+Content's [community presentation contract](../content/realm-contract.md#community-presentation) owns the shared DTO.
 `GET /v1/realms/{realmId}/presentation` returns `{community: CommunityPresentation}` under ordinary
 `realm:read`. Two observations compare the same current Realm and source before disclosure. Anonymous readers of
 public Realms and authorized readers of protected Realms use the same protocol. A configured Realm carries its

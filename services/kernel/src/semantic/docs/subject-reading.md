@@ -42,7 +42,7 @@ An omitted language is unchanged and a null value removes that translation. A Su
 an authored `schema:abstract` synopsis and a longer introduction at the same time.
 
 [Long introductions](../../../../../docs/catalogue/text.md#long-introductions) use the ordinary candidate slot
-for `rezics:aboutPost`. Content owns [living review summaries](../../content/README.md#living-review-summaries).
+for `rezics:aboutPost`. Content owns [living review summaries](../../content/reviews-contract.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that
 observation with the target Subject, Post, revision and language. Compact creation and bulk submissions

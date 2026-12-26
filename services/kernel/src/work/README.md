@@ -486,7 +486,7 @@ run. A runtime without the actual bounded owner method refuses before retirement
 refusal/rollback and late-writer cases remain UNRUN pending integration. This additive method needs no SDK migration:
 it consumes the existing producer's permanent fence, restore domain and native functions. History's compatible
 forward migration owns only its own original association and receiving guards. The detailed default wiring and
-same-frame Source cost handoff are in [Access](../access/README.md#cost-complete-selected-identity-unit).
+same-frame Source cost handoff are in [Access](../access/identity-custody-contract.md#cost-complete-selected-identity-unit).
 
 ## Caller-funded SDK retirement
 

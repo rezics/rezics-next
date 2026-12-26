@@ -4,7 +4,7 @@
 
 ## Field-level withholding requirements
 
-The [mounted body](http/subjects.ts) accepts `notice.complaint` (1–2,000 characters),
+The [mounted body](../http/subjects.ts) accepts `notice.complaint` (1–2,000 characters),
 `received_at` (RFC 3339) and optional free text `scope` (0–500 characters).
 It has no field-mask input. Keep whole-candidate moderation available. Do not infer a machine
 selector from general prose or silently broaden an invalid field-only request.

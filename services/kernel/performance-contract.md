@@ -9,7 +9,7 @@ module's Cost section. Library domain composition (contract, core, application, 
 ## Content publication source map
 
 The installed `GET /v1/publication-places/{placeId}/threads` route selects one discussion or review policy and
-uses Content's bounded candidate and disclosure readers. The [Content owner](src/content/README.md#realm-subject-discussion)
+uses Content's bounded candidate and disclosure readers. The [Content owner](src/content/discussions-contract.md#realm-subject-discussion)
 defines current admission. The [original Board source map](https://github.com/rezics/rezics-next/blob/1e1c663655e7855e89f40045567721808024bddf/services/kernel/performance-contract.md#content-board-source-map)
 records the historical route and harness. Its measurements do not qualify the current publication-place contract.
 

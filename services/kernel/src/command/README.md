@@ -81,7 +81,7 @@ receipt cannot evaluate the allocation. Only a revision in this native transacti
 can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
 guard, fence, History and deferred constraints on that same writer. The installed native receiver can
 finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) and prepare a
-[local named Link holder](../semantic/README.md#links-projection-write) at the end of that flight.
+[local named Link holder](../semantic/docs/links.md#links-projection-write) at the end of that flight.
 Only the original home writes. The independent Links checkpoint and target still follow commit.
 History uses the expected epoch and next position observed during Source enrollment. Commit requires
 agreement with the actual fence, every owner's successful reply, sealed Source and completed creation
@@ -293,7 +293,7 @@ closed list of native functions. Each operation locks the identical active
 home, epoch and position after its owner checks and holds the lock through
 explicit commit. It cannot append an event, advance the position, acknowledge
 work for another consumer or issue a positioned receipt. The
-[initial Link holder](../semantic/README.md#links-projection-write) has
+[initial Link holder](../semantic/docs/links.md#links-projection-write) has
 its own binding and owner checks.
 
 For a pending singleton creation, [Search](../search/subject-birth-custody.ts)

@@ -90,7 +90,7 @@ or unavailable category leaves those discussions usable. Neither list hydrates i
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
-a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
+a fresh [Realm tag read](../../../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
 The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
 a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
 up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching

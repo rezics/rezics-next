@@ -62,7 +62,7 @@ found. A merged subject id resolves to its survivor, and the slot is written on 
 participation or board Access step.
 
 The feed-local selected Subject reaction composition and its operation costs are owned by
-[Feeds](feed-delivery.md#selected-subject-reaction-composition); it uses these native writers and aggregates.
+[Feeds](feed-reactions.md#selected-subject-reaction-composition); it uses these native writers and aggregates.
 
 Already-satisfied reaction set/clear commands retain native no-effect receipts, so retrying their original key after a later choice acknowledges the original outcome without changing the newer selection or emitting an event.
 

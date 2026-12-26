@@ -10,7 +10,7 @@ Confirmation belongs to the advised row, displayed title and action. A replaceme
 closes it. All rows on a page share the same capacity decision. Confirming one change consumes that
 advice immediately, closing other confirmations before another change can use it.
 
-The [native write](../../../../services/kernel/src/content/README.md#publication-pins) sends the desired
+The [native write](../../../../services/kernel/src/content/boards-contract.md#publication-pins) sends the desired
 pinned state for one place, kind and thread with an idempotency key. An unpin acknowledgement must
 explicitly report `pinned: false` and a null position. An uncertain outcome keeps the action and title
 beside Retry. Only the original command, sender and key can be retried during that visit.

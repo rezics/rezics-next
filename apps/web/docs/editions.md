@@ -116,7 +116,7 @@ settles it. A full route reload reads native state and never automatically repla
 native edition ID. Both links remain hidden during pending or uncertain work and require the edition to match the
 current immutable source binding. Resume binds directly to the returned native edition metadata. Its separate `/editions/{id}` link opens the reader. Navigation creates no offer,
 payment or buyer fact and grants no role. The offer editor retains fresh native sale metadata and rights checks under
-[Content's fixed-edition authority](../../../services/kernel/src/content/README.md#fixed-authored-paid-editions), plus
+[Content's fixed-edition authority](../../../services/kernel/src/content/books-contract.md#fixed-authored-paid-editions), plus
 capture, current consent and financial policy under the [Commerce contract](../../../services/kernel/src/commerce/README.md#what-is-bought).
 
 The isolated typed wire binding uses configured `KERNEL_ORIGIN`, the existing session/Origin/CSRF boundary and private,

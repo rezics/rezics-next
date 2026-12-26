@@ -47,7 +47,7 @@ Save as new list picks the first free slot. A replacement uses the visible list 
 Realms, including when renaming an unchanged selection. Confirm the name and exact membership before saving.
 Deletion keeps follows and the current reading window. A concurrent edit requires a refresh. On an
 uncertain write the reader may retry the same version, payload and idempotency key or refresh to inspect
-current state. These operations use the [private account inventory](../../../../../services/kernel/src/content/README.md#private-realm-lists).
+current state. These operations use the [private account inventory](../../../../../services/kernel/src/content/watches-contract.md#private-realm-lists).
 Only confirmed lists persist. No list name or selection is added to a URL or browser storage.
 
 ## Filter the current view

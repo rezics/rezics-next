@@ -32,7 +32,7 @@ lookahead. It switches the head after completion. A lifecycle step never rewrite
 the entire catalogue. Prefix reads use 128-byte radix-edge B-tree ranges with
 21-key lookahead. Exact descriptors take one Type point lookup and at most
 104 property point lookups. Neither read enumerates release membership.
-[Kernel’s directory analysis](../../../services/kernel/src/semantic/README.md#type-directory-read-and-lifecycle-cost)
+[Kernel’s directory analysis](../../../services/kernel/src/semantic/docs/catalogues.md#type-directory-read-and-lifecycle-cost)
 derives admitted ID depth and composed read and write ceilings.
 
 ## Catalogue distribution

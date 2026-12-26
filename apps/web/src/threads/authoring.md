@@ -87,7 +87,7 @@ citation only by explicit choice and reaches readers only after the author saves
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the
 publication place and the rating as written. The composer checks
-[the same selection](../../../../services/kernel/src/content/README.md#public-author-contribution-context)
+[the same selection](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
 for the chosen place before starting or copying a draft. An occupied place offers the existing review
 and the option to change destination. Keep any unsent browser copy available for reading at its original
 place without opening a second publisher. Only the publication command can settle a concurrent submission.

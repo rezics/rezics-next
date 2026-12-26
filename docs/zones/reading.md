@@ -69,7 +69,7 @@ domains, stylesheets, arbitrary HTML, scripts, embeds, fonts or executable hooks
 The owner selects or clears `avatarMediaId` and `headerArtworkMediaId` independently. Use the
 admitted artwork by the title and menu and the avatar for tab and scope identity. A selected
 image belongs to its Zone and slot. Each public image describes an available derivative.
-[Media](../../services/kernel/src/content/README.md#zone-presentation-media) rechecks the
+[Media](../../services/kernel/src/content/realm-contract.md#zone-presentation-media) rechecks the
 selection and reader authority on download. Disclosed routes can provide
 [search presets](../../apps/web/src/search/README.md#page-presets).
 

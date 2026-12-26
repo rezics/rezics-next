@@ -181,7 +181,7 @@ Library purge outbox minimization after real consumers settle. Missing owner con
 native execution budget/scope admission, historical coverage and aggregate routing invalidation keep complete
 coverage pending. Exact receiving receipt capabilities are available; owner aggregate coverage and final ACK remain
 unavailable. See
-[Access readiness](../src/access/README.md#delivered-preference-history-coverage). No native acceptance result or full
+[Access readiness](../src/access/history-contract.md#preference-history-coverage). No native acceptance result or full
 participant readiness is implied by registration or typing.
 
 ## Library bulk operations

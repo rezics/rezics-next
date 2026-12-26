@@ -10,7 +10,7 @@ provider presents the work and the edition on a single page.
 
 The [portable contract](../src/bulk.ts) at `@rezics/definitions/bulk` exports TypeBox
 schemas, static types and validators for `POST /v1/subjects:batchWrite`.
-[Kernel](../../../services/kernel/src/semantic/README.md#sourced-bulk-write) owns
+[Kernel](../../../services/kernel/src/semantic/docs/cost-writes.md#sourced-bulk-write) owns
 execution, authorization, receipts and retries.
 
 1. Submit 1–100 commands. Each needs a unique printable ASCII idempotency key

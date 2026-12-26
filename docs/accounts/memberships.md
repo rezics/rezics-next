@@ -125,7 +125,7 @@ request order grant no ownership. Approval requires direct Global `realm:approve
 episode, a pending request and an eligible claimant. Approval installs the native owner grant and clears the
 orphan state atomically. Global `realm:manage` supplies no bypass.
 
-[Access](../../services/kernel/src/access/README.md#native-realm-ownership) owns grant evidence, bounded selection
+[Access](../../services/kernel/src/access/memberships-contract.md#native-realm-ownership) owns grant evidence, bounded selection
 and application. [Community](../../services/kernel/src/community/README.md#ownership-succession) owns the erasure
 participant, Realm state and claim requests. Only their joint Realm transaction can settle succession.
 
@@ -165,6 +165,6 @@ The target read supplies count authority independently of Profile-edit advice. T
 [membership-inverse]: ../../services/kernel/src/access/membership-inverse.ts
 [permission]: ../../services/kernel/src/access/permission.ts
 [permission-inverse]: ../../services/kernel/src/access/permission-inverse.sql
-[access-organization]: ../../services/kernel/src/access/README.md#organization-creation
-[access-membership]: ../../services/kernel/src/access/README.md#membership-work
-[access-transition]: ../../services/kernel/src/access/README.md#realm-transition-coordination-and-deletion-entry
+[access-organization]: ../../services/kernel/src/access/creation-contract.md#organization-creation
+[access-membership]: ../../services/kernel/src/access/memberships-contract.md#membership-work
+[access-transition]: ../../services/kernel/src/access/memberships-contract.md#realm-transition-coordination-and-deletion-entry

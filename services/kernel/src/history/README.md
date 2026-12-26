@@ -203,7 +203,7 @@ cursors through a released native command. The command's real transaction identi
 registry generation and absolute five-second deadline are persisted before its private callback. The job lease
 only schedules this work. Durable original admission, one-shot entry, immutable allocations and recorded native
 progress provide its execution provenance; neither a UUID nor the lease supplies Source/Library funding.
-[Access's selected original contract](../access/README.md#selected-history-original-and-private-transfer) owns the
+[Access's selected original contract](../access/history-contract.md#transfer-original-and-private-history) owns the
 callable signatures and disjoint allocation/control declarations.
 
 `advanceSharedHistory` and nested `receiving.ts` readiness retain their operational transactions. Their query-only

@@ -2,7 +2,7 @@
 
 [Kernel Search](../README.md)
 
-Follow a request from [HTTP admission](http/routes.ts) through [execution](../service-execution.ts), owner disclosure and Source settlement.
+Follow a request from [HTTP admission](../http/routes.ts) through [execution](../service-execution.ts), owner disclosure and Source settlement.
 
 ## Default public runtime composition
 

@@ -1,6 +1,6 @@
 # When two reviewed identities change together
 
-[Current contract](../../../services/kernel/src/semantic/identity-epoch-contract.md#reviewed-person-identity-precondition)
+[Current contract](../../../services/kernel/src/semantic/docs/identity-callers.md#reviewed-person-identity-precondition)
 
 These schedules test what can happen if a reviewer’s comparison becomes stale before a merge. Keep the current writer and admission rules with [Semantic](../../../services/kernel/src/semantic/README.md).
 

@@ -198,7 +198,7 @@ or a required preference write. Native/browser and integrated acceptance remain 
 
 ## Platform administration
 
-1. Sign in as a [platform governor](../../services/kernel/src/access/README.md#platform-administration).
+1. Sign in as a [platform governor](../../services/kernel/src/access/management-contract.md#platform-administration).
    If you need a passkey, open **Security → Passkeys** at `/security#passkeys`, choose **Add a passkey**
    and complete your device's verification. Keep a separate recovery method available.
 2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the

@@ -70,7 +70,7 @@ source authority, `LibraryProfileSource` and accepted profile pins unchanged.
 
 A multivalued `schema:image` accepts optional role, aspect ratio, focal point and zoom qualifiers.
 Each statement can describe one crop of a shared file, including several choices for a single role. See
-[Subject artwork and frame selection](../../../services/kernel/src/semantic/README.md#subject-artwork-and-frame-selection)
+[Subject artwork and frame selection](../../../services/kernel/src/semantic/docs/subject-reading.md#subject-artwork-and-frame-selection)
 for selection, disclosure and the conditions for reusing a media reference.
 
 The bundled list hints keep the following order.

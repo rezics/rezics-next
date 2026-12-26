@@ -50,7 +50,7 @@ supply ranking or an excerpt. A template keeps its identity across editions. Rec
 published revision, platform availability and active unfenced owner. Withhold private drafts,
 Realm templates, definitions and participant data.
 
-[Global rating order](../../services/kernel/src/search/README.md#global-rating-order) uses the
+[Global rating order](../../services/kernel/src/search/docs/rating-order.md#global-rating-order) uses the
 standard public question, eligible figures, active population, frozen prior and unrated phase.
 A Realm requires its own admitted native population, authority and prior, even for a public
 Realm. Keep its figures out of the public index. Missing population evidence requires readiness.
@@ -129,7 +129,7 @@ and [served titles](../areas/search.capabilities.md#find-the-right-book) separat
 `textField: "credited_creator"` requires text and complete public outgoing credits. Apply up to
 four same-credit qualifiers. Keep them in facets, sharing, kind refinements and cursors. Missing
 creator coverage requires readiness. Do not combine this choice with Collection directory or
-Realm selection. See [credited names](../../services/kernel/src/search/README.md#credited-name-projection-consumer).
+Realm selection. See [credited names](../../services/kernel/src/search/docs/works-and-credits.md#credited-name-projection-consumer).
 [Public documents for a Subject](../../services/kernel/src/search/http.ts) use
 `GET /v1/subjects/{id}/knowledgeDocuments`. The mixed parser accepts no `public_document` text field.
 
@@ -154,7 +154,7 @@ Recheck authority and release for every page. Pending identity or unsafe current
 readiness. A changed authenticated generation, comparator, producer set or published identity
 requires `409 search_restart_required`. A malformed, tampered or wrongly bound token gets 400.
 
-Use the [confidential cursor](../../services/kernel/src/search/README.md#confidential-cursor-and-bounded-name-sort).
+Use the [confidential cursor](../../services/kernel/src/search/docs/requests.md#confidential-cursor-and-bounded-name-sort).
 Bind operation, raw request, principal, language order, release, sort, registry, physical
 observation and identity epoch. Preserve rating phase, question, population and prior. Reject
 excess length before decryption. Decode with bounded attempts and no I/O. The limits are eight

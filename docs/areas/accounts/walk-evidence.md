@@ -33,7 +33,7 @@ Keep runtime identifiers, credentials and delivery contents private.
 | J19       | Grant a product capability, open it and revoke access                                     | Compare [discovery](authority.md#platform-gates) with actual access at each transition          |
 
 Resolve a follow target's actual `subject.id` from the
-[public handle](../../../services/kernel/src/access/README.md#public-profile-by-handle) before the
+[public handle](../../../services/kernel/src/access/identity-contract.md#public-profile-by-handle) before the
 [native follow](../../../services/kernel/src/library/README.md#follow). Send the PUT without a body.
 For a protected Realm, add the member with `POST /v1/realms/{id}/members` and inspect the member's
 own `GET /v1/realms/{id}/members/me`. An accepted request alone cannot establish settlement.

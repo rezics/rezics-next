@@ -288,7 +288,7 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   source/place/Realm/viewer disclosure. Charge existing native batch helpers, Semantic, Accounts, Access, media,
   citation and reaction callees, every participating pool/control/runner phase, full-body reads and serialized bytes.
 - **Bound:** derive from selected T <= 20 native thread keys, up to T thread and T policy homes, fixed page budgets
-  and the [native activity batch](README.md#cost-selected-batch-and-native-confirmation).
+  and the [native activity batch](feed-reading-contract.md#cost-selected-batch-and-native-confirmation).
   Selection and confirmation each use a separate snapshot with at most six statements on the current database.
   Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length

@@ -14,4 +14,4 @@ case readers. The Staff workspace carries no command advice, evidence, notes or 
 
 All reads are private and abort on replacement. Session identity, subscription revision, origin fingerprint,
 locale and the earlier of the directory horizon or one minute bound the observation. Explicit refresh
-requests current data. Only Content can [admit or update an assignment](../../../../../services/kernel/src/content/README.md#report-assignments-priority-and-internal-notes).
+requests current data. Only Content can [admit or update an assignment](../../../../../services/kernel/src/content/moderation-contract.md#report-assignments-priority-and-internal-notes).

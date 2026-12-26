@@ -33,7 +33,7 @@ several Subjects. Each review has one primary target.
 - Open **Post details**, save a private position and mark another Post as next unread.
   Resume in a second session. Neither choice marks an Inbox notice read. Reopen a private
   draft with a conflicting local copy. Review before replacing either copy.
-- Check a scoped [publishing grant](../../services/kernel/src/content/README.md#publishing-for-another-account).
+- Check a scoped [publishing grant](../../services/kernel/src/content/composition-contract.md#publishing-for-another-account).
   Distinguish the represented author from the acting account. Vary destination, action,
   organization role, expiry and revocation. A moderator or caller-supplied author ID cannot
   authorize a revision. Recheck the actual grant before returning a previous receipt.
@@ -59,8 +59,8 @@ withhold the action menu. A stranger’s report action cannot replace an author�
    authority. Preserve other authors' contributions. Test interruption, retry, a held item and
    loss of authority. Point erasure and takedown retain their synchronous outcomes.
 
-[Reading page](../../services/kernel/src/content/README.md#current-thread-reading-page) ·
-[Post history](../../services/kernel/src/content/README.md#native-post-history-selection) ·
+[Reading page](../../services/kernel/src/content/thread-reading-contract.md#current-thread-reading-page) ·
+[Post history](../../services/kernel/src/content/revisions-contract.md#native-post-history-selection) ·
 [Editing conflict](../../apps/web/tests/post-edit-conflict-recovery.test.tsx) ·
 [Author erasure](../../services/kernel/test/content/author-erasure-native-operation-http.test.ts) ·
 [Erasure workflow](../../services/kernel/test/content/erasure-workflow.test.ts)
@@ -96,7 +96,7 @@ reader’s own erasure metadata is independent of the reaction count.
 
 ### Attach an image
 
-Use the site upload transport and [Content media rules](../../services/kernel/src/content/README.md#media-claims).
+Use the site upload transport and [Content media rules](../../services/kernel/src/content/media-contract.md#media-claims).
 Keep the uploader, parent, partition, reservation request and actual bytes fixed during recovery.
 
 - Reserve once. Reject a missing parent, wrong purpose, oversize input, unsuitable type, wrong
@@ -125,7 +125,7 @@ Keep the uploader, parent, partition, reservation request and actual bytes fixed
 
 ### Polls and private saves
 
-Publish text and exact catalogue choices in a [poll](../../services/kernel/src/content/README.md#community-polls).
+Publish text and exact catalogue choices in a [poll](../../services/kernel/src/content/reactions-contract.md#community-polls).
 Compare guest tally and eligible voting. Cast, replace and withdraw a ballot, then close
 the poll and try another change. Verify privacy and author and voter erasure independently.
 Check the [native poll](../../services/kernel/test/content/community-poll-http.test.ts),
@@ -271,7 +271,7 @@ an individual rating and a benchmark score cannot fill an absent public average.
    from unauthorized views. Compare the original body and licence across revisions, including
    MIT and CC-BY-4.0 controls.
 
-[Review rules](../../services/kernel/src/content/README.md#reviews) ·
+[Review rules](../../services/kernel/src/content/reviews-contract.md#reviews) ·
 [Lifecycle](../../services/kernel/test/content/review-native-lifecycle-http.test.ts) ·
 [Restore conflict](../../services/kernel/test/content/review-restore-conflict.test.ts) ·
 [Mounted review](../../apps/web/tests/native/book-review-journey.host.test.ts)
@@ -341,7 +341,7 @@ a whole-document decision and an exact restriction across placements.
 [Anonymous reports](../../services/kernel/test/content/report-anonymous-proof-http.test.ts) ·
 [Reporter history](../../services/kernel/test/content/reporter-history-http.test.ts) ·
 [Moderation directory](../../services/kernel/test/content/moderation-directory-journey.test.ts) ·
-[Decision rules](../../services/kernel/src/content/README.md#appeals) ·
+[Decision rules](../../services/kernel/src/content/decisions-contract.md#appeals) ·
 [Appeal HTTP](../../services/kernel/test/content/appeals-http.test.ts)
 
 ## Notices
@@ -364,7 +364,7 @@ decision events. Repeat after changing preferences or withdrawing access.
   the newest displayed item and older ones. A concurrent newer arrival remains unread.
   A filtered visit marks individual notices only.
 
-[Delivery rules](../../services/kernel/src/content/README.md#notifications) ·
+[Delivery rules](../../services/kernel/src/content/notifications-contract.md#notifications) ·
 [Native notices and appeals](../../services/kernel/test/content/notification-outcomes.test.ts) ·
 [Inbox detail](../../apps/web/tests/inbox-notice-detail.test.tsx) ·
 [Preferences](../../apps/web/tests/notice-preference-recovery.test.ts)

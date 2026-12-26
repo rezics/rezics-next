@@ -94,4 +94,4 @@ account block or mute controls or an expiry policy.
 [Closing an account](sessions.md#close-an-account)
 
 [preferences]: ../../services/kernel/src/access/preferences.ts
-[access-preferences]: ../../services/kernel/src/access/README.md#viewer-preferences
+[access-preferences]: ../../services/kernel/src/access/preferences-contract.md#viewer-preferences

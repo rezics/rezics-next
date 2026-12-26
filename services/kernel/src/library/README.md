@@ -674,7 +674,7 @@ Collection and Account IDs. The forward migration removes only the obsolete gene
 
 Consent changes cancel originals in the same home. Observation deletion cascades the bounded original control;
 existing migrations and ordinary Collection tables are unchanged. The full callable declarations and remaining raw
-interval/foreign receipt operands are documented in [Access](../access/README.md#retained-kind-audience-contract).
+interval/foreign receipt operands are documented in [Access](../access/composition-contract.md#retained-kind-audience-contract).
 Source checkpoints are post-vote progress, not committed pre-Type raw input. Decision: Kind raw-original input
 is one nine-axis Library plan with explicit zero engineRequests at NativeCollectionWork; native Type stays
 unavailable. The admitted definition now resolves the genuine committed identity receipt independently of the
@@ -1227,7 +1227,7 @@ refusal assertions and covers actual old-hold release plus a delayed predecessor
 
 ### Native identity participant prerequisites
 
-The [Semantic contract](../semantic/identity-epoch-contract.md#complete-library-canonical-coverage-under-the-fixed-participant)
+The [Semantic contract](../semantic/docs/identity-participants.md#complete-library-canonical-coverage-under-the-fixed-participant)
 owns the fixed participant protocol. The following inventory identifies existing native seams and their missing
 custody; it defines no replacement writer or completion interface.
 
@@ -2022,7 +2022,7 @@ requires that no history rows remain before account erasure can acknowledge comp
 
 Library cleanup does not run broad SQL over shared stores. `core.receipt` can retain command request/response payloads; `core.outbox` must keep tombstone and projection events deliverable until durable custody is established; `core.consumer_checkpoint` is a shared stream position, not per-account state. `editorial.write_basis` and DBOS status/input/output/step/event/message histories follow their owners' retention and minimization rules. Existing age-based workflow history collection does not establish Library erasure. Exact event, receipt, workflow and payload locators, account-specific cleanup and some consumer-custody acknowledgements are still missing; do not delete shared stores by broad principal or JSON scans. No claim extends beyond the demonstrated native locators. Logs, caches, exports, replicas and backups remain explicit custody gaps.
 
-Logs, caches, exports, replicas and backups have no complete Library-specific inventory or enforced account-erasure deadline. These are explicit custody gaps. A tombstone, `state = 'deleted'`, or exhaustion of Library-native rows does not support a blanket physical-erasure claim while those gaps remain. See the [Access deletion policy](../access/README.md#account-deletion-policy) and [Access retention inventory](../access/README.md#retention-inventory) for the shared authority boundary and shared-store coverage; the detailed Library table/locator inventory remains here.
+Logs, caches, exports, replicas and backups have no complete Library-specific inventory or enforced account-erasure deadline. These are explicit custody gaps. A tombstone, `state = 'deleted'`, or exhaustion of Library-native rows does not support a blanket physical-erasure claim while those gaps remain. See the [Access deletion policy](../access/erasure-contract.md#account-deletion-policy) and [Access retention inventory](../access/retention-contract.md#retention-inventory) for the shared authority boundary and shared-store coverage; the detailed Library table/locator inventory remains here.
 
 ### Collection ordinary cleanup implementation
 
@@ -3684,7 +3684,7 @@ The sealed cursor binds account, viewer, operation, filter and home epoch.
 under People and `accountKind=organization` selects followed Organizations. Supplying an account kind without
 the Subject selector is invalid. A catalogue Person or Organization alone does not establish an account.
 
-Explicit and Library-implied follows record only the [agent's account kind](../access/README.md#followed-account-attribution)
+Explicit and Library-implied follows record only the [agent's account kind](../access/identity-contract.md#followed-account-attribution)
 during preparation of a new live edge. Existing agent edges enter the index from their native binding, including
 verified originals. The selector belongs to the private follow. The original Subject ID remains the key for removal,
 replay and cursor ordering. Following an ordinary catalogue Subject before an account links to it records an

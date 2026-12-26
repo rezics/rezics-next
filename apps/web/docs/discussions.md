@@ -15,7 +15,7 @@ uses the supplied opening excerpt and engagement data.
 Signed-in readers open `/<locale>/discussions/new/<placeId>` to start a discussion in Global or a Realm. A Subject
 discussion, question or review opens `/<locale>/subjects/<id>/publish/<placeId>/<kind>` with current native
 publication advice. The composer retains the admitted destination and primary Subject. Submission uses
-`POST /v1/threads` with the publication place. The [Content owner](../../../services/kernel/src/content/README.md#realm-subject-discussion)
+`POST /v1/threads` with the publication place. The [Content owner](../../../services/kernel/src/content/discussions-contract.md#realm-subject-discussion)
 defines the publication contract.
 
 ## Thread page (`/<locale>/threads/<id>`)

@@ -278,7 +278,7 @@ chapters in the selected stream, excluding parts and duplicates. Never treat the
 page as the chapter count.
 
 For Top-Rated Completed use the [standard Global question](../services/kernel/src/rating/README.md#thresholds-and-privacy)
-and [Search order](../services/kernel/src/search/README.md#global-rating-order), restricted to
+and [Search order](../services/kernel/src/search/docs/rating-order.md#global-rating-order), restricted to
 the scored phase for this chart. Preserve the eligible prior epoch, score descending, normalized name
 and ID ties. A valid zero score is eligible. Exclude missing or stale scores. The displayed mean and
 the ranking score have different purposes. The sample's 20-vote cutoff and raw mean sort do not

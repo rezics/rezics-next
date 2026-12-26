@@ -28,7 +28,7 @@ can have several schemes and languages. Select a scheme explicitly when ambiguou
 default and qualifiers on that same statement. A translated label, source weight, alias or
 `skos:closeMatch` cannot merge groups. A personal [Library label](library/labels.md), a
 [Realm thread tag](../apps/web/src/community/realm-community/tag-transport.ts) and a
-[trending query](../services/kernel/src/search/README.md#trending-searches) have different populations.
+[trending query](../services/kernel/src/search/docs/profile-and-history.md#trending-searches) have different populations.
 
 The [Books Zone](book-discovery.md#visiting-the-books-zone) and qualifying Book lists on
 other Zones share the same section selector. The built-in Books Zone can offer public Search

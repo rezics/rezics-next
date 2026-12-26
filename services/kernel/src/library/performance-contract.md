@@ -257,7 +257,7 @@ FULL target survived the current-Source disclosure. If the embedded target is wi
 attribution lookup and cannot replace `target: null` with the contributor identity. Ordinary lists keep the
 native target summary. The account selector seeks a partial index of live Subject edges by account kind before
 either cursor branch applies its limit. Account-filtered FULL pages read at most 100 distinct admitted terminal
-IDs through [Access](../access/README.md#followed-account-attribution) before final owner admission. Preparation
+IDs through [Access](../access/identity-contract.md#followed-account-attribution) before final owner admission. Preparation
 of a live Subject follow uses the same bounded observation for one terminal key. No profile fields enter the
 private index. A missing current account attribution leaves the selected row unavailable.
 

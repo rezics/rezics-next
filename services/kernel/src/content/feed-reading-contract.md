@@ -50,7 +50,7 @@ Selected creative works can add [work recommendations](feed-delivery.md#work-rec
 using the shared Post publication reader. Body checks include the selected work in the revision's Subject IDs.
 Only the requested revision can supply a body. An unavailable optional field leaves the work and its actions usable.
 
-The [feed contract](feed-delivery.md#content-reaction-summaries) defines native reaction targets, viewer slots,
+The [feed contract](feed-publication.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.
 
 Mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: ['upvote', 'downvote']}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.
@@ -300,7 +300,7 @@ Content composition installs existing Semantic summary/observation readers, visi
 
 The mounted Feed viewer-actions schema imports Library's public schema adapter directly, keeping the wire schema out of Library's runtime barrel cycle.
 
-[Current Home personal facts](feed-delivery.md#current-home-personal-facts) owns the
+[Current Home personal facts](feed-reactions.md#current-home-personal-facts) owns the
 response and full per-page cost. [`feed-viewer.ts`](feed-viewer.ts) calls the installed native personal-actions
 reader once per authenticated Home page and retains raw duplicate occurrence keys. Final
 Home source loads use the original cursor operands and repeat actual content/Subject and

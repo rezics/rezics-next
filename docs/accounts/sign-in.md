@@ -201,4 +201,4 @@ Addresses, mailbox tokens and delivery stay in Auth. [Native Auth barriers][auth
 [auth-recovery]: ../../services/auth/README.md#guarded-human-recovery
 [auth-boundary]: ../../services/auth/README.md#application-boundary-and-configuration
 [auth-workflows]: ../../services/auth/README.md#durable-account-workflow-host
-[auth-barriers-owner]: ../../services/kernel/src/access/README.md#native-auth-barriers
+[auth-barriers-owner]: ../../services/kernel/src/access/authentication-contract.md#native-auth-barriers

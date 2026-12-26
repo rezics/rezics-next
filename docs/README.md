@@ -237,7 +237,7 @@ can enable it in Settings. Discussions can also take place outside a Realm in th
 Their own confirmed choice and the public total answer different questions. A retry must preserve
 the reader's latest choice even while the count catches up.
 
-[Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](../services/kernel/src/content/feed-delivery.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
+[Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](../services/kernel/src/content/feed-delivery.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/thread-reading-contract.md#current-thread-reading-page) ·
 [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
 [Moderation](areas/content.md#done-when) · [Reactions](../services/kernel/src/content/feed-publication.md#content-reaction-summaries)
 
@@ -283,7 +283,7 @@ through a chapter. Continue brings them back to the saved paragraph in that edit
 stays with the language they read, even when two translations contain identical text.
 
 [Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
-[Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·
+[Hosted books](../services/kernel/src/content/books-contract.md#publish-from-studio) ·
 [Library and Collections](library/README.md) · [Continue reading](library/continue.md)
 
 ## Where they meet

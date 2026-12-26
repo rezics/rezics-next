@@ -106,7 +106,7 @@ Operational restore remains owned by Deletion, with deployment/runbook evidence 
 
 ### Receiving producer and restore costs
 
-The native local control bounds are in [Access](../kernel/src/access/README.md#bounded-receiving-sql).
+The native local control bounds are in [Access](../kernel/src/access/auth-erasure-contract.md#bounded-receiving-sql).
 The following additions use exact local keys and the existing original engines;
 they do not scan retained obligations, restart a cursor or renew consent. Key
 visits count repeated keyed reads/writes and FK checks. `restoreDatabaseWithin`

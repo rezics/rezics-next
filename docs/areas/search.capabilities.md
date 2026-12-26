@@ -341,13 +341,13 @@ phone. Check current Content and Realm access again on continuation. Use 1–20 
 80 examined candidates and one extra locator. This private, nonstored response may be sparse
 with an encrypted continuation. It exposes neither facet nor total.
 
-[Profile contract](../../services/kernel/src/search/README.md#profile-contribution-search) ·
+[Profile contract](../../services/kernel/src/search/docs/profile-and-history.md#profile-contribution-search) ·
 [Native HTTP](../../services/kernel/test/search/profile-contribution-search-http.test.ts)
 
 ### Global rating order
 
 Use 21 eligible Subjects, five independent voters and real votes on the Global standard question.
-Observe the [published figure](../../services/kernel/src/search/README.md#global-rating-order)
+Observe the [published figure](../../services/kernel/src/search/docs/rating-order.md#global-rating-order)
 through the default worker and HTTP. Vary the prior with 50 and 100 answers, then drop a
 threshold population from five to four to zero while indexing is paused.
 

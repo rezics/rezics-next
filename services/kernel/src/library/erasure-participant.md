@@ -1,6 +1,6 @@
 # Library terminal participant boundary
 
-[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/README.md#erasure-consumers)
+[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/erasure-contract.md#erasure-consumers)
 and the [Library retention inventory](README.md#retention-inventory) own policy. This contract describes the
 implemented registration and its deliberately incomplete proof. Whole-graph cleanup remains a launch gate.
 

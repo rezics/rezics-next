@@ -53,7 +53,7 @@ installs an explicitly named active human as its first governance holder with a 
 Later grants use the permission formula. The `globalReach` array in
 [platform-governance.json](../../services/kernel/src/access/platform-governance.json) determines
 which actions may use the same action held on Global when the target check denies. Each command
-audits that use. [Access](../../services/kernel/src/access/README.md#platform-governance-reach)
+audits that use. [Access](../../services/kernel/src/access/authorization-contract.md#platform-governance-reach)
 owns evaluation and the additional [Realm restoration checks](../../services/kernel/src/community/README.md#realm-removal-and-binding-fences)
 belong to Community.
 
@@ -111,7 +111,7 @@ a [platform](../catalogue/media.md#browse-a-distribution-platform). A public ent
 OAuth client registration or Telegram membership alone grants no publishing authority.
 
 [Give and use access](../products/community/posts.md#publish-for-another-account) ·
-[Access contracts](../../services/kernel/src/access/README.md#publishing-grants) ·
+[Access contracts](../../services/kernel/src/access/publishing-contract.md#publishing-grants) ·
 [Automated publisher setup](../../packages/client/README.md#automated-publisher-setup)
 
 ## Platform gates
@@ -141,7 +141,7 @@ The [Platform administration page](../../apps/auth/README.md#platform-administra
 lets a human who currently holds the direct Global `platform.governance` role verify with a passkey, review
 one account, change product admission and inspect recorded operator activity. The role allows management.
 The governor still needs a direct grant to use each closed product. The page cannot install or transfer
-the governance role. [Native authority and data limits](../../services/kernel/src/access/README.md#platform-administration)
+the governance role. [Native authority and data limits](../../services/kernel/src/access/management-contract.md#platform-administration)
 
 After a recorded open or close the reviewer can explicitly select another operation during the same
 visit. Until then, show the previous operation and receipt. A failed current-state readback requires a
@@ -241,6 +241,6 @@ budgets. See [rate-limit.ts][auth-rate], [turnstile.ts][turnstile] and [Auth hos
 [rate-expiry]: ../../services/kernel/src/access/write-rate-expiry.ts
 [auth-rate]: ../../services/auth/src/rate-limit.ts
 [turnstile]: ../../services/auth/src/turnstile.ts
-[access-time]: ../../services/kernel/src/access/README.md#evaluator-time
-[access-rate]: ../../services/kernel/src/access/README.md#write-rate
-[access-bulk]: ../../services/kernel/src/access/README.md#durable-bulk
+[access-time]: ../../services/kernel/src/access/authorization-contract.md#evaluator-time
+[access-rate]: ../../services/kernel/src/access/authentication-contract.md#write-rate
+[access-bulk]: ../../services/kernel/src/access/authentication-contract.md#durable-bulk

@@ -47,7 +47,7 @@ marker offers a restart. A sparse window with more replies offers a continuation
 the reader is caught up. Opening another page, switching tabs and refreshing each make a new private
 read. The dialog retains at most eight prior cursors per tab and clears them on close or session loss.
 
-The [account marker](../../../../services/kernel/src/content/README.md#private-unread-markers) has a
+The [account marker](../../../../services/kernel/src/content/watches-contract.md#private-unread-markers) has a
 version. A different browser can replace it. The post control sends the version it observed and offers
 the exact request again after uncertain delivery. A conflicting write refreshes the control. Before a
 jump the server checks the current destination again. No action creates a public read receipt.
@@ -102,7 +102,7 @@ author edits and erasure, history, licence and provenance. Report stays in overf
 `PostActions.extraEntries` supplies unavailable mute and hide entries.
 
 Copy and signed Share use the public Thread URL with matching `post` and fragment. The
-[native locator](../../../../services/kernel/src/content/README.md#linked-post-location) admits the reply
+[native locator](../../../../services/kernel/src/content/thread-reading-contract.md#linked-post-location) admits the reply
 and binds its cursor to the recipient. After mount, check the focused reply next frame and on pending
 `pageshow`. Correct only an offscreen reply. Stop on input, navigation, withdrawal or focus change.
 Revision history owns its restoration.

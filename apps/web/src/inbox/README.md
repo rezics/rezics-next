@@ -188,8 +188,8 @@ observation fails; the page offers a current read, not another command. Sequenti
 callbacks; the browser growth check varies unrelated notice population and visits independently at 64, 512 and 4,096
 while checking request, retained-row and materialized-byte bounds, including discarded candidates outside the 20-row
 window. Nested native disclosure and acknowledgement examined-work stay with Content
-([current inbox disclosure](../../../../services/kernel/src/content/README.md#cost-current-inbox-disclosure),
-[notification inbox projection](../../../../services/kernel/src/content/README.md#cost-notification-inbox-projection),
+([current inbox disclosure](../../../../services/kernel/src/content/inbox-contract.md#cost-current-inbox-disclosure),
+[notification inbox projection](../../../../services/kernel/src/content/notifications-contract.md#cost-notification-inbox-projection),
 [growth-notice-inbox](../../../../services/kernel/test/content/growth-notice-inbox.test.ts)
 list/disclosure/unread cases); composed Inbox work keeps the original command and read counts in diagnostic output and
 names Content's constant-row / logarithmic-block / 80-candidate list and 201-key unread window. Native database and
@@ -250,7 +250,7 @@ and moving focus while waiting leave the reader in control. Following the link t
 
 Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
 Activating the selected choice leaves it selected. Narrow either selection to Mention or Moderation.
-Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/README.md#notifications)
+Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/notifications-contract.md#notifications)
 across the full Inbox so an older outcome remains findable even after it has been read.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a

@@ -8,7 +8,7 @@ history separately from the number of affected items.
 ## A credited creator changes
 
 A creator's new name can require updates to every work that credits them. The
-[forward projection](../../../services/kernel/src/search/README.md#credited-name-projection-consumer)
+[forward projection](../../../services/kernel/src/search/docs/works-and-credits.md#credited-name-projection-consumer)
 bounds the selected credits for **one work**. That says little about the reverse fanout.
 
 The [reverse lookup](../../../services/kernel/src/search/account-discovery.ts) processes
@@ -45,7 +45,7 @@ check both mirror directions after delivery. Use [current and superseded selecti
 | Current matching replacements at fixed editors | Before and after reads, events, changed edges and mirror work. |
 
 For a candidate still in the raw Global display, a slot requiring expansion or full
-provenance, the [Semantic selector](../../../services/kernel/src/semantic/README.md#withdrawing-a-candidate-selected-by-a-context)
+provenance, the [Semantic selector](../../../services/kernel/src/semantic/docs/relations.md#withdrawing-a-candidate-selected-by-a-context)
 retains the full registration walk. Price it separately. A small number of changed
 edges cannot bound the underlying scans.
 

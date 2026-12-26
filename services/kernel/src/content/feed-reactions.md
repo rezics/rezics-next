@@ -41,7 +41,7 @@ fallback; native absent or withheld fields never fall back to that metadata.
 
 An authenticated request also gets `summary.viewerReaction`, including explicit `null` after a successful slot read.
 When both a vote and a Like exist, this field presents the vote. The Like control reads its own
-audience on demand through [Content](README.md#likes-and-votes).
+audience on demand through [Content](reactions-contract.md#likes-and-votes).
 Anonymous requests omit this private field. It is read in one batch for the current actor and is never cached across
 requests. `GET /v1/feedItems?stream=following&limit=20&kind=thread` can return:
 
@@ -166,7 +166,7 @@ Dependency failure propagates to the page owner rather than returning a guessed 
 A nonempty page holds `S <= 20` distinct selected Subjects in `H <= S` logical partitions. The native batch
 prepares one `subject:read` Access handle and captures visible Subject security revisions in one keyed query.
 Access preparation releases its connections before the page snapshots. Include its time, grant, account, role, operator and client work under the
-[native Access work contract](../access/README.md#native-work-admission).
+[native Access work contract](../access/composition-contract.md#native-work-admission).
 
 The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
 all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
@@ -189,7 +189,7 @@ by the displayed page. A same-input retry repeats the reads and confirmation.
 
 ## Native review question witnesses
 
-Content's [native witness reader](README.md#review-backed-question-witnesses)
+Content's [native witness reader](reviews-contract.md#review-backed-question-witnesses)
 checks exact primary/review pairs against current question authority, opening citations and disclosure.
 Private vote changes preserve published citations. Opening edits and retirement affect the next witness
 read. These point reads supply no population coverage. Home applies them only to candidates in its original bounded

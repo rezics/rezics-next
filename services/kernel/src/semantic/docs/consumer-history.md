@@ -249,7 +249,7 @@ state; it does not retry an ambiguous retirement inside the earlier frame.
 
 ### Full consumer counts and final-frame handoff
 
-The owning [Access cost table](../../access/README.md#cost-complete-selected-identity-unit)
+The owning [Access cost table](../../access/identity-custody-contract.md#cost-complete-selected-identity-unit)
 and [Work dispatch table](../../work/README.md#bounded-selected-identity-maintenance)
 own the installed foreign body and its literal dispatches. Its fresh path invokes
 H eight times: readiness, closure, two preparation checks, bound physical selection,

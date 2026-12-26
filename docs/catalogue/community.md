@@ -77,7 +77,7 @@ needs no list search or filters. Keep any admitted writing invitation.
 
 ## Review themes
 
-On any Subject with a Reviews section, show the leading [review themes](../../services/kernel/src/content/README.md#review-themes)
+On any Subject with a Reviews section, show the leading [review themes](../../services/kernel/src/content/discussions-contract.md#review-themes)
 and their review counts on Overview and full Reviews when supplied. Keep these separate from the optional
 editorial Post and the distribution of ratings. A theme opens full Reviews for the same Subject and place,
 starting at the first window and retaining the review order, text, question and score range. Opening a review
@@ -121,7 +121,7 @@ Future published changes by the author will appear here. If the preview or selec
 confirmation, check it again. **Manage summary** can replace the Post or remove the selection,
 even after the source becomes unreadable. The Post itself stays intact.
 
-One [Content selection](../../services/kernel/src/content/README.md#living-review-summaries) belongs to
+One [Content selection](../../services/kernel/src/content/reviews-contract.md#living-review-summaries) belongs to
 the canonical Subject and the actual Global or Realm review population. Two Realms using the same
 catalogue Context can choose different Posts. Only an explicit new decision can follow future edits.
 An approved citation remains exact. Introductions and Book chapters keep their own editorial choices.
@@ -174,8 +174,8 @@ Quotations uses current direct work and speaker relations on the general Subject
 can still expose quotations through its declared relations. Source references, speaker and credited creator
 remain independently disclosed on the quotation reader.
 
-[Content feed contract](../../services/kernel/src/content/README.md#subject-community-feed) ·
-[Quotation candidate contract](../../services/kernel/src/semantic/README.md#subject-community-quotation-candidates)
+[Content feed contract](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) ·
+[Quotation candidate contract](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
 
 ## Community cards
 

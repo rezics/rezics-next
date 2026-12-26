@@ -234,7 +234,7 @@ Precision values 9, 10 and 11 mean year, month and day respectively. Preserve th
 `http://www.wikidata.org/entity/Q1985727` or Julian
 `http://www.wikidata.org/entity/Q1985786` calendar. Timezone minutes are safe integers.
 Uncertainty counts are nonnegative safe integers. Preserve explicit zeros, missing
-components and source precision through [Wikidata admission](../../../services/kernel/src/semantic/README.md#wikidata-time-and-quantity-value-admission).
+components and source precision through [Wikidata admission](../../../services/kernel/src/semantic/docs/import-values.md#wikidata-time-and-quantity-value-admission).
 See a [month-only example](imports.md#assemble-commands).
 
 Single-Subject and single-statement writes accept Text and Blocks snapshots

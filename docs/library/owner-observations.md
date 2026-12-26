@@ -118,7 +118,7 @@ The ONE existing Library identity participant `library-private-follow-counts` co
 record, including OWNER candidate/support directories, follows, support, totals and concurrent first-apply rekey
 custody. Preserve that identifier; no third participant or independent ACK shortcut. Follow-count completion alone
 is incomplete.
-The [shared native epoch contract](../../services/kernel/src/semantic/identity-epoch-contract.md#complete-library-canonical-coverage-under-the-fixed-participant)
+The [shared native epoch contract](../../services/kernel/src/semantic/docs/identity-participants.md#complete-library-canonical-coverage-under-the-fixed-participant)
 owns the receipt ABI: ACK covers every prior OLD removal, NEW addition, candidate/support change, pending/published
 fence and first-apply obligation, bound to exact native transactionId AND component/job/epoch/version/scope.
 Current terminal/account/source fences and stale destination rejection apply in the actual effect transaction.

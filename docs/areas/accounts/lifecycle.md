@@ -147,7 +147,7 @@ describes the reached phase only. Availability failure cannot prove an authoriza
    publication and offer capture. Delegate `subject:create` and `realm:create` on Global to
    each publisher. Keep `offer:create` on the platform resource and use Content's current consent
    reader. Provision only the staff authority required for the shared setup. Publish both Editions
-   and inspect [Content metadata](../../../services/kernel/src/content/README.md#fixed-authored-paid-editions)
+   and inspect [Content metadata](../../../services/kernel/src/content/books-contract.md#fixed-authored-paid-editions)
    with the worker running after activation and selected publication.
 6. **Order.** As buyer, read the other seller's offer and use that exact revision. Offer creation
    supplies no revision. Check 404 before the offer-specific `order:create` grant, then 201,

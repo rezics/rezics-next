@@ -151,7 +151,7 @@ describe('documentation budgets and research', () => {
       }),
     );
     write('docs/budgets-baseline.json', JSON.stringify({ version: 1, entries }));
-    commit();
+    commit('fixture seed\n\nBudget-Raise: seed the obsolete exceptions');
     const lowered = await runDocsCheck(root, ['--update-baseline']);
     expect(lowered.exitCode, output(lowered)).toBe(0);
     expect(JSON.parse(readFileSync(path.join(root, 'docs/budgets-baseline.json'), 'utf8')).entries).toEqual([]);

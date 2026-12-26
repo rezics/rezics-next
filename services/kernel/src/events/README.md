@@ -66,7 +66,7 @@ The [log reader](log.ts) permits an owner to choose a nonempty contiguous
 prefix after validating the entire captured batch. A known invalid suffix
 or a raw observation disables this cut. Only the selected interval can be
 applied and compared. Remaining work reopens from the committed checkpoint.
-The [Search owner](../search/README.md#creation-in-a-shared-log) describes
+The [Search owner](../search/docs/generation-publication.md#creation-in-a-shared-log) describes
 which notifications may travel with a new original.
 
 When a home starts an independent native read and an engine request, keep
@@ -220,7 +220,7 @@ or dispatches a job. A remaining open slot leaves its whole range for normal del
 The [admission tests](../../test/events/effect-admission.test.ts) lose the receipt
 commit reply before checkpoint movement, then mix terminal, busy and native deliveries.
 
-The Semantic locator has a separate [source delivery rule](../semantic/account-erasure-contract.md#effect-locators-and-terminal-closure).
+The Semantic locator has a separate [source delivery rule](../semantic/docs/erasure-effects.md#effect-locators-and-terminal-closure).
 One position can have several subscribed slots. The owner can transfer a new companion only to the
 same position's durable locator barrier, close an already delivered reverse page with native proof,
 or certify an empty projection after all native role triggers have committed.

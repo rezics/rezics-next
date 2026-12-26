@@ -21,7 +21,7 @@ separate from the reaction bar, collapses it and returns focus to Show more.
 Show the collapse label in a tooltip on hover or keyboard focus. Place More immediately after Save.
 
 The public `GET /v1/subjects/:id/threads` operation requires `subject:read`.
-The [Content response](../../../../../services/kernel/src/content/README.md#subject-threads)
+The [Content response](../../../../../services/kernel/src/content/discussions-contract.md#subject-threads)
 supplies `context`, `reactionsAsOf`, entry advice and
 [thread card entries](../../../../../packages/client/src/kernel/content/subject-threads-cards.d.ts).
 The [producer](../../../../../services/kernel/src/content/subject-threads-cards.ts)

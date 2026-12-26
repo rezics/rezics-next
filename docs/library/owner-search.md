@@ -30,7 +30,7 @@ Structural admission grants no source/private SQL authority. Authorize EVERY res
 inside true OR/NOT; concealed missing sources never fold false to make NOT true.
 
 Text keeps actual [parseText](../../services/kernel/src/search/text.ts) and
-[Search planning](../../services/kernel/src/search/README.md#search-planning-and-engine-page) expression limits,
+[Search planning](../../services/kernel/src/search/docs/cost-queries.md#search-planning-and-engine-page) expression limits,
 implicit AND, `|` OR, unary `-`, phrases and escapes. Raw validated expression binds the cursor: no transport trim,
 NFC or casefold. [Document fields](../../services/kernel/src/search/document.ts) and the
 [index analyzer](../../services/kernel/db/search/indices/subjects.json) define public labels/aliases AND descriptions

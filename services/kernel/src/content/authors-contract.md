@@ -164,7 +164,7 @@ A language entry can outlive permission to read that revision. Only the ordinary
 `GET /v1/posts/{id}/revisions/{revisionId}` discloses the optional `translation` of that publication,
 under its own current access checks. An older translation keeps its original licence. A source edit
 never copies an older translation's title or text into the new head. Hosted chapter selections stay
-independent. See [Web reading and citation](../../../../apps/web/src/threads/README.md#post-languages).
+independent. See [Web reading and citation](../../../../apps/web/src/threads/reading.md#post-languages).
 
 ## Author items
 
@@ -203,7 +203,7 @@ if filtering leaves the page empty. The signed keyset cursor binds account, list
 partition epoch. Its keyset position is also encrypted so a skipped item's identity cannot be decoded from the
 continuation. Two disjoint index seeks handle timestamp ties and older rows within one combined scan budget;
 there is no offset. The thread index includes kind, while a separate partial post index spans both thread kinds.
-[Profile contribution Search](../search/README.md#profile-contribution-search) consumes the same exact author
+[Profile contribution Search](../search/docs/profile-and-history.md#profile-contribution-search) consumes the same exact author
 keyset and tests at most 80 locators against their current Content heads before using ordinary Content disclosure.
 
 ## Sitemap feeds

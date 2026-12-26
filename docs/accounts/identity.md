@@ -198,7 +198,7 @@ Check publication before writing the page, completing verification and finishing
 again before removing the page and finishing a reversal.
 
 When the coordinator or historical proof is unavailable, retry the same bounded work with the
-original receipt. See the [Semantic source boundary](../../services/kernel/src/semantic/identity-epoch-contract.md#accounts-source-intent-and-workflow-boundary)
+original receipt. See the [Semantic source boundary](../../services/kernel/src/semantic/docs/identity-accounts.md#accounts-source-intent-and-workflow-boundary)
 for the verifier and the remaining native delivery, historical recovery and erasure-custody gaps.
 
 Accounts declares its original-home reader in `ACCOUNT_IDENTITY_SOURCE_DECLARATION`. Admit it
@@ -230,9 +230,9 @@ continue while those operands remain outstanding.
 [verification]: ../../services/kernel/src/access/agent-verification.ts
 [verification-work]: ../../services/kernel/src/access/agent-verification-work.ts
 [rate]: ../../services/kernel/src/access/write-rate.ts
-[access-handles]: ../../services/kernel/src/access/README.md#handles
-[access-public]: ../../services/kernel/src/access/README.md#public-identity-read
-[access-speakers]: ../../services/kernel/src/access/README.md#organization-speakers-page
-[access-profile]: ../../services/kernel/src/access/README.md#public-profile-by-handle
-[access-rating]: ../../services/kernel/src/access/README.md#rating-counting-key
-[access-verification]: ../../services/kernel/src/access/README.md#agent-verification-policy
+[access-handles]: ../../services/kernel/src/access/identity-contract.md#handles
+[access-public]: ../../services/kernel/src/access/identity-contract.md#public-identity-read
+[access-speakers]: ../../services/kernel/src/access/identity-contract.md#organization-speakers-page
+[access-profile]: ../../services/kernel/src/access/identity-contract.md#public-profile-by-handle
+[access-rating]: ../../services/kernel/src/access/management-contract.md#rating-counting-key
+[access-verification]: ../../services/kernel/src/access/agent-verification-contract.md#agent-verification-policy

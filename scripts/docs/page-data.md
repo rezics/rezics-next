@@ -104,7 +104,7 @@ registration, consent or scope leaves those probes unrun with
 `member-authority-unavailable` and an incomplete run. Do not retry anonymously.
 A scoped bearer’s actual 403 remains an API result. Other native reads retain
 their identity token path. Browser sign-in remains independent. See
-[Access](../../services/kernel/src/access/README.md#grant-rule),
+[Access](../../services/kernel/src/access/authorization-contract.md#grant-rule),
 [Accounts](../../docs/accounts/access.md#effective-permission) and
 [Auth’s Website client](../../services/auth/README.md#website-client).
 

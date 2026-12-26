@@ -11,7 +11,7 @@ after proving local source coverage and shared-copy custody. Unresolved copies s
 
 ## Native coordinator boundary
 
-The authority is [Access erasure consumers](../access/README.md#erasure-consumers) and
+The authority is [Access erasure consumers](../access/erasure-contract.md#erasure-consumers) and
 [erasure.ts](../access/erasure.ts). Native confirmation commits the account tombstone, one
 `com.rezics.access.account-tombstoned.v1` with `data.accountId`, and `access.erasure` version 1 at the same barrier T.
 There is no account grace or restore. Individual record deletion's thirty days do not postpone T.

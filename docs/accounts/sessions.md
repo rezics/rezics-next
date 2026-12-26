@@ -180,8 +180,8 @@ operation client retain their exact party/scope-set contract.
 [session-revocation]: ../../services/kernel/src/access/session-revocation.ts
 [recovery-completion]: ../../services/kernel/src/access/recovery-completion.ts
 [consent-erasure]: ../../services/auth/src/consent-erasure.ts
-[access-revocation]: ../../services/kernel/src/access/README.md#session-revocation
-[access-deletion]: ../../services/kernel/src/access/README.md#account-deletion-policy
+[access-revocation]: ../../services/kernel/src/access/authentication-contract.md#session-revocation
+[access-deletion]: ../../services/kernel/src/access/erasure-contract.md#account-deletion-policy
 [auth-claims]: ../../services/auth/README.md#kernel-claim-and-verification-contract
 [auth-http]: ../../services/auth/README.md#public-http-contract
 [auth-refresh]: ../../services/auth/README.md#refresh-families-provider-patch

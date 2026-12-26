@@ -13,7 +13,7 @@ statement, source weight, citation and qualification when navigating to Concepts
   supplied order for a native relation window and selects the best rank on a full read.
   Source weights stay with the original statement. No metric means no badge.
   Unknown, malformed or unsupported evidence cannot produce a score.
-  A [released VNDB aggregate](../../../../../../services/kernel/src/semantic/README.md#released-source-weighted-classification-tags)
+  A [released VNDB aggregate](../../../../../../services/kernel/src/semantic/docs/import-values.md#released-source-weighted-classification-tags)
   retains its exact decimal, unit and citations. A weight never becomes a spoiler filter.
 - Growth check: `apps/web/tests/work-tag-reading.test.tsx` compares one visible
   association with the same association preceded by 24 hidden associations;

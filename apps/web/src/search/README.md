@@ -310,7 +310,7 @@ values. Committed URL replacement, including Back and Forward, replaces the draf
 constraint links, sort, result-kind navigation and native option reads use the committed search.
 Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove range stages explicit removal.
 
-The [public Book catalogue](../../../../services/kernel/src/search/README.md#default-public-runtime-composition)
+The [public Book catalogue](../../../../services/kernel/src/search/docs/runtime.md#default-public-runtime-composition)
 accepts one positive Type predicate over Book, Book Series and Edition. A Browse link, a family recovery
 with repeated `f.type` values and a portable Type leaf all use that same native Subject request.
 When a standalone first-page text search is closed, offer a separate link into this family.

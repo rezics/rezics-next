@@ -232,7 +232,7 @@ fenced source home still fails the step, since it cannot commit even that pendin
 errors also fail rather than being treated as missing proof. The pending update is the same indexed work-key/
 generation CAS used for unavailable source provenance, with no additional scan or receiver write.
 The closed History receiving APIs continue to certify erased artifacts only. The default Commerce factory now
-installs the separate [native live-copy transition](../access/README.md#native-live-business-copies): the buyer-home
+installs the separate [native live-copy transition](../access/live-copies-contract.md#native-live-business-copies): the buyer-home
 source transaction stages the exact business/event/transaction/revision and native work generation, original role
 roster and receiver incarnation, together with local role holds. Other role homes are admitted individually after
 release. The factory observes all durable admissions and releases those checkouts. The creator transaction then
@@ -1081,7 +1081,7 @@ no synthetic historical balanced postings or current ledger implementation.
 
 Orders, entitlements and use history are private; public offer/subject caches exclude private ownership.
 Disclosure/rights stay with existing Access and target owners. [Shared deletion](../../../../docs/deletion.md) and
-[Accounts erasure](../access/README.md#erasure-consumers) govern T, restricted retention and fixed-participant completion.
+[Accounts erasure](../access/erasure-contract.md#erasure-consumers) govern T, restricted retention and fixed-participant completion.
 Financial Commerce is separate from Library's erasure participant. It must acknowledge actual minimized cleanup
 or no applicable data, never mere dispatch; minimal completion outside workflow history prevents late resurrection.
 The native live-copy purpose extends existing lifecycle coordination; it adds no account restore, workflow engine or lifecycle service.
@@ -1253,7 +1253,7 @@ without changing Commerce orders or entitlements.
   internal Checkout commands. These feed exact full-key `access.live_copy_transition`, source/role holds,
   immutable receiver gate, `commerce.creator_sale` and account-first inverse inventory. All four historical
   coverage frontiers and durable pending scheduling retain their own work. The live-copy owner lists direct
-  and nested SQL in [Access](../access/README.md#new-statement-and-row-bounds).
+  and nested SQL in [Access](../access/live-copies-contract.md#statement-and-row-bounds).
 - Bound: one order per effect, <=64 distinct roles, <=1-KiB effect key, <=8-KiB payload and <=8-KiB roster; each
   foreign-home transaction is released before another home is acquired. Source event-role lookahead is 65;
   raw100 buyer backfill and raw1 historical work/receipt/sale frontiers never turn missing proof into coverage.

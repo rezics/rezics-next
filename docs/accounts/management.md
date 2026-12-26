@@ -182,6 +182,6 @@ typechecking do not establish completion of that journey.
 [reinstatement]: ../../services/kernel/src/access/reinstatement.ts
 [auth-service]: ../../services/auth/src/service.ts
 [importer-credentials]: ../../services/importer/src/api/credentials.ts
-[access-reinstatement]: ../../services/kernel/src/access/README.md#operator-reinstatement-fanout
+[access-reinstatement]: ../../services/kernel/src/access/authentication-contract.md#operator-reinstatement-fanout
 [auth-effects]: ../../services/auth/README.md#trusted-account-effects
 [auth-ordering]: ../../services/auth/README.md#account-operation-ports-and-ordering

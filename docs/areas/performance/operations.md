@@ -64,7 +64,7 @@ still leave this gap.
 ## Current publication places
 
 A reader requests `GET /v1/publication-places/{placeId}/threads` under one
-[discussion or review policy](../../../services/kernel/src/content/README.md#realm-subject-discussion).
+[discussion or review policy](../../../services/kernel/src/content/discussions-contract.md#realm-subject-discussion).
 Start with the [current source map](../../../services/kernel/performance-contract.md#content-publication-source-map).
 Charge raw candidate preparation and current disclosure, including reached
 Access, Realm and Semantic work before filtering. Inspect the
@@ -144,7 +144,7 @@ across prior approvals, intervals and unrelated accounts.
 
 ### Semantic identity
 
-[Identity epochs](../../../services/kernel/src/semantic/README.md#identity-epoch-domain-composition)
+[Identity epochs](../../../services/kernel/src/semantic/docs/cost-identity.md#identity-epoch-domain-composition)
 compose Library custody, Search currentness, Rating review, Content
 lifecycle including batch cover reads, hashing, routing and fact storage.
 Bind Content cover reads even without identity participants. Preserve the

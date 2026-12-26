@@ -127,5 +127,5 @@ and one winner search, then locks the receiver, repeats the proof and commits th
 The original delete and refresh still belong to the publisher. Price those separately.
 The membership set adds work on every enrolled input write. Resolving published coverage
 also consults the enrollment and receipt indexes, even on a store with tracking disabled.
-See the [serving decision](../../../../../docs/development/performance/product-serving.md#incremental-catalogue-receiver)
+See the [serving decision](../../../../../docs/development/performance/search-service.md#incremental-catalogue-receiver)
 for the capacity limit.

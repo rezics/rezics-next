@@ -103,7 +103,7 @@ own citation and target. A reply additionally needs its own disclosure. Private 
 credits and attached reasons cannot establish membership. Accounts, Collections and ordinary
 discussions have no membership.
 
-The [native bridge](../../services/kernel/src/search/README.md#review-backed-question-admission)
+The [native bridge](../../services/kernel/src/search/docs/facets.md#review-backed-question-admission)
 resolves the identity. [Home’s current review witnesses](../../services/kernel/src/content/feed-reactions.md#native-review-question-witnesses)
 apply only to candidates in the original bounded Discovery, Following and Continue windows.
 Keep the kind and Space predicates on that same primary. A Subject may have different

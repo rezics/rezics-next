@@ -207,7 +207,7 @@ evidence URL and the date shown there. A submission records an observation. Cata
 ordinary cited proposal and adoption journey. The author sees success after a native receipt, and the report
 list uses a fresh native read. An unconfirmed submission can be retried with its original URL, date, and key
 during the same visit. Changing the Subject, locale, or reader retires that visit. Exact synopsis evidence and
-Realm Sources keep their own scope. [Native report contract](../../services/kernel/src/semantic/README.md#external-source-update-reports)
+Realm Sources keep their own scope. [Native report contract](../../services/kernel/src/semantic/docs/editing.md#external-source-update-reports)
 
 ## Choose a supplied work synopsis
 

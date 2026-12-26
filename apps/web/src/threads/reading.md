@@ -80,7 +80,7 @@ shapes and visibly identify prepared content; they are not native disclosure pro
 ### Post languages
 
 `PostLanguages` wraps the admitted original in openings and replies. A living summary uses the same
-reader through `RevisionArticle` with `translate`. The [Content revision](../../../../services/kernel/src/content/README.md#author-translations-of-ordinary-posts)
+reader through `RevisionArticle` with `translate`. The [Content revision](../../../../services/kernel/src/content/authors-contract.md#author-translations-of-ordinary-posts)
 owns the available languages. Leave a single-language Post quiet for readers. The signed-in author can
 add a translation from the published Post, compare it with the original, and republish after review.
 Retry an uncertain result with the same command. A conflicting head needs fresh author review.

@@ -50,7 +50,7 @@ during that interval. Bind both checks to the actual execution and retained poin
 snapshot or prepared observation. A current repair acknowledgement cannot make an older
 snapshot safe. When current authority cannot be established, withhold the result and return
 readiness. The [semantic source](../../services/kernel/src/semantic/public-filter-source-contract.md)
-and [Search consumer](../../services/kernel/src/search/public-filter-consumer-contract.md#start-final-observation-and-narrowed-source-joining)
+and [Search consumer](../../services/kernel/src/search/docs/filter-repair.md#start-final-observation-and-narrowed-source-joining)
 own the two sides of this check.
 
 ### Accounts
@@ -65,7 +65,7 @@ without becoming a search alias. Never index email, credentials, birth date, con
 controller or preferences. Keep role, avatar, account state, automation, operator and
 verification display under their current public owners.
 
-[Account context](../../services/kernel/src/search/README.md#account-population) supplies a
+[Account context](../../services/kernel/src/search/docs/mixed-discovery.md#account-population) supplies a
 guarded biography excerpt for a live public profile. Exclude it from text, counts and cursor
 binding. A handleless account can still have a display name. A Follow destination needs the
 actual current Account-agent binding and native Subject mapping. Derived IDs alone are
@@ -96,7 +96,7 @@ separate from the permanent Accounts acknowledgement.
   Missing configuration, empty aliases or incomplete proof leave the obligation pending.
   The final outcome is immutable.
 
-The [native participant](../../services/kernel/src/search/README.md#native-account-participant)
+The [native participant](../../services/kernel/src/search/docs/erasure.md#native-account-participant)
 and [evidence requirements](../areas/search/runtime.md#native-account-erasure-participant)
 distinguish registered handlers from complete role coverage. Verify producer coverage,
 retained custody, late effects and same-revision recovery before claiming the whole outcome.

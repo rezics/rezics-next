@@ -15,7 +15,7 @@ platform grant and current Search read authorization. The request supplies the p
 Accounts observes the exact current handle and `publicViews.posts` together before seeking candidates and
 after Content disclosure. A withdrawn view returns `{ hits: [], next: null }`, including for its owner and
 when a previous cursor is supplied. The Search grant does not grant visibility to a Thread, Post or Realm.
-Content supplies its [author index](../../content/README.md#author-items), current text predicate and native
+Content supplies its [author index](../../content/authors-contract.md#author-items), current text predicate and native
 thread, post, board, and Realm disclosure checks. Posts returns opening posts, Comments returns replies, and
 Discussion returns discussion threads. Review openings belong to the separate
 Reviews view governed by its own public preference.

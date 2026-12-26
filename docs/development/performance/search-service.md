@@ -24,7 +24,7 @@ Separate three kinds of work when pricing a shared [Discovery population](../../
 
 ## Expiry under load
 
-The [anonymous Book window](../../../services/kernel/src/search/README.md#public-book-rank-publication)
+The [anonymous Book window](../../../services/kernel/src/search/docs/book-publication.md#public-book-rank-publication)
 may reuse an exhaustive relevance order for at most five seconds from the original opening,
 including initial admission. Preparation, hits and waiters cannot extend it. This rule
 grants no additional publication lag or privacy allowance.
@@ -73,7 +73,7 @@ eligible reads to succeed. Keep delayed indexing separate from immediate conceal
 
 ## Incremental catalogue receiver
 
-The [withdrawal receiver](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md#incremental-catalogue-withdrawal-on-a-new-store)
+The [withdrawal receiver](../../../services/kernel/src/semantic/docs/baseline-serving.md#incremental-catalogue-withdrawal-on-a-new-store)
 requires a fresh, explicitly enrolled fixture. Keep it opt-in. For the released comparison
 set the following before the first publication.
 

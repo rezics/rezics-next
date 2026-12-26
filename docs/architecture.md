@@ -105,7 +105,7 @@ catalogue entry or a copy in a private Library cannot stand in for either target
   applies to the target. Preserve its scale and revision. Identify whose votes each aggregate counts.
   A release vote stays separate from the application's score.
 - **Reviews and replies.** Preserve the review's target, author and publication place. A reply addresses
-  the conversation. Discovery through another page preserves the [original moderation and access rules](../services/kernel/src/content/README.md#subject-community-feed).
+  the conversation. Discovery through another page preserves the [original moderation and access rules](../services/kernel/src/content/discussions-contract.md#subject-community-feed).
 
 When extending a capability, trace the supported paths from a contribution through an independent read,
 [discovery](search/conditions.md#one-request-and-configured-kinds), correction and withdrawal.

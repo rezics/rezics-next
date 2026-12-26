@@ -190,7 +190,7 @@ still change the current source basis. No max allocated epoch, per-job global hi
 hidden source-wide global marker is allowed. Start/final validation and cursor currentness use the same complete
 source observation. Returned hits or per-ID positive samples cannot prove completeness.
 
-The [identity owner](../services/kernel/src/semantic/identity-epoch-contract.md#scoped-reader-publication-and-complete-query-dependencies)
+The [identity owner](../services/kernel/src/semantic/docs/identity-readers.md#scoped-reader-publication-and-complete-query-dependencies)
 derives required native dependency registration/arm/finish/repair custody from actual Collection/Library structural
 keys and Search producer observations. Complete native owner/Collection/Search Source bindings and summary consumption
 are still missing; this adoption does not invent them or freeze the old global TypeScript sketches. Missing binding
@@ -214,7 +214,7 @@ loop: direct<=12 statements/backend or composed8+4R and one connection/backend r
 job-step bound only; public raw work derives from its operation class, decision 5 and actual Source plan allowance.
 No separate two-probe public raw100 allowance is adopted.
 
-The [native cutover owner](../services/kernel/src/semantic/identity-epoch-contract.md#native-cutover-adoption)
+The [native cutover owner](../services/kernel/src/semantic/docs/identity-bootstrap.md#bootstrap-and-cutover)
 requires all-home bootstrap/writer closure, immutable flat inputs and exact native custody. Each partition q retains
 Gq+4P full generations and Aq+4P·4096 memberships at EVERY durable/crash/replay/abandon step, including bootstrap,
 unsealed/export/partial-deleted/abandoned copies. Local unreclaimed copies block new local admission until locked
@@ -236,7 +236,7 @@ start/final validation and old cursors. A clean-to-clean arm/effect/finish betwe
 committed revision. Neither case receives an extra statement, connection, remote admission read or public raw
 allowance; actual complete native bindings and inclusive cost capture must prove both before readiness.
 
-[Semantic](../services/kernel/src/semantic/README.md#identity) owns creation and durable identity publication;
+[Semantic](../services/kernel/src/semantic/docs/identity.md#identity) owns creation and durable identity publication;
 this list contract does not invent its native command ABI.
 
 ## Built-in presentation and accepted meaning

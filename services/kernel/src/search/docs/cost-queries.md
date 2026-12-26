@@ -19,7 +19,7 @@
 
 - Touches: Search adds one `subject:read` check on the Global Context per request.
 - Bound: One `subject:read` check on the Global Context per request. Its rows, blocks and statements are the Access
-  bound in [src/access/README.md, Cost](../../access/README.md#cost). Search adds no further authorization SQL and
+  bound in [src/access/README.md, Cost](../../access/cost-contract.md#cost). Search adds no further authorization SQL and
   inherits Access's uncapped Global grant/denial and organization-membership neighbourhoods.
 - Growth check: [test/access/growth-permission.test.ts](../../../test/access/growth-permission.test.ts): “Permission
   preparation stays within its bound as O grows”; [test/access/growth-evaluator.test.ts](../../../test/access/growth-evaluator.test.ts):
