@@ -37,31 +37,3 @@ export async function chapterFacets(
     .chapters.$facets.post(query, { fetch: { signal, cache: 'no-store', redirect: 'manual' } });
   return result.data;
 }
-
-type ChapterRead<Input, Page> = {
-  post: {
-    body: Input;
-    params: { id: string };
-    query: unknown;
-    headers: unknown;
-    response: {
-      200: Page;
-      202: ChapterPreparing;
-      400: unknown;
-      401: unknown;
-      403: unknown;
-      404: unknown;
-      422: unknown;
-      503: unknown;
-    };
-    error: never;
-  };
-};
-export type ChapterDiscoveryRoutes = {
-  ':id': {
-    chapters: {
-      $search: ChapterRead<ChapterQuery, ChapterSearchPage>;
-      $facets: ChapterRead<ChapterFacetQuery, ChapterFacetPage>;
-    };
-  };
-};

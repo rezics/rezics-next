@@ -155,7 +155,7 @@ export async function readRelatedWorks(
       let cursor: string | null = null;
       do {
         if (++windows > maxWindows) return;
-        const options = {
+        const options: Parameters<typeof listSubjectRelations>[2] = {
           subject,
           routeKey,
           property,
