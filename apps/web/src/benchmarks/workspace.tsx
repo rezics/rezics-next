@@ -29,6 +29,8 @@ function failure(reason: Failure, reports = false) {
       return m.benchmark_denied();
     case 'missing':
       return reports ? m.benchmark_report_missing() : m.benchmark_missing();
+    case 'cursor':
+      return m.settings_watches_invalid_cursor();
     case 'invalid':
       return m.benchmark_invalid();
     case 'conflict':
@@ -109,6 +111,7 @@ function Workspace({
   const [visit] = useState(() => (search.id && !search.view ? versionReturn(router, accountId) : undefined));
   const selection = useResultSelection(origin(router, accountId)?.cohort, visit?.choices);
   const [returned] = useState(() => returnedChoices(router, accountId));
+  const [firstReport, setFirstReport] = useState(returned ? returned.firstReport : baseline);
   const [history, setHistory] = useState<string[]>(visit?.choices.history ?? returned?.history ?? []);
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
@@ -229,6 +232,26 @@ function Workspace({
       </div>
     );
   if (read.isPending) return <Loading />;
+  const restart = (
+    <div className={row}>
+      <p role="alert">{failure('cursor')}</p>
+      <Button
+        ref={page ? undefined : pageStart}
+        className="scroll-mt-24"
+        variant="outline"
+        disabled={locked}
+        onClick={(event) => {
+          selection.setPages(new Map());
+          selection.setAnswers(new Map());
+          if (search.id) selection.setPanel('evidence');
+          turnPage(event.currentTarget, []);
+        }}
+      >
+        {m.knowledge_collaboration_first_page()}
+      </Button>
+    </div>
+  );
+  if (read.data && !read.data.ok && read.data.reason === 'cursor') return restart;
   if (!page)
     return (
       <div className={row}>
@@ -311,7 +334,8 @@ function Workspace({
             pageStart={directoryStart}
             returned={returned}
             history={history}
-            baseline={baseline}
+            first={firstReport}
+            setFirst={setFirstReport}
             accountId={accountId}
             canPublish={!!viewer}
             query={filter}
@@ -328,6 +352,7 @@ function Workspace({
           updatedAt={read.dataUpdatedAt}
           detail={page.detail}
           pager={pager}
+          restart={restart}
           cursor={read.data?.cursor}
           selection={selection}
           providers={page.providers}

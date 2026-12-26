@@ -8,7 +8,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, useState, type MouseEventHandler, type RefObject } from 'react';
+import { useCallback, type MouseEventHandler, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -88,7 +88,8 @@ type DirectoryProps = {
   history: string[];
   accountId: string | null;
   canPublish: boolean;
-  baseline: string | undefined;
+  first: string | undefined;
+  setFirst: (id: string | undefined) => void;
 };
 
 export function ReportDirectory({
@@ -101,12 +102,12 @@ export function ReportDirectory({
   history,
   accountId,
   canPublish,
-  baseline,
+  first,
+  setFirst,
 }: DirectoryProps) {
   const router = useRouter();
   const scope = query.subjectId ?? query.releaseId;
   const labels = useReportLabels(reports, scope);
-  const [first, setFirst] = useState(returned ? returned.firstReport : baseline);
   const selectedHere = reports.find((item) => item.id === first);
   // Only keep the ID across pages. An off-page contributor must still be visible to this reader.
   const pinned = useQuery({

@@ -79,8 +79,14 @@ set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts com
 Filters apply to rankings and their identified evidence. A new ranking order or filter follows
 the selected condition if still present. Filtered-out conditions leave the comparison. With
 no selection, a new order or filter starts with its first result. Changing pages alone keeps
-both selections. Only the complete ranking and index support numbered jumps. Evidence and
-version lists use the cursors returned by Kernel.
+both selections. Only the complete ranking and index support numbered jumps.
+
+Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/benchmarks.md#continue-a-list)
+in memory for the current reader and query. **Next page** can follow an empty window. If a position
+expires or becomes invalid, **Back to the first page** clears the history and paired evidence coordinates.
+Keep the same URL and filters. A selected report retains only its ID and needs a fresh read before
+comparison. A temporary outage still offers retry at that position.
+
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
 The second selection brings the comparison into view. Use **Edit versions and weights** to change
@@ -98,6 +104,8 @@ Storybook **Pages / Discover / Benchmarks** uses fictional examples.
 partial overlap. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
 and **Missing Conditions** explain withheld differences.
 **Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
+**Expired Reports** asks you to restart after **Next page**. **Sparse Reports** leads through an
+empty page to another result.
 **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.

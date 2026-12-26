@@ -94,6 +94,28 @@ Use `POST /v1/accounts/{accountId}/benchmarks` for commands, authenticating as t
 `account:read` for private results and personalized ballots. The index and details require current
 Subject visibility. Removed accounts no longer supply results or votes.
 
+## Continue a list
+
+For Reports, Versions and a version’s entries, follow `nextCursor` until it is null. Send that opaque
+value unchanged as `cursor` with the same viewer, list, version ID and filters. Start a new list after
+changing any of them. One report or a comparison has no continuation.
+
+Each directory inspects up to 12 candidates and one lookahead. An entry page loads at most 16 answer
+bodies from the version’s bounded ranking set. A page can be empty and still have **Next page**.
+The cursor advances past the last inspected candidate even if its release or another reference
+prevented disclosure. It says nothing about that candidate’s identity or the visibility of later rows.
+
+[Kernel’s list cursor](../services/kernel/README.md#opaque-list-cursors) protects this position.
+[Benchmark reads](../services/kernel/src/content/benchmarks/cursor.ts) bind the current account and
+personal access, operation, filters and page size. They recheck the native partition generation and the
+published mappings of the filters and version references. Every read checks account and Subject
+visibility again. A withdrawal can change the next page.
+
+Account cursors expire after 15 minutes. Anonymous cursors have no time expiry. An invalid or mismatched
+token returns `400 invalid_cursor`. An expired cursor or changed source returns `409 stale_cursor`.
+Use **Back to the first page** with the same filters. API clients restart by omitting `cursor` and
+discarding earlier page positions. Retry a temporary outage at the existing position.
+
 ## REZICS Judgment
 
 Publish one or more texts with the work Subject and a revision label from the source. The publisher

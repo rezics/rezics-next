@@ -71,7 +71,15 @@ const reported = {
   createdAt: '2026-05-15T09:30:00Z',
 } as const;
 export const mixedScale = encodeURIComponent(timetable + '~1,' + reported.id + '~1');
-async function fixture(query: URLSearchParams, extended: boolean, limits: boolean): Promise<BenchmarkPage | undefined> {
+type Window = <T>(rows: T[], size: number) => { items: T[]; nextCursor: string | null };
+
+async function fixture(
+  query: URLSearchParams,
+  extended: boolean,
+  limits: boolean,
+  select: Window,
+  added?: BenchmarkRun,
+): Promise<BenchmarkPage | undefined> {
   const version = query.get('id');
   const subject = query.get('subjectId');
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
@@ -154,12 +162,15 @@ async function fixture(query: URLSearchParams, extended: boolean, limits: boolea
     });
   }
   const release = query.get('releaseId');
-  const cursor = query.get('cursor');
-  const available = runs.filter((r) => (!release || r.releaseId === release) && (!cursor || r.id < cursor));
+  if (added && version === timetable) runs.unshift(added);
+  const available = select(
+    runs.filter((r) => !release || r.releaseId === release),
+    16,
+  );
   return {
     ...page,
-    detail: { ...item, tasks, rankings, runs: available.slice(0, 16), battles: [], jobs: [] },
-    nextCursor: available.length > 16 ? available[15]!.id : null,
+    detail: { ...item, tasks, rankings, runs: available.items, battles: [], jobs: [] },
+    nextCursor: available.nextCursor,
   };
 }
 
@@ -239,7 +250,7 @@ export const releaseComparison = '/benchmarks?view=reports&id=' + id(89) + '&aga
 export const reportForm =
   '/benchmarks?view=reports&publish=1&subjectId=' + original.subjectId + '&releaseId=' + kestrel;
 
-function reportPage(query: URLSearchParams, saved?: BenchmarkReport): BenchmarkPage | undefined {
+function reportPage(query: URLSearchParams, select: Window, saved?: BenchmarkReport): BenchmarkPage | undefined {
   const all = saved ? [saved, ...reports] : reports;
   const base = { items: [], providers: [], nextCursor: null };
   const requested = query.get('id');
@@ -253,16 +264,26 @@ function reportPage(query: URLSearchParams, saved?: BenchmarkReport): BenchmarkP
   const available = all.filter(
     (r) =>
       (!query.has('subjectId') || r.subjectId === query.get('subjectId')) &&
-      (!query.has('releaseId') || r.results.some((o) => o.releaseId === query.get('releaseId'))) &&
-      (!query.has('cursor') || r.id < query.get('cursor')!),
+      (!query.has('releaseId') || r.results.some((o) => o.releaseId === query.get('releaseId'))),
   );
-  return { ...base, reports: available.slice(0, 12), nextCursor: available.length > 12 ? available[11]!.id : null };
+  const { items, nextCursor } = select(available, 12);
+  return { ...base, reports: items, nextCursor };
 }
 
 export function prepareBenchmarks(
-  scenario?: 'retry' | 'extended' | 'submission' | 'limits' | 'reports' | 'reportRetry',
+  scenario?:
+    | 'retry'
+    | 'extended'
+    | 'submission'
+    | 'limits'
+    | 'reports'
+    | 'reportRetry'
+    | 'expiredReports'
+    | 'sparseReports',
 ) {
   let retry = scenario === 'retry';
+  let expire = scenario === 'expiredReports';
+  const positions = new Map<string, { scope: string; start: number; sparse: boolean }>();
   const canReport = scenario === 'reports' || scenario === 'reportRetry';
   const release = scenario === 'submission' || canReport ? prepareStoryServerRequests() : undefined;
   let saved: BenchmarkReport | undefined;
@@ -335,15 +356,34 @@ export function prepareBenchmarks(
     }
     if (url.origin === storyKernelOrigin && request.method === 'GET') {
       if (url.pathname === '/v1/benchmarks') {
+        const filters = new URLSearchParams(url.searchParams);
+        const cursor = filters.get('cursor');
+        filters.delete('cursor');
+        filters.sort();
+        const scope = filters.toString();
+        const position = cursor ? positions.get(cursor) : undefined;
+        if (cursor && position?.scope !== scope) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+        if (cursor && expire) {
+          expire = false;
+          return Response.json({ code: 'stale_cursor' }, { status: 409 });
+        }
+        const select: Window = (rows, size) => {
+          const start = position?.start ?? 0;
+          const end = position?.sparse ? start : start + size;
+          const nextCursor = rows.length > end ? 'story_' + crypto.randomUUID() : null;
+          if (nextCursor)
+            positions.set(nextCursor, { scope, start: end, sparse: !position && scenario === 'sparseReports' });
+          return { items: rows.slice(start, end), nextCursor };
+        };
         if (url.searchParams.get('view') === 'reports') {
-          const page = reportPage(url.searchParams, saved);
+          const page = reportPage(url.searchParams, select, saved);
           return page ? Response.json(page) : Response.json({}, { status: 404 });
         }
         if (retry && url.searchParams.get('cursor')) {
           retry = false;
           return Response.json({}, { status: 503 });
         }
-        const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits');
+        const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits', select, added);
         if (added && page?.detail?.id === timetable) {
           const detail = page.detail;
           detail.rankings.push({
@@ -358,13 +398,6 @@ export function prepareBenchmarks(
             durationMs: null,
             tokensPerSecond: null,
           });
-          if (!url.searchParams.get('cursor')) {
-            detail.runs.unshift(added);
-            if (detail.runs.length > 16) {
-              detail.runs.pop();
-              page.nextCursor = detail.runs[15]!.id;
-            }
-          }
         }
         return page ? Response.json(page) : Response.json({}, { status: 404 });
       }

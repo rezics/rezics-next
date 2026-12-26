@@ -199,6 +199,16 @@ export const Reports: Story = {
     />
   ),
 };
+const expiredReports = () => prepareBenchmarks('expiredReports');
+const sparseReports = () => prepareBenchmarks('sparseReports');
+export const ExpiredReports: Story = {
+  name: 'Restart a report list after its page expires',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={expiredReports} />,
+};
+export const SparseReports: Story = {
+  name: 'Continue past a page with no visible reports',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sparseReports} />,
+};
 export const ComparedReports: Story = {
   name: 'Compare results across publications',
   render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
