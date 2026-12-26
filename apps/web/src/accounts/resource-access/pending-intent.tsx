@@ -2,7 +2,7 @@ import { ResourceDetails } from '../../resource-details';
 import type { Change } from './data';
 import type { OwnerTransfer } from './owner-transfer';
 import { GrantContents } from './grant-review';
-import { IdentityFacts } from './owner-transfer.tsx';
+import { IdentityFacts } from './identity';
 import { m } from '../../paraglide/messages.js';
 
 /** Inspection reads the retained command itself. Current grants cannot rewrite an unresolved intent. */

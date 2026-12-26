@@ -87,9 +87,10 @@ async function details(element: HTMLElement, expected: Array<string | number>) {
   expect(values.map((node) => node.textContent)).toEqual(expected.map(String));
   for (const node of values) {
     expect(node.previousElementSibling?.tagName).toBe('DT');
-    expect(node.tabIndex).toBe(0);
-    node.focus();
-    expect(window.document.activeElement).toBe(node);
+    const control = node.querySelector('button') ?? node;
+    expect(control.tabIndex).toBe(0);
+    control.focus();
+    expect(window.document.activeElement).toBe(control);
   }
   await closeResourceDetails(panel);
 }
@@ -267,7 +268,7 @@ test('unavailable retry and current grant/permission retirement remove stale ide
 });
 
 for (const state of ['missing', 'deleted'] as const)
-  test(`transfer review keeps ${state} source honest and exact callback operands visible before confirmation`, async () => {
+  test(`transfer review keeps ${state} source honest and exact callback operands inspectable before confirmation`, async () => {
     const page = realm();
     page.identities = page.identities.filter((identity) => identity.id !== managerId);
     if (state === 'deleted') page.identities.push({ id: managerId, state: 'deleted', kind: 'actor' });
@@ -285,7 +286,11 @@ for (const state of ['missing', 'deleted'] as const)
         )
         .closest('details'),
     ).toBeNull();
-    const values = [...element.querySelectorAll('dd')];
+    const disclosure = element.querySelector('details')!;
+    expect(disclosure.open).toBe(false);
+    await act(async () => user.click(dialog.getByText(m.access_identity_details())));
+    expect(disclosure.open).toBe(true);
+    const values = [...disclosure.querySelectorAll('dd')];
     expect(values.map((node) => node.textContent)).toEqual([
       'Realm',
       page.resource.id,
@@ -296,9 +301,11 @@ for (const state of ['missing', 'deleted'] as const)
       readerId,
       page.grants[0]!.valid,
     ]);
-    for (const value of values) {
-      expect(value.closest('details, [hidden]')).toBeNull();
-    }
+    expect(
+      dialog.getByRole('button', {
+        name: (label) => label.includes(m.access_identity_to_id()) && label.includes(readerId),
+      }),
+    ).toBeTruthy();
     expect(element.textContent).toContain(m.access_transfer_responsibility());
     expect(onConfirm.mock.calls).toHaveLength(0);
     await act(async () => user.click(dialog.getByRole('button', { name: m.access_transfer_owner() })));

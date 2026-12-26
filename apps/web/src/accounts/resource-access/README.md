@@ -20,11 +20,10 @@ mounted and keep an inline fallback for other hosts. Keep the private filter thr
 the same authority, including empty and one-row responses. Leave it out of site searches, history and URLs.
 Keep one action trigger per grant even for identical recipients. The phone action sheet identifies the selected
 recipient and permission. A grant editor stays in view after sheet dismissal and Cancel restores its own trigger. The Global Context
-needs no identifier beside its name. Keep the full reference in details and confirmation. Show management controls only for
+needs no identifier beside its name. Keep the full reference in details, including at confirmation. Show management controls only for
 a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
 Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
-Grant review leads with the recipient, resource and acting authority. Keep supplied handles and exact IDs
-beside the names so similar labels can be checked without leaving review. Compare only an edited grant with
+Grant review leads with the recipient, resource and acting authority. Show supplied handles beside names. Offer exact references in one disclosure within the review. Compare only an edited grant with
 its proposal. A new grant shows the addition alone because the recipient may already have other grants.
 When editing a direct grant with multiple permissions, preserve the full selection for date changes.
 Selecting one replacement permission replaces the set. Review shows both sides.
@@ -42,14 +41,13 @@ exercises a read-only group, delayed refresh, owner revocation cancellation and 
 
 Resource identity, acting-as presentation and owner-transfer labels lead with recognizable labels supplied by the
 current DTO. Show a known resource kind, or an honest generic resource when no title is supplied, and retain visible
-organization/Realm role meaning. Missing labels stay unavailable. Show the resource ID with its label and a
-subject ID for an unnamed or deleted recipient.
+organization/Realm role meaning. Missing labels stay unavailable. Give a generic resource, unnamed or deleted recipient, or ambiguous handleless account a distinct short reference. A click copies the complete value.
 Keep route, type and all IDs in technical details. The acting account and any delegating principal describe
 the current authority. The grant records supply no historical grantor. Exact transfer operands remain
 inspectable before confirmation.
 
 This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the ready resource/acting-as area and
-`owner-transfer.tsx`, with consistent stories and regressions. It consumes only the existing 20-grant/22-identity
+`owner-transfer.tsx`. Shared presentation lives in `identity.tsx`. It consumes only the existing 20-grant/22-identity
 DTO, adds no identity lookup or I/O and preserves the explicit transfer lookup. Adapters, native/API authorization,
 session/credentials, mutations and uncertain retry retain their existing contracts.
 
