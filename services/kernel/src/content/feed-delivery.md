@@ -16,9 +16,10 @@ Web chooses `mix=explore` for For You and named Home variants. Accept it only on
 the signed-in Home stream. Continue stays outside this mix. Following contributes up
 to `min(4,floor(limit/3))` current candidates. Discovery gets the remaining places. A
 quiet inbox releases all its places. An exact kind, Realm or question keeps its ordinary
-scope. Without a kind, admit the full Search population only with the current Search
-grant. The smaller catalogue population remains available on its own authority. Templates
-have a separate catalogue and consume positions without supplying a Home card.
+scope. Without a kind, a current Search grant also admits other eligible Search owners.
+Every recommended Subject still requires a [selected introduction](#subject-introductions).
+The public introduction population remains available on its own authority. Templates have a
+separate catalogue and consume positions without supplying a Home card.
 
 Optional `focus` supplies up to eight comma-separated literal phrases, 48 characters each
 and 512 UTF-8 bytes together. Search admits the positive alternatives once per read.
@@ -271,7 +272,7 @@ the private page boundary or anonymous discovery's native freshness timestamp.
 ### Published order for anonymous default Home
 
 With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Realm, or rating-question
-selectors. The view covers the ordinary Book, Series and Edition population in native name order. It uses the same
+selectors. The view covers the indexed Subject introduction candidates in native name order. It uses the same
 physical generation, Source registration, and PIT retirement as other Discovery observations. The short-lived Search
 frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
 first-page path available. An expired or retired publication requires restart for its continuations. The view expires
@@ -502,7 +503,7 @@ question's current revision, the complete selection and current viewer authority
 or unreadable selection cannot resume the old page. Qualification consumes no votes or
 aggregates and never widens a lane's candidate or frontier budget. Failed source lanes
 remain omitted. A ready lane with a native frontier enables continuation. Retry may
-retry a failed lane. The available default sources are bibliographic discovery, recent Following and Continue.
+retry a failed lane. The default sources are Subject introductions, recent Following and Continue.
 Public Collection, review and Realm discovery use the native producers above.
 
 Home Realm choice reads retain the resolved Realm identity on point-read failure so a failed

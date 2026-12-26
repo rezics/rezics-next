@@ -260,7 +260,9 @@ export function compileDiscoveryConsumerCapture(
     { kind: 'order', order: input.sort },
     { kind: 'order', order: 'id' },
   ];
-  if (input.feedIntroductions) keys.push({ kind: 'property', property: ABOUT_POST });
+  // The shared background enrollment must cover Home's placement predicate without applying it to Book searches.
+  if (input.feedIntroductions || input.populationCoverage === 'intrinsic-v1')
+    keys.push({ kind: 'property', property: ABOUT_POST });
   const kinds = new Set<string>();
   function visit(node: DiscoveryFilterDocument, dependencies: boolean): void {
     if ('and' in node) node.and.forEach((child) => visit(child, dependencies));
