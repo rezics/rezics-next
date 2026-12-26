@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { link, mkdir, readFile, readdir, rename, symlink, unlink, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, readFile, readdir, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
@@ -11,11 +11,13 @@ import { commitImport, stagePath } from '../src/extensions/mod-files.ts';
 import { inspectImport, prepareImport, publishImport } from '../src/extensions/mod-import.ts';
 import { prepareToggle } from '../src/extensions/mod-toggle.ts';
 import { planModChange, readLoader, type LoaderAccess } from '../src/extensions/mods.ts';
+import { createLauncher } from '../src/index.ts';
+import { Instances } from '../src/instances.ts';
 import { Workbench } from '../src/extensions/workbench.ts';
 
 const directories = fixtureDirectories('launcher-mod-');
 afterEach(directories.cleanup);
-const selection = { instanceId: 'orbit', loader: 'local.orbit/packs' };
+const selection = { instanceId: 'game-orbit', loader: 'local.orbit/packs' };
 const loader: ExtensionLoader = {
   id: 'packs',
   title: 'Packs',
@@ -297,15 +299,17 @@ test('active loaders cannot share state, capture another loader’s config or cl
     await expect(workbench.readMods(selection)).rejects.toThrow('local.orbit/other');
   }
 });
-async function interruptedImport(linkCount: number) {
+async function interruptedImport(linkCount: number, provider: ExtensionLoader = loader) {
   const { access, directory, file, zip, source, workbench, reopen } = await fixture();
+  access.loader = provider;
+  access.owner.manifest.contributes.loaders = [provider];
   await writeFile(source.file, JSON.stringify(access.owner.manifest));
   await workbench.install(source, (await workbench.preview(source)).revision);
   await zip([
     ['first.pak', 'alpha'],
     ['second.pak', 'beta'],
   ]);
-  const { imports } = await inspectImport(file, loader, []);
+  const { imports } = await inspectImport(file, provider, []);
   const { receipt } = await prepareImport(access, file, [], imports, async () => {});
   // Stop between the same exclusive link operations used by publishImport.
   const paths = receipt.entries.map(({ token, name }) => ({
@@ -318,6 +322,110 @@ async function interruptedImport(linkCount: number) {
   const before = join(store, (await receipts())[0]);
   return { access, directory, receipt, paths, before, receipts, read: () => reopen().readMods(selection) };
 }
+
+async function openLauncher(access: LoaderAccess) {
+  await new Instances(access.profile).write(access.instance);
+  return createLauncher({
+    dataDir: access.profile,
+    catalogUrl: 'https://catalog.example.invalid',
+    webUrl: 'https://rezics.example.invalid',
+    launcherVersion: '0.1.0',
+    openExternal: async () => {},
+  });
+}
+
+test.skipIf(process.platform === 'win32')(
+  'Play rolls back partial publication before spawn without executing a loader script',
+  async () => {
+    const { access, directory, receipts } = await interruptedImport(1, {
+      ...loader,
+      strategy: 'script',
+      stateFile: 'active.txt',
+      script: '() => { throw new Error("Do not evaluate this provider during launch"); }',
+    });
+    await writeFile(
+      access.instance.executable,
+      '#!/bin/sh\nif [ -e Data/Mods/first.pak ]; then exit 1; fi\nsleep 0.2\n',
+    );
+    await chmod(access.instance.executable, 0o700);
+    const launcher = await openLauncher(access);
+    const other = join(access.profile, '..', 'another-game');
+    await mkdir(other);
+    const executable = join(other, 'play');
+    await writeFile(executable, '#!/bin/sh\nsleep 0.2\n', { mode: 0o700 });
+    const separate = await launcher.importInstance({ name: 'Other game', kind: 'local', executable });
+    await launcher.launch(separate.id);
+    await launcher.waitForGameWork();
+    expect(await receipts()).toHaveLength(1);
+
+    const session = await launcher.launch(selection.instanceId);
+    await launcher.waitForGameWork();
+    expect(await launcher.readLaunchReport(session.instanceId)).toMatchObject({ state: 'exited', exitCode: 0 });
+    expect(await receipts()).toEqual([]);
+    expect(await readdir(directory)).toEqual([]);
+  },
+);
+
+test('archive and a second registration cannot hide a partial import in a shared game directory', async () => {
+  const { access, directory, paths, receipts } = await interruptedImport(1);
+  const launcher = await openLauncher(access);
+  const alias = await launcher.importInstance({
+    kind: 'visual-novel',
+    name: 'Other edition',
+    executable: access.instance.executable,
+  });
+  await launcher.setLocalGameArchived(selection.instanceId, true);
+  await expect(launcher.launch(alias.id)).rejects.toThrow('shared folder');
+  expect(await receipts()).toHaveLength(1);
+  expect(await text(paths[0].target)).toBe('alpha');
+  await launcher.setLocalGameArchived(selection.instanceId, false);
+  await launcher.workbench.readMods(selection);
+  expect(await readdir(directory)).toEqual([]);
+});
+
+test('Play preserves unresolved toggles through protected review, extension removal and outside edits', async () => {
+  const { access, directory, source } = await fixture();
+  access.loader = {
+    id: loader.id,
+    title: loader.title,
+    strategy: 'rename',
+    game: loader.game,
+    directory: loader.directory,
+    extensions: loader.extensions,
+  };
+  access.owner.manifest.contributes.loaders = [access.loader];
+  await writeFile(source.file, JSON.stringify(access.owner.manifest));
+  const launcher = await openLauncher(access);
+  const { workbench } = launcher;
+  const install = async () => workbench.install(source, (await workbench.preview(source)).revision);
+  await install();
+  await mkdir(directory, { recursive: true });
+  const mod = join(directory, 'sky.pak');
+  const disabled = mod + '.disabled';
+  await writeFile(mod, 'sky');
+  const { toggle } = await prepareToggle(access, directory, 'sky.pak', false, sha('sky'));
+  await link(mod, disabled);
+  const { instanceId } = selection;
+  await expect(launcher.reviewProtectedGame(instanceId)).rejects.toThrow('Manage mods');
+  expect(await text(disabled)).toBe('sky');
+  for (const action of ['disable', 'remove'] as const) {
+    const [{ id, revision }] = (await workbench.list()).extensions;
+    await workbench.edit({ action, id, revision });
+    await expect(launcher.launch(instanceId)).rejects.toThrow(selection.loader);
+    expect((await launcher.readLaunchReport(instanceId))?.issue?.kind).toBe('mods');
+    expect(await text(toggle)).toContain('sky.pak');
+  }
+  await install();
+  await writeFile(mod, 'new');
+  await expect(launcher.launchProtectedGame(instanceId, '0'.repeat(64), false)).rejects.toThrow('Manage mods');
+  await expect(launcher.launch(instanceId, 'confirm')).rejects.toThrow('Manage mods');
+  expect(await text(disabled)).toBe('new');
+  await writeFile(mod, 'sky');
+  // Recovery can finish, but it must never authorize a stale protected launch.
+  await expect(launcher.launchProtectedGame(instanceId, '0'.repeat(64), false)).rejects.toThrow();
+  expect(await readdir(directory)).toEqual(['sky.pak']);
+  await expect(readFile(toggle)).rejects.toMatchObject({ code: 'ENOENT' });
+});
 
 test('restart rolls back interrupted publication and leaves unrelated files alone, even after a second interruption', async () => {
   for (const count of [0, 1, 2]) {
@@ -345,6 +453,8 @@ test('restart after commit keeps both mods and finishes interrupted cleanup, inc
     if (onlyAfter) {
       await unlink(paths[1].stage);
       await unlink(before);
+      const launcher = await openLauncher(access);
+      await expect(launcher.reviewProtectedGame(selection.instanceId)).rejects.toThrow('Manage mods');
     }
     expect((await read()).mods.map(({ name }) => name)).toEqual(['first.pak', 'second.pak']);
     expect(await receipts()).toEqual([]);
@@ -372,6 +482,31 @@ test('recovery preserves changed files and same-content replacements, and stops 
     expect(await text(paths[0].target)).toBe('alpha');
     expect((await receipts()).length).toBeGreaterThan(0);
   }
+});
+
+test('an external Steam update stops recovery even when every staged file still matches', async () => {
+  const { access, game, root, file, zip } = await fixture();
+  const steam = join(root, 'steamapps');
+  const installed = join(steam, 'common', 'Orbit');
+  await mkdir(join(steam, 'common'), { recursive: true });
+  await rename(game, installed);
+  access.instance.workingDirectory = installed;
+  access.instance.executable = join(installed, 'Orbit.exe');
+  access.instance.installSource = { platform: 'steam', steamAppId: '42' };
+  const manifest = join(steam, 'appmanifest_42.acf');
+  const before = '"AppState" { "appid" "42" "name" "Orbit" "installdir" "Orbit" "StateFlags" "4" "buildid" "41" }';
+  await writeFile(manifest, before);
+  await zip([['first.pak', 'alpha']]);
+  const { imports } = await inspectImport(file, loader, []);
+  const { directory, receipt } = await prepareImport(access, file, [], imports, async () => {});
+  const published = join(directory, 'first.pak');
+  await link(stagePath(directory, receipt.entries[0]!.token), published);
+  await writeFile(manifest, before.replace('"41"', '"43"'));
+  await expect(readLoader(access, selection)).rejects.toThrow('recovery');
+  expect(await text(published)).toBe('alpha');
+  await writeFile(manifest, before);
+  expect((await readLoader(access, selection)).view.recovery?.completed).toBe(false);
+  expect(await readdir(directory)).toEqual([]);
 });
 
 test('recovery rejects a damaged receipt or different loader scope without following saved paths', async () => {

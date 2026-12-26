@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { CloudContext } from './cloud-context';
 import { lookupProfile } from './profile-bindings';
-import { reviewMods } from './profile-mods';
+import { collectProfileMods, reviewMods } from './profile-mods';
 import { createCloud } from './profiles-cloud';
 
 const catalogUrl = 'https://api.example.invalid';
@@ -228,6 +228,26 @@ test('mod toggles require a matching loader, local artifacts and digests before 
   expect(warnings.some((warning) => warning.includes(missing.id))).toBeTrue();
   await blocked({ ...remote, artifacts: [{ ...artifact, digest: 'b'.repeat(64) }] });
   expect(core.previewModState).not.toHaveBeenCalled();
+
+  const begin = mock(async () => ({ job: 'verified-files' }));
+  const signal = new AbortController().signal;
+  const collect = (artifacts: typeof remote.artifacts) =>
+    collectProfileMods(
+      { ...core, manualMods: { ...core.manualMods, begin } } as unknown as typeof core,
+      game,
+      { ...remote, artifacts },
+      signal,
+    );
+  await expect(collect([{ ...missing, requires: [artifact.id] }])).rejects.toThrow('omits a required');
+  expect(begin).not.toHaveBeenCalled();
+  const sha512 = 'c'.repeat(128);
+  const requested = await collect([artifact, { ...missing, digest: sha512, requires: [artifact.id] }]);
+  expect(requested.queue?.job).toBe('verified-files');
+  expect(begin).toHaveBeenCalledWith(
+    [{ id: missing.id, algorithm: 'sha512', digest: sha512, page: 'https://modrinth.com/mod/extra' }],
+    signal,
+  );
+  expect(core.applyModState).not.toHaveBeenCalled();
 
   const exact = await compare(remote);
   expect(exact.warnings).toEqual([]);

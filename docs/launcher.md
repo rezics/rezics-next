@@ -349,3 +349,10 @@ boundaries when comparing them with a new build.
 - [Host, local games and saves](launcher/host-evidence.md)
 - [Catalogue, desktop, Windows and Overlay](launcher/desktop-evidence.md)
 - [Minecraft versions, packs and worlds](launcher/minecraft-evidence.md)
+
+### Recovery and reconstruction
+
+See [shared installation locks](launcher/local-game.md#shared-installations-across-launcher-profiles),
+[manual file collection](launcher/manual-mods.md), [portable mod inventories](launcher/game-profiles.md#collect-missing-files-offline)
+and [the evidence for reconstruction](research/launcher-installation-integrity.md).
+The [interruption cases](goals/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.
