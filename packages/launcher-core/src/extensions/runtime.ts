@@ -1,4 +1,4 @@
-import type { ExtensionManifest } from '@rezics/launcher-contract';
+import type { ExtensionManifest, ExtensionScript } from '@rezics/launcher-contract';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,7 +125,7 @@ export async function runProvider(
 }
 
 export async function evaluateProvider(
-  script: string,
+  script: ExtensionScript,
   input: unknown,
   compileOnly = false,
   signal?: AbortSignal,

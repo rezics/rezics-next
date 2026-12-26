@@ -283,14 +283,16 @@ separated by forward slashes. Declare lowercase dotted file suffixes in `extensi
 
 ## Script contract
 
-Each `script` string is a synchronous JavaScript function expression. Launcher compiles a manifest's
-scripts in a separate process during review, installation and rollback. Each command or loader call
-starts a new [worker](../../packages/launcher-core/src/extensions/provider-child.ts) with a fresh QuickJS
-context. Scripts have no module loader, Node, filesystem, network, process or account APIs. Keep them
+Use a synchronous JavaScript function expression as the `script` string or provide a
+[WebAssembly module](#webassembly-providers). Both forms use the same inputs, results and permissions.
+Launcher compiles a manifest's scripts in a separate process during review, installation and rollback.
+Each command or loader call starts a new [worker](../../packages/launcher-core/src/extensions/provider-child.ts).
+Providers have no module loader, Node, filesystem, network, process or account APIs. Keep them
 deterministic. A preview and its application can both call a provider.
 
-The guest gets 12 MiB of memory, a 256 KiB stack and a 100 ms execution deadline, including getters
-and serialization. Input and output each fit in 512 KiB of JSON. The [host](../../packages/launcher-core/src/extensions/runtime.ts)
+Each JavaScript call gets a fresh QuickJS context, 12 MiB of memory, a 256 KiB stack and a
+100 ms execution deadline, including getters and serialization. For either language, input and output
+each fit in 512 KiB of JSON. The [host](../../packages/launcher-core/src/extensions/runtime.ts)
 allows four workers at a time and stops a worker after two seconds including startup. If the worker
 is missing, stalls or returns a malformed response, the operation fails without running the script
 inside the host. A later request starts fresh. Starting a game interrupts pending loader scripts
@@ -328,3 +330,24 @@ type LoaderInput = {
 Before sharing, test a fresh profile, missing and malformed state, duplicates, an external edit during
 review, and a second offline installation. Share only the packed extension or
 [publish it through GitHub Releases](github-releases.md).
+
+## WebAssembly providers
+
+Use `"script": { "wasm": "<base64>" }` on a command or a loader with `"strategy": "script"`.
+The [Fabric mod guide](../../examples/launcher/extensions/fabric-check/manifest.json) includes a
+[readable module](../../examples/launcher/extensions/fabric-check/provider.wat) and an
+[offline example](../../examples/launcher/extensions/fabric-check/fixture.json). Assemble the source
+with a WebAssembly text assembler supporting bulk memory and encode the binary as standard padded
+base64 without line breaks. Each encoded module fits in 32,768 characters.
+
+Export only `memory` (32 fixed 64 KiB pages) and `run(input, length, output, capacity) -> i32`.
+Each parameter is an i32. The first MiB is guest workspace. Launcher places the UTF-8 JSON input at
+byte 1,048,576 and reserves the final 512 KiB for UTF-8 JSON output. Write one JSON value at
+`output` and return its byte count or a negative number to decline the operation. For a command the
+result includes JSON string quotes. A trap, invalid result or worker timeout fails the operation.
+
+Use scalar numeric function types with up to 32 parameters and one result. The
+[worker](../../packages/launcher-core/src/extensions/wasm-provider.ts) rejects imports, start
+functions, tables, tags, recursive types and additional memories. Review never instantiates guest
+code. Each invocation gets a fresh instance and the two-second worker deadline. Launcher checks
+the result and owns every file change. A guest cannot download a game or start a process.

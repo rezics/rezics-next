@@ -1,8 +1,9 @@
-import { DownloadTask, installJavaRuntimeTask, type JavaRuntimeTarget } from '@xmcl/installer';
+import { DownloadTask, type JavaRuntimeTarget } from '@xmcl/installer';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, readlink, rename, rm, symlink } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import * as v from 'valibot';
+import type { MinecraftDownloads } from './minecraft-downloads.ts';
 import { checkResourceFiles } from './minecraft-files.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 import { checkLocalDirectory, fileInfo } from './storage.ts';
@@ -38,7 +39,6 @@ const RuntimeManifest = v.object({
 
 type RuntimeFiles = v.InferOutput<typeof RuntimeManifest>['files'];
 type RuntimeLink = { name: string; target: string; directory: boolean };
-type Dispatcher = NonNullable<Parameters<typeof installJavaRuntimeTask>[0]['dispatcher']>;
 
 export function managedJavaExecutable(resources: string, runtime: string) {
   return join(resources, 'runtime', runtime, javaExecutable);
@@ -144,9 +144,9 @@ export async function prepareManagedJava(
   resources: string,
   component: string,
   target: JavaRuntimeTarget,
-  dispatcher: Dispatcher,
-  signal: AbortSignal,
+  downloads: MinecraftDownloads,
 ) {
+  const { dispatcher, signal } = downloads;
   const runtime = `${component}-${target.manifest.sha1}`;
   const root = join(resources, 'runtime', runtime);
   await ensureDirectories(resources, ['runtime', `runtime/${runtime}`]);
@@ -162,16 +162,11 @@ export async function prepareManagedJava(
   const files = await readRuntimeFiles(root, target.manifest.sha1);
   const { directories, links } = runtimeLayout(files);
   await ensureDirectories(root, directories);
-  const downloads = Object.entries(files).filter(([, entry]) => entry.type !== 'link');
-  for (const [name, entry] of downloads) {
-    if (entry.type === 'file') await removeUnexpectedFileLink(join(root, name));
-  }
-  signal.throwIfAborted();
-  await installJavaRuntimeTask({
-    destination: root,
-    dispatcher,
-    manifest: { target: component, version: target.version, files: Object.fromEntries(downloads) },
-  }).startAndWait();
+  await downloads.batch(
+    Object.entries(files).flatMap(([name, entry]) =>
+      entry.type === 'file' ? [{ destination: join(root, name), download: entry.downloads.raw }] : [],
+    ),
+  );
   await restoreRuntimeLayout(root, files, links, signal);
   signal.throwIfAborted();
   return runtime;

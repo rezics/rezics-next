@@ -1,0 +1,5 @@
+{
+  "manifest": "manifest.json",
+  "game": { "kind": "minecraft", "name": "Sky island" },
+  "checks": [{ "kind": "commands", "id": "check", "expect": "Choose a Fabric mod for this Minecraft version." }]
+}
