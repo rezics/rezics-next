@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ReportedMonths, monthLink } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
@@ -210,37 +212,66 @@ export function YearPanel({
 type Profile = Extract<PanelValue<'profiles'>, { state: 'available' }>['profiles'][number]['profile'];
 function ProfilePin({ value }: { value: Profile }) {
   return (
-    <Facts
-      values={[
-        [m.library_insights_profile_id(), value.profileId],
-        [m.library_insights_release(), value.releaseDigest],
-        [m.library_insights_accepting_type(), value.acceptingType ?? m.library_insights_unknown()],
-        [m.library_insights_provenance(), value.provenance],
-      ]}
-    />
+    <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <IdentifierDetail label={m.library_insights_profile_id()} value={value.profileId} />
+      <IdentifierDetail label={m.library_insights_release()} value={value.releaseDigest} />
+      <IdentifierDetail label={m.library_insights_accepting_type()} value={value.acceptingType} />
+      <div>
+        <dt className="text-muted-foreground">{m.library_insights_provenance()}</dt>
+        <dd className="mt-1">{value.provenance}</dd>
+      </div>
+    </dl>
   );
 }
+
+// Only the retained pin is evidence. A label from today's release could describe a different profile.
+function profileSummary(profile: Profile, visible: Profile[], context: 'profiles' | 'units') {
+  const sameName = visible.filter((pin) => pin.profileId === profile.profileId);
+  const sameType = sameName.filter((pin) => pin.acceptingType === profile.acceptingType);
+  const names = visible.map((pin) => pin.profileId);
+  const name =
+    context === 'profiles' || sameName.length < visible.length
+      ? shortenIdentifier(profile.profileId, names)
+      : undefined;
+  const types = sameName.map((pin) => pin.acceptingType);
+  const showType = sameType.length !== sameName.length;
+  const releases = sameType.map((pin) => pin.releaseDigest);
+  const showRelease = releases.some((digest) => digest !== profile.releaseDigest);
+  return {
+    label: [
+      name,
+      showType && shortenIdentifier(profile.acceptingType, types),
+      showRelease && shortenIdentifier(profile.releaseDigest, releases),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    identity: (
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs font-medium">
+        {!name ? null : name === profile.profileId ? (
+          <bdi>{name}</bdi>
+        ) : (
+          <ResourceIdentifier value={profile.profileId} peers={names} label={m.library_insights_profile_id()} />
+        )}
+        {showType ? (
+          <ResourceIdentifier value={profile.acceptingType} peers={types} label={m.library_insights_accepting_type()} />
+        ) : null}
+        {showRelease ? (
+          <ResourceIdentifier value={profile.releaseDigest} peers={releases} label={m.library_insights_release()} />
+        ) : null}
+      </span>
+    ),
+  };
+}
+
 export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
   if (value.state === 'unavailable') return <Unavailable value={value} />;
+  const profiles = value.profiles.map((row) => row.profile);
   const rows = [
-    ...value.profiles.map((row) => {
-      const { profileId, releaseDigest } = row.profile;
-      const peers = value.profiles.filter((other) => other !== row && other.profile.profileId === profileId);
-      let label = profileId;
-      if (peers.length) {
-        const prefix = releaseDigest.replace(/^sha256:/, '').slice(0, 8);
-        const collision = peers.some((other) => other.profile.releaseDigest.replace(/^sha256:/, '').startsWith(prefix));
-        label += collision
-          ? ' · ' +
-            releaseDigest +
-            ' · ' +
-            (row.profile.acceptingType ?? m.library_insights_unknown()) +
-            ' · ' +
-            row.profile.provenance
-          : ' · ' + prefix + '…';
-      }
-      return { key: JSON.stringify(row.profile), label, ...row };
-    }),
+    ...value.profiles.map((row) => ({
+      key: JSON.stringify(row.profile),
+      ...profileSummary(row.profile, profiles, 'profiles'),
+      ...row,
+    })),
     { key: 'unknown', label: m.library_insights_unknown_profile(), ...value.unknown, profile: null },
     {
       key: 'remainder',
@@ -280,10 +311,11 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
               <tr>
                 <th scope="row" className={cell}>
                   <div className="flex items-center justify-between gap-1">
-                    <bdi className="min-w-0">{row.label}</bdi>
+                    {'identity' in row ? row.identity : row.label}
                     {row.profile ? (
                       <ResourceDetails
-                        label={`${m.library_insights_exact_details()} · ${row.label}`}
+                        label={m.library_insights_exact_details()}
+                        triggerLabel={`${m.library_insights_exact_details()} · ${row.label}`}
                         className="text-sm"
                       >
                         <ProfilePin value={row.profile} />
@@ -345,6 +377,33 @@ function ProgressScope({
       <ul className="space-y-4">
         {value.groups.map((group) => {
           const meaning = group.meaning;
+          const sameUnit = value.groups
+            .map((row) => row.meaning)
+            .filter((item) => item.unit === meaning.unit && item.mode === meaning.mode);
+          const sameMeasure = sameUnit.filter((item) => item.unitId === meaning.unitId);
+          const sameRevision = sameMeasure.filter((item) => item.meaningRevision === meaning.meaningRevision);
+          const units = sameUnit.map((item) => item.unitId);
+          const showUnitId = sameUnit.length !== sameMeasure.length;
+          const revision =
+            sameMeasure.length !== sameRevision.length
+              ? m.library_insights_revision({ revision: meaning.meaningRevision })
+              : undefined;
+          const profile =
+            sameRevision.length > 1
+              ? profileSummary(
+                  meaning.profilePin,
+                  sameRevision.map((item) => item.profilePin),
+                  'units',
+                )
+              : undefined;
+          const caption = [
+            meaning.unit,
+            showUnitId && shortenIdentifier(meaning.unitId, units),
+            revision,
+            profile?.label,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           const currentLabel =
             meaning.mode === 'cursor_position'
               ? m.library_insights_current_cursor()
@@ -356,19 +415,44 @@ function ProgressScope({
               key={JSON.stringify(meaning)}
               className="min-w-0 space-y-2 border-t pt-3 @max-[24rem]/insights:[&>dl]:grid-cols-1"
             >
-              <h4 className="font-medium">
-                <bdi>{meaning.unit}</bdi>
-                {value.groups.some((other) => other !== group && other.meaning.unit === meaning.unit) ? (
-                  <>
-                    {' '}
-                    · <bdi>{meaning.unitId}</bdi>
-                  </>
-                ) : null}
-              </h4>
-              <p className="text-sm text-muted-foreground">
-                <bdi>{meaning.profilePin.profileId}</bdi> ·{' '}
-                {m.library_insights_revision({ revision: meaning.meaningRevision })}
-              </p>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+                  <bdi>{meaning.unit}</bdi>
+                  {showUnitId ? (
+                    <ResourceIdentifier label={m.library_insights_unit_id()} value={meaning.unitId} peers={units} />
+                  ) : null}
+                  {revision ? <span className="text-sm text-muted-foreground">{revision}</span> : null}
+                  {profile?.identity}
+                </h4>
+                <ResourceDetails
+                  label={m.library_insights_exact_details() + ' · ' + meaning.unit}
+                  triggerLabel={[m.library_insights_exact_details(), currentLabel, caption].join(' · ')}
+                  className="text-sm"
+                >
+                  <div className="space-y-4">
+                    <ProfilePin value={meaning.profilePin} />
+                    <p>{m.library_insights_revision({ revision: meaning.meaningRevision })}</p>
+                    <Facts
+                      values={[
+                        [
+                          m.library_insights_unit_id(),
+                          <ResourceIdentifier full label={m.library_insights_unit_id()} value={meaning.unitId} />,
+                        ],
+                        [m.library_insights_unit(), meaning.unit],
+                        [m.library_insights_mode(), meaning.mode],
+                        [m.library_insights_dimension(), exact(meaning.dimension)],
+                        [m.library_insights_decimal_places(), exact(meaning.precision)],
+                        [m.library_insights_minimum(), exact(meaning.minimum)],
+                        [m.library_insights_maximum(), exact(meaning.maximum)],
+                        [m.library_insights_total_policy(), exact(meaning.totalPolicy)],
+                        [m.library_insights_identity(), meaning.identityKind],
+                        [m.library_insights_structure(), meaning.structureKind],
+                        [m.library_insights_locator(), exact(meaning.locator)],
+                      ]}
+                    />
+                  </div>
+                </ResourceDetails>
+              </div>
               <Facts
                 values={[
                   [currentLabel, exact(group.currentValue)],
@@ -379,26 +463,6 @@ function ProgressScope({
                 <p className="text-sm text-muted-foreground">{m.library_insights_cursor_help()}</p>
               ) : null}
               <GroupCounts value={group} />
-              <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
-                <div className="space-y-4">
-                  <ProfilePin value={meaning.profilePin} />
-                  <Facts
-                    values={[
-                      [m.library_insights_unit_id(), meaning.unitId],
-                      [m.library_insights_unit(), meaning.unit],
-                      [m.library_insights_mode(), meaning.mode],
-                      [m.library_insights_dimension(), exact(meaning.dimension)],
-                      [m.library_insights_decimal_places(), exact(meaning.precision)],
-                      [m.library_insights_minimum(), exact(meaning.minimum)],
-                      [m.library_insights_maximum(), exact(meaning.maximum)],
-                      [m.library_insights_total_policy(), exact(meaning.totalPolicy)],
-                      [m.library_insights_identity(), meaning.identityKind],
-                      [m.library_insights_structure(), meaning.structureKind],
-                      [m.library_insights_locator(), exact(meaning.locator)],
-                    ]}
-                  />
-                </div>
-              </ResourceDetails>
             </li>
           );
         })}

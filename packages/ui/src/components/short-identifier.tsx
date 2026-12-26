@@ -39,6 +39,8 @@ function characters(value: string) {
   return Array.from(new Intl.Segmenter().segment(value), (part) => part.segment);
 }
 
+const taggedDigest = /^sha256:[a-f0-9]{64}$/i;
+
 /** Keep readable slugs intact. Only compare identities already disclosed together. */
 export function shortenIdentifier(value: string, peers: readonly string[] = [], prefixLength?: number): string {
   // Prefix lookups need a contiguous, searchable value in the choice and its confirmation.
@@ -52,6 +54,16 @@ export function shortenIdentifier(value: string, peers: readonly string[] = [], 
     return value.slice(0, length);
   }
   if (value.length <= 16) return value;
+  // In an all-digest comparison the scheme consumes the entire prefix and identifies no release.
+  if (
+    taggedDigest.test(value) &&
+    peers.every((peer) => taggedDigest.test(peer) && peer.startsWith(value.slice(0, 7)))
+  ) {
+    return shortenIdentifier(
+      value.slice(7),
+      peers.map((peer) => peer.slice(7)),
+    );
+  }
   const units = characters(value);
   if (units.length <= 16 || (units.length <= 32 && /[-_.:]/.test(value) && !/^[a-f\d-]+$/i.test(value))) return value;
 

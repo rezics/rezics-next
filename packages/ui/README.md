@@ -212,7 +212,8 @@ Short values and readable slugs stay intact. For shared prefixes and suffixes th
 shows how differing characters disambiguate records. Where people search by an established ID prefix,
 set `prefixLength` on the button and pass the same number as the third argument of
 `shortenIdentifier` in the choices. This keeps a contiguous prefix, extending it through the first
-difference among visible peers. Copy still writes the original value.
+difference among visible peers. For SHA-256 releases the ordinary abbreviation compares digest
+characters. Copy and exact inspection preserve the full original value, including its `sha256:` tag.
 
 ## Form fields
 
