@@ -391,6 +391,15 @@ The limit covers the entire operation, including the shared reader lock and term
 observation still owes its own admission fence and custody decision. The factory waits for all attempts
 and reports failures in ownership order. A failed close leaves its durable obligation intact.
 
+Completing an attached Discovery window can consume its opening claim while the cursor still
+owns its snapshot. The [PIT worker](public-filter-custody.ts) scans expired claims and
+[expired observations](discovery-window-due.sql) independently. Each observation pass leases
+up to eight requests from the configured prefix and runs up to sixteen finite cleanup steps per request.
+A live reference or uncertain physical deletion defers that request. After the exact reader has closed
+or transferred and its execution and page records have drained, [final cleanup](discovery-window-remove.sql)
+rechecks the original Search and Source binding and removes those two request records together.
+The shared registration, read definition and publication remain available to other cursors.
+
 [discovery-documents.ts](discovery-documents.ts) constructs bounded actions from an already authorized source
 snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
 current released kind together with retained `discovery_copy` kinds for the same ID: the matching kind indexes at

@@ -1415,6 +1415,24 @@ $_$;
 
 
 --
+-- Name: discovery_window_prefix(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_window_prefix(encoded text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+BEGIN
+  -- Placeholder and unrelated encodings have no route. Keep the cast
+  -- behind a procedural guard even when the planner inlines a constant.
+  IF encoded IS NOT JSON ARRAY THEN RETURN NULL; END IF;
+  RETURN substring(jsonb_path_query_first(encoded::jsonb,
+    'strict $[1][*] ? (@[0] == "consumer")[1][1][*] ? (@[0] == "physicalTarget")[1][1]','{}'::jsonb,true)#>>'{}'
+    FROM '^([a-z0-9][a-z0-9-]{0,47})discovery-g[1-9][0-9]*$');
+END
+$_$;
+
+
+--
 -- Name: enqueue_identity_receiving_scope(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -5281,6 +5299,7 @@ CREATE TABLE search.public_filter_observation (
     prepared_generation numeric,
     book_rank_copy_cut jsonb,
     stock_rank_execution uuid,
+    window_retry_after bigint,
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
@@ -7073,6 +7092,13 @@ CREATE INDEX discovery_population_uncertified ON search.discovery_population USI
 
 
 --
+-- Name: discovery_window_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_window_due ON search.public_filter_observation USING btree (search.discovery_window_prefix(queried), GREATEST(expires_at, window_retry_after), observation) WHERE ((partition_no = 0) AND (consumer_bootstrap = observation) AND (prepared_build IS NULL) AND (prepared_rows IS NULL) AND (stock_rank_execution IS NULL) AND (book_rank_copy_cut IS NULL));
+
+
+--
 -- Name: facet_expiry; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7266,6 +7292,13 @@ CREATE INDEX public_filter_coverage_page_observation ON search.public_filter_cov
 --
 
 CREATE UNIQUE INDEX public_filter_execution_page ON search.public_filter_execution USING btree (partition_no, page_id, page_ordinal) WHERE (page_id IS NOT NULL);
+
+
+--
+-- Name: public_filter_mixed_receivers; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_mixed_receivers ON search.public_filter_coverage_home USING btree (partition_no, registration) INCLUDE (baseline_bootstrap) WHERE ((source_home = 0) AND (NOT behind) AND (acknowledged_baseline = baseline_bootstrap));
 
 
 --

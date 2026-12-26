@@ -824,6 +824,14 @@ a missing or uncertain Search record remains pending. Abort persists an admissio
 unknown physical custody as pending. The committed Search reader cannot prove closure/transfer from an absent
 or expired observation, so Source cannot finalize that abort on such an answer.
 
+An attached Discovery request can retire its own expired cut through the
+[Search custody worker](../search/public-filter-custody.ts). The worker needs the original
+retained observation and matching consumer, request, owner epoch and publication locator.
+Its cleanup drains each reader and child before deleting that observation and its attached
+Source cut in one statement. Independent publications retain their native lifecycle. The
+mixed coverage lookup can find acknowledged publication candidates from the home-zero
+receiver index, then verifies each current proof in full.
+
 Repair retains scalar native key/projection frontiers and Source-content digests, without copying projection
 bodies. It enumerates raw original keys, including hidden/rejected inputs, independently of execution hits.
 Native Source advancement commits at the subject's own home through the command fence; only that committed

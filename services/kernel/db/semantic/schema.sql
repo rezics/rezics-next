@@ -19475,6 +19475,13 @@ CREATE INDEX public_filter_population_fenced ON semantic.public_filter_privacy_h
 
 
 --
+-- Name: public_filter_population_start_cut; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX public_filter_population_start_cut ON semantic.public_filter_population_start USING btree (partition_no, bootstrap);
+
+
+--
 -- Name: public_filter_population_start_observation; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -19927,6 +19934,13 @@ CREATE INDEX subject_prepared_original ON semantic.public_filter_bootstrap USING
 --
 
 CREATE INDEX subject_retention_privacy_pin ON semantic.public_filter_home_enrollment USING btree (partition_no, source_position);
+
+
+--
+-- Name: subject_source_preparation_cut; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX subject_source_preparation_cut ON semantic.subject_source_preparation_v1 USING btree (partition_no, bootstrap);
 
 
 --
