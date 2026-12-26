@@ -1,3 +1,4 @@
+import { ChoiceHint, searchPrefixes } from './references';
 import { useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import type { State, View } from '@rezics/vault';
@@ -93,6 +94,7 @@ export function NewItem({
     }
     setItem(id);
   }
+  const prefixes = searchPrefixes(views.map((view) => view.directory.id));
   const searchable = views.length > 5;
   const filtered = searchable
     ? views.filter(
@@ -155,8 +157,8 @@ export function NewItem({
                     <span className="min-w-0 wrap-anywhere">
                       <ItemAudience view={view} audience={itemAudience(view, profile, item)} />
                       {ambiguous(view, item) && (
-                        <span className="block pl-6 text-xs text-muted-foreground">
-                          Vault ID · <bdi>{view.directory.id}</bdi>
+                        <span className="block pl-6">
+                          <ChoiceHint vault={prefixes.get(view.directory.id)} />
                         </span>
                       )}
                     </span>
