@@ -21,6 +21,7 @@ export type StoryRouteProps = {
   revealed: boolean;
   onReveal: (value: boolean) => void;
   busy: boolean;
+  canRevisit?: boolean;
   actions?: ReactNode;
 };
 
@@ -39,40 +40,40 @@ const lane = (size: number, index: number) => (size === 1 ? 50 : index === 0 ? 2
 function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
   const { copy, currentStep, busy, onRevisit } = view;
   const current = currentStep === visit.step;
+  const locked = !current && view.canRevisit === false;
+  const label = current ? copy.current : locked ? copy.locked : copy.revisit;
   return (
     <button
       type="button"
       className={cn(
         card,
         focus,
-        'gap-1.5 border-teal-700/40 font-medium hover:bg-teal-700/10 disabled:opacity-60 dark:border-teal-300/40',
+        '@container/visit gap-1.5 border-teal-700/40 font-medium enabled:hover:bg-teal-700/10 dark:border-teal-300/40',
+        busy && 'opacity-60',
         current &&
           'border-teal-700 bg-teal-50 font-semibold text-teal-900 dark:border-teal-300 dark:bg-teal-950 dark:text-teal-100',
       )}
       aria-current={current ? 'step' : undefined}
-      aria-label={[
-        copy.visit + ' ' + (visit.step + 1),
-        visit.title,
-        current ? copy.current : copy.revisit,
-        visit.ending && copy.ending,
-      ]
+      aria-label={[copy.visit + ' ' + (visit.step + 1), visit.title, label, visit.ending && copy.ending]
         .filter(Boolean)
         .join(' · ')}
-      title={current ? copy.current : copy.revisit}
-      disabled={busy}
+      title={label}
+      disabled={busy || locked}
       onClick={() => onRevisit(visit.step)}
     >
-      <span className="shrink-0 text-xs text-teal-700 tabular-nums whitespace-nowrap dark:text-teal-300">
-        {String(visit.step + 1).padStart(2, '0')}
-      </span>
-      <bdi className="min-w-0">{visit.title}</bdi>
-      {current ? (
-        <span className="shrink-0 rounded-md bg-teal-700 px-1.5 py-0.5 text-xs font-medium text-white">
-          {visit.ending ? copy.ending : copy.current}
+      <span className="flex min-w-0 items-center justify-center gap-1.5 @max-[10rem]/visit:flex-wrap">
+        <span className="shrink-0 text-xs text-teal-700 tabular-nums whitespace-nowrap dark:text-teal-300">
+          {String(visit.step + 1).padStart(2, '0')}
         </span>
-      ) : (
-        <Check aria-hidden className="size-4 shrink-0 text-teal-700 dark:text-teal-300" />
-      )}
+        <bdi className="min-w-0 @max-[10rem]/visit:order-last @max-[10rem]/visit:basis-full">{visit.title}</bdi>
+        {current ? (
+          <span className="shrink-0 rounded-md bg-teal-700 px-1.5 py-0.5 text-xs font-medium text-white">
+            {visit.ending ? copy.ending : copy.current}
+          </span>
+        ) : (
+          <Check aria-hidden className="size-4 shrink-0 text-teal-700 dark:text-teal-300" />
+        )}
+      </span>
     </button>
   );
 }
@@ -119,7 +120,9 @@ function Preview({ node, view, root }: { node: StoryNode; view: RouteView; root?
         ) : (
           <div className="grid min-w-0 flex-1 gap-1 px-2 py-1.5">
             {label}
-            <span className="text-xs text-muted-foreground">{copy.unavailable}</span>
+            {node.title !== copy.unavailable && (
+              <span className="text-xs text-muted-foreground">{copy.unavailable}</span>
+            )}
           </div>
         )}
         {!root && !loop && node.choices.length > 0 && (
@@ -156,8 +159,9 @@ function Destination({ choice, view, past }: { choice: Choice; view: RouteView; 
       <div
         ref={slot}
         tabIndex={-1}
-        className="flex w-full min-w-0 justify-center rounded-xl focus-visible:outline-ring"
+        className="grid w-full min-w-0 grid-cols-1 justify-items-center gap-1 rounded-xl focus-visible:outline-ring"
       >
+        {choice.disabled && <span className="text-xs text-muted-foreground">{copy.disabled}</span>}
         {node ? (
           <Preview node={node} view={view} />
         ) : (
@@ -248,16 +252,18 @@ function MoreChoices({
   choices,
   view,
   from,
+  continues,
 }: {
   choices: readonly Choice[];
   view: RouteView;
   from: number | undefined;
+  continues: boolean;
 }) {
   const [limit, setLimit] = useState(0);
   const list = useId();
   return (
     <div className="relative grid w-full">
-      {from && (
+      {from && continues && (
         <span
           aria-hidden
           className={cn(
@@ -377,7 +383,14 @@ function Diagram({
                 </div>
               ))}
             </div>
-            {extra.length > 0 && <MoreChoices choices={extra} view={view} from={next ? position : undefined} />}
+            {extra.length > 0 && (
+              <MoreChoices
+                choices={extra}
+                view={view}
+                from={next ? position : undefined}
+                continues={!!route[index + 1]?.main.length}
+              />
+            )}
           </Fragment>
         );
       })}

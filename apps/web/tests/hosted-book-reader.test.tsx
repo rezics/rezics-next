@@ -186,30 +186,33 @@ test('the story route protects previews and distinguishes two visits to the same
   const revisit = mock((_step: number) => {});
   const offer = { id: 'quay', label: 'Follow the tide', target: ids.harbor };
   const scene = { id: ids.first, title: 'The signal desk' };
-  const renderContents = (revealed: boolean) => (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (
-    <GamebookContents
-      address={address}
-      locale="en"
-      route={
-        <StoryRoute
-          locale="en"
-          steps={[
-            { ...scene, step: 4, choices: [{ id: 'wait', label: 'Wait until dawn', taken: true, target: scene.id }] },
-            { ...scene, step: 9, choices: [offer] },
-          ]}
-          currentStep={9}
-          busy={false}
-          onRevisit={revisit}
-          revealedNodes={new Map([[ids.harbor, { id: ids.harbor, title: 'A hidden harbor', href, choices: [] }]])}
-          revealed={revealed}
-          onReveal={() => {}}
-          onExpand={() => {}}
-        />
-      }
-    >
-      {chapters}
-    </GamebookContents>
-  );
+  const renderContents =
+    (revealed: boolean, canRevisit = true) =>
+    (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (
+      <GamebookContents
+        address={address}
+        locale="en"
+        route={
+          <StoryRoute
+            locale="en"
+            steps={[
+              { ...scene, step: 4, choices: [{ id: 'wait', label: 'Wait until dawn', taken: true, target: scene.id }] },
+              { ...scene, step: 9, choices: [offer] },
+            ]}
+            currentStep={9}
+            canRevisit={canRevisit}
+            busy={false}
+            onRevisit={revisit}
+            revealedNodes={new Map([[ids.harbor, { id: ids.harbor, title: 'A hidden harbor', href, choices: [] }]])}
+            revealed={revealed}
+            onReveal={() => {}}
+            onExpand={() => {}}
+          />
+        }
+      >
+        {chapters}
+      </GamebookContents>
+    );
   const render = await mount(book.source, book.contents(), { renderContents: renderContents(false) });
   const route = () => host.querySelector<HTMLElement>('[data-slot="story-route"]')!;
   expect(route().textContent).not.toContain('A hidden harbor');
@@ -224,6 +227,9 @@ test('the story route protects previews and distinguishes two visits to the same
   await click(visits[0]!);
   await click(visits[1]!);
   expect(revisit.mock.calls).toEqual([[4], [9]]);
+  await render({ renderContents: renderContents(false, false) });
+  expect(visits[0]!.disabled).toBe(true);
+  expect(visits[1]!.disabled).toBe(false);
   const exact = { ...book.contents(ids.nested), selection: (await book.chapter(true)).selection };
   await render({ address: exact, renderContents: renderContents(false) });
   await waitForReader(() => host.querySelector('[data-slot="book-outline"]'), 'chapter return');
