@@ -1,5 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
+import { choiceBlock } from '@rezics/narrata';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -62,6 +63,7 @@ type Scenario =
   | 'conflict'
   | 'first-save-changed'
   | 'many'
+  | 'branching'
   | 'empty'
   | 'placed'
   | 'saved'
@@ -132,6 +134,63 @@ async function manuscriptResponses(scenario: Scenario) {
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
+  }
+
+  if (scenario === 'branching') {
+    const body = fromPlainText(chapter.text + '\nThe conductor held out a gloved hand. “Which bank?”', 'blocks');
+    const block = choiceBlock('crossing', {
+      choicePointId: 'choice-point:' + '1'.repeat(32),
+      options: [
+        {
+          id: 'option:' + '2'.repeat(32),
+          label: 'Ask about the return ticket',
+          outcome: { kind: 'call', occurrenceId: id(903) },
+          effects: [{ key: 'tickets', op: 'add', value: 1 }],
+        },
+        {
+          id: 'option:' + '3'.repeat(32),
+          label: 'Board the ferry alone',
+          outcome: { kind: 'goto', occurrenceId: id(904) },
+          enabledIf: [{ key: 'tickets', op: 'ge', value: 1 }],
+          disabledReason: 'The conductor needs to see your ticket.',
+        },
+        { id: 'option:' + '4'.repeat(32), label: 'Stay on the pier', outcome: { kind: 'continue' } },
+      ],
+    }, 'Ask about the return ticket / Board the ferry alone / Stay on the pier');
+    const ending = fromPlainText('The river took the shape of a road.', 'blocks');
+    await save(id(73), {
+      title: chapter.title,
+      body: { ...body, doc: { type: 'doc', content: [...body.doc.content!, block, ...ending.doc.content!] } },
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+    items.push({
+      kind: 'chapter', availability: 'available', occurrenceId: id(74), parentId: null,
+      position: 0, title: chapter.title, target: target(versions.get(id(73))![0]!),
+    });
+    for (const [position, title] of ['East bank', 'West bank'].entries()) {
+      const part = id(800 + position);
+      items.push({ kind: 'part', availability: 'available', occurrenceId: part, parentId: null, position: position + 1, title, target: null });
+      const section = id(810 + position);
+      items.push({
+        kind: 'part', availability: 'available', occurrenceId: section, parentId: part,
+        position: 0, title: 'The winter service', target: null,
+      });
+      for (let offset = 0; offset < 10; offset++) {
+        const number = position * 10 + offset;
+        const documentId = id(500 + offset);
+        const title = ['First light', 'The empty booth', 'An hour on the water', 'At the landing', 'Second crossing',
+          'A lantern at dusk', 'An unsigned letter', 'The winter timetable', 'Returning', 'The last bell'][offset]!;
+        if (!versions.has(documentId)) await save(documentId, {
+          title, body: fromPlainText(title + '. The river had gone quiet.', 'blocks'),
+          licence: 'LicenseRef-rezics-terms', subjectIds: [],
+        });
+        items.push({
+          kind: 'chapter', availability: 'available', occurrenceId: id(900 + number),
+          parentId: section, position: offset, title, target: target(versions.get(documentId)![0]!),
+        });
+      }
+    }
   }
 
   if (scenario === 'endings') {
@@ -272,6 +331,16 @@ async function manuscriptResponses(scenario: Scenario) {
       const cursor = searchParams.get('cursor');
       if (cursor === 'remaining') return page(rows.slice(20));
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
+    }
+    if (scenario === 'branching' && method === 'GET' && pathname === `${catalogue}/outline` &&
+        searchParams.get('kind') === 'structure' && searchParams.get('revisionId') === headRevisionId) {
+      const cursor = searchParams.get('cursor');
+      if (cursor && cursor !== 'west-bank') return missing();
+      return Response.json({
+        catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null,
+        items: cursor ? items.slice(20) : items.slice(0, 20),
+        nextCursor: cursor ? null : 'west-bank',
+      });
     }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)

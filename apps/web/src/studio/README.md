@@ -449,21 +449,39 @@ original Post. A missing source does not prevent reading the chapter or editing 
 
 ## Interactive chapter choices
 
-An admitted interactive chapter can open Choices in the writing workbench. Studio edits localized option labels,
-destinations, conditions and effects through a Narrata authoring binding. The binding admits the work, chapter
-occurrence, exact native Post revision and selected content language on every request. A write also checks the
-expected author revision. Narrata allocates stable point and option IDs, validates the record and handles retries
-under the same command ID. The Choice Graph service provides access-controlled published graph reads.
+Open an original manuscript chapter or an editable Post chapter in a Book. Put the caret in a top-level
+paragraph and choose **Reader choice** beside Atlas, or type `/choice`. A choice between two sentences
+splits the paragraph. An existing selection, list, quote or table cannot be replaced with a choice.
 
-Studio inserts a version `1` `narrata-choice` extension block after a selected root block or at the chapter end.
-The editing transaction requires the reviewed draft snapshot and preserves native undo. The block keeps a stable
-ID, the Narrata choice-point ID in `payload.choicePointId` and a localized fallback. An author saves its position
-with the ordinary chapter draft. If the chapter changes while the authoring request is pending, the resulting
-record stays staged and the author can place its marker after reopening Choices.
+Write each option in the chapter language. Open the next step under the option to choose what follows.
 
-The production entry requires a durable Narrata authoring binding. Release preparation must check the saved
-markers and required anchors across the exact language variants against the Narrata records before activation.
-[Narrata integration contract](https://github.com/rezics/narrata/blob/main/docs/integrations/rezics.md)
+- **Keep reading** continues in this chapter until the next choice. When all options continue, the author
+  can allow several selections and set a minimum and maximum.
+- **Go to a chapter** jumps to that placement. **Visit a chapter and return** also remembers where to
+  resume. At the end of a visit the reader can return to the remaining text.
+- **Return or finish** resumes the previous visit immediately, or finishes if there is none.
+  **End the story** finishes immediately, including during a visit.
+
+Find a chapter by title or number in the loaded outline. Use **Load more chapters** for later entries.
+The number and part path distinguish two placements of the same source. A destination stores the occurrence
+in the draft outline. Opening the picker reads outline metadata only. An unloaded destination keeps its
+identity when editing the wording.
+
+Open **Reply and rules** to write a response, hide or disable an option until its conditions hold, or change
+named integer counters. Counters begin at zero. Every condition in a group must hold. Changes run in the
+order of the chosen options in the text, then in the order the author added them to each option.
+
+Use **Edit choice** in the text to revise, move or remove a choice. **Place after** offers the chapter start
+and the other top-level blocks. Applying a change adds one step to the editor history. Save the chapter
+draft, review the saved version in the outline, then prepare the Book release. A draft preview shows the
+option wording. The interactive reading session belongs to the Gamebook release.
+
+Each native Blocks [choice](../../../../packages/narrata/src/choice.ts) contains its full set of options.
+To create another body language, copy the source passage into the translated draft with rich text paste.
+Translate the labels, replies and explanations for disabled options. Keep choice and option identities,
+order, selection limits, destinations, conditions and effects aligned across languages. Ordinary block IDs
+and the amount of prose between choices can differ. Insert a fresh choice for a new decision in the same
+chapter, since pasting an existing one there would duplicate its identity.
 
 ## Working preview
 
