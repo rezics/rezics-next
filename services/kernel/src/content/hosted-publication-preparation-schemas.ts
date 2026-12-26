@@ -11,6 +11,7 @@ export function HostedPublicationPreparationStartSchema() {
     t.Object(
       {
         stageId: HostedIdSchema,
+        gamebookEntryId: t.Optional(HostedIdSchema),
         expectedRevisionId: HostedIdSchema,
         expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
         mode: t.Union([t.Literal('whole'), t.Literal('selection')]),
@@ -63,6 +64,7 @@ function staging() {
         t.Literal('failed'),
       ]),
       mode: t.Union([t.Literal('whole'), t.Literal('selection')]),
+      gamebookEntryId: t.Optional(HostedIdSchema),
       sourceRevisionId: t.Optional(HostedIdSchema),
       expectedHeadRevisionId: t.Optional(HostedIdSchema),
       expectedPublicationId: t.Optional(t.Union([HostedIdSchema, t.Null()])),

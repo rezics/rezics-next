@@ -22,6 +22,14 @@ export const atlasAccess = {
   write: 'app_data:write',
 } as const;
 
+// Native Book progress has its own exposure and does not enroll the client for Application Data.
+export const gamebookAccess = {
+  clientId: WEBSITE_CLIENT_ID,
+  operation: 'gamebook_progress',
+  read: 'progress_session:read',
+  write: 'progress_session:update',
+} as const;
+
 const products = [launcherAccess, atlasAccess, gameSaveAccess] as const;
 export type ApplicationAccess = (typeof products)[number];
 

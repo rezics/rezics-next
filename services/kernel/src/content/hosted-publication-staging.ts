@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
+import { prepareGamebookStep, applyGamebookStep } from './hosted-gamebook-staging.ts';
 import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
 import {
   readStagedTarget,
@@ -64,6 +66,8 @@ type StageRow = QueryResultRow & {
   source_revision_id: string;
   expected_head_revision_id: string;
   expected_publication_id: string | null;
+  gamebook_entry_id: string | null;
+  gamebook_frontier: string | null;
   mode: HostedPublicationStagingMode;
   source_ordered_generation_id: string;
   source_ordered_sequence: string;
@@ -118,6 +122,7 @@ export type HostedPublicationAdvancePhase =
   | 'candidate_begin'
   | 'candidate_page'
   | 'language_targets'
+  | 'gamebook'
   | 'exhausted'
   | 'terminal';
 export type HostedPublicationAdvanceReceipt = Readonly<{
@@ -160,13 +165,14 @@ export type HostedPublicationStagingAdvancePreparation = Readonly<{
   targetKeys: readonly string[];
   observations: readonly HostedChapterAttachmentObservation[];
   targetUnavailable: boolean;
+  gamebookStep?: Awaited<ReturnType<typeof prepareGamebookStep>> | null;
   languageTargets?: import('./hosted-publication-language-targets.ts').HostedPublicationLanguagePreparation | null;
 }>;
 const PART_TARGET = { source_key: null, document_id: null, target_revision_id: null, sha256: null };
 
 const STAGE_SELECT = `
     SELECT route,catalogue_id,stage_id,initiator_account_id,owner_epoch::text AS owner_epoch,
-    source_revision_id,expected_head_revision_id,expected_publication_id,mode,
+    source_revision_id,expected_head_revision_id,expected_publication_id,mode,gamebook_entry_id,gamebook_frontier::text,
     source_ordered_generation_id,
     source_ordered_sequence::text,status,input_version::text,
     input_count::text,input_frozen_version::text,input_frontier::text,
@@ -217,6 +223,7 @@ function checkpoint(row: StageRow): HostedPublicationStagingCheckpoint {
     locator: { catalogueId: row.catalogue_id, stageId: row.stage_id },
     state: row.status,
     mode: row.mode,
+    ...(row.gamebook_entry_id ? { gamebookEntryId: row.gamebook_entry_id } : {}),
     sourceRevisionId: row.source_revision_id,
     expectedHeadRevisionId: row.expected_head_revision_id,
     expectedPublicationId: row.expected_publication_id,
@@ -417,6 +424,8 @@ export async function beginHostedPublicationStaging(
   const route = validateLocator(input);
   requireRoute(input.expectedHeadRevisionId, route);
   if (input.expectedPublicationId !== null) requireRoute(input.expectedPublicationId, route);
+  if (input.gamebookEntryId !== undefined && routeOf(input.gamebookEntryId) !== route)
+    throw new InvalidGamebookError({ reason: 'missing_entry', occurrenceId: input.gamebookEntryId });
   if (input.mode !== 'whole' && input.mode !== 'selection') throw stagingConflict('Unknown staging mode');
   const expiry = canonicalExpiry(input.expiresAt);
 
@@ -446,6 +455,7 @@ export async function beginHostedPublicationStaging(
       existing.source_revision_id !== input.expectedHeadRevisionId ||
       !sameOptional(existing.expected_publication_id, input.expectedPublicationId) ||
       existing.mode !== input.mode ||
+      existing.gamebook_entry_id !== (input.gamebookEntryId ?? null) ||
       expiry !== existing.expires_at
     )
       throw stagingConflict('Staging ID was already used for different source inputs');
@@ -475,8 +485,8 @@ export async function beginHostedPublicationStaging(
     `INSERT INTO content.hosted_publication_staging
        (route,catalogue_id,stage_id,initiator_account_id,owner_epoch,source_revision_id,
         expected_head_revision_id,expected_publication_id,mode,
-        source_ordered_generation_id,source_ordered_sequence,status,expires_at)
-     SELECT $1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12::timestamptz
+        source_ordered_generation_id,source_ordered_sequence,status,expires_at,gamebook_entry_id,gamebook_frontier)
+     SELECT $1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12::timestamptz,$13::uuid,CASE WHEN $13::uuid IS NOT NULL THEN -1 END
      WHERE $12::timestamptz>clock_timestamp()
      ON CONFLICT (route,catalogue_id,stage_id) DO NOTHING
      RETURNING stage_id`,
@@ -493,6 +503,7 @@ export async function beginHostedPublicationStaging(
       pinned.sequence,
       initialStatus,
       expiry,
+      input.gamebookEntryId ?? null,
     ],
   );
   const row = await stageSnapshot(client, route, input);
@@ -502,6 +513,7 @@ export async function beginHostedPublicationStaging(
     row.source_revision_id !== input.expectedHeadRevisionId ||
     !sameOptional(row.expected_publication_id, input.expectedPublicationId) ||
     row.mode !== input.mode ||
+    row.gamebook_entry_id !== (input.gamebookEntryId ?? null) ||
     expiry !== row.expires_at
   )
     throw stagingConflict('Staging ID was already used for different source inputs');
@@ -764,14 +776,21 @@ export async function prepareHostedPublicationStagingAdvance(
         pageFingerprint: plan ? stagingPlanFingerprint(plan) : null,
         candidates: plan?.failure ? [] : plan ? plan.candidates : [],
         targetKeys,
-        languageTargets: stage.status === 'ready' && BigInt(stage.language_occurrence_count) > 0n,
+        gamebookEntryId: stage.gamebook_entry_id,
+        gamebookFrontier: !stage.is_expired && stage.status === 'ready' ? stage.gamebook_frontier : null,
+        languageTargets: !stage.is_expired && stage.status === 'ready' && BigInt(stage.language_occurrence_count) > 0n,
       };
     })
   ).value;
   if (!preview) return null;
-  const languageTargets = preview.languageTargets
-    ? await prepareHostedPublicationLanguageTargets(deps, actor, locator, deadline)
-    : null;
+  const gamebookStep =
+    preview.gamebookEntryId && preview.gamebookFrontier !== null
+      ? await prepareGamebookStep(deps, { actor, deadline }, locator, preview.gamebookEntryId, preview.gamebookFrontier)
+      : null;
+  const languageTargets =
+    !gamebookStep && preview.languageTargets
+      ? await prepareHostedPublicationLanguageTargets(deps, actor, locator, deadline, preview.gamebookEntryId !== null)
+      : null;
 
   let observations: readonly HostedChapterAttachmentObservation[] = [];
   let targetUnavailable = false;
@@ -800,6 +819,7 @@ export async function prepareHostedPublicationStagingAdvance(
       ),
     ),
     targetUnavailable,
+    gamebookStep,
     languageTargets,
   });
 }
@@ -1321,6 +1341,18 @@ async function insertCandidates(
     );
 }
 
+export async function advanceHostedGamebookStep(
+  client: AccessClient,
+  actor: Actor,
+  locator: HostedPublicationStagingLocator,
+  step: NonNullable<HostedPublicationStagingAdvancePreparation['gamebookStep']>,
+) {
+  const stage = await lockStage(client, locator);
+  assertActorBinding(stage, actor);
+  await requireCurrentPinnedSource(client, stage);
+  await applyGamebookStep(client, locator, step);
+}
+
 export async function advanceHostedPublicationLanguageTargets(
   client: AccessClient,
   actorInput: Actor,
@@ -1355,6 +1387,7 @@ export async function sealHostedPublicationStaging(
   if (live.status === 'expired') throw new HostedPublicationStagingExpiredError();
   if (live.status === 'sealed') return { replayed: true, seal: await readSeal(client, live) };
   if (live.status !== 'ready') throw stagingConflict('Source coverage and selection closure are not complete');
+  if (live.gamebook_frontier !== null) throw stagingConflict('Gamebook validation is incomplete');
   if (BigInt(live.language_occurrence_count) > 0n) {
     const languageProgress = await client.query<{ complete: boolean }>(
       `SELECT complete FROM content.hosted_publication_language_progress WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,

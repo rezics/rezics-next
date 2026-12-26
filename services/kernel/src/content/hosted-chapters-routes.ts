@@ -12,6 +12,7 @@ import {
   headers,
   responseHeaders,
   failures,
+  gamebookFailure,
   readDetail,
   ownerDetail,
   authorDetail,
@@ -314,7 +315,11 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         headers,
         body: strictContentSchema(HostedPublishChapterSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.publish_chapter' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
@@ -343,7 +348,11 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         headers,
         body: strictContentSchema(HostedReplacePublishedChapterSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.replace_published_chapter' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
@@ -372,7 +381,11 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         headers,
         body: strictContentSchema(HostedPublishSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.publish' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {

@@ -13,8 +13,13 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
 import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import { validateHostedTarget } from './hosted-target.ts';
-import { prepareHostedPublicationPoint, type HostedPublicationPointPreparation } from './hosted-publication-point.ts';
-import type { HostedPointSelectionReads, HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
+import {
+  prepareHostedPublicationPoint,
+  type HostedPublicationPointPreparation,
+  type HostedPublicationPointReads,
+} from './hosted-publication-point.ts';
+import { requireGamebookEntry, validateGamebookChapters } from './hosted-gamebook.ts';
+import type { HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
 import { HostedVersionPublicationWriteError } from './hosted-version-publication-write-model.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
@@ -149,7 +154,7 @@ export async function prepareHostedPublicationPointCommand(
   actor: Actor,
   catalogueId: string,
   operation: HostedPublicationPointInput,
-  reads: HostedPointSelectionReads,
+  reads: HostedPublicationPointReads,
   context: HostedCommandContext,
 ) {
   // Receipt preflight and every authorization attempt must select the same chapter and ancestors.
@@ -224,7 +229,7 @@ export async function publishHostedPublicationPoint(
   actor: Actor,
   catalogueId: string,
   operation: HostedPublicationPointInput,
-  reads: HostedPointSelectionReads,
+  reads: HostedPublicationPointReads,
   context: HostedCommandContext,
 ) {
   const command = await prepareHostedPublicationPointCommand(deps, actor, catalogueId, operation, reads, context);
@@ -277,6 +282,7 @@ export async function publishHostedPublicationPoint(
           recordedTransactionId: transactionId,
           recordedAt: authoritativeTimeValue(time),
           selection: prepared.selection,
+          gamebookEntryId: prepared.gamebookEntryId,
         });
         if (prepared.languageRows !== null)
           await commitHostedChapterLanguageNamespace(
@@ -400,6 +406,17 @@ async function mutate(
           { actor, deadline: context.deadline },
           catalogueId,
         );
+        const entryId = mutation.input.gamebookEntryId;
+        if (entryId !== undefined) {
+          const chapters = placements.filter((placement) => placement.kind === 'chapter');
+          const selected = new Set(chapters.map((chapter) => chapter.occurrenceId));
+          const membership = async () => selected;
+          await requireGamebookEntry(entryId, membership);
+          await validateGamebookChapters(deps, { actor, deadline: context.deadline }, chapters, languages.rows, {
+            entryId,
+            membership,
+          });
+        }
         if (placements.some((placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined)) {
           languageRows = languages.rows;
           placements = freezeHostedChapterLanguageNamespaces(placements, revisionId);
@@ -484,7 +501,12 @@ async function mutate(
           catalogueId,
           prepared.get(time)!,
           mutation.kind === 'publish'
-            ? { ...recorded, kind: 'publication', expectedPublicationId: mutation.input.expectedPublicationId }
+            ? {
+                ...recorded,
+                kind: 'publication',
+                expectedPublicationId: mutation.input.expectedPublicationId,
+                gamebookEntryId: mutation.input.gamebookEntryId ?? null,
+              }
             : { ...recorded, kind: 'structure' },
         );
       }

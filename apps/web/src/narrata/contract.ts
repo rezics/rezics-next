@@ -1,51 +1,49 @@
+import { checkDocument, type DocumentSnapshot } from '@rezics/document';
+import { canonicalLanguageKey } from '@rezics/definitions/language';
+import { isSaveChange, type SaveChange, type SavePage, type SaveReceipt } from '@rezics/narrata';
 import * as v from 'valibot';
-import {
-  narrataArtifact,
-  narrataChoiceRefs,
-  narrataDigest,
-  narrataExecution,
-  narrataKey,
-  narrataLanguage,
-} from './book';
+import type { BookLanguagePreference } from '../books/reader/languages';
+import { hostedId } from '../books/reader/native-api';
+import type { Locale } from '../paraglide/runtime';
 
 export const narrataApiPrefix = '/api/narrata/';
-export const narrataCursor = v.pipe(v.string(), v.regex(/^commit:[0-9a-f]{64}$/));
-export const narrataGraphGrant = 'x-rezics-narrata-full-graph';
-export const narrataProvider = 'hosted-book';
-export const narrataContent = v.strictObject({
-  kind: v.picklist(['body', 'label']),
-  provider: v.literal(narrataProvider),
-  key: narrataKey,
+export type Edition = { catalogueId: string; release: string };
+export type ReaderScope = Edition & {
+  gamebookEntryId: string;
+  locale: Locale;
+  preference?: BookLanguagePreference | undefined;
+};
+const language = v.pipe(
+  v.string(),
+  v.check((key) => canonicalLanguageKey(key) === key),
+);
+export const languageCursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
+export const languagePage = v.strictObject({
+  items: v.pipe(v.array(language), v.maxLength(20)),
+  nextCursor: v.nullable(languageCursor),
 });
-export const narrataContentRequest = v.strictObject({
-  artifactId: narrataArtifact,
-  language: narrataLanguage,
-  items: v.pipe(v.array(narrataContent), v.maxLength(256)),
+export const chapterData = v.strictObject({
+  occurrenceId: hostedId,
+  title: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+  language: v.nullable(language),
+  href: v.pipe(v.string(), v.regex(/^\/[a-zA-Z-]+\/books\/[a-f0-9-]+\/read\?/)),
+  document: v.custom<DocumentSnapshot>(checkDocument),
 });
-export const narrataMapRequest = v.strictObject({
-  artifactId: narrataArtifact,
-  cursor: narrataCursor,
+export const saveRequest = v.strictObject({
+  key: v.pipe(v.string(), v.uuid()),
+  input: v.custom<SaveChange>(isSaveChange),
 });
-export const narrataOpen = v.object({
-  artifactId: narrataArtifact,
-  publicationId: narrataDigest,
-  workId: narrataKey,
-  execution: narrataExecution,
-  library: v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255))), v.length(16)),
-  namesId: v.nullable(narrataDigest),
-});
-export const graphDescription = v.object({
-  artifact_id: narrataArtifact,
-  format_version: v.literal(1),
-  index_object_id: narrataDigest,
-  choicesByNode: v.optional(narrataChoiceRefs),
-  labels: v.pipe(
-    v.array(
-      v.object({
-        cluster: v.pipe(v.string(), v.regex(/^cluster:[0-9a-f]{32}$/)),
-        object_id: narrataDigest,
-      }),
-    ),
-    v.maxLength(4096),
-  ),
-});
+export type ChapterData = v.InferOutput<typeof chapterData>;
+export type LanguagePage = v.InferOutput<typeof languagePage>;
+export type SaveRequest = v.InferOutput<typeof saveRequest>;
+export type GamebookSource = {
+  chapter(id: string, preference?: BookLanguagePreference): Promise<ChapterData>;
+  languages(id: string, cursor?: string): Promise<LanguagePage>;
+  read(step?: number): Promise<SavePage>;
+  save(request: SaveRequest): Promise<SaveReceipt>;
+};
+export class ReaderFailure extends Error {
+  constructor(readonly kind: 'conflict' | 'limit' | 'denied' | 'unavailable' | 'uncertain') {
+    super('Gamebook read or save failed: ' + kind);
+  }
+}

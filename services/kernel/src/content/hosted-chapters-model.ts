@@ -76,6 +76,7 @@ export type HostedDraftPointUpdateInput = Readonly<{
   chapterRole?: HostedChapterRole | null;
 }>;
 export type HostedPublishInput = Readonly<{
+  gamebookEntryId?: string;
   expectedRevisionId: string;
   expectedPublicationId: string | null;
   occurrenceIds: readonly string[];
