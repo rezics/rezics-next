@@ -141,8 +141,9 @@ export function useReadingPosition({ session, reading, display, active, heading,
     const appearance = root
       .closest('.book-reading-display')
       ?.parentElement?.querySelector<HTMLDetailsElement>('[data-slot="book-display-settings"]');
-    const restored = !appearance?.open && position.anchor && restore(blocks, position.anchor);
-    if (changed) {
+    const presentingTrial = !last && !!session.source.offer;
+    const restored = !presentingTrial && !appearance?.open && position.anchor && restore(blocks, position.anchor);
+    if (changed && !presentingTrial) {
       if (restored) announce(restored);
       else if (inline || !current || last?.visit === visit || position.anchor) {
         // The new paragraph itself is the one announcement, with no duplicate live region.

@@ -171,18 +171,33 @@ export type PrepareChapter = (
 ) => DocumentSnapshot;
 
 export async function openStormLedger(locale: Locale, interruption?: Interruption, prepare?: PrepareChapter) {
+  return openIllustratedStory(
+    locale,
+    (language) =>
+      story.map((scene, index) => {
+        const original = manuscript(scene, language);
+        const document = prepare ? prepare(scene, language, original, occurrence) : original;
+        return { occurrenceId: occurrence(scene), source: index, title: scenes[scene].title[language], document };
+      }),
+    interruption,
+  );
+}
+
+type Leaf = { occurrenceId: string; source: number; title: string; document: DocumentSnapshot };
+export async function openIllustratedStory(
+  locale: Locale,
+  leaves: (language: NarrataLanguage) => Leaf[],
+  interruption?: Interruption,
+) {
   const initial: NarrataLanguage = locale.startsWith('zh-') ? 'zh-Hans' : 'en';
   async function chapters(language: NarrataLanguage) {
     return Promise.all(
-      story.map(async (scene, index) => {
-        const original = manuscript(scene, language);
-        const document = prepare ? prepare(scene, language, original, occurrence) : original;
+      leaves(language).map(async ({ occurrenceId, document, source, title }) => {
         const { exact } = await createIllustrativeBookBody(
           document,
-          id(index + 10),
-          id(index + (language === 'en' ? 20 : 30)),
+          id(source + 100),
+          id(source + (language === 'en' ? 200 : 300)),
         );
-        const occurrenceId = occurrence(scene);
         const address: BookChapterAddress = {
           kind: 'chapter',
           publication,
@@ -191,7 +206,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
         return {
           occurrenceId,
           address,
-          title: scenes[scene].title[language],
+          title,
           document,
           language,
           href: hostedBookAddressHref(address, locale),
@@ -206,7 +221,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
   let revision = 0;
   const visits: Visit[] = [];
   if (interruption === 'withdrawn' || interruption === 'withdrawn-detour') {
-    let current = start(occurrence('signal'));
+    let current = start(translations[initial][0]!.occurrenceId);
     for (const option of [1, 7, 4]) {
       const row = translations[initial].find((row) => row.occurrenceId === current.position.occurrenceId)!;
       current = advance(compileChapter(row.document), current, cursor, ['option:' + token(option)]);
@@ -248,7 +263,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     async save({ key, input }) {
       const duplicate = receipts.get(key);
       if (duplicate) {
-        if (duplicate.revision !== revision) throw new ReaderFailure('conflict');
+        if (duplicate.revision !== revision) throw new ReaderFailure('conflict', true);
         return source.read();
       }
       if (interruption === 'conflict') {
@@ -269,7 +284,12 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
       return source.read();
     },
   };
-  const scope = { catalogueId: ids.catalogue, release: ids.release, gamebookEntryId: occurrence('signal'), locale };
+  const scope = {
+    catalogueId: ids.catalogue,
+    release: ids.release,
+    gamebookEntryId: translations[initial][0]!.occurrenceId,
+    locale,
+  };
   const contents: BookContentsAddress = {
     kind: 'contents',
     publication,

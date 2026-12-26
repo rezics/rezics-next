@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { narrataReaderCopy } from './reader-copy';
+import { narrataPlayLabel } from './book';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { StormLedgerPreview } from './storm-ledger-preview';

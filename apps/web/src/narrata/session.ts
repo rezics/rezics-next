@@ -114,7 +114,7 @@ export class Timeline {
     let step = cursor;
     while (step && !signal.aborted && missing.size) {
       if (this.source.hints && step < first) {
-        const query = [...missing];
+        const query = [...missing].filter((key) => /^(?:picked:[a-f0-9-]{36}\/)?option:[a-f0-9]{32}$/.test(key));
         for (let i = 0; i < query.length && !signal.aborted; i += 24) {
           const ask = query.slice(i, i + 24);
           const chosen = await this.source.hints(ask, generation, revision, signal);
@@ -171,15 +171,22 @@ export function chapterReader(source: GamebookSource, preference: Preference, in
 /** Replies and labels always come from an admitted parent in the current reading language. */
 export async function selectedOptions(
   read: ReturnType<typeof chapterReader>,
-  parent: Visit,
+  parent: Visit | undefined,
   visit: Visit,
 ): Promise<ChoiceOption[] | null> {
   if (!visit.selected.length) return [];
-  const previous = await read(parent.position.occurrenceId).catch((error) =>
-    problem(error) === 'denied' ? null : undefined,
-  );
+  const occurrence = parent?.position.occurrenceId ?? visit.chosenAt;
+  if (!occurrence) return [];
+  const previous = await read(occurrence).catch((error) => (problem(error) === 'denied' ? null : undefined));
   if (previous === null) return null;
-  const options = previous?.program.choices[parent.position.point]?.options;
+  // Option IDs are unique within a compiled chapter. A bookmark does not need to page
+  // through unrelated history to find its label, even when the parent was a long way back.
+  const choices = previous?.program.choices;
+  const options = (
+    parent
+      ? choices?.[parent.position.point]
+      : choices?.find((choice) => choice.options.some((option) => option.id === visit.selected[0]))
+  )?.options;
   return options?.filter((option) => visit.selected.includes(option.id)) ?? [];
 }
 
@@ -195,7 +202,9 @@ async function readStop(
   const view =
     chapter.document !== null ? passage(chapter.program, visit) : { ...decision(chapter.program, visit), blocks: [] };
   const selection =
-    play && step && visit.selected.length ? await selectedOptions(read, await timeline.at(visit.parent), visit) : [];
+    play && step && visit.selected.length
+      ? await selectedOptions(read, visit.chosenAt ? undefined : await timeline.at(visit.parent), visit)
+      : [];
   return { timeline, step, visit, chapter, passage: view, selection, preference };
 }
 

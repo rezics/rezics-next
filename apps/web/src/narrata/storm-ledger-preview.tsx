@@ -174,7 +174,7 @@ export function StormLedgerPreview({
     return bindPreviewNavigation({ router, document, deLocalizeUrl, onLocation: () => {}, onLimitation: () => {} });
   }, [router]);
   return router && visit ? (
-    <PatternStory visitor="Signed In" path={visit.entry}>
+    <PatternStory visitor={visit.reader.source.trial ? 'Signed Out' : 'Signed In'} path={visit.entry}>
       <RouterProvider router={router} />
     </PatternStory>
   ) : null;

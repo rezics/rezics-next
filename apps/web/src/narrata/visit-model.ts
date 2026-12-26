@@ -34,7 +34,11 @@ export async function visitRows(session: GamebookSession, reading: Reading, filt
       try {
         const chapter = await read(visit.position.occurrenceId);
         const selected =
-          parent && step ? await selectedOptions(read, parent, visit) : step === reading.step ? reading.selection : [];
+          step === reading.step && reading.chapter.document
+            ? reading.selection
+            : step
+              ? await selectedOptions(read, parent, visit)
+              : [];
         return {
           ...base,
           title: chapter.title,

@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { websiteSignInHref } from '../session/return-target';
 import { narrataPlayHref } from './book';
 import { useReading } from './browser-session';
@@ -12,6 +12,30 @@ export function StoryAccountActions({ session }: { session: GamebookSession }) {
   const [discard, setDiscard] = useState(false);
   const { reading, busy, problem, refresh } = useReading(session);
   const { trial, offer } = session.source;
+  const panel = useRef<HTMLElement>(null);
+  const [trialTitle, setTrialTitle] = useState<string>();
+  const presented = useRef(false);
+  useLayoutEffect(() => {
+    if (!panel.current || presented.current) return;
+    presented.current = true;
+    panel.current.focus({ preventScroll: true });
+    panel.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [reading, offer]);
+  useEffect(() => {
+    if (!offer) return;
+    let active = true;
+    const { cursor, visits, language } = offer.route;
+    const chapter = cursor ? visits[cursor - 1]!.position.occurrenceId : session.scope.gamebookEntryId;
+    void session.source.program(chapter, language ? { language, preferredLanguages: [] } : undefined).then(
+      (item) => {
+        if (active) setTrialTitle(item.title);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [session, offer]);
   if (!reading || (!trial && !offer)) return null;
   const { catalogueId, release, locale } = session.scope;
   const copy = storyAccountCopy(locale);
@@ -38,18 +62,29 @@ export function StoryAccountActions({ session }: { session: GamebookSession }) {
   }
   if (!offer || problem === 'uncertain') return null;
   return (
-    <aside className="grid min-w-0 gap-2 border-s-2 border-primary ps-3 text-sm">
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground tabular-nums">
+    <aside
+      ref={panel}
+      tabIndex={-1}
+      aria-label={copy.trialPosition}
+      className="grid min-w-0 gap-2 border-s-2 border-primary ps-3 text-sm wrap-anywhere outline-none"
+    >
+      <div className="grid gap-1 text-muted-foreground tabular-nums">
         <span>
           {copy.trialPosition} · {reader.visit} {offer.route.cursor + 1}
+          {trialTitle && (
+            <>
+              {' '}
+              · <bdi>{trialTitle}</bdi>
+            </>
+          )}
         </span>
         {page.count > 0 && (
           <span>
-            {copy.account} · {reader.visit} {page.cursor + 1}
+            {copy.account} · {reader.visit} {page.cursor + 1} · <bdi>{reading.chapter.title}</bdi>
           </span>
         )}
       </div>
-      <p>{offer.pending ? reader.uncertain : copy.transfer}</p>
+      <p>{offer.pending ? reader.uncertain : discard ? copy.confirmDiscard : copy.transfer}</p>
       <div className="flex flex-wrap gap-2">
         {!discard && (
           <Button

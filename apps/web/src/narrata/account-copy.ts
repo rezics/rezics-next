@@ -4,6 +4,16 @@ export function storyAccountCopy(locale: Locale) {
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
+    confirmDiscard: t(
+      'Discard the trial in this tab? Your account will stay as it is.',
+      '丢弃这个标签页的试玩记录？账户里的进度不会改变。',
+      '捨棄這個分頁的試玩記錄？帳戶裡的進度不會改變。',
+      'このタブのお試し記録を破棄しますか？アカウントの記録は変わりません。',
+      '이 탭의 체험 기록을 삭제할까요? 계정 기록은 유지됩니다.',
+      'Leseprobe in diesem Tab verwerfen? Dein Konto bleibt unverändert.',
+      'Supprimer l’essai de cet onglet ? Votre compte restera inchangé.',
+      '¿Descartar la prueba en esta pestaña? Se conservará el progreso de tu cuenta.',
+    ),
     trial: t(
       'Your trial lasts until you close this tab.',
       '试玩进度只保留到关闭此标签页。',
