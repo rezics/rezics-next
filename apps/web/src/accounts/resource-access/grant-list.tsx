@@ -12,33 +12,14 @@ import { useId, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
 import { usePageFind } from '../../search/header-search/page-find';
-import { routedId, type AccessSnapshot, type Grant, type Identity, type Subject } from './data';
+import { routedId, type AccessSnapshot, type Grant } from './data';
 import { grantReference } from './draft';
 import { PermissionExpansion, grantInterval } from './grant-review';
 import { transferableOwner } from './owner-transfer.ts';
-import { IdentityFacts } from './owner-transfer.tsx';
+import { IdentityFacts, needsReference, subjectIdentity, subjectPeers, subjectTitle } from './identity';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
-
-export function identityName(identity: Identity | undefined) {
-  if (identity?.state === 'deleted') return m.access_deleted_account();
-  if (identity?.state !== 'active') return m.access_unknown_account();
-  return identity.displayName || (identity.handle ? `@${identity.handle}` : m.access_unknown_account());
-}
-
-export function subjectTitle(subject: Subject, identity: Identity | undefined) {
-  if (subject.kind === 'active_accounts') return m.access_active_accounts();
-  if (subject.kind === 'realm') return subject.role === 'owner' ? m.access_realm_owners() : m.access_realm_members();
-  const name = identityName(identity);
-  return subject.kind === 'organization'
-    ? `${name} · ${subject.role === 'owner' ? m.access_org_owners() : m.access_org_members()}`
-    : name;
-}
-
-export function subjectIdentity(page: AccessSnapshot, subject: Subject) {
-  return subject.kind === 'account' || subject.kind === 'organization'
-    ? page.identities.find((item) => item.id === subject.id)
-    : undefined;
-}
 
 export function mayChangeGrant(page: AccessSnapshot, grant: Grant) {
   return page.mutationState === 'ready' && grant.manageable && grant.subject.kind !== 'realm';
@@ -102,6 +83,7 @@ export function GrantList({
     query: display,
     onSubmit: (text) => setFilter(text === display ? filter : text),
   });
+  const peers = subjectPeers(page);
   const rows = page.grants.map((grant) => {
     const identity = subjectIdentity(page, grant.subject);
     const title = subjectTitle(grant.subject, identity);
@@ -120,6 +102,7 @@ export function GrantList({
             label,
             status,
             grant.subject.kind === 'active_accounts' ? null : grant.subject.id,
+            grant.subject.kind === 'active_accounts' ? null : shortenIdentifier(grant.subject.id, peers),
             grant.role,
             ...grant.actions.flatMap((id) => [id, permissionPresentation(id).label]),
           ].some((part) => part?.toLocaleLowerCase().includes(query)),
@@ -147,8 +130,7 @@ export function GrantList({
         {visible.map(({ grant, identity, title, handle, label, status }, index) => {
           const { subject } = grant;
           const unnamed =
-            (subject.kind === 'account' || subject.kind === 'organization') &&
-            (identity?.state !== 'active' || (!identity.displayName && !identity.handle));
+            (subject.kind === 'account' || subject.kind === 'organization') && needsReference(identity, page);
           const description = `${prefix}-recipient-${index}`;
           const editable = mayChangeGrant(page, grant);
           const menuLabel = editable ? m.access_grant_actions() : m.report_more();
@@ -166,7 +148,16 @@ export function GrantList({
               : grant.actions.length === 1
                 ? permissionPresentation(grant.actions[0]!).label
                 : `${label} (${grant.actions.length})`;
-          const menuTitle = [menuLabel, context, group, permission, status].filter(Boolean).join(' · ');
+          const menuTitle = [
+            menuLabel,
+            context,
+            unnamed && shortenIdentifier(subject.id, peers),
+            group,
+            permission,
+            status,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <li
               key={grantReference(grant)}
@@ -193,9 +184,7 @@ export function GrantList({
                   {identity?.state === 'deleted' && (
                     <Tombstone shape="row" reason="deleted" labels={{ deleted: title }} />
                   )}
-                  {unnamed && (
-                    <code className="block select-all break-all text-xs text-muted-foreground">{subject.id}</code>
-                  )}
+                  {unnamed && <ResourceIdentifier value={subject.id} label={m.access_recipient()} peers={peers} />}
                   {handle && <bdi className="text-muted-foreground">{handle}</bdi>}
                   {!editable && <p className="basis-full text-muted-foreground">{m.rw_access_view_only()}</p>}
                 </div>
@@ -220,8 +209,8 @@ export function GrantList({
               </div>
               <div className="col-start-2 row-start-1 @3xl:col-start-4">
                 <span id={description} className="sr-only">
-                  {title} {unnamed ? subject.id : handle} · {grant.role ?? grant.actions.join(', ')} ·{' '}
-                  {grantInterval(grant)}
+                  {title} {unnamed ? shortenIdentifier(subject.id, peers) : handle} ·{' '}
+                  {grant.role ?? grant.actions.join(', ')} · {grantInterval(grant)}
                 </span>
                 <ResourceDetails
                   label={m.access_identity_details()}

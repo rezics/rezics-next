@@ -142,10 +142,8 @@ async function previewAndReview(canvasElement: HTMLElement) {
   save.focus();
   await userEvent.keyboard('{Enter}');
   const dialog = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
-  const inspect = dialog.getByRole('button', { name: (label) => label.startsWith(m.resource_id_inspect()) });
-  await userEvent.click(inspect);
-  await expect(dialog.getByText(organization.id)).toBeVisible();
-  await userEvent.click(inspect);
+  await expect(dialog.getByText('@' + organization.handle)).toBeVisible();
+  await expect(dialog.queryByText(organization.id)).toBeNull();
   dialog.getByRole('button', { name: m.account_profile_cancel() }).focus();
   await expect(dialog.getByText(organization.displayName)).toBeVisible();
   await expect(dialog.getByText(changedName)).toBeVisible();

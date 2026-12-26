@@ -10259,7 +10259,7 @@
   "lifecycle_confirmation": "アカウントの変更を確定",
   "lifecycle_conflict": "このリクエストは現在のアカウントの状態と競合するため、適用されませんでした。利用状況と選択内容を確認してから再試行してください。",
   "lifecycle_denied": "あなたのアクセス権では、このリクエストは許可されません。",
-  "lifecycle_identity_details": "アカウントの詳細（IDを選択してコピー）",
+  "lifecycle_identity_details": "アカウントの詳細",
   "lifecycle_intro": "このアカウントを確認し、利用できる操作を選んで、実行前にその影響を確認してください。",
   "lifecycle_leave_title": "アカウントのアクセス管理を離れますか？",
   "lifecycle_leave_unsaved": "選択した操作、非公開の理由、確認内容はこのページ内にのみ保持されます。ページを離れると失われます。",

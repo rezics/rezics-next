@@ -10259,7 +10259,7 @@
   "lifecycle_confirmation": "계정 변경 확정",
   "lifecycle_conflict": "현재 계정 상태와 충돌하여 이 요청이 적용되지 않았습니다. 사용 가능 여부와 선택 내용을 확인한 뒤 다시 시도하세요.",
   "lifecycle_denied": "접근 권한으로는 이 요청이 허용되지 않습니다.",
-  "lifecycle_identity_details": "계정 세부 정보 (ID를 선택하여 복사)",
+  "lifecycle_identity_details": "계정 세부 정보",
   "lifecycle_intro": "이 계정을 검토하고 사용 가능한 작업을 선택한 뒤, 확정하기 전에 영향을 확인하세요.",
   "lifecycle_leave_title": "계정 접근 관리에서 나갈까요?",
   "lifecycle_leave_unsaved": "선택한 작업, 비공개 사유, 검토한 확인 내용은 이 페이지에만 보관됩니다. 나가면 삭제됩니다.",

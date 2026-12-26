@@ -1,3 +1,4 @@
+import { OperatorChoice, OperatorName } from './operator-choice';
 import { OperatedIdentity } from './operated-identity';
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -61,7 +62,10 @@ function possiblySent(attempt: AutomatedAttempt | null | 'invalid' | undefined):
   return !!attempt && attempt !== 'invalid' && (!!attempt.submitted || !!attempt.reference);
 }
 type RouteWork = { isCurrent: () => boolean; signal?: AbortSignal };
-export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSessionResult } = {}) {
+export function AutomatedAccountCreatePage({
+  initial,
+  linked = null,
+}: { initial?: ManagementSessionResult; linked?: string | null } = {}) {
   const router = useRouter({ warn: false });
   const [accountId, setAccountId] = useState('');
   const [operatorId, setOperatorId] = useState('');
@@ -282,7 +286,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
         return;
       }
       // Every visit, including restoration, starts with native page advice. It has no command effect.
-      const read = await loadAutomatedCreationPage(session.accountId, currentSaved?.operator.id ?? null);
+      const read = await loadAutomatedCreationPage(session.accountId, currentSaved?.operator.id ?? linked);
       if (lifetime.current !== current) return;
       if (JSON.stringify(restoreAutomatedAttempt()) !== JSON.stringify(currentSaved)) {
         revoked('refused');
@@ -321,7 +325,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pageshow', restore);
     };
-  }, [initial, reload]);
+  }, [initial, reload, linked]);
   useLayoutEffect(() => {
     if (status) feedback.current?.focus();
   }, [status]);
@@ -331,7 +335,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
   useLayoutEffect(() => {
     if (!ready || !focusAfterRead.current) return;
     focusAfterRead.current = false;
-    if (!attempt && !draft) document.getElementById('automated-operator')?.focus();
+    if (!attempt && !draft) document.getElementById('automated-first-operator')?.focus();
   }, [attempt, draft, ready]);
 
   // Approval references may change; the exact parties, key and business body cannot.
@@ -395,7 +399,12 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
     const invalid = { operator: !automatedId(operatorId.trim()), handle: !normalized };
     setErrors(invalid);
     if (invalid.operator || invalid.handle) {
-      document.getElementById(invalid.operator ? 'automated-operator' : 'automated-handle')?.focus();
+      const target = document.getElementById(
+        invalid.operator ? (operatorId.trim() ? 'automated-operator' : 'automated-first-operator') : 'automated-handle',
+      );
+      const alternate = target?.closest('details');
+      if (alternate) alternate.open = true;
+      target?.focus();
       return;
     }
     const selection = Object.freeze({ accountId, operatorId: operatorId.trim(), handle: normalized! });
@@ -529,6 +538,8 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
         handle: attempt.operation.handle,
       }
     : draft;
+  const selectedOperator = page?.operator && page.operator.id === selection?.operatorId ? page.operator : null;
+  const personal = selection?.operatorId === accountId;
   return (
     <AuthPage heading={m.auth_automated_heading()}>
       {router && !retired ? (
@@ -609,7 +620,9 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                   peers={[created]}
                   label={m.auth_automated_operator()}
                   id={selection?.operatorId}
-                />
+                >
+                  <OperatorName operator={selectedOperator} personal={personal} />
+                </OperatedIdentity>
               </dl>
               <div className="flex flex-wrap gap-4 underline underline-offset-4">
                 <a href="/security">{m.auth_security_heading()}</a>
@@ -618,28 +631,20 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
             </div>
           ) : !selection ? (
             <form noValidate onSubmit={(event) => void review(event)} className="space-y-4">
-              <Field data-invalid={errors.operator || undefined}>
-                <FieldLabel htmlFor="automated-operator">{m.auth_automated_operator()}</FieldLabel>
-                <Input
-                  id="automated-operator"
-                  value={operatorId}
-                  required
-                  disabled={busy}
-                  autoComplete="off"
-                  aria-invalid={errors.operator}
-                  aria-describedby={errors.operator ? 'automated-operator-error' : undefined}
-                  onChange={(event) => {
-                    work.current = { ...work.current, operatorId: event.target.value };
-                    setOperatorId(event.target.value);
-                    setErrors((value) => ({ ...value, operator: false }));
-                  }}
-                />
-                {errors.operator ? (
-                  <p id="automated-operator-error" className="text-sm">
-                    {m.auth_automated_operator_invalid()}
-                  </p>
-                ) : null}
-              </Field>
+              <OperatorChoice
+                accountId={accountId}
+                linked={linked}
+                operator={page?.operator ?? null}
+                selected={operatorId}
+                busy={busy}
+                invalid={errors.operator}
+                choose={(value) => {
+                  if (lock.current || !lifetime.current) return;
+                  work.current = { ...work.current, operatorId: value };
+                  setOperatorId(value);
+                  setErrors((previous) => ({ ...previous, operator: false }));
+                }}
+              />
               <Field data-invalid={errors.handle || undefined}>
                 <FieldLabel htmlFor="automated-handle">{m.auth_signup_handle()}</FieldLabel>
                 <Input
@@ -686,12 +691,14 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                 {m.auth_automated_confirm_heading()}
               </h2>
               <dl className="divide-y">
-                <OperatedIdentity
-                  role="human"
-                  peers={[selection.operatorId]}
-                  label={m.auth_opening_human()}
-                  id={selection.accountId}
-                />
+                {!personal && (
+                  <OperatedIdentity
+                    role="human"
+                    peers={[selection.operatorId]}
+                    label={m.auth_account_identity_heading()}
+                    id={selection.accountId}
+                  />
+                )}
                 <OperatedIdentity label={m.auth_signup_handle()}>
                   <strong>@{selection.handle}</strong>
                 </OperatedIdentity>
@@ -701,12 +708,7 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                   label={m.auth_automated_operator()}
                   id={selection.operatorId}
                 >
-                  {page?.operator && (
-                    <bdi className="block max-h-24 overflow-auto">
-                      {page.operator.displayName?.trim() ||
-                        (page.operator.handle ? '@' + page.operator.handle : m.auth_automated_operator_unlabelled())}
-                    </bdi>
-                  )}
+                  <OperatorName operator={selectedOperator} personal={personal} />
                 </OperatedIdentity>
               </dl>
               <p>{m.auth_automated_responsibility()}</p>

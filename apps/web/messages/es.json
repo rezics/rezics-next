@@ -10259,7 +10259,7 @@
   "lifecycle_confirmation": "Confirmar cambio en la cuenta",
   "lifecycle_conflict": "Esta solicitud no se aplicó porque entra en conflicto con el estado actual de la cuenta. Comprueba la disponibilidad y revisa tu elección antes de reintentarlo.",
   "lifecycle_denied": "Tu acceso no permite esta solicitud.",
-  "lifecycle_identity_details": "Detalles de la cuenta (selecciona el ID para copiarlo)",
+  "lifecycle_identity_details": "Detalles de la cuenta",
   "lifecycle_intro": "Revisa esta cuenta, elige una acción disponible y comprueba sus consecuencias antes de confirmar.",
   "lifecycle_leave_title": "¿Salir del acceso a la cuenta?",
   "lifecycle_leave_unsaved": "La acción seleccionada, el motivo privado y la confirmación revisada solo se conservan en esta página. Si sales, se descartarán.",
