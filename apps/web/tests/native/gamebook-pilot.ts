@@ -1,7 +1,10 @@
 import { expect } from 'bun:test';
-import { checkDocument } from '@rezics/document';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { checkDocument, mapDefinition, type DocumentSnapshot } from '@rezics/document';
+import type { AtlasResult } from '@rezics/document/atlas';
 import {
   stormChapter,
+  stormHarbor,
   stormScenes,
   stormSource,
   type StormLanguage,
@@ -11,6 +14,7 @@ import type { Page } from 'playwright';
 import { hostedOccurrenceId } from '../../src/studio/hosted-structure.ts';
 import type { ManuscriptReceipt } from '../../src/studio/manuscript-contract.ts';
 import type { NativeWebStack } from './stack.ts';
+import { createJourneyPost, nativeKernelClient } from './hosted-book-journey-fixture.ts';
 
 type Revision = { revisionId: string; gamebookEntryId?: string };
 type Selection = { scene: StormScene; language: StormLanguage; edition: 1 | 2 };
@@ -36,6 +40,46 @@ export function authorCommand(stack: NativeWebStack) {
   };
 }
 
+async function publishMap(stack: NativeWebStack, quay: string) {
+  const { map, draft } = stormHarbor('en', quay);
+  const occurrenceId = 'pier-plan';
+  const body: DocumentSnapshot = {
+    version: 'rezics-document-v1',
+    profile: 'blocks',
+    doc: {
+      type: 'doc',
+      content: [
+        {
+          type: 'extensionBlock',
+          attrs: {
+            id: occurrenceId,
+            definition: mapDefinition,
+            version: '1',
+            fallback: map.title,
+            payload: map,
+          },
+        },
+      ],
+    },
+  };
+  expect(checkDocument(body)).toBe(true);
+  const { postId, revisionId } = await createJourneyPost(
+    nativeKernelClient(stack, 'alice'),
+    PAGE_GLOBAL_CONTEXT,
+    null,
+    map.title,
+    body,
+    'published',
+  );
+  const publish = authorCommand(stack);
+  const { id, revision, version } = await publish<AtlasResult>('/v1/atlases', {
+    action: 'create',
+    draft: draft({ postId, revisionId, occurrenceId }),
+  });
+  await publish('/v1/atlases', { action: 'publish', visibility: 'public', id, version, revision });
+  return { id, revision };
+}
+
 /** Supply the manuscript through Studio's native author commands after creating the empty Book.
  * Every chapter body and placement belongs to this run's home route. No preloaded publication. */
 export async function writePilot(stack: NativeWebStack, catalogueId: string) {
@@ -45,6 +89,7 @@ export async function writePilot(stack: NativeWebStack, catalogueId: string) {
   for (const scene of stormScenes) addresses.set(scene, await hostedOccurrenceId(catalogueId, crypto.randomUUID()));
   const occurrence = (scene: StormScene) => addresses.get(scene)!;
   const gamebookEntryId = occurrence('quay');
+  const atlas = await publishMap(stack, gamebookEntryId);
   const occurrenceIds = stormScenes.map(occurrence);
 
   const command = authorCommand(stack);
@@ -61,7 +106,7 @@ export async function writePilot(stack: NativeWebStack, catalogueId: string) {
   const sources = new Map<string, ManuscriptReceipt>();
   const sourceKey = (scene: StormScene, language: StormLanguage) => stormSource(scene) + '/' + language;
   async function save({ scene, language, edition }: Selection) {
-    const { document, title } = stormChapter(scene, { occurrence, language, edition });
+    const { document, title } = stormChapter(scene, { occurrence, language, edition, atlas });
     const key = sourceKey(scene, language);
     const previous = sources.get(key);
     if (previous && edition === 1) return { target: previous, title };

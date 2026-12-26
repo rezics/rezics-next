@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { within } from 'storybook/test';
-import { choiceMemoryKey } from '@rezics/narrata';
 import {
   stormScenes,
   stormChapter,
+  stormHarbor,
   stormSource,
   stormOption,
   stormPaths,
@@ -22,98 +22,26 @@ import { withTrial } from './trial';
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + (9000 + n).toString(16).padStart(12, '0');
 const occurrence = (scene: StormScene) => id(stormScenes.indexOf(scene));
 const atlas = { id: id(101), revision: 1 };
-const lamp = choiceMemoryKey(occurrence('quay'), stormOption(1));
-const rail = choiceMemoryKey(occurrence('quay'), stormOption(2));
 
 function harbor(locale: Locale) {
-  const t = (en: string, zh: string) => (locale.startsWith('zh') ? zh : en);
   const original = drawings[0]!;
-  const title = t('Night crossing', '夜渡航线');
-  const drawing = {
-    ...original,
-    map: {
-      ...original.map,
-      title,
-      layers: [{ key: 'stops', label: t('Landmarks', '地标'), color: '#0369a1', icon: 'pin' as const, spoiler: false }],
-      markers: [
-        {
-          key: 'desk',
-          layer: 'stops',
-          shape: 'point' as const,
-          points: [{ x: 6190, y: 5063 }],
-          label: t('Signal desk', '信号台'),
-        },
-        {
-          key: 'lamp',
-          layer: 'stops',
-          shape: 'point' as const,
-          points: [{ x: 4810, y: 7450 }],
-          label: t('The returning light', '回航的灯火'),
-        },
-        {
-          key: 'rail',
-          layer: 'stops',
-          shape: 'point' as const,
-          points: [{ x: 2672, y: 5350 }],
-          label: t('Sunken rail switch', '水下道岔'),
-        },
-      ],
-    },
-  };
+  const { map, draft } = stormHarbor(locale.startsWith('zh') ? 'zh-Hans' : 'en', occurrence('quay'));
+  const drawing = { ...original, map: { ...original.map, ...map } };
   const detail: AtlasDetail = {
     ...atlas,
+    ...draft(drawing.source),
     latest: 1,
     published: 1,
     ownerId: id(102),
     realmId: null,
-    title,
-    description: '',
     version: 1,
     source: null,
     editable: false,
     retired: false,
     visibility: 'public',
-    subjectIds: [],
     history: [],
     nextHistory: null,
     updatedAt: '2026-12-26T20:00:00Z',
-    definition: {
-      format: 1,
-      calendar: t('Minutes to midnight', '零点前'),
-      start: -5,
-      end: 0,
-      initial: -3,
-      branches: [],
-      sheets: [
-        {
-          key: 'bay',
-          title,
-          source: drawing.source,
-          bindings: [
-            { marker: 'lamp', choice: lamp },
-            { marker: 'rail', choice: rail },
-          ],
-        },
-      ],
-      events: [
-        {
-          key: 'lantern',
-          at: null,
-          title: t('The ferryman signals from the water', '船夫从水面发来信号'),
-          sheet: 'bay',
-          marker: 'lamp',
-          choice: lamp,
-        },
-        {
-          key: 'switch',
-          at: null,
-          title: t('A glint among the sleepers', '枕木间的一点光'),
-          sheet: 'bay',
-          marker: 'rail',
-          choice: rail,
-        },
-      ],
-    },
   };
   return { drawing, detail };
 }

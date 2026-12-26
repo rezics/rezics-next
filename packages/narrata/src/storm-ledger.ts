@@ -1,5 +1,5 @@
-import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
-import { atlasDefinition } from '@rezics/document/atlas';
+import type { DocumentNode, DocumentSnapshot, SubjectMap } from '@rezics/document';
+import { atlasDefinition, type AtlasDraft, type AtlasSource } from '@rezics/document/atlas';
 import { choiceBlock, choiceMemoryKey, variantBlock, type ChoiceOption, type Condition } from './choice.ts';
 
 // A bilingual manuscript for Studio, reader previews and private publication rehearsals.
@@ -488,4 +488,84 @@ export function stormChapter(placement: StormScene, { occurrence, language, atla
         ),
       );
   }
+}
+
+/** Both the in-memory harbour and the native Atlas bind their clues to the same quay placement. */
+export function stormHarbor(language: StormLanguage, quay: string) {
+  const t = (en: string, zh: string) => (language === 'zh-Hans' ? zh : en);
+  const title = t('Night crossing', '夜渡航线');
+  const lamp = choiceMemoryKey(quay, stormOption(1));
+  const rail = choiceMemoryKey(quay, stormOption(2));
+  const map: SubjectMap = {
+    title,
+    layers: [{ key: 'stops', label: t('Landmarks', '地标'), color: '#0369a1', icon: 'pin' as const, spoiler: false }],
+    markers: [
+      {
+        key: 'desk',
+        layer: 'stops',
+        shape: 'point' as const,
+        points: [{ x: 6190, y: 5063 }],
+        label: t('Signal desk', '信号台'),
+      },
+      {
+        key: 'lamp',
+        layer: 'stops',
+        shape: 'point' as const,
+        points: [{ x: 4810, y: 7450 }],
+        label: t('The returning light', '回航的灯火'),
+      },
+      {
+        key: 'rail',
+        layer: 'stops',
+        shape: 'point' as const,
+        points: [{ x: 2672, y: 5350 }],
+        label: t('Sunken rail switch', '水下道岔'),
+      },
+    ],
+  };
+  function draft(source: AtlasSource): AtlasDraft {
+    return {
+      title,
+      description: '',
+      subjectIds: [],
+      definition: {
+        format: 1,
+        calendar: t('Minutes to midnight', '零点前'),
+        start: -5,
+        end: 0,
+        initial: -3,
+        branches: [],
+        sheets: [
+          {
+            key: 'bay',
+            title,
+            source,
+            bindings: [
+              { marker: 'lamp', choice: lamp },
+              { marker: 'rail', choice: rail },
+            ],
+          },
+        ],
+        events: [
+          {
+            key: 'lantern',
+            at: null,
+            title: t('The ferryman signals from the water', '船夫从水面发来信号'),
+            sheet: 'bay',
+            marker: 'lamp',
+            choice: lamp,
+          },
+          {
+            key: 'switch',
+            at: null,
+            title: t('A glint among the sleepers', '枕木间的一点光'),
+            sheet: 'bay',
+            marker: 'rail',
+            choice: rail,
+          },
+        ],
+      },
+    };
+  }
+  return { map, draft };
 }

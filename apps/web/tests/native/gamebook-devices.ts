@@ -94,6 +94,9 @@ export async function readAcrossDevices(
     await heading(phone, 'The signal desk at high tide').waitFor();
     await phone.getByText(/A light answers from the water/).waitFor();
     expect(await button(phone, 'Inspect the flooded rails').isDisabled()).toBe(true);
+    await phone.getByText('The returning light', { exact: true }).first().waitFor();
+    expect(await phone.getByText('Sunken rail switch', { exact: true }).count()).toBe(0);
+    proof('The signal desk chart follows the selected lamp choice');
     for (const choose of [
       'Answer the red light',
       'Blow the school whistle',
@@ -169,6 +172,42 @@ export async function readAcrossDevices(
     expect(await dialog.getByText('Fare paid in shells', { exact: true }).count()).toBe(0);
     await desktop.keyboard.press('Escape');
     proof('Revisited the exact ending without promoting an ordinary chapter');
+
+    await press(desktop, 'Start again');
+    await press(desktop, 'Keep it to inspect the rail line');
+    await desktop.getByRole('checkbox', { name: 'Copper wire' }).check();
+    await desktop.getByRole('checkbox', { name: 'The school whistle' }).check();
+    for (const label of [
+      'Confirm choices',
+      'Read the passenger register',
+      'Sign beside the faint name',
+      'Climb to the signal desk',
+    ])
+      await press(desktop, label);
+    await desktop.getByText(/The quay is dark/).waitFor();
+    await desktop.getByText('Sunken rail switch', { exact: true }).first().waitFor();
+    expect(await desktop.getByText('The returning light', { exact: true }).count()).toBe(0);
+    expect(await button(desktop, 'Answer the red light').count()).toBe(0);
+    await press(desktop, 'Inspect the flooded rails');
+    const wait = 'Wait for the next wave to pass';
+    await press(desktop, wait);
+    await desktop.getByText(/One wave\. A knock/).waitFor();
+    await press(desktop, wait);
+    await desktop.getByText(/Two waves\. The water/).waitFor();
+    expect(await button(desktop, wait).count()).toBe(0);
+    for (const label of [
+      'Climb down to the switch',
+      'Bind the lever with copper wire',
+      'Fetch the crowd from the station',
+      'Run the rescue line from the station',
+    ])
+      await press(desktop, label);
+    await heading(desktop, 'A station on an island').waitFor();
+    await press(desktop, 'Endings');
+    await dialog.getByText('Home by water', { exact: true }).click();
+    await heading(desktop, 'A pair of boots').waitFor();
+    await desktop.getByText('Visit 11', { exact: true }).waitFor();
+    proof('Replayed the railway loop, observed the other chart and recovered the named rescue');
 
     // An ordinary third release leaves the earlier interactive editions independently playable.
     const ordinary = await pilot.readingOnly(next);
