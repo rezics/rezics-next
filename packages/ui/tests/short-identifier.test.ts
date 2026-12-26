@@ -16,6 +16,16 @@ test('a reader can distinguish IDs with the same prefix, or even the same two en
   expect(shortenIdentifier('reading-companion-zh-hant')).toBe('reading-companion-zh-hant');
 });
 
+test('long imported references stay compact through distant differences, repeated digits and Unicode', () => {
+  const shared = 'archive/' + '0'.repeat(200);
+  const ids = [shared, shared.replace('0', '1'), shared.slice(0, -7) + '2' + shared.slice(-6), shared + '0'];
+  const texts = ids.map((id) => shortenIdentifier(id, ids));
+  expect(new Set(texts).size).toBe(ids.length);
+  expect(texts.every((text) => text.length < 40)).toBe(true);
+  const language = '作品集👩🏾‍🎨/' + '原稿'.repeat(70) + '/校訂/最終版';
+  expect(shortenIdentifier(language)).toBe('作品集👩🏾‍🎨…校訂/最終版');
+});
+
 test('a repeated record needs no code until another identity has the same visible facts', () => {
   const rows = ['a1b2c3d4ffee', 'a1b2c3d4ffee', 'a1b2c3d4ff11'];
   const group = (items: string[]) =>

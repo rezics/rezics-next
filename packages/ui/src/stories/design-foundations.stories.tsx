@@ -654,7 +654,13 @@ const editions = [
     detail: 'Ken Liu · English · Hardcover',
     zh: '劉宇昆 譯 · 英文 · 精裝',
   },
-  { id: 'san-ti-zh-hant', year: 2011, title: '三體', detail: 'Traditional Chinese · Paperback', zh: '繁體中文 · 平裝' },
+  ...['初', '再'].map((printing) => ({
+    id: `臺灣版/${printing}刷/中文科幻作品典藏/華文科幻長篇小說/地球往事三部曲/2011/001`,
+    year: 2011,
+    title: '三體',
+    detail: 'Traditional Chinese · Paperback',
+    zh: '繁體中文 · 平裝',
+  })),
   {
     id: '00000000-0000-4000-8000-000000000c404',
     year: 2008,

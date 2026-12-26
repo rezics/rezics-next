@@ -34,6 +34,11 @@ export function identityPeers<T>(
   return peers;
 }
 
+function characters(value: string) {
+  if (/^\p{ASCII}+$/u.test(value) || typeof Intl.Segmenter !== 'function') return Array.from(value);
+  return Array.from(new Intl.Segmenter().segment(value), (part) => part.segment);
+}
+
 /** Keep readable slugs intact. Only compare identities already disclosed together. */
 export function shortenIdentifier(value: string, peers: readonly string[] = [], prefixLength?: number): string {
   // Prefix lookups need a contiguous, searchable value in the choice and its confirmation.
@@ -46,31 +51,36 @@ export function shortenIdentifier(value: string, peers: readonly string[] = [], 
     }
     return value.slice(0, length);
   }
-  if (value.length <= 16 || !/^[\w.:-]+$/.test(value)) return value;
-  if (value.length <= 32 && /[-_.:]/.test(value) && !/^[a-f\d-]+$/i.test(value)) return value;
+  if (value.length <= 16) return value;
+  const units = characters(value);
+  if (units.length <= 16 || (units.length <= 32 && /[-_.:]/.test(value) && !/^[a-f\d-]+$/i.test(value))) return value;
 
-  const start = value.slice(0, 4);
-  const end = value.slice(-6);
-  const short = start + '…' + end;
-  if (peers.includes(short)) return value;
-
-  // Some imports and time-ordered IDs differ only in the middle. Include the
-  // first differing run for this group rather than expanding every long row.
-  const limit = value.length - end.length;
-  let from = limit;
-  let to = 0;
+  const start = units.slice(0, 4).join('');
+  const end = units.slice(-6).join('');
+  const limit = units.length - 6;
+  const differences = new Set<number>();
+  let countOmitted = false;
+  // Each pair sharing both ends needs only its first differing character. Two
+  // such differences can be hundreds of characters apart on imported keys.
   for (const peer of peers) {
     if (peer === value || !peer.startsWith(start) || !peer.endsWith(end)) continue;
-    let index = start.length;
-    while (index < limit && peer[index] === value[index]) index++;
-    if (index === limit) return value;
-    from = Math.min(from, index);
-    to = Math.max(to, index + 1);
+    const other = characters(peer);
+    const stop = Math.min(limit, other.length - 6);
+    let index = 4;
+    while (index < stop && other[index] === units[index]) index++;
+    if (index < stop) differences.add(index);
+    else if (units.length !== other.length) countOmitted = true;
   }
-  if (!to) return short;
-  const distinct =
-    (from === start.length ? start : start + '…') + value.slice(from, to) + (to === limit ? end : '…' + end);
-  return distinct.length >= value.length || peers.includes(distinct) ? value : distinct;
+  // A run of repeated characters can differ only in length. Keep its omission explicit.
+  const gap = (size: number) => (size === 0 ? '' : countOmitted ? `…(+${size})…` : '…');
+  let next = 4;
+  let text = start;
+  for (const index of [...differences].sort((a, b) => a - b)) {
+    text += gap(index - next) + units[index];
+    next = index + 1;
+  }
+  text += gap(limit - next) + end;
+  return text.length >= value.length || peers.includes(text) ? value : text;
 }
 
 /** Keep a selected abbreviation after the other rows leave the reader's observation. */
