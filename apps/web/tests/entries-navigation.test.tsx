@@ -168,7 +168,12 @@ test('sort and display navigate complete queries; history restores the controls 
   };
   const order = () => within(sortForm()).getByRole('combobox', { name: m.library_sort_by() });
   const direction = () => within(sortForm()).getByRole('combobox', { name: m.library_sort_direction() });
-  const chooseLayout = (name: string) => run(() => within(host).getByRole('button', { name }).click());
+  const chooseLayout = async (name: string) => {
+    await run(() => within(host).getByRole('button', { name: m.library_shelf_tools() }).click());
+    const view = within(document.body).getByRole('dialog', { name: m.library_shelf_tools() });
+    await run(() => within(view).getByRole('button', { name }).click());
+    await run(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  };
   const search = () => validateShelfSearch(f.router.state.location.search);
   try {
     await run(() => root.render(f.element));

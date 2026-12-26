@@ -96,7 +96,7 @@ export const FirstSave: Story = {
     await waitFor(() => {
       const shelf = canvas.getByRole('main');
       expect(shelf.querySelector(`a[href="${href}"]`)).toHaveTextContent(title);
-      expect(shelf.querySelector(`a[href*="state=${planned}"]`)).toBeVisible();
+      expect(shelf.querySelector(`[data-shelf-entry-status="${planned}"]`)).toBeVisible();
     });
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     await expect(main().queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
@@ -165,7 +165,8 @@ export const ChapterWithoutEntries: Story = {
     expect(url.searchParams.get('release')).toBe(address.publication.releaseRevisionId);
     expect(url.searchParams.get('bodyLanguage')).toBe('fr');
     expect(url.searchParams.get('occurrence')).toBe(address.selection.occurrenceId);
-    await expect(await main.findByRole('heading', { name: m.library_empty_title() })).toBeVisible();
+    await expect(await main.findByText(m.library_shelf_no_entries())).toBeVisible();
+    expect(main.queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     expect(main.queryByText(m.library_continue_empty())).toBeNull();
   },
 };

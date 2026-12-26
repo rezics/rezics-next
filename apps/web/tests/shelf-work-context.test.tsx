@@ -163,13 +163,14 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     expect(output).toContain(`href="${work}"`);
     expect(output).toContain('data-received-entry-progress-destination');
     expect(output).toContain(m.library_entry_reading_state_heading({}, options));
+    expect(output.match(/data-entry-reading-exact-date=/g)).toHaveLength(1);
     expect(output).toContain(m.library_entry_reading_exact_value({}, options));
     expect(output).toContain('2042-06-07T08:09:10.000Z');
     expect(output).toContain('2043-07-08T09:10:11.000Z');
     expect(output).toContain(m.library_entry_reading_date_not_supplied({}, options));
     expect(output).toContain(m.library_entry_reading_date_empty({}, options));
-    expect(output).toContain('<bdi>0.50</bdi>');
-    expect(output).toContain(m.library_entry_reading_total_unknown({}, options));
+    expect(output.match(/0\.50/g)).toHaveLength(1);
+    expect(output).toContain('pages');
     expect(output).toContain(m.library_entry_reading_context_heading({}, options));
     expect(output).toContain(m.library_entry_reading_close({}, options));
   }
@@ -193,6 +194,31 @@ test('entry details show the amount but withhold the visual share when the unit 
   expect(readingHtml(entry, 'en')).toContain('role="progressbar"');
 });
 
+test('a cursor locator is shown once without implying a position or omitting the supplied total', () => {
+  const entry = shelfContextExamples('en')[0]!;
+  entry.activeProgressSession = {
+    mode: 'cursor_position',
+    unit: 'page',
+    amount: null,
+    total: '12',
+    position: null,
+    completedUnitCount: 0,
+    locator: 'Afterword',
+    unitLabel: 'pages',
+  };
+  const output = readingHtml(entry);
+  expect(output.match(/Afterword/g)).toHaveLength(1);
+  expect(output).toContain(m.library_entry_reading_total());
+  expect(output).toContain('pages');
+  expect(output).not.toContain('role="progressbar"');
+  entry.activeProgressSession.position = '0';
+  entry.activeProgressSession.locator = null;
+  const positioned = readingHtml(entry);
+  expect(positioned).toContain('0 / 12');
+  expect(positioned).toContain(m.library_progress_locator());
+  expect(positioned).toContain(m.library_entry_reading_value_unavailable());
+});
+
 test('an unavailable Subject keeps its state literal and has no Work or Progress destination', () => {
   const entry = shelfContextExamples('en')[4]!;
   entry.state = 'released-custom-state-id';
@@ -202,7 +228,7 @@ test('an unavailable Subject keeps its state literal and has no Work or Progress
   expect(output).toContain('released-custom-state-id');
   expect(output).toContain(m.library_entry_reading_state_unreleased());
   expect(output).toContain(m.library_subject_unavailable());
-  expect(output).toContain(m.library_entry_reading_context_unavailable());
+  expect(output).not.toContain(m.library_entry_reading_context_heading());
   expect(output).toContain(m.library_entry_reading_work_unavailable());
   expect(output).toContain(m.library_entry_reading_progress_destination_unavailable());
   expect(output).not.toContain('data-received-entry-work-destination');

@@ -84,9 +84,12 @@ title, saved status and available update time. Selecting a new status here creat
 commits it against the displayed revision and incarnation. A changed account, Subject or access retires old
 controls. An uncertain write can retry only its original request.
 
-The shelf row menu can change a confirmed private status immediately. For a public or unknown audience,
-open the row's status management page to read the record and review the audience before saving. Shelf
-selection review shows the audience beside each known status. Bulk status changes preserve each audience.
+Use the shelf's State filter to change the list. The status on a row applies only to that work.
+A confirmed private status offers immediate choices and a link to the full editor. A public or unknown
+audience opens that editor for review before saving. When a successful change moves an entry out of a
+filtered list, keep the filter, name the work and explain its new status. Keep a conflict or unanswered
+write on the row for recovery. Selection review shows the audience beside each known status. Bulk
+status changes preserve each audience.
 
 [Status history](../../../../docs/library-entry-state-history.md#web-receiving) and other actions belong here.
 Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
@@ -450,20 +453,26 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Keep sort beside the tracked heading. Group display and selection beside the filters when they fit and
-let them wrap together on a phone. Sort details and grid size expand in place. An unsupported filter can
-explain its save limit on request without displacing the clear action. Select entries reveals individual
-checks and the page selection action. In the grid checks sit on covers so they stay reachable above the
-selection bar. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
-actions available. Clearing the selection also ends selection mode.
+Keep sorting and **View options** beside the tracked heading. The same popover or phone sheet holds
+layout, grid size or table columns, links to defaults and details about how the current view was chosen.
+Keep the current filters and their clear actions visible beside selection and paging when space permits.
+An unsupported filter explains its save limit on request. **Select entries** reveals individual checks and
+the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
+their checks and review actions available. Clearing the selection also ends selection mode.
+
+The medium phone grid shows three covers across. Allow two lines for titles and preserve the full name
+on the link. Put the entry menu at the bottom corner of the image and selection at the opposite corner.
+Keep the primary link independent of both controls. The grid and list offer **Entry details** from the
+entry menu. On a phone the list leaves dates to those details.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
 **Browse** action alongside imports admitted for their registered preview operations. Browse opens the public
 Encyclopedia at `/{locale}/catalogue` with works to open immediately. Continue and saved chapters keep their
-independent destinations. Every successful empty page omits sorting and display controls. Without a confirmed
-zero, an exhausted, unfiltered first page describes only that page and keeps its shelf filters, Browse and
-admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
+independent destinations. When either already has content, keep the explanation under the tracked
+heading brief and keep one set of Browse and import actions. Every successful empty page omits sorting
+and display controls. Without a confirmed zero, an exhausted, unfiltered first page describes only that
+page and keeps its shelf filters, Browse and admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
 page and any supplied continuation.
 
 When an unfiltered first page has exactly one work, no continuation and a matching total of one, collect
@@ -501,7 +510,8 @@ A shelf row omits absent progress, unknown type and missing personal scores. Kee
 numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
 identifies unavailable unit meaning and omits the visual share.
 Apply the same rule to the compact session preview and entry details. Details show the received state,
-progress and available Work and Progress actions before work context and dates. A long title scrolls with
+progress and available Work and Progress actions before any supplied work context and dates. Show the
+exact amount once. A supplied locator can stand alone without a numeric position. A long title scrolls with
 the record, leaving Close in reach. Closing or pressing Escape returns focus to the current opener.
 Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
 tracked entries, an independent active session, both sources together, first use and separate recovery
@@ -530,9 +540,10 @@ reader hides status and activity. Column changes preserve the current order, win
 starts a fresh window and returns keyboard focus to the activated header so the reader can reverse the order.
 
 Keep complete dates aligned in wide tables. A dash in the finish column means no recorded finish and carries
-that explanation for assistive technology. Narrow rows put labelled dates beneath the work. Progress keeps
-the supplied precision and unit information. A label shelf groups status and progress under its status choice
-and shows the type column only when type names are supplied. It offers no date order.
+that explanation for assistive technology. Narrow tables use the shelf sort control and show the date
+for the current order, or last activity for a different order. Keep all explicitly chosen date columns
+and make the complete record available in Details. Progress keeps the supplied precision and unit information.
+A label shelf groups status and progress under its status choice and shows the type column only when type names are supplied. It offers no date order.
 The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with separate
 interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
 

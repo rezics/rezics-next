@@ -1,3 +1,4 @@
+import { openShelfView } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { chapterReaderId } from '../../../kernel/fake/library-checkpoint-story';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
@@ -63,7 +64,8 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
     play: async ({ canvasElement }) => {
       const view = within(canvasElement);
       await view.findByRole('heading', { name: m.library_heading() });
-      const layoutGroup = within(await view.findByRole('group', { name: m.library_layout() }));
+      const picker = await openShelfView(canvasElement);
+      const layoutGroup = within(picker.getByRole('group', { name: m.library_layout() }));
       const layoutLabel =
         layout === 'grid'
           ? m.library_layout_grid()
@@ -74,14 +76,15 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
         'true',
       );
       if (layout === 'grid') {
-        await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-shelf-size] summary')!);
-        const sizeGroup = within(await view.findByRole('group', { name: m.library_size() }));
+        const sizeGroup = within(picker.getByRole('group', { name: m.library_size() }));
         const sizeLabel =
           size === 's' ? m.library_size_small() : size === 'l' ? m.library_size_large() : m.library_size_medium();
         await expect(await sizeGroup.getByRole('button', { name: sizeLabel }).getAttribute('aria-pressed')).toBe(
           'true',
         );
       }
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(view.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
       if (state) {
         const status = activeStateLabel();
         await view.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });

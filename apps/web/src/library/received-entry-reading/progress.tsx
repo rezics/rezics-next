@@ -1,89 +1,57 @@
-import { useId } from 'react';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import type { Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import type { ProgressLabelInput } from '../progress-label';
-import { progressView } from '../progress-label';
-
-function modeText(mode: ProgressLabelInput['mode'], locale: string): string {
-  const options = { locale: locale as Locale };
-  if (mode === 'scalar_amount') return m.library_progress_mode_amount({}, options);
-  if (mode === 'cursor_position') return m.library_progress_mode_cursor({}, options);
-  return m.library_progress_mode_units({}, options);
-}
-
-function exactAmount(progress: ProgressLabelInput): string | null {
-  if (progress.mode === 'completed_units') return String(progress.completedUnitCount);
-  if (progress.mode === 'cursor_position') return progress.position ?? null;
-  return progress.amount;
-}
+import { shelfProgress, type ProgressLabelInput } from '../progress-label';
 
 export function ReceivedEntryProgress({ progress, locale }: { progress: ProgressLabelInput | null; locale: string }) {
-  const descriptionId = useId();
   const options = { locale: locale as Locale };
-  if (progress === null)
-    return (
-      <p className="py-4 text-sm text-muted-foreground">{m.library_entry_reading_progress_unavailable({}, options)}</p>
-    );
-
-  const view = progressView(progress, locale);
-  const amount = exactAmount(progress);
-  const meaning =
-    progress.mode === 'scalar_amount'
-      ? m.library_entry_reading_progress_amount_meaning({}, options)
-      : progress.mode === 'cursor_position'
-        ? m.library_entry_reading_progress_cursor_meaning({}, options)
-        : m.library_entry_reading_progress_units_meaning({}, options);
+  if (!progress) return null;
+  const cursor = progress.mode === 'cursor_position';
+  const amount = cursor
+    ? progress.position
+    : progress.mode === 'completed_units'
+      ? progress.completedUnitCount
+      : progress.amount;
+  const reading = amount == null ? undefined : shelfProgress(progress, locale);
+  const locator = cursor ? progress.locator : null;
   return (
     <section
       aria-labelledby="received-entry-progress"
-      className="min-w-0 space-y-3 border-t pt-3"
+      className="min-w-0 space-y-2 border-t pt-3"
       data-entry-reading-progress=""
     >
       <h3 id="received-entry-progress" className="font-medium">
         {m.library_entry_reading_progress_heading({}, options)}
       </h3>
-      <div className="text-lg font-semibold wrap-anywhere" aria-describedby={descriptionId}>
-        {view?.percent != null && (progress.dimension === 'percent' || progress.unitLabel) ? (
-          <ProgressRow value={view.percent / 100} label={view.text} />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere">
+        {cursor ? (
+          <span className="text-sm text-muted-foreground">{m.library_progress_position({}, options)}</span>
+        ) : null}
+        {progress.mode === 'completed_units' ? (
+          <span className="text-sm text-muted-foreground">{m.library_entry_reading_completed_units({}, options)}</span>
+        ) : null}
+        {reading ? (
+          <div className="min-w-0 flex-1 basis-40 text-lg font-semibold">
+            <ProgressRow {...reading} />
+          </div>
         ) : (
-          (view?.text ?? m.library_entry_reading_value_unavailable({}, options))
+          <bdi className="whitespace-pre-wrap">{locator || m.library_entry_reading_value_unavailable({}, options)}</bdi>
         )}
       </div>
-      <p id={descriptionId} className="text-sm text-muted-foreground">
-        {m.library_entry_reading_progress_snapshot({}, options)}
-      </p>
-      <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 text-sm">
-        <dt className="break-words text-muted-foreground">{m.library_progress_mode({}, options)}</dt>
-        <dd className="min-w-0 break-words">{modeText(progress.mode, locale)}</dd>
-        <dt className="break-words text-muted-foreground">{m.library_progress_unit({}, options)}</dt>
-        <dd className="min-w-0 break-words" lang={progress.unitLabelLanguage}>
-          {progress.unitLabel || m.library_progress_unit_unspecified({}, options)}
-        </dd>
-        <dt className="break-words text-muted-foreground">
-          {progress.mode === 'cursor_position'
-            ? m.library_entry_reading_position({}, options)
-            : progress.mode === 'completed_units'
-              ? m.library_entry_reading_completed_units({}, options)
-              : m.library_entry_reading_amount({}, options)}
-        </dt>
-        <dd className="min-w-0 [overflow-wrap:anywhere]">
-          {amount === null ? m.library_entry_reading_value_unavailable({}, options) : <bdi>{amount}</bdi>}
-        </dd>
-        <dt className="break-words text-muted-foreground">{m.library_entry_reading_total({}, options)}</dt>
-        <dd className="min-w-0 [overflow-wrap:anywhere]">
-          {progress.total === null ? m.library_entry_reading_total_unknown({}, options) : <bdi>{progress.total}</bdi>}
-        </dd>
-        {progress.mode === 'cursor_position' ? (
-          <>
-            <dt className="break-words text-muted-foreground">{m.library_progress_locator({}, options)}</dt>
-            <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {progress.locator || m.library_entry_reading_value_unavailable({}, options)}
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      <p className="text-sm text-muted-foreground">{meaning}</p>
+      {reading && cursor ? (
+        <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+          <span className="text-muted-foreground">{m.library_progress_locator({}, options)} </span>
+          <bdi>{locator || m.library_entry_reading_value_unavailable({}, options)}</bdi>
+        </p>
+      ) : null}
+      {!reading && progress.total != null ? (
+        <p className="text-sm wrap-anywhere">
+          {m.library_entry_reading_total({}, options)} <bdi>{progress.total}</bdi>{' '}
+          <span lang={progress.unitLabelLanguage}>
+            {progress.unitLabel || m.library_progress_unit_unspecified({}, options)}
+          </span>
+        </p>
+      ) : null}
     </section>
   );
 }

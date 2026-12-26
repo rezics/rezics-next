@@ -231,7 +231,7 @@ async function closeMenus(page: Page) {
 afterAll(cleanupSuite);
 
 test(
-  'the library has one tracked-entries list, state chips filter through a single owner page, and Collection navigation is separate',
+  'the tracked list owns its status filters and Collection navigation is separate',
   async () => {
     reset([...showcase(), ...many('planned', 'Queued', 15, 100)]);
     const cookie = await alice();
@@ -319,9 +319,9 @@ test(
   'entry actions send revisioned changes, reload conflicts and disclose what removal preserves',
   async () => {
     reset();
-    const page = await open('/en/library?state=planned', await alice());
+    const page = await open('/en/library?layout=list', await alice());
     try {
-      const apple = page.locator('main article').filter({ hasText: 'Apple story' });
+      const apple = page.locator('main li').filter({ hasText: 'Apple story' });
       expect(await apple.count()).toBe(1);
       // The menu offers the status change, the subject page and removal.
       const menu = page.getByRole('menu');
@@ -338,7 +338,7 @@ test(
       expect(await menu.getByRole('menuitem', { name: m.library_remove_from_library() }).count()).toBe(1);
       await closeMenus(page);
 
-      // Choosing a status sends one revisioned write; the card says where the entry went.
+      // Choosing a status sends one revisioned write and keeps the new status on the row.
       calls.length = 0;
       await actions.click();
       await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
@@ -356,7 +356,7 @@ test(
       // A conflicting change reloads the entry and shows what it is now.
       entries.find((item) => item.subjectId === id(13))!.state = 'dropped';
       entries.find((item) => item.subjectId === id(13))!.revision = 9;
-      const zebra = page.locator('main article').filter({ hasText: 'Zebra story' });
+      const zebra = page.locator('main li').filter({ hasText: 'Zebra story' });
       calls.length = 0;
       await page.getByRole('button', { name: m.library_entry_actions({ title: 'Zebra story' }) }).click();
       await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
@@ -371,7 +371,9 @@ test(
         `GET /v1/libraryEntries/${id(13)}`,
       ]);
       await eventually(async () => (await zebra.innerText()).includes('Dropped'));
-      expect(await zebra.getByRole('status').innerText()).toBe(m.library_conflict());
+      expect(await page.getByRole('status').filter({ hasText: 'Zebra story' }).innerText()).toContain(
+        m.library_conflict(),
+      );
 
       // Removal asks first, says what stays, and sends the revision the entry holds.
       calls.length = 0;
@@ -392,16 +394,26 @@ test(
       await closeContext(page.context());
     }
 
-    // In the list, the state chip links to the exact state filter.
+    // The row changes only that work. The list keeps its state filter and explains why the row left.
     reset();
     const listed = await open('/en/library?state=completed&layout=list', await alice());
     try {
       const row = listed.locator('main li').filter({ hasText: 'Moon story' });
-      const state = row.getByRole('link', { name: 'Read', exact: true });
-      expect(Object.fromEntries(params((await state.getAttribute('href'))!))).toMatchObject({
-        state: 'completed',
-        layout: 'list',
+      const state = row.locator('[data-shelf-entry-status="completed"]');
+      expect(await state.innerText()).toContain('Read');
+      calls.length = 0;
+      await state.click();
+      await listed.getByRole('menuitemradio', { name: 'Paused' }).click();
+      await eventually(async () => (await row.count()) === 0);
+      expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(1);
+      expect(calls.find((call) => call.method === 'PUT')).toMatchObject({
+        path: `/v1/libraryEntries/${id(14)}`,
+        body: { state: 'paused', revision: 1 },
       });
+      const changed = m.library_shelf_status_filtered({ title: 'Moon story', status: 'Paused' });
+      await listed.getByText(changed, { exact: true }).waitFor({ state: 'visible' });
+      expect(Object.fromEntries(params(listed.url()))).toMatchObject({ state: 'completed', layout: 'list' });
+      expect(await listed.getByRole('link', { name: m.library_clear_state() }).count()).toBe(1);
     } finally {
       await closeContext(listed.context());
     }

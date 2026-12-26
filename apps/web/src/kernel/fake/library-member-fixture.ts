@@ -60,6 +60,7 @@ function memberEntries() {
     const active = row.state === 'in_progress' || row.state === 'paused';
     return {
       ...row,
+      audience: index === 1 ? ('public' as const) : ('private' as const),
       incarnationId: id(2100 + index),
       lastActivityAt: `2026-11-${String(12 - index).padStart(2, '0')}T12:00:00Z`,
       finishedAt: row.state === 'completed' ? '2026-11-08T12:00:00Z' : null,
@@ -367,6 +368,33 @@ export function createMemberShelfFixture() {
     };
   }
   const routes: FakeRoute[] = [
+    {
+      method: 'PUT',
+      path: /^\/v1\/libraryEntries\/([^/:]+)$/,
+      story: async ({ match, request }) => {
+        if (!state || state === 'first-use') return;
+        const entry = population.find((row) => row.subjectId === match?.[1]);
+        if (!entry || entry.audience !== 'private') return;
+        const change = (await request.json()) as {
+          state: string;
+          revision: number;
+          incarnationId: string;
+          audience?: string;
+        };
+        if (change.incarnationId !== entry.incarnationId || change.revision !== entry.revision)
+          return { status: 409, code: 'conflict' };
+        if (
+          change.audience ||
+          !states.some((value) => value !== 'collections' && value !== 'all' && value === change.state)
+        )
+          return { status: 400, code: 'invalid' };
+        entry.state = change.state;
+        entry.revision++;
+        entry.updatedAt = entry.lastActivityAt = new Date().toISOString();
+        entry.finishedAt = change.state === 'completed' ? entry.updatedAt : null;
+        return { status: 200, libraryEntry: entry };
+      },
+    },
     {
       method: 'GET',
       path: /^\/v1\/libraryEntries\/[^/:]+$/,

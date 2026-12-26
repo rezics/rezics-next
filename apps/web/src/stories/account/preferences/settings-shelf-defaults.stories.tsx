@@ -1,4 +1,4 @@
-import { openResourceDetails } from '../../support/resource-details';
+import { chooseShelfView, openShelfView } from '../../library/navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
@@ -163,19 +163,18 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
 
     const presentation = async (message: string) => {
-      const compact = !library.queryByTestId('shelf-presentation-source');
-      const view = compact ? await openResourceDetails(canvasElement, m.library_shelf_view_details()) : library;
+      const view = await openShelfView(canvasElement);
+      await userEvent.click(view.getByText(m.library_shelf_view_details()));
       const source = await view.findByTestId('shelf-presentation-source');
       await waitFor(() => expect(source).toHaveTextContent(message));
       await expect(source).toBeVisible();
-      if (compact) await userEvent.keyboard('{Escape}');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(library.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
     };
     await presentation(m.library_layout_source_type());
-    if (window.matchMedia('(width < 40rem)').matches) await expect(shelf.queryByRole('table')).not.toBeInTheDocument();
-    else await expect(shelf.getByRole('table')).toBeVisible();
+    await expect(shelf.getByRole('table')).toBeVisible();
 
-    const grid = await library.findByRole('button', { name: m.library_layout_grid() });
-    await userEvent.click(grid);
+    await chooseShelfView(canvasElement, m.library_layout_grid());
     await waitFor(() => expect(address().searchParams.get('layout')).toBe('grid'));
     await presentation(m.library_layout_source_url());
     await expect(preferences.calls).toHaveLength(1);

@@ -82,6 +82,7 @@ export type ShelfRow = {
   entry: PersonalLibraryEntry;
   conflict: boolean;
   failure: ShelfFailure | null;
+  statusSaved?: boolean;
   unknownIntent?: ShelfStateIntent;
   unknownRemove?: ShelfRemoveCommand | undefined;
   unknownLabelIntent?: ShelfLabelIntent;
@@ -148,8 +149,8 @@ export function useHydrated(): boolean {
 }
 
 /**
- * The entries of one shelf, with the writes that change them. A status change keeps the entry where it is and shows
- * its new status; a conflict replaces it with the entry as it now is; a removal drops it. Each write carries the
+ * The entries of one shelf, with the writes that change them. A confirmed status change retains the entry only while
+ * it still matches the filter. A conflict stays visible for review. Each write carries the
  * revision, incarnation and idempotency key the entry holds, and takes a fresh key once it has been answered.
  */
 export function useShelfRows(
@@ -159,6 +160,7 @@ export function useShelfRows(
   originatingCurrent?: () => boolean,
   cursor: string | null = null,
   pageNumber?: number,
+  stateFilter?: string,
 ) {
   const shelfOrigin = useContext(PersonalShelfOrigin);
   const labelContext = useContext(PersonalShelfLabelSelection);
@@ -241,6 +243,7 @@ export function useShelfRows(
     new WeakMap<ShelfStateIntent, { headers: Headers; send: typeof savePersonalLibraryEntry }>(),
   );
   const [removing, setRemoving] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const restoreIntent = useRef<{
     input: LibraryRestoreInput;
@@ -389,6 +392,7 @@ export function useShelfRows(
   const previousInitial = useRef(initial);
   if (previousInitial.current !== initial) {
     previousInitial.current = initial;
+    setStatusNotice(null);
     const unresolved = currentRows.current.filter(
       (row) =>
         (!row.unknownRemove || row.unknownRemove.viewer === currentViewer) &&
@@ -487,21 +491,29 @@ export function useShelfRows(
       command = { headers: requestHeaders, send: savePersonalLibraryEntry };
       stateCommands.current.set(intent, command);
     }
-    patch(intent.subjectId, (current) => ({ ...current, unknownIntent: intent }));
+    patch(intent.subjectId, (current) => ({ ...current, statusSaved: false, unknownIntent: intent }));
     try {
       const result = await command.send({ data: intent, headers: new Headers(command.headers) });
       if (!isCurrent() || !stateCurrent()) return;
       if (result.ok && result.entry && result.entry.subjectId === intent.subjectId) {
         summaryAcknowledged?.();
         const saved = result.entry;
+        const stateLabel =
+          row.entry.stateOptions?.find((option) => option.id === saved.state)?.label.text ?? m.library_other();
+        if (stateFilter && stateFilter !== saved.state) {
+          const title = row.entry.subject
+            ? displayLibraryTitle(row.entry.subject.label, locale).text
+            : m.library_subject_unavailable();
+          setStatusNotice(m.library_shelf_status_filtered({ title, status: stateLabel }));
+          removeSelection(intent.subjectId);
+          patch(intent.subjectId, () => null);
+          return;
+        }
         patch(intent.subjectId, (current) => ({
           entry: {
             ...withoutIncarnation(current.entry),
             ...saved,
-            stateLabel:
-              current.entry.stateOptions?.find((option) => option.id === saved.state)?.label.text ??
-              current.entry.stateLabel ??
-              m.library_other(),
+            stateLabel,
             revision: saved.revision,
             ...(saved.incarnationId === undefined ? {} : { incarnationId: saved.incarnationId }),
             updatedAt: saved.updatedAt,
@@ -509,6 +521,7 @@ export function useShelfRows(
           },
           conflict: false,
           failure: null,
+          statusSaved: true,
         }));
         removeSelection(intent.subjectId);
         return;
@@ -1167,6 +1180,7 @@ export function useShelfRows(
     sortAdmitted: () => progressCurrent() && listCurrent(),
     pending,
     restoreMessage,
+    statusNotice,
     retryRestore,
     canRetryRestore: !!restoreIntent.current?.alive() && restoreCurrent() && !restoreIntent.current.running,
     removing,
