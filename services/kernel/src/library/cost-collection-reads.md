@@ -1,0 +1,273 @@
+# Collection read and presentation costs
+
+[Library](README.md) · [Cost index](README.md#cost)
+
+Price raw reads, comparison, pins and viewer-dependent presentation separately from listing discovery.
+
+## Collection read
+
+Every Collection checkout, source snapshot, public-generation read, maintained count and pair seek shares
+the original visit deadline; uncertain transaction clients are discarded without post-expiry rollback.
+
+- Touches: `collection:read`, with public eligibility. Eligibility reads the Collection primary key once into a sink, and the load does not read it again when that sink has seen the row. A repeatable-read transaction may also read the viewer account. Public and unlisted rows are returned. A private row is returned only to a live grant-capable curator.
+- Bound: The Collection point is `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus the account read when the viewer is an account, the Access check, and begin and commit.
+- Growth check: `test/library/growth-collections.test.ts`: `Collection read has constant rows and statements as collections and its members grow`. Whole-operation rows and statements are constant and blocks logarithmic at scales 1, 4 and 16, including authorization. Other accounts' and the curator's own other Collections and members, Access rows, receipts, outbox and write-basis rows grow by 500 x scale per partition; each probe Collection has 250 x scale members (250, 1000 and 4000). Every run uses a fresh probe.
+
+## Public Collection discovery summaries
+
+Both public-discovery snapshots carry the original request deadline through checkout, BEGIN, queries,
+COMMIT and cleanup; uncertain clients are discarded without post-expiry rollback.
+
+`readPublicCollectionDiscoverySummaries(dependencies, ids, context)` is the native hydration producer for Search
+candidates. Its adapter entry owns request/context/dependency/result types; the serializable card summary lives at
+the Library contract entry for Content and Client consumers. Content and Web must obtain a ready
+native card before displaying a Collection. It has no candidate-source import or dependency. See the precise
+[consumer union and omission contract](../../../../docs/library/dynamic-disclosure.md#native-public-discovery-card-hydration).
+
+The optional fourth `query` argument adds private Search operands to the same two-snapshot hydration: explicit
+presentation kind, canonical curator account ID, exact Subject membership, public follow popularity and sort
+choice. Ready returns `summaries`, aligned `operands`, and an opaque `queryObservation`; public cards remain the
+disclosed card projection and do not expose counts or query state. Curator identity is included only when the
+existing anonymous Account disclosure reader admits it; deidentified and withheld remain distinct. A requested
+Subject uses current disclosure plus exact native membership, not the four-row preview.
+
+- Input: at most 100 full routed Collection keys in one explicit partition, explicit actor and deadline;
+  optional borrowed native time. Validation precedes I/O; duplicate-inclusive limit, deduplicated work and
+  first-requested output order preserve full identity. Bad requests throw `RangeError`.
+- Native reads: two fresh snapshots each read one partition point, one full-key Collection/curator batch,
+  one bounded Access decision batch and one selected-output authority batch. The output batch reuses the
+  exact native `collection-source-output-head.sql` formula through correlated full-key probes. Header revisions,
+  source generations, incarnation, lifecycle evidence, presentation and publication/member fences are compared.
+  A requested Subject adds at most two indexed `EXISTS` probes over curated membership or the exact selected
+  public generation; it never materializes all members. Popularity adds one bounded aggregate batch and the
+  existing root health/currentness observation. Access preparation is repeated outside owner checkout; native
+  media reads run between the snapshots.
+- Disclosure: only active public, currently authorized rows. Missing, denied, private, unlisted and removed
+  candidates are omitted. Final withdrawal wins. A changed still-eligible observation withholds the batch;
+  output, retention or lifecycle uncertainty returns explicit unavailable rather than a successful empty list.
+  Access/partition/deadline failures have discriminated unavailable reasons; unrelated errors propagate.
+- Public metadata: ordinary curated presentation and occurrence count; dynamic presentation only with the actual
+  selected completed output A, including while B builds. No saved rule, private count, working population,
+- private curator identity or custody data. Search operands carry explicit `presentationKind` (`mixed` or
+  `{kind:'owner', id}`), currently disclosed curator, optional exact Subject match, optional public follower
+  total as decimal text, and nullable recency tuple `(updatedAtEpochMicros, route, id)`. Curated recency is exact
+  SQL decimal-text Unix microseconds from committed Collection header `updated_at`; dynamic recency remains null
+  because the selected-publication owner currently supplies no committed timestamp. De-identified curated
+  retention is native; dynamic terminal output without native retention proof stays unavailable. Full IDs link
+  to `/collections/<id>`.
+- Ownership and bound: all owned connections and minted read times are released on every path; caller times
+  are borrowed. Rows and bytes are `O(K)` and blocks `O(K log N)` for `K <= 100`; the number of Library batch
+  statements is constant. Optional cover work is bounded by the supplied keys and the existing Content producer.
+  No catalogue scan, ordinary full-read fanout, rule evaluation, preparation or publication occurs.
+- Focused native scenarios: `test/library/collection-discovery-summaries.test.ts` covers current metadata,
+  full-key validation, duplicate handling, hidden/missing/removed candidates, completed A with pending B,
+  absent native output, Access denial, terminal lifecycle change, withdrawal and final revision changes.
+
+## Collection comparison context and private follow discovery
+
+Public cards show at most three admitted members from the first four native occurrences, with separate
+partial/truncated flags; missing native projection withholds the preview, and private follow advice stays outside cards.
+
+`collection-discovery-context.ts` batches anonymous curator summaries and member summaries after releasing Library
+checkouts. It uses current Account disclosure and exact active handles; a retained null curator is deidentified,
+never a cached label. Curated occurrences preserve `(ordinal_key, member_id)`, duplicates and `orderEpoch`;
+dynamic previews read only the already selected published generation in native Subject order. They never evaluate
+saved rules. Empty, no disclosed members, partial, truncated and unavailable have distinct representations. Public
+`memberCount` counts anonymously readable occurrences when the entire curated list fits in the four-row probe.
+Larger lists and incomplete authority yield null. Truncation requires a fourth admitted preview member.
+Subject previews retain their Type, Types and localized label. Other targets carry only their public family, ID,
+title and optional Post thread ID. Nested Collections supply a title without recursive expansion.
+The card includes native `sourceGeneration`, independent of presentation and viewer state. Final membership and header
+signatures, repeated curator and resource summaries and Semantic currentness protect publication against source changes.
+
+Cost: for K <= 100 keys in one partition, each of two native rounds adds at most two lateral statements, each using
+full `(route, collection_id)` keys and LIMIT 4 on the existing ordered membership/output indexes. At most 4K raw keys
+are examined per round; no hidden-prefix refill occurs. Foreign fanout is <= K curator IDs in one bounded producer
+call and <= 4K distinct member targets across Semantic and the public resource reader, batched separately
+in groups of at most 100 and checked again before disclosure. Query filters add at most one Subject and one curator. Cover
+work retains its existing bound. Each context is <= 4096 serialized UTF-8 bytes; oversized optional previews become
+unavailable. Labels are <=160 code units, Types <=32 with <=256 code units each. Thus added public context is <=409600
+bytes per native batch, before the existing aggregate transport ceiling. No Library connection spans a foreign read.
+
+Collection structure-history routes retain the current operation IDs `collection.structure_history_list` and `collection.structure_history_compare`, following the mounted request catalogue's `<resource>.<verb>` grammar.
+
+`follow-discovery.ts` is the reusable private read seam for Search and Realm entry. Input is <=100 unique admitted
+`{ targetId, targetType: subject|collection|realm, source }` tuples, not index hints. It derives the home only from the explicit
+Account actor and returns signed-out, unavailable or current account/partition/rows with exact follow/unfollow advice.
+Two fresh home snapshots recheck active actor kind, fencing, authn epoch and partition incarnation.
+Each snapshot uses one exact Access query to observe the account and its routed home together.
+The empty native overlay makes two authority queries across its two snapshots, down from four separate reads.
+For nonempty input, each snapshot evaluates current own-account Access for the offered write directions and
+seeks <=100 complete `(route, account_id, target_id)` keys. Reading one's own follow state uses the authenticated-account
+contract without a read scope. Empty input still rechecks the account and home twice and returns the same empty
+overlay. Each empty snapshot omits action preparation, the authorization clock and the edge query.
+Source is <=1024 characters; envelopes exceeding 32768 UTF-8 bytes become
+unavailable. Advice is separate from the existing idempotent follow/unfollow commands, which still
+reauthorize native actor retirement and target readability. Other consumers must supply their own current target source.
+Deadline decision: each Follow snapshot uses one deadline-bounded repeatable-read, read-only connection. Late checkout
+sends no SQL; uncertain native I/O discards its client, and cleanup shares the original deadline.
+
+## Curator list
+
+- Touches: Public-view admission with the live curator exception; owner management requires full view. Logical builtins precede stored rows. The repeatable-read page reads its partition and selects the specialized public or curator statement, each with two indexed LIMIT arms of at most `remaining + 1`. Microsecond timestamp/UUID, builtin phase, operation, curator, full-view/management and epoch remain cursor-bound. Presentation and previews release their homes before foreign reads. Final parent authorization, curator/public-view and partition observations follow mounted FULL hydration.
+- Bound: Rows/statements `O(s)`, blocks `O((s + 1) L(N))` including terminal parent points, public default 20/maximum 100. Immutable SQL declarations in `collection-directory-bounds.ts` retain both candidate arms and sentinels. Preview batches retain at most 20 parents, 100 raw originals and three displayed members; deleted/duplicate originals consume quota. Preparation is a no-op. These leaves do not replace the enclosing nested-producer composition; see [performance bounds](cost-identity.md#collection-directory-and-preview-sql).
+- Growth check: `test/library/growth-curator-list.test.ts`: `a curator's public Collection page examines a constant number of rows as the curator's private, unlisted and deleted Collections grow`; `test/library/growth-curator-list.test.ts`: `a curator's own full Collection page examines a constant number of rows as the curator's deleted Collections grow`. Set-based seeding grows one curator's Collections at scales `[64, 256, 1024]`, one quarter each public, unlisted, private and deleted. `checkGrowth` measures the public first and cursor pages as another account and the curator's full first page, all at limit 20 with the default warm-up, constant rows and statements, and logarithmic blocks.
+
+## Account public Collections
+
+- Touches: The same directory lifecycle, always selecting the public index, including for the curator. A hidden account view retains its live curator exception; others receive an empty directory without a page read. FULL adds current public curator summaries before terminal parent and partition checks.
+- Bound: Rows/statements `O(s)`, blocks `O((s + 1) L(N))`, independent of private, unlisted, deleted and unrelated Collections.
+- Growth check: `test/library/growth-curator-list.test.ts`: `a curator's public Collection page examines a constant number of rows as the curator's private, unlisted and deleted Collections grow` measures this public first and cursor page statement at limit 20 and scales `[64, 256, 1024]`, with constant rows and statements and logarithmic blocks. The added account probe is covered by `test/access/growth-account-public-views.test.ts`: `public view flags for 20 accounts across 4 partitions stay bounded as accounts grow`, at scales `[256, 1024, 4096]` with constant rows and statements and logarithmic blocks.
+
+## Members page
+
+- Touches: The Collection load, then one ordinal keyset on `collection_member` ordered by `ordinal_key`, `member_id`, fetching `s + 1` rows. The unique key is `(route, collection_id, ordinal_key)`. The cursor carries `orderEpoch + 1`. The native owner readers resolve at most `s` typed resources. Withheld rows are absent from shared views. The curator can manage an unavailable placement. The extra row only decides the next cursor. FULL display resolves each distinct returned subject id, deduplicated by `ViewReader`: each live resolve includes a pre-wait identity/authorization snapshot, projection freshness probes, fresh Access preparation outside Source RR, and a fresh final authorized Source recheck. An authorized redirect adds one original preflight before the survivor is independently resolved. These points occur per distinct resolved id, not once per page; all SQL, control and catalog statements remain counted.
+- Bound: The member statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1, plus the Collection load and up to `s` subject resolves. Those resolves cost linear rows, blocks and statements in the id count.
+- Growth check: `test/library/collection-reads.test.ts`: `reads keep the same statement count as unrelated Collections, members and pairs grow` uses limit 1 and compares statements. `test/library/collection-store.test.ts`: `member page, insert and neighbour read have constant row and statement cost at three scales` keeps a limit-1 member page, one insert and one neighbour read at constant rows and statements and logarithmic blocks, against unrelated Collections. `test/library/subject-anchor.test.ts`: `subject anchoring has constant resolve cost and input-bounded page cost as unrelated subjects grow`.
+
+## Subject page
+
+- Touches: Subject resolution, maintained count, partition and immutable pair seek with `s + 1`; Collection and curator public-view reads for each considered pair, including repeated curators. Missing/nonpublic positive pairs are unavailable. Withheld curators do not alter count or multiplicity; continuation advances from the last considered pair without refill. FULL hydration precedes terminal Subject, considered Collection/disclosure and partition observations under the original deadline.
+- Bound: Two Subject resolutions, two partition points, one count point, one pair page and `O(s)` repeated Collection/public-view points. Rows/statements `O(s)`, blocks `O((s + 1) L(N))` including repeated Collection and curator points. HTTP default 20/maximum 100 remains independent of helper capacity 5000. Count/page observations are separate. keep mounted FULL hydration inside reader currentness; missing partition evidence is unavailable even on a short first directory or Subject page. Healthy empty and hidden/unknown Subject 404 remain distinct.
+- Growth check: `test/library/collection-reads.test.ts`: `reads keep the same statement count as unrelated Collections, members and pairs grow` calls the subject page at limit 1 and compares statements. `test/library/subject-anchor.test.ts`: `subject anchoring has constant resolve cost and input-bounded page cost as unrelated subjects grow`.
+
+## Private Collection pins
+
+[Library pins](../../../../docs/library/pins.md) owns the wire and preference rules. `pin-routes.ts` mounts
+`library_pin.list`, `library_pin.put` and `library_pin.delete` under `personal_library`; scopes are
+`library_pin:list` and `library_pin:update`. `pins.ts` uses the native prepared own-account runner and common
+Collection point reader. A new target's read is prepared before owner checkout; exact receipts precede fresh
+business failures. Existing pins remain reorderable/removable without target permission. No Collection grants,
+materialization, owner fact sequence or Everything source version is written.
+
+`library.collection_pins` has one `(route, account_id)` row containing at most 100 UUIDs and a retained list
+revision. GET never initializes it and resolves only the returned IDs after releasing the owner snapshot.
+The cursor uses the shared codec, owner/limit binding and revision/ordinal position. Work is one bounded owner
+record plus O(returned limit) native Collection and Access points and their output bytes; off-page targets and
+personal histories are never read. The native growth receiver grows unrelated owners and the target home while
+keeping the selected preference and returned neighbourhood fixed.
+
+Retention inventory/handoff: erase the entire `library.collection_pins` row by its exact `(route, account_id)`
+primary key during terminal Library account erasure, including an empty retained revision. Unpin has no archive
+or restore period: it is preference state. The native owner share fence holds through commit and prevents late
+writes. Shared receipt locators are `(partition_no, principal_kind='account', principal_id=account_id,
+command_kind IN ('library.pin.put','library.pin.delete'), idempotency_key)` in `core.receipt`; response is only
+`{revision}`, but request digests and keys are private evidence. Each effective change emits exactly one
+`com.rezics.library.pin.updated.v1` event, `subject=account_id`, `{collectionId}`. Its native exact locator is
+`(partition_no, position, event_seq)` in `core.outbox`, recorded by the ordinary command envelope.
+These private IDs/evidence follow shared history minimization and delivery custody; this module adds no
+participant acknowledgement and does not claim complete account erasure. Built-in pin integration remains
+separately required through the common Collection reader and its frozen native suite.
+
+## Owner-selected Collection presentation
+
+Collection lists opt into an ordered preview with `view=FULL&preview=3` and a limit of at most 20.
+The default list remains 20 and the ordinary maximum remains 100. Only opted-in entries add
+`previewMembers: {subjectId, subject}[]` and `previewStatus: 'ready' | 'pending'`. Occurrence notes and
+personal facts are excluded. Repeated occurrences remain editable, but a canonical subject occupies one slot.
+
+`collection-preview.ts` uses one same-home native parent/member prefix statement. Each selected curated
+parent receives an equal share of the global 100 raw-key budget, with indexed ordinal seeks. Retained/deleted occurrences consume that same allowance and never
+contribute members. Exact-budget prefixes remain pending without an additional raw lookahead. One current
+Semantic summary batch accepts at most 100 original IDs and independently checks original and terminal
+disclosure and revisions. Collection authorization, revision and source generation are checked before the
+prefix and after projection. The native writer generation also fences the batch after projection,
+including member retention/purge changes that need not advance the metadata revision. A changed observation returns typed unavailable. Ready means three actual
+visible canonical members were found or the addressed native prefix was exhausted; pending returns no partial
+members. Dynamic sources and unfinished sparse prefixes remain pending. A three-member preview proves no
+dominant Type, whole-Source readiness or complete absence of cover images.
+
+Anonymous previews use the existing current public read eligibility and the actual anonymous Actor. The
+direct preview executes no writes, operational transaction or retained preparation, and never substitutes a
+curator. Metadata-only list/detail requests do not invoke a preparation producer. Collection list previews remain
+read-only for every viewer; only the common Members GET may reserve preparation because it carries the exact
+current Source and filter binding.
+
+The exact producer declarations include `id | ordinal`. Native reservation, touch and step admission persist
+private episodes and locator-only intents. `readRetainedDefinition` recovers their exact canonical meaning and
+immutable accepted release only on the same live, fenced client; `readWorkDefinition` combines it with current
+native Source identity and observation on that client. The selected consumer admits its released Source call only
+with the complete declared bound, then applies the returned page after current Source, Scope, owner and episode
+checks. Prepared-result reads still require their committed selected completion and current disclosure authority.
+Native metadata reservations retain route-leading owner controls, exact-basis live uniqueness and indexed
+LRU/idle retirement. `createMembersPreparation` uses Core request admission and current `collection:read`;
+duplicate admission neither touches nor enqueues. An explicit History original registers the actual
+reservation original and locator-only intent on the same transaction. The returned private transfers retain their
+original deadline and Pool and can be consumed only after successful COMMIT; a locator grants no transfer authority.
+Reserve and touch pass the same `collectionReadEligibility` producer as the mounted reader for the exact Collection
+resource; private evidence still falls through to the curator grant path.
+Runtime admission (`runtime: true`) opens that History original from documented static bounds; it does not require
+a NativeCollectionWork parent. The native runtime association, selected apply/completion and bounded cleanup bodies
+are retained for that integration. Metadata-only reservation does not install an original association or capture
+current Source/physical authority.
+
+The default `library.membersPreparation` consumer registers through `SelectedRuntime.registerMembersStep`.
+Each selected invocation obtains a fresh executor-issued original with one absolute deadline. Selection commits and
+releases its client before Source; apply and reached failure use the producer's held native association and the same
+deadline. Committed replay returns its stored outcome without dispatching Source or renewing admission.
+Actual SDK workflow/step coordinates are private indexed lookup data, never authority. Members binds those coordinates
+to the producer's exact selected native tuple inside apply/failure and retains them on its own header.
+
+The installed Search `members-preparation` work context uses `sourcePrefix`/`evaluate` for id order and
+`ordinalPrefix` for curated order. The Source body opens a genuine new operational transaction under the selected
+invocation's unchanged deadline; no closed transaction or expired request transfer crosses the handoff. Its fixed
+bound includes repeated metadata and source-state checks. It retains at most a 4096-byte frontier and advances at
+most 100 raw keys per step. Later native getters use the actual client's immutable captured release and
+Source/Scope metadata. Apply rechecks the current owner, episode, incarnation, generation and complete observation;
+exhaustion commits a complete result only after these checks. A generation repair drains at most 100 results,
+advances the exact version and retains a private repair checkpoint until child-first removal finishes; its next step
+has the native version's deterministic continuation ID. Every successful continuation is enqueued on the apply transaction.
+
+Prepared-result reads independently require a committed native selected completion with the exact header version,
+original digest, restore generation and reserved tuple, then current Source/Scope and disclosure. Missing native
+completion is unavailable, never ready empty. Index rows, raw exhaustion and SDK workflow success confer no access.
+The retained-result reader is installed for integration. Mounted filtered reads retain the existing direct reader
+and its cursor format until the complete C3 parent and prepared/direct dispatch are installed. The page retains
+canonical subjects without inventing occurrence IDs, notes or times.
+Its session query retries preparing pages only while the same viewer/navigation lifetime remains current.
+A failed Members read preserves the authorized Collection shell and original cursor/filter address; recovery is an
+explicit read. HTTP 202 alone means preparing, 503 means unavailable, other read failures mean failed, and only a
+successful native page means ready. Status recovery cannot run during editing, move/removal work or frozen drafts. Existing
+Collection note reading, Dynamic recovery, locale, mutation and uncertain-intent behavior remain in place.
+
+## FULL member facts cost
+
+See the [FULL Collection member facts runtime contract](discovery.md#full-collection-member-facts) for API, authority and
+native work-context requirements.
+
+Cost: one <=100 raw-original fact batch plus the bounded shared summary batch, exact identity reads and repeated native
+Collection/keyset page. Each member returns <=4 configured properties with <=3 actual values each. Raw IDs, source work,
+rows, statements, blocks and bytes remain independent inclusive bounds; no native allowance changes or hydration waiver.
+`collection-list-facts.test.ts` supplies native API/persona, configuration, concealment, tuple/identity/source-race and
+raw-width cases. `collection-list-facts-growth.test.ts` measures the whole fixed native page and its actual helpers at
+64/512/4096 unrelated fact/history populations, including the authenticated Collection viewer overlay, failed page
+finalization and private/source-change work.
+
+## FULL shelf facts and viewer overlay cost
+
+Let `K<=100` be the returned page and `U<=K` its distinct valid original Subject IDs. The native shelf/Entry page
+examines at most `K+1` keys; the lookahead contributes only to `next`. The Semantic facts helper receives at most `K`
+raw occurrences, including duplicate occurrences, and the shared summary receives at most `U` distinct terminal IDs.
+Before and after Semantic disclosure, identity mappings cover at most `U` originals; the Semantic producer also
+re-observes each admitted source/terminal, active release, account and source tuple, and checks up to `4*3*K` selected
+fact values. At the maximum page this is at most 1,200 related item references, handled by at most 12 batches of 100
+IDs; source observations, SQL statements and blocks depend on the actual homes and indexes touched, not shelf
+population. `shelf-viewer-currentness-growth.test.ts` measures the ordered shelf route and post-overlay source reread
+at 64/512/4096 unrelated same-owner Entry rows with all participating backends captured.
+
+FULL reauthorization repeats the same native page query once after foreign reads; it compares the ordered rows,
+score descriptor and whether lookahead exists, while expiring cursor bytes may differ. The caller overlay then admits
+at most `K` returned rows: one bounded preparation/currentness path, one owner repeatable-read transaction and a final
+identity/account/question check. Viewer output serialization remains capped at 65,536 bytes. The fact attachment adds
+no command receipt, write lock, retry loop, cleanup phase or background job. If the ordinary shelf read first needs
+generation initialization, its existing maintenance command, receipt, partition deadline, retries and any cleanup
+remain additional costs under the shelf-maintenance contract. Every acquired pool/source connection and repeated
+authority statement remains in the inclusive cost. Personal-score ordering aborts unavailable by default, so this is
+not a source for whole-owner currentness or an available score order.
+
+After viewer facts finish, the shelf caller repeats the exact native page query once more and compares ordered raw
+entries, score descriptor and lookahead presence. It returns the original cursor bytes. A changed, denied or unavailable
+page returns `semantic_not_ready`; optional viewer facts remain optional only when this final page is current. This
+adds at most `K+1` native keys and one bounded page serialization to the caller; it does not run the Semantic fact
+producer again. The same post-overlay rule applies to Collection member reads, whose source-only recheck costs one
+bounded page and lookahead without repeating FULL fact attachment.
