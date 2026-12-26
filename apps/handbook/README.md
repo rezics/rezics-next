@@ -27,6 +27,9 @@ a trailing slash for a directory. **View source on GitHub** opens the revision u
 [Starlight navigation](https://starlight.astro.build/guides/sidebar/) can group guides independently
 of their directories. The [collection](src/content.config.ts) keeps proposals, past acceptance
 results and capability records out of default search while leaving them directly readable.
+[Pagefind ranking](https://pagefind.app/docs/ranking/) and [content weights](https://pagefind.app/docs/weighting/)
+help readers find a short product guide among longer contracts. Clear the content cache on static
+builds so links across untouched articles also use the revision being published.
 
 ## Read locally
 

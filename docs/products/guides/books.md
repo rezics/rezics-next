@@ -7,7 +7,7 @@ A paperback, an online serial and a translation can tell the same story.
 Start with the **work** to explore it, the **edition** to cite it, or a **published
 chapter** to read the text. You can contribute even if you only have a paper copy.
 
-## Find the translation you remember
+## Find books by title, language or ISBN
 
 1. Open **Books** and [search by title or ISBN](../knowledge/search.md). An ISBN can take
    you directly to an edition. A series lists the works in order.
@@ -24,7 +24,7 @@ to see what supports a difference.
 ## Read or follow a serial
 
 Open the reading link for the edition and language you want. In [Reader](../applications/reader.md)
-use the contents, bookmark a passage or follow a choice in a Gamebook. A chapter can have
+use the contents, bookmark a passage or [follow a choice in a Gamebook](../applications/reader.md#play-an-interactive-book). A chapter can have
 its own entry long before a readable version appears. Without the text you can still follow
 the chapter’s credits, cite the page in your print edition and [discuss it](../community/posts.md).
 

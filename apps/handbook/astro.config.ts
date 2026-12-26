@@ -53,11 +53,16 @@ export default defineConfig({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },
       customCss: ['./src/handbook.css'],
-      pagefind: process.env.NODE_ENV === 'production',
+      // Keep concise guides discoverable alongside long engineering contracts.
+      pagefind: process.env.NODE_ENV === 'production' && { ranking: { pageLength: 0.65, termFrequency: 0.8 } },
       pagination: false,
       markdown: { processedDirs: [directory] },
       social: [{ icon: 'github', label: 'REZICS on GitHub', href: upstream }],
-      components: { MarkdownContent: './src/Article.astro', EditLink: './src/Source.astro' },
+      components: {
+        PageTitle: './src/Title.astro',
+        MarkdownContent: './src/Article.astro',
+        EditLink: './src/Source.astro',
+      },
       sidebar: [
         { slug: 'index', label: 'Handbook' },
         ...products.map((group) => ({ collapsed: true, ...group })),

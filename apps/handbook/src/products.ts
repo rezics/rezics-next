@@ -2,7 +2,6 @@
 export const products = [
   {
     label: 'Products',
-    collapsed: false,
     items: [
       'guides/books',
       'knowledge/benchmarks',

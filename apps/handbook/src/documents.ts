@@ -64,12 +64,12 @@ export function documentLink(href: string, from: URL): string | undefined {
   const target = new URL(href, from);
   if (!target.href.startsWith(repository.href)) return;
   const file = decodeURIComponent(target.pathname.slice(repository.pathname.length));
-  if (file.startsWith('.') && !file.startsWith('.agents/')) return;
   const slug = pages.get(file) ?? pages.get(file.replace(/\/?$/, '/README.md'));
-  const url = slug
-    ? slug === 'index'
+  const url =
+    slug === 'index'
       ? '/'
-      : `/${slug}/`
-    : sourceURL(target.pathname.slice(repository.pathname.length), file.endsWith('/'));
+      : slug
+        ? `/${slug}/`
+        : sourceURL(target.pathname.slice(repository.pathname.length), file.endsWith('/'));
   return url + target.search + target.hash;
 }

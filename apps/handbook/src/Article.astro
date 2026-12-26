@@ -14,9 +14,11 @@ const sections = id === 'engineering' ? Object.groupBy(
 ) : undefined;
 ---
 <MarkdownContent>
+  {sections && <a href="#pages" data-pagefind-ignore>Browse all engineering pages</a>}
+  {reports && <a href="#reports" data-pagefind-ignore>Browse reports by decision</a>}
   {id.startsWith('engineering/search/proposals/') && <p><strong>Design proposal.</strong> Check the <a href="/engineering/search/">current Search contracts</a> before using this design.</p>}
-  <slot />
-  {sections && <section data-pagefind-ignore>
+  <div data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}><slot /></div>
+  {sections && <section id="pages" data-pagefind-ignore>
     <h2>All engineering pages</h2>
     {Object.entries(sections).map(([name, entries]) => <details>
       <summary>{name.charAt(0).toUpperCase() + name.slice(1)} ({entries!.length})</summary>
@@ -24,7 +26,7 @@ const sections = id === 'engineering' ? Object.groupBy(
         <li><a href={'/' + page.id + '/'}>{page.data.title}</a></li>)}</ul>
     </details>)}
   </section>}
-  {reports && <section>
+  {reports && <section id="reports" data-pagefind-ignore>
     <h2>Reports by decision</h2>
     {Object.entries(reports).map(([state, entries]) => <details>
       <summary>{state.charAt(0).toUpperCase() + state.slice(1)} ({entries!.length})</summary>

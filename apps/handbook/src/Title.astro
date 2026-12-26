@@ -1,0 +1,17 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const { id } = Astro.locals.starlightRoute.entry;
+const engineering = id.startsWith('engineering/');
+---
+{engineering && <a class="reference" href="/engineering/" data-pagefind-ignore>Engineering reference</a>}
+<div data-pagefind-weight={engineering ? 4 : 10}>
+  <PageTitle />
+</div>
+<style>
+  .reference {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-text-accent);
+    text-underline-offset: 0.2em;
+  }
+</style>
