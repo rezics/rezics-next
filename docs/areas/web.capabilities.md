@@ -213,7 +213,7 @@ Keep sparse facts unknown.
 Retain [Library outcomes](../../specs/library-outcomes.test.ts),
 [dynamic Collections](../../specs/dynamic-collections-outcomes.test.ts),
 [profiles](../../specs/library-profiles-outcomes.test.ts), [labels](../../specs/library-labels-outcomes.test.ts)
-and [listing freshness](../../specs/library-listing-freshness-outcomes.test.ts). Confirm each
+and [listing freshness](../../services/kernel/src/library/listing-freshness-contract.md#verify-native-behavior). Confirm each
 source-to-destination journey separately from the owner operations.
 
 ## Session transport, uploads and downloads
