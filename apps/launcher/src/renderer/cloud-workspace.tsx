@@ -1,3 +1,4 @@
+import { editionNames } from './library-model';
 import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance } from '@rezics/launcher-contract';
@@ -80,7 +81,11 @@ export function CloudWorkspace({
           <div className="section-heading">
             <div className="grid min-w-0 gap-1 wrap-anywhere">
               <strong>{instance.name}</strong>
-              <span className="muted text-xs">{[...instanceMetadata(instance), instance.id].join(' · ')}</span>
+              <span className="muted text-xs">
+                {[
+                  ...new Set([...instanceMetadata(instance), editionNames(instances).get(instance.id)].filter(Boolean)),
+                ].join(' · ')}
+              </span>
             </div>
             <div className="actions">
               <Button size="sm" variant="outline" onClick={() => openGame(instance)}>
