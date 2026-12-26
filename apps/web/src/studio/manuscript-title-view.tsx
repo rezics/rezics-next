@@ -9,7 +9,7 @@ import { PageHeading } from '../shell/page-heading';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOwnerViewer } from './hosted-contract';
-import { TitleEditor, TitleManagement } from './manuscript-title-forms';
+import { TitleEditor, TitleManagement, type TitlePeople } from './manuscript-title-forms';
 import type { TitleCommand, TitleRead, TitleReply, TitleRequest, TitleTransport } from './manuscript-title-contract';
 import { titleCopy } from './manuscript-title-copy';
 import { workbenchCopy } from './workbench-copy';
@@ -22,7 +22,7 @@ export type TitleVisit = {
   accountId: string;
   csrfToken: string;
 };
-type Props = TitleVisit & { transport: TitleTransport };
+type Props = TitleVisit & { transport: TitleTransport; people: TitlePeople };
 
 export function ManuscriptTitle(props: Props) {
   const { catalogueId, manage, locale, accountId, csrfToken } = props;
@@ -83,6 +83,7 @@ function TitleSession({
   csrfToken,
   current,
   transport,
+  people,
 }: Props & { current: () => boolean }) {
   const id = useId();
   const options = { locale };
@@ -189,16 +190,27 @@ function TitleSession({
     setSaved(false);
     const reply = await run(command);
     if (reply?.state !== 'saved' || !current()) return;
-    setSaved(true);
     setPanel({ state: 'reading' });
-    await read();
+    const after = await read();
+    if (!current() || after?.state !== 'ready') return;
+    const matches =
+      command.op === 'rename'
+        ? after.title === command.title
+        : after.recipient?.kind === command.recipient?.kind &&
+          after.recipient?.id === command.recipient?.id &&
+          (command.recipient?.kind !== 'organization' ||
+            (after.recipient?.kind === 'organization' && after.recipient.role === command.recipient.role));
+    if (matches) setSaved(true);
+    else setPanel({ state: 'stale' });
   }
 
   const notice =
     panel.state === 'stale'
       ? copy.stale
       : panel.state === 'denied'
-        ? m.studio_book_denied({}, options)
+        ? manage
+          ? m.studio_book_denied({}, options)
+          : copy.denied
         : panel.state === 'uncertain'
           ? m.studio_result_unknown({}, options)
           : panel.state === 'unavailable'
@@ -208,8 +220,8 @@ function TitleSession({
   const selection = panel.state === 'ready' ? { catalogueId, expectedViewer: panel.viewer, etag: panel.etag } : null;
   return (
     <>
-      {saved ? (
-        <p role="status">{manage ? m.access_saved({}, options) : m.studio_workspace_saved({}, options)}</p>
+      {saved && manage && panel.state === 'ready' && resume === 'idle' ? (
+        <p role="status">{m.access_saved({}, options)}</p>
       ) : null}
       {panel.state === 'reading' || (panel.state === 'ready' && resume !== 'idle') ? (
         <p role="status">{m.studio_account_preparing({}, options)}</p>
@@ -231,18 +243,24 @@ function TitleSession({
       ) : null}
       {panel.state === 'ready' && selection ? (
         <div key={panel.etag} className={resume === 'idle' ? 'grid min-w-0 gap-5' : 'hidden'} aria-busy={busy}>
-          <p className="studio-help">{copy.scope}</p>
           {manage ? (
             <TitleManagement
               locale={locale}
               catalogueId={catalogueId}
               view={panel}
+              saved={saved}
               busy={busy}
               current={current}
-              lookup={async (query) => {
+              people={people}
+              lookup={async (query, signal) => {
+                if (!current() || signal.aborted) return null;
                 setSaved(false);
-                const result = await run({ op: 'lookup', ...selection, query });
-                return result?.state === 'found' ? result.candidate : null;
+                const result = await transport.send({ op: 'lookup', ...selection, query }, signal, csrfToken);
+                if (!current() || signal.aborted) return null;
+                if (result.state === 'found') return result.candidate;
+                if (result.state === 'denied' || result.state === 'stale') setPanel({ state: result.state });
+                else if (result.state !== 'missing') throw new Error('Title editor lookup unavailable');
+                return null;
               }}
               assign={(recipient) => void submit({ op: 'assign', ...selection, key: crypto.randomUUID(), recipient })}
             />
@@ -250,6 +268,7 @@ function TitleSession({
             <TitleEditor
               locale={locale}
               title={panel.title}
+              saved={saved}
               busy={busy}
               current={current}
               rename={(title) => void submit({ op: 'rename', ...selection, key: crypto.randomUUID(), title })}

@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { observeStorybook, settle } from '../../scripts/screenshots.ts';
+import { observeStorybook, settle, storyMain } from '../../scripts/screenshots.ts';
 
 const renderTimeout = 120_000;
 
@@ -28,9 +28,7 @@ export async function installPageStory(page: Page) {
       const globals = address.searchParams.get('globals');
       if (!installed.recordedFetch || !globals?.split(';').includes(`locale:${installed.locale}`))
         throw new Error(`Unexpected Storybook preview installation: ${JSON.stringify(installed)}`);
-      // An open modal makes the underlying page inert, but the route must still have rendered.
-      await page.locator('main:not([aria-busy="true"])').waitFor({ state: 'visible' });
-      await page.locator('main [data-route-pending]').waitFor({ state: 'hidden' });
+      await storyMain(page).waitFor({ state: 'visible', timeout: renderTimeout });
       if (errors.length) throw new Error(errors.join('\n'));
     } catch (cause) {
       throw new Error(`Page story failed at ${url}: ${String(cause)}`, { cause });

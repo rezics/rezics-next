@@ -22,7 +22,7 @@ export function SubjectOfferInspection({
   const mode = reading.mode;
   if (mode?.kind !== 'inspect' || !reading.current()) return null;
   const { offer, trigger } = mode.operand;
-  const chosen = reading.chosen(offer);
+  const chosen = reading.selectionFor(offer);
   const full = reading.operands.length === 2 && !chosen;
   return (
     <section
@@ -54,7 +54,7 @@ export function SubjectOfferInspection({
         >
           {offer.title}
         </h2>
-        <OfferObservedRevision offer={offer} locale={locale} />
+        <OfferObservedRevision offer={offer} locale={locale} selectionLabel={chosen?.label} />
       </header>
       <OfferTermsReading offer={offer} label={labels.get(subjectOfferKey(offer))} locale={locale} />
       <div className="min-w-0 space-y-3 border-t pt-4">
@@ -64,11 +64,12 @@ export function SubjectOfferInspection({
               type="button"
               variant="outline"
               className="ui-control text-start"
-              aria-pressed={chosen}
+              aria-label={chosen?.removeLabel}
+              aria-pressed={!!chosen}
               disabled={full}
               onClick={() => reading.toggle(offer, trigger)}
             >
-              {chosen ? m.subject_choice_remove({}, { locale }) : m.subject_choice_add({}, { locale })}
+              {chosen?.remove ?? m.subject_choice_add({}, { locale })}
             </Button>
           )}
           <OfferReviewLink offer={offer} href={destination(offer)} locale={locale} current={reading.current} />

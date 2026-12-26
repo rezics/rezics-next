@@ -90,6 +90,11 @@ each successful visit retains both the visible screen after interaction (`*.scre
 The visible screen preserves scroll position, fixed navigation and overlays before full-page preparation.
 Use [interface review](../interface-review.md) to compare matching views.
 
+Routed Web captures wait for the router’s loading placeholder to clear. A successful render can still
+show a partial page. If the decision depends on later content, use a passive `play` to await the exact
+heading, item or action in that fixture. Leave the action for the reviewer. For intentional route loading
+use the [prepared shell examples](../../../apps/web/src/stories/site-shell/recovery/prepared-route-states.stories.tsx).
+
 ```sh
 bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \
   --story pages-library-collection-presentation--ordered --locale zh-Hant --theme light \

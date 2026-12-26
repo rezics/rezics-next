@@ -7,6 +7,8 @@ export const StoryPagePresentation = createContext<ComponentType<{ children: Rea
 function StorybookDocument({ children }: { children: ReactNode }) {
   const Presentation = useContext(StoryPagePresentation);
   useLayoutEffect(() => {
+    // Prepared loading examples use a pattern shell, outside the application router.
+    document.documentElement.dataset.storyRoute = '';
     const moveSkipLink = () => {
       const skipLink = document.querySelector('[data-slot="skip-nav-link"]');
       const header = document.querySelector('header');
@@ -15,7 +17,10 @@ function StorybookDocument({ children }: { children: ReactNode }) {
     moveSkipLink();
     const observer = new MutationObserver(moveSkipLink);
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      delete document.documentElement.dataset.storyRoute;
+    };
   }, []);
 
   return <ApplicationShell>{Presentation ? <Presentation>{children}</Presentation> : children}</ApplicationShell>;
