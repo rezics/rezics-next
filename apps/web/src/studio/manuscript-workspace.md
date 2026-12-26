@@ -22,6 +22,22 @@ the selected references. Studio keeps a reference in place even when its label i
 published chapter and translation uses the references saved with its own pinned version. Readers
 can open them after the chapter.
 
+## Link a public work to the opening
+
+Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
+For matching titles, compare the short identifiers and open the public entry to check your choice.
+
+If an entry is missing, choose **Add a public work**. The new tab starts with an empty public form.
+Only enter information you want to share on the collaborative Wiki. Return to the original tab,
+check the public name and choose **Link to draft**. You can also copy the Subject ID from the
+creation receipt and paste it in the search box. **Save draft** keeps the reference private
+until you publish the opening. Removing a reference leaves the public entry intact.
+
+If the public name is unavailable, retry the read. If someone saved a newer opening, keep a copy
+of any unsaved text before reloading. In the same Book workspace you can link the created entry
+to the newer draft. After leaving Studio or switching accounts, reopen your Book under its
+author account and use the receipt ID to find the existing entry.
+
 ## Chapter drafts and the outline
 
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
