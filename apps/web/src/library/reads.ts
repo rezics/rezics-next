@@ -21,6 +21,7 @@ export type LibrarySubject = {
   type: string;
   types: string[];
   label: LibraryTitleLabel;
+  description?: { value: string; language: string };
   labelLanguage?: string;
   cover: CoverSummary | null;
   typeLabel?: string;
@@ -74,6 +75,7 @@ type RawSubject = {
   type: string;
   types?: readonly string[];
   label: LibraryLabel;
+  description?: { value: string; language: string } | null;
   cover?: unknown;
 };
 type RawCollection = {
@@ -184,6 +186,9 @@ export function subjectOf(subject: RawSubject | null | undefined): LibrarySubjec
     type: subject.type,
     types: subject.types?.length ? [...subject.types] : [subject.type],
     label: libraryLabel(subject.label, subject.id),
+    ...(subject.type === 'bf:Instance' && subject.description?.value.trim()
+      ? { description: subject.description }
+      : {}),
     ...(typeof subject.label === 'object' && subject.label !== null ? { labelLanguage: subject.label.language } : {}),
     cover: (subject.cover ?? null) as CoverSummary | null,
   };

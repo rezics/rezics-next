@@ -50,6 +50,18 @@ Retry reads the requested position again. The first page is always reachable wit
 private positions out of addresses and persistent storage. The public profile has no owner controls,
 save dates or private destinations.
 
+## Return to a shared edition
+
+On a public Edition overview the guest’s **Add to library** prompt sends the canonical localized
+address with `?slot=save` to sign-in or account creation. The [same review](../../save-to-rezics.md)
+reads the public Edition and the current account’s entry before offering a choice. Keep status,
+audience, account and credentials out of the return link. Discard a draft on an identity change.
+
+A missing entry permits a reviewed [exact Subject write](../../../../services/kernel/src/library/entry-retention.md#write-fences).
+After an uncertain result, check the current account, Edition and entry again. An existing entry offers
+**Open Library** and management. The shelf uses the current summary’s edition description alongside
+its existing facts. Shared titles and ISBNs are never lookup keys.
+
 ## Manage one Subject’s status
 
 On a work page, choose the shelf state directly, including playing and watching. Start with

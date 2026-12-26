@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -14,7 +14,7 @@ import { websiteSignInHref, websiteSignUpHref } from './return-target';
 
 type AccountActionDialogProps = {
   returnTo: string;
-  action?: { label: string; target: string };
+  action?: { label: string; target: string; detail?: ReactNode };
 } & (
   | { trigger: ReactElement; open?: never; onOpenChange?: never; finalFocus?: never }
   | {
@@ -42,7 +42,8 @@ export function AccountActionDialog({
           <div className="min-w-0 space-y-2">
             <DialogTitle className="pe-8 leading-snug">{action.label}</DialogTitle>
             <DialogDescription className="max-h-[35dvh] overflow-auto wrap-anywhere">
-              <bdi>{action.target}</bdi>
+              <bdi className={action.detail ? 'block font-medium text-foreground' : undefined}>{action.target}</bdi>
+              {action.detail}
             </DialogDescription>
           </div>
         ) : (

@@ -121,6 +121,7 @@ export type LibraryMutationResult =
 
 export type LibraryChangeInput = Partial<ExpectedReader> & {
   subjectId: string;
+  exactSubject?: true;
   audience?: 'private' | 'public';
   state: LibraryEntryStateWrite;
   revision?: number;
@@ -549,6 +550,7 @@ export async function changePersonalLibraryEntry(
     const result = await client.libraryEntries({ subjectId: input.subjectId }).put(
       {
         state: input.state,
+        ...(input.exactSubject && { exactSubject: input.exactSubject }),
         ...(input.audience ? { audience: input.audience } : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(typeof input.incarnationId === 'string' ? { incarnationId: input.incarnationId } : {}),

@@ -1,3 +1,4 @@
+import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/edition-result';
 import { audienceLabel } from './record-audience';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
@@ -130,6 +131,8 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
+  editionFacts?: string[] | undefined;
+  onRecheck?: () => Promise<void>;
   allowLike?: boolean;
   presentation?: 'book' | 'detail' | 'save' | 'manage';
 };
@@ -349,6 +352,8 @@ function SubjectLibrarySlotView({
   locale,
   data,
   presentation,
+  editionFacts,
+  onRecheck,
   allowLike,
   documentLabelOperations,
   entryLifetime,
@@ -372,6 +377,7 @@ function SubjectLibrarySlotView({
 }) {
   const reading = useContext(BookReadActionContext);
   const saveOnly = presentation === 'save';
+  const editionReview = saveOnly && subject.type === 'bf:Instance';
   const managing = presentation === 'manage';
   const quick = !managing && !saveOnly;
   const bookLayout = !!presentation || reading !== null;
@@ -1279,6 +1285,7 @@ function SubjectLibrarySlotView({
       subjectId: review.subjectId,
       intent: 'entry',
       action: 'save',
+      ...(editionReview && { exactSubject: true as const }),
       state: review.state,
       audience: review.audience,
       ...(review.basis
@@ -2242,7 +2249,7 @@ function SubjectLibrarySlotView({
 
   const needsRefresh =
     !!(entryConflict && !entryConflict.hasAcceptedBasis) || removalConflictObservation.current !== null;
-  const manageLink = quick && data.session === 'signed-in' && data.entryAvailable && (
+  const manageLink = (quick || editionReview) && data.session === 'signed-in' && data.entryAvailable && (
     <Link
       to="/library/entries/$subjectId"
       params={{ subjectId: subject.id }}
@@ -2301,6 +2308,10 @@ function SubjectLibrarySlotView({
         </form>
       </Exposure>
     ) : null;
+  if (editionReview && !pending && data.entryAvailable && data.session === 'signed-in' && onRecheck) {
+    if (uncertainEntry.current || needsRefresh) return <EditionReadRetry onRecheck={onRecheck} />;
+    if (entry) return <EditionReceipt entry={entry} stateLabel={entryStateLabel} locale={locale} manage={manageLink} />;
+  }
   const feedback = (
     <>
       {savedState && (
@@ -2568,7 +2579,11 @@ function SubjectLibrarySlotView({
               <SubjectEntryTrigger
                 bookLayout={bookLayout}
                 withReader={!!reading}
-                guest={{ returnTo, target: subject.label }}
+                guest={{
+                  returnTo: editionFacts ? `${action}?slot=save` : returnTo,
+                  target: subject.label,
+                  editionFacts,
+                }}
               />
             ) : (
               stateControl(false)

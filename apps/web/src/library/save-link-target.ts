@@ -24,9 +24,12 @@ export function saveLinkFacts({ subject, related }: Pick<SubjectRead, 'subject' 
   const format = scalar('wdt:P437', 'wikibase-item');
   const language = scalar('schema:inLanguage', 'string');
   const isbn = scalar('schema:isbn', 'external-id');
+  const translator = subject.type === 'bf:Instance' && scalar('schema:translator', 'wikibase-item');
+  const name = translator && Object.hasOwn(related, translator) && pageText(related[translator]?.labels, locale).text;
   return [
     language && languageName(language, locale),
     format && Object.hasOwn(related, format) && pageText(related[format]?.labels, locale).text,
+    name && `${m.literary_edition_compare_translator({}, { locale })} ${name}`,
     isbn && m.library_goodreads_isbn({ value: isbn }, { locale }),
   ].filter((fact): fact is string => !!fact);
 }

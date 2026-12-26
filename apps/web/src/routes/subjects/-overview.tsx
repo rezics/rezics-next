@@ -1,3 +1,5 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { saveLinkFacts } from '../../library/save-link-target';
 import { SubjectConnections } from '../../features/pages/subject-connections-view';
 import { contextHref } from '../../features/pages/context-navigation';
 import { PendingPage } from '../../shell/pending';
@@ -254,6 +256,16 @@ export function SubjectOverview({
                 actions={(subject) => (
                   <SubjectLibrarySlot
                     allowLike={subject.allowLike}
+                    editionFacts={
+                      subject.type === 'bf:Instance' &&
+                      !realm &&
+                      !page.requestedBoard &&
+                      !page.account &&
+                      coverRead?.subject.id === subject.id &&
+                      coverRead.subject.context === PAGE_GLOBAL_CONTEXT
+                        ? saveLinkFacts(coverRead, locale)
+                        : undefined
+                    }
                     {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
                       ? { presentation: 'book' as const }
                       : { presentation: 'detail' as const })}
