@@ -12,7 +12,7 @@ import type { SearchLoaderDeps } from '../search/search-params';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, feedPath } from './model';
-import { readSearchFeedQuery, saveSearchFeed, searchFeedQuery, type SearchFeed } from './search-query';
+import { findSearchFeed, readSearchFeedQuery, saveSearchFeed, searchFeedQuery, type SearchFeed } from './search-query';
 
 // Carry the edit through Search refinements only. No private feed identifier enters shared links or history.
 const edits = new WeakMap<AnyRouter, { session: object; feed: SearchFeed }>();
@@ -41,11 +41,7 @@ export function SaveSearchFeed({ locale, state, title, compact, signInHref }: Sa
   const router = useRouter({ warn: false });
   const query = searchFeedQuery(state);
   if (!query || pending || failed) return null;
-  const saved = settings.searchFeeds?.find((item) => {
-    const params = new URLSearchParams(item.query);
-    params.sort();
-    return params.toString() === query;
-  });
+  const saved = findSearchFeed(settings, query);
   const pendingEdit = router && edits.get(router);
   const edit = pendingEdit && pendingEdit.session === feedSession ? pendingEdit.feed : undefined;
   const label = saved ? m.feeds_topic_open() : edit ? m.feeds_search_update() : m.feeds_search_save();

@@ -57,10 +57,23 @@ Give the first two matching interests priority and reserve a place for a differe
 Only neighboring interests supply two-term alternatives. Hidden terms suppress the corresponding
 suggestions until restored in the interest editor. A hidden scheme-free facet suppresses that property
 and Concept across schemes. Hiding keeps the reader’s chosen interests and saved feeds intact.
-Switching one list, shuffling all lists and restoring the initial choices change the current visit only.
+Switching one list, shuffling the movable lists and restoring the initial choices change this visit only.
+
+A reader can [pin up to two shelves](../apps/web/src/feeds/book-pins.ts) across Books and authored
+Zones. Pinning reuses an exact saved feed or saves one in the same preference update. Sidebar placement,
+Home tabs and interests stay independent. A pinned shelf occupies one of the three reads on its original
+host and stays in place across swaps and visits. The built-in host can restore a saved catalogue search
+with its original display language. An authored list must still admit every term on the original route,
+node and tab. When multiple lists qualify on one page, the earliest applicable pin decides which list
+hosts discovery. Never widen a missing selection or fetch another list to resolve it.
+
+**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. Unpinning
+keeps the saved feed. Deleting the feed or changing a saved Search predicate removes its pin. A title
+change retains the pin. The normal selection still reserves room for exploration when available.
 
 Read one bounded native window per selected list. Render up to six current works on each shelf.
-Overlap can put several selections on the same shelf. Each retains its own books, explanation, exact
+Keep pinned controls separate. Omit covers already shown on a pinned shelf and explain a complete
+overlap. Other selections can share a shelf. Each retains its own books, explanation, exact
 **See all** destination and save action. Back restores the chosen topics and opener on the same
 history entry after a fresh read. The router keeps only the selection keys and opener in memory.
 A new visit starts again from current permissions and preferences.

@@ -2,7 +2,7 @@ import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { ArrowRight, EyeOff, RefreshCw, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -11,6 +11,7 @@ import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { websiteSignInHref } from '../session/return-target';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { SidebarContext } from '../shell/sidebar-controls';
+import { bookShelfWindow, pinnedBookPlans, savedShelfId, toggleBookShelfPin } from './book-pins';
 import { termName, topicName } from './interest-label';
 import { SaveSearchFeed } from './search-editor';
 import { InterestEditor, TopicAction } from './topic-editor';
@@ -21,7 +22,6 @@ import {
   catalogueSearch,
   changePlans,
   interestKey,
-  selectPlans,
   topicQuery,
   topicShelves,
   type BookPlan,
@@ -82,8 +82,10 @@ function Discovery({
   });
   const [view, setView] = useState<View>(resume?.view ?? initial);
   const [day] = useState(() => resume?.day ?? Math.floor(Date.now() / 86_400_000));
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ key: string; message: string; pins: string }>();
+  const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
+  const pinFocus = useRef<string | undefined>(undefined);
   const facets = useQuery(
     {
       ...queryOptions,
@@ -96,26 +98,35 @@ function Discovery({
   const waiting = !host && facets.isPending;
   const choices = bookPlans({ interests, hidden, host, day, facets: facets.data ?? [] });
   // Start the guaranteed first window in parallel with metadata. Never speculate on an off-screen option.
-  const selected = selectPlans(choices, view.requested);
-  const plans = !waiting
-    ? selected
-    : resume
+  const pins = personal ? pinnedBookPlans(sidebar.settings, host) : [];
+  const { candidates, visible } = bookShelfWindow(choices, pins, view.requested);
+  const movable = !waiting
+    ? visible
+    : resume || pins.length
       ? []
-      : selected.filter(
+      : visible.filter(
           (plan, index) =>
             plan.kind === 'all' || (index < 2 && plan.kind === 'interest' && plan.topic.terms.length === 1),
         );
+  const plans = [...pins, ...movable];
   const results = useQueries(
     {
       queries: plans.map((plan) => {
-        const queryKey = ['book-discovery', owner, origin.boundary.id, plan.key];
+        const queryKey = ['book-discovery', owner, origin.boundary.id, plan.key, plan.pin?.language ?? locale];
         return {
           ...queryOptions,
           queryKey,
           queryFn: async ({ signal }: { signal: AbortSignal }): Promise<TopicPage> => {
             const actions = await import('./actions');
             if (!('topic' in plan))
-              return actions.loadCataloguePreview({ data: { locale, selection: catalogueQuery(plan) }, signal });
+              return actions.loadCataloguePreview({
+                data: {
+                  locale,
+                  selection: catalogueQuery(plan),
+                  ...(plan.pin?.language ? { language: plan.pin.language } : {}),
+                },
+                signal,
+              });
             const prior = origin.client.getQueryData<TopicPage>(queryKey);
             const cursor = prior?.state === 'preparing' ? prior.cursor : undefined;
             const data = {
@@ -146,12 +157,23 @@ function Discovery({
     const page: TopicPage | undefined = query.isError ? { state: 'unavailable' } : query.data;
     return { plan, page, query };
   });
-  const shelves = topicShelves(pages);
+  const shelves = topicShelves(pages, (plan) => !!plan.pin);
   const incomplete = pages.filter(({ page }) => page?.state !== 'ready');
   const busy = waiting || results.some((query) => query.isFetching);
   const noFacets = !host && !waiting && !facets.data;
   const denied = incomplete.some(({ page }) => page?.state === 'denied');
   const preparing = incomplete.some(({ page }) => page?.state === 'preparing');
+  useLayoutEffect(() => {
+    // Moving a choice out of an overlapping group can replace the activated control.
+    if (!pinFocus.current || !root.current || busy || sidebar.busy) return;
+    const key = pinFocus.current;
+    pinFocus.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const buttons = [...root.current.querySelectorAll<HTMLButtonElement>('button[data-shelf-key]')];
+    const target =
+      buttons.find((button) => button.dataset.shelfKey === key) ?? buttons[0] ?? root.current.querySelector('button');
+    target?.focus();
+  }, [busy, sidebar.busy, pinIds]);
   useLayoutEffect(() => {
     if (!root.current || busy || !resume || returns.get(router) !== resume) return;
     returns.delete(router);
@@ -177,10 +199,14 @@ function Discovery({
       void router.navigate({ href });
     }
   }
-  async function hide(term: DiscoveryTerm) {
-    const next = { ...sidebar.settings, hiddenBookInterests: [...hidden, term] };
-    if (!isSidebarSettings(next)) return setError(m.feeds_topic_space());
-    if (!(await sidebar.save?.(next, 'inline'))) setError(m.sidebar_save_error());
+  async function updateShelf(plan: BookPlan, next: ReturnType<typeof toggleBookShelfPin>, keyboard = false) {
+    setError(undefined);
+    const report = (message: string) => setError({ key: plan.key, message, pins: pinIds });
+    if (next === 'pin-limit') return report(m.books_discovery_pin_limit());
+    if (next === 'feed-limit') return report(m.feeds_limit());
+    if (next === 'invalid' || !isSidebarSettings(next)) return report(m.feeds_topic_space());
+    if (keyboard) pinFocus.current = plan.key;
+    if (!(await sidebar.save?.(next, 'inline'))) report(m.sidebar_save_error());
   }
   const labels =
     host?.available ??
@@ -192,25 +218,27 @@ function Discovery({
           : [],
     );
   const nameOf = (plan: BookPlan) =>
-    'topic' in plan
+    plan.pin?.title ??
+    ('topic' in plan
       ? topicName(plan.topic, labels)
       : plan.kind === 'facet'
         ? termName(plan.facet, labels)
         : plan.kind === 'all'
           ? m.feeds_topic_catalogue()
-          : m.search_sort_rating();
-  const alternatives = choices.filter((choice) => !plans.includes(choice));
-  const temporary = view.requested.length > 0 || !!view.active;
+          : m.search_sort_rating());
+  const alternatives = candidates.filter((choice) => !visible.includes(choice));
+  const temporary = view.requested.length > 0 || (!!view.active && !pins.some(({ key }) => key === view.active));
   const empty = pages.filter(
     ({ page, plan }) =>
+      !plan.pin &&
       page?.state === 'ready' &&
       !page.books.length &&
       !page.next &&
       (plan.key === view.active || view.requested.includes(plan.key)),
   );
   function swap(plan: BookPlan) {
-    const requested = changePlans(choices, plans, plan.key);
-    setView({ requested, active: requested[plans.indexOf(plan)] });
+    const requested = changePlans(candidates, visible, plan.key);
+    setView({ requested, active: requested[visible.indexOf(plan)] });
   }
   return (
     <div ref={root} data-slot="book-interests" className="min-w-0 space-y-4 pb-4">
@@ -222,7 +250,7 @@ function Discovery({
                 variant="outline"
                 size="sm"
                 className="ui-touch-target"
-                onClick={() => setView({ requested: changePlans(choices, plans) })}
+                onClick={() => setView({ requested: changePlans(candidates, visible) })}
               >
                 <Shuffle aria-hidden /> {m.books_discovery_shuffle()}
               </Button>
@@ -248,7 +276,7 @@ function Discovery({
               size="sm"
               className="ui-touch-target h-auto max-w-full whitespace-normal rounded-full py-1.5"
               onClick={() =>
-                setView({ requested: changePlans(choices, plans, plans[0]?.key, plan.key), active: plan.key })
+                setView({ requested: changePlans(candidates, visible, visible[0]?.key, plan.key), active: plan.key })
               }
             >
               <bdi className="min-w-0 wrap-anywhere">{nameOf(plan)}</bdi>
@@ -256,16 +284,12 @@ function Discovery({
           ))}
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm">
-          {error}
-        </p>
-      )}
       {shelves.map((group) => {
-        const { plan, books, source } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
+        const { plan, books, source, repeated } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
         const name = nameOf(plan);
-        const reason =
-          plan.kind === 'interest'
+        const reason = plan.pin
+          ? m.books_discovery_fixed()
+          : plan.kind === 'interest'
             ? m.books_discovery_match()
             : plan.kind === 'all' || plan.kind === 'rating'
               ? m.books_discovery_browse()
@@ -285,8 +309,13 @@ function Discovery({
         const href =
           'topic' in plan
             ? topicHref(plan.topic, locale)
-            : discoverySearchHref(locale, catalogueSearch(catalogueQuery(plan), locale));
+            : discoverySearchHref(locale, catalogueSearch(catalogueQuery(plan), plan.pin?.language ?? locale));
         const signInHref = origin.session.state === 'signed-out' ? websiteSignInHref(href) : undefined;
+        const pinLabel = plan.pin
+          ? m.books_discovery_unpin({ label: name })
+          : personal && savedShelfId(sidebar.settings, plan, locale)
+            ? m.books_discovery_pin({ label: name })
+            : m.books_discovery_save_pin({ label: name });
         const swapLabel = m.books_discovery_swap({ label: name });
         const hideLabel = m.books_discovery_hide({ label: name });
         return (
@@ -331,7 +360,7 @@ function Discovery({
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {!waiting && alternatives.length > 0 && (
+                {!plan.pin && !waiting && alternatives.length > 0 && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -343,7 +372,7 @@ function Discovery({
                     <RefreshCw aria-hidden />
                   </Button>
                 )}
-                {personal && sidebar.save && term && (
+                {!plan.pin && personal && sidebar.save && term && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -351,9 +380,32 @@ function Discovery({
                     aria-label={hideLabel}
                     title={hideLabel}
                     disabled={sidebar.busy}
-                    onClick={() => void hide(term)}
+                    onClick={() =>
+                      void updateShelf(plan, { ...sidebar.settings, hiddenBookInterests: [...hidden, term] })
+                    }
                   >
                     <EyeOff aria-hidden />
+                  </Button>
+                )}
+                {personal && sidebar.save && (
+                  <Button
+                    variant={plan.pin ? 'secondary' : 'ghost'}
+                    size="icon"
+                    className="ui-control"
+                    aria-pressed={!!plan.pin}
+                    data-shelf-key={plan.key}
+                    aria-label={pinLabel}
+                    title={pinLabel}
+                    disabled={sidebar.busy}
+                    onClick={(event) =>
+                      void updateShelf(
+                        plan,
+                        toggleBookShelfPin(sidebar.settings, plan, locale, name),
+                        event.detail === 0,
+                      )
+                    }
+                  >
+                    {plan.pin ? <PinOff aria-hidden /> : <Pin aria-hidden />}
                   </Button>
                 )}
                 {'topic' in plan ? (
@@ -368,13 +420,18 @@ function Discovery({
                   <SaveSearchFeed
                     compact
                     locale={locale}
-                    state={catalogueSearch(catalogueQuery(plan), locale)}
+                    state={catalogueSearch(catalogueQuery(plan), plan.pin?.language ?? locale)}
                     title={name}
                     signInHref={signInHref}
                   />
                 )}
               </div>
             </div>
+            {error?.key === plan.key && error.pins === pinIds && (
+              <p role="alert" className="text-sm">
+                {error.message}
+              </p>
+            )}
             {books.length > 0 ? (
               <Books
                 topic={'topic' in plan ? plan.topic : undefined}
@@ -383,7 +440,9 @@ function Discovery({
                 preview={name}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">{m.concept_explore_page_empty()}</p>
+              <p className="text-sm text-muted-foreground">
+                {repeated ? m.books_discovery_above() : m.concept_explore_page_empty()}
+              </p>
             )}
           </section>
         );

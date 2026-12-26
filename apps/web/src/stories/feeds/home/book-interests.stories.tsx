@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
@@ -53,6 +53,7 @@ function member(path: string, mode: 'start' | 'saved' | 'selected' | 'withdrawn'
                   },
                 ],
                 feedTabs: ['home', 'following', id],
+                ...(mode === 'withdrawn' ? { bookShelfPins: [id] } : {}),
               }
             : {}),
         },
@@ -77,6 +78,27 @@ function member(path: string, mode: 'start' | 'saved' | 'selected' | 'withdrawn'
   );
 }
 
+export const PinChoice: StoryObj<typeof meta> = {
+  name: 'Pin a second choice from a shared shelf by keyboard',
+  render: () => member('/books'),
+  play: async ({ canvas, userEvent }) => {
+    const label = interests[1]!.label;
+    await userEvent.click(await canvas.findByRole('button', { name: label }));
+    const save = await canvas.findByRole('button', { name: m.books_discovery_save_pin({ label }) });
+    save.focus();
+    await userEvent.keyboard('{Enter}');
+    const release = await canvas.findByRole('button', { name: m.books_discovery_unpin({ label }) });
+    await waitFor(() => expect(release).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    const pin = await canvas.findByRole('button', { name: m.books_discovery_pin({ label }) });
+    await waitFor(() => expect(pin).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: m.feeds_topic_open() })).toBeVisible();
+  },
+};
+export const PinUnavailable: StoryObj<typeof meta> = {
+  name: 'Unpin a shelf after its Zone list leaves the page',
+  render: () => member('/books', 'withdrawn'),
+};
 export const Choose: StoryObj<typeof meta> = {
   name: 'Choose from a Zone’s tags',
   render: () => member('/zones/' + novelZoneId, 'start'),

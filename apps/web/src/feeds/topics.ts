@@ -65,10 +65,13 @@ export function matchingInterests(interests: Interest[], available?: Interest[])
 
 export type TopicHost = { zone: TopicZone; revision: string; available: Interest[] };
 
-export type BookPlan =
+export type BookPlan = {
+  pin?: { id: string; title: string; language?: string };
+} & (
   | { key: string; kind: 'interest' | 'explore'; topic: Topic }
   | { key: string; kind: 'facet'; facet: BookFacet }
-  | { key: string; kind: 'all' | 'rating' };
+  | { key: string; kind: 'all' | 'rating' }
+);
 
 export type CataloguePlan = Exclude<BookPlan, { topic: Topic }>;
 export type CatalogueQuery = { kind: 'all' | 'rating' } | { kind: 'facet'; facet: Omit<BookFacet, 'label'> };
@@ -184,30 +187,47 @@ export function changePlans(choices: BookPlan[], current: BookPlan[], replace?: 
       active.filter((key) => key !== prefer),
       next.length ? 0 : 1,
     ),
-  ].slice(0, discoveryLimit);
+  ].slice(0, current.length);
 }
 
-type Preview<T> = { plan: T; books: TopicBook[]; source: string | undefined };
+type Preview<T> = { plan: T; books: TopicBook[]; source: string | undefined; repeated?: boolean };
 
 /** A second look at mostly the same titles belongs on the same shelf. Keep each choice's
  * own books and destination, including a sparse first window with a real continuation. */
-export function topicShelves<T>(results: { plan: T; page: TopicPage | undefined }[]) {
+export function topicShelves<T>(
+  results: { plan: T; page: TopicPage | undefined }[],
+  fixed: (plan: T) => boolean = () => false,
+) {
   const shelves: Preview<T>[][] = [];
   const seen = new Set<string>();
+  const pinned = new Set<string>();
   for (const { plan, page } of results) {
-    if (page?.state !== 'ready' || (!page.books.length && !page.next)) continue;
-    const preview = page.books.slice(0, 6);
+    if (page?.state !== 'ready' || (!page.books.length && !page.next && !fixed(plan))) continue;
+    const available = page.books.filter(({ id }) => !pinned.has(id));
+    const preview = available.slice(0, 6);
+    if (!preview.length && page.books.length) {
+      const peers = shelves.find(([first]) => first!.repeated && !fixed(first!.plan));
+      const entry = { plan, books: [], source: page.source, repeated: true };
+      if (peers && !fixed(plan)) peers.push(entry);
+      else shelves.push([entry]);
+      continue;
+    }
     const fresh = preview.filter(({ id }) => !seen.has(id));
-    if (shelves.length && fresh.length * 2 <= preview.length) {
-      const byOverlap = shelves.map(
+    // A pinned choice always has its own controls, even when two predicates share their first titles.
+    const groups = shelves.filter(([first]) => !fixed(first!.plan) && !first!.repeated);
+    if (!fixed(plan) && groups.length && fresh.length * 2 <= preview.length) {
+      const byOverlap = groups.map(
         (group) => group[0]!.books.filter((item) => preview.some(({ id }) => item.id === id)).length,
       );
       const index = byOverlap.indexOf(Math.max(...byOverlap));
-      shelves[index]!.push({ plan, books: preview, source: page.source });
+      groups[index]!.push({ plan, books: preview, source: page.source });
     } else {
-      const books = page.books.filter(({ id }) => !seen.has(id)).slice(0, 6);
+      const books = available.filter(({ id }) => !seen.has(id)).slice(0, 6);
       shelves.push([{ plan, books, source: page.source }]);
-      for (const { id } of books) seen.add(id);
+      for (const { id } of books) {
+        seen.add(id);
+        if (fixed(plan)) pinned.add(id);
+      }
     }
   }
   return shelves;

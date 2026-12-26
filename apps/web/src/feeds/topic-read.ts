@@ -206,9 +206,13 @@ async function readFilteredBooks(
   return { state: 'ready', books, next: discovery.page.next };
 }
 
-export async function readCataloguePreview(reader: Reader, query: CatalogueQuery): Promise<TopicPage> {
+export async function readCataloguePreview(
+  reader: Reader,
+  query: CatalogueQuery,
+  language = reader.locale,
+): Promise<TopicPage> {
   const { client, locale, signal } = reader;
-  const state = catalogueSearch(query, locale);
+  const state = catalogueSearch(query, language);
   if (query.kind !== 'all') return readFilteredBooks(reader, state);
   const request = bookCatalogueSearchRequest(state, [locale])!;
   const outcome = await readSearchOutcome(

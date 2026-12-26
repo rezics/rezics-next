@@ -1,7 +1,7 @@
 import { parseSearch } from '../router-search';
 import { discoverySearchParams, searchUrlIntake, type SearchLoaderDeps } from '../search/search-params';
 import type { SidebarSettings } from '../shell/sidebar-settings';
-import { removeFeedPreferences } from './model';
+import { removeBookShelfPin, removeFeedPreferences } from './model';
 
 export type SearchFeed = NonNullable<SidebarSettings['searchFeeds']>[number];
 
@@ -33,8 +33,22 @@ export function readSearchFeedQuery(query: string) {
   if (intake.kind === 'ready' && searchFeedQuery(intake.request) === raw.toString()) return intake.request;
 }
 
+export function findSearchFeed(settings: SidebarSettings, query: string) {
+  const exact = settings.searchFeeds?.find((item) => item.query === query);
+  return (
+    exact ??
+    settings.searchFeeds?.find((item) => {
+      const params = new URLSearchParams(item.query);
+      params.sort();
+      return params.toString() === query;
+    })
+  );
+}
+
 export function saveSearchFeed(settings: SidebarSettings, id: string, feed?: SearchFeed, tab = false): SidebarSettings {
   const saved = settings.searchFeeds ?? [];
+  // Removing a Home tab leaves the shelf alone. Changing the predicate retires the old choice.
+  if (saved.find((item) => item.id === id)?.query !== feed?.query) settings = removeBookShelfPin(settings, id);
   const searchFeeds = saved.filter((entry) => entry.id !== id);
   if (!feed) return removeFeedPreferences({ ...settings, searchFeeds }, id);
   const index = saved.findIndex((entry) => entry.id === id);

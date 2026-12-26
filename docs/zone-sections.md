@@ -34,7 +34,9 @@ The [Books Zone](book-discovery.md#visiting-the-books-zone) and qualifying Book 
 other Zones share the same section selector. The built-in Books Zone can offer public Search
 facets. An authored Zone uses only the classifications disclosed for the selected native Book list.
 Visitors can try other topics before sign-in. [Book interests](feeds.md#book-interests-and-topic-feeds)
-prioritize matching terms for a signed-in reader. The browser requests only visible selections,
+prioritize matching terms for a signed-in reader. A pinned selection takes priority on its original
+route, list and tab while every selected term remains available. The first eligible pin determines
+the host when several lists qualify. The browser requests only visible selections,
 preserves the fixed filters and checks the list revision and destination on each read.
 The Zone configuration, shared presentation and authored order stay unchanged.
 
