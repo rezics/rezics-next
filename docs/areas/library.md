@@ -2,97 +2,88 @@
 
 ## Outcome
 
-People maintain a private Library of subject states, labels, progress and copies; curate or follow common Collections;
-and publish only what they explicitly choose. Compatible subject types use the same definition-driven capability.
+A reader can finish one translation, lend a copy and add the same work twice to a reading list
+with different notes. They can clear **Finished** without losing the loan, other personal facts
+or either placement. They decide which individual records or selections to publish.
+
+[Product behavior](../library/README.md) · [Acceptance by task](library.capabilities.md) ·
+[Release scope](../scope.md#public-systems)
 
 ## Done when
 
-- Curated and built-in Collections share identity, visibility, members, filtering, ordering where applicable, notes,
-  follows, export and Zone mounting. Duplicate curated occurrences remain independently editable; unmounting does not
-  delete the Collection.
-- Owners manage exclusive entry states, independent labels, copies/holdings and every admitted progress mode,
-  including rereads and sparse or noncontiguous completed units. Clearing one fact preserves independent facts and
-  Library presence. Stored subject references and accepted profile meaning remain intact across release changes,
-  history and Undo.
-- Definitions drive state sets, progress modes/units, copy kinds and import meaning across compatible subject types.
-  Generic labels and curated occurrence edits need no invented profile or state.
-- Everything, state, Liked, Continue and canonical browsing meet native owner-query and disclosure contracts.
-  Filtering and owner-local plans work across the common Collection abstraction, with next-read owner-write
-  visibility, honest preparation/unavailability and bounded native work. Sparse matches reach useful pages after
-  finite preparation; no rejected raw window becomes an empty or short successful page.
-- Private facts, follows, counts, imports and History retain their owner boundaries. Public discovery contains no
-  private Library facts. Publication is explicit and never inferred from payment, copies, imports or source mappings.
-- Lifecycle cleanup covers the owned graph and shared-payload custody, with immediate terminal fencing, complete
-  participant work and no resurrection. Ordinary exact Undo uses the shared deletion contract.
-- Real APIs and storage support subject actions, Library and Collection browsing/editing, labels, copies, progress,
-  following, history and import journeys through reviewed pages using Web's shared shell and patterns.
-- Owners can page every saved hosted Book across independently homed Subjects and open its exact saved chapter from any
-  page; list disclosure stays current and metadata-only.
-
-Completion requires scoped outcomes on main with checks bound to the promoted revision. Preserve the original
-Library, labels, profiles, dynamic Collection and shelf outcomes; exercise owner, other-account, anonymous and
-suspended/terminal personas, visibility, duplicate occurrences, CAS/replay conflicts, independent progress
-preservation, private exclusions, sparse pages and lifecycle/shared-payload cleanup. Include native suites, owner
-growth evidence, real APIs, recorded-response stories and reviewed locale/theme/device states. Native, browser,
-growth and promotion obligations are not replaced by specification, source, typing or Storybook evidence.
+- **Manage personal records.** An owner can change one exclusive Entry state, independent labels,
+  notes, priority, provider observations, copies and holdings. Clearing one fact preserves the
+  others and any Library presence they support. Keep the original Subject references and accepted
+  profile meanings through later releases, corrections, history and Undo. Definitions determine
+  valid states, progress modes and units, copy kinds and import meaning across compatible Types.
+  Generic labels and curated membership stay usable without a profile.
+- **Keep progress.** Record each admitted mode, partial dates, rereads and noncontiguous completed
+  units. Follow a personal count to the underlying occurrences. Page through every saved hosted
+  Book across independent Subject homes and open the exact saved chapter from any page.
+  The list reveals only current permitted metadata.
+- **Make a list.** Curated and built-in Collections share identity, visibility, member filtering,
+  following, export and mounted use. Keep order and notes where supported. Duplicate curated
+  occurrences stay independently editable. Unmounting the Collection cannot delete it.
+- **Browse and resume.** Everything, selected state, Liked and Continue reflect their own sources.
+  Canonical readers use bounded native plans, current disclosure and next-read owner-write visibility.
+  A sparse match can reach a useful page after finite preparation. Never turn a rejected candidate
+  window or unavailable source into a short successful page.
+- **Control disclosure.** Private facts, follower counts, imports and History remain protected.
+  Explicit publication is independent of owning a copy, paying, importing a provider record or
+  resolving a provider identifier. Test withdrawal, stale decisions and profile suppression.
+- **Transfer and recover.** Verify private archive export and supported selective recovery.
+  Reviewed personal imports keep Entry identity on re-import. Confirm state, scalar progress
+  and score choices independently. Inspect the resulting native facts.
+- **Remove safely.** Ordinary exact Undo follows the [deletion rules](../deletion.md). Terminal
+  erasure immediately fences protected data. Complete every participant and shared payload
+  obligation, then prove that replay cannot resurrect the records.
 
 ## Scope
 
-This area covers the personal Library, common Collections, independent labels, follows, progress, copies/holdings,
-publication, filtering, imports and lifecycle under Commerce ownership. Native and integrated release
-requirements still apply. Saved personal dynamic definitions, private ALL-leaf admission,
-stored meaning and native CAS are included; execution obeys the common Source contract. Points and Library legal
-holds remain deferred. Buying a benefit is governed by the [Commerce area](commerce.md); Library presence grants no
-protected-use authority.
+The [first release](../scope.md) includes personal Library, profiles, labels, curated lists and
+built-in dynamic Collections for the supported journeys. User-saved dynamic queries and personal
+list imports from outside services belong to later delivery. Test capabilities under their
+declared gates. Live Zone mounts require separate admission.
+
+Retain acceptance for private saved definitions, ALL-leaf admission, native revision checks and
+stored meaning. Execution follows the [Collection Source contract](../library/collection-source.md).
+Points and Library legal holds remain deferred. [Commerce](commerce.md) owns purchase and protected
+use. Library presence alone grants no entitlement. Its historical scenario inventory remains
+separate from the current Library acceptance criteria.
 
 ## Ownership
 
-Commerce owns `services/kernel/{src,db,test}/library/**` and Library journey pages with Web's existing producers.
-Web owns the shell/navigation, shared UI patterns, Storybook and visual review. Subject, profile, label, Collection,
-Continue, Following, History, import and pin behavior belongs to its linked owner contracts below. Commerce owns
-Library diagnosis and receipt of Pin mutations; Accounts owns website scope alignment. Native Library permissions,
-preparations and gates remain authoritative. Pins and Collection-list admission are independent; neither authorizes
-the other.
-
-- [Library and Collections](../library/README.md) owns shared facts, identities, disclosure, destinations and
-  lifecycle; the [Library module](../../services/kernel/src/library/README.md) owns native algorithms and composition.
-- Specialized contracts: [bulk selection and actions](../library/bulk.md), [labels](../library/labels.md), [profiles](../library/profile-consumers.md),
-  [dynamic Collections](../library/dynamic-collections.md), [owner queries](../library/owner-queries.md),
-  [Continue](../library/continue.md), [pins](../library/pins.md), [filtered lists](../filtered-lists.md),
-  [Collection presentation](../library/collection-presentation.md), [Collection Source](../library/collection-source.md),
-  [progress import adoption](../library/import-progress-adoption.md), and [VNDB import](../library/import-vndb.md).
-- Semantic owns definitions, subject identity and shared filter meaning; Search owns catalogue plans and maxima;
-  Accounts owns Access, account lifecycle and scope/grant evaluation; Content owns reactions, publication sources,
-  Rating and protected content. No Library fact grants publication or benefit use.
+- Commerce owns [native Library](../../services/kernel/src/library/README.md) and
+  [Library pages](../../apps/web/src/library/README.md), including diagnosis and receipt of
+  [pin mutations](../library/pins.md). Accounts aligns website scopes. Pin and Collection-list
+  admission are independent.
+- [Web](web.md) owns the shell, navigation, shared components, Storybook and visual review.
+  Use the [module manifest](../architecture/modules.json) for source boundaries.
+- Semantic owns Subject identity, compatible [definitions and profiles](../library/profile-consumers.md)
+  and shared filter meaning. Search supplies catalogue plans and maxima. Accounts owns Access,
+  lifecycle and grant evaluation. Content owns reactions, Rating, publication sources and
+  protected content. Library consumes those decisions.
 
 ## Dependencies and acceptance
 
-Requires release-pinned profiles, references and redirects; ordinary Access/resource grants and durable Kernel work;
-admitted catalogue/disclosure and identity interfaces for mixed lists; complete Content reaction sources; and shared
-preparation/custody boundaries. It supplies common Collections to Zones and ordinary APIs to its pages. Missing
-producers remain preparation/unavailability, never false empty data or a parallel write path.
+Use release-pinned profiles and references, current redirects, ordinary resource grants and durable
+Kernel work. Require native disclosure and identity readers, complete Content reaction sources,
+preparation and custody. Show preparation or unavailability while a required producer is missing.
 
-Retain the original personal-list journeys, including state/status imports, scalar progress adoption, explicit vote
-review/readback, and changed re-import with stable Entry identity. Retain the original outcome specifications:
-[Library](../../specs/library-outcomes.test.ts), [labels](../../specs/library-labels-outcomes.test.ts),
-[profiles](../../specs/library-profiles-outcomes.test.ts), [dynamic Collections](../../specs/dynamic-collections-outcomes.test.ts)
-and [shelves](../../specs/library-shelves-outcomes.test.ts), plus native suites and complete owning growth evidence.
-Exercise immutable profile pins, duplicate occurrences, entry state/CAS, independently cleared facts, all progress
-modes, votes, imports, public/private separation, owner-query visibility, sparse continuation, lifecycle cleanup and
-reviewed served pages across mounted surfaces. Keep the original compiler, module, default-worker and native fixture
-obligations.
+Use the [native and mounted checks](library.capabilities.md#native-acceptance-register) with the
+owner, another account, anonymous, suspended and terminal readers. Include stale revisions,
+original-receipt replay, private exclusions and lifecycle cleanup. Exercise the actual compiler,
+module boundaries, default worker and fixture composition. Keep [growth and physical evidence](../library/lifecycle.md#bounds-and-measurements)
+separate from functional assertions.
 
-Members retains the approved C3 static statement/History/receive bounds, complete Source child declaration and
-separate final physical authority requirements in the [Collection Source contract](../library/collection-source.md). Local
-prices, header completion and worker success do not fund or prove a whole call. Preserve its SQL,
-closure/currentness, custody, retries and cleanup contracts, including the tracked bulk L2 semantics.
+For Members, retain the [Collection Source bounds](../library/collection-source.md) for statements,
+History and readback, the complete child declaration and final physical authority. Include SQL,
+closure, currentness, custody, transfer, retries and cleanup, including tracked
+[bulk selection](../library/bulk.md). A complete header or successful worker alone cannot establish
+completion of the whole operation.
 
-Page acceptance uses real APIs and recorded responses across the original route/story inventory, all eight locales,
-light/dark themes, phone/desktop, fine/coarse pointer, keyboard and touch. Verify truthful Continue/counts, occurrence
-identity/order/notes, publication uncertainty and intent, private labels, target sizing, progress, focus recovery and
-covers. Use the Web runner and [verification workflow](../development/verification.md); screenshot inventory,
-typing or a local integrated task is not review or area acceptance.
-
-Decision: Hosted Reading cursors keep the owner account, caller, limit and owner partition epoch binding while keyset-paging Subject UUIDs from any home route.
-
-Decision: Collection publication History records the actual owner and only identities proved for the current or restored initiator on each copied receipt, event and staged workflow, with the History erasure fence held in the same command transaction; later cleanup remains pending.
+Review [the served pages](library.capabilities.md#real-apis-and-storage-through-reviewed-pages)
+with real APIs and recorded-response stories. Include all eight launch locales, both themes,
+phone and desktop, fine and coarse pointers, keyboard and touch. Completion requires the scoped outcomes on `main`
+with checks covering the promoted revision. Record source, exposure, execution, visual review,
+growth and promotion as separate results under [verification](../development/verification.md).
