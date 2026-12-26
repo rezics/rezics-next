@@ -201,7 +201,7 @@ test('a Context decision links only to the disclosed entry, independently of rev
     renderToStaticMarkup(createElement(ChangeExplanation, { ...props, ...overrides }));
   const html = render({});
   expect(html).toContain(m.changes_accepted_detail({}, { locale }));
-  expect(html).toContain(m.candidate_rejected_state({}, { locale }));
+  expect(html).toContain(m.changes_proposal_rejected({ revision: '6' }, { locale }));
   expect(html).toContain(m.value_not_selected({}, { locale }));
   expect(html).toContain(m.rwdecisionpath_context({}, { locale }));
   expect(html).not.toContain(m.rwdecisionpath_current({}, { locale }));
@@ -355,7 +355,12 @@ test('the evidence link follows one exact edition and statement, even with two i
   fixture.read.subject.type = 'bf:Instance';
   const list = await fixture.transport.list();
   if (change.kind !== 'candidate' || list.kind !== 'ready') throw new Error('Expected a proposal');
-  const sameText = { ...fixture.selected, id: crypto.randomUUID(), references: [] };
+  const sameText = {
+    ...fixture.selected,
+    id: crypto.randomUUID(),
+    rezics: { ...fixture.selected.rezics, revision: 2 },
+    references: [],
+  };
   const rows = fixture.read.subject.statements[change.property]!;
   rows.unshift(sameText);
   const explanation = async () => {
@@ -370,29 +375,39 @@ test('the evidence link follows one exact edition and statement, even with two i
       }),
     );
   };
+  const evidence = (statement: string) =>
+    `href="${encodeURI(list.page.href)}/value?property=schema%3Aisbn&amp;statement=${statement}&amp;context=${change.context}#value-citations"`;
   const html = await explanation();
-  const href = html.match(/href="([^"]+\/value\?[^"]+)"/g);
-  expect(href).toEqual([
-    `href="${encodeURI(list.page.href)}/value?property=schema%3Aisbn&amp;statement=${fixture.selected.id}&amp;context=${change.context}#value-citations"`,
-  ]);
-  expect(html).not.toContain(sameText.id);
+  expect(html.match(/href="([^"]+\/value\?[^"]+)"/g)).toEqual([evidence(sameText.id), evidence(fixture.selected.id)]);
+  expect(html.indexOf(m.candidate_proposed())).toBeGreaterThan(html.indexOf(evidence(sameText.id)));
+  expect(html.indexOf(m.candidate_proposed())).toBeLessThan(html.indexOf(evidence(fixture.selected.id)));
 
-  // The old link can outlive the selection. The destination must not pick the other identical ISBN.
+  // A bounded preview can omit the selected row. Only the visible ISBN can offer its own evidence.
   rows.pop();
   const reopened = await fixture.value();
   expect(reopened).toMatchObject({ kind: 'ready', page: { absence: 'not-selected' } });
   expect(JSON.stringify(reopened)).not.toContain('9780156012195');
   const incomplete = await explanation();
-  expect(incomplete).toContain(m.context_selected());
-  expect(incomplete).not.toContain('/value?');
+  expect(incomplete).toContain(m.changes_proposal_selected());
+  expect(incomplete).toContain(evidence(sameText.id));
+  expect(incomplete).not.toContain(fixture.selected.id);
   expect(incomplete).not.toContain(m.changes_proposal_live());
 
-  rows.push(fixture.selected);
-  for (const summary of [
-    { ...change, reading: { ...change.reading, selected: false, rank: null } },
-    { ...change, context: crypto.randomUUID() },
-    { kind: 'record' },
-  ]) {
+  fixture.respond({
+    ...fixture.dto,
+    change: { ...change, reading: { ...change.reading, selected: false, rank: null } },
+  });
+  const replaced = await explanation();
+  expect(replaced).toContain(m.changes_proposal_accepted({ revision: '6' }));
+  expect(replaced).toContain(m.changes_proposal_other());
+  expect(replaced).toContain(m.changes_proposed_missing());
+  expect(replaced).toContain(evidence(sameText.id));
+  expect(replaced).not.toContain(fixture.selected.id);
+  expect(replaced).not.toContain(m.changes_proposal_live());
+
+  rows.splice(0, 1, fixture.selected);
+  expect(await explanation()).not.toContain('/value?');
+  for (const summary of [{ ...change, context: crypto.randomUUID() }, { kind: 'record' }]) {
     fixture.respond({ ...fixture.dto, change: summary });
     const reading = await explanation();
     expect(reading).not.toContain('/value?');
@@ -423,10 +438,13 @@ test('actual native safe revision detail is rendered through the existing browse
     }),
     { type: 'detail', result: detail },
   );
-  const browser = renderStatic(createElement(SubjectChangesPage, { state, locale: 'en' }));
+  const browser = renderStatic(createElement(SubjectChangesPage, { state, locale: 'en', guest: true }));
   expect(browser).toContain(m.changes_proposal_live());
   expect(browser).toContain('9780156012195');
-  expect(browser).toContain(m.context_selected());
+  expect(browser).toContain(m.changes_proposal_accepted({ revision: '6' }));
+  expect(browser).toContain(m.changes_view_proposal());
+  expect(browser).not.toContain(m.changes_review_current());
+  expect(browser).toContain('revision%3D5');
   expect(browser).toContain(m.candidate_rank_preferred());
   expect(browser).toContain('/subjects/');
   expect(browser).toContain(m.rwdecisionpath_current());
@@ -449,8 +467,8 @@ test('actual native safe revision detail is rendered through the existing browse
   expect(value.kind === 'ready' && value.page.change).toMatchObject({ kind: 'ready' });
   const view = renderStatic(createElement(ValueExplanationPage, { result: value, locale: 'en' }));
   expect(view).toContain('9780156012195');
-  expect(view).toContain(m.changes_proposal_detail());
-  expect(view).toContain(m.context_selected());
+  expect(view).toContain(m.changes_proposal_accepted({ revision: '6' }));
+  expect(view).toContain(m.changes_proposal_selected());
 
   fixture.respond({ code: 'not_found', private: 'CONCEALED DETAIL' }, 404);
   const concealed = await fixture.transport.detail(5);
@@ -463,7 +481,7 @@ test('actual native safe revision detail is rendered through the existing browse
   expect(failed.selected).toBe(5);
   const hidden = renderStatic(createElement(SubjectChangesPage, { state: failed, locale: 'en' }));
   expect(hidden).toContain(m.changes_missing());
-  expect(hidden).not.toContain(m.changes_proposal_detail());
+  expect(hidden).not.toContain(m.changes_proposal_accepted({ revision: '6' }));
   expect(hidden).not.toContain(m.rwdecisionpath_current());
   expect(hidden).not.toContain(`href="${encodeURI(state.page!.href)}/sources"`);
   expect(hidden).not.toContain(`href="${encodeURI(state.page!.href)}/discussion"`);
@@ -472,7 +490,7 @@ test('actual native safe revision detail is rendered through the existing browse
   const hiddenView = renderStatic(createElement(ValueExplanationPage, { result: hiddenValue, locale: 'en' }));
   expect(hiddenView).toContain('9780156012195');
   expect(hiddenView).toContain(m.value_change_unavailable());
-  expect(hiddenView).not.toContain(m.context_selected());
+  expect(hiddenView).not.toContain(m.changes_proposal_selected());
   fixture.conceal();
   expect(await fixture.transport.detail(5)).toEqual({ kind: 'missing', scope: 'subject' });
 });
@@ -515,7 +533,7 @@ test('native record, abstention and recorded adoption keep their actual readings
     if (change.kind === 'decision') {
       expect(result.detail.summary).toMatchObject({ head: 9, decision: 'abstain', reading: change.reading });
       expect(html).toContain(m.changes_abstained_detail());
-      expect(html).toContain(m.candidate_rejected_state());
+      expect(html).toContain(m.changes_proposal_rejected({ revision: '11' }));
       expect(html).toContain(m.changes_rank_deprecated());
     }
     if (change.kind === 'adoption') {
@@ -524,7 +542,7 @@ test('native record, abstention and recorded adoption keep their actual readings
       expect(html).toContain(m.context_replace());
       expect(html).toContain(m.candidate_rank_preferred());
     }
-    expect(html).not.toContain(m.context_selected());
+    expect(html).not.toContain(m.changes_proposal_selected());
   }
 });
 

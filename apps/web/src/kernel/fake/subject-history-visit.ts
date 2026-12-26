@@ -17,22 +17,20 @@ const revision = (number: number) => ({
     number === 1 ? 'create' : number === 23 ? 'propose' : number === 24 ? 'accept' : number >= 25 ? 'adopt' : 'terms',
   release: subject.release,
 });
-// Revision 26 restores the earlier statement. Its date is identical but its evidence is different.
+const citation = (hash: string, url: string) => ({
+  hash,
+  parts: [{ property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: url } }],
+});
 const correction = {
   ...date,
   id: '00000000-0000-8000-8000-000000000023',
   rezics: { release: subject.release, revision: 23 },
-  references: [
-    {
-      hash: 'edition-record',
-      parts: [
-        {
-          property: { id: 'schema:url', data_type: 'url' },
-          value: { type: 'value', content: 'https://publisher.example.test/prince/1943' },
-        },
-      ],
-    },
-  ],
+  references: [citation('edition-record', 'https://publisher.example.test/prince/1943')],
+};
+// Revision 26 restores the earlier statement. Its date is identical but its evidence is different.
+const restored = {
+  ...date,
+  references: [citation('archive-record', 'https://archive.example.test/prince/first-edition')],
 };
 const proposal = () => ({
   candidate: correction.id,
@@ -56,7 +54,7 @@ export const routes: FakeRoute[] = [
         subject: {
           ...subject,
           revision: latest,
-          statements: { ...subject.statements, [date.property.id]: [latest === 25 ? correction : date] },
+          statements: { ...subject.statements, [date.property.id]: [latest === 25 ? correction : restored] },
         },
       };
     },
