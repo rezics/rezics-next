@@ -3528,7 +3528,9 @@ Serializable snapshot taken before a committed fence transition retries before i
 
 The drain seeks the next occupied home through target-leading writer and registration-target indexes. A held fence
 prevents new occupied homes, and the retained fence revision guards every advance. Within an occupied home each
-step examines a bounded writer page and its retained-copy custody. It cancels undispatched enrollment and waits
+step examines a bounded writer page and its retained-copy custody. A direct drain admits 32 writers. A funded
+publication can inspect up to 256 in one home, deducting the target seeks, earlier pages and a lookahead from
+the same input allowance. A split resumes in the same home. It cancels undispatched enrollment and waits
 for dispatched uncertainty and remaining readers. Publication still requires its original Semantic completion.
 Erasure resolves its own retained physical-home job and independent all-home terminal proof. An elapsed deadline
 cannot satisfy either requirement.
