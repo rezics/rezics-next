@@ -4,20 +4,20 @@ import { costTableProblems, readCostTable } from '../../kernel/test/support/grow
 
 const missingGrowthChecks: string[] = [];
 
-test('the Auth README Cost table cites an existing growth check for every row', () => {
-  const readme = join(import.meta.dir, '../README.md');
+test('the Auth cost table cites an existing growth check for every row', () => {
+  const costPath = join(import.meta.dir, '../cost-contract.md');
   const options = {
     testRoot: join(import.meta.dir, '..'),
     repositoryRoot: join(import.meta.dir, '../../..'),
   };
-  const rows = readCostTable(readme);
+  const rows = readCostTable(costPath);
   const missing = rows.filter((row) => row.check.startsWith('Missing:'));
 
   expect(missing.map((row) => row.operation).sort()).toEqual([...missingGrowthChecks].sort());
-  expect(costTableProblems(readme, options)).toEqual(
+  expect(costTableProblems(costPath, options)).toEqual(
     missing.map(
       (row) =>
-        `${readme}: operation "${row.operation}": growth check must be a test citation or "None:" followed by a reason`,
+        `${costPath}: operation "${row.operation}": growth check must be a test citation or "None:" followed by a reason`,
     ),
   );
 });
