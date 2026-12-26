@@ -30,6 +30,7 @@ export type DiscoveryCandidate = {
 };
 export type DiscoveryQueryPlan = {
   sort: DiscoveryOrder;
+  descendingId?: true;
   size: number;
   query?: Record<string, unknown>;
   /** Literal bounded text, as in the existing Subject template; never a parsed term or trimmed handle. */
@@ -80,6 +81,7 @@ export function compareDiscoveryTuple(
   left: readonly SearchSortValue[],
   right: readonly SearchSortValue[],
   order: DiscoveryOrder,
+  descendingId = false,
 ): number {
   for (let index = 0; index < left.length; index++) {
     const a = left[index]!;
@@ -95,7 +97,7 @@ export function compareDiscoveryTuple(
             : a < b
               ? -1
               : 1;
-    return index === 0 && order === 'relevance' ? -compared : compared;
+    return index === 0 && (order === 'relevance' || descendingId) ? -compared : compared;
   }
   return 0;
 }
@@ -153,7 +155,7 @@ export function readDiscoveryCandidates(
       (!Array.isArray(hit.matched_queries) || !hit.matched_queries.every((value: unknown) => typeof value === 'string'))
     )
       malformed();
-    if (previous && compareDiscoveryTuple(previous, hit.sort, plan.sort) >= 0) malformed();
+    if (previous && compareDiscoveryTuple(previous, hit.sort, plan.sort, plan.descendingId) >= 0) malformed();
     previous = hit.sort;
     seen.add(`${key.kind}:${key.id}`);
     return {
@@ -192,7 +194,9 @@ export async function queryDiscoveryCandidates(
       ? [{ _score: 'desc' }, ...discoverySortTies]
       : plan.sort === 'name'
         ? discoveryNameSort
-        : discoverySortTies;
+        : plan.descendingId
+          ? [{ id: 'desc' }, { kind: 'asc' }, { identity: 'asc' }]
+          : discoverySortTies;
   const response = await search.request(
     'POST',
     '/_search',
@@ -248,7 +252,7 @@ export function readProjectedDiscoveryHits(
   body: unknown,
   registry: DiscoveryRegistry,
   index: string,
-  plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence'> & {
+  plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence' | 'descendingId'> & {
     includeMatched?: false;
   },
 ): DiscoveryEngineHit[] {
@@ -269,7 +273,7 @@ export function readProjectedDiscoveryHits(
       hit.sort.at(-2) !== key.kind ||
       hit.sort.at(-1) !== hit._id ||
       seen.has(`${key.kind}:${key.id}`) ||
-      (previous && compareDiscoveryTuple(previous, hit.sort, order) >= 0)
+      (previous && compareDiscoveryTuple(previous, hit.sort, order, plan.descendingId) >= 0)
     )
       malformed();
     const score = hit._score;

@@ -180,6 +180,7 @@ function deriveDiscoveryCapture(
     input.representation !== 'discovery-v1' ||
     input.comparator !== 'mixed-public-v1' ||
     !['id', 'name', 'relevance'].includes(input.sort) ||
+    (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
     !Number.isInteger(input.size) ||
     input.size < 1 ||
     input.size > 200 ||
@@ -271,6 +272,7 @@ export function compileDiscoveryConsumerCapture(
       input.representation !== 'discovery-v1' ||
       input.comparator !== 'mixed-public-v1' ||
       !['id', 'name', 'relevance'].includes(input.sort) ||
+      (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
       !Number.isInteger(input.size) ||
       input.size < 1 ||
       input.size > 200 ||

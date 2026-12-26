@@ -604,7 +604,13 @@ function executeDiscoverySearch(
       // original ordered index key, under fresh scope, disclosure and work admission.
       let feedAfter: (string | number | null)[] | undefined;
       if (context.feedWindow) {
-        if (request.cursor || request.kindPage || admitted.collectionDirectory || context.publishedHomeOrder)
+        if (
+          request.cursor ||
+          request.kindPage ||
+          admitted.collectionDirectory ||
+          context.publishedHomeOrder ||
+          admitted.sort === 'rating'
+        )
           throw invalid('/cursor');
         if (context.feedWindow.after) {
           let saved: unknown;
@@ -635,6 +641,7 @@ function executeDiscoverySearch(
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
           ...(feedAfter ? { after: feedAfter } : {}),
+          ...(context.feedWindow && admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}
@@ -644,11 +651,13 @@ function executeDiscoverySearch(
         release,
       );
       const home =
-        !hitCursor || homeCursor ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now) : undefined;
+        !context.feedWindow && (!hitCursor || homeCursor)
+          ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now)
+          : undefined;
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
       let homeAfter = home?.after;
-      const bookView = isBookViewRequest(request);
+      const bookView = !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
         config.readBookRankWindow &&

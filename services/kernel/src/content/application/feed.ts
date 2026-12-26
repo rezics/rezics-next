@@ -90,7 +90,7 @@ export function createFeedApplication(
       if (explore && !personal) return ports.refuse('authentication_required');
       const widths = feedLaneWidths({ stream, personal, limit, explore });
       const account = asAccount(actor);
-      const admissions: Promise<void>[] = [];
+      const admissions: Promise<void | 'global'>[] = [];
       if (account) {
         if (
           !account.scopes.includes('follow:list') ||
@@ -104,13 +104,15 @@ export function createFeedApplication(
           admissions.push(ports.admission.readingProgress(account, deadline));
         }
       }
-      if (stream === 'home') admissions.push(ports.admission.discovery(actor, query.kind, deadline));
+      if (stream === 'home') admissions.push(ports.admission.discovery(actor, query.kind, deadline, explore));
       // Each owner admits its own boundary. Drain all reads and keep the same denial precedence.
-      for (const admission of await Promise.allSettled(admissions))
-        if (admission.status === 'rejected') throw admission.reason;
+      const grants = await Promise.allSettled(admissions);
+      for (const admission of grants) if (admission.status === 'rejected') throw admission.reason;
+      const globalDiscovery = grants.some((grant) => grant.status === 'fulfilled' && grant.value === 'global');
       const now = ports.now();
-      const bindingQuery: FeedReadQuery = {
+      const bindingQuery: FeedReadQuery & { global?: true } = {
         ...query,
+        ...(globalDiscovery && { global: true as const }),
         stream,
         limit,
       };
@@ -185,6 +187,7 @@ export function createFeedApplication(
               actor,
               limit: discoveryLimit,
               ...(explore && { explore: true as const }),
+              ...(globalDiscovery && { global: true as const }),
               ...(query.focus && { focus: query.focus }),
               languages,
               deadline,
