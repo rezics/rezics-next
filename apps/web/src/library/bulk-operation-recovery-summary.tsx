@@ -68,12 +68,14 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
           )}
           {source && (
             <p>
-              {m.library_filtered_add_source()} <ResourceIdentifier value={source} full />
+              {m.library_filtered_add_source()}{' '}
+              <ResourceIdentifier value={source} label={m.library_filtered_add_source()} full />
             </p>
           )}
           {action === 'add_to_collection' && collectionId && (
             <p>
-              {m.bulk_operation_collection()} <ResourceIdentifier value={collectionId} full />
+              {m.bulk_operation_collection()}{' '}
+              <ResourceIdentifier value={collectionId} label={m.bulk_operation_collection()} full />
             </p>
           )}
         </details>

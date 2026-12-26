@@ -1,3 +1,6 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { selectionGroups } from './selection-identity';
+import { ResourceIdentifier } from '../resource-identifier';
 import { OperationReference } from './bulk-operation-presentation';
 import { useShelfReturn } from './shelf-return';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
@@ -1303,6 +1306,35 @@ function LabelShelfTiles({
   readingTrigger,
 }: LabelShelfEntriesProps & { readingTrigger: (row: LabelShelfEntry) => ReactNode }) {
   const selection = useConsolidationSelection();
+  const choices =
+    selection &&
+    selectionGroups(
+      entries
+        .filter((entry) => entry.subject)
+        .map((entry) => ({
+          subjectId: entry.subjectId,
+          title: titleOf(entry, locale).text,
+          context: currentShelfWorkContext(entry, locale),
+        })),
+    );
+  const selectLabel = (entry: LabelShelfEntry, title: string) => {
+    if (!choices?.names.has(entry.subjectId)) return title;
+    const peers = choices.peers.get(entry.subjectId);
+    const facts =
+      currentShelfWorkContext(entry, locale)
+        ?.facts.slice(0, 2)
+        .map((fact) => fact.text) ?? [];
+    return [title, ...facts, peers && shortenIdentifier(entry.subjectId, peers)].filter(Boolean).join(' · ');
+  };
+  const workContext = (entry: LabelShelfEntry) => {
+    const peers = choices?.peers.get(entry.subjectId);
+    return (
+      <>
+        {peers && <ResourceIdentifier value={entry.subjectId} peers={peers} label={titleOf(entry, locale).text} />}
+        <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+      </>
+    );
+  };
   const removeAdmitted = useOperation('library_label.unassign');
   const display: ShelfDisplay = { layout, size, ...(columns ? { columns } : {}) };
   const assignmentMenu = (entry: LabelShelfEntry, title: string) =>
@@ -1354,7 +1386,11 @@ function LabelShelfTiles({
             return (
               <div key={entry.id} className="flex min-w-0 flex-col pb-2">
                 <Tombstone shape="card" className="flex-1" labels={{ unavailable: title.text }} />
-                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
+                <ShelfSelectionControl
+                  label={selectLabel(entry, title.text)}
+                  selection={selectionForEntry}
+                  className="mx-auto w-fit"
+                />
                 {actions(entry, title.text)}
               </div>
             );
@@ -1367,8 +1403,12 @@ function LabelShelfTiles({
               cover={shelfCover(entry.subject)}
               secondary={
                 <>
-                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
-                  <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  <ShelfSelectionControl
+                    label={selectLabel(entry, title.text)}
+                    selection={selectionForEntry}
+                    className="mx-auto w-fit"
+                  />
+                  {workContext(entry)}
                   {entry.state ? <div className="mt-1 text-xs">{entry.stateLabel ?? m.library_other()}</div> : null}
                   <TileProgress progress={entryProgress(entry, locale)} />
                 </>
@@ -1389,7 +1429,11 @@ function LabelShelfTiles({
             return (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
                 <Tombstone shape="row" labels={{ unavailable: title.text }} />
-                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
+                <ShelfSelectionControl
+                  label={selectLabel(entry, title.text)}
+                  selection={selectionForEntry}
+                  className="w-fit"
+                />
                 {actions(entry, title.text)}
               </li>
             );
@@ -1403,9 +1447,13 @@ function LabelShelfTiles({
               {...(title.lang ? { titleLang: title.lang } : {})}
               meta={
                 <>
-                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
+                  <ShelfSelectionControl
+                    label={selectLabel(entry, title.text)}
+                    selection={selectionForEntry}
+                    className="w-fit"
+                  />
                   <span>{entry.subject.typeLabel}</span>
-                  <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  {workContext(entry)}
                 </>
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
@@ -1453,8 +1501,8 @@ function LabelShelfTiles({
       href: entry.subject ? hrefOf(entry, locale) : '',
       cover: shelfCover(entry.subject),
       ...selectionForEntry,
-      selectLabel: entryTitle.text,
-      titleContext: entry.subject ? <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} /> : null,
+      selectLabel: selectLabel(entry, entryTitle.text),
+      titleContext: entry.subject ? workContext(entry) : null,
       type: entry.subject?.typeLabel,
       status: (
         <div className="min-w-0 space-y-1">

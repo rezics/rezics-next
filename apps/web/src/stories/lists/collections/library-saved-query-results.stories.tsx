@@ -80,7 +80,9 @@ export const OwnerReady: Story = {
           'href',
           `/${getLocale()}/library/collections#saved-query-directory-heading`,
         );
-        await expect(canvas.getByText(address === first ? m.rwsavedrun_first() : m.rwsavedrun_continued())).toBeVisible();
+        await expect(
+          canvas.getByText(address === first ? m.rwsavedrun_first() : m.rwsavedrun_continued()),
+        ).toBeVisible();
         await expect(edit).toHaveAttribute('href', `${path}/rule?${new URLSearchParams({ returnTo: address })}`);
         await expect(edit).toBeVisible();
         const book = canvas.getByRole('link', { name: bookTitle });
@@ -270,7 +272,7 @@ export const MetadataAndDeleteReturn: Story = {
   ),
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(within(context.canvasElement).getByRole('main'));
+    const canvas = within(context.canvasElement);
     const directory = `/${getLocale()}/library/collections?${new URLSearchParams({ layout: 'rows', cursor: savedQueryDirectoryCursor })}`;
     await waitFor(() =>
       expect(context.canvasElement.querySelector(`[data-collection-row="${savedQueryManagedId}"]`)).not.toBeNull(),
@@ -284,9 +286,8 @@ export const MetadataAndDeleteReturn: Story = {
       `/${getLocale()}/collections/${savedQueryManagedId}?${new URLSearchParams({ returnTo: directory })}`,
     );
     await userEvent.click(open);
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
-    // The fixture illustrates metadata commands only; membership remains honestly unavailable.
-    await expect(canvas.getByText(m.library_dynamic_unavailable())).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible());
+    await waitFor(() => expect(canvas.getByText(m.library_dynamic_unavailable())).toBeVisible());
     const back = await canvas.findByRole('link', { name: m.rwsavedrun_directory() });
     await expect(back).toHaveAttribute('href', `${directory}#saved-query-row-${savedQueryManagedId}`);
     back.focus();
@@ -298,7 +299,7 @@ export const MetadataAndDeleteReturn: Story = {
       expect(within(returned).getByRole('link', { name: 'Weekend reading' })).toHaveFocus();
     });
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible());
     const manage = await canvas.findByRole('button', { name: m.library_saved_query_manage() });
     await userEvent.click(manage);
     const title = await canvas.findByRole('textbox', { name: m.library_collection_title() });
@@ -307,7 +308,7 @@ export const MetadataAndDeleteReturn: Story = {
     await userEvent.type(title, 'Quiet weekend reading');
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
     await expect(await canvas.findByText(m.library_saved_query_management_saved())).toBeVisible();
-    await expect(canvas.getByRole('heading', { level: 1, name: 'Quiet weekend reading' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 1, name: 'Quiet weekend reading' })).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_cancel() }));
     await expect(manage).toHaveFocus();
     await userEvent.click(manage);
@@ -316,11 +317,16 @@ export const MetadataAndDeleteReturn: Story = {
     );
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_delete() }));
     const dialog = within(context.canvasElement.ownerDocument.body).getByRole('alertdialog');
-    await expect(within(dialog).getByText(savedQueryManagedId)).toBeVisible();
-    await expect(within(dialog).getByText('Quiet weekend reading')).toBeVisible();
-    await expect(within(dialog).getByText(m.library_rule_collection_revision({ revision: 4 }))).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByText('Quiet weekend reading')).toBeVisible());
+    await expect(within(dialog).getByText(m.library_rule_collection_revision() + ' 4')).toBeVisible();
+    await expect(within(dialog).getByText(savedQueryManagedId)).not.toBeVisible();
+    await userEvent.click(within(dialog).getByText(m.catalogue_technical_details()));
+    const copyName = [m.resource_id_copy(), m.library_saved_query_management_collection_id(), savedQueryManagedId].join(
+      ' · ',
+    );
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: copyName })).toBeVisible());
     await userEvent.click(within(dialog).getByRole('button', { name: m.library_collection_delete_confirm() }));
-    await expect(await canvas.findByRole('heading', { name: m.library_saved_queries_heading() })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_saved_queries_heading() })).toBeVisible());
     await expect(canvas.getByText(m.library_saved_queries_empty_page())).toBeVisible();
     await expect(context.canvasElement.querySelector(`[data-collection-row="${savedQueryManagedId}"]`)).toBeNull();
   },

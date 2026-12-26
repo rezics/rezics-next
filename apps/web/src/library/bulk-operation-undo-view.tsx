@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../resource-identifier';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -198,7 +199,10 @@ export function BulkOperationUndoView({
         {!visibleOrdinals.has(ordinal) && (
           <details>
             <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
-            <code>ordinal={ordinal}</code> · <code>{attempt.command.subjectId}</code>
+            <dl>
+              <IdentifierDetail label={m.draft_preview_subject_id()} value={attempt.command.subjectId} />
+            </dl>
+            <code>ordinal={ordinal}</code>
           </details>
         )}
         {attempt.status === 'sending' ? (

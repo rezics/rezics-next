@@ -415,7 +415,7 @@ function OutcomeGroups({
                         <summary className="ui-control-sm cursor-pointer">{m.catalogue_technical_details()}</summary>
                         {outcome.targetId && (
                           <span data-native-target>
-                            <ResourceIdentifier value={outcome.targetId} full />
+                            <ResourceIdentifier value={outcome.targetId} label={m.collection_save_target()} full />
                           </span>
                         )}
                         {outcome.undo?.length ? (
@@ -435,15 +435,23 @@ function OutcomeGroups({
                                 <li
                                   key={episode.deletionId}
                                   data-undo-member={episode.memberId}
-                                  className="break-all font-mono text-xs"
+                                  className="space-y-1 wrap-anywhere"
                                 >
-                                  {m.collection_save_undo_receipt({
-                                    title: entry
-                                      ? occurrence(episode.memberId, entry.beforePosition, initial)
-                                      : m.library_subject_unavailable(),
-                                    receipt: episode.deletionId,
-                                    revision: episode.revision,
-                                  })}
+                                  <p>
+                                    {m.collection_save_undo_receipt({
+                                      title: entry
+                                        ? occurrence(episode.memberId, entry.beforePosition, initial)
+                                        : m.library_subject_unavailable(),
+                                    })}
+                                  </p>
+                                  <ResourceIdentifier
+                                    value={episode.deletionId}
+                                    full
+                                    label={m.library_filtered_occurrence_remove_receipt()}
+                                  />
+                                  <p>
+                                    {m.library_collection_metadata_history_revision({ revision: episode.revision })}
+                                  </p>
                                 </li>
                               );
                             })}

@@ -1,5 +1,5 @@
 import { usePreviews } from '../threads/subject-boards/preview-scope';
-import { ResourceIdentifier } from '../resource-identifier';
+import { IdentifierDetail } from '../resource-identifier';
 import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import type { LibraryBulkOutcome } from './bulk-operation-recovery';
@@ -104,11 +104,13 @@ export function OperationItem({
         </span>
       </summary>
       <div className="space-y-1 pb-3 pl-4 text-muted-foreground">
-        <p>
-          {outcome.subjectId ? m.draft_preview_subject_id() : resourceKindLabel(outcome.target)}{' '}
-          <ResourceIdentifier value={outcome.target.id} full />
-        </p>
-        {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
+        <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <IdentifierDetail
+            label={outcome.subjectId ? m.draft_preview_subject_id() : resourceKindLabel(outcome.target)}
+            value={outcome.target.id}
+          />
+          {outcome.memberId && <IdentifierDetail label={m.bulk_operation_member()} value={outcome.memberId} />}
+        </dl>
         <p>
           <code>ordinal={outcome.ordinal}</code> · <code>{outcome.state}</code>
           {outcome.reason && (
