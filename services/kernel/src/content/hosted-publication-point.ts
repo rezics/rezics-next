@@ -1,6 +1,6 @@
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import {
   hostedPublicationOpeningTarget,
   prepareHostedPointDisclosureEligibility,

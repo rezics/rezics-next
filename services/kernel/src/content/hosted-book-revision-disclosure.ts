@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { ContentNotFoundError } from './commands.ts';
+import { ContentNotFoundError } from './command-errors.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import {

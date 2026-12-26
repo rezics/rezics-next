@@ -23,22 +23,6 @@ WITH input AS MATERIALIZED (
 
   UNION ALL
 
-  SELECT 'draft activation checkpoint'::text
-  FROM content.hosted_version_draft_activation activation
-  CROSS JOIN input
-  WHERE activation.route=input.route AND activation.catalogue_id=input.catalogue_id
-    AND activation.generation_id=input.generation_id
-
-  UNION ALL
-
-  SELECT 'public baseline checkpoint'::text
-  FROM content.hosted_version_public_baseline baseline
-  CROSS JOIN input
-  WHERE baseline.route=input.route AND baseline.catalogue_id=input.catalogue_id
-    AND baseline.generation_id=input.generation_id
-
-  UNION ALL
-
   SELECT 'other release candidate checkpoint'::text
   FROM content.hosted_version_release_candidate candidate
   CROSS JOIN input

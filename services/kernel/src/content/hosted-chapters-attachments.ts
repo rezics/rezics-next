@@ -1,5 +1,5 @@
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
 import { prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
 import type { HostedChapterTarget, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';

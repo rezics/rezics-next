@@ -1,4 +1,4 @@
-import { ContentNotFoundError } from './commands.ts';
+import { ContentNotFoundError } from './command-errors.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { OrderedHostedPlacement } from './hosted-chapters-model.ts';
 import { pageVersionedHostedPlacements, readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';

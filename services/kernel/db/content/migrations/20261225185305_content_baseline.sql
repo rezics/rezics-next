@@ -288,7 +288,7 @@ DECLARE
   claimed boolean;
   authority text;
 BEGIN
-  IF TG_TABLE_NAME='hosted_version_release_candidate' AND TG_OP='UPDATE' THEN
+  IF TG_OP='UPDATE' THEN
     IF OLD.generation_id IS DISTINCT FROM NEW.generation_id THEN
       IF OLD.generation_id IS NULL OR NEW.generation_id IS NOT NULL
          OR OLD.status NOT IN ('building','sealed') OR NEW.status<>'retiring'
@@ -550,55 +550,6 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION content.guard_hosted_private_title() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    IF NEW.title_redacted OR NEW.title IS NULL THEN
-      RAISE EXCEPTION 'Hosted tombstones require an existing private title' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-  END IF;
-  IF TG_OP = 'DELETE' THEN
-    RAISE EXCEPTION 'Hosted identities and snapshots must survive redaction' USING ERRCODE = '23514';
-  END IF;
-  IF OLD.title_redacted OR OLD.title IS NULL OR NOT NEW.title_redacted OR NEW.title IS NOT NULL
-     OR (to_jsonb(NEW) - 'title' - 'title_redacted') IS DISTINCT FROM
-        (to_jsonb(OLD) - 'title' - 'title_redacted') THEN
-    RAISE EXCEPTION 'Hosted payload permits only one-way title redaction' USING ERRCODE = '23514';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM content.hosted_structure_revision r
-    WHERE r.route = OLD.route AND r.catalogue_id = OLD.catalogue_id
-      AND r.revision_id = OLD.revision_id AND r.kind = 'structure'
-  ) THEN
-    RAISE EXCEPTION 'Published hosted labels are immutable' USING ERRCODE = '23514';
-  END IF;
-  -- purge_started_at is native's irreversible eligibility fence: permanent,
-  -- expired soft tombstone, or the account-erasure bypass. A deleted_at or
-  -- author identity alone is never sufficient. Serialize against native changes.
-  PERFORM 1 FROM content.manuscript m
-  JOIN content.hosted_catalogue c
-    ON c.route=m.route AND c.catalogue_id=m.catalogue_id AND c.manuscript_id=m.document_id
-  WHERE m.route=OLD.route AND m.catalogue_id=OLD.catalogue_id AND m.document_id=m.catalogue_id
-    AND m.availability='erased'
-  FOR UPDATE OF m;
-  IF FOUND THEN RETURN NEW; END IF;
-  PERFORM 1 FROM content.post p
-  JOIN content.hosted_catalogue c
-    ON c.route = p.route AND c.catalogue_id = p.post_id AND c.thread_id = p.thread_id
-  WHERE p.route = OLD.route AND p.post_id = OLD.catalogue_id
-    AND ((p.availability = 'erased' AND p.purge_started_at IS NOT NULL)
-      OR (p.availability = 'available' AND p.visibility = 'published' AND p.author_erased))
-  FOR UPDATE OF p;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Hosted title redaction requires terminal native authority' USING ERRCODE = '23514';
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
 CREATE FUNCTION content.guard_hosted_publication_staging_binding() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -766,9 +717,6 @@ DECLARE
   after_payload jsonb;
   payload_column text;
 BEGIN
-  IF TG_TABLE_NAME='hosted_version_builder_point' AND TG_OP='DELETE' THEN
-    RETURN OLD;
-  END IF;
   -- Candidate retirement retains its independent exact cleanup claim and deletion authority.
   IF TG_OP='DELETE' THEN
     authority := current_setting('content.hosted_version_candidate_cleanup',true);
@@ -814,23 +762,16 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF TG_OP='UPDATE' AND TG_TABLE_NAME IN ('hosted_occurrence_state_version','hosted_order_node_version','hosted_version_builder_point') THEN
-    IF TG_TABLE_NAME='hosted_version_builder_point' THEN
-      IF OLD.title_redacted OR OLD.title IS NULL OR NOT NEW.title_redacted OR NEW.title IS NOT NULL
-        OR (to_jsonb(NEW)-'title'-'title_redacted') IS DISTINCT FROM (to_jsonb(OLD)-'title'-'title_redacted') THEN
-        RAISE EXCEPTION 'Hosted ordered payload permits only one-way title redaction' USING ERRCODE='23514';
-      END IF;
-    ELSE
-      payload_column := CASE WHEN TG_TABLE_NAME='hosted_occurrence_state_version' THEN 'occurrence_state' ELSE 'node_state' END;
-      before_payload := to_jsonb(OLD)->payload_column;
-      after_payload := to_jsonb(NEW)->payload_column;
-      IF OLD.title_redacted OR NOT NEW.title_redacted
-        OR after_payload IS NOT DISTINCT FROM before_payload
-        OR after_payload IS DISTINCT FROM content.redact_hosted_ordered_title(before_payload,TG_TABLE_NAME='hosted_order_node_version')
-        OR (to_jsonb(NEW)-payload_column-'title_redacted') IS DISTINCT FROM
-           (to_jsonb(OLD)-payload_column-'title_redacted') THEN
-        RAISE EXCEPTION 'Hosted ordered payload permits only one-way title redaction' USING ERRCODE='23514';
-      END IF;
+  IF TG_OP='UPDATE' AND TG_TABLE_NAME IN ('hosted_occurrence_state_version','hosted_order_node_version') THEN
+    payload_column := CASE WHEN TG_TABLE_NAME='hosted_occurrence_state_version' THEN 'occurrence_state' ELSE 'node_state' END;
+    before_payload := to_jsonb(OLD)->payload_column;
+    after_payload := to_jsonb(NEW)->payload_column;
+    IF OLD.title_redacted OR NOT NEW.title_redacted
+      OR after_payload IS NOT DISTINCT FROM before_payload
+      OR after_payload IS DISTINCT FROM content.redact_hosted_ordered_title(before_payload,TG_TABLE_NAME='hosted_order_node_version')
+      OR (to_jsonb(NEW)-payload_column-'title_redacted') IS DISTINCT FROM
+         (to_jsonb(OLD)-payload_column-'title_redacted') THEN
+      RAISE EXCEPTION 'Hosted ordered payload permits only one-way title redaction' USING ERRCODE='23514';
     END IF;
     IF EXISTS (
       SELECT FROM content.hosted_catalogue
@@ -852,7 +793,6 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Hosted ordered title disposition requires terminal native authority' USING ERRCODE='23514';
     END IF;
-    IF TG_TABLE_NAME='hosted_version_builder_point' THEN RETURN NEW; END IF;
     PERFORM 1 FROM content.hosted_tree_generation generation
     WHERE generation.route=OLD.route AND generation.catalogue_id=OLD.catalogue_id AND generation.generation_id=OLD.generation_id
     FOR UPDATE;
@@ -1823,38 +1763,6 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION content.release_hosted_migration_input_on_erasure() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  source_route integer;
-  source_catalogue uuid;
-  terminal boolean;
-BEGIN
-  IF TG_OP='DELETE' THEN
-    source_route := OLD.route;
-    source_catalogue := OLD.post_id;
-    terminal := true;
-  ELSE
-    source_route := NEW.route;
-    source_catalogue := NEW.post_id;
-    terminal := NEW.availability='erased' OR NEW.author_erased;
-  END IF;
-  IF terminal THEN
-    UPDATE content.hosted_migration_input i
-       SET state='source_erased',coverage_complete=false,updated_at=transaction_timestamp()
-      FROM content.hosted_migration_input_reference h
-     WHERE h.route=source_route AND h.catalogue_id=source_catalogue
-       AND i.route=h.route AND i.catalogue_id=h.catalogue_id AND i.input_id=h.input_id
-       AND i.state IN ('open','complete','incomplete');
-    DELETE FROM content.hosted_migration_input_reference
-     WHERE route=source_route AND catalogue_id=source_catalogue;
-  END IF;
-  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
-  RETURN NEW;
-END;
-$$;
-
 CREATE FUNCTION content.valid_hosted_language_target(catalogue uuid, target jsonb) RETURNS boolean
     LANGUAGE sql IMMUTABLE STRICT
     AS $_$
@@ -2432,39 +2340,6 @@ CREATE TABLE content.feed_inbox (
 
 COMMENT ON TABLE content.feed_inbox IS 'Private recent candidate inbox, capped at 2000 references and read only within 30 days. No discovery authority.';
 
-CREATE TABLE content.hosted_append (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    stream_id uuid NOT NULL,
-    append_offset bigint NOT NULL,
-    revision_id uuid NOT NULL,
-    occurrence_id uuid NOT NULL,
-    title text,
-    target_revision_id uuid NOT NULL,
-    body_sha256 bytea NOT NULL,
-    title_redacted boolean DEFAULT false NOT NULL,
-    CONSTRAINT hosted_append_append_offset_check CHECK ((append_offset BETWEEN 0 AND '9007199254740990'::bigint)),
-    CONSTRAINT hosted_append_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
-    CONSTRAINT hosted_append_title_check CHECK (((title_redacted AND (title IS NULL)) OR ((NOT title_redacted) AND (title IS NOT NULL) AND (char_length(title) BETWEEN 1 AND 256)))),
-    CONSTRAINT hosted_append_occurrence_key UNIQUE (route, catalogue_id, stream_id, occurrence_id),
-    CONSTRAINT hosted_append_pkey PRIMARY KEY (route, catalogue_id, stream_id, append_offset),
-    CONSTRAINT hosted_append_revision_key UNIQUE (route, catalogue_id, revision_id)
-);
-
-CREATE TABLE content.hosted_append_descriptor (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    revision_id uuid NOT NULL,
-    base_revision_id uuid NOT NULL,
-    base_placement_count bigint NOT NULL,
-    base_root_count bigint NOT NULL,
-    high_water bigint NOT NULL,
-    CONSTRAINT hosted_append_descriptor_base_check CHECK (((revision_id = base_revision_id) = (high_water = '-1'::integer))),
-    CONSTRAINT hosted_append_descriptor_counts_check CHECK (((base_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (base_root_count BETWEEN 0 AND base_placement_count) AND (high_water BETWEEN '-1'::integer AND '9007199254740990'::bigint) AND (((base_placement_count + high_water) + 1) <= '9007199254740991'::bigint) AND (((base_root_count + high_water) + 1) <= '9007199254740991'::bigint))),
-    CONSTRAINT hosted_append_descriptor_counts_key UNIQUE (route, catalogue_id, revision_id, base_placement_count, base_root_count),
-    CONSTRAINT hosted_append_descriptor_pkey PRIMARY KEY (route, catalogue_id, revision_id)
-);
-
 CREATE TABLE content.hosted_catalogue (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
@@ -2601,50 +2476,6 @@ CREATE TABLE content.hosted_chapter_release (
     CONSTRAINT hosted_chapter_release_pkey PRIMARY KEY (route, catalogue_id, set_id, language, occurrence_id)
 );
 
-CREATE TABLE content.hosted_migration_input (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    owner_account_id uuid NOT NULL,
-    source_revision_id uuid NOT NULL,
-    source_kind text NOT NULL,
-    base_revision_id uuid NOT NULL,
-    base_placement_count bigint NOT NULL,
-    base_root_count bigint NOT NULL,
-    source_high_water bigint NOT NULL,
-    expected_placement_count bigint NOT NULL,
-    frontier_segment text NOT NULL,
-    after_ordinal bigint DEFAULT '-1'::integer NOT NULL,
-    after_offset bigint DEFAULT '-1'::integer NOT NULL,
-    raw_visited bigint DEFAULT 0 NOT NULL,
-    coverage_complete boolean DEFAULT false NOT NULL,
-    state text NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_migration_input_coverage_check CHECK (((raw_visited BETWEEN 0 AND expected_placement_count) AND ((NOT coverage_complete) OR ((state = ANY (ARRAY['complete'::text, 'consumed'::text, 'cancelled'::text, 'expired'::text])) AND (raw_visited = expected_placement_count))))),
-    CONSTRAINT hosted_migration_input_frontier_check CHECK (((frontier_segment = ANY (ARRAY['base'::text, 'prefix'::text, 'complete'::text])) AND (after_ordinal BETWEEN '-1'::integer AND base_placement_count) AND (after_offset BETWEEN '-1'::integer AND source_high_water) AND ((frontier_segment <> 'prefix'::text) OR (source_kind = 'prefix'::text)))),
-    CONSTRAINT hosted_migration_input_kind_check CHECK ((source_kind = ANY (ARRAY['snapshot'::text, 'prefix'::text]))),
-    CONSTRAINT hosted_migration_input_route_check CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (route = ((get_byte(uuid_send(input_id), 10) * 256) + get_byte(uuid_send(input_id), 11))))),
-    CONSTRAINT hosted_migration_input_source_check CHECK (((base_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (base_root_count BETWEEN 0 AND base_placement_count) AND (source_high_water BETWEEN '-1'::integer AND '9007199254740990'::bigint) AND (expected_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (expected_placement_count = (base_placement_count +
-CASE
-    WHEN ((source_kind = 'prefix'::text) AND (source_high_water >= 0)) THEN (source_high_water + 1)
-    ELSE (0)::bigint
-END)) AND (((source_kind = 'snapshot'::text) AND (source_revision_id = base_revision_id) AND (source_high_water = '-1'::integer)) OR (source_kind = 'prefix'::text)))),
-    CONSTRAINT hosted_migration_input_state_check CHECK ((state = ANY (ARRAY['open'::text, 'complete'::text, 'incomplete'::text, 'consumed'::text, 'cancelled'::text, 'expired'::text, 'source_erased'::text]))),
-    CONSTRAINT hosted_migration_input_time_check CHECK ((isfinite(expires_at) AND isfinite(created_at) AND isfinite(updated_at) AND (expires_at > created_at))),
-    CONSTRAINT hosted_migration_input_pkey PRIMARY KEY (route, catalogue_id, input_id)
-);
-
-CREATE TABLE content.hosted_migration_input_reference (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    source_revision_id uuid NOT NULL,
-    base_revision_id uuid NOT NULL,
-    CONSTRAINT hosted_migration_input_reference_pkey PRIMARY KEY (route, catalogue_id, input_id)
-);
-
 CREATE TABLE content.hosted_occurrence (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
@@ -2716,27 +2547,6 @@ CREATE TABLE content.hosted_owned_progress (
     CONSTRAINT hosted_owned_progress_after_route_check CHECK ((after_route BETWEEN 0 AND 65535)),
     CONSTRAINT hosted_owned_progress_singleton_check CHECK ((singleton = 0)),
     CONSTRAINT hosted_owned_progress_pkey PRIMARY KEY (singleton)
-);
-
-CREATE TABLE content.hosted_placement (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    revision_id uuid NOT NULL,
-    occurrence_id uuid NOT NULL,
-    parent_id uuid,
-    "position" integer NOT NULL,
-    ordinal integer NOT NULL,
-    title text,
-    target_revision_id uuid,
-    body_sha256 bytea,
-    title_redacted boolean DEFAULT false NOT NULL,
-    CONSTRAINT hosted_placement_check CHECK ((((target_revision_id IS NULL) AND (body_sha256 IS NULL)) OR ((target_revision_id IS NOT NULL) AND (body_sha256 IS NOT NULL) AND (octet_length(body_sha256) = 32)))),
-    CONSTRAINT hosted_placement_ordinal_check CHECK ((ordinal BETWEEN 0 AND 511)),
-    CONSTRAINT hosted_placement_position_check CHECK (("position" BETWEEN 0 AND 511)),
-    CONSTRAINT hosted_placement_title_check CHECK (((title_redacted AND (title IS NULL)) OR ((NOT title_redacted) AND (title IS NOT NULL) AND (char_length(title) BETWEEN 1 AND 256)))),
-    CONSTRAINT hosted_placement_pkey PRIMARY KEY (route, catalogue_id, revision_id, occurrence_id),
-    CONSTRAINT hosted_placement_route_catalogue_id_revision_id_ordinal_key UNIQUE (route, catalogue_id, revision_id, ordinal),
-    CONSTRAINT hosted_placement_route_catalogue_id_revision_id_parent_id_p_key UNIQUE NULLS NOT DISTINCT (route, catalogue_id, revision_id, parent_id, "position")
 );
 
 CREATE TABLE content.hosted_post_subject (
@@ -3236,165 +3046,6 @@ CREATE TABLE content.hosted_tree_snapshot_version (
     CONSTRAINT hosted_tree_snapshot_version_pkey PRIMARY KEY (route, catalogue_id, generation_id, sequence)
 );
 
-CREATE TABLE content.hosted_version_builder (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    source_revision_id uuid NOT NULL,
-    source_kind text NOT NULL,
-    base_revision_id uuid NOT NULL,
-    base_placement_count bigint NOT NULL,
-    base_root_count bigint NOT NULL,
-    source_high_water bigint NOT NULL,
-    expected_placement_count bigint NOT NULL,
-    frontier_segment text NOT NULL,
-    after_ordinal bigint DEFAULT '-1'::integer NOT NULL,
-    after_offset bigint DEFAULT '-1'::integer NOT NULL,
-    root_sibling_root_id uuid,
-    preorder_root_id uuid,
-    chapter_root_id uuid,
-    root_next_position bigint DEFAULT 0 NOT NULL,
-    active_ancestors jsonb DEFAULT '[]'::jsonb NOT NULL,
-    coverage_complete boolean DEFAULT false NOT NULL,
-    source_current boolean DEFAULT true NOT NULL,
-    status text DEFAULT 'building'::text NOT NULL,
-    sealed_at timestamp with time zone,
-    created_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_builder_check CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (route = ((get_byte(uuid_send(input_id), 10) * 256) + get_byte(uuid_send(input_id), 11))))),
-    CONSTRAINT hosted_version_builder_check1 CHECK (((base_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (base_root_count BETWEEN 0 AND base_placement_count) AND (source_high_water BETWEEN '-1'::integer AND '9007199254740990'::bigint) AND (expected_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (expected_placement_count = (base_placement_count +
-CASE
-    WHEN ((source_kind = 'prefix'::text) AND (source_high_water >= 0)) THEN (source_high_water + 1)
-    ELSE (0)::bigint
-END)) AND (((source_kind = 'snapshot'::text) AND (source_revision_id = base_revision_id) AND (source_high_water = '-1'::integer)) OR (source_kind = 'prefix'::text) OR ((source_kind = 'public'::text) AND (source_revision_id = base_revision_id) AND (source_high_water = '-1'::integer) AND (expected_placement_count = base_placement_count) AND (base_root_count = 0))))),
-    CONSTRAINT hosted_version_builder_check2 CHECK (((frontier_segment = ANY (ARRAY['base'::text, 'prefix'::text, 'complete'::text])) AND (after_ordinal BETWEEN '-1'::integer AND base_placement_count) AND (after_offset BETWEEN '-1'::integer AND source_high_water) AND ((frontier_segment <> 'prefix'::text) OR (source_kind = 'prefix'::text)) AND ((frontier_segment <> 'complete'::text) OR coverage_complete OR (expected_placement_count = 0)))),
-    CONSTRAINT hosted_version_builder_check3 CHECK (((jsonb_typeof(active_ancestors) = 'array'::text) AND (jsonb_array_length(active_ancestors) <= 16) AND (root_next_position BETWEEN 0 AND '9007199254740991'::bigint))),
-    CONSTRAINT hosted_version_builder_check4 CHECK ((((status = 'building'::text) AND (sealed_at IS NULL)) OR ((status = 'sealed'::text) AND (sealed_at IS NOT NULL) AND coverage_complete))),
-    CONSTRAINT hosted_version_builder_check5 CHECK ((isfinite(created_at) AND isfinite(updated_at) AND ((sealed_at IS NULL) OR isfinite(sealed_at)))),
-    CONSTRAINT hosted_version_builder_source_kind_check CHECK ((source_kind = ANY (ARRAY['snapshot'::text, 'prefix'::text, 'public'::text]))),
-    CONSTRAINT hosted_version_builder_pkey PRIMARY KEY (route, catalogue_id, input_id)
-);
-
-CREATE TABLE content.hosted_version_builder_page (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    from_segment text NOT NULL,
-    from_after_ordinal bigint DEFAULT '-1'::integer NOT NULL,
-    from_after_offset bigint DEFAULT '-1'::integer NOT NULL,
-    to_segment text NOT NULL,
-    to_after_ordinal bigint DEFAULT '-1'::integer NOT NULL,
-    to_after_offset bigint DEFAULT '-1'::integer NOT NULL,
-    page_sha256 bytea NOT NULL,
-    processed integer NOT NULL,
-    source_current boolean NOT NULL,
-    coverage_complete boolean NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_builder_page_check CHECK (((from_segment <> 'prefix'::text) OR (from_after_ordinal = '-1'::integer))),
-    CONSTRAINT hosted_version_builder_page_check1 CHECK (((from_segment <> 'base'::text) OR (from_after_offset = '-1'::integer))),
-    CONSTRAINT hosted_version_builder_page_check2 CHECK (((to_segment <> 'prefix'::text) OR (to_after_ordinal = '-1'::integer))),
-    CONSTRAINT hosted_version_builder_page_check3 CHECK (((to_segment <> 'base'::text) OR (to_after_offset = '-1'::integer))),
-    CONSTRAINT hosted_version_builder_page_check4 CHECK ((coverage_complete = (to_segment = 'complete'::text))),
-    CONSTRAINT hosted_version_builder_page_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT hosted_version_builder_page_from_segment_check CHECK ((from_segment = ANY (ARRAY['base'::text, 'prefix'::text]))),
-    CONSTRAINT hosted_version_builder_page_page_sha256_check CHECK ((octet_length(page_sha256) = 32)),
-    CONSTRAINT hosted_version_builder_page_processed_check CHECK ((processed BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_builder_page_source_current_check CHECK (source_current),
-    CONSTRAINT hosted_version_builder_page_to_segment_check CHECK ((to_segment = ANY (ARRAY['base'::text, 'prefix'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_builder_page_pkey PRIMARY KEY (route, catalogue_id, input_id, from_segment, from_after_ordinal, from_after_offset)
-);
-
-CREATE TABLE content.hosted_version_builder_point (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    source_ordinal bigint NOT NULL,
-    address_segment text NOT NULL,
-    source_revision_id uuid,
-    source_stream_id uuid,
-    source_offset bigint,
-    source_address_ordinal bigint,
-    occurrence_id uuid NOT NULL,
-    parent_id uuid,
-    "position" bigint NOT NULL,
-    kind text NOT NULL,
-    title text,
-    target_thread_id uuid,
-    target_post_id uuid,
-    target_document_id uuid,
-    target_revision_id uuid,
-    target_sha256 bytea,
-    title_redacted boolean DEFAULT false NOT NULL,
-    CONSTRAINT hosted_builder_private_title_tombstone CHECK (((NOT title_redacted) OR (title IS NULL))),
-    CONSTRAINT hosted_version_builder_point_address_segment_check CHECK ((address_segment = ANY (ARRAY['base'::text, 'prefix'::text]))),
-    CONSTRAINT hosted_version_builder_point_check CHECK (((route = ((get_byte(uuid_send(occurrence_id), 10) * 256) + get_byte(uuid_send(occurrence_id), 11))) AND ((parent_id IS NULL) OR (route = ((get_byte(uuid_send(parent_id), 10) * 256) + get_byte(uuid_send(parent_id), 11)))))),
-    CONSTRAINT hosted_version_builder_point_check1 CHECK ((((address_segment = 'base'::text) AND (source_revision_id IS NOT NULL) AND (source_stream_id IS NULL) AND (source_offset IS NULL) AND (source_address_ordinal IS NOT NULL) AND (source_address_ordinal = source_ordinal)) OR ((address_segment = 'prefix'::text) AND (source_revision_id IS NULL) AND (source_stream_id IS NOT NULL) AND (source_offset IS NOT NULL) AND (source_offset >= 0) AND (source_address_ordinal IS NULL)))),
-    CONSTRAINT hosted_version_builder_point_check2 CHECK ((((target_thread_id IS NULL) AND (target_post_id IS NULL) AND (target_document_id IS NULL) AND (target_revision_id IS NULL) AND (target_sha256 IS NULL) AND ((kind = 'part'::text) OR (title IS NULL))) OR ((kind = 'chapter'::text) AND (target_revision_id IS NOT NULL) AND (target_sha256 IS NOT NULL) AND (((target_thread_id IS NOT NULL) AND (target_post_id IS NOT NULL) AND (target_document_id IS NULL)) OR ((target_thread_id IS NULL) AND (target_post_id IS NULL) AND (target_document_id IS NOT NULL) AND (target_document_id <> catalogue_id) AND (route = ((get_byte(uuid_send(target_document_id), 10) * 256) + get_byte(uuid_send(target_document_id), 11))) AND (route = ((get_byte(uuid_send(target_revision_id), 10) * 256) + get_byte(uuid_send(target_revision_id), 11)))))))),
-    CONSTRAINT hosted_version_builder_point_kind_check CHECK ((kind = ANY (ARRAY['part'::text, 'chapter'::text]))),
-    CONSTRAINT hosted_version_builder_point_position_check CHECK (("position" BETWEEN 0 AND '9007199254740990'::bigint)),
-    CONSTRAINT hosted_version_builder_point_source_ordinal_check CHECK ((source_ordinal BETWEEN 0 AND '9007199254740990'::bigint)),
-    CONSTRAINT hosted_version_builder_point_target_sha256_check CHECK (((target_sha256 IS NULL) OR (octet_length(target_sha256) = 32))),
-    CONSTRAINT hosted_version_builder_point_title_check CHECK (((title IS NULL) OR (char_length(title) BETWEEN 1 AND 256))),
-    CONSTRAINT hosted_version_builder_point_pkey PRIMARY KEY (route, catalogue_id, input_id, source_ordinal),
-    CONSTRAINT hosted_version_builder_point_route_catalogue_id_input_id_oc_key UNIQUE (route, catalogue_id, input_id, occurrence_id)
-);
-
-CREATE TABLE content.hosted_version_builder_sequence_node (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    sequence_kind text NOT NULL,
-    node_id uuid NOT NULL,
-    left_id uuid,
-    right_id uuid,
-    tree_parent_id uuid,
-    height integer NOT NULL,
-    node_count bigint NOT NULL,
-    chapter_weight smallint DEFAULT 0 NOT NULL,
-    chapter_count bigint NOT NULL,
-    CONSTRAINT hosted_version_builder_sequence_node_chapter_weight_check CHECK ((chapter_weight = ANY (ARRAY[0, 1]))),
-    CONSTRAINT hosted_version_builder_sequence_node_check CHECK ((chapter_count BETWEEN 0 AND node_count)),
-    CONSTRAINT hosted_version_builder_sequence_node_check1 CHECK ((route = ((get_byte(uuid_send(node_id), 10) * 256) + get_byte(uuid_send(node_id), 11)))),
-    CONSTRAINT hosted_version_builder_sequence_node_check2 CHECK (((left_id IS NULL) OR (route = ((get_byte(uuid_send(left_id), 10) * 256) + get_byte(uuid_send(left_id), 11))))),
-    CONSTRAINT hosted_version_builder_sequence_node_check3 CHECK (((right_id IS NULL) OR (route = ((get_byte(uuid_send(right_id), 10) * 256) + get_byte(uuid_send(right_id), 11))))),
-    CONSTRAINT hosted_version_builder_sequence_node_check4 CHECK (((tree_parent_id IS NULL) OR (route = ((get_byte(uuid_send(tree_parent_id), 10) * 256) + get_byte(uuid_send(tree_parent_id), 11))))),
-    CONSTRAINT hosted_version_builder_sequence_node_height_check CHECK ((height > 0)),
-    CONSTRAINT hosted_version_builder_sequence_node_node_count_check CHECK ((node_count > 0)),
-    CONSTRAINT hosted_version_builder_sequence_node_sequence_kind_check CHECK ((sequence_kind = ANY (ARRAY['siblings'::text, 'preorder'::text, 'chapters'::text]))),
-    CONSTRAINT hosted_version_builder_sequence_node_pkey PRIMARY KEY (route, catalogue_id, input_id, sequence_kind, node_id)
-);
-
-CREATE TABLE content.hosted_version_builder_sibling_root (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    parent_id uuid,
-    root_id uuid NOT NULL,
-    next_position bigint NOT NULL,
-    CONSTRAINT hosted_version_builder_sibling_root_check CHECK (((parent_id IS NULL) OR (route = ((get_byte(uuid_send(parent_id), 10) * 256) + get_byte(uuid_send(parent_id), 11))))),
-    CONSTRAINT hosted_version_builder_sibling_root_check1 CHECK ((route = ((get_byte(uuid_send(root_id), 10) * 256) + get_byte(uuid_send(root_id), 11)))),
-    CONSTRAINT hosted_version_builder_sibling_root_next_position_check CHECK ((next_position BETWEEN 1 AND '9007199254740991'::bigint)),
-    CONSTRAINT hosted_version_builder_siblin_route_catalogue_id_input_id_p_key UNIQUE NULLS NOT DISTINCT (route, catalogue_id, input_id, parent_id)
-);
-
-CREATE TABLE content.hosted_version_builder_source (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    source_kind text NOT NULL,
-    migration_input_id uuid,
-    publication_id uuid,
-    thread_id uuid,
-    actor_binding bytea,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_builder_source_check CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (route = ((get_byte(uuid_send(input_id), 10) * 256) + get_byte(uuid_send(input_id), 11))) AND ((thread_id IS NULL) OR (route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))))),
-    CONSTRAINT hosted_version_builder_source_check1 CHECK ((((source_kind = 'migration'::text) AND (migration_input_id = input_id) AND (publication_id IS NULL) AND (thread_id IS NULL) AND (actor_binding IS NULL)) OR ((source_kind = 'public'::text) AND (migration_input_id IS NULL) AND (publication_id IS NOT NULL) AND (thread_id IS NOT NULL) AND (actor_binding IS NOT NULL) AND (octet_length(actor_binding) = 32)))),
-    CONSTRAINT hosted_version_builder_source_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT hosted_version_builder_source_source_kind_check CHECK ((source_kind = ANY (ARRAY['migration'::text, 'public'::text]))),
-    CONSTRAINT hosted_version_builder_source_pkey PRIMARY KEY (route, catalogue_id, input_id),
-    CONSTRAINT hosted_version_builder_source_route_catalogue_id_publicatio_key UNIQUE (route, catalogue_id, publication_id, actor_binding)
-);
-
 CREATE TABLE content.hosted_version_candidate_cleanup (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
@@ -3443,175 +3094,6 @@ CREATE TABLE content.hosted_version_candidate_cleanup_step (
     CONSTRAINT hosted_version_candidate_cleanup_step_deleted_rows_check CHECK ((deleted_rows BETWEEN 0 AND 100)),
     CONSTRAINT hosted_version_candidate_cleanup_step_phase_check CHECK ((phase = ANY (ARRAY['nodes'::text, 'occurrences'::text, 'sibling_roots'::text, 'snapshots'::text, 'generation'::text, 'done'::text]))),
     CONSTRAINT hosted_version_candidate_cleanup_step_pkey PRIMARY KEY (route, catalogue_id, stage_id, step_id)
-);
-
-CREATE TABLE content.hosted_version_draft_activation (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    generation_id uuid NOT NULL,
-    revision_id uuid NOT NULL,
-    source_revision_id uuid NOT NULL,
-    expected_revision_id uuid NOT NULL,
-    placement_count bigint NOT NULL,
-    chapter_count bigint NOT NULL,
-    root_count bigint NOT NULL,
-    sibling_root_id uuid,
-    preorder_root_id uuid,
-    chapter_root_id uuid,
-    phase text NOT NULL,
-    occurrence_after_ordinal bigint CONSTRAINT hosted_version_draft_activati_occurrence_after_ordinal_not_null NOT NULL,
-    node_after_kind text NOT NULL,
-    node_after_id uuid NOT NULL,
-    root_null_done boolean NOT NULL,
-    root_after_parent_id uuid NOT NULL,
-    coverage_complete boolean DEFAULT false NOT NULL,
-    status text NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_draft_activation_check CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (route = ((get_byte(uuid_send(input_id), 10) * 256) + get_byte(uuid_send(input_id), 11))) AND (route = ((get_byte(uuid_send(generation_id), 10) * 256) + get_byte(uuid_send(generation_id), 11))) AND (route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11))))),
-    CONSTRAINT hosted_version_draft_activation_check1 CHECK ((source_revision_id = expected_revision_id)),
-    CONSTRAINT hosted_version_draft_activation_check2 CHECK (((placement_count BETWEEN 1 AND '9007199254740991'::bigint) AND (chapter_count BETWEEN 0 AND placement_count) AND (root_count BETWEEN 1 AND placement_count))),
-    CONSTRAINT hosted_version_draft_activation_check3 CHECK ((occurrence_after_ordinal BETWEEN '-1'::integer AND placement_count)),
-    CONSTRAINT hosted_version_draft_activation_check4 CHECK ((((status = 'materializing'::text) AND (phase <> 'complete'::text) AND (NOT coverage_complete)) OR ((status = ANY (ARRAY['complete'::text, 'activated'::text])) AND (phase = 'complete'::text) AND coverage_complete))),
-    CONSTRAINT hosted_version_draft_activation_check5 CHECK ((isfinite(created_at) AND isfinite(updated_at))),
-    CONSTRAINT hosted_version_draft_activation_node_after_kind_check CHECK ((node_after_kind = ANY (ARRAY[''::text, 'chapters'::text, 'preorder'::text, 'siblings'::text]))),
-    CONSTRAINT hosted_version_draft_activation_phase_check CHECK ((phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_draft_activation_status_check CHECK ((status = ANY (ARRAY['materializing'::text, 'complete'::text, 'activated'::text]))),
-    CONSTRAINT hosted_version_draft_activati_route_catalogue_id_generation_key UNIQUE (route, catalogue_id, generation_id),
-    CONSTRAINT hosted_version_draft_activati_route_catalogue_id_revision_i_key UNIQUE (route, catalogue_id, revision_id),
-    CONSTRAINT hosted_version_draft_activation_pkey PRIMARY KEY (route, catalogue_id, input_id)
-);
-
-CREATE TABLE content.hosted_version_draft_activation_page (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    from_phase text NOT NULL,
-    from_occurrence_after_ordinal bigint CONSTRAINT hosted_version_draft_activa_from_occurrence_after_ordi_not_null NOT NULL,
-    from_node_after_kind text CONSTRAINT hosted_version_draft_activation_p_from_node_after_kind_not_null NOT NULL,
-    from_node_after_id uuid CONSTRAINT hosted_version_draft_activation_pag_from_node_after_id_not_null NOT NULL,
-    from_root_null_done boolean CONSTRAINT hosted_version_draft_activation_pa_from_root_null_done_not_null NOT NULL,
-    from_root_after_parent_id uuid CONSTRAINT hosted_version_draft_activat_from_root_after_parent_id_not_null NOT NULL,
-    to_phase text NOT NULL,
-    to_occurrence_after_ordinal bigint CONSTRAINT hosted_version_draft_activa_to_occurrence_after_ordina_not_null NOT NULL,
-    to_node_after_kind text CONSTRAINT hosted_version_draft_activation_pag_to_node_after_kind_not_null NOT NULL,
-    to_node_after_id uuid NOT NULL,
-    to_root_null_done boolean NOT NULL,
-    to_root_after_parent_id uuid CONSTRAINT hosted_version_draft_activatio_to_root_after_parent_id_not_null NOT NULL,
-    occurrences_written integer CONSTRAINT hosted_version_draft_activation_pa_occurrences_written_not_null NOT NULL,
-    nodes_written integer NOT NULL,
-    sibling_roots_written integer CONSTRAINT hosted_version_draft_activation__sibling_roots_written_not_null NOT NULL,
-    coverage_complete boolean NOT NULL,
-    generation_sequence bigint CONSTRAINT hosted_version_draft_activation_pa_generation_sequence_not_null NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_draft_activation_pag_sibling_roots_written_check CHECK ((sibling_roots_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_draft_activation_page_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT hosted_version_draft_activation_page_from_phase_check CHECK ((from_phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text]))),
-    CONSTRAINT hosted_version_draft_activation_page_generation_sequence_check CHECK ((generation_sequence >= 0)),
-    CONSTRAINT hosted_version_draft_activation_page_nodes_written_check CHECK ((nodes_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_draft_activation_page_occurrences_written_check CHECK ((occurrences_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_draft_activation_page_to_phase_check CHECK ((to_phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_draft_activation_page_pkey PRIMARY KEY (route, catalogue_id, input_id, from_phase, from_occurrence_after_ordinal, from_node_after_kind, from_node_after_id, from_root_null_done, from_root_after_parent_id)
-);
-
-CREATE TABLE content.hosted_version_draft_activation_subtree (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    input_id uuid NOT NULL,
-    occurrence_id uuid NOT NULL,
-    subtree_size bigint NOT NULL,
-    chapter_count bigint NOT NULL,
-    subtree_height integer NOT NULL,
-    CONSTRAINT hosted_version_draft_activation_subtree_chapter_count_check CHECK ((chapter_count >= 0)),
-    CONSTRAINT hosted_version_draft_activation_subtree_check CHECK ((route = ((get_byte(uuid_send(occurrence_id), 10) * 256) + get_byte(uuid_send(occurrence_id), 11)))),
-    CONSTRAINT hosted_version_draft_activation_subtree_subtree_height_check CHECK ((subtree_height BETWEEN '-1'::integer AND 16)),
-    CONSTRAINT hosted_version_draft_activation_subtree_subtree_size_check CHECK ((subtree_size >= 0)),
-    CONSTRAINT hosted_version_draft_activation_subtree_pkey PRIMARY KEY (route, catalogue_id, input_id, occurrence_id)
-);
-
-CREATE TABLE content.hosted_version_public_baseline (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    build_id uuid NOT NULL,
-    generation_id uuid NOT NULL,
-    thread_id uuid NOT NULL,
-    source_publication_id uuid NOT NULL,
-    actor_binding bytea NOT NULL,
-    placement_count bigint NOT NULL,
-    root_count bigint NOT NULL,
-    chapter_count bigint NOT NULL,
-    sibling_root_id uuid,
-    preorder_root_id uuid,
-    chapter_root_id uuid,
-    phase text NOT NULL,
-    occurrence_after_ordinal bigint CONSTRAINT hosted_version_public_baselin_occurrence_after_ordinal_not_null NOT NULL,
-    node_after_kind text NOT NULL,
-    node_after_id uuid NOT NULL,
-    root_null_done boolean NOT NULL,
-    root_after_parent_id uuid NOT NULL,
-    occurrences_written bigint DEFAULT 0 NOT NULL,
-    nodes_written bigint DEFAULT 0 NOT NULL,
-    sibling_roots_written bigint DEFAULT 0 NOT NULL,
-    coverage_complete boolean DEFAULT false NOT NULL,
-    status text NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_public_baseline_actor_binding_check CHECK ((octet_length(actor_binding) = 32)),
-    CONSTRAINT hosted_version_public_baseline_check CHECK (((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11))) AND (route = ((get_byte(uuid_send(build_id), 10) * 256) + get_byte(uuid_send(build_id), 11))) AND (route = ((get_byte(uuid_send(generation_id), 10) * 256) + get_byte(uuid_send(generation_id), 11))) AND (route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11))) AND (route = ((get_byte(uuid_send(source_publication_id), 10) * 256) + get_byte(uuid_send(source_publication_id), 11))) AND ((node_after_id = '00000000-0000-0000-0000-000000000000'::uuid) OR (route = ((get_byte(uuid_send(node_after_id), 10) * 256) + get_byte(uuid_send(node_after_id), 11)))) AND ((root_after_parent_id = '00000000-0000-0000-0000-000000000000'::uuid) OR (route = ((get_byte(uuid_send(root_after_parent_id), 10) * 256) + get_byte(uuid_send(root_after_parent_id), 11)))))),
-    CONSTRAINT hosted_version_public_baseline_check1 CHECK (((placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (root_count BETWEEN 0 AND placement_count) AND (chapter_count BETWEEN 0 AND placement_count) AND (occurrences_written BETWEEN 0 AND placement_count) AND (nodes_written BETWEEN 0 AND '27021597764222973'::bigint) AND (sibling_roots_written >= 0) AND (occurrence_after_ordinal BETWEEN '-1'::integer AND placement_count))),
-    CONSTRAINT hosted_version_public_baseline_check2 CHECK ((((status = 'materializing'::text) AND (phase <> 'complete'::text) AND (NOT coverage_complete)) OR ((status = 'complete'::text) AND (phase = 'complete'::text) AND coverage_complete))),
-    CONSTRAINT hosted_version_public_baseline_check3 CHECK ((isfinite(created_at) AND isfinite(updated_at))),
-    CONSTRAINT hosted_version_public_baseline_node_after_kind_check CHECK ((node_after_kind = ANY (ARRAY[''::text, 'chapters'::text, 'preorder'::text, 'siblings'::text]))),
-    CONSTRAINT hosted_version_public_baseline_phase_check CHECK ((phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_public_baseline_status_check CHECK ((status = ANY (ARRAY['materializing'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_public_baselin_route_catalogue_id_generation_key UNIQUE (route, catalogue_id, generation_id),
-    CONSTRAINT hosted_version_public_baseline_pkey PRIMARY KEY (route, catalogue_id, build_id)
-);
-
-CREATE TABLE content.hosted_version_public_baseline_page (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    build_id uuid NOT NULL,
-    from_phase text NOT NULL,
-    from_occurrence_after_ordinal bigint CONSTRAINT hosted_version_public_basel_from_occurrence_after_ordi_not_null NOT NULL,
-    from_node_after_kind text CONSTRAINT hosted_version_public_baseline_pa_from_node_after_kind_not_null NOT NULL,
-    from_node_after_id uuid NOT NULL,
-    from_root_null_done boolean CONSTRAINT hosted_version_public_baseline_pag_from_root_null_done_not_null NOT NULL,
-    from_root_after_parent_id uuid CONSTRAINT hosted_version_public_baseli_from_root_after_parent_id_not_null NOT NULL,
-    to_phase text NOT NULL,
-    to_occurrence_after_ordinal bigint CONSTRAINT hosted_version_public_basel_to_occurrence_after_ordina_not_null NOT NULL,
-    to_node_after_kind text NOT NULL,
-    to_node_after_id uuid NOT NULL,
-    to_root_null_done boolean NOT NULL,
-    to_root_after_parent_id uuid CONSTRAINT hosted_version_public_baseline_to_root_after_parent_id_not_null NOT NULL,
-    occurrences_written integer CONSTRAINT hosted_version_public_baseline_pag_occurrences_written_not_null NOT NULL,
-    nodes_written integer NOT NULL,
-    sibling_roots_written integer CONSTRAINT hosted_version_public_baseline_p_sibling_roots_written_not_null NOT NULL,
-    coverage_complete boolean NOT NULL,
-    generation_sequence bigint CONSTRAINT hosted_version_public_baseline_pag_generation_sequence_not_null NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT hosted_version_public_baseline_page_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT hosted_version_public_baseline_page_from_phase_check CHECK ((from_phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text]))),
-    CONSTRAINT hosted_version_public_baseline_page_generation_sequence_check CHECK ((generation_sequence >= 0)),
-    CONSTRAINT hosted_version_public_baseline_page_nodes_written_check CHECK ((nodes_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_public_baseline_page_occurrences_written_check CHECK ((occurrences_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_public_baseline_page_sibling_roots_written_check CHECK ((sibling_roots_written BETWEEN 0 AND 20)),
-    CONSTRAINT hosted_version_public_baseline_page_to_phase_check CHECK ((to_phase = ANY (ARRAY['occurrences'::text, 'nodes'::text, 'roots'::text, 'complete'::text]))),
-    CONSTRAINT hosted_version_public_baseline_page_pkey PRIMARY KEY (route, catalogue_id, build_id, from_phase, from_occurrence_after_ordinal, from_node_after_kind, from_node_after_id, from_root_null_done, from_root_after_parent_id)
-);
-
-CREATE TABLE content.hosted_version_public_baseline_subtree (
-    route integer NOT NULL,
-    catalogue_id uuid NOT NULL,
-    build_id uuid NOT NULL,
-    occurrence_id uuid NOT NULL,
-    subtree_size bigint NOT NULL,
-    chapter_count bigint NOT NULL,
-    CONSTRAINT hosted_version_public_baseline_subtree_chapter_count_check CHECK ((chapter_count >= 0)),
-    CONSTRAINT hosted_version_public_baseline_subtree_check CHECK ((route = ((get_byte(uuid_send(occurrence_id), 10) * 256) + get_byte(uuid_send(occurrence_id), 11)))),
-    CONSTRAINT hosted_version_public_baseline_subtree_subtree_size_check CHECK ((subtree_size >= 0)),
-    CONSTRAINT hosted_version_public_baseline_subtree_pkey PRIMARY KEY (route, catalogue_id, build_id, occurrence_id)
 );
 
 CREATE TABLE content.hosted_version_release_candidate (
@@ -5777,10 +5259,6 @@ CREATE INDEX feed_inbox_recent ON content.feed_inbox (route, account_id, occurre
 
 CREATE INDEX feed_inbox_retention_due ON content.feed_inbox (occurred_at, partition_no);
 
-CREATE INDEX hosted_append_descriptor_base_idx ON content.hosted_append_descriptor (route, catalogue_id, base_revision_id, revision_id);
-
-CREATE INDEX hosted_append_occurrence_idx ON content.hosted_append (route, catalogue_id, occurrence_id, stream_id);
-
 CREATE INDEX hosted_catalogue_subject_page_idx ON content.hosted_catalogue_subject (route, subject_id, catalogue_id) WHERE active;
 
 CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key (route, catalogue_id, occurrence_id, first_version, language);
@@ -5789,17 +5267,11 @@ CREATE INDEX hosted_chapter_language_snapshot_page ON content.hosted_chapter_lan
 
 CREATE INDEX hosted_chapter_language_target ON content.hosted_chapter_language_binding (((target ->> 'postId'::text)), ((target ->> 'revisionId'::text)), route, catalogue_id, occurrence_id, language, version) WHERE (target IS NOT NULL);
 
-CREATE INDEX hosted_migration_input_owner_idx ON content.hosted_migration_input (route, catalogue_id, owner_account_id, input_id);
-
-CREATE INDEX hosted_migration_input_reference_source_idx ON content.hosted_migration_input_reference (route, catalogue_id, source_revision_id, input_id);
-
 CREATE INDEX hosted_occurrence_child_depth_asof ON content.hosted_occurrence_state_version (route, catalogue_id, generation_id, parent_occurrence_id, COALESCE(subtree_height, content.hosted_occurrence_subtree_height(occurrence_state)) DESC, occurrence_id, sequence DESC) WHERE ((NOT is_deleted) AND (COALESCE(subtree_height, content.hosted_occurrence_subtree_height(occurrence_state)) IS NOT NULL));
 
 CREATE INDEX hosted_occurrence_state_asof ON content.hosted_occurrence_state_version (route, catalogue_id, generation_id, occurrence_id, sequence DESC);
 
 CREATE INDEX hosted_order_node_asof ON content.hosted_order_node_version (route, catalogue_id, generation_id, index_kind, node_id, sequence DESC);
-
-CREATE INDEX hosted_placement_navigation_idx ON content.hosted_placement (route, catalogue_id, revision_id, ordinal) WHERE (target_revision_id IS NOT NULL);
 
 CREATE INDEX hosted_post_census_idx ON content.hosted_catalogue (route, catalogue_id) WHERE (thread_id IS NOT NULL);
 
@@ -5834,14 +5306,6 @@ CREATE INDEX hosted_staging_language_occurrence ON content.hosted_publication_st
 CREATE INDEX hosted_structure_revision_history_idx ON content.hosted_structure_revision (route, catalogue_id, created_at DESC, revision_id DESC) INCLUDE (kind, source_revision_id);
 
 CREATE INDEX hosted_thread_catalogue_page_idx ON content.hosted_catalogue (route, thread_id, catalogue_id) WHERE ((thread_id IS NOT NULL) AND (publication_id IS NOT NULL));
-
-CREATE INDEX hosted_version_builder_point_parent_idx ON content.hosted_version_builder_point (route, catalogue_id, input_id, parent_id, "position");
-
-CREATE INDEX hosted_version_builder_state_idx ON content.hosted_version_builder (route, catalogue_id, status, input_id);
-
-CREATE INDEX hosted_version_draft_activation_status_idx ON content.hosted_version_draft_activation (route, catalogue_id, status, input_id);
-
-CREATE INDEX hosted_version_public_baseline_status_idx ON content.hosted_version_public_baseline (route, catalogue_id, status, build_id);
 
 CREATE INDEX hosted_version_release_candidate_state_idx ON content.hosted_version_release_candidate (route, catalogue_id, status, stage_id);
 
@@ -6128,15 +5592,6 @@ CREATE TRIGGER erasure_fence_publication_authority AFTER INSERT OR DELETE OR UPD
 CREATE TRIGGER guard_appeal_parties BEFORE INSERT OR UPDATE ON content.moderation_appeal
     FOR EACH ROW EXECUTE FUNCTION content.guard_appeal_parties();
 
-CREATE TRIGGER hosted_append_descriptor_immutable BEFORE DELETE OR UPDATE ON content.hosted_append_descriptor
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_snapshot();
-
-CREATE TRIGGER hosted_append_immutable BEFORE INSERT OR DELETE OR UPDATE ON content.hosted_append
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_private_title();
-
-CREATE TRIGGER hosted_builder_private_title BEFORE INSERT OR DELETE OR UPDATE ON content.hosted_version_builder_point
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_version_rows();
-
 CREATE TRIGGER hosted_chapter_language_binding_guard BEFORE INSERT OR DELETE OR UPDATE ON content.hosted_chapter_language_binding
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_language_title();
 
@@ -6150,9 +5605,6 @@ CREATE TRIGGER hosted_chapter_purchase_binding_guard BEFORE INSERT OR DELETE OR 
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_chapter_purchase_binding();
 
 CREATE TRIGGER hosted_locator_pending AFTER INSERT ON content.hosted_catalogue FOR EACH ROW WHEN ((new.thread_id IS NOT NULL)) EXECUTE FUNCTION content.mark_hosted_locator_pending();
-
-CREATE TRIGGER hosted_migration_input_source_erasure AFTER DELETE OR UPDATE OF availability, author_erased ON content.post
-    FOR EACH ROW EXECUTE FUNCTION content.release_hosted_migration_input_on_erasure();
 
 CREATE TRIGGER hosted_occurrence_immutable BEFORE DELETE OR UPDATE ON content.hosted_occurrence
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_snapshot();
@@ -6168,9 +5620,6 @@ CREATE TRIGGER hosted_order_node_terminal_insert BEFORE INSERT ON content.hosted
 
 CREATE TRIGGER hosted_order_node_version_immutable BEFORE DELETE OR UPDATE ON content.hosted_order_node_version
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_version_rows();
-
-CREATE TRIGGER hosted_placement_immutable BEFORE INSERT OR DELETE OR UPDATE ON content.hosted_placement
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_private_title();
 
 CREATE TRIGGER hosted_post_subject_first_release AFTER UPDATE OF publication_id ON content.hosted_catalogue FOR EACH ROW WHEN (((new.thread_id IS NOT NULL) AND (old.publication_id IS NULL) AND (new.publication_id IS NOT NULL))) EXECUTE FUNCTION content.index_hosted_post_subject();
 
@@ -6218,12 +5667,6 @@ CREATE TRIGGER hosted_tree_generation_head_step BEFORE UPDATE ON content.hosted_
 
 CREATE TRIGGER hosted_tree_snapshot_version_immutable BEFORE DELETE OR UPDATE ON content.hosted_tree_snapshot_version
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_version_rows();
-
-CREATE TRIGGER hosted_version_draft_activation_candidate_cleanup_fence BEFORE INSERT OR UPDATE OF generation_id ON content.hosted_version_draft_activation
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_candidate_checkpoint_claim();
-
-CREATE TRIGGER hosted_version_public_baseline_candidate_cleanup_fence BEFORE INSERT OR UPDATE OF generation_id ON content.hosted_version_public_baseline
-    FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_candidate_checkpoint_claim();
 
 CREATE TRIGGER hosted_version_release_candidate_cleanup_fence BEFORE INSERT OR UPDATE ON content.hosted_version_release_candidate
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_candidate_checkpoint_claim();
@@ -6483,31 +5926,6 @@ ALTER TABLE content.edition_publication
     FOREIGN KEY (route, edition_id)
     REFERENCES content.edition(route, edition_id);
 
-ALTER TABLE content.hosted_append_descriptor
-    ADD CONSTRAINT hosted_append_descriptor_base_fk
-    FOREIGN KEY (route, catalogue_id, base_revision_id, base_placement_count, base_root_count)
-    REFERENCES content.hosted_append_descriptor(route, catalogue_id, revision_id, base_placement_count, base_root_count);
-
-ALTER TABLE content.hosted_append_descriptor
-    ADD CONSTRAINT hosted_append_descriptor_revision_fk
-    FOREIGN KEY (route, catalogue_id, revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_append
-    ADD CONSTRAINT hosted_append_occurrence_fk
-    FOREIGN KEY (route, catalogue_id, occurrence_id)
-    REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
-
-ALTER TABLE content.hosted_append
-    ADD CONSTRAINT hosted_append_revision_fk
-    FOREIGN KEY (route, catalogue_id, revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_append
-    ADD CONSTRAINT hosted_append_stream_fk
-    FOREIGN KEY (route, catalogue_id, stream_id)
-    REFERENCES content.hosted_append_descriptor(route, catalogue_id, revision_id);
-
 ALTER TABLE content.hosted_catalogue
     ADD CONSTRAINT hosted_catalogue_route_catalogue_id_head_revision_id_fkey
     FOREIGN KEY (route, catalogue_id, head_revision_id)
@@ -6563,26 +5981,6 @@ ALTER TABLE content.hosted_chapter_language_snapshot
     FOREIGN KEY (route, catalogue_id, occurrence_id)
     REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
 
-ALTER TABLE content.hosted_migration_input
-    ADD CONSTRAINT hosted_migration_input_catalogue_fk
-    FOREIGN KEY (route, catalogue_id)
-    REFERENCES content.hosted_catalogue(route, catalogue_id);
-
-ALTER TABLE content.hosted_migration_input_reference
-    ADD CONSTRAINT hosted_migration_input_reference_base_fk
-    FOREIGN KEY (route, catalogue_id, base_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_migration_input_reference
-    ADD CONSTRAINT hosted_migration_input_reference_input_fk
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_migration_input(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_migration_input_reference
-    ADD CONSTRAINT hosted_migration_input_reference_source_fk
-    FOREIGN KEY (route, catalogue_id, source_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
 ALTER TABLE content.hosted_occurrence
     ADD CONSTRAINT hosted_occurrence_route_catalogue_id_document_id_fkey
     FOREIGN KEY (route, catalogue_id, document_id)
@@ -6622,21 +6020,6 @@ ALTER TABLE content.hosted_order_node_version
     ADD CONSTRAINT hosted_order_node_version_route_catalogue_id_tree_parent_i_fkey
     FOREIGN KEY (route, catalogue_id, tree_parent_id)
     REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
-
-ALTER TABLE content.hosted_placement
-    ADD CONSTRAINT hosted_placement_route_catalogue_id_occurrence_id_fkey
-    FOREIGN KEY (route, catalogue_id, occurrence_id)
-    REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
-
-ALTER TABLE content.hosted_placement
-    ADD CONSTRAINT hosted_placement_route_catalogue_id_revision_id_fkey
-    FOREIGN KEY (route, catalogue_id, revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_placement
-    ADD CONSTRAINT hosted_placement_route_catalogue_id_revision_id_parent_id_fkey
-    FOREIGN KEY (route, catalogue_id, revision_id, parent_id)
-    REFERENCES content.hosted_placement(route, catalogue_id, revision_id, occurrence_id) DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE content.hosted_post_subject
     ADD CONSTRAINT hosted_post_subject_route_thread_id_fkey
@@ -6873,106 +6256,6 @@ ALTER TABLE content.hosted_tree_snapshot_version
     FOREIGN KEY (route, catalogue_id, preorder_root_id)
     REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
 
-ALTER TABLE content.hosted_version_builder_page
-    ADD CONSTRAINT hosted_version_builder_page_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder_point
-    ADD CONSTRAINT hosted_version_builder_point_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder_point
-    ADD CONSTRAINT hosted_version_builder_point_route_catalogue_id_input_id_p_fkey
-    FOREIGN KEY (route, catalogue_id, input_id, parent_id)
-    REFERENCES content.hosted_version_builder_point(route, catalogue_id, input_id, occurrence_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_point
-    ADD CONSTRAINT hosted_version_builder_point_route_catalogue_id_source_rev_fkey
-    FOREIGN KEY (route, catalogue_id, source_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_builder_point
-    ADD CONSTRAINT hosted_version_builder_point_route_catalogue_id_source_str_fkey
-    FOREIGN KEY (route, catalogue_id, source_stream_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_builder
-    ADD CONSTRAINT hosted_version_builder_route_catalogue_id_base_revision_id_fkey
-    FOREIGN KEY (route, catalogue_id, base_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_builder
-    ADD CONSTRAINT hosted_version_builder_route_catalogue_id_fkey
-    FOREIGN KEY (route, catalogue_id)
-    REFERENCES content.hosted_catalogue(route, catalogue_id);
-
-ALTER TABLE content.hosted_version_builder
-    ADD CONSTRAINT hosted_version_builder_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder_source(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder
-    ADD CONSTRAINT hosted_version_builder_route_catalogue_id_source_revision__fkey
-    FOREIGN KEY (route, catalogue_id, source_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_builder_sequence_node
-    ADD CONSTRAINT hosted_version_builder_seque_route_catalogue_id_input_id__fkey1
-    FOREIGN KEY (route, catalogue_id, input_id, sequence_kind, left_id)
-    REFERENCES content.hosted_version_builder_sequence_node(route, catalogue_id, input_id, sequence_kind, node_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_sequence_node
-    ADD CONSTRAINT hosted_version_builder_seque_route_catalogue_id_input_id__fkey2
-    FOREIGN KEY (route, catalogue_id, input_id, sequence_kind, right_id)
-    REFERENCES content.hosted_version_builder_sequence_node(route, catalogue_id, input_id, sequence_kind, node_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_sequence_node
-    ADD CONSTRAINT hosted_version_builder_seque_route_catalogue_id_input_id__fkey3
-    FOREIGN KEY (route, catalogue_id, input_id, sequence_kind, tree_parent_id)
-    REFERENCES content.hosted_version_builder_sequence_node(route, catalogue_id, input_id, sequence_kind, node_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_sequence_node
-    ADD CONSTRAINT hosted_version_builder_sequen_route_catalogue_id_input_id__fkey
-    FOREIGN KEY (route, catalogue_id, input_id, node_id)
-    REFERENCES content.hosted_version_builder_point(route, catalogue_id, input_id, occurrence_id);
-
-ALTER TABLE content.hosted_version_builder_sequence_node
-    ADD CONSTRAINT hosted_version_builder_sequenc_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder_sibling_root
-    ADD CONSTRAINT hosted_version_builder_sibli_route_catalogue_id_input_id__fkey1
-    FOREIGN KEY (route, catalogue_id, input_id, root_id)
-    REFERENCES content.hosted_version_builder_point(route, catalogue_id, input_id, occurrence_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_sibling_root
-    ADD CONSTRAINT hosted_version_builder_siblin_route_catalogue_id_input_id__fkey
-    FOREIGN KEY (route, catalogue_id, input_id, parent_id)
-    REFERENCES content.hosted_version_builder_point(route, catalogue_id, input_id, occurrence_id) DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE content.hosted_version_builder_sibling_root
-    ADD CONSTRAINT hosted_version_builder_sibling_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder_source
-    ADD CONSTRAINT hosted_version_builder_source_route_catalogue_id_fkey
-    FOREIGN KEY (route, catalogue_id)
-    REFERENCES content.hosted_catalogue(route, catalogue_id);
-
-ALTER TABLE content.hosted_version_builder_source
-    ADD CONSTRAINT hosted_version_builder_source_route_catalogue_id_migration_fkey
-    FOREIGN KEY (route, catalogue_id, migration_input_id)
-    REFERENCES content.hosted_migration_input(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_builder_source
-    ADD CONSTRAINT hosted_version_builder_source_route_catalogue_id_publicati_fkey
-    FOREIGN KEY (route, catalogue_id, publication_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
 ALTER TABLE content.hosted_version_candidate_cleanup_step
     ADD CONSTRAINT hosted_version_candidate_clea_route_catalogue_id_stage_id_fkey1
     FOREIGN KEY (route, catalogue_id, stage_id)
@@ -6982,66 +6265,6 @@ ALTER TABLE content.hosted_version_candidate_cleanup
     ADD CONSTRAINT hosted_version_candidate_clean_route_catalogue_id_stage_id_fkey
     FOREIGN KEY (route, catalogue_id, stage_id)
     REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id);
-
-ALTER TABLE content.hosted_version_draft_activation
-    ADD CONSTRAINT hosted_version_draft_activati_route_catalogue_id_expected__fkey
-    FOREIGN KEY (route, catalogue_id, expected_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_draft_activation
-    ADD CONSTRAINT hosted_version_draft_activati_route_catalogue_id_generatio_fkey
-    FOREIGN KEY (route, catalogue_id, generation_id)
-    REFERENCES content.hosted_tree_generation(route, catalogue_id, generation_id);
-
-ALTER TABLE content.hosted_version_draft_activation_subtree
-    ADD CONSTRAINT hosted_version_draft_activati_route_catalogue_id_input_id_fkey1
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_draft_activation(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_draft_activation_page
-    ADD CONSTRAINT hosted_version_draft_activati_route_catalogue_id_input_id_fkey2
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_draft_activation(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_draft_activation
-    ADD CONSTRAINT hosted_version_draft_activati_route_catalogue_id_source_re_fkey
-    FOREIGN KEY (route, catalogue_id, source_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_draft_activation
-    ADD CONSTRAINT hosted_version_draft_activatio_route_catalogue_id_input_id_fkey
-    FOREIGN KEY (route, catalogue_id, input_id)
-    REFERENCES content.hosted_version_builder(route, catalogue_id, input_id);
-
-ALTER TABLE content.hosted_version_public_baseline_subtree
-    ADD CONSTRAINT hosted_version_public_baselin_route_catalogue_id_build_id_fkey1
-    FOREIGN KEY (route, catalogue_id, build_id)
-    REFERENCES content.hosted_version_public_baseline(route, catalogue_id, build_id);
-
-ALTER TABLE content.hosted_version_public_baseline_page
-    ADD CONSTRAINT hosted_version_public_baselin_route_catalogue_id_build_id_fkey2
-    FOREIGN KEY (route, catalogue_id, build_id)
-    REFERENCES content.hosted_version_public_baseline(route, catalogue_id, build_id);
-
-ALTER TABLE content.hosted_version_public_baseline
-    ADD CONSTRAINT hosted_version_public_baselin_route_catalogue_id_generatio_fkey
-    FOREIGN KEY (route, catalogue_id, generation_id)
-    REFERENCES content.hosted_tree_generation(route, catalogue_id, generation_id);
-
-ALTER TABLE content.hosted_version_public_baseline_subtree
-    ADD CONSTRAINT hosted_version_public_baselin_route_catalogue_id_occurrenc_fkey
-    FOREIGN KEY (route, catalogue_id, occurrence_id)
-    REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
-
-ALTER TABLE content.hosted_version_public_baseline
-    ADD CONSTRAINT hosted_version_public_baselin_route_catalogue_id_source_pu_fkey
-    FOREIGN KEY (route, catalogue_id, source_publication_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_version_public_baseline
-    ADD CONSTRAINT hosted_version_public_baseline_route_catalogue_id_build_id_fkey
-    FOREIGN KEY (route, catalogue_id, build_id)
-    REFERENCES content.hosted_version_builder_source(route, catalogue_id, input_id);
 
 ALTER TABLE content.hosted_version_release_candidate
     ADD CONSTRAINT hosted_version_release_candi_route_catalogue_id_expected__fkey1
