@@ -3,6 +3,7 @@ import { BookOpen, Check } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
 import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
+import { ReadingLink } from '../books/reader/reading-link';
 import { StoryAccountActions } from './account-actions';
 import { ReadingFlow } from './reading-flow';
 import { VisitMarker } from './visit-marker';
@@ -80,14 +81,14 @@ export function NarrataReaderView({
                 />
               )}
             </div>
-            <a
+            <ReadingLink
               href={chapter.href}
               className="ui-control inline-flex items-center gap-1.5 font-medium hover:text-foreground hover:underline"
               title={copy.preview}
             >
               <BookOpen aria-hidden className="size-4" />
               {copy.free}
-            </a>
+            </ReadingLink>
           </div>
           <h1
             ref={heading}

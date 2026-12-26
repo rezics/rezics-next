@@ -20,6 +20,16 @@ type Visit = Origin & {
 // One cursor and live reader visit per router. Neither the checkpoint nor the list address enters history state.
 const visits = new WeakMap<AnyRouter, Visit>();
 
+// A detour through interactive reading remains part of the same Book visit.
+// Keep the private return in memory and check the reader again on the way back.
+function sameBook(reader: string, address: { pathname: string; href: string }, subjectId: string) {
+  if (address.pathname === reader) return true;
+  return (
+    address.pathname === reader.replace(/\/read$/, '/play') &&
+    new URL(address.href, 'https://rezics.invalid').searchParams.get('subject') === subjectId
+  );
+}
+
 export function rememberSavedChapter(
   router: AnyRouter,
   expected: string,
@@ -64,7 +74,7 @@ export function rememberSavedChapter(
       delete visit.readerKey;
       return;
     } else if (
-      location.pathname !== book ||
+      !sameBook(book, location, origin.subjectId) ||
       step <= index ||
       (!visit.readerKey && (action.type === 'PUSH' || action.type === 'REPLACE'))
     ) {

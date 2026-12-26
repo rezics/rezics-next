@@ -1,4 +1,5 @@
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
+import { ReadingLink } from './reading-link';
 import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -877,13 +878,13 @@ function BookReaderView({
               {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
               {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
               {story && (
-                <a
+                <ReadingLink
                   className="ui-control-sm inline-flex min-w-0 items-center gap-1.5 px-1 text-foreground underline underline-offset-4 hover:no-underline"
                   href={story.href}
                 >
                   <GitBranch aria-hidden className="size-4 shrink-0" />
                   {story.label}
-                </a>
+                </ReadingLink>
               )}
             </p>
           ) : null

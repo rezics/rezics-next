@@ -378,7 +378,9 @@ or account data from the list. The Book loader reopens the chapter and the check
 position for that visit. The [reader](../books/reader/README.md) uses that release's chapter metadata to open
 Contents at the parent part. A first passage save can populate Saved chapters while tracked entries remain empty.
 Opening the Library or continuing a chapter never starts a Progress session.
-For Back from a chapter, keep one return page in router memory. Reuse the cursor and predecessors only
+For Back from a chapter, keep one return page in router memory. A detour through interactive reading
+on the same Book and Subject keeps that return when the reader opens a chapter or Contents again.
+Another Book, a separate tab or a document reload breaks the chain. Reuse the cursor and predecessors only
 for the original history entry, locale, client and reader observation. Reread the page under current
 admission on every return. Keep its latest successful window across repeat traversal. The shell can then
 restore focus and viewport position to the same work's freshly admitted checkpoint if still present and the

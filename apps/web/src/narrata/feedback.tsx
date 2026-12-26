@@ -1,5 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { ReadingLink } from '../books/reader/reading-link';
 import { narrataPlayHref, storySavesHref } from './book';
 import { storyAccountCopy } from './account-copy';
 import { useReading } from './browser-session';
@@ -21,9 +22,9 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
     }),
   });
   return (
-    <a className={cn(buttonVariants({ variant: 'link' }), 'ui-control h-auto whitespace-normal')} href={href}>
+    <ReadingLink className={cn(buttonVariants({ variant: 'link' }), 'ui-control h-auto whitespace-normal')} href={href}>
       {narrataReaderCopy(locale).previousEdition}
-    </a>
+    </ReadingLink>
   );
 }
 

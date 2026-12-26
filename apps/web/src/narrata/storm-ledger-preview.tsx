@@ -139,13 +139,7 @@ export function StormLedgerPreview({
                 locale={locale}
                 route={
                   <PreviewSession reader={reader} mode="contents">
-                    {(session) => (
-                      <ContentsRoute
-                        session={session}
-                        playHref={playHref}
-                        enter={() => void navigation.navigate({ href: playHref })}
-                      />
-                    )}
+                    {(session) => <ContentsRoute session={session} playHref={playHref} />}
                   </PreviewSession>
                 }
               >

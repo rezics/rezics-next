@@ -1,5 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { useRouter } from '@tanstack/react-router';
+import { ReadingLink } from '../books/reader/reading-link';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BrowserSession, useReading } from './browser-session';
@@ -22,16 +24,10 @@ export function GamebookRoutePanel({ playHref, ...scope }: PanelProps) {
   );
 }
 
-export function ContentsRoute({
-  session,
-  playHref,
-  enter = () => window.location.assign(playHref),
-}: {
-  session: GamebookSession;
-  playHref: string;
-  enter?: () => void;
-}) {
+export function ContentsRoute({ session, playHref }: { session: GamebookSession; playHref: string }) {
   const { reading, busy, refresh, unavailableStep } = useReading(session);
+  const router = useRouter();
+  const enter = () => void router.navigate({ href: playHref });
   const play = useRef<HTMLAnchorElement>(null);
   const copy = narrataReaderCopy(session.scope.locale);
   const navigation = useContentsView(!!reading?.timeline.page.count || !!reading?.timeline.page.markers?.length);
@@ -41,10 +37,10 @@ export function ContentsRoute({
   };
   const actions = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <a ref={play} href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
+      <ReadingLink ref={play} href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
         {reading?.timeline.page.count ? copy.resume : copy.start}
         <ArrowRight aria-hidden className="rtl:rotate-180" />
-      </a>
+      </ReadingLink>
       <OtherEdition session={session} />
     </div>
   );

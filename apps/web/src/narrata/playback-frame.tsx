@@ -1,5 +1,6 @@
 import { ArrowLeft, List } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ReadingLink } from '../books/reader/reading-link';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime';
 import type { playReadingLinks } from './reading-address';
@@ -26,15 +27,15 @@ export function PlaybackFrame({
         className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center justify-between gap-x-4 border-b pb-1"
       >
         {links.chapter ? (
-          <a href={links.chapter} className={back}>
+          <ReadingLink href={links.chapter} className={back}>
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
             {m.book_reader_return_chapter({}, { locale })}
-          </a>
+          </ReadingLink>
         ) : null}
-        <a href={links.contents} className={back}>
+        <ReadingLink href={links.contents} className={back}>
           <List aria-hidden="true" className="size-4 shrink-0" />
           {m.book_reader_contents({}, { locale })}
-        </a>
+        </ReadingLink>
       </nav>
       {children}
     </div>
