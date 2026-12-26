@@ -2,8 +2,10 @@ import { expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { createNativeHostedReadingPort } from '../../src/content/adapters/hosted-reading.ts';
+import { prepareChapterPublication } from '../../src/content/chapter-discovery.ts';
 import { createHostedCatalogueSubjectEffect } from '../../src/content/hosted-catalogue-subject-index.ts';
 import openingSql from '../../src/content/hosted-catalogue-subject-opening.sql';
+import associationSql from '../../src/content/hosted-reading-association.sql';
 import { hasHostedReadingSubjectAssociation } from '../../src/content/hosted-reading-association.ts';
 import { BATCH_ENVELOPES, readCommittedProjectionEnvelope, type CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -49,11 +51,12 @@ test('original Subject discovery and Library resume recheck the released Book ac
     const authorHome = partitionOf(routeOf(native.author.actor.accountId)!);
     const subjectId = await f.subjectOutsidePartition(authorHome);
     const otherSubject = await f.subjectOutsidePartition(authorHome);
+    const retainedSubject = await f.subjectOutsidePartition(authorHome);
     const opening = await native.command('/v1/manuscripts', {
       title: 'Night Train',
       body: fromPlainText('Book opening'),
       licence: 'MIT',
-      subjectIds: [subjectId],
+      subjectIds: [subjectId, retainedSubject],
     });
     const catalogueId: string = opening.catalogueId;
     expect(partitionOf(routeOf(catalogueId)!)).toBe(authorHome);
@@ -96,9 +99,13 @@ test('original Subject discovery and Library resume recheck the released Book ac
     const published = await visibility('published', opening.revisionId);
     // Inject a malformed database array outside the inferred non-null element contract.
     const rawOpening: {
-      run(...args: Parameters<typeof openingSql.run>): Promise<{ subject_ids: (string | null)[] } | null>;
+      run(
+        ...args: Parameters<typeof openingSql.run>
+      ): Promise<{ revision_id: string; subject_ids: (string | null)[] }[]>;
     } = openingSql;
-    const malformed = spyOn(rawOpening, 'run').mockResolvedValueOnce({ subject_ids: [subjectId, null] });
+    const malformed = spyOn(rawOpening, 'run').mockResolvedValueOnce([
+      { revision_id: published.head, subject_ids: [subjectId, null] },
+    ]);
     try {
       await expect(project.run(published.event)).rejects.toThrow('Missing manuscript Subject');
     } finally {
@@ -206,6 +213,65 @@ test('original Subject discovery and Library resume recheck the released Book ac
     );
     const resume = () => port.resolveExact(actor, address, deadline());
     expect(await resume()).toMatchObject({ availability: 'available', target, document: { sha256: target.sha256 } });
+    const currentChapter = (id: string) =>
+      port.readCurrentChapter!(actor, { subjectId: id, catalogueId, occurrenceId }, deadline());
+    const locator = async (id: string) =>
+      (
+        await native.pool.query(
+          'SELECT active FROM content.hosted_catalogue_subject WHERE route=$1 AND subject_id=$2 AND catalogue_id=$3',
+          [routeOf(id), id, catalogueId],
+        )
+      ).rows;
+    const correction = await native.command(
+      `${manuscript}/documents/${catalogueId}`,
+      { ...input, title: 'The Night Train', subjectIds: [otherSubject, retainedSubject] },
+      200,
+      'PUT',
+      published.head,
+    );
+    expect(await page()).toEqual([{ ...item, title: 'Night Train' }]);
+    expect(await currentChapter(subjectId)).toMatchObject({ releaseRevisionId: release.revisionId });
+    expect(await currentChapter(otherSubject)).toBeNull();
+
+    const search = await prepareChapterPublication(
+      { ...deps, actor, subject: subjectId, deadline: deadline(), record: () => {} },
+      { kind: 'hosted', catalogueId, revisionId: release.revisionId, sourceRevisionId: structure.revisionId },
+    );
+    expect(await search?.verify?.()).toBe(true);
+    // Switch after selection admission but before the exact chapter read. A
+    // still-readable chapter cannot authorize a new save for the old Subject.
+    const gate = observer.hold({ statement: associationSql['~standard'].query.text, occurrence: 2 }, 'after');
+    const selecting = port.validateMetadataSelection!(actor, selection, deadline());
+    let switched;
+    try {
+      await Promise.race([
+        gate.entered,
+        selecting.then(() => {
+          throw new Error('Selection ended before association admission');
+        }),
+      ]);
+      switched = await visibility('published', correction.revisionId);
+    } finally {
+      gate.release();
+    }
+    expect((await selecting).ok).toBe(false);
+    expect(await search?.verify?.()).toBe(false);
+    expect(await currentChapter(subjectId)).toBeNull();
+    expect(await currentChapter(otherSubject)).toMatchObject({
+      releaseRevisionId: release.revisionId,
+      occurrenceId,
+      targetRevisionId: target.revisionId,
+    });
+    expect(await resume()).toMatchObject({ availability: 'available', target });
+    expect(await page()).toEqual([]);
+    expect(await page(otherSubject)).toEqual([]);
+    expect(await page(retainedSubject)).toEqual([{ ...item, title: 'The Night Train' }]);
+    await project.run(switched.event);
+    await project.run({ ...published.event, id: crypto.randomUUID() });
+    expect(await locator(subjectId)).toEqual([{ active: false }]);
+    expect(await page(otherSubject)).toEqual([{ ...item, title: 'The Night Train' }]);
+    expect(await page(retainedSubject)).toEqual([{ ...item, title: 'The Night Train' }]);
+
     const empty = await native.command(
       `${book}:publish`,
       {
@@ -215,8 +281,8 @@ test('original Subject discovery and Library resume recheck the released Book ac
       },
       200,
     );
-    expect(await page()).toEqual([]);
-    expect(await associated()).toBe(false);
+    expect(await page(otherSubject)).toEqual([]);
+    expect(await associated(otherSubject)).toBe(false);
     expect(await resume()).toMatchObject({ availability: 'available', target });
     await native.command(
       `${book}:publish`,
@@ -227,44 +293,43 @@ test('original Subject discovery and Library resume recheck the released Book ac
       },
       200,
     );
-    expect(await page()).toHaveLength(1);
-    expect((await updates())[0].latestChapter).toEqual(update.latestChapter);
-    const withdrawal = await visibility('draft', published.head);
+    expect((await page(otherSubject, '?includeLatestChapter=1'))[0].latestChapter).toEqual(update.latestChapter);
+    const privateSubject = await f.subjectOutsidePartition(authorHome);
+    const pending = await native.command(
+      `${manuscript}/documents/${catalogueId}`,
+      { ...input, subjectIds: [privateSubject] },
+      200,
+      'PUT',
+      switched.head,
+    );
+    const withdrawal = await visibility('draft', pending.revisionId);
     // The catalogue still has a nonempty release and a stale, active Subject locator.
-    expect(await updates()).toEqual([]);
-    expect(await associated()).toBe(false);
+    expect(await page(otherSubject, '?includeLatestChapter=1')).toEqual([]);
+    expect(await associated(otherSubject)).toBe(false);
 
     expect(await resume()).toEqual({ availability: 'unavailable', occurrenceId, kind: expect.any(String) });
     // A private edit changes the opening's Subjects while the withdrawal is in flight.
     const changed = await native.command(
       `${manuscript}/documents/${catalogueId}`,
-      { ...input, title: 'Morning Train' },
+      { ...input, title: 'Morning Train', subjectIds: [subjectId] },
       200,
       'PUT',
       withdrawal.head,
     );
-    expect(await associated(otherSubject)).toBe(false);
-    const republished = await visibility('published', changed.revisionId);
-    expect(await associated(otherSubject)).toBe(true);
     expect(await associated()).toBe(false);
+    const republished = await visibility('published', changed.revisionId);
+    expect(await associated()).toBe(true);
+    expect(await associated(otherSubject)).toBe(false);
     expect(await page()).toEqual([]);
-    expect(await page(otherSubject)).toEqual([]);
     await project.run(republished.event);
     await project.run(withdrawal.event);
     // A stale delivery with a new receipt must still lose to the stored source watermark.
-    await project.run({ ...published.event, id: crypto.randomUUID() });
-    expect(
-      (
-        await native.pool.query(
-          'SELECT active FROM content.hosted_catalogue_subject WHERE route=$1 AND subject_id=$2 AND catalogue_id=$3',
-          [routeOf(subjectId), subjectId, catalogueId],
-        )
-      ).rows,
-    ).toEqual([{ active: false }]);
-    expect(await page()).toEqual([]);
-    expect(await page(otherSubject)).toEqual([
-      expect.objectContaining({ catalogueId, threadId: null, title: 'Morning Train' }),
-    ]);
+    await project.run({ ...switched.event, id: crypto.randomUUID() });
+    expect(await locator(otherSubject)).toEqual([{ active: false }]);
+    expect(await locator(retainedSubject)).toEqual([{ active: false }]);
+    expect(await locator(privateSubject)).toEqual([]);
+    expect(await page(otherSubject)).toEqual([]);
+    expect(await page()).toEqual([expect.objectContaining({ catalogueId, threadId: null, title: 'Morning Train' })]);
   } finally {
     await observer.close();
     await f.close();

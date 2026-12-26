@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
 import { bookShelfWindow, pinnedBookPlans, toggleBookShelfPin } from './book-pins';
-import { saveSearchFeed } from './search-query';
+import { bookDirection, bookSearchChoices } from './book-directions';
+import { readSearchFeedQuery, saveSearchFeed, searchFeedQuery } from './search-query';
 import { bookPlans, changePlans, topicKey, type BookPlan, type Interest } from './topics';
 
 const scheme = '019344aa-bbbb-7ccc-8ddd-000000000001';
@@ -54,4 +55,44 @@ test('a saved catalogue shelf keeps its display language and exploration slot th
     expect(changed.bookShelfPins).toEqual([saved.topicFeeds![0]!.id]);
     expect(isSidebarSettings(changed)).toBe(true);
   }
+});
+
+test('literal shelves keep saved Search language and cannot escape into an authored list', () => {
+  const phrases = bookDirection('想看音乐和建筑', 'zh-Hans')!;
+  const browse = { interests: [], hidden: [], day: 0, facets: [], phrases };
+  const choices = bookPlans(browse);
+  expect(choices.map(({ kind }) => kind)).toEqual(['text', 'text', 'all']);
+  const saved = pin(pin(base, choices[0]!), choices[1]!);
+  const pins = pinnedBookPlans(saved);
+  expect(pins).toMatchObject([
+    { kind: 'text', query: '音乐', language: 'zh-Hans' },
+    { kind: 'text', query: '建筑', language: 'zh-Hans' },
+  ]);
+  for (const { query } of saved.searchFeeds!) {
+    expect(searchFeedQuery(readSearchFeedQuery(query)!)).toBe(query);
+  }
+  expect(bookShelfWindow(choices, pins, []).visible).toEqual([choices[2]!]);
+  const host = { zone, available: [tag], revision: '1' };
+  expect(pinnedBookPlans(saved, host)).toEqual([]);
+  expect(bookPlans({ ...browse, host }).map(({ kind }) => kind)).toEqual(['explore']);
+  const unpinned = pin(saved, pins[0]!);
+  expect(unpinned.searchFeeds).toEqual(saved.searchFeeds);
+  expect(bookSearchChoices(unpinned).saved.map(({ plan }) => plan)).toEqual(phrases);
+  expect(pin(unpinned, phrases[0]!).searchFeeds).toEqual(saved.searchFeeds);
+});
+
+test('the explicit For You shortcut omits private phrases even inside longer suggestions', () => {
+  const neutral = { less: [], keep: [], variety: false, learning: 'off' as const };
+  const settings: SidebarSettings = {
+    ...base,
+    feedMixes: [{ id, title: 'Reserved', stream: 'home', pinned: false }],
+    feedTuning: [
+      { ...neutral, id: 'home', more: ['音乐', '建筑', 'Tide', 'High tide', '天文学'], homeOnly: ['ＴＩＤＥ'] },
+      { ...neutral, id, more: [], homeOnly: ['天文'] },
+    ],
+  };
+  expect(isSidebarSettings(settings)).toBe(true);
+  expect(bookSearchChoices(settings).home).toEqual(['音乐', '建筑']);
+  expect(bookDirection('more tide, less history', 'en')).toBeUndefined();
+  expect(bookDirection('one, two, three', 'en')).toBeUndefined();
 });

@@ -4,12 +4,10 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
-import { usePrivateNoteEntry } from './note-entry';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { readerSessionSource } from '../reader/lifetime';
-import { websiteSignInHref } from '../session/return-target';
 import { useSession } from '../session/query';
 import { isKnowledgeId } from './private-knowledge';
 import {
@@ -33,7 +31,7 @@ import {
 import type { KnowledgeNavigationAddress } from './navigation-read';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
-import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, knowledgeControl } from './workspace';
 import { KnowledgeRestorePanel } from './restore-panel';
 import type { KnowledgeRestoreAddress } from './restore-transfer';
 import type { KnowledgeRestoreOperations } from './restore-visit';
@@ -322,43 +320,5 @@ export function KnowledgeNavigationRoute({
       <h2 className="text-base font-semibold">{m.rw_knowledge_notebooks({}, { locale })}</h2>
       {navigation}
     </section>
-  );
-}
-
-export function KnowledgeSubjectNoteAction({
-  subjectId,
-  locale,
-  citation,
-}: {
-  subjectId: string;
-  locale: string;
-  citation?: string;
-}) {
-  const session = useSession();
-  const canWriteNote = usePrivateNoteEntry();
-  if (!isKnowledgeId(subjectId)) return null;
-  const search = { subjectId, ...(citation ? { citation } : {}) };
-  const className = `${knowledgeLink} min-h-11 gap-1`;
-  const action = (
-    <>
-      <Plus aria-hidden className="size-4" />
-      {citation
-        ? m.knowledge_reference_note({}, { locale: locale as never })
-        : m.knowledge_private_create_kind({}, { locale: locale as never })}
-    </>
-  );
-  if (session.state === 'signed-out') {
-    const path = `/${locale}/knowledge/new?${new URLSearchParams(search)}`;
-    return (
-      <a href={websiteSignInHref(path)} className={className}>
-        {action}
-      </a>
-    );
-  }
-  if (session.state !== 'signed-in' || !session.subject || !session.csrfToken || !canWriteNote) return null;
-  return (
-    <Link to="/knowledge/new" search={search} preload={false} className={className}>
-      {action}
-    </Link>
   );
 }

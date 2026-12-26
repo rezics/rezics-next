@@ -143,6 +143,8 @@ export type HostedOwnerInventoryEntry = HostedOwnerAddress &
     | Readonly<{
         threadId: null;
         documentRevisionId: string;
+        publishedRevisionId?: string;
+        openingChanged?: boolean;
         visibility: 'draft' | 'published';
         title: string;
       }>

@@ -104,6 +104,8 @@ const original: HostedOwnedBook = {
     catalogueId: id(1),
     threadId: null,
     documentRevisionId: id(3),
+    publishedRevisionId: id(3),
+    openingChanged: false,
     headRevisionId: id(4),
     publicationId: id(5),
     title: 'Field notes',

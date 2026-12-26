@@ -74,11 +74,13 @@ type Scenario =
   | 'repeated-entry'
   | 'correction'
   | 'published'
+  | 'opening-update'
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
+  const released = scenario === 'release' || scenario === 'opening-update';
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
@@ -89,19 +91,37 @@ async function manuscriptResponses(scenario: Scenario) {
   const items: HostedOutlineWindowPage['items'] = [];
   const versions = new Map<string, ManuscriptView[]>();
 
-  async function save(documentId: string, input: ManuscriptInput, visibility: ManuscriptView['visibility'] = 'draft') {
+  async function save(documentId: string, input: ManuscriptInput, decision?: ManuscriptView['visibility']) {
     const revisionId = id(++sequence);
+    const history = versions.get(documentId) ?? [];
+    const visibility = decision ?? history[0]?.visibility ?? 'draft';
+    const { title, body, licence, subjectIds } = input;
+    const sha256 = await editionDocumentDigest(body);
+    const previous = decision ? undefined : history.find((view) => view.revisionId === history[0]?.publishedRevisionId);
     const view: ManuscriptView = {
-      ...input,
+      title,
+      body,
+      licence,
+      subjectIds,
       catalogueId,
       documentId,
       revisionId,
       headRevisionId: revisionId,
       authorId: author.accountId,
-      sha256: await editionDocumentDigest(input.body),
+      sha256,
       visibility,
+      ...(visibility === 'published'
+        ? {
+            publishedRevisionId: previous?.revisionId ?? revisionId,
+            openingChanged:
+              !!previous &&
+              (previous.title !== title ||
+                previous.sha256 !== sha256 ||
+                previous.licence !== licence ||
+                previous.subjectIds.join() !== subjectIds.join()),
+          }
+        : {}),
     };
-    const history = versions.get(documentId) ?? [];
     if (history.length >= 20) return missing();
     versions.set(documentId, [view, ...history]);
     return Response.json(target(view), { status: history.length ? 200 : 201 });
@@ -120,14 +140,14 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        (scenario === 'published' || scenario === 'release' || correction || scenario === 'endings') && documentId === catalogueId
+        (scenario === 'published' || released || correction || scenario === 'endings') && documentId === catalogueId
           ? 'published'
           : 'draft',
       );
     }
   }
 
-  if (scenario === 'placed' || scenario === 'release' || correction || scenario === 'endings') {
+  if (scenario === 'placed' || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -271,7 +291,18 @@ async function manuscriptResponses(scenario: Scenario) {
     });
     return Response.json({ catalogueId, revisionId: publicationId });
   }
-  if (scenario === 'release') release([id(74)]);
+  if (released) release([id(74)]);
+  if (scenario === 'opening-update') {
+    await save(catalogueId, {
+      title: 'The Last Ferry Home',
+      body: fromPlainText(
+        'The ferry stopped running in October. Every evening since, someone has lit the landing lamps.',
+        'blocks',
+      ),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [id(32)],
+    });
+  }
   if (correction) {
     const write = (document: number, title: string, text: string, interactive = false) => {
       const body = fromPlainText(text, 'blocks');
@@ -326,6 +357,7 @@ async function manuscriptResponses(scenario: Scenario) {
     }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
+  let lostOpening: { key: string; receipt: ManuscriptReceipt } | undefined;
   let lostReceipt: { key: string; revisionId: string } | undefined;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
@@ -345,6 +377,9 @@ async function manuscriptResponses(scenario: Scenario) {
       title: first.title,
       documentRevisionId: first.revisionId,
       visibility: first.visibility,
+      ...(first.publishedRevisionId
+        ? { publishedRevisionId: first.publishedRevisionId, openingChanged: first.openingChanged! }
+        : {}),
       headRevisionId,
       publicationId,
       createdAt: date,
@@ -393,7 +428,7 @@ async function manuscriptResponses(scenario: Scenario) {
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
     if (
-      (scenario === 'release' || correction || scenario === 'endings') &&
+      (released || correction || scenario === 'endings') &&
       method === 'POST' &&
       pathname === `${catalogue}:publish`
     ) {
@@ -483,12 +518,19 @@ async function manuscriptResponses(scenario: Scenario) {
       }
     }
     if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {
+      const key = headers.get('idempotency-key');
+      if (lostOpening && lostOpening.key === key) return Response.json(lostOpening.receipt);
       if (headers.get('if-match') !== JSON.stringify(first.revisionId)) return stale();
       const { visibility } = v.parse(
         v.strictObject({ visibility: v.picklist(['draft', 'published']) }),
         await request.json(),
       );
-      return save(catalogueId, first, visibility);
+      const response = await save(catalogueId, first, visibility);
+      if (scenario === 'opening-update' && visibility === 'published' && response.ok && key && !lostOpening) {
+        lostOpening = { key, receipt: target(versions.get(catalogueId)![0]!) };
+        return Response.json({}, { status: 503 });
+      }
+      return response;
     }
     if (pathname.startsWith(documents + '/')) {
       const documentId = pathname.slice(documents.length + 1).split('/')[0]!;
@@ -506,7 +548,13 @@ async function manuscriptResponses(scenario: Scenario) {
         const view = history.find((version) => version.revisionId === selected);
         if (!view) return missing();
         return Response.json(
-          { ...view, headRevisionId: head.revisionId },
+          {
+            ...view,
+            headRevisionId: head.revisionId,
+            visibility: head.visibility,
+            publishedRevisionId: head.publishedRevisionId,
+            openingChanged: head.openingChanged,
+          },
           { headers: { etag: JSON.stringify(head.revisionId) } },
         );
       }
@@ -521,8 +569,7 @@ async function manuscriptResponses(scenario: Scenario) {
           });
           return stale();
         }
-        if (headers.get('if-match') !== JSON.stringify(head.revisionId) || head.visibility === 'published')
-          return stale();
+        if (headers.get('if-match') !== JSON.stringify(head.revisionId)) return stale();
         return save(documentId, v.parse(manuscriptInput, await request.json()));
       }
     }

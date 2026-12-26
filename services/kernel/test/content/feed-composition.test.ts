@@ -147,7 +147,18 @@ test('native ports retain one supplied producer set and forward live operands un
     bindFeedCapabilities(capabilities);
     createFeedReads(dependencies);
     expect(created).toBe(1);
-    const ports = createNativeFeedPorts(dependencies, () => actor, capabilities);
+    const preferences: unknown[] = [];
+    const ports = createNativeFeedPorts(
+      {
+        ...dependencies,
+        discovery: async (_principal, request) => {
+          preferences.push(request.languages);
+          return { hits: [], kinds: { values: [], next: null }, next: null, as_of: dependencies.clock().toISOString() };
+        },
+      },
+      () => actor,
+      capabilities,
+    );
     expect(created).toBe(2);
     bindFeedCapabilities({
       ...capabilities,
@@ -165,6 +176,10 @@ test('native ports retain one supplied producer set and forward live operands un
     await ports.admission.discovery(actor, undefined, 123);
     await ports.admission.discovery(actor, 'schema:Book', 123);
     await ports.admission.discovery(actor, 'account', 123);
+    // The Feed API accepts absent or repeated HTTP language preferences. Search rejects empty and duplicate arrays.
+    for (const ranges of [[], ['x-private', 'zh-Hant', 'en', 'zh-Hant', 'fr', 'ja', 'es', 'de', 'ko', 'it', 'pt']])
+      await ports.discovery!.page({ actor, languages: ranges, deadline: 123, candidateLimit: 9, limit: 1 });
+    expect(preferences).toEqual([undefined, ['zh-Hant', 'en', 'fr', 'ja', 'es', 'de', 'ko', 'it']]);
     expect(calls).toEqual([
       [actor, query, 123, languages],
       [actor, { ids: ['one', 'one'], languages, deadline: 123 }],

@@ -1,5 +1,4 @@
-import { createIsomorphicFn } from '@tanstack/react-start';
-import { HomeCatalogue as ServerHomeCatalogue } from './home-catalogue';
+import { CatalogueSection } from './catalogue-section';
 import { homeCatalogueObservation } from './home-catalogue-observation';
 import { m } from '../../paraglide/messages.js';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -19,14 +18,10 @@ import { HomeFeedConsumer } from './home-feed';
 import type { HomeRealmRequest } from './home-feed-realms';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
-// Keep recovery links in the initial HTML. A healthy feed never needs the full page composer in the browser.
-const ClientHomeCatalogue = lazy(async () => ({ default: (await import('./home-catalogue')).HomeCatalogue }));
-const homeCatalogue = createIsomorphicFn()
-  .server(() => ServerHomeCatalogue)
-  .client(() => ClientHomeCatalogue);
+// Keep recovery links in the initial HTML. Only a populated catalogue needs the full page composer.
+const CatalogueContent = lazy(async () => ({ default: (await import('./home-catalogue')).CatalogueContent }));
 
 export function Home() {
-  const HomeCatalogue = homeCatalogue();
   const locale = getLocale();
   const { data: loaded } = useSuspenseQuery(homePageQuery(locale));
   const sessionSource = readerSessionSource(useQueryClient());
@@ -99,7 +94,12 @@ export function Home() {
       catalogue={
         loaded.catalogue === undefined ? undefined : (
           <Suspense fallback={<p role="status">{m.route_loading_page()}</p>}>
-            <HomeCatalogue result={loaded.catalogue} locale={locale} />
+            <CatalogueSection
+              result={loaded.catalogue}
+              locale={locale}
+              hostHref={`/${locale}`}
+              Content={CatalogueContent}
+            />
           </Suspense>
         )
       }

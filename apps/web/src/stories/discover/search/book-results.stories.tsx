@@ -4,7 +4,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
 import { bookEditions, editionSpecs } from '../../../kernel/fixtures/book-showcase';
-import { reviewGenres, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import { reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
@@ -149,7 +149,13 @@ function bookVisit(canvasElement: HTMLElement) {
   return current;
 }
 
-function BookResultsReturn({ path = bookResultsEntry }: { path?: string }) {
+function BookResultsReturn({
+  path = bookResultsEntry,
+  prepare = prepareBookResults,
+}: {
+  path?: string;
+  prepare?: typeof prepareBookResults;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {
     const element = host.current;
@@ -161,10 +167,106 @@ function BookResultsReturn({ path = bookResultsEntry }: { path?: string }) {
   }, []);
   return (
     <div ref={host} data-book-results-return-story>
-      <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBookResults} onReady={onReady} />
+      <PageStory visitor="Signed Out" path={path} prepareFixture={prepare} onReady={onReady} />
     </div>
   );
 }
+
+const winter = {
+  ...reviewLiterary.find((entry) => entry.type === 'bf:Instance')!,
+  labels: { en: 'The Mapmaker’s Winter' },
+  year: 2017,
+};
+const illustrated = {
+  ...winter,
+  id: reviewId(1845),
+  description: 'Illustrated edition',
+  genre: reviewGenres[2],
+  art: 106,
+};
+const paperback = { ...winter, id: reviewId(1846), description: 'Paperback' };
+
+function prepareEditions() {
+  selectBookListReview({ editions: [illustrated, paperback] });
+  return () => selectBookListReview(undefined, false);
+}
+
+export const EditionPageReturn: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <BookResultsReturn path="/books" prepare={prepareEditions} />,
+  play: async ({ canvasElement, userEvent }) => {
+    await pageReady({ canvasElement });
+    const { router } = await waitFor(() => bookVisit(canvasElement));
+    const canvas = within(canvasElement);
+    const readyLink = (selector: string) =>
+      waitFor(() => {
+        const link = canvasElement.querySelector<HTMLAnchorElement>(selector);
+        expect(link).toBeVisible();
+        return link!;
+      });
+    const catalogue = await readyLink('main a[href="/en/books?view=catalogue"]');
+    catalogue.focus();
+    await userEvent.keyboard('{Enter}');
+    const browse = await readyLink('[data-book-type="bf:Instance"] a');
+    const first = browse.getAttribute('href')!;
+    expect(first).toBe('/en/search?type=bf%3AInstance');
+    browse.focus();
+    await userEvent.keyboard('{Enter}');
+    const page = within(await searchStoryResults(canvasElement));
+    const next = await page.findByRole('link', searchPageAction(m.search_window_next()));
+    const second = next.getAttribute('href')!;
+    expect(new URL(second, window.location.href).searchParams.get('cursor')).toBe(bookReviewCursor);
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+
+    const results = () => canvas.getByRole('region', { name: m.search_results() });
+    const row = (id: string) =>
+      results().querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="/subjects/${id}/"]`);
+    for (const edition of [illustrated, paperback]) {
+      await waitFor(() =>
+        expect(row(edition.id)).toHaveAccessibleName(
+          new RegExp(winter.labels.en + '.*' + edition.year + '.*' + edition.description),
+        ),
+      );
+    }
+    // Remove the selected row first while its namesake survives, then exhaust the same window.
+    for (const [edition, remaining] of [
+      [illustrated, null],
+      [paperback, null],
+      [illustrated, [paperback]],
+      [paperback, []],
+    ] as const) {
+      const link = row(edition.id)!;
+      const detail = link.getAttribute('href');
+      const cover = reviewId(edition.art!);
+      expect(link.closest('[data-slot="list-row"]')!.querySelector(`img[src*="${cover}"]`)).toBeVisible();
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(router.state.location.publicHref).toBe(detail);
+        expect(canvas.getByRole('heading', { level: 1, name: winter.labels.en })).toBeVisible();
+        expect(canvasElement).toHaveTextContent(edition.description);
+      });
+      if (remaining) selectBookListReview({ editions: remaining });
+      router.history.back();
+      await waitFor(() => {
+        expect(router.state.location.publicHref).toBe(second);
+        expect(remaining ? results() : row(edition.id)).toHaveFocus();
+      });
+      if (remaining) {
+        expect(results().querySelector(`a[href*="${edition.id}"], img[src*="${cover}"]`)).toBeNull();
+        expect(results()).not.toHaveTextContent(edition.description);
+        expect(results()).not.toHaveTextContent(illustrated.genre.label);
+        if (remaining.length) expect(row(paperback.id)).toBeVisible();
+      }
+    }
+    expect(results()).not.toHaveTextContent(winter.labels.en);
+    expect(results()).toHaveTextContent(m.search_recovery_exhausted());
+    expect(within(results()).getByRole('link', { name: m.discovery_restart_action() })).toHaveAttribute('href', first);
+    expect(canvas.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+  },
+};
 
 async function tabTo(target: () => HTMLElement | null, tab: () => Promise<void>) {
   for (let step = 0; step < 80; step++) {

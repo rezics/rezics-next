@@ -1,3 +1,4 @@
+import { inspectSelectedFact, type FactInspection } from './fact-read';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -8,6 +9,7 @@ import { referenceBlock, type KnowledgeReferenceTarget } from './reference-model
 
 /** Ready sha256 is immutable citation source identity, not the digest of a redacted display body. */
 export type ReferenceInspection =
+  | FactInspection
   | {
       state: 'turn';
       target: Extract<KnowledgeReferenceTarget, { kind: 'conversation' }>;
@@ -42,6 +44,8 @@ export async function inspectKnowledgeReference(
 ): Promise<ReferenceInspection> {
   const target = input.target;
   if (target.kind === 'subject') return { state: 'unavailable' };
+  if (target.kind === 'fact')
+    return input.notebookId === null ? inspectSelectedFact(client, target, input.locale) : { state: 'unavailable' };
   if (target.kind === 'conversation') {
     if (input.notebookId !== null) return { state: 'unavailable' };
     const result = await client.conversations({ id: target.conversationId }).get({
