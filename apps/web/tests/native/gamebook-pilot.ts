@@ -237,16 +237,27 @@ export async function reviewStory(
         name: 'Include ' + number + '. ' + title + ' in the next release',
         exact: true,
       });
-      await repair.waitFor();
+      await repair.waitFor({ timeout: 35_000 });
       expect(await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count()).toBe(0);
       await repair.click();
       await selected(book.count).waitFor();
     }
     await review.click();
-    await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
+    // The native Kernel has a 30-second deadline. Observe a refusal even if it lands after the browser action timeout.
+    await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor({ timeout: 35_000 });
   } catch (cause) {
     const response = await inspect();
-    const alerts = await page.getByRole('alert').count();
+    const alerts = await page.getByRole('alert').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const text = node.textContent ?? '';
+        if (text.includes('The saved version changed')) return 'stale';
+        if (text.includes('Your current role')) return 'denied';
+        if (text.includes('This operation is unavailable')) return 'unavailable';
+        if (text.includes('The response did not match')) return 'invalid';
+        if (text.includes('Include the destination chapter')) return 'destination';
+        return 'other';
+      }),
+    );
     const offered = await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count();
     throw new Error('Gamebook review ' + JSON.stringify({ response, alerts, offered }), { cause });
   }
