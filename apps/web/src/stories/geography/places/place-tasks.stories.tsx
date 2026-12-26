@@ -433,14 +433,20 @@ export const ReviewAndRetry: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await canvas.findByLabelText(m.geography_review_candidate()), candidate);
+    await userEvent.type(
+      await canvas.findByLabelText(m.geography_review_candidate()),
+      '/geography/review?subject=' + area + '&candidate=' + candidate,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.geography_review_open() }));
     await canvas.findByText(m.rw_geography_accuracy_unknown());
     const heading = canvas.getByRole('heading', { name: /Taipei/u });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(heading).toHaveTextContent(m.rwgeoentry_proposal());
-    expect(canvas.getByText(area)).toBeVisible();
+    const references = canvas.getByText(m.geography_review_references());
+    await userEvent.click(references);
+    await waitFor(() => expect(canvas.getByText(area)).toBeVisible());
     expect(canvas.getByText(candidate)).toBeVisible();
+    await userEvent.click(references);
     expect(canvas.queryByLabelText(m.geography_review_candidate())).toBeNull();
     expect(canvas.getByRole('link', { name: /Wikidata Q1867 · 22334455/u })).toHaveAttribute(
       'href',
@@ -455,7 +461,8 @@ export const ReviewAndRetry: Story = {
     const confirm = await canvas.findByRole('button', { name: m.geography_review_confirm() });
     await waitFor(() => expect(confirm).toHaveFocus());
     const summary = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
-    expect(summary.getByText(area)).toBeVisible();
+    await userEvent.click(summary.getByText(m.geography_review_references()));
+    await waitFor(() => expect(summary.getByText(area)).toBeVisible());
     expect(summary.getByText(candidate)).toBeVisible();
     expect(summary.getByText('121.5654, 25.033')).toBeVisible();
     expect(summary.getByText(id(10))).toBeVisible();
@@ -471,11 +478,12 @@ export const ReviewAndRetry: Story = {
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.geography_review_uncertain());
     const retry = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
-    expect(retry.getByText('Q1867$' + id(11))).toBeVisible();
+    await userEvent.click(retry.getByText(m.geography_review_references()));
+    await waitFor(() => expect(retry.getByText('Q1867$' + id(11))).toBeVisible());
     expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
     expect(canvas.queryByRole('radio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
-    const receipt = await canvas.findByText(m.geography_review_recorded({ version: id(13) }));
+    const receipt = await canvas.findByText(m.geography_review_recorded());
     await waitFor(() => expect(receipt).toHaveFocus());
     expect(canvas.queryByText(id(10))).toBeNull();
     expect(canvas.getByRole('link', { name: m.geography_open_subject() }).getAttribute('href')).toContain(
@@ -496,7 +504,9 @@ export const ReviewAnotherCandidate: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: m.rwgeoentry_another() }));
     const field = await canvas.findByLabelText(m.geography_review_candidate());
     expect(field).toHaveValue('');
-    expect(canvas.getByLabelText(m.geography_review_subject())).toHaveValue(area);
+    expect(
+      canvas.getByRole('group', { name: m.geography_review_subject() }).querySelector('input[name="subject"]'),
+    ).toHaveValue(area);
     expect(canvas.queryByText('Taipei')).toBeNull();
     await userEvent.type(field, id(31));
     await userEvent.click(canvas.getByRole('button', { name: m.geography_review_open() }));

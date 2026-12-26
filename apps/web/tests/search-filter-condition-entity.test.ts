@@ -50,8 +50,8 @@ test('native candidates retain localized labels and distinct identities; only se
   const candidates = await searchConditionEntities('同', [target], context, signal);
   expect(candidates.map(({ id }) => id)).toEqual([first, second]);
   expect(candidates.map(({ title }) => title[0])).toEqual(['同', '同']);
-  expect(candidates[0]!.title).toContain(first);
-  expect(candidates[1]!.title).toContain(second);
+  expect(candidates[0]!.title).not.toContain(first);
+  expect(candidates[1]!.title).not.toContain(second);
   expect(candidates[0]!.typeLabel).toBe('作品');
   expect(calls[0]!.url.searchParams.get('filter')).toBe(conditionEntityFilter([target], scope));
   expect(calls[0]!.url.searchParams.get('release')).toBe('release-a');

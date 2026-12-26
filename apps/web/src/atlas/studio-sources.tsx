@@ -100,24 +100,30 @@ function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
   }
   return (
     <div className="grid min-w-0 gap-3 text-sm">
-      <label className={fieldStyle}>
-        {m.atlas_studio_post_links()}
-        <Textarea
-          dir="ltr"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          value={input}
-          maxLength={sheetLimit * 2048}
-          rows={3}
-          aria-invalid={bad}
-          onChange={(e) => {
-            type(e.currentTarget.value);
-            setPosts([]);
-            invalid(false);
-          }}
-        />
-      </label>
+      {posts.length ? (
+        <Button type="button" className="ui-control justify-self-start" variant="outline" onClick={() => setPosts([])}>
+          {m.atlas_studio_edit_links()}
+        </Button>
+      ) : (
+        <label className={fieldStyle}>
+          {m.atlas_studio_post_links()}
+          <Textarea
+            dir="ltr"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={input}
+            maxLength={sheetLimit * 2048}
+            rows={3}
+            aria-invalid={bad}
+            onChange={(e) => {
+              type(e.currentTarget.value);
+              setPosts([]);
+              invalid(false);
+            }}
+          />
+        </label>
+      )}
       {bad ? (
         <p role="alert" className="text-destructive">
           {m.atlas_studio_bad_link()}
@@ -133,9 +139,9 @@ function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
         <ChoiceField
           label={m.atlas_studio_post()}
           value={String(index)}
-          options={posts.map((item, i) => ({
+          options={posts.map((_, i) => ({
             value: String(i),
-            label: String(i + 1) + '. ' + item.postId.slice(-8) + ' · ' + item.revisionId.slice(-8),
+            label: m.atlas_studio_post() + ' ' + String(i + 1),
           }))}
           change={(value) => select(Number(value))}
         />

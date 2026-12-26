@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ConditionEditor } from '../../../search/condition-editor';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -72,6 +74,56 @@ async function editAndSubmit(context: { canvasElement: HTMLElement }) {
   await expect(JSON.parse(String(submitted?.get('condition')))).toEqual(expected);
   await expect(submitted?.getAll('language')).toEqual(['ja']);
 }
+
+const album = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+const albumCopy = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+const civic = { realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000001', title: 'Civic Books', address: 'civic' };
+const collectionChoices = [
+  { id: album, title: 'Summer reading', detail: null },
+  { id: albumCopy, title: 'Summer reading', detail: null },
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000005', title: 'Poetry', detail: '@north' },
+];
+
+function ResourceConditions() {
+  const [value, change] = useState<FilterDocument | undefined>({
+    and: [{ realm: { id: '' } }, { not: { collection: { id: '' } } }],
+  } as FilterDocument);
+  return (
+    <PatternStory path={discoverySearchHref(getLocale(), state)}>
+      <div className="mx-auto max-w-2xl p-4">
+        <ConditionEditor
+          value={value}
+          onChange={change}
+          metadata={conditionMetadata(releaseRecording.release)}
+          requestResources={{
+            realms: {
+              async page() {
+                return { realms: [civic], next: null };
+              },
+              async find(_, query) {
+                return query.realmId === civic.realmId || query.address === civic.address ? civic : null;
+              },
+            },
+            collections: {
+              async page() {
+                return { collections: collectionChoices, next: null };
+              },
+              async find(_, id) {
+                return collectionChoices.find((entry) => entry.id === id) ?? null;
+              },
+            },
+          }}
+          locale={getLocale()}
+          showApply={false}
+        />
+      </div>
+    </PatternStory>
+  );
+}
+
+export const NamedResources: Story = {
+  render: () => <ResourceConditions />,
+};
 
 export const Nested: Story = {
   render: () => <NestedPage />,

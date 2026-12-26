@@ -1,4 +1,5 @@
 import { useSearchLibraryActionHost } from './library-action-port';
+import { ResourceIdentifier } from '../resource-identifier';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
@@ -125,7 +126,7 @@ import {
 } from './language-refinement';
 import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
 import { sessionCsrfToken, useSession } from '../session/query';
-import { searchSessionOwner } from './search-session-owner';
+import { searchSessionOwner, searchSessionSubject } from './search-session-owner';
 import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
@@ -1271,8 +1272,9 @@ export function SearchPage({
               {showScope && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {showScope.kind === 'realm'
-                    ? m.search_context_scope_realm({ id: showScope.id }, options)
-                    : m.search_context_scope_collection({ id: showScope.id }, options)}
+                    ? m.realm_resource_label({}, options)
+                    : m.library_following_kind_collection({}, options)}{' '}
+                  <ResourceIdentifier value={showScope.id} locale={locale} />
                 </p>
               )}
             </div>
@@ -1748,6 +1750,7 @@ export function SearchPage({
               draftState={conditionDraftState}
               onDraftInput={() => setDraft((previous) => ({ ...previous }))}
               requestIdentity={JSON.stringify([stateKey, session])}
+              requestResources={{ viewer: searchSessionSubject(session) }}
               value={draft.condition}
               onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
               metadata={data?.conditionMetadata}

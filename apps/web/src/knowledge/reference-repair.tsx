@@ -1,3 +1,5 @@
+import { knowledgeLiveHref } from './public-read';
+import { referenceAddressLimit, replacementLink } from './reference-paste';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -38,13 +40,19 @@ import {
 } from './reference-repair-selection';
 import type { ReferenceInspection } from './reference-read';
 import { referenceInput } from './reference-view';
-import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl } from './workspace';
+import { KnowledgeDetails, KnowledgeIdentity, knowledgeActionLink, knowledgeControl } from './workspace';
 
 type Target = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
 type Expected = { viewer: string; csrfToken: string };
 type Intent = Readonly<Omit<KnowledgeRevisionCommand, 'authorization'> & Expected & { credential: string }>;
 type Source = { title: string; reference: KnowledgeReference; label: string };
-type Review = { source: Source; target: Target; title: string; notebookId: string | null };
+type Review = {
+  source: Source;
+  target: Target;
+  title: string;
+  notebookId: string | null;
+  publicationId?: string | undefined;
+};
 type InputName = keyof typeof blank;
 type Issue = { field: InputName; invalidField: boolean; message: string };
 type View =
@@ -188,6 +196,8 @@ export function ReferenceRepairVisit({
   const { expected } = visit;
   const [view, setView] = useState<View>({ state: 'loading' });
   const [input, setInput] = useState(blank);
+  const [manual, setManual] = useState(false);
+  const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
   const running = useRef(false);
@@ -200,7 +210,7 @@ export function ReferenceRepairVisit({
     visit.read(selection.address).catch((): KnowledgePrivateVisitRead => ({ state: 'unavailable', status: 503 }));
 
   function focusField(field: InputName) {
-    const control = form.current?.elements.namedItem(field);
+    const control = form.current?.elements.namedItem(manual ? field : 'link');
     if (control instanceof HTMLInputElement) control.focus();
   }
 
@@ -219,6 +229,7 @@ export function ReferenceRepairVisit({
       active.current = false;
       setView({ state: 'retired' });
       setInput(blank);
+      setLink('');
       setBusy(false);
     });
     return () => {
@@ -247,8 +258,9 @@ export function ReferenceRepairVisit({
   }, [selection, visit]);
 
   const unresolved = busy || view.state === 'uncertain';
-  const dirty = view.state === 'review' || (view.state === 'editing' && Object.values(input).some(Boolean));
-  useAuthoringDeparture(dirty || unresolved, unresolved, JSON.stringify([input, view.state, busy]));
+  const dirty =
+    view.state === 'review' || (view.state === 'editing' && (link.length > 0 || Object.values(input).some(Boolean)));
+  useAuthoringDeparture(dirty || unresolved, unresolved, JSON.stringify([link, input, view.state, busy]));
 
   function inspect(target: KnowledgeReferenceTarget, notebookId: string | null) {
     return visit.inspect(target, notebookId).catch(() => ({ state: 'unavailable' as const }));
@@ -272,12 +284,16 @@ export function ReferenceRepairVisit({
     setView({ state: 'editing', source, issue });
   }
 
-  async function preview(source: Source) {
-    const documentId = input.documentId.trim();
-    const revisionId = input.revisionId.trim();
-    const sha256 = input.sha256.trim();
-    const blockId = input.blockId;
-    const notebookId = input.notebookId.trim() || null;
+  async function preview(source: Source, address = link) {
+    const parsed = manual ? null : replacementLink(address.trim(), window.location.origin);
+    if (!manual && !parsed) return correct(source, null, m.knowledge_reference_replacementInvalid({}, options));
+    const pinned = parsed?.target.kind === 'revision' ? parsed.target : null;
+    const documentId = parsed?.target.documentId ?? input.documentId.trim();
+    const revisionId = parsed ? (pinned?.revisionId ?? '') : input.revisionId.trim();
+    const sha256 = parsed ? (pinned?.sha256 ?? '') : input.sha256.trim();
+    const blockId = parsed ? (pinned?.blockId ?? '') : input.blockId;
+    const notebookId = parsed ? parsed.notebookId : input.notebookId.trim() || null;
+    const publicationId = parsed?.publicationId;
     if (!isKnowledgeId(documentId)) return correct(source, 'documentId', m.rwkbfix_id({}, options));
     if (notebookId && !isKnowledgeId(notebookId)) return correct(source, 'notebookId', m.rwkbfix_id({}, options));
     if (blockId.length > 256) return correct(source, 'blockId', m.rwkbfix_block({}, options));
@@ -295,7 +311,13 @@ export function ReferenceRepairVisit({
     if (!current()) return;
     if (result.state === 'retired' || result.state === 'signed-out') return setView({ state: 'retired' });
     const unavailable = m.knowledge_reference_repair_target_unavailable({}, options);
-    if (result.state !== 'ready' || result.documentId !== documentId) return correct(source, null, unavailable);
+    if (
+      result.state !== 'ready' ||
+      result.documentId !== documentId ||
+      (publicationId &&
+        (result.mediaSelection?.representation !== 'public' || result.mediaSelection.publicationId !== publicationId))
+    )
+      return correct(source, null, unavailable);
     const replacement = parseReferenceTarget({
       kind: 'revision',
       documentId: result.documentId,
@@ -312,7 +334,10 @@ export function ReferenceRepairVisit({
       return correct(source, 'blockId', m.rwkbfix_block({}, options));
     if (sameExactReferenceTarget(source.reference.target, replacement))
       return correct(source, null, m.rwkbfix_same({}, options));
-    setView({ state: 'review', review: { source, target: replacement, title: result.title, notebookId } });
+    setView({
+      state: 'review',
+      review: { source, target: replacement, title: result.title, notebookId, publicationId },
+    });
   }
 
   async function send(review: Review, intent: Intent) {
@@ -326,6 +351,7 @@ export function ReferenceRepairVisit({
       result.receipt.revisionId !== intent.expectedHeadRevisionId
     ) {
       setInput(blank);
+      setLink('');
       setView({ state: 'saved' });
     } else if (result.state === 'conflict') setView({ state: 'stale' });
     else if (result.state === 'retired' || result.state === 'signed-out') setView({ state: 'retired' });
@@ -343,7 +369,10 @@ export function ReferenceRepairVisit({
       target.state !== 'ready' ||
       target.documentId !== review.target.documentId ||
       target.revisionId !== review.target.revisionId ||
-      target.sha256 !== review.target.sha256
+      target.sha256 !== review.target.sha256 ||
+      (review.publicationId &&
+        (target.mediaSelection?.representation !== 'public' ||
+          target.mediaSelection.publicationId !== review.publicationId))
     ) {
       return correct(review.source, null, m.knowledge_reference_repair_target_unavailable({}, options));
     }
@@ -409,18 +438,42 @@ export function ReferenceRepairVisit({
   const currentLabel = m.knowledge_reference_repair_old({}, options);
   const replacementLabel = m.knowledge_reference_repair_new({}, options);
 
+  const compared = review && before?.kind === 'revision' ? [before, review.target] : [];
   function evidence(target: Target) {
     return (
-      <dl className="grid min-w-0 gap-2">
-        <KnowledgeValue
-          label={m.rwkbfix_destination({}, options)}
-          value={target.blockId ?? copy.whole}
-          exact={!!target.blockId}
-        />
-        <KnowledgeValue label={copy.documentId} value={target.documentId} exact />
-        <KnowledgeValue label={copy.revisionId} value={target.revisionId} exact />
-        <KnowledgeValue label={copy.digest} value={target.sha256} exact />
-      </dl>
+      <>
+        <dl className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
+          <KnowledgeIdentity
+            locale={locale}
+            label={m.rwkbfix_destination({}, options)}
+            value={target.blockId}
+            peers={compared.map((item) => item.blockId ?? '')}
+            fallback={copy.whole}
+          />
+          <KnowledgeIdentity
+            locale={locale}
+            label={copy.revisionId}
+            value={target.revisionId}
+            peers={compared.map((item) => item.revisionId ?? '')}
+          />
+        </dl>
+        <KnowledgeDetails label={copy.details}>
+          <dl className="grid min-w-0 gap-2">
+            <KnowledgeIdentity
+              locale={locale}
+              label={copy.documentId}
+              value={target.documentId}
+              peers={compared.map((item) => item.documentId ?? '')}
+            />
+            <KnowledgeIdentity
+              locale={locale}
+              label={copy.digest}
+              value={target.sha256}
+              peers={compared.map((item) => item.sha256 ?? '')}
+            />
+          </dl>
+        </KnowledgeDetails>
+      </>
     );
   }
 
@@ -472,20 +525,27 @@ export function ReferenceRepairVisit({
               <bdi className="whitespace-pre-wrap">{source.label}</bdi>
             </p>
           )}
-          <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-3">
-            <KnowledgeValue label={copy.role} value={copy.roles[source.reference.role]} />
-            <KnowledgeValue label={m.rwkbfix_occurrence({}, options)} value={source.reference.id} exact />
-            {source.reference.sourceBlockId !== undefined && (
-              <KnowledgeValue label={copy.sourceBlock} value={source.reference.sourceBlockId} exact />
-            )}
-          </dl>
-          <dl>
-            <KnowledgeValue
-              label={m.knowledge_backlinks_source_revision({}, options)}
-              value={selection.sourceRevisionId}
-              exact
-            />
-          </dl>
+          <p className="text-sm text-muted-foreground">
+            <span className="sr-only">{copy.role} </span>
+            {copy.roles[source.reference.role]}
+          </p>
+          <KnowledgeDetails label={copy.details}>
+            <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-3">
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.rwkbfix_occurrence({}, options)}
+                value={source.reference.id}
+              />
+              {source.reference.sourceBlockId !== undefined && (
+                <KnowledgeIdentity locale={locale} label={copy.sourceBlock} value={source.reference.sourceBlockId} />
+              )}
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_backlinks_source_revision({}, options)}
+                value={selection.sourceRevisionId}
+              />
+            </dl>
+          </KnowledgeDetails>
         </section>
       )}
       {before?.kind === 'revision' &&
@@ -524,83 +584,138 @@ export function ReferenceRepairVisit({
           }}
         >
           <h3 className="font-semibold">{replacementLabel}</h3>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            {(Object.keys(blank) as InputName[]).map((field) => {
-              const issue = view.issue?.field === field ? view.issue : null;
-              const hint =
-                field === 'notebookId' ? 'public' : field === 'revisionId' || field === 'sha256' ? 'pin' : null;
-              const id = `${fields}-${field}`;
-              return (
-                <Field key={field} className={field === 'blockId' ? 'col-span-full min-w-0' : 'min-w-0'}>
-                  <FieldLabel htmlFor={id}>{labels[field]}</FieldLabel>
-                  <Input
-                    id={id}
-                    name={field}
-                    className={`${referenceInput} scroll-mt-24 font-mono`}
-                    dir="ltr"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={input[field]}
-                    disabled={busy}
-                    required={field === 'documentId'}
-                    maxLength={field === 'blockId' ? 256 : field === 'sha256' ? 64 : 36}
-                    aria-invalid={issue?.invalidField}
-                    aria-describedby={issue ? `${fields}-issue` : hint ? `${fields}-${hint}` : undefined}
-                    onFocus={() => {
-                      lastField.current = field;
-                    }}
-                    onChange={(event) => {
-                      setInput({ ...input, [field]: event.currentTarget.value });
-                      if (
-                        view.issue &&
-                        (issue ||
-                          !view.issue.invalidField ||
-                          view.issue.field === 'blockId' ||
-                          (hint === 'pin' && (view.issue.field === 'revisionId' || view.issue.field === 'sha256')))
-                      )
-                        setView({ state: 'editing', source: view.source });
-                    }}
-                  />
-                  {issue && (
-                    <p id={`${fields}-issue`} role="alert" className="text-sm text-destructive">
-                      {issue.message}
-                    </p>
-                  )}
-                  {field === 'documentId' && !input.documentId && (
-                    <Button
-                      type="button"
-                      variant="link"
-                      className={`${knowledgeControl} self-start px-0`}
+          {manual ? (
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              {(Object.keys(blank) as InputName[]).map((field) => {
+                const issue = view.issue?.field === field ? view.issue : null;
+                const hint =
+                  field === 'notebookId' ? 'public' : field === 'revisionId' || field === 'sha256' ? 'pin' : null;
+                const id = `${fields}-${field}`;
+                return (
+                  <Field key={field} className={field === 'blockId' ? 'col-span-full min-w-0' : 'min-w-0'}>
+                    <FieldLabel htmlFor={id}>{labels[field]}</FieldLabel>
+                    <Input
+                      id={id}
+                      name={field}
+                      className={`${referenceInput} scroll-mt-24 font-mono`}
+                      dir="ltr"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={input[field]}
                       disabled={busy}
-                      onClick={() => {
-                        setInput({ ...input, documentId: selection.target.documentId });
-                        focusField('documentId');
+                      required={field === 'documentId'}
+                      maxLength={field === 'blockId' ? 256 : field === 'sha256' ? 64 : 36}
+                      aria-invalid={issue?.invalidField}
+                      aria-describedby={issue ? `${fields}-issue` : hint ? `${fields}-${hint}` : undefined}
+                      onFocus={() => {
+                        lastField.current = field;
                       }}
-                    >
-                      {m.rwkbfix_reuse({}, options)}
-                    </Button>
-                  )}
-                  {field === 'notebookId' && (
-                    <p id={`${fields}-public`} className="text-sm text-muted-foreground">
-                      {m.rwkbfix_public({}, options)}
-                    </p>
-                  )}
-                </Field>
-              );
-            })}
-            <p id={`${fields}-pin`} className="col-span-full text-sm text-muted-foreground">
-              {m.knowledge_reference_repair_replacement_head({}, options)}
-            </p>
+                      onChange={(event) => {
+                        setInput({ ...input, [field]: event.currentTarget.value });
+                        if (
+                          view.issue &&
+                          (issue ||
+                            !view.issue.invalidField ||
+                            view.issue.field === 'blockId' ||
+                            (hint === 'pin' && (view.issue.field === 'revisionId' || view.issue.field === 'sha256')))
+                        )
+                          setView({ state: 'editing', source: view.source });
+                      }}
+                    />
+                    {issue && (
+                      <p id={`${fields}-issue`} role="alert" className="text-sm text-destructive">
+                        {issue.message}
+                      </p>
+                    )}
+                    {field === 'documentId' && !input.documentId && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className={`${knowledgeControl} self-start px-0`}
+                        disabled={busy}
+                        onClick={() => {
+                          setInput({ ...input, documentId: selection.target.documentId });
+                          focusField('documentId');
+                        }}
+                      >
+                        {m.rwkbfix_reuse({}, options)}
+                      </Button>
+                    )}
+                    {field === 'notebookId' && (
+                      <p id={`${fields}-public`} className="text-sm text-muted-foreground">
+                        {m.rwkbfix_public({}, options)}
+                      </p>
+                    )}
+                  </Field>
+                );
+              })}
+              <p id={`${fields}-pin`} className="col-span-full text-sm text-muted-foreground">
+                {m.knowledge_reference_repair_replacement_head({}, options)}
+              </p>
+            </div>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor={`${fields}-link`}>{m.knowledge_reference_replacementLink({}, options)}</FieldLabel>
+              <Input
+                id={`${fields}-link`}
+                name="link"
+                maxLength={referenceAddressLimit + 1}
+                value={link}
+                autoComplete="off"
+                autoCapitalize="none"
+                disabled={busy}
+                aria-invalid={!!view.issue}
+                aria-describedby={view.issue ? `${fields}-issue` : undefined}
+                onChange={(event) => {
+                  setLink(event.currentTarget.value);
+                  if (view.issue) setView({ state: 'editing', source: view.source });
+                }}
+              />
+              {view.issue && (
+                <p id={`${fields}-issue`} role="alert" className="text-sm text-destructive">
+                  {view.issue.message}
+                </p>
+              )}
+              {!link && (
+                <Button
+                  variant="link"
+                  type="button"
+                  className={`${knowledgeControl} self-start px-0`}
+                  disabled={busy}
+                  onClick={() => {
+                    const address = knowledgeLiveHref(locale, selection.target.documentId);
+                    setLink(address);
+                    void during(() => preview(view.source, address));
+                  }}
+                >
+                  {m.knowledge_reference_useLatest({}, options)}
+                </Button>
+              )}
+            </Field>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="submit"
+              variant="outline"
+              className={`${knowledgeControl} sm:justify-self-start`}
+              disabled={busy}
+            >
+              {m.knowledge_reference_repair_preview({}, options)}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setManual(!manual);
+                setView({ state: 'editing', source: view.source });
+                lastField.current = 'documentId';
+              }}
+            >
+              {manual ? m.knowledge_reference_replacementLink({}, options) : copy.manual}
+            </Button>
           </div>
-          <Button
-            type="submit"
-            variant="outline"
-            className={`${knowledgeControl} sm:justify-self-start`}
-            disabled={busy}
-          >
-            {m.knowledge_reference_repair_preview({}, options)}
-          </Button>
         </form>
       )}
       {view.state === 'review' && (

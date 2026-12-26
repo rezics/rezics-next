@@ -62,7 +62,7 @@ test('tree editing nests, negates and removes resource leaves without dropping c
   });
 });
 
-test('the Search editor adds and edits canonical IDs in place and submits the authored tree unchanged', async () => {
+test('Search submits only confirmed named resources, retaining an earlier choice while a link is reviewed', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const globals = {
@@ -104,7 +104,26 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
       value,
       metadata,
       locale: 'en',
-      requestResources: { labels: [{ kind: 'realm', id: realmId, labels: { en: 'Civic Realm' } }] },
+      requestResources: {
+        realms: {
+          async page() {
+            return { realms: [{ realmId, title: 'Civic Realm', address: null }], next: null };
+          },
+          async find(_, query) {
+            return query.realmId === nextRealmId
+              ? { realmId: nextRealmId, title: 'Another Realm', address: null }
+              : null;
+          },
+        },
+        collections: {
+          async page() {
+            return { collections: [{ id: collectionId, title: 'Summer reading', detail: null }], next: null };
+          },
+          async find() {
+            return null;
+          },
+        },
+      },
       onChange: (next) => {
         authored = next;
         setValue(next);
@@ -113,37 +132,44 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
   }
 
   const click = (name: string) => act(async () => user.click(canvas.getByRole('button', { name })));
-  const type = (input: HTMLInputElement, value: string) => act(async () => user.type(input, value));
-  const resourceName = (kind: 'realm' | 'collection') =>
-    `${kind === 'realm' ? m.realm_resource_label({}, labelOptions) : m.library_following_kind_collection({}, labelOptions)} · ${m.access_identity_resource_id({}, labelOptions)}`;
-
   try {
     await act(async () => root.render(createElement(Harness)));
     await click(`${m.condition_add({}, labelOptions)}: ${m.realm_resource_label({}, labelOptions)}`);
-    const realmInput = canvas.getByRole('textbox', { name: resourceName('realm') }) as HTMLInputElement;
+    const chooseRealm = canvas.getByRole('button', { name: m.realm_picker_choose({}, labelOptions) });
     await act(async () => {
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
     });
-    const added = realmInput.closest('[data-condition-pointer]')!;
+    const added = chooseRealm.closest('[data-condition-pointer]')!;
     expect(added.getAttribute('data-condition-pointer')).toBe(`${CONDITION_POINTER}/and/1`);
     expect(added.contains(window.document.activeElement)).toBe(true);
     expect(window.document.activeElement).toBe(
       added.querySelector('button:not(:disabled),input:not([type=hidden]):not(:disabled)'),
     );
-    await type(realmInput, realmId);
+    await act(async () => user.click(chooseRealm));
+    await act(async () => user.selectOptions(canvas.getByLabelText(m.realm_picker_browse({}, labelOptions)), realmId));
+    expect(authored).toEqual({ and: [book, { realm: { id: '' } }] });
+    await click(m.home_realm_select({}, labelOptions));
     expect(canvas.getByText('Civic Realm')).toBeTruthy();
 
     await click(`${m.condition_add({}, labelOptions)}: ${m.library_following_kind_collection({}, labelOptions)}`);
-    const collectionInput = canvas.getByRole('textbox', { name: resourceName('collection') }) as HTMLInputElement;
-    await type(collectionInput, collectionId);
-    await act(async () => user.clear(realmInput));
-    await type(realmInput, nextRealmId);
+    await click(m.feeds_choose_collection({}, labelOptions));
+    await act(async () =>
+      user.selectOptions(canvas.getByLabelText(m.collection_discovery_heading({}, labelOptions)), collectionId),
+    );
+    await click(m.collection_picker_use({}, labelOptions));
+    await act(async () => user.click(chooseRealm));
+    const input = canvas.getByLabelText(m.realm_picker_input({}, labelOptions));
+    await act(async () => user.type(input, `/en/realms/${nextRealmId}`));
+    await click(m.home_realm_lookup({}, labelOptions));
+    expect(authored).toEqual({ and: [book, realm, collection] });
+    expect(canvas.getByText('Another Realm')).toBeTruthy();
+    await click(m.home_realm_select({}, labelOptions));
 
     const expected = { and: [book, { realm: { id: nextRealmId } }, { collection: { id: collectionId } }] };
     expect(authored).toEqual(expected);
-    expect(window.document.activeElement).toBe(realmInput);
+    expect(window.document.activeElement).toBe(chooseRealm);
     expect((host.querySelector('input[name="condition"]') as HTMLInputElement).value).toBe(JSON.stringify(expected));
-    expect(canvas.getByRole('textbox', { name: resourceName('collection') })).toHaveProperty('value', collectionId);
+    expect(canvas.getByText('Summer reading')).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
     restoreDomGlobals();
@@ -151,7 +177,7 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
   }
 });
 
-test('native denial under NOT or true OR stays on the resource input and does not prune the authored condition', () => {
+test('native denial under NOT or true OR stays on the resource chooser and does not prune the authored condition', () => {
   const tree = { or: [book, { not: realm }] } as FilterDocument;
   const pointer = `${CONDITION_POINTER}/or/1/not/realm/id`;
   const options = { locale: 'en' as const };
@@ -168,10 +194,8 @@ test('native denial under NOT or true OR stays on the resource input and does no
   expect(html).toContain(`data-error-pointer="${pointer}"`);
   expect(html).toContain(`data-condition-field-pointer="${pointer}"`);
   expect(html).toContain('aria-invalid="true"');
-  expect(html).toContain(m.search_reader_condition_unsupported({ field: resourceName('realm') }, options));
+  expect(html).toContain(
+    m.search_reader_condition_unsupported({ field: m.realm_resource_label({}, options) }, options),
+  );
   expect(html).toContain(`name="condition" value="${renderToStaticMarkup(JSON.stringify(tree))}"`);
-
-  function resourceName(kind: 'realm' | 'collection') {
-    return `${kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options)} · ${m.access_identity_resource_id({}, options)}`;
-  }
 });

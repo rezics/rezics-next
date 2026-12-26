@@ -209,7 +209,8 @@ test('mounted result context stays on the executed request through draft edits a
     const coverage = host.querySelector('[data-search-coverage]')!;
     expect(coverage.textContent).toContain('Executed query');
     expect(coverage.textContent).not.toContain('Draft query');
-    expect(coverage.textContent).toContain('Collection scope: 019a1b2c-3d4e-7f00-8a00-5ab1ec700001');
+    expect(coverage.textContent).toContain(m.search_context_scope({ scope: m.library_following_kind_collection() }));
+    expect(coverage.textContent).toContain('019a…700001');
     expect(coverage.textContent).toContain(
       'Title and description language preferences, in this order: Japanese, English',
     );

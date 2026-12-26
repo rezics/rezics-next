@@ -1,3 +1,5 @@
+import { RevisionReference } from './version-reference';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -162,7 +164,9 @@ function Withdrawal({
 
   if (!active || phase === 'denied') return <p role="alert">{m.studio_workspace_ended({}, options)}</p>;
   if (typeof phase === 'object' && 'replacedPublicationId' in phase)
-    return <SupersededRelease owner={owner} revision={phase.replacedPublicationId} locale={locale} bookHref={bookHref} />;
+    return (
+      <SupersededRelease owner={owner} revision={phase.replacedPublicationId} locale={locale} bookHref={bookHref} />
+    );
   return (
     <>
       {!review && phase !== 'sending' && phase !== 'uncertain' ? children : null}
@@ -179,10 +183,18 @@ function Withdrawal({
       {review ? (
         <section className="studio-release-review" aria-label={m.studio_withdraw_heading({}, options)}>
           <h2>{m.studio_withdraw_heading({}, options)}</h2>
-          <p className="studio-break">{owner.item.title || catalogueId}</p>
+          <p className="studio-break">
+            {owner.item.title || (
+              <ResourceIdentifier value={catalogueId} label={m.studio_book_catalogue({}, options)} locale={locale} />
+            )}
+          </p>
           <WithdrawalDetails locale={locale} revision={review.expectedPublicationId} />
           <p className="studio-break">
-            {m.studio_release_structure_revision({ revision: review.expectedRevisionId }, options)}
+            <RevisionReference
+              message={m.studio_release_structure_revision}
+              value={review.expectedRevisionId}
+              locale={options.locale}
+            />
           </p>
           <p>{m.studio_release_expires({ expiresAt: new Date(review.expiresAt).toISOString() }, options)}</p>
           <label className="studio-confirm" htmlFor={id}>
@@ -202,7 +214,13 @@ function Withdrawal({
       {phase === 'sending' ? <p role="status">{m.studio_withdraw_pending({}, options)}</p> : null}
       {phase === 'uncertain' ? (
         <>
-          <p className="studio-break">{m.studio_book_history_release_title({ revision: publicationId }, options)}</p>
+          <p className="studio-break">
+            <RevisionReference
+              message={m.studio_book_history_release_title}
+              value={publicationId}
+              locale={options.locale}
+            />
+          </p>
           <p role="alert">{m.studio_workspace_failure_uncertain({}, options)}</p>
           <Button className="ui-control" type="button" onClick={() => void submit()}>
             {m.studio_workspace_retry({}, options)}
@@ -210,7 +228,9 @@ function Withdrawal({
         </>
       ) : null}
       {typeof phase === 'object' && 'revisionId' in phase ? (
-        <p role="status">{m.studio_withdraw_receipt({ revision: phase.revisionId }, options)}</p>
+        <p role="status">
+          <RevisionReference message={m.studio_withdraw_receipt} value={phase.revisionId} locale={options.locale} />
+        </p>
       ) : null}
     </>
   );

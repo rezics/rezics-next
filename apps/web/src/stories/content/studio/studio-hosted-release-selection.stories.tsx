@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
@@ -225,7 +226,7 @@ export const TwoPagesThenFreeze: Story = {
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
     await expect(await canvas.findByText(selection.frozen)).toBeVisible();
-    await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
     await expect(canvas.queryByRole('checkbox')).toBeNull();
   },
 };
@@ -245,7 +246,7 @@ export const LostBatchThenFreeze: Story = {
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
     await expect(await canvas.findByText(selection.frozen)).toBeVisible();
-    await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
   },
 };
 

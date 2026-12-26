@@ -1,14 +1,15 @@
+import { privateDocumentHref } from './private-knowledge';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
-import { knowledgeExactHref, knowledgeId, parseKnowledgeExactCitation } from './public-read';
+import { knowledgeExactHref, knowledgeId, knowledgeLiveHref, parseKnowledgeExactCitation } from './public-read';
 import type { ReferenceInspector } from './reference-read';
 import { parseReferenceTarget, referenceBlock } from './reference-model';
 
 export const referenceAddressLimit = 4096;
 
 /** Only accept the public reader's canonical output, with or without this page's origin. */
-function parsePastedReference(address: string, origin: string, kind: 'revision' | 'conversation') {
+function parsePastedReference(address: string, origin: string, kind: 'revision' | 'conversation' | 'document') {
   if (!address || address.length > referenceAddressLimit) return null;
   let url: URL;
   try {
@@ -37,6 +38,12 @@ function parsePastedReference(address: string, origin: string, kind: 'revision' 
   }
   const documentId = knowledgeId(parts[4]);
   const revisionId = knowledgeId(url.searchParams.get('revisionId'));
+  if (kind === 'document') {
+    if (!locale || !documentId) return null;
+    const canonical = knowledgeLiveHref(locale, documentId);
+    if (address !== canonical && address !== origin + canonical) return null;
+    return { target: { kind, documentId } as const, publicationId: undefined };
+  }
   const citation = parseKnowledgeExactCitation(
     url.searchParams.get('sha256'),
     url.searchParams.get('blockId') ?? undefined,
@@ -59,6 +66,33 @@ function parsePastedReference(address: string, origin: string, kind: 'revision' 
   return target?.kind === 'revision' ? { target, publicationId: citation.publicationId } : null;
 }
 
+/** A private notebook address is only accepted by the explicit repair and private inspection flows. */
+export function privateDocumentLink(address: string, origin: string) {
+  if (!address || address.length > referenceAddressLimit) return null;
+  const path = address.startsWith(origin + '/') ? address.slice(origin.length) : address;
+  const parts = path.split('/');
+  const locale = locales.find((entry) => entry === parts[1]);
+  const notebookId = knowledgeId(parts[4]);
+  const documentId = knowledgeId(parts[6]);
+  if (!locale || !notebookId || !documentId || path !== privateDocumentHref(locale, notebookId, documentId))
+    return null;
+  return { notebookId, documentId };
+}
+
+export function replacementLink(address: string, origin: string) {
+  const local = privateDocumentLink(address, origin);
+  if (local)
+    return {
+      target: { kind: 'document' as const, documentId: local.documentId },
+      notebookId: local.notebookId,
+      publicationId: undefined,
+    };
+  const publicLink =
+    parsePastedReference(address, origin, 'document') ?? parsePastedReference(address, origin, 'revision');
+  if (!publicLink || publicLink.target.kind === 'conversation') return null;
+  return { target: publicLink.target, notebookId: null, publicationId: publicLink.publicationId };
+}
+
 /** New-note handoffs only carry relative links to an exact public publication. */
 export function citationSource(value: unknown) {
   if (typeof value !== 'string' || !value.startsWith('/')) return;
@@ -71,7 +105,7 @@ export async function inspectPastedReference(
   origin: string,
   locale: string,
   inspect: ReferenceInspector,
-  kind: 'revision' | 'conversation' = 'revision',
+  kind: 'revision' | 'conversation' | 'document' = 'revision',
 ) {
   const parsed = parsePastedReference(address, origin, kind);
   if (!parsed) return { state: 'invalid' } as const;
@@ -89,6 +123,11 @@ export async function inspectPastedReference(
       return { state: 'unavailable' } as const;
     }
     if (result.state !== 'ready') return { state: 'unavailable' } as const;
+    if (target.kind === 'document') {
+      if (result.documentId !== target.documentId || result.mediaSelection?.representation === 'authoring')
+        return { state: 'unavailable' } as const;
+      return { state: 'ready', target, title: result.title } as const;
+    }
     const block = target.blockId === undefined ? null : referenceBlock(result.body, target.blockId);
     if (
       result.documentId === target.documentId &&
@@ -98,9 +137,10 @@ export async function inspectPastedReference(
       (publicationId === undefined ||
         (result.mediaSelection?.representation === 'public' && result.mediaSelection.publicationId === publicationId))
     ) {
-      const excerpt = block && ['paragraph', 'heading', 'codeBlock'].includes(block.type)
-        ? documentTextOutsideSpoilers({ ...result.body, doc: { type: 'doc', content: [block] } }).join(' … ')
-        : '';
+      const excerpt =
+        block && ['paragraph', 'heading', 'codeBlock'].includes(block.type)
+          ? documentTextOutsideSpoilers({ ...result.body, doc: { type: 'doc', content: [block] } }).join(' … ')
+          : '';
       return { state: 'ready', target, title: result.title, ...(excerpt ? { excerpt } : {}) } as const;
     }
   } catch {

@@ -1,3 +1,4 @@
+import { RevisionReference } from './version-reference';
 import { RealmName, type RealmChoice } from '../community/realm-picker';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -99,9 +100,7 @@ function ArticleOperands({
   ] as const;
   return (
     <ResourceDetails label={m.studio_article_references({}, options)}>
-      {snapshot.mediaIds.length ? (
-        <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
-      ) : null}
+      {snapshot.mediaIds.length ? <p className="studio-help">{m.studio_article_references_help({}, options)}</p> : null}
       {groups.map(([heading, ids, labels]) =>
         ids.length ? (
           <section key={heading} className="my-3 min-w-0">
@@ -263,20 +262,17 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
 export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
   const options = { locale: getLocale() };
   const heading = useDecisionFocus();
+  const titleId = useId();
   const published = state.published!;
   const acknowledged = published.readbackSelection!;
   const current = state.selected?.source;
   const later =
     current && current.revision.exact.postId === acknowledged.revision.exact.postId && current !== acknowledged;
   return (
-    <section
-      className="studio-stack min-w-0 [overflow-wrap:anywhere]"
-      aria-label={m.studio_article_acknowledged({}, options)}
-    >
-      <h3 className="sr-only">{m.studio_article_acknowledged({}, options)}</h3>
-      <h4 ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
+    <article className="studio-stack min-w-0 [overflow-wrap:anywhere]" aria-labelledby={titleId}>
+      <h3 id={titleId} ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
         {acknowledged.revision.title.trim() || m.own_drafts_no_title({}, options)}
-      </h4>
+      </h3>
       <p role="status">{m.studio_account_published({}, options)}</p>
       {acknowledged.visibility === 'published' && acknowledged.native?.threadId ? (
         <a
@@ -287,7 +283,9 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
         </a>
       ) : null}
       <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
-        <p>{m.studio_release_receipt({ revision: published.revision }, options)}</p>
+        <p>
+          <RevisionReference full message={m.studio_release_receipt} value={published.revision} locale={options.locale} />
+        </p>
         <p>{m.studio_article_acknowledged_help({}, options)}</p>
         <ExactVersionFacts exact={acknowledged.revision.exact} />
       </ResourceDetails>
@@ -309,6 +307,6 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
           ) : null}
         </section>
       ) : null}
-    </section>
+    </article>
   );
 }

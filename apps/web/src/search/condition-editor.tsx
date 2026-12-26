@@ -10,6 +10,8 @@ import {
 } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -199,7 +201,7 @@ export function ConditionEditor({
   extension?: ConditionExtension;
   conceptLookup?: ConditionConceptLookup;
   preventImplicitSubmit?: ((event: KeyboardEvent<HTMLElement>) => void) | undefined;
-  /** Optional native labels for request-only resource IDs; labels are display data and never resolve IDs. */
+  /** Reader-bound choices for request-only resources. Supplied labels remain display data. */
   requestResources?: RequestResourceInput | false;
   embedded?: boolean;
   requestIdentity?: string | undefined;
@@ -1498,7 +1500,8 @@ function NodeEditor({
           canSelect={(id) => context.canSelectSavedFilter(path, id, 'replace')}
           onSelect={(id) => {
             const replaced = context.selectSavedFilter(path, id, 'replace');
-            if (replaced) context.announce(m.condition_saved_filter_label({ id }, options), pointer);
+            if (replaced)
+              context.announce(m.condition_saved_filter_label({ id: context.presets.display(id) }, options), pointer);
             return replaced;
           }}
         />
@@ -1789,6 +1792,14 @@ function ConditionEntityValues({
     setRetry((version) => version + 1);
   };
   const resolving = resolvingIds.length > 0;
+  const peers = identityPeers(
+    values,
+    (value) => value,
+    (value) => {
+      const item = resolved[value.toLowerCase()];
+      return [item?.label, item?.type];
+    },
+  );
 
   return (
     <div
@@ -1830,15 +1841,23 @@ function ConditionEntityValues({
                         {selected.label}
                         <span className="ms-2 text-xs font-normal text-muted-foreground">{selected.type}</span>
                       </output>
-                      <ResourceDetails
-                        label={`${m.catalogue_technical_details({}, options)} · ${selected.label}`}
-                        locale={context.locale}
-                      >
-                        <code className="select-text wrap-anywhere">{value}</code>
-                      </ResourceDetails>
+                      {peers.has(value) ? (
+                        <ResourceIdentifier value={value} peers={peers.get(value)} locale={context.locale} />
+                      ) : (
+                        <ResourceDetails
+                          label={`${m.catalogue_technical_details({}, options)} · ${selected.label}`}
+                          locale={context.locale}
+                        >
+                          <ResourceIdentifier locale={context.locale} value={value} full />
+                        </ResourceDetails>
+                      )}
                     </div>
+                  ) : value ? (
+                    <output {...props} className="flex min-h-11 items-center">
+                      <ResourceIdentifier value={value} peers={peers.get(value)} locale={context.locale} />
+                    </output>
                   ) : (
-                    <Input {...props} readOnly value={value} placeholder={m.condition_choose_value({}, options)} />
+                    <Input {...props} readOnly value="" placeholder={m.condition_choose_value({}, options)} />
                   )}
                   {feedback ? (
                     <p role={loading ? 'status' : 'alert'} className="text-sm text-destructive">

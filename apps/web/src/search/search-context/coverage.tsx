@@ -1,3 +1,5 @@
+import { isConditionEntityIdentifier } from '../condition-entity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
 import { useMemo } from 'react';
@@ -76,7 +78,13 @@ export function SearchCoverage({
   const value = (propertyId: string, id: string) => {
     if (propertyId === 'type' && data.conditionMetadata?.types[id]) return catalogueType(id);
     const label = data.selectedFacetLabels[propertyId]?.[id];
-    return label?.text.trim() ? <span lang={label.lang}>{label.text}</span> : <span>{id}</span>;
+    return label?.text.trim() ? (
+      <span lang={label.lang}>{label.text}</span>
+    ) : isConditionEntityIdentifier(id) ? (
+      <ResourceIdentifier value={id} locale={locale} />
+    ) : (
+      <span>{id}</span>
+    );
   };
   const presentation: PredicatePresentation = {
     property: propertyName,
@@ -89,7 +97,12 @@ export function SearchCoverage({
     property: (id) => <code className="break-all">{id}</code>,
     catalogueType: (id) => <code className="break-all">{id}</code>,
     discoveryType: (id) => <code className="break-all">{id}</code>,
-    value: (_propertyId, id) => <code className="break-all">{id}</code>,
+    value: (_propertyId, id) =>
+      isConditionEntityIdentifier(id) ? (
+        <ResourceIdentifier value={id} locale={locale} full />
+      ) : (
+        <code className="break-all">{id}</code>
+      ),
     conceptScheme: (id) => <code className="break-all">{id}</code>,
   };
   const invalidPredicateInput =
@@ -128,8 +141,8 @@ export function SearchCoverage({
   const invalidPredicate = invalidPredicateInput || unsupportedFilter;
   const scopeText = scope
     ? scope.kind === 'realm'
-      ? m.search_context_scope_realm({ id: scope.id }, options)
-      : m.search_context_scope_collection({ id: scope.id }, options)
+      ? m.realm_resource_label({}, options)
+      : m.library_following_kind_collection({}, options)
     : state.invalidInput || unsupportedFilter
       ? m.search_context_scope_unavailable({}, options)
       : state.filter || state.condition
@@ -180,7 +193,15 @@ export function SearchCoverage({
           </div>
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
-          <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
+          <p>
+            {m.search_context_scope({ scope: scopeText }, options)}
+            {scope && (
+              <>
+                {' '}
+                <ResourceIdentifier value={scope.id} locale={locale} label={scopeText} />
+              </>
+            )}
+          </p>
           <p>
             {m.search_context_languages(
               {

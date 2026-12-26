@@ -185,14 +185,10 @@ export async function searchConditionEntities(
   signal: AbortSignal,
 ): Promise<EntityPickerSubject[]> {
   const page = await readConditionEntityPage(query, targets, context, signal);
-  const labels = new Map<string, number>();
   const labelled = page.subjects.flatMap((subject) => {
     const title = operandLabel(subject.labels, context);
     return title ? [{ subject, title }] : [];
   });
-  for (const { title } of labelled) {
-    labels.set(title, (labels.get(title) ?? 0) + 1);
-  }
   return labelled.map(({ subject, title }) => {
     const types = [...new Set([subject.type, ...(subject.summary?.types ?? [])])];
     const typeLabel = operandLabel(page.types[subject.type] ?? {}, context) || subject.type;
@@ -209,7 +205,7 @@ export async function searchConditionEntities(
     const titleWithContext = contextLabel ? `${title} · ${contextLabel}` : title;
     return {
       id: subject.id,
-      title: labels.get(title)! > 1 ? `${titleWithContext} (${typeLabel}; ${subject.id})` : titleWithContext,
+      title: titleWithContext,
       types,
       typeLabel,
       year: hitYear(subject.facts) ?? null,

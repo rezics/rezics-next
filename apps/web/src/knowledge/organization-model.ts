@@ -1,3 +1,4 @@
+import { placementLabels } from './placement-labels';
 import type { KnowledgeBreadcrumb, KnowledgeNavigationFrontier } from './navigation-model';
 import type { KnowledgePlacementRow } from './navigation-read';
 import type {
@@ -30,6 +31,7 @@ export function organizationParentPath(frontier: OrganizationFrontier, rootLabel
 
 export type OrganizationSource = Readonly<{
   row: KnowledgePlacementRow;
+  label: string;
   frontier: OrganizationFrontier;
   structureRevisionId: string;
 }>;
@@ -186,7 +188,7 @@ export class KnowledgeOrganizationReading {
       review: Object.freeze({
         source,
         destination: organizationParentPath(snapshot.frontier, rootLabel),
-        before: before?.title ?? null,
+        before: before ? placementLabels(page.placements)(before) : null,
         intent,
       }),
     });
@@ -289,7 +291,10 @@ export class KnowledgeOrganizationReading {
         void this.open({
           ...snapshot.frontier,
           request: atParent(request, row.placementId),
-          breadcrumbs: [...snapshot.frontier.breadcrumbs, { placementId: row.placementId, title: row.title }],
+          breadcrumbs: [
+            ...snapshot.frontier.breadcrumbs,
+            { placementId: row.placementId, title: placementLabels(page.placements)(row) },
+          ],
         });
       },
       source: (row: KnowledgePlacementRow) => {
@@ -297,6 +302,7 @@ export class KnowledgeOrganizationReading {
         if (!browse() || page?.kind !== 'outline' || !page.placements.includes(row)) return;
         const source = Object.freeze({
           row: Object.freeze({ ...row }),
+          label: placementLabels(page.placements)(row),
           frontier: snapshot.frontier,
           structureRevisionId: page.structureRevisionId,
         });
