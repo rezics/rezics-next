@@ -203,9 +203,7 @@ export function libraryStateLabel(
 /** Shelf filters belong to the selected type even if no results are visible. */
 export function shelfFilterLabels(release: Release, type: string | undefined, locale: string): Record<string, string> {
   const choices = type ? libraryStateOptions(release, type, locale) : collectionStatusChoices(release, locale);
-  return Object.fromEntries(
-    choices.map(({ id, label, sharedLabel }) => [id, (!type && sharedLabel ? sharedLabel : label).text]),
-  );
+  return Object.fromEntries(choices.map(({ id, label }) => [id, label.text]));
 }
 
 export function libraryAnyStateLabel(
@@ -220,8 +218,7 @@ export function libraryAnyStateLabel(
     const state = index(profiles[profileId]!).states.get(stateId);
     return state ? localizedLibraryLabel(state.labels, locale) : undefined;
   }
-  const choice = collectionStatusChoices(release, locale).find(({ id }) => id === stateId);
-  return choice?.sharedLabel ?? choice?.label;
+  return collectionStatusChoices(release, locale).find(({ id }) => id === stateId)?.label;
 }
 
 /** Return the declared semantic role for a stored state ID; IDs without a role remain roleless. */
