@@ -3,7 +3,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
@@ -99,19 +99,17 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
       {questionsEnabled ? (
         <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
           <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
-          <NativeSelect
+          <ChoiceField
             id={`${id}-status`}
             name="questionStatus"
-            className="w-full max-w-full"
             defaultValue={value.questionStatus ?? ''}
-          >
-            <NativeSelectOption value="">{m.board_discussion_any_status({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="no-public-replies">
-              {m.board_question_no_public_replies({}, options)}
-            </NativeSelectOption>
-            <NativeSelectOption value="unaccepted">{m.board_question_unaccepted({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="answered">{m.board_question_answered({}, options)}</NativeSelectOption>
-          </NativeSelect>
+            items={[
+              { value: '', label: m.board_discussion_any_status({}, options) },
+              { value: 'no-public-replies', label: m.board_question_no_public_replies({}, options) },
+              { value: 'unaccepted', label: m.board_question_unaccepted({}, options) },
+              { value: 'answered', label: m.board_question_answered({}, options) },
+            ]}
+          />
         </Field>
       ) : value.questionStatus ? (
         <div className="flex min-h-9 min-w-0 items-center">

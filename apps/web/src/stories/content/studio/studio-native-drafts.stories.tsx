@@ -1,3 +1,4 @@
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { draftChoices } from './draft-choices';
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -315,10 +316,7 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
   await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
   await userEvent.click(await form.findByRole('button', { name: m.realms_more() }));
-  await userEvent.selectOptions(
-    await form.findByRole('combobox', { name: m.realm_picker_browse() }),
-    '00000000-0000-8000-8000-000000000009',
-  );
+  await selectSharedOption(await form.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
   await userEvent.click(form.getByRole('button', { name: m.home_realm_select() }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });

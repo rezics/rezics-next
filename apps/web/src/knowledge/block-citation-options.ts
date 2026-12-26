@@ -1,4 +1,4 @@
-import { passageLabel } from './passage-label';
+import { passageLabel } from '../passage-label';
 import { referenceBlocks } from './reference-model';
 import type { KnowledgePublicDocument } from './public-read';
 

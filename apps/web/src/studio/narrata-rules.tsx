@@ -4,7 +4,7 @@ import { choiceLimits, type ChoiceOption, type Condition, type Effect } from '@r
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime';
@@ -53,17 +53,12 @@ function Rules<R extends Condition | Effect>({
                 if (rule.key !== rule.key.trim()) change({ ...rule, key: rule.key.trim() });
               }}
             />
-            <NativeSelect
+            <ChoiceField
               aria-label={copy.op}
               value={rule.op}
-              onChange={(event) => change({ ...rule, op: event.target.value })}
-            >
-              {Object.entries(operations).map(([op, label]) => (
-                <NativeSelectOption key={op} value={op}>
-                  {String(label)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={(op) => change({ ...rule, op })}
+              items={(Object.keys(operations) as R['op'][]).map((value) => ({ value, label: operations[value] }))}
+            />
             <Input
               required
               aria-label={copy.value}

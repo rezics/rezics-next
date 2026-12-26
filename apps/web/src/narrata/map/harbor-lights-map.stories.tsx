@@ -1,4 +1,5 @@
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { selectSharedOption } from '../../stories/support/shared-select-interaction';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -75,18 +76,16 @@ function HarborLightsDemo({ initial }: DemoProps) {
             </Button>
           ))}
         </div>
-        <NativeSelect
+        <ChoiceField
           aria-label={text('Map language', '地圖語言')}
+          className="w-fit"
           value={locale}
-          onChange={(event) => setLocale(event.target.value === 'zh-Hant' ? 'zh-Hant' : 'en')}
-        >
-          <NativeSelectOption value="en" lang="en">
-            English
-          </NativeSelectOption>
-          <NativeSelectOption value="zh-Hant" lang="zh-Hant">
-            繁體中文
-          </NativeSelectOption>
-        </NativeSelect>
+          onValueChange={setLocale}
+          items={[
+            { value: 'en', lang: 'en', label: 'English' },
+            { value: 'zh-Hant', lang: 'zh-Hant', label: '繁體中文' },
+          ]}
+        />
       </div>
       <NarrataMap
         currentNode={revealed ? map.nodes.at(-1)?.id : undefined}
@@ -185,7 +184,7 @@ export const AtlasWalk: Story = {
     await expect(sealed.queryByRole('link', { name: 'Open chapter' })).toBeNull();
     await userEvent.click(sealed.getByRole('button', { name: 'Close details' }));
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Map language' }), 'zh-Hant');
+    await selectSharedOption(canvas.getByRole('combobox', { name: 'Map language' }), '繁體中文');
     await expect(await canvas.findByRole('button', { name: stormSignalTitle[1] + ' 章節' })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: '返回上一層地圖' }));
     await expect(await canvas.findByRole('region', { name: '舊碼頭' })).toBeVisible();

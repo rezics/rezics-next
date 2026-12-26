@@ -144,7 +144,7 @@ export function useDiscussionTrail(
   return {
     number,
     before,
-    choose(target: Cursor, href: string, control: HTMLSelectElement) {
+    choose(target: Cursor, href: string, control: HTMLButtonElement) {
       const index = before.indexOf(target);
       if (!router || !key || !number || index < 0 || !current() || browserSessionOwner.getSnapshot() !== session)
         return;

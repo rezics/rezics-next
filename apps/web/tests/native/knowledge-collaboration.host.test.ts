@@ -108,7 +108,9 @@ nativeTest(
     await sharing.getByLabel(m.knowledge_collaboration_account_handle(), { exact: true }).fill(bobHandle);
     await sharing.getByRole('button', { name: m.realm_bans_target_lookup(), exact: true }).click();
     await expect(sharing.getByRole('status').filter({ hasText: `@${bobHandle}` })).toBeVisible();
-    await expect(sharing.getByLabel(m.knowledge_collaboration_role(), { exact: true })).toHaveValue('reader');
+    await expect(sharing.getByRole('combobox', { name: m.knowledge_collaboration_role(), exact: true })).toHaveText(
+      m.knowledge_collaboration_reader(),
+    );
     await sharing.getByRole('button', { name: m.knowledge_collaboration_review_invite(), exact: true }).click();
     await review.getByRole('button', { name: m.knowledge_collaboration_confirm_role(), exact: true }).click();
     const member = roster.getByRole('listitem').filter({ hasText: `@${bobHandle}` });

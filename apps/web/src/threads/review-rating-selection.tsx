@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactElement } fr
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { citationScore, type ReviewRatingQuestionChoice } from './review-rating-display';
@@ -189,7 +189,7 @@ export function ReviewRatingSelection(props: Props) {
           id={id}
           className="min-w-0 space-y-3 border-s-2 ps-3"
           onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
+            if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
             event.preventDefault();
             event.stopPropagation();
             setOpen(false);
@@ -197,30 +197,22 @@ export function ReviewRatingSelection(props: Props) {
           }}
         >
           <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
-          <label className="grid gap-1 text-sm">
-            {m.review_rating_source()}
-            <NativeSelect
-              value={realm}
-              disabled={props.disabled}
-              onChange={(event) => {
-                const id = event.target.value;
-                setRealm(id);
-                setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
-              }}
-            >
-              <NativeSelectOption value="">{m.review_rating_global()}</NativeSelectOption>
-              {realm && !realmOnPage ? (
-                <NativeSelectOption value={realm}>
-                  {currentRealm?.label ?? m.review_rating_board_realm()}
-                </NativeSelectOption>
-              ) : null}
-              {scopes.page?.rows.map((row) => (
-                <NativeSelectOption key={row.id} value={row.id}>
-                  {row.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
+          <ChoiceField
+            label={m.review_rating_source()}
+            value={realm}
+            disabled={props.disabled}
+            onValueChange={(id) => {
+              setRealm(id);
+              setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
+            }}
+            items={[
+              { value: '', label: m.review_rating_global() },
+              ...(realm && !realmOnPage
+                ? [{ value: realm, label: currentRealm?.label ?? m.review_rating_board_realm() }]
+                : []),
+              ...(scopes.page?.rows ?? []).map(({ id, label }) => ({ value: id, label })),
+            ]}
+          />
           {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
           <QuestionSelection key={realm} {...props} realm={realm} realmLabel={currentRealm?.label} onSelect={select} />
           <a
@@ -387,22 +379,17 @@ function QuestionSelection({
       ) : fixed ? (
         <p className="text-sm font-medium">{fixed.label}</p>
       ) : (
-        <label className="grid gap-1 text-sm">
-          {m.home_question_label()}
-          <NativeSelect
-            value={chosen?.id ?? ''}
-            disabled={disabled}
-            onChange={(event) => setChosen(choices.find((row) => row.id === event.target.value))}
-          >
-            <NativeSelectOption value="">{m.review_rating_choose()}</NativeSelectOption>
-            {chosen && !choiceOnPage ? <NativeSelectOption value={chosen.id}>{chosen.label}</NativeSelectOption> : null}
-            {choices.map((row) => (
-              <NativeSelectOption key={row.id} value={row.id}>
-                {row.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
+        <ChoiceField
+          label={m.home_question_label()}
+          value={chosen?.id ?? ''}
+          disabled={disabled}
+          onValueChange={(value) => setChosen(choices.find((row) => row.id === value))}
+          items={[
+            { value: '', label: m.review_rating_choose() },
+            ...(chosen && !choiceOnPage ? [{ value: chosen.id, label: chosen.label }] : []),
+            ...choices.map(({ id, label }) => ({ value: id, label })),
+          ]}
+        />
       )}
       {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}
       {choice && !selected && !current && !disabled ? <p role="status">{m.subject_rating_control_reading()}</p> : null}

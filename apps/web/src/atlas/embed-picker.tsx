@@ -9,7 +9,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -169,22 +169,18 @@ function Options({
   change: (value: string) => void;
 }) {
   return (
-    <label className="grid min-w-0 gap-1">
-      {label}
-      <NativeSelect className="w-full min-w-0" value={value} onChange={(event) => change(event.target.value)}>
-        <NativeSelectOption value="">{m.atlas_embed_default()}</NativeSelectOption>
-        {value && !choices.some((item) => item.key === value) ? (
-          <NativeSelectOption value={value} disabled>
-            {m.atlas_embed_unavailable()}
-          </NativeSelectOption>
-        ) : null}
-        {choices.map((item) => (
-          <NativeSelectOption key={item.key} value={item.key}>
-            {item.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </label>
+    <ChoiceField
+      label={label}
+      value={value}
+      onValueChange={change}
+      items={[
+        { value: '', label: m.atlas_embed_default() },
+        ...(value && !choices.some((item) => item.key === value)
+          ? [{ value, label: m.atlas_embed_unavailable(), disabled: true }]
+          : []),
+        ...choices.map(({ key, label }) => ({ value: key, label })),
+      ]}
+    />
   );
 }
 

@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
@@ -77,24 +77,22 @@ function RepeatPreview({ locale, date, editionId, rows, remaining, onAdd }: Prop
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <div className="space-y-3 text-sm">
-      <div className="flex flex-wrap gap-3">
-        <label className="grid min-w-0 gap-1">
-          {m.rm_edit_repeat_interval()}
-          <NativeSelect value={interval} onChange={(event) => setIntervalDays(event.target.value === '14' ? 14 : 7)}>
-            <NativeSelectOption value={7}>{m.rm_edit_repeat_weekly()}</NativeSelectOption>
-            <NativeSelectOption value={14}>{m.rm_edit_repeat_fortnightly()}</NativeSelectOption>
-          </NativeSelect>
-        </label>
-        <label className="grid min-w-0 gap-1">
-          {m.rm_edit_repeat_count()}
-          <NativeSelect value={count} onChange={(event) => setRequested(Number(event.target.value))}>
-            {Array.from({ length: remaining }, (_, index) => (
-              <NativeSelectOption key={index} value={index + 1}>
-                {index + 1}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChoiceField
+          label={m.rm_edit_repeat_interval()}
+          value={String(interval)}
+          onValueChange={(value) => setIntervalDays(value === '14' ? 14 : 7)}
+          items={[
+            { value: '7', label: m.rm_edit_repeat_weekly() },
+            { value: '14', label: m.rm_edit_repeat_fortnightly() },
+          ]}
+        />
+        <ChoiceField
+          label={m.rm_edit_repeat_count()}
+          value={String(count)}
+          onValueChange={(value) => setRequested(Number(value))}
+          items={Array.from({ length: remaining }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}
+        />
       </div>
       <div role="status" aria-atomic="true" className="space-y-1">
         {skipped.length > 0 && (
