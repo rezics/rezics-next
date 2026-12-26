@@ -435,7 +435,7 @@ test('all Settings kinds share one destination decision; Leave settles once and 
   const available = settingsSections({ notifications: true, collections: true, verification: true });
   expect(settingsSectionsForReview(available, 'account', navigation.kinds()).map(({ id }) => id)).toEqual([
     'reading',
-    'display',
+    'shelf',
     'notifications',
     'watches',
     'profile',

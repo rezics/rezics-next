@@ -12,6 +12,7 @@ import { accountDataHref, accountSafetyLinks, securityHrefFromIssuer } from '../
 import { SectionsNavigation, selectedSettingsSection, settingsSections } from '../src/settings/sections-navigation';
 import { csrfTokenFromRequest, csrfTokenMatches, isAllowedSiteOrigin, newCsrfToken } from '../src/session/csrf';
 import { createKernelClient } from '@rezics/client';
+import { websiteEntryReturn } from '../src/session/return-target';
 import type { SessionEnv } from '../src/session/client';
 import { loadSettingsPage, type NotificationWriteResult } from '../src/settings/preferences';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
@@ -32,6 +33,7 @@ test('Phone and desktop users can navigate directly to every available settings 
   const html = renderToStaticMarkup(performanceAmbientTree(createElement(SectionsNavigation, { sections })));
   expect(hrefs(html)).toEqual([
     '#reading',
+    '#shelf',
     '#display',
     '#search',
     '#notifications',
@@ -40,6 +42,7 @@ test('Phone and desktop users can navigate directly to every available settings 
     '#public-activity',
     '#privacy',
     '#account',
+    '#publishing',
     '#verification',
   ]);
   expect(html.match(/<ul aria-label=/g)).toHaveLength(4);
@@ -47,6 +50,8 @@ test('Phone and desktop users can navigate directly to every available settings 
   expect(html).not.toContain(' hidden=""');
   for (const section of sections) {
     expect(selectedSettingsSection(sections, section.id, true)).toBe(section);
+    const target = `/fr/settings#${section.id}`;
+    expect(websiteEntryReturn(target)).toBe(target);
   }
   expect(selectedSettingsSection(sections, 'muted-discussions', false).id).toBe('watches');
   expect(selectedSettingsSection(sections, '', true).id).toBe('account');
@@ -64,12 +69,14 @@ test('Phone and desktop users can navigate directly to every available settings 
   );
   expect(hrefs(pending)).toEqual([
     '#reading',
+    '#shelf',
     '#display',
     '#search',
     '#watches',
     '#profile',
     '#public-activity',
     '#account',
+    '#publishing',
   ]);
   for (const id of ['privacy', 'notifications', 'verification']) {
     expect(selectedSettingsSection(closed, id, false).id).toBe('reading');

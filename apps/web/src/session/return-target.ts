@@ -14,6 +14,7 @@ export const settingsReturnSections: readonly string[] = [
   '#publishing',
   '#reading',
   '#search',
+  '#shelf',
   '#verification',
   '#watches',
 ];

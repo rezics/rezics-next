@@ -1093,7 +1093,11 @@ export function ShelfPreferencesCard({
     <ContentSection>
       <ContentSectionHeader>
         <ContentSectionTitle>
-          <h2 id="settings-shelf-heading" tabIndex={-1} className="scroll-mt-20">
+          <h2
+            id="settings-shelf-heading"
+            tabIndex={-1}
+            className="w-fit scroll-mt-20 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
             {m.settings_shelf_heading()}
           </h2>
         </ContentSectionTitle>

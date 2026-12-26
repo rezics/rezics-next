@@ -16,12 +16,12 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Library type selection, layout drafts and saved preferences on the installed Display route.',
+        component: 'Library type selection, layout drafts and saved preferences in Shelf settings.',
       },
     },
   },
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
-  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#display" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#shelf" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -79,7 +79,7 @@ export const TypeLayoutDraft: Story = {
 export const SaveLayoutReadback: Story = {
   name: 'Retry the layout save and read it back',
   tags: ['!dev', 'interaction'],
-  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#display" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#shelf" />,
   play: async (context) => {
     const { userEvent } = context;
     const { main, save, preferences } = await draftMovieTable(context);
@@ -135,6 +135,11 @@ export const BookOpening: Story = {
       onReady={captureJourneyPage}
     />
   ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('radio', { name: m.settings_shelf_book_read(), checked: true });
+    const heading = await canvas.findByRole('heading', { name: m.settings_shelf_heading() });
+    await waitFor(() => expect(heading).toHaveFocus());
+  },
 };
 
 export const SaveMovieLayoutAndOpenLibrary: Story = {
@@ -144,7 +149,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     <PageStory
       visitor="Signed In"
       accountId={journeyAccount}
-      path="/settings#display"
+      path="/settings#shelf"
       prepareFixture={prepareMovieShelfJourney}
       onReady={captureJourneyPage}
     />
@@ -194,7 +199,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await expect(preferences.calls).toHaveLength(1);
 
     const readsBeforeSettings = preferences.reads();
-    await router.navigate({ href: `/${getLocale()}/settings#display` });
+    await router.navigate({ href: `/${getLocale()}/settings#shelf` });
     await canvas.findByRole('heading', { level: 1, name: m.settings_heading() });
     await waitFor(() => expect(preferences.reads()).toBeGreaterThan(readsBeforeSettings));
     const reopened = within(canvas.getByRole('main'));
