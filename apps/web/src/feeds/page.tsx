@@ -192,6 +192,26 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           ))}
         </ul>
       </section>
+      {!!settings.zoneFeeds?.length && (
+        <section className="mt-5">
+          <h2 className="font-semibold">{m.feeds_zone_lists()}</h2>
+          <ul className="divide-y">
+            {settings.zoneFeeds.map((feed) => (
+              <li key={feed.id} className="flex min-w-0 items-center gap-1">
+                <ShellPathLink
+                  path={feedPath(feed.id)}
+                  href={'/' + locale + feedPath(feed.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+                >
+                  <Layers aria-hidden className="size-4 shrink-0" />
+                  <bdi>{feed.title}</bdi>
+                </ShellPathLink>
+                <PinFeed feed={feed} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{m.feeds_topic_feeds()}</h2>
@@ -892,7 +912,8 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
   const feeds = feedsFor(settings);
   const feed = feeds.find((candidate) => candidate.id === id);
   const search = settings.searchFeeds?.find((item) => item.id === id);
-  const topic = settings.topicFeeds?.find((item) => item.id === id);
+  const topic =
+    settings.topicFeeds?.find((item) => item.id === id) ?? settings.zoneFeeds?.find((item) => item.id === id);
   const [edit, setEdit] = useState<Edit>();
   return (
     <>

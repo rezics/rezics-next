@@ -1,4 +1,4 @@
-import { isSidebarSettings } from '@rezics/client';
+import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -13,7 +13,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, feedPath, removeBookShelfPin, removeFeedPreferences } from './model';
-import { interestKey, topicKey, type DiscoveryTerm, type Interest, type Topic, type TopicFeed } from './topics';
+import { interestKey, topicKey, type DiscoveryTerm, type Interest, type ListSelection, type SavedList } from './topics';
 
 const Picker = lazy(async () => ({ default: (await import('./interest-picker')).InterestPicker }));
 
@@ -218,14 +218,16 @@ export function TopicAction({
   compact,
   signInHref,
 }: {
-  topic: Topic;
+  topic: ListSelection;
   source: string;
-  edit?: TopicFeed;
+  edit?: SavedList;
   compact?: boolean;
   signInHref?: string | undefined;
 }) {
   const { settings, busy, save } = useContext(SidebarContext);
-  const saved = settings.topicFeeds?.find((feed) => topicKey(feed) === topicKey(topic));
+  const saved = ('terms' in topic ? settings.topicFeeds : settings.zoneFeeds)?.find(
+    (feed) => topicKey(feed) === topicKey(topic),
+  );
   const [open, setOpen] = useState(false);
   const restore = useRef(false);
   const opener = useRef<HTMLSpanElement>(null);
@@ -239,7 +241,7 @@ export function TopicAction({
     });
     return () => cancelAnimationFrame(frame);
   }, [open, saved?.id]);
-  const label = edit ? m.feeds_edit() : m.feeds_tune_new();
+  const label = edit ? m.feeds_edit() : 'terms' in topic ? m.feeds_tune_new() : m.feeds_zone_save();
   const action = {
     className: buttonVariants({
       variant: compact ? 'outline' : 'ghost',
@@ -308,40 +310,50 @@ export function TopicAction({
   );
 }
 
+function saveListFeed(settings: SidebarSettings, feed: SavedList, remove: boolean, tab: boolean): SidebarSettings {
+  const { id } = feed;
+  function update<T extends SavedList>(saved: T[], value: T) {
+    const index = saved.findIndex((item) => item.id === id);
+    if (remove) return saved.filter((item) => item.id !== id);
+    return index < 0 ? [...saved, value] : saved.map((item) => (item.id === id ? value : item));
+  }
+  const next = { ...settings };
+  if ('terms' in feed) next.topicFeeds = update(settings.topicFeeds ?? [], feed);
+  else next.zoneFeeds = update(settings.zoneFeeds ?? [], feed);
+  if (remove) return removeFeedPreferences(removeBookShelfPin(next, id), id);
+  const tabs = settings.feedTabs ?? ['home', 'following'];
+  if (tab && !tabs.includes(id)) next.feedTabs = [...tabs, id];
+  if (!tab && tabs.includes(id)) return removeFeedPreferences(next, id);
+  return next;
+}
+
 function TopicForm({
   topic,
   source,
   edit,
   close,
 }: {
-  topic: Topic;
+  topic: ListSelection;
   source: string;
-  edit: TopicFeed | undefined;
+  edit: SavedList | undefined;
   close: (saved?: boolean) => void;
 }) {
   const { settings, busy, save } = useContext(SidebarContext);
   const navigate = useNavigate();
   const [id] = useState(() => edit?.id ?? crypto.randomUUID());
   const [original] = useState(() => JSON.stringify(edit));
-  const [name, setName] = useState(() => edit?.title ?? [...topicName(topic)].slice(0, 80).join(''));
+  const [name, setName] = useState(
+    () => edit?.title ?? [...('terms' in topic ? topicName(topic) : source)].slice(0, 80).join(''),
+  );
   const [pinned, setPinned] = useState(edit?.pinned ?? false);
-  const [tab, setTab] = useState(true);
+  const [tab, setTab] = useState(!edit || !!settings.feedTabs?.includes(edit.id));
   const [remove, setRemove] = useState(false);
   const [failed, setFailed] = useState(false);
-  const saved = settings.topicFeeds ?? [];
+  const saved = ('terms' in topic ? settings.topicFeeds : settings.zoneFeeds) ?? [];
   const stale = original !== JSON.stringify(saved.find((item) => item.id === id || topicKey(item) === topicKey(topic)));
   const full = !edit && feedLimitReached(settings);
-  const feed: TopicFeed = { ...topic, id, title: name.trim(), pinned };
-  const next = remove
-    ? removeFeedPreferences(
-        { ...removeBookShelfPin(settings, id), topicFeeds: saved.filter((item) => item.id !== id) },
-        id,
-      )
-    : {
-        ...settings,
-        topicFeeds: edit ? saved.map((item) => (item.id === id ? feed : item)) : [...saved, feed],
-        ...(tab && !edit ? { feedTabs: [...(settings.feedTabs ?? ['home', 'following']), id] } : {}),
-      };
+  const feed: SavedList = { ...topic, id, title: name.trim(), pinned };
+  const next = saveListFeed(settings, feed, remove, tab);
   const valid = isSidebarSettings(next);
   const locked = busy || full || stale || !valid;
   async function commit() {
@@ -353,15 +365,27 @@ function TopicForm({
   return (
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!busy}>
       <DialogTitle className="pe-8">
-        {remove ? m.library_collection_delete() : edit ? m.feeds_edit() : m.feeds_tune_new()}
+        {remove
+          ? m.library_collection_delete()
+          : edit
+            ? m.feeds_edit()
+            : 'terms' in topic
+              ? m.feeds_tune_new()
+              : m.feeds_zone_save()}
       </DialogTitle>
       <DialogDescription className="wrap-anywhere">
         {remove ? (
-          m.feeds_delete_confirm({ name: edit!.title })
-        ) : (
+          'terms' in topic ? (
+            m.feeds_delete_confirm({ name: edit!.title })
+          ) : (
+            m.feeds_zone_delete({ name: edit!.title })
+          )
+        ) : 'terms' in topic ? (
           <>
             {source} · <bdi>{topicName(topic)}</bdi>
           </>
+        ) : (
+          <bdi>{source}</bdi>
         )}
       </DialogDescription>
       {!remove && (
@@ -376,12 +400,10 @@ function TopicForm({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          {!edit && (
-            <label className="flex items-center gap-2">
-              <Checkbox checked={tab} onCheckedChange={setTab} disabled={busy} />
-              {m.feeds_topic_tab()}
-            </label>
-          )}
+          <label className="flex items-center gap-2">
+            <Checkbox checked={tab} onCheckedChange={setTab} disabled={busy} />
+            {m.feeds_topic_tab()}
+          </label>
           <label className="flex items-center gap-2">
             <Checkbox checked={pinned} onCheckedChange={setPinned} disabled={busy} />
             {m.feeds_pin()}

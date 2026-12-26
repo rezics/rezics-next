@@ -7,6 +7,7 @@ export type PinnableFeed =
   | FeedDefinition
   | FeedMix
   | NonNullable<SidebarSettings['topicFeeds']>[number]
+  | NonNullable<SidebarSettings['zoneFeeds']>[number]
   | NonNullable<SidebarSettings['searchFeeds']>[number];
 export type SourceKind = FeedDefinition['sources'][number];
 export type CollectionSource = NonNullable<FeedDefinition['collectionSources']>[number];
@@ -115,6 +116,7 @@ export function feedLimitReached(settings: SidebarSettings) {
     (settings.feeds?.length ?? 0) +
       (settings.feedMixes?.length ?? 0) +
       (settings.topicFeeds?.length ?? 0) +
+      (settings.zoneFeeds?.length ?? 0) +
       (settings.searchFeeds?.length ?? 0) >=
     32
   );
@@ -141,6 +143,7 @@ export function toggleFeedPin(settings: SidebarSettings, feed: PinnableFeed): Si
   const toggle = <T extends PinnableFeed>(item: T) => (item.id === feed.id ? { ...item, pinned: !item.pinned } : item);
   if ('query' in feed) return { ...settings, searchFeeds: (settings.searchFeeds ?? []).map(toggle) };
   if ('terms' in feed) return { ...settings, topicFeeds: (settings.topicFeeds ?? []).map(toggle) };
+  if ('zone' in feed) return { ...settings, zoneFeeds: (settings.zoneFeeds ?? []).map(toggle) };
   if ('stream' in feed) return { ...settings, feedMixes: (settings.feedMixes ?? []).map(toggle) };
   return saveDefinition(settings, feed.id, toggle(feed));
 }

@@ -119,11 +119,23 @@ export const feedCollections = createServerFn({ method: 'POST' })
   });
 
 const nodeId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,64}$/));
-const topicRequest = v.strictObject({
+const listAddress = v.strictObject({
+  id: subject,
+  route: v.pipe(
+    v.string(),
+    v.check((route) => zoneConfiguredRoute(route) === route),
+  ),
+  node: nodeId,
+  group: v.exactOptional(nodeId),
+});
+const selectionRequest = {
   subject,
   locale,
   revision: v.exactOptional(v.pipe(v.string(), v.regex(/^[1-9][0-9]*$/))),
   cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4864))),
+};
+const topicRequest = v.strictObject({
+  ...selectionRequest,
   terms: v.pipe(
     v.array(
       v.strictObject({
@@ -136,21 +148,11 @@ const topicRequest = v.strictObject({
     v.maxLength(2),
     v.check((terms) => new Set(terms.map(interestKey)).size === terms.length),
   ),
-  zone: v.exactOptional(
-    v.strictObject({
-      id: subject,
-      route: v.pipe(
-        v.string(),
-        v.check((route) => zoneConfiguredRoute(route) === route),
-      ),
-      node: nodeId,
-      group: v.exactOptional(nodeId),
-    }),
-  ),
+  zone: v.exactOptional(listAddress),
 });
 
 export const loadTopic = createServerFn({ method: 'POST' })
-  .validator(v.parser(topicRequest))
+  .validator(v.parser(v.union([topicRequest, v.strictObject({ ...selectionRequest, zone: listAddress })])))
   .handler(async ({ data }): Promise<TopicPage> => {
     if ((data.zone && data.cursor && !validZoneCursor(data.cursor)) || (!data.zone && data.revision))
       return { state: 'unavailable' };

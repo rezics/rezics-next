@@ -1,13 +1,6 @@
 import type { KernelClient } from '@rezics/client';
-import {
-  parseBookSelection,
-  pickText,
-  pickZoneName,
-  planReads,
-  platformRegistry,
-  walkStructuralContent,
-} from '@rezics/composition';
-import { pageText } from '../features/pages/shared';
+import { parseBookSelection, pickText, planReads, platformRegistry } from '@rezics/composition';
+import { zoneLists, zoneListName } from './zone-lists';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
 import { bookCatalogueSearchRequest, discoveryRequest } from '../search/search-request';
@@ -22,6 +15,8 @@ import {
   bookSearch,
   catalogueSearch,
   topicSelection,
+  zoneListSelection,
+  type ZoneList,
   type BookFacet,
   type CatalogueQuery,
   type TopicBook,
@@ -38,34 +33,29 @@ type Reader = {
   kernelSession?: string;
 };
 
-function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuery['terms'], locale: string): TopicPage {
+export function zoneTopicPage(
+  page: ReceivedZonePage,
+  zone: TopicZone,
+  terms: TopicQuery['terms'] | undefined,
+  locale: string,
+): TopicPage {
   const unavailable = { state: 'unavailable' } as const;
-  const primaryRoute = page.template.key;
+  const sourceList = zoneLists(page).get(zone.node);
   if (
+    !sourceList ||
     page.zone.id !== zone.id ||
-    page.template.scope !== 'route' ||
-    primaryRoute === null ||
-    (page.alias ?? primaryRoute) !== zone.route ||
-    !page.zone.navigation.some(({ route }) => route === primaryRoute)
+    (page.alias ?? sourceList.zone.route) !== zone.route ||
+    sourceList.zone.group !== zone.group
   )
-    return unavailable;
-  const nodes = [...walkStructuralContent(platformRegistry, page.document.content)];
-  const list = nodes.find(({ props }) => props.id === zone.node);
-  const group = nodes.find(
-    ({ type, props }) =>
-      type === 'BookTabs' &&
-      Array.isArray(props.children) &&
-      props.children.some((item) => item.props.id === zone.node),
-  );
+    return { state: 'denied' };
+  const { list } = sourceList;
+  const primaryRoute = sourceList.zone.route;
   if (
-    list?.type !== 'TypeList' ||
-    list.props.paged !== true ||
-    list.props.geo !== undefined ||
-    !Array.isArray(list.props.types) ||
-    list.props.types.length !== 1 ||
-    list.props.types[0] !== 'schema:Book' ||
-    group?.props.id !== zone.group ||
-    (group && group.props.active !== zone.node)
+    terms &&
+    (list.props.paged !== true ||
+      !Array.isArray(list.props.types) ||
+      list.props.types.length !== 1 ||
+      list.props.types[0] !== 'schema:Book')
   )
     return unavailable;
   // The page may have several lists and some may share a read. Only the requested node can supply this window.
@@ -74,8 +64,14 @@ function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuer
   if (!key) return unavailable;
   const slot = page.reads[key];
   const read = plan.reads[key];
-  const selected = parseBookSelection(topicSelection(zone, terms)).filters;
-  if (!selected || read?.kind !== 'search' || !appliesBookFilters(read.body.filter, selected)) return unavailable;
+  if (read?.kind !== 'search') return unavailable;
+  if (terms) {
+    if (!terms.length) return unavailable;
+    const selected = parseBookSelection(topicSelection(zone, terms)).filters;
+    if (!selected || !appliesBookFilters(read.body.filter, selected)) return unavailable;
+  }
+  if (slot?.status === 401 || slot?.status === 403 || slot?.status === 404 || slot?.status === 204)
+    return { state: 'denied' };
   if (slot?.status === 202) return { state: 'preparing' };
   if (slot?.status !== 200) return unavailable;
   const result = nativeTypeListPage(read, slot.body, list.props);
@@ -87,7 +83,7 @@ function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuer
       label && typeof label !== 'string' && row.labels[label.language] === label.value ? label.language : undefined;
     const title = pickText(row.labels, locale, fallback);
     const { context } = row.catalogue;
-    if (!context.target) continue;
+    if (!context.target && terms) continue;
     const authors =
       context.state === 'ready'
         ? context.creators
@@ -97,33 +93,38 @@ function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuer
         : [];
     books.push({
       id: row.id,
-      ...credit(authors, locale),
+      type: row.type,
+      ...(!context.target ? { withheldTarget: true as const } : {}),
+      ...(authors.length || context.state !== 'ready'
+        ? credit(authors, locale)
+        : { medium: pickText(context.medium, locale).text }),
       title: title.text,
       ...(title.lang ? { language: title.lang } : {}),
       summary: row.summary,
     });
   }
-  const source = [pickZoneName(page.zone, locale).text, pageText(list.props.title, locale).text]
-    .filter(Boolean)
-    .join(' · ');
+  const source = zoneListName(page, list, locale);
   return { state: 'ready', books, next: result.next, source, primaryRoute };
 }
 
 export async function readTopic(
   reader: Reader,
-  { zone, terms }: TopicQuery,
+  query: TopicQuery | ZoneList,
   cursor?: string,
   revision?: string,
 ): Promise<TopicPage> {
   const { client, locale, authorization, signal } = reader;
+  const { zone } = query;
+  const terms = 'terms' in query ? query.terms : undefined;
   if (zone) {
+    const selection = terms ? topicSelection(zone, terms) : zoneListSelection(zone);
     const outcome = await readZonePage(
       client,
       zone.id,
       {
         target: { route: zone.route },
         languages: [locale],
-        selection: topicSelection(zone, terms),
+        ...(selection ? { selection } : {}),
       },
       {
         ...(authorization ? { authorization, session: true } : {}),
@@ -140,7 +141,7 @@ export async function readTopic(
     return zoneTopicPage(outcome.page, zone, terms, locale);
   }
 
-  if (!authorization) return { state: 'denied' };
+  if (!authorization || !terms?.length) return { state: 'denied' };
   return readFilteredBooks(reader, bookSearch(terms, locale, cursor));
 }
 

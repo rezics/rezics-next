@@ -40,6 +40,15 @@ the host when several lists qualify. The browser requests only visible selection
 preserves the fixed filters and checks the list revision and destination on each read.
 The Zone configuration, shared presentation and authored order stay unchanged.
 
+Signed-in readers can [save a complete list](../apps/web/src/zones/list-feed.tsx) from a Zone.
+The feed reopens the native TypeList by Zone, configured route, node and active tab. The same
+action works for film, mixed and Book lists. A filtered Book selection keeps its own topic action.
+Editor previews, personal slots and geographic lists with separate map admission offer no list feed.
+The [reader](../apps/web/src/feeds/topic-read.ts) checks the current page and native descriptor again
+on each visit. It honors the Zone’s current filters, order, targets and continuations. A sparse page
+can still offer the next native window. A withdrawn source leaves the saved name and edit controls
+available without showing a replacement list. Opening the source returns to its mounted heading.
+
 **Selection and order are separate decisions.** A curator can choose which tag links appear.
 A facet can discover available values. An approved ranking can order tags by a specific measure.
 Each link opens the same scoped predicate for that tag. The order of works after the click belongs
