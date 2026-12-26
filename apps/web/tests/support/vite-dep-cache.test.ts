@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import {
   alignViteDepCacheToOptimizer,
   alignViteLockfileHashes,
@@ -23,7 +23,6 @@ import {
   viteLockfileHash,
   webViteOptimizerIdentity,
   webViteTestClientOptimizeDeps,
-  webViteTypeboxWorkerGraph,
   webViteWarmSsrEnvName,
   webViteWorkerSsrEnvironment,
   webViteWorkerSsrOptimizeDeps,
@@ -57,15 +56,7 @@ test('the default pre-bundle is vite optimize --force, not a second HTTP server'
   expect(webViteWorkerSsrEnvironment.optimizeDeps.noDiscovery).toBe(true);
 });
 
-test('the installed Elysia graph fails first on typebox/type and resolves it through TypeBox exports', () => {
-  const { first, typeboxRoot, elysiaRoot, include } = webViteTypeboxWorkerGraph;
-  expect(first.specifier).toBe('typebox/type');
-  expect(first.importer.startsWith(elysiaRoot)).toBe(true);
-  expect(first.importer).toContain(`${sep}elysia${sep}dist${sep}type${sep}`);
-  expect(first.resolved.startsWith(typeboxRoot)).toBe(true);
-  expect(first.resolved).toBe(join(typeboxRoot, 'build', 'type', 'index.mjs'));
-  expect(first.resolved.includes(`${sep}elysia${sep}dist${sep}type${sep}typebox${sep}`)).toBe(false);
-  expect(include).toContain('typebox/type');
+test('TypeBox worker dependencies contribute to the cache identity', () => {
   expect(webViteOptimizerIdentity.ssr.include).toContain('typebox/type');
   const withoutTypebox = {
     ...webViteOptimizerIdentity,

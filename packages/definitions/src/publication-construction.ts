@@ -6,7 +6,7 @@ const at = (pointer: string, key: string | number) =>
   `${pointer}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
 // Keep TypeBox's original schema engine as the diagnostic authority, including
 // branch-local contexts, traversal order and its eight-node diagnostic budget.
-// In pinned TypeBox 1.4.3 the only reduction over an input array is uniqueItems'
+// The installed TypeBox error engine only reduces an input array for uniqueItems'
 // duplicate-index collector. Its repeated accumulator spreads are quadratic.
 // A private diagnostic view supplies those exact indices with a linear Set walk;
 // the engine still decides whether that keyword runs and whether its error fits.

@@ -10,27 +10,23 @@ import { createServer as createViteServer, type Plugin, type ViteDevServer } fro
 import { resolveWebViteConfig } from './support/vite-config';
 import {
   bindViteDepCacheAlign,
-  elysiaTypeboxLiveModuleCode,
   viteEnvironmentDepHashes,
   webViteClientOptimizeDepsFor,
-  webViteTypeboxWorkerGraph,
   webViteWalkClientOptimizeDeps,
   webViteWarmSsrEnvName,
   webViteWorkerSsrOptimizeDeps,
   webViteWorkerSsrResolve,
 } from './support/vite-dep-cache.ts';
 import { createSettingsViteRuntime, settingsClientModuleGraph } from './support/settings-vite-runtime';
-import {
-  elysiaWorkerdTypebox,
-  resolveElysiaFamilyImport,
-  transformElysiaTypeboxLoader,
-} from '../vite-elysia-typebox.ts';
-
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = resolve(appRoot, '../..');
 const workerInclude = [...webViteWorkerSsrOptimizeDeps.include];
 const workerSelectorImport = 'use-sync-external-store/shim/with-selector';
-const typeboxGraph = webViteTypeboxWorkerGraph;
+const typebox = {
+  specifier: 'typebox/type',
+  importer: installedElysiaTypeFile('typebox-type-live.mjs'),
+  resolved: realpathSync(createRequire(import.meta.url).resolve('typebox/type')),
+};
 
 function pluginNames(config: Awaited<ReturnType<typeof resolveWebViteConfig>>): string[] {
   return (config.plugins ?? [])
@@ -44,36 +40,6 @@ function installedElysiaTypeFile(name: string): string {
   const require = createRequire(join(workspaceRoot, 'packages/client/package.json'));
   return realpathSync(join(dirname(require.resolve('elysia/package.json')), 'dist', 'type', name));
 }
-
-test('Worker Vite loads Elysia and Eden ESM and replaces TypeBox loaders with live re-exports', () => {
-  const clientPackage = join(workspaceRoot, 'packages/client/package.json');
-  const typeFile = installedElysiaTypeFile('typebox-type.mjs');
-  const valueFile = installedElysiaTypeFile('typebox-value.mjs');
-  const requireFile = installedElysiaTypeFile('typebox-value-require.mjs');
-  const typeJs = installedElysiaTypeFile('typebox-type.js');
-  const type = transformElysiaTypeboxLoader(readFileSync(typeFile, 'utf8'), typeFile);
-  const value = transformElysiaTypeboxLoader(readFileSync(valueFile, 'utf8'), valueFile);
-  const required = transformElysiaTypeboxLoader(readFileSync(requireFile, 'utf8'), requireFile);
-  if (!type || !value || !required) throw new Error('Elysia TypeBox loaders were not rewritten');
-  expect(type).toBe("export * from './typebox-type-live.mjs';\n");
-  expect(value).toBe("export * from './typebox-value-live.mjs';\n");
-  expect(required).toContain('requireTypebox = () => undefined');
-  expect(required).not.toContain('require("./typebox-value-ops.mjs")');
-  expect(transformElysiaTypeboxLoader(readFileSync(typeJs, 'utf8'), typeJs)).toBe(
-    "export * from './typebox-type-live.mjs';\n",
-  );
-  expect(resolveElysiaFamilyImport('elysia', clientPackage)).toMatch(/\/elysia\/dist\/index\.mjs$/);
-  expect(resolveElysiaFamilyImport('@elysia/eden', clientPackage)).toMatch(/\/@elysia\/eden\/dist\/index\.mjs$/);
-  expect(resolveElysiaFamilyImport('elysia/type', clientPackage)).toMatch(/\/elysia\/dist\/type\/exports\.mjs$/);
-  expect(resolveElysiaFamilyImport('react', clientPackage)).toBeNull();
-  const plugin = elysiaWorkerdTypebox();
-  expect(plugin.name).toBe('elysia-workerd-typebox');
-  const resolveId = plugin.resolveId;
-  const handler =
-    typeof resolveId === 'function' ? resolveId : resolveId && 'handler' in resolveId ? resolveId.handler : undefined;
-  if (typeof handler !== 'function') throw new Error('elysia-workerd-typebox is missing resolveId');
-  expect(handler.call(undefined, 'elysia')).toMatch(/\/elysia\/dist\/index\.mjs$/);
-});
 
 function isWithin(parent: string, child: string): boolean {
   const path = relative(parent, child);
@@ -401,13 +367,10 @@ test('SSR warm pre-bundles Worker includes without the Cloudflare plugin or work
     const aliases = config.environments?.ssr?.resolve?.alias;
     const typeboxAlias = Array.isArray(aliases)
       ? aliases.find(
-          (entry) =>
-            entry && typeof entry === 'object' && 'find' in entry && entry.find === typeboxGraph.first.specifier,
+          (entry) => entry && typeof entry === 'object' && 'find' in entry && entry.find === typebox.specifier,
         )
       : undefined;
-    expect(typeboxAlias && 'replacement' in typeboxAlias ? typeboxAlias.replacement : undefined).toBe(
-      typeboxGraph.first.resolved,
-    );
+    expect(typeboxAlias && 'replacement' in typeboxAlias ? typeboxAlias.replacement : undefined).toBe(typebox.resolved);
     expect(config.ssr).toMatchObject({ target: 'webworker', noExternal: true });
     const plugins = (config.plugins ?? []).flatMap((plugin) => (Array.isArray(plugin) ? plugin : [plugin]));
     expect(
@@ -491,23 +454,22 @@ test('Vite serves resolved workspace dependencies while keeping files outside it
 test('serve loads live Worker TypeBox exports and resolves the shared selector adapter', async () => {
   const config = await resolveWebViteConfig({ command: 'serve', mode: 'test' }, appRoot);
   const plugins = (config.plugins ?? []).flatMap((plugin) => (Array.isArray(plugin) ? plugin : [plugin]));
-  const typebox = plugins.find(
-    (plugin) =>
-      plugin !== null && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'web-worker-typebox-esm',
-  ) as
-    | {
-        applyToEnvironment?: (environment: { name: string }) => boolean;
-        load?: ((id: string) => unknown) | { handler: (id: string) => unknown };
-      }
-    | undefined;
-  const load = typeof typebox?.load === 'function' ? typebox.load : typebox?.load?.handler;
-  expect(typebox).toBeDefined();
-  expect(typebox?.applyToEnvironment?.({ name: 'ssr' })).toBe(true);
-  expect(typebox?.applyToEnvironment?.({ name: 'client' })).toBe(false);
-  const rewritten = load?.(typeboxGraph.first.importer) as { code?: string } | string | undefined;
-  const code = typeof rewritten === 'string' ? rewritten : rewritten?.code;
-  expect(code).toBe(elysiaTypeboxLiveModuleCode(typeboxGraph.first.importer));
-  expect(code).toContain('typebox-type-live.mjs');
+  const plugin = plugins.find(
+    (entry) => entry && typeof entry === 'object' && 'name' in entry && entry.name === 'elysia-workerd-typebox',
+  ) as {
+    resolveId: (id: string) => string | null;
+    load: (id: string) => { code: string } | null;
+  };
+  expect(plugin.resolveId('elysia')).toMatch(/\/elysia\/dist\/index\.mjs$/);
+  expect(plugin.resolveId('@elysia/eden')).toMatch(/\/@elysia\/eden\/dist\/index\.mjs$/);
+  expect(plugin.resolveId('elysia/type')).toMatch(/\/elysia\/dist\/type\/exports\.mjs$/);
+  expect(plugin.resolveId('react')).toBeNull();
+  for (const loader of ['typebox-type', 'typebox-value']) {
+    for (const extension of ['mjs', 'js']) {
+      const source = installedElysiaTypeFile(`${loader}.${extension}`);
+      expect(plugin.load(source)?.code).toBe(`export * from './${loader}-live.mjs';\n`);
+    }
+  }
 
   const selector = plugins.find(
     (plugin) => plugin !== null && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'web-selector-esm',
@@ -536,11 +498,7 @@ test('installed Worker configs bound SSR optimization and resolve ESM aliases an
         import { resolveConfig } from 'vite';
         const workerInclude = ${JSON.stringify(workerInclude)};
         const calendar = ['react-day-picker', 'date-fns', '@date-fns/tz'];
-        const typebox = ${JSON.stringify({
-          specifier: typeboxGraph.first.specifier,
-          importer: typeboxGraph.first.importer,
-          resolved: typeboxGraph.first.resolved,
-        })};
+        const typebox = ${JSON.stringify(typebox)};
         for (const command of ['serve', 'build']) {
           const config = await resolveConfig({ logLevel: 'silent' }, command, 'development');
           const targets = [['ssr', config.ssr.optimizeDeps]];

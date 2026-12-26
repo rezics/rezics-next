@@ -35,18 +35,16 @@ import { logWebStartupMemory, webStartupMemoryAdmitted } from './tests/native/na
 import {
   alignViteLockfileHashes,
   bindViteDepCacheAlign,
-  elysiaTypeboxLiveModuleCode,
   webViteClientOptimizeDepsFor,
   webViteSelectorShimAliases,
   webViteTestClientOptimizeDeps,
-  webViteTypeboxWorkerGraph,
   webViteWarmSsrEnvName,
   webViteWorkerSsrEnvironment,
   webViteWorkerSsrOptimizeDeps,
   type ViteDepCacheAlignEnvironment,
-  type ViteWorkerResolveAlias,
 } from './tests/support/vite-dep-cache.ts';
-import { elysiaWorkerdTypebox } from './vite-elysia-typebox.ts';
+import { packageRootOf } from './scripts/vite-packages.ts';
+import { elysiaWorkerdTypebox, typeboxAliases } from './vite-elysia-typebox.ts';
 
 const configuredInspectorPort = process.env.WORKER_INSPECTOR_PORT;
 const nativeWebHost = process.env.NATIVE_WEB_TEST_HOST;
@@ -70,24 +68,6 @@ function bunInstallRoot(resolved: string): string | undefined {
 function isWithinRoot(parent: string, child: string): boolean {
   const path = relative(parent, child);
   return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path));
-}
-
-function packageRootOf(resolved: string, name: string): string {
-  const needle = `${sep}node_modules${sep}${name.replaceAll('/', sep)}`;
-  const index = resolved.lastIndexOf(needle);
-  if (index !== -1) return resolved.slice(0, index + needle.length);
-  let current = resolved;
-  for (;;) {
-    try {
-      const listed = JSON.parse(readFileSync(join(current, 'package.json'), 'utf8')) as { name?: string };
-      if (listed.name === name) return current;
-    } catch {
-      // Walk toward the filesystem root until the named package directory is found.
-    }
-    const parent = dirname(current);
-    if (parent === current) return dirname(resolved);
-    current = parent;
-  }
 }
 
 function resolveInstalledPackage(name: string, fromFile: string): string | undefined {
@@ -191,13 +171,10 @@ const urlpatternPolyfillDir = dirname(urlpatternPolyfillCjs);
 const urlpatternPolyfillEsm = join(urlpatternPolyfillDir, 'index.js');
 const urlpatternPolyfillDistEsm = join(urlpatternPolyfillDir, 'dist/urlpattern.js');
 const urlpatternPolyfillAlias = { find: 'urlpattern-polyfill', replacement: urlpatternPolyfillEsm } as const;
-const workerResolveAliases: ViteWorkerResolveAlias[] = [urlpatternPolyfillAlias, ...webViteTypeboxWorkerGraph.aliases];
+const workerResolveAliases = [urlpatternPolyfillAlias, ...typeboxAliases];
 // Vite takes aliases from the top-level resolver for all environments, including prebundling.
 const webResolveAliases = [...workerResolveAliases, ...webViteSelectorShimAliases];
 const urlpatternPolyfillId = /urlpattern-polyfill/;
-const typeboxBareSpecifierId = /^typebox(?:\/|$)/;
-const typeboxAliasByFind = new Map(webViteTypeboxWorkerGraph.aliases.map((alias) => [alias.find, alias.replacement]));
-
 function filePathOf(id: string): string {
   return (id.split('?')[0] ?? id).replace(/\\/g, '/');
 }
@@ -685,26 +662,6 @@ export default defineConfig((context) => {
             pinWorkerResolveAliases(environment.resolve);
             pinWorkerSsrOptimizeDeps(environment);
           }
-        },
-      },
-      {
-        // Elysia's default TypeBox stubs call require("typebox/type"). Workerd has no sync loader, so the Worker
-        // loads the sibling live ESM and aliases those subpaths to installed TypeBox exports.
-        name: 'web-worker-typebox-esm',
-        enforce: 'pre',
-        applyToEnvironment(environment) {
-          return environment.name !== 'client';
-        },
-        resolveId: {
-          filter: { id: typeboxBareSpecifierId },
-          handler(id) {
-            return typeboxAliasByFind.get(id);
-          },
-        },
-        load(id) {
-          const code = elysiaTypeboxLiveModuleCode(id);
-          if (!code) return null;
-          return { code, map: null };
         },
       },
       // Before the denied-dependency loader, which returns raw file contents for denied paths.

@@ -290,8 +290,11 @@ reuses the shared run server's Vite cache directory when one is advertised. The 
 header and imports no test runtime, so no request header can inject origin, API or Auth bindings. The Worker SSR
 pre-bundle lists every CommonJS package a graph walk of the Worker entry reaches (`react-dom/server`, `satori/standalone`,
 and the shared nested dependencies), or the selector plugin replaces it at load (TipTap's `use-sync-external-store`
-shims). Decision: Worker Vite aliases Elysia's installed `typebox/*` imports to TypeBox package exports and loads the
-live ESM TypeBox stubs, so workerd never resolves `typebox/type` as `elysia/dist/type/typebox/type`. The Worker runner cannot evaluate CommonJS unbundled.
+shims).
+
+Vite resolves Elysia, Eden and TypeBox from their installed ESM exports. Both client and Worker graphs use
+Elysia's live TypeBox modules to avoid synchronous Node loaders in workerd. The Worker optimizer and its aliases
+share the same list of public TypeBox exports, independent of Elysia's internal import order.
 
 Browser tests wait for `html[data-hydrated]` before interacting with a page.
 Browser tests start the dev server through `tests/support/dev-server.ts`, whose errors name the phase that failed; a test never imports another test file.
