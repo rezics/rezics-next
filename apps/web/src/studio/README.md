@@ -944,7 +944,7 @@ and labels use complete messages with arguments; authored titles, occurrence IDs
 unchanged. Reuse existing release, direct-move, part and revision messages where their meanings match. Keep the
 shared Selects, exact selection, focus, nested moves and explicit removal confirmation unchanged.
 
-Sources read before design: this owner document, [Web Goal](../../../../docs/areas/web.md), `book-organizer.tsx`,
+Sources read before design: this owner document, [Web area](../../../../docs/areas/web.md), `book-organizer.tsx`,
 the existing related messages in all eight installed catalogues, and `studio-book-placement.test.tsx` /
 `studio-book-selection.test.tsx`. The base localizes release selection and direct Move to fields; the remaining
 outline controls need message-backed labels. No producer or generated-output change is required.

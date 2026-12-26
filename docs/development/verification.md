@@ -94,7 +94,7 @@ Use real APIs, workers and migrated storage with deterministic adapters for exte
 Cover browser behavior in the browser. Follow the [Storybook catalogue](storybook.md#catalogue-and-ownership)
 for representative states. List new stories and API evidence in the brief and map exact outcomes in the
 [page inventory](page-stories.md). Compare page data with the seeded product and native API for the same
-visitor. [Page data checker](../../scripts/docs/page-data.md#page-data-check) ·
+visitor. [Page data checker](../../scripts/docs/page-data.md) ·
 [Web recordings](../../apps/web/README.md#storybook-and-page-recordings)
 
 ## Continuous development checks

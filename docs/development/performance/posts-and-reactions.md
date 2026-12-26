@@ -1021,7 +1021,7 @@ controls or post-acknowledgement choices and any reduction that only relocates t
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
-the [integrated Goal walk](../../areas/performance.capabilities.md#first-public-journey-evidence).
+the [first-public diagnostic walk](../../areas/performance.capabilities.md#first-public-journey-evidence).
 The registered B attempt `mxjqeggp-9393a7c4` used source
 `653f84765c7d36e37c52dcba60a0a93335cf8c70` with dev at
 `899053053a7eb70eac4f9cca278acf7f5225ac63`. The launcher rejected the missing Goal worker

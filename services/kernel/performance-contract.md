@@ -4,7 +4,7 @@ This owner defines shared finite bounds and native growth measurement. Product o
 module's Cost section. Library domain composition (contract, core, application, adapters and
 `composition/library.ts`) is recorded in [Library](src/library/README.md#module-layers-and-measured-boundary) and
 [Library performance](src/library/performance-contract.md). [Performance acceptance](../../docs/areas/performance.capabilities.md) owns scenarios; the
-[Performance Goal](../../docs/areas/performance.md) owns the outcome.
+[Performance area](../../docs/areas/performance.md) owns the outcome.
 
 ## Content publication source map
 
@@ -59,8 +59,10 @@ fanout 1/8/64 keeps indexed equality deletes. Variable families grow independent
 families stay one row and vary admitted bytes on harness scales 1/8/64 mapped to 1,024/8,192/65,536; mixed-maximum
 and sparse/deep selected identities grow unrelated workflow/payload history at 64/512/4096. Nested FK work is four
 engine statements inside status delete. Measured nonempty batches are five application statements plus two control;
-owned inventory is read after capture. Installed `retireWorkflow` uses unlimited `withDbRetry`; finite invocation
-stays open with Accounts SDK owner e18b. Bound revision
+owned inventory is read after capture. The [Auth SDK adapter](../auth/src/sdk-retirement-fence.ts)
+calls `retireWorkflow(id, invocation)` with the original deadline and dispatch budget. Verify the
+[retention outcome](../../docs/areas/performance/lifecycle.md#auth-workflow-retention) separately.
+Bound revision
 `e06e70f8c26d1f3175633ca1ecf08507f0ccd5b0` passed empty 0/1, short 90/5+2, full/backlog 107304/5+2, operations fanout
 90/160/720, sweep 41868/10+4; selector Index Only Scan; background 0. This complete outcome distinguishes those
 already-passing series from the family/byte/mixed/sparse cascade proof. Folded notice envelopes and walk occupancy

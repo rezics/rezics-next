@@ -3,10 +3,9 @@
 Commerce owns offers, orders, payment evidence, benefit entitlements and creator royalty statements. The
 [system boundary and release status](../../../../docs/commerce.md#system-boundary-and-release-status) governs all
 APIs and journeys: Commerce is closed and inactive by default. This contract retains purchase behavior for work
-explicitly requested by the maintainer. The [Commerce Goal](../../../../docs/areas/commerce.md)
-owns delivery, native acceptance and promotion requirements. [Library and Collections](../../../../docs/library/README.md)
-owns personal facts; the separate [Library Goal](../../../../docs/areas/library.md) retains those obligations under
-the same commerce manager. [Future modules](../../../../docs/commerce-modules.md) owns the unimplemented financial
+explicitly requested by the maintainer. See [Commerce acceptance](../../../../docs/areas/commerce.md)
+for release conditions. [Library and Collections](../../../../docs/library/README.md)
+owns personal facts with [separate acceptance](../../../../docs/areas/library.md). [Future modules](../../../../docs/commerce-modules.md) owns the unimplemented financial
 module map. Specified behavior, source presence, native proof and delivery on main are separate states.
 
 ## What is bought

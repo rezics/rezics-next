@@ -9,8 +9,8 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 - Follow [phase ownership](delivery.md#implementation-and-acceptance) and [check selection](verification.md#check-selection-and-failures).
   Update affected assertions in the assigned acceptance phase and respect frozen files.
-- Use the open session and a long yield for foreground commands. For asynchronous wrapper checks, return the check
-  ID and let the controller wake the session.
+- Keep a foreground command in the open session. For a check running on another host, save its receipt
+  and [recover the result](../../scripts/README.md) before reporting an outcome.
 - Apply [test value](verification.md#test-value) to the cases you encounter while changing behaviour. Reuse
   existing evidence, close distinct gaps and clean up ineffective checks. Keep [review stories](storybook.md)
   at rest. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) for execution.
@@ -60,9 +60,15 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Owners and subagents
 
-- Give helpers the files, question and deliverable. They return findings and reuse established evidence.
-- Reactivate finished helpers with `followup_task` and verify they are running before waiting for a new deliverable.
-- Schedule periodic wakes only when each can produce a decision or landed work.
+- Keep small tasks with the parent. [Discuss open outcomes](delivery.md#before-assigning-work) and read
+  the full reply before assigning implementation. Reuse active owners and [existing decisions](delivery.md#reuse-a-decision).
+- Follow [visible dispatch and continuity](delivery.md#visible-dispatch-and-continuity). Managers and owners
+  can open a native thread when authorized and the work needs its own owner. Give each helper the files,
+  outcome and [return path](delivery.md#worker-questions). Omit standing instructions and reminders.
+- Prefer `fork_turns="none"` for independent work. Use `fork_turns="all"` if reconstructing essential
+  discussion would be costly. Use `followup_task` to resume an existing helper.
+- Use the [project model](../../.codex/config.toml) for implementation, parallel work and review.
+  Choose reasoning effort based on complexity, uncertainty and consequences. Reassess as evidence changes.
 
 ## Limits
 

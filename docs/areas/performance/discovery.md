@@ -37,8 +37,11 @@ inequality separately. It answers a different question.
 Run the public Book and Recipe filters on every surface below. Anonymous and
 Alice can use the public surfaces. Only Alice uses her private populations,
 her completed-session filter or her bulk selection. Deny anonymous private-history
-requests. Distinguish hidden Subject, hidden Source, revoked credentials, a
-valid suspended bearer (`403 account_suspended`) and genuine exhaustion.
+requests. Distinguish a hidden Subject or Source from genuine exhaustion. A
+[pre-suspension bearer](../../../services/kernel/test/library/support/released-library-population.md)
+receives `401 invalid_credentials` with an `invalid_token` challenge. The
+[defensive suspension case](../../../services/kernel/test/performance/composed-discovery-user-cases.test.ts)
+covers `403 account_suspended` separately.
 
 | Surface | Population and observable behavior |
 | --- | --- |

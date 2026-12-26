@@ -1,7 +1,7 @@
 # Runtime performance: architecture and evidence
 
 This is the cross-module investigation record for the first-public capacity goal. It connects measured failures to
-the code and resource that can cause them. It does not replace the [Performance Goal](../../areas/performance.md),
+the code and resource that can cause them. It does not replace the [Performance area](../../areas/performance.md),
 the [Kernel performance contract](../../../services/kernel/performance-contract.md), or owner rules for authority,
 consistency and growth. The [historical cost audit](../../research/performance-cost-audit.md) inventories broader
 logical growth; its baseline counts are not current runtime measurements.
