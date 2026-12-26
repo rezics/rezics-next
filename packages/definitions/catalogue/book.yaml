@@ -333,16 +333,32 @@ slots:
     multivalued: true
     annotations:
       datatype: wikibase-item
-      qualifiers: position listingPart
+      qualifiers: position listingPart chapterKind
       relation_group: membership
       inverse: rezics:chapterOf
       relation_order: position
       relation_slot_key: wdt:P642
       acyclic: true
+  chapterKind:
+    slot_uri: rezics:chapterKind
+    description: The chapter’s role at this placement in this table of contents.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
   hostedChapter:
     slot_uri: rezics:hostedChapter
     description: A canonical REZICS reader address for one publication, placement, revision and language.
     multivalued: true
+    annotations:
+      datatype: string
+      qualifiers: chapterPlacement
+  chapterPlacement:
+    slot_uri: rezics:chapterPlacement
+    description: The exact catalogue placement statement selected for this published occurrence.
+    pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     annotations:
       datatype: string
   wordCount:

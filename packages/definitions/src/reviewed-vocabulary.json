@@ -925,5 +925,192 @@
         "citations": ["https://github.com/bangumi/Archive/releases/download/archive/dump-2026-10-20.210332Z.zip"]
       }
     ]
+  },
+  {
+    "key": "chapter-kind-scheme",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "",
+    "type": "skos:ConceptScheme",
+    "labels": {
+      "en": "Chapter type",
+      "de": "Kapitelart",
+      "es": "Tipo de capítulo",
+      "fr": "Type de chapitre",
+      "ja": "章の種類",
+      "ko": "장 유형",
+      "zh-Hans": "章节类型",
+      "zh-Hant": "章節類型"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
+  },
+  {
+    "key": "chapter-kind-main",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "main",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Main text",
+      "de": "Haupttext",
+      "es": "Texto principal",
+      "fr": "Texte principal",
+      "ja": "本編",
+      "ko": "본편",
+      "zh-Hans": "正文",
+      "zh-Hant": "正文"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind/main"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind/main",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "chapter-kind-scheme",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
+  },
+  {
+    "key": "chapter-kind-extra",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "extra",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Extra",
+      "de": "Zusatzkapitel",
+      "es": "Extra",
+      "fr": "Bonus",
+      "ja": "番外編",
+      "ko": "외전",
+      "zh-Hans": "番外",
+      "zh-Hant": "番外"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind/extra"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind/extra",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "chapter-kind-scheme",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
+  },
+  {
+    "key": "chapter-kind-prologue",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "prologue",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Prologue",
+      "de": "Prolog",
+      "es": "Prólogo",
+      "fr": "Prologue",
+      "ja": "序章",
+      "ko": "프롤로그",
+      "zh-Hans": "序章",
+      "zh-Hant": "序章"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind/prologue"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind/prologue",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "chapter-kind-scheme",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
+  },
+  {
+    "key": "chapter-kind-epilogue",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "epilogue",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Epilogue",
+      "de": "Epilog",
+      "es": "Epílogo",
+      "fr": "Épilogue",
+      "ja": "終章",
+      "ko": "에필로그",
+      "zh-Hans": "尾声",
+      "zh-Hant": "尾聲"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind/epilogue"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind/epilogue",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "chapter-kind-scheme",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
+  },
+  {
+    "key": "chapter-kind-appendix",
+    "schemeURI": "https://rezics.com/schemes/chapter-kind",
+    "literalMember": "appendix",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Appendix",
+      "de": "Anhang",
+      "es": "Apéndice",
+      "fr": "Annexe",
+      "ja": "付録",
+      "ko": "부록",
+      "zh-Hans": "附录",
+      "zh-Hant": "附錄"
+    },
+    "metadata": {
+      "name": "REZICS chapter types",
+      "url": "https://rezics.com/schemes/chapter-kind/appendix"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/chapter-kind/appendix",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "chapter-kind-scheme",
+        "citations": ["https://rezics.com/schemes/chapter-kind"]
+      }
+    ]
   }
 ]

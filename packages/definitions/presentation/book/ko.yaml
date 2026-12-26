@@ -3,6 +3,8 @@ types:
   schema:Book: '책'
   bf:Instance: 판
 properties:
+  rezics:chapterKind: '장 유형'
+  rezics:chapterPlacement: '목차 항목'
   rezics:chapter: '장'
   rezics:hostedChapter: '공개된 본문'
   schema:wordCount: '단어 수'
@@ -148,6 +150,8 @@ libraryProfiles:
         lent: '대여 중'
         disposed: '처분함'
 propertyDescriptions:
+  rezics:chapterKind: '이 목차에서 해당 장이 맡는 역할입니다.'
+  rezics:chapterPlacement: '공개된 장과 정확히 일치하는 목차 항목입니다.'
   rezics:chapter: '이 책이나 판본의 목차에 있는 장입니다.'
   rezics:hostedChapter: 'REZICS 리더에서 해당 장의 정확한 판본을 여는 링크입니다.'
   schema:wordCount: '책 작품의 정확한 단어 수를 단위 없는 정수로 기록합니다. 글자 수나 판본의 페이지 수와 구별합니다.'

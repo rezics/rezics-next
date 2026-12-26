@@ -3,6 +3,8 @@ types:
   schema:Book: 書籍
   bf:Instance: 版
 properties:
+  rezics:chapterKind: '章の種類'
+  rezics:chapterPlacement: '目次の項目'
   rezics:chapter: '章'
   rezics:hostedChapter: '公開された本文'
   schema:wordCount: '単語数'
@@ -148,6 +150,8 @@ typeDescriptions:
   schema:Book: '特定の版、翻訳、個人の所蔵本から独立した書籍の作品。'
   bf:Instance: '特定の翻訳版など、独立して識別される書籍の刊行版。個人の所蔵本とは別です。'
 propertyDescriptions:
+  rezics:chapterKind: 'この目次での章の位置づけ。'
+  rezics:chapterPlacement: '公開された章に対応する目次の項目。'
   rezics:chapter: 'この書籍または版の目次にある章です。'
   rezics:hostedChapter: 'REZICS リーダーで該当する版の章を開くリンクです。'
   schema:wordCount: '書籍作品の正確な単語数を単位なしの整数で示します。文字数や版のページ数とは区別します。'

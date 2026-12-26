@@ -1,3 +1,4 @@
+import { requireChapterKindClaims } from './chapter-kind-claims.ts';
 import {
   birthFields,
   simpleBookFacts,
@@ -129,6 +130,7 @@ export async function createSubject(
     idempotencyKey: string;
     digest: Uint8Array;
     item: unknown;
+    routeKey?: Uint8Array;
     release: DefinitionReleaseSelection;
     authorize?: AccessCheck;
     authorization?: CommandAuthorization;
@@ -186,7 +188,12 @@ export async function createSubject(
   // Let Core resolve its receipt under current authorization before returning that error.
   const validated = hasVerifiedReleaseDigest(release.release, release.digest) ? checked : undefined;
   const body = async (tx: CommandTransaction, { transactionId }: { transactionId: string }) => {
-    const result = await writeSubjectNative(tx, transactionId, { target, item, release }, { validated });
+    const result = await writeSubjectNative(
+      tx,
+      transactionId,
+      { target, item, release },
+      { validated, routeKey: options.routeKey },
+    );
     // Access supplies the admitted identity; bind every actual event, including publication events.
     await declareCommandHistory(tx, CREATE_SUBJECT, {
       response: { artifactType: 'command-receipt/v1', accounts: [] },
@@ -235,7 +242,7 @@ async function writeSubjectNative(
   tx: CommandTransaction,
   transactionId: string,
   options: SubjectWriteOptions,
-  ordinaryCreate?: { validated: ReturnType<typeof checkSubjectInput> | undefined },
+  ordinaryCreate?: { routeKey?: Uint8Array | undefined; validated: ReturnType<typeof checkSubjectInput> | undefined },
 ) {
   const opening = ordinaryCreate && openedSubject(tx);
   if (!opening) await admitIdentityTerminalCapture(tx, [options.target.id]);
@@ -305,6 +312,8 @@ async function writeSubjectNative(
       : [{ pointer: item.pointer, code: 'out_of_range' as const }];
   });
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
+  if (input.statements && Object.hasOwn(input.statements, 'rezics:chapter'))
+    await requireChapterKindClaims(tx, ordinaryCreate?.routeKey ?? options.routeKey, facts);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
   const nativeLabel =

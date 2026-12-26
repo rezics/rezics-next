@@ -3,6 +3,8 @@ types:
   schema:Book: 'libro'
   bf:Instance: 'edición'
 properties:
+  rezics:chapterKind: 'Tipo de capítulo'
+  rezics:chapterPlacement: 'Entrada del índice'
   rezics:chapter: 'capítulo'
   rezics:hostedChapter: 'Texto publicado'
   schema:wordCount: 'número de palabras'
@@ -182,6 +184,8 @@ libraryProfiles:
         lent: 'Prestado'
         disposed: 'Desprendido'
 propertyDescriptions:
+  rezics:chapterKind: 'La función de este capítulo en este índice.'
+  rezics:chapterPlacement: 'La entrada exacta del índice que corresponde a este capítulo publicado.'
   rezics:chapter: 'Un capítulo del índice de este libro o edición.'
   rezics:hostedChapter: 'El enlace del lector de REZICS a la versión publicada exacta del capítulo.'
   schema:wordCount: 'Número exacto de palabras de la obra como entero sin unidad; no caracteres ni páginas de una edición.'

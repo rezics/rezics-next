@@ -750,7 +750,7 @@ test('seed remaining request names the prepared classification create without bo
       source: 'rezics_reviewed_vocabulary',
       externalId: 'v1:reviewed-episode-type-1',
       nativeType: 'skos:Concept',
-      converter: 'reviewed-vocabulary@1',
+      converter: 'reviewed-vocabulary@2',
       journalState: 'prepared' as const,
       status: 503,
       type: 'https://rezics.com/problems/transaction_retry_exhausted',
