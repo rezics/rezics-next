@@ -1,5 +1,6 @@
 // Run in a disposable Bun process after building Vault Web. No network or development credentials.
 import assert from 'node:assert/strict';
+import { vaultId } from '@rezics/browser-contract/workspace';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 const issuer = 'https://auth.example.org';
 const origin = 'https://vault.example.org';
@@ -164,13 +165,24 @@ const approved = await handle(
 );
 assert.deepEqual(await approved.json(), { approved: true });
 assert.equal(approvals, 2);
+const bundled = (id: string, subject: string) =>
+  handle(
+    new Request(origin + '/auth/vault', {
+      method: 'POST',
+      body: new URLSearchParams([...body.entries(), ['account', subject]]),
+      headers: { cookie: session, origin: 'chrome-extension://' + id, accept: 'application/json' },
+    }),
+  );
+assert.equal((await bundled(vaultId, 'another')).status, 403);
+assert.equal((await bundled('untrusted', account)).status, 403);
+assert.equal((await bundled(vaultId, account)).status, 200);
 assert.equal((await visit('/', session)).status, 200);
 // A stale grant invalidates the whole session. Check both entry points independently.
 const otherSession = cookie(await login());
 grant = secret();
 assert.equal((await visit('/auth/session', otherSession)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
-assert.equal(approvals, 2);
+assert.equal(approvals, 3);
 
 // A protected session cannot approve a code before the exact issuer review or replay the callback.
 protectedLogin = true;
@@ -183,10 +195,10 @@ const decision = await visit(
 );
 assert.equal(decision.headers.get('location'), issuer + '/vault-pair#' + review);
 assert.equal((await visit('/auth/vault/confirmed?review=' + crypto.randomUUID(), protectedBrowser)).status, 403);
-assert.equal(approvals, 2);
+assert.equal(approvals, 3);
 assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 200);
 assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 403);
-assert.equal(approvals, 3);
+assert.equal(approvals, 4);
 assert.equal(
   (await visit('/auth/continue?review=' + handoff, protectedBrowser)).headers.get('location'),
   '/#handoff=' + handoff,
@@ -222,4 +234,4 @@ const expired = cookie(await login());
 live = false;
 assert.equal((await visit('/auth/session', expired)).status, 400);
 assert.equal((await login()).status, 400);
-assert.equal(approvals, 3);
+assert.equal(approvals, 4);

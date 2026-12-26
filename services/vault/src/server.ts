@@ -1,4 +1,5 @@
-import { mutationMessage } from '@rezics/vault/protocol';
+import { provision, release, validateCustody } from './managed.ts';
+import { domainOf, mutationMessage } from '@rezics/vault/protocol';
 import { verifySignature } from './store.ts';
 import { Elysia, NotFound, ParseError, ValidationError } from 'elysia';
 import { Pool } from 'pg';
@@ -124,9 +125,9 @@ function stop(): never {
 
 async function authorized<T>(
   request: Request,
-  work: (s: Session, identity: Identity, digest: string) => T | Promise<T>,
+  work: (s: Session, identity: Identity, digest: string, created: boolean) => T | Promise<T>,
   body?: unknown,
-  scope: 'vault' | 'stream' | 'hint' | 'recovery' | 'request' | Profile = 'vault',
+  scope: 'vault' | 'stream' | 'hint' | 'recovery' | 'emergency' | 'request' | 'managed' | Profile = 'vault',
 ): Promise<T> {
   const streaming = scope === 'stream' || scope === 'hint';
   const credentials = await authenticate(request, body, streaming ? scope : undefined);
@@ -142,11 +143,19 @@ async function authorized<T>(
     // Sign-out and expiry can race the external access check.
     requireThat(
       await tx.first(
-        'SELECT 1 FROM vault_sessions WHERE digest=$1 AND expires>clock_timestamp() FOR SHARE',
+        `SELECT 1 FROM vault_sessions WHERE digest=$1 AND expires>clock_timestamp()
+           AND (domain='independent' OR released IS NOT NULL OR $2) FOR ${scope === 'managed' ? 'UPDATE' : 'SHARE'}`,
         credentials.digest,
+        scope === 'managed',
       ),
       401,
     );
+    const managed = credentials.domain === 'managed';
+    if (scope === 'managed') requireThat(managed && !delegation, 403);
+    if (managed) {
+      requireThat(!delegation && typeof scope !== 'object' && scope !== 'request' && scope !== 'recovery', 403);
+    }
+    const created = scope === 'managed' && (await provision(tx, credentials.digest, credentials.account));
     const profile = typeof scope === 'object' ? scope : undefined;
     const account = delegation
       ? await delegatedAccount(tx, delegation, credentials.account, credentials.device)
@@ -157,6 +166,7 @@ async function authorized<T>(
       account,
       credentials.device,
       credentials.installation,
+      credentials.domain,
       profile,
       streaming,
     );
@@ -166,15 +176,15 @@ async function authorized<T>(
     }
     // Create, cancel and single-use claim can run while locked.
     // These operations require the specific installation and session. Authority follows the handler, independently of URL spelling.
-    if (request.method !== 'GET' && scope !== 'request') {
+    if (request.method !== 'GET' && scope !== 'request' && scope !== 'managed') {
       const signature = request.headers.get('X-Vault-Proof');
       requireThat(signature && signature.length === 88, 403);
       const message = await mutationMessage(session.device, request.method, url.pathname + url.search, body);
       await verifySignature(identity.signingKey, signature, message);
     }
-    const result = await work(session, identity, credentials.digest);
+    const result = await work(session, identity, credentials.digest, created);
     await db.query('COMMIT');
-    if (scope === 'recovery' && session.changed.size) alertAfterCommit();
+    if ((scope === 'recovery' || scope === 'emergency') && session.changed.size) alertAfterCommit();
     if (session.changed.size) {
       for (const listener of subscribers) {
         if (!session.changed.has(listener.actor)) continue;
@@ -242,6 +252,14 @@ const app = new Elysia()
     return { ok: true };
   })
   .use(identityRoutes)
+  .post('/v1/login/managed', ({ request, body }) =>
+    authorized(
+      request,
+      (s, profile, digest, created) => release(s, profile, digest, input.managed(body), created),
+      body,
+      'managed',
+    ),
+  )
   .get('/v1/sync', ({ request }) =>
     authorized<SyncOverview>(request, async (s, profile) => ({
       profile,
@@ -251,9 +269,16 @@ const app = new Elysia()
       emergency: s.delegated ? [] : await emergencyList(s),
     })),
   )
-  .post('/v1/emergency', ({ request, body }) => recoveryCall(request, (s) => emergency(s, input.emergency(body)), body))
+  .post('/v1/emergency', ({ request, body }) =>
+    authorized(request, (s) => emergency(s, input.emergency(body)), body, 'emergency'),
+  )
   .get('/v1/emergency/audit', ({ request, query }) =>
-    recoveryCall(request, (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before))),
+    authorized(
+      request,
+      (s) => emergencyAudit(s, query.before === undefined ? null : input.count(query.before)),
+      undefined,
+      'emergency',
+    ),
   )
   .get('/v1/profile', ({ request }) => authorized(request, (_, identity) => identity))
   .get('/v1/recovery/trust/:id', ({ request, params }) =>
@@ -306,7 +331,13 @@ const app = new Elysia()
       body,
     ),
   )
-  .get('/v1/people/:id', ({ request, params }) => authorized(request, (s) => person(s.tx, input.id(params.id))))
+  .get('/v1/people/:id', ({ request, params }) =>
+    authorized(request, (s) => {
+      const id = input.id(params.id);
+      requireThat(domainOf(id) === domainOf(s.actor), 403);
+      return person(s.tx, id);
+    }),
+  )
   .get('/v1/devices', ({ request }) => authorized(request, devices))
   .put('/v1/devices/:id/label', ({ request, params, body }) =>
     authorized(
@@ -414,6 +445,7 @@ async function start() {
   if (!process.env.DATABASE_URL) throw Error('Missing DATABASE_URL');
   if (process.env.VAULT_RECOVER !== '1') {
     const site = hosted();
+    if (site) validateCustody();
     if (process.env.VAULT_REQUIRE_HOSTED === 'true' && (!site || !origins.has(site.website.origin)))
       throw Error('Expected hosted Vault bindings and the Web origin');
   }
@@ -430,6 +462,8 @@ async function start() {
   await lease.query('SELECT chunks,file_version FROM vault_revisions LIMIT 0');
   for (const table of ['vault_pairing', 'vault_sessions', 'vault_devices'])
     await lease.query(`SELECT installation FROM ${table} LIMIT 0`);
+  for (const table of ['vault_pairing', 'vault_sessions', 'vault_profiles'])
+    await lease.query(`SELECT domain FROM ${table} LIMIT 0`);
   await reconcile(tx);
   if (process.env.VAULT_RECOVER === '1') {
     await clearEmergency(tx);

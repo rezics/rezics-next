@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex};
 use storage::{Records, Storage};
 use tauri::{Manager, State};
 
+struct DataRoot(std::path::PathBuf);
+
 type Shared<T> = Arc<Mutex<T>>;
 type Response<T> = Result<T, &'static str>;
 
@@ -45,6 +47,25 @@ async fn vault_request(state: State<'_, Shared<Vault>>, request: String) -> Resp
 }
 
 const READ: &str = "Vault changed or storage is unavailable. Reopen the vault and try again.";
+
+#[tauri::command]
+fn vault_scope(root: State<'_, DataRoot>) -> Response<String> {
+    storage::scope(&root.0).map_err(|_| READ)
+}
+
+#[tauri::command]
+async fn vault_select(
+    root: State<'_, DataRoot>,
+    state: State<'_, Shared<Storage>>,
+    scope: String,
+) -> Response<()> {
+    let data = root.0.clone();
+    blocking(state, move |db| {
+        *db = storage::select(&data, &scope).map_err(|_| READ)?;
+        Ok(())
+    })
+    .await
+}
 
 #[tauri::command]
 async fn vault_manifest(state: State<'_, Shared<Storage>>) -> Response<Option<String>> {
@@ -188,7 +209,8 @@ pub fn run() {
             device::watch(app.handle());
             let data = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data)?;
-            let storage = Storage::open(&data.join("vault.sqlite3"))?;
+            let storage = Storage::open(&storage::active_database(&data)?)?;
+            app.manage(DataRoot(data));
             app.manage(Arc::new(Mutex::new(storage)));
             Ok(())
         })
@@ -223,6 +245,8 @@ pub fn run() {
             device::vault_supports_device_lock,
             device::vault_device_key,
             device::vault_remove_device_key,
+            vault_scope,
+            vault_select,
             vault_manifest,
             vault_scan,
             vault_count,

@@ -35,7 +35,7 @@ def prepare(bundle, name, android):
     # Chromium allows component extensions in Incognito by default.
     manifest["incognito"] = "not_allowed"
     if name == "vault":
-        manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
+        manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*", "https://vault.rezics.com/*"]
     else:
         if not all((bundle / file).is_file() for file in ("assistant.html", "mark.png", "ask.png")):
             raise ValueError("Workspace is missing the browser assistant")

@@ -85,6 +85,8 @@ fn main() {
         "vault_supports_device_lock",
         "vault_device_key",
         "vault_remove_device_key",
+        "vault_scope",
+        "vault_select",
         "vault_manifest",
         "vault_scan",
         "vault_count",

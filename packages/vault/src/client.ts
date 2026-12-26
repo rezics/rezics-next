@@ -127,6 +127,11 @@ export type PasswordChoice =
   | { use: 'device'; password: string; recovery: boolean; devicePassword: string };
 export type State = {
   ready: boolean;
+  selection?: 'managed' | 'independent' | 'local';
+  managed?: boolean;
+  archivePassword?: boolean;
+  personal?: string;
+  automaticLogin?: boolean;
   unsent: number;
   locked: boolean;
   profileLocks?: number;
@@ -214,6 +219,9 @@ export type BackupCheck = {
 export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
+  switchProfile(selection: 'managed' | 'independent' | 'local'): Promise<void>;
+  setArchivePassword(password: string): Promise<void>;
+  personalDestruction(): Promise<string>;
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string | null): Promise<string>;
   finishSetup(recovery: string, approver: boolean): Promise<void>;

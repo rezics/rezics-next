@@ -22,7 +22,9 @@ Allow at least 350 KiB for a single encoded attachment chunk.
 Keep the following settings in a private environment file outside the image and repository. For local
 development use the primary checkout's `.temp/.vault/vault.env`. Generate separate random database passwords
 and use URL-safe characters for `VAULT_DB_PASSWORD`. Select one [account configuration](identity.md).
-The following example uses a confidential OpenID Connect client.
+The following example uses a confidential OpenID Connect client and independent profiles.
+Leave hosted custody keys unset. The [hosted service](identity.md#profile-authority) additionally
+requires both protected wrapping keys and the REZICS Account access controls.
 
 ```dotenv
 POSTGRES_PASSWORD=
@@ -83,8 +85,8 @@ History sharing includes every surviving revision. Replacing a grant replaces th
 An overlapping grant retains its own access.
 
 Update the service before distributing new clients. A paired device uses `GET /v1/sync` for the
-profile, visible vault directories and devices in one request. Pairing still reads `/v1/profile`
-and publishing a new vault refreshes `/v1/vaults`.
+profile, visible vault directories and devices in one request. Independent pairing reads `/v1/profile`. Hosted account pairing
+uses `POST /v1/login/managed`. Publishing a new vault refreshes `/v1/vaults`.
 
 A single edit uses `POST /v1/vaults/{id}/commits` and returns `{ id, seq, recorded }`.
 For 2 to 32 ordered batches in one vault,
@@ -138,6 +140,10 @@ and closes after a minute. Clients reconnect after 25 seconds of silence and pol
 Owners can inspect `GET /v1/vaults/{id}/audit?after=0` and continue using `next`.
 
 ## Backup, erasure and recovery
+
+Hosted database snapshots include encrypted managed content and signing seeds and release records.
+Preserve the [two corresponding secrets](identity.md#profile-authority) separately. A database dump
+alone cannot restore account recovery. Self-hosted independent profiles have no managed records.
 
 Back up PostgreSQL and the independent `erasures` volume under separate custody. Protect both from
 unauthorized reads, changes and rollback. The journal contains the installation identifier and signed

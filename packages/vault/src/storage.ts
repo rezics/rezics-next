@@ -19,6 +19,7 @@ export type Replica = {
 export type Disk = {
   version: 3;
   profile?: Profile;
+  archivePassword?: string;
   device: string;
   profileName?: string;
   // Public key pinned on the creating installation. Never restored from a server directory.

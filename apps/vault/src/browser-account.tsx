@@ -63,8 +63,9 @@ export function BrowserAccount({ next }: { next: () => void }) {
       <section className="grid gap-3 border-t pt-5">
         <h2 className="font-semibold">Passwords and credentials</h2>
         <p>
-          Use Vault offline or approve sync with this account. Disconnect this device in Vault settings.
-          Signing out of Vault Web ends sync for devices approved through that login. Local copies stay on the device.
+          Sign in to open account vaults that REZICS can recover. For independent protection or local use, switch
+          profiles in Vault. Signing out of Vault Web ends sync for devices approved through that login. Local copies
+          stay on the device.
         </p>
         <Button variant="outline" onClick={next}>
           Open Vault and sync settings

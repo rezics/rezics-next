@@ -128,6 +128,7 @@ export const input = {
     requireThat(typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)));
     return Number(value);
   },
+  managed: validate(T.Object({ recipient: bytes(294), destroyKey: key, expected: T.Optional(uuid) }, closed)),
   profile: validate(
     T.Object(
       {

@@ -55,6 +55,7 @@ export type Scenario =
   | 'reader'
   | 'locked'
   | 'approved'
+  | 'managed'
   | 'staged'
   | 'empty'
   | 'new';
@@ -695,8 +696,30 @@ function initial(scenario: Scenario): State {
     );
     return state;
   }
+  if (scenario === 'managed') {
+    const item = codeVaults('codes')[1]!;
+    const id = profile.replace('-4000-', '-8000-');
+    item.name = 'Personal';
+    item.directory.owner = id;
+    item.directory.members = [{ ...owner, id }];
+    return {
+      ...initial('studio'),
+      profileId: id,
+      managed: true,
+      selection: 'managed',
+      personal: item.directory.id,
+      pairedAccount: 'mina@example.invalid',
+      passwordProtected: false,
+      vaults: [item],
+    };
+  }
   if (scenario === 'staged')
-    return { ...initial('new'), setupAccount: 'mina@example.invalid', supportsDeviceLock: true };
+    return {
+      ...initial('new'),
+      selection: 'independent',
+      setupAccount: 'mina@example.invalid',
+      supportsDeviceLock: true,
+    };
   if (scenario === 'approved')
     return {
       ...initial('locked'),
@@ -899,6 +922,20 @@ export function previewClient(scenario: Scenario): Client {
       return () => {
         listeners.delete(listener);
       };
+    },
+    async switchProfile(target) {
+      const next = initial(target === 'managed' ? 'managed' : target === 'independent' ? 'staged' : 'new');
+      publish({
+        ...next,
+        selection: target,
+        managed: target === 'managed',
+        setupAccount: next.setupAccount,
+        profileId: next.profileId,
+      });
+    },
+    personalDestruction: unavailable,
+    async setArchivePassword() {
+      publish({ archivePassword: true });
     },
     async create(password) {
       publish({

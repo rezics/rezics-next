@@ -51,6 +51,7 @@ export async function enroll(s: Session, identity: Identity, body: unknown) {
     // Re-establish a lost approver with an independent proof from RV1. Verify
     // the exact new verifier, device and unique enrollment ID before granting.
     requireThat(trust.recoveryProof, 403);
+    requireThat(identity.recoveryVerifier, 403);
     await verifySignature(identity.recoveryVerifier, trust.recoveryProof, recoveryApproval(identity, trust));
     requireThat(
       await s.tx.first(
@@ -113,7 +114,7 @@ export async function ask(s: Session, digest: string, body: unknown) {
          CASE WHEN t.handoff_deadline>clock_timestamp() AND p.wrapped_key IS NULL THEN t.handoff END,
          CASE WHEN t.handoff_deadline>clock_timestamp() AND p.wrapped_key IS NULL THEN t.handoff_deadline
            ELSE clock_timestamp()+interval '10 minutes' END
-       FROM vault_profiles p JOIN vault_sessions t ON p.account=t.account
+       FROM vault_profiles p JOIN vault_sessions t ON p.account=t.account AND p.domain=t.domain
        WHERE p.id=$2 AND t.device=$3 AND t.digest=$4 AND t.issued>clock_timestamp()-interval '10 minutes'
        ON CONFLICT (profile,device) DO UPDATE SET id=EXCLUDED.id,public_key=EXCLUDED.public_key,
        base=EXCLUDED.base,purpose=EXCLUDED.purpose,binding=EXCLUDED.binding,handoff=EXCLUDED.handoff,promote=false,expires=EXCLUDED.expires,session_digest=EXCLUDED.session_digest,authority=NULL,authorizing_session=NULL,claimed_at=NULL,envelope=NULL,proof=NULL
@@ -243,7 +244,7 @@ async function delivery(s: Session, id: string, digest: string): Promise<DeviceD
   const source = await s.tx.first<{ account: string; generation: string | null }>(
     `
     SELECT t.account,t.generation FROM vault_sessions t
-    JOIN vault_profiles p ON p.account=t.account JOIN vault_devices d ON d.profile=p.id AND d.id=t.device
+    JOIN vault_profiles p ON p.account=t.account AND p.domain=t.domain JOIN vault_devices d ON d.profile=p.id AND d.id=t.device
     WHERE t.digest=$1 AND t.device=$2 AND t.delegation IS NULL AND t.expires>clock_timestamp()
       AND p.id=$3 AND t.installation=d.installation AND d.can_approve AND NOT d.revoked FOR SHARE OF t,d`,
     row.authorizing_session,
