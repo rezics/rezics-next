@@ -67,11 +67,17 @@ You can bookmark a turning point, name an ending or find a path you left behind.
 to the same chapter may offer different choices. Use **Show on story route** to inspect
 a visit without moving your save. Choose the visit itself to continue from there.
 
+If a step fails to open, **Retry last choice** uses the options named beside the alert.
+To try different items, change your selection and choose **Confirm choices**. If the save
+itself is still unconfirmed, use **Retry and verify save** to check the same decision.
+
 ### Browse without choosing
 
 Open **Chapters** for the full outline or **Read full chapter** for the text you’re
 reading. Reading ahead or saving an ordinary chapter position leaves your story where
-you last played. Choose **Interactive reading** by the chapter title to return.
+you last played. Choose **Interactive reading** by the chapter title to return. The back
+arrow above the story reopens the chapter you were browsing. **Read full chapter** always
+opens the chapter for your current visit.
 
 Expand **Read alternate passages** to see other versions of a paragraph. To save a
 quotation from one, open **Tools** and **Device bookmarks**, enter a name and the words
@@ -84,6 +90,10 @@ Open **Continue** in [Library](../personal/library.md). Under **Interactive read
 check the edition, language and visit, then choose the title to resume, even on another
 device. **Open latest edition** opens a separate story history. Your earlier edition
 keeps its own paths.
+
+If another device has moved your save, compare **This device** and **Account**.
+**Reload saved progress** follows the account. When available, **Return to my step**
+makes this device’s visit current again and keeps the other path in **My visits**.
 
 To erase an edition’s story history, open **Manage story saves**, choose **Delete progress**
 and check the edition before confirming. This permanently deletes its paths, story bookmarks
