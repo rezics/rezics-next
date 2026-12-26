@@ -6,6 +6,7 @@ import {
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
 } from '../database/pool.ts';
+import { readFacetContributors } from './facet-contributors.ts';
 import { readPartition } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { createPublicFilterSourceBinding } from './public-filter-source-binding.ts';
@@ -38,6 +39,7 @@ type State = {
   sequence: number;
   eventCount: number | null;
   pending: string | null;
+  selection?: { generation: string; after: { route: number; subject: string } | null };
 };
 type Retained = {
   frontier: string;
@@ -87,6 +89,11 @@ function fingerprint(value: unknown): string {
 function validate(request: FacetPopulationRequest) {
   if (!Number.isInteger(request.inputLimit) || request.inputLimit < 1 || request.inputLimit > 1000)
     throw new RangeError('Population inputLimit must be an integer from 1 through 1000');
+  if (
+    request.subjectLimit !== undefined &&
+    (!Number.isInteger(request.subjectLimit) || request.subjectLimit < 1 || request.subjectLimit > 256)
+  )
+    throw new RangeError('Population subjectLimit must be an integer from 1 through 256');
   if (typeof request.population !== 'string' || request.population.length < 1 || request.population.length > 1024)
     throw new TypeError('Population must name a registered native read definition');
   if (request.frontier !== null && !UUID.test(request.frontier)) throw new TypeError('Invalid population frontier');
@@ -154,6 +161,10 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
           (request.capture.start !== null && joined.execution?.start.observation !== request.capture.start.observation)
         )
           return fail('changed');
+        const definition = joined.definition.capture;
+        const property = 'facetPopulation' in definition ? definition.facetPopulation : undefined;
+        if (property !== undefined && (joined.queried.snapshot.kind !== 'prepared' || !joined.execution))
+          return fail('unready');
         const native = await sourceReader();
         if (!native) return fail('unavailable');
         const observed = await native.readPrivacyReductionHeads(request.capture);
@@ -161,7 +172,13 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         if (observed.status !== 'observed') return fail(observed.status === 'home' ? 'unavailable' : observed.status);
         if (observed.changed.length || observed.blocking.some((entry) => entry.phase === 'changed'))
           return fail('changed');
-        if (!observed.routingComplete || observed.unacknowledged.length || observed.blocking.length)
+        if (
+          !observed.routingComplete ||
+          observed.coverage !== 'all_native_homes' ||
+          observed.unacknowledged.length ||
+          observed.blocking.length ||
+          (request.capture.start && observed.start.observation !== request.capture.start.observation)
+        )
           return fail('unready');
         const signature = fingerprint({
           source: joined.definition.source,
@@ -177,8 +194,11 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
                 ? { kind: 'pit', observation: joined.queried.snapshot.observation }
                 : joined.queried.snapshot,
           },
-          start: request.capture.start,
-          execution: request.capture.execution,
+          // A subsequent preparation step may own a new execution of this
+          // exact immutable cut. Its current execution was joined above.
+          ...(property === undefined
+            ? { start: request.capture.start, execution: request.capture.execution }
+            : { property }),
         });
         const owner = joined.definition.source;
         const now = config.clock().getTime();
@@ -208,8 +228,20 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         if (prior && (prior.binding !== signature || prior.capture !== captured || Number(prior.expires) <= now))
           return fail('changed');
         const deliver = (row: Retained): FacetPopulationPage => {
+          if (
+            row.binding !== signature ||
+            row.capture !== captured ||
+            Number(row.expires) <= now ||
+            row.observation !== joined.queried.snapshot.observation ||
+            (property !== undefined && row.state.selection?.generation !== selected?.generation)
+          )
+            return fail('changed');
           // A retry with a smaller allowance cannot read/replay an oversized retained page for free.
-          if ((row.replay_keys ?? row.subjects.length) + cost.inputKeys > request.inputLimit) return fail('unready');
+          if (
+            (row.replay_keys ?? row.subjects.length) + cost.inputKeys > request.inputLimit ||
+            row.subjects.length > (request.subjectLimit ?? 256)
+          )
+            return fail('unready');
           cost = plus(cost, { inputKeys: row.subjects.length, outputSlots: row.subjects.length });
           return {
             status: row.complete ? 'complete' : 'progress',
@@ -219,18 +251,51 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
             cost,
           };
         };
+        const state = structuredClone(prior?.state ?? initial());
+        let selected: Awaited<ReturnType<typeof readFacetContributors>>;
+        if (property !== undefined) {
+          // The complete active property heads are a superset. Hidden, redirected,
+          // rejected and overflow rows stay in the candidate stream. The owner
+          // reopens full projections before any value can be released.
+          if (cost.inputKeys + 67 > request.inputLimit) return fail('unready');
+          cost = plus(cost, { inputKeys: 67, dependencyPoints: 67 });
+          const page = await readStorage((client) =>
+            readFacetContributors(client, property, state.selection?.after ?? null, 1),
+          );
+          if (!page || !page.generation || page.subjects.length > 1 || page.complete !== (page.subjects.length === 0))
+            return fail('unready');
+          if (prior && page.generation !== state.selection?.generation) return fail('changed');
+          selected = page;
+        }
         if (prior?.complete)
           return { status: 'complete', observation: prior.observation, subjects: [], frontier: prior.frontier, cost };
         if (prior) {
           const replay = await load(prior.frontier, true);
           if (replay) return deliver(replay);
         }
-        const state = structuredClone(prior?.state ?? initial());
         let next = state;
         let subjects: Subject[] = [];
-        const remaining = Math.min(256, request.inputLimit - cost.inputKeys);
-        if (remaining < 1 || Date.now() >= context.deadline) return fail('unavailable');
-        if (state.phase === 'keys') {
+        const remaining = Math.min(request.subjectLimit ?? 256, request.inputLimit - cost.inputKeys);
+        if ((!selected && remaining < 1) || Date.now() >= context.deadline) return fail('unavailable');
+        if (selected) {
+          const candidate = selected.subjects[0];
+          const after = state.selection?.after;
+          if (candidate) {
+            if (
+              routeOf(candidate.subject) !== candidate.route ||
+              (after &&
+                (after.route > candidate.route ||
+                  (after.route === candidate.route && after.subject >= candidate.subject)))
+            )
+              return fail('changed');
+            subjects = [{ partition: partitionOf(candidate.route), subject: candidate.subject }];
+          }
+          next = {
+            ...state,
+            phase: selected.complete ? 'seal' : 'keys',
+            selection: { generation: selected.generation, after: candidate ?? after ?? null },
+          };
+        } else if (state.phase === 'keys') {
           const page = await keys.read(
             { partition: state.partition, after: state.after, inputLimit: remaining },
             context,
@@ -308,12 +373,12 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         // The native observation above revalidates the SAME immutable consumer, not its latest ACK.
         const row: Retained = {
           frontier: randomUUID(),
-          observation: prior?.observation ?? observed.start.observation,
+          observation: prior?.observation ?? joined.queried.snapshot.observation,
           binding: signature,
           capture: captured,
           state: next,
           subjects,
-          complete: state.phase === 'seal',
+          complete: selected ? selected.complete : state.phase === 'seal',
           expires: prior?.expires ?? String(now + lifetime),
         };
         const saved = await appendStorage(async (client) => {

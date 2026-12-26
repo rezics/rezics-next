@@ -1,4 +1,5 @@
 import { routeOf } from '../route/route.ts';
+import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -3068,6 +3069,85 @@ export function createPublicFilterCustody(
         });
       });
     },
+    retainFacetPopulation(request, context) {
+      const input = copyCustodyInput(request);
+      registration(input.registration);
+      text(input.build);
+      text(input.property);
+      const now = Date.now();
+      requireValue(
+        input.covered.observation === input.build &&
+          Number.isSafeInteger(input.expiresAt) &&
+          input.expiresAt > now &&
+          input.expiresAt <= now + FACET_PREPARATION_LIFETIME_MS,
+      );
+      return run(context, async (meter) => {
+        const consumer = await registered(input.registration, meter);
+        const marker = { storage: 'facet-population-v1', property: input.property, build: input.build };
+        const key = [input.registration.partition, input.registration.id, input.build];
+        return transaction(meter, async (client) => {
+          await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
+          // Only the original owner of a bound facet definition can retain this
+          // descriptor. It cannot attest raw exhaustion or enter the hit reader.
+          const saved = await sql(
+            client,
+            meter,
+            `INSERT INTO search.public_filter_prepared
+              (partition_no,registration,build,generation,rows,segment_state)
+             SELECT partition_no,id,$3,1,$4,'facet' FROM search.public_filter_registration
+             WHERE (partition_no,id)=($1,$2) AND consumer_bootstrap=$3 AND consumer_work IS NOT NULL
+               AND semantic.public_filter_native_json(definition::jsonb)#>>'{data,capture,facetPopulation}'=$5
+             ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build
+             WHERE public_filter_prepared.state='active' AND public_filter_prepared.segment_state='facet'
+               AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
+            [...key, encode(marker), input.property],
+          );
+          if (saved.rowCount !== 1) throw new Failure('binding_mismatch');
+          const prior = await sql(
+            client,
+            meter,
+            `SELECT queried,covered,prepared_rows,state FROM search.public_filter_observation
+             WHERE (partition_no,registration,prepared_build,prepared_generation)=($1,$2,$3,1)
+             ORDER BY observation DESC LIMIT 1`,
+            key,
+          );
+          const row = prior.rows[0];
+          if (row) {
+            const value = decode<PublicFilterQueriedObservation>(row.queried);
+            queried(value);
+            if (
+              row.state !== 'open' ||
+              row.covered !== encode(input.covered) ||
+              row.prepared_rows !== encode(marker) ||
+              !isDeepStrictEqual(value.consumer, consumer) ||
+              value.snapshot.kind !== 'prepared' ||
+              value.snapshot.build !== input.build ||
+              value.snapshot.generation !== 1n
+            )
+              throw new Failure('binding_mismatch');
+            return { status: 'retained' as const, queried: value, cost: meter };
+          }
+          const prepared = { build: input.build, generation: 1n };
+          return retain(
+            input.registration,
+            {
+              consumer,
+              snapshot: {
+                kind: 'prepared',
+                observation: `${input.registration.partition}:${randomUUID()}`,
+                ...prepared,
+              },
+            },
+            input.covered,
+            input.expiresAt,
+            marker,
+            meter,
+            client,
+            prepared,
+          );
+        });
+      });
+    },
     readPreparationFrontier(request, context) {
       const input = copyCustodyInput(request);
       registration(input.registration);
@@ -3131,8 +3211,7 @@ export function createPublicFilterCustody(
             !row ||
             (row.population_job && row.population_job !== input.populationJob) ||
             row.state !== 'active' ||
-            row.segment_state === 'erasing' ||
-            row.segment_state === 'legacy'
+            (row.segment_state !== 'building' && row.segment_state !== 'complete')
           )
             throw new Failure('binding_mismatch');
           const current = preparationFrontier(row);

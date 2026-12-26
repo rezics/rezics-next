@@ -128,3 +128,35 @@ test('negative qualified alternatives retain qualifier keys independently of con
   const boundKeys = createSearchSourceBindingAdapter().deriveDependencyKeys(meaning, compiled.capture);
   for (const key of compiled.dependencyKeys) expect(boundKeys).toContainEqual(key);
 });
+
+test('a prepared statement population is tied to the requested released operand and never a hit or publication plan', () => {
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const input = {
+    sort: 'name' as const,
+    size: 1,
+    filterDocument: { type: { in: ['schema:Book'] } },
+    text: parseText('library'),
+    overflowProperties: ['schema:keywords'],
+    facetPopulation: 'schema:keywords',
+  };
+  const compiled = compilePublicFilterConsumerCapture(input, meaning);
+  const binding = createSearchSourceBindingAdapter();
+  const keys = binding.deriveDependencyKeys(meaning, compiled.capture);
+  expect(compiled.capture.facetPopulation).toBe(input.facetPopulation);
+  expect(keys).toContainEqual({ kind: 'property', property: input.facetPopulation });
+  expect(keys).toContainEqual({ kind: 'field', field: 'labels' });
+  expect(keys).toContainEqual({ kind: 'field', field: 'descriptions' });
+  for (const change of [
+    { size: 2 },
+    { pageSize: 1 },
+    { sort: 'id' as const },
+    { catalogueCoverage: true as const },
+    { overflowProperties: ['schema:genre'] },
+    { facetPopulation: 'type', overflowProperties: ['type'] },
+    { facetPopulation: 'missing', overflowProperties: ['missing'] },
+  ]) {
+    const altered = { ...input, ...change };
+    expect(() => compilePublicFilterConsumerCapture(altered, meaning)).toThrow();
+    expect(() => binding.deriveDependencyKeys(meaning, altered)).toThrow();
+  }
+});
