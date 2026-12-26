@@ -1,3 +1,4 @@
+import { requireChapterKindClaims } from './chapter-kind-claims.ts';
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { jsonObjectParameter } from '../database/json.ts';
 import {
@@ -196,6 +197,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
       : [{ pointer: item.pointer, code: 'out_of_range' as const }],
   );
   if (errors.length) throw new SubjectInputError(errors);
+  if (input.property === 'rezics:chapter') await requireChapterKindClaims(tx, options.routeKey, [input.fact], true);
   const revision = subject.revision + 1;
   const baseDigest = options.release.baseDigest ?? options.release.digest;
   const candidate = derivedId(CANDIDATE_NS, `${options.subject}\n${revision}`, route);

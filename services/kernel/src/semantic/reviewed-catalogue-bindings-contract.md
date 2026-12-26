@@ -221,3 +221,15 @@ Current source delivery permits only local workspace typechecks. Native
 producer/consumer and existing mechanism cases are authored for managed
 integration acceptance; actual seeding, external writes, native/database/browser
 checks and search execution are not part of this minimal implementation attempt.
+
+## Chapter type choices
+
+The operator seeds the [reviewed chapter types](../../../../packages/definitions/README.md#subject-reading-and-citations)
+through the same reviewed catalogue command. `GET /v1/subjects/chapter-kinds` reads the five possible
+Concepts in scheme order, using the exact reviewed claims for the scheme and members. Each choice
+carries the native ID, literal member and current public labels. Writing a type requires a native
+member claim even on creation or bulk proposal. Discovery and editing require current public
+selection of the reviewed correspondence, citations and scheme membership. A replaced identity,
+withdrawn selection, inaccessible scheme or source takedown cannot authorize another Concept.
+A failed observation is unavailable. If the scheme has never been seeded, the directory is empty
+and a contributor can still add a chapter without a type.

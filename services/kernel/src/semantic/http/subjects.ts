@@ -1010,6 +1010,7 @@ function subjectRoutes(
               });
               if (body.type === 'schema:Book') offerSubjectPreparation(authorization, installed, account, pool);
               return createSubject(pool, {
+                routeKey,
                 actor: account,
                 target,
                 idempotencyKey: key,
@@ -2003,6 +2004,7 @@ function subjectRoutes(
               const cited =
                 introduction && (await checkIntroduction(params.id, introduction, { actor, deadline: job.deadline }));
               return proposeStatement(pool, {
+                routeKey,
                 ...(introduction && cited ? { introduction: { subject: params.id, ...introduction } } : {}),
                 subject: params.id,
                 statement: body.statement,
