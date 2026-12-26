@@ -5060,14 +5060,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const work = decodeWork(acquired.consumerWork);
         if (!work.adopted || work.facetPopulation !== property || !isDeepStrictEqual(work.queried, q))
           return m.unavailable('observation_lost');
-        await physical(q, m, context);
-        const joined = await join(q, support?.execution, m, context);
+        // Support extends an execution whose START already verified the complete
+        // native cut. The append grants no disclosure. FINAL must join the new
+        // execution and all of its rows before the page can be returned.
+        const prior = support
+          ? m.take(await custody.read({ queried: q, execution: support.execution }, context))
+          : undefined;
+        if (prior && prior.status !== 'found') return m.unavailable('observation_lost');
+        if (!support) await physical(q, m, context);
+        const joined = prior ?? (await join(q, undefined, m, context));
         const capture = joined.definition.capture;
         if (
           !('facetPopulation' in capture) ||
           capture.facetPopulation !== property ||
+          !isDeepStrictEqual(joined.queried, q) ||
+          joined.definition.meaning.digest !== meaning.digest ||
           !isDeepStrictEqual(joined.covered, work.bootstrap.covered) ||
-          (await finishPreparationBuild(work, q, m, context)) !== 'complete'
+          (!support && (await finishPreparationBuild(work, q, m, context)) !== 'complete')
         )
           return m.unavailable('observation_lost');
         let start: PrivacyReductionStart;
@@ -5096,9 +5105,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const execution = { id: randomUUID(), start, facetPopulation: property, ownRows: support?.rows ?? [] };
         const stored = m.take(await custody.appendExecution({ use: acquired.use, execution }, context));
         if (stored.status !== 'appended') return m.unavailable('observation_lost');
-        const current = await join(q, execution.id, m, context);
-        if (!isDeepStrictEqual(current.execution, execution) || !isDeepStrictEqual(current.covered, joined.covered))
-          return m.unavailable('observation_lost');
+        if (!support) {
+          const current = await join(q, execution.id, m, context);
+          if (!isDeepStrictEqual(current.execution, execution) || !isDeepStrictEqual(current.covered, joined.covered))
+            return m.unavailable('observation_lost');
+        }
         return { status: 'queried', queried: q, execution: execution.id, start, cost: m.cost };
       } finally {
         await releaseUse(acquired.use, context, m);

@@ -348,6 +348,7 @@ export function createFacetNativeOperations(
           const retained = executions.get(read.queried.snapshot.observation);
           if (!retained) return { status: 'preparing' as const, cost: meter };
           pageExecutions.set(read.queried.snapshot.observation, retained);
+          if (storage.statementCut(read, context, retained)) continue;
           const start = await observe(read.queried, retained, context);
           add(meter, start.cost);
           if (start.status === 'unready' || start.status === 'unavailable' || !cleanForExecution(start, retained))
@@ -368,7 +369,11 @@ export function createFacetNativeOperations(
         let asOf = '';
         for (const read of reads) {
           const eligible: { value: string; labels: Record<string, string> }[] = [];
-          const found = await storage.readFacetCandidates(read, context);
+          const found = await storage.readFacetCandidates(
+            read,
+            context,
+            pageExecutions.get(read.queried.snapshot.observation),
+          );
           add(meter, found.cost);
           if (found.status !== 'candidates' || found.rows.length > read.size + 1)
             return { status: 'preparing' as const, cost: meter };

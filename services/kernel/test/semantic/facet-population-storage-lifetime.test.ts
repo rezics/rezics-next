@@ -16,11 +16,16 @@ const cost = () => ({
 const queried = { consumer: 'consumer', snapshot: { kind: 'pit', observation: 'observation' } };
 let keyReads = 0;
 let generation: string | undefined;
+let contradictTerminal = false;
 const contributor = { subject: '00000000-0000-7000-8000-007000000001', route: 112 };
 mock.module('../../src/semantic/facet-contributors.ts', () => ({
   readFacetContributors: async (_client: unknown, property: string, after: typeof contributor | null) =>
     generation && property === 'schema:genre'
-      ? { subjects: after ? [] : [contributor], complete: !!after, generation }
+      ? {
+          subjects: after && !contradictTerminal ? [] : [contributor],
+          complete: !!after && !contradictTerminal,
+          generation,
+        }
       : undefined,
 }));
 
@@ -289,6 +294,9 @@ test('frontier append retires stalled checkout and query, then replays the durab
   if (terminal.status !== 'complete') throw new Error('Expected a terminal empty seek');
   expect(terminal.subjects).toEqual([]);
   expect((await page(terminal.frontier, 'd')).status).toBe('complete');
+  contradictTerminal = true;
+  expect((await page(terminal.frontier, 'contradicted')).status).toBe('changed');
+  contradictTerminal = false;
   generation = 'insert-behind-cursor';
   expect((await page(first.frontier, 'e')).status).toBe('changed');
   expect((await page(terminal.frontier, 'f')).status).toBe('changed');

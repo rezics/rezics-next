@@ -349,6 +349,25 @@ export function createFacetDiscoveryStorage(
     return { status, cost: terminal.cost };
   }
 
+  type Execution = Readonly<{ start: PrivacyReductionStart; execution: string }>;
+  // Capture has just checked this execution's START and joined this exact plan.
+  // Reuse only those objects within one request. Reading still checks the live
+  // generation, and FINAL independently joins every retained support row.
+  const readyStatements = new WeakMap<
+    PublicFilterQueriedObservation,
+    {
+      plan: FacetNativePlan;
+      context: PublicFilterConsumerContext;
+      execution: Execution;
+      partition: number;
+      definition: string;
+    }
+  >();
+  function statementCut(read: FacetNativeRead, context: PublicFilterConsumerContext, execution?: Execution) {
+    const cut = readyStatements.get(read.queried);
+    return cut && cut.context === context && cut.plan === read.plan && cut.execution === execution ? cut : undefined;
+  }
+
   /** One complete native input record per durable step. Lower producer limits, retries and rejects remain charged.
    * Effects and their frontier commit together by version CAS, after releasing connections for all owner I/O.
    */
@@ -388,7 +407,18 @@ export function createFacetDiscoveryStorage(
     )[0]!;
     meter.resultWrites += retired;
     // The unique ready head rules out a second, expired ready generation at this observation.
-    if (ready) return true;
+    const admitted = () => {
+      if (preparation && execution)
+        readyStatements.set(queried, {
+          plan,
+          context,
+          execution,
+          partition: joined.definition.source.partition,
+          definition: joined.definition.readDefinition,
+        });
+      return true;
+    };
+    if (ready) return admitted();
     await sql(
       context,
       pool,
@@ -428,7 +458,7 @@ export function createFacetDiscoveryStorage(
       // A prior worker may have retired this generation and missed the
       // descriptor close. Keep its exact tombstone visible to that retry.
       if (preparation && current?.state === 'retired') return 'changed' as const;
-      return current?.state === 'ready' && current.live;
+      return current?.state === 'ready' && current.live && admitted();
     }
     const changed = async () => {
       await sql(
@@ -707,7 +737,7 @@ export function createFacetDiscoveryStorage(
       )
         return false;
       meter.inputKeys += staged.length + contributions.length;
-      return await writeTransaction(context, async (db) => {
+      const published = await writeTransaction(context, async (db) => {
         const locked = await db.query(
           `SELECT version FROM search.facet_generation WHERE partition_no=$1 AND definition=$2
           AND generation=$3 AND version=$4 AND lease_until=$5 AND state='building' FOR UPDATE`,
@@ -773,6 +803,7 @@ export function createFacetDiscoveryStorage(
         meter.frontierWrites++;
         return publish;
       });
+      return published && admitted();
     } catch (error) {
       failed = true;
       throw error;
@@ -795,13 +826,21 @@ export function createFacetDiscoveryStorage(
    * retains these original/terminal rows in its execution and revalidates Source/Access before disclosure.
    * This function cannot mint ready, exhaustion, permission, an ACK or a public continuation.
    */
-  async function readFacetCandidates(read: FacetNativeRead, context: PublicFilterConsumerContext) {
+  async function readFacetCandidates(
+    read: FacetNativeRead,
+    context: PublicFilterConsumerContext,
+    execution?: Execution,
+  ) {
     const meter: Meter = { ...emptyCost() };
     check(context);
     if (!Number.isInteger(read.size) || read.size < 1 || read.size > 20) throw new RangeError('Invalid facet size');
-    const joined = await join(read.plan, read.queried, context, meter);
-    if (!joined) return { status: 'unready' as const, cost: meter };
-    const key = coordinates(read.plan, read.queried, joined.definition.source.partition);
+    const cut = statementCut(read, context, execution);
+    readyStatements.delete(read.queried);
+    const joined = cut ? undefined : await join(read.plan, read.queried, context, meter);
+    const definition = cut?.definition ?? joined?.definition.readDefinition;
+    const partition = cut?.partition ?? joined?.definition.source.partition;
+    if (!definition || partition === undefined) return { status: 'unready' as const, cost: meter };
+    const key = coordinates(read.plan, read.queried, partition);
     // One statement observes both ready generation and values. Expiry/replacement cannot delete a prefix
     // between a metadata check and the value seek and thereby manufacture final exhaustion.
     const selected = await sql<{ as_of: string; frontier: string | null; item: StoredValue | null }>(
@@ -833,7 +872,7 @@ export function createFacetDiscoveryStorage(
       ...(statement &&
         frontier && {
           confirm: (execution: Readonly<{ start: PrivacyReductionStart; execution: string }>) =>
-            confirmStatement(joined.definition.readDefinition, frontier, read.queried, execution, context),
+            confirmStatement(definition, frontier, read.queried, execution, context),
         }),
     };
   }
@@ -913,6 +952,7 @@ export function createFacetDiscoveryStorage(
   }
   return {
     prepareFacetStep: step,
+    statementCut,
     readFacetCandidates,
     verifyCreditedCandidate,
     retireFacetCandidates,
