@@ -8,7 +8,7 @@ import { RecipientPicker } from './recipient-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { CancelPrompt, Failure, Prompt, useClient, useFieldError, useTask, Value } from './ui';
 import { access, emergency, items, kinds, security, text } from './messages';
 import { folderPath, organization, type OrganizationView } from '@rezics/vault/view';
@@ -178,7 +178,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
   const [history, setHistory] = useState(false);
   const [selection, setSelection] = useState('');
   const [verified, setVerified] = useState(false);
-  const scope = useRef<HTMLSelectElement>(null);
+  const scope = useRef<HTMLButtonElement>(null);
   const [recipientId, setRecipientId] = useState('');
   const recipientField = useFieldError();
   const [outcome, setOutcome] = useState<{ message: string; member: Member; epoch: number }>();
@@ -199,10 +199,14 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
     clearError();
   };
 
-  function chooseRecipient(id: string, focus = false) {
-    recipientField.clear();
+  function clearFeedback() {
     clearError();
     setOutcome(undefined);
+  }
+
+  function chooseRecipient(id: string, focus = false) {
+    recipientField.clear();
+    clearFeedback();
     setRecipientId(id);
     // Reuse the ID only. Never carry an earlier scope or permissions to another share.
     setSelection('');
@@ -262,10 +266,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
           <form
             className="grid gap-4"
             autoComplete="off"
-            onChange={() => {
-              clearError();
-              setOutcome(undefined);
-            }}
+            onChange={clearFeedback}
             onSubmit={(event) => {
               event.preventDefault();
               if (pending || !selection || missing) return;
@@ -294,32 +295,23 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               problem={recipientField.problem('id')}
               clear={recipientField.clear}
             />
-            <Label className="grid gap-2">
-              {access.scope}
-              <NativeSelect
-                ref={scope}
-                required
-                className="w-full"
-                value={selection}
-                disabled={pending}
-                onChange={(event) => setSelection(event.target.value)}
-              >
-                <option value="" disabled>
-                  {access.select}
-                </option>
-                <option value="vault">{access.whole}</option>
-                {missing && (
-                  <option value={selection} disabled>
-                    {items.missing}
-                  </option>
-                )}
-                {[...options].map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label={access.scope}
+              ref={scope}
+              required
+              value={selection}
+              disabled={pending}
+              onValueChange={(value) => {
+                clearFeedback();
+                setSelection(value);
+              }}
+              items={[
+                { value: '', label: access.select, disabled: true },
+                { value: 'vault', label: access.whole },
+                ...(missing ? [{ value: selection, label: items.missing, disabled: true }] : []),
+                ...[...options].map(([value, label]) => ({ value, label })),
+              ]}
+            />
             {selection && (
               <div role="status" className="-mt-2 text-sm">
                 {missing ? (

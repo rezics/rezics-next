@@ -2,7 +2,7 @@ import type { ConversationImport, ConversationFormat } from '@rezics/conversatio
 import { writeConversation } from '@rezics/conversation-export';
 import { strToU8, zipSync } from 'fflate';
 
-export const formats = {
+const formatLabels = {
   json: 'REZICS JSON',
   md: 'Markdown',
   txt: 'Plain text',
@@ -10,6 +10,10 @@ export const formats = {
   docx: 'Word document',
   jsonl: 'JSON Lines',
 } satisfies Record<ConversationFormat, string>;
+export const formats = (Object.keys(formatLabels) as ConversationFormat[]).map((value) => ({
+  value,
+  label: formatLabels[value],
+}));
 
 export function safeName(title: string) {
   // Treat every name in a source archive as untrusted, including separators and direction controls.

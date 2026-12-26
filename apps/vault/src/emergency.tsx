@@ -1,5 +1,5 @@
 import { RecipientPicker } from './recipient-picker';
-import { Reference, choiceLabels, VaultOptions } from './references';
+import { Reference, choiceLabels, vaultChoices } from './references';
 import { useState } from 'react';
 import type { Emergency, EmergencyAction, EmergencyEvent, EmergencyTerms, Recipient, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
@@ -7,7 +7,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { recovery as help } from './messages';
 import { Takeover } from './takeover';
 import { date, Failure, Field, Prompt, useClient, useTask, Value } from './ui';
@@ -98,40 +98,31 @@ function Invitation({ state, close }: { state: State; close: () => void }) {
               onSelect={setProfile}
               disabled={pending}
             />
-            <Label className="grid gap-2">
-              {words.role}
-              <NativeSelect
-                className="w-full"
-                aria-label={words.role}
-                value={role}
-                onChange={(e) => setRole(e.target.value as EmergencyTerms['role'])}
-              >
-                <option value="read">{words.read}</option>
-                {!state.managed && <option value="takeover">{words.takeover}</option>}
-              </NativeSelect>
-            </Label>
+            <ChoiceField<EmergencyTerms['role']>
+              label={words.role}
+              value={role}
+              onValueChange={setRole}
+              items={[
+                { value: 'read', label: words.read },
+                ...(state.managed ? [] : [{ value: 'takeover' as const, label: words.takeover }]),
+              ]}
+            />
             <p>{words.caution[role]}</p>
             {role === 'read' && (
-              <Label className="grid gap-2">
-                {text.vault}
-                <NativeSelect name="vault" aria-label={text.vault} className="w-full" required defaultValue="">
-                  <option value="" disabled>
-                    {words.select}
-                  </option>
-                  <VaultOptions views={owned} />
-                </NativeSelect>
-              </Label>
+              <ChoiceField
+                label={text.vault}
+                name="vault"
+                required
+                defaultValue=""
+                items={[{ value: '', label: words.select, disabled: true }, ...vaultChoices(owned)]}
+              />
             )}
-            <Label className="grid gap-2">
-              {words.delay}
-              <NativeSelect name="delay" aria-label={words.delay} className="w-full">
-                {[7, 14, 30].map((days) => (
-                  <option key={days} value={days}>
-                    {words.days(days)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label={words.delay}
+              name="delay"
+              defaultValue="7"
+              items={[7, 14, 30].map((days) => ({ value: String(days), label: words.days(days) }))}
+            />
           </>
         )}
         <Failure message={error} />

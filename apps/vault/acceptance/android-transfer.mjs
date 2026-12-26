@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
+  choiceField,
+  selectChoice,
+  readChoices,
   account,
   button,
   click,
@@ -99,10 +102,10 @@ await fixture(
       await field(target, 'Master password').fill(pass);
       await click(target, 'Import backup');
       await restored(target);
-      await target.getByRole('combobox', { name: 'View' }).selectOption('history');
-      const commits = target.locator('select').filter({ has: target.locator('option', { hasText: '#3 ·' }) });
-      await commits.waitFor();
-      assert.equal(await commits.locator('option').count(), 3);
+      await selectChoice(choiceField(target, 'View'), 'History');
+      const commits = await readChoices(choiceField(target, 'Commit'));
+      assert.equal(commits.length, 3);
+      assert.match(commits[0].label, /^#3 ·/);
       // Select a fresh directory in the system process. A temporary Intent grant alone
       // cannot save the next copy after the app is force-stopped.
       const directory = 'Vault' + randomBytes(5).toString('hex');

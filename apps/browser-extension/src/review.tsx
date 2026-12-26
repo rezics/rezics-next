@@ -1,11 +1,13 @@
+import { Menu } from '@rezics/ui/menu';
 import { GoogleDocs } from './google';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
   ArrowLeft,
+  ChevronDown,
   CornerUpLeft,
   Search,
   Download,
@@ -19,7 +21,7 @@ import {
 import type { ConversationMessage } from '@rezics/document/conversation';
 import { documentText } from '@rezics/document';
 import { writeConversation, type ConversationImport, type ConversationFormat } from '@rezics/conversation-export';
-import { Check, Choice, Pager, Warnings, toggle } from './controls';
+import { Check, Pager, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
 import { useConversations } from './conversation-services';
 import { Compare, Context, KnowledgeCopy, speaker } from './research';
@@ -80,6 +82,10 @@ export function Review({
   const media = new Set(initial.media?.map((file) => file.messageId));
   const currentPath = scope === 'branch' && focus === initial.currentId;
   const [pickMessage, pick] = useState(false);
+  function setMessageScope(scope: 'single' | 'pair' | 'branch', focus: string) {
+    pick(false);
+    change({ scope, focus });
+  }
   const hasBranches = leaves.length > 1;
   const shortcut = !!current && hasBranches;
   const choosingCurrent = shortcut && currentPath && !pickMessage;
@@ -161,46 +167,38 @@ export function Review({
       </div>
       <div className="review-layout">
         <div className="stack review-scope">
-          <label className="field">
-            Include
-            <NativeSelect
-              className="w-full"
-              value={choosingCurrent ? 'current' : scope}
-              onChange={(event) => {
-                const next = event.currentTarget.value as Plan['scope'] | 'current';
-                pick(next === 'branch');
-                if (next === 'current') change({ scope: 'branch', focus: initial.currentId! });
-                else change(next === 'chosen' ? { scope: next, chosen: included } : { scope: next });
-              }}
-            >
-              {shortcut && <NativeSelectOption value="current">Current branch through #{current}</NativeSelectOption>}
-              {Object.entries(scopes).map(([id, label]) => (
-                <NativeSelectOption value={id} key={id}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
+          <ChoiceField<Plan['scope'] | 'current'>
+            label="Include"
+            value={choosingCurrent ? 'current' : scope}
+            items={[
+              ...(shortcut ? [{ value: 'current' as const, label: 'Current branch through #' + current }] : []),
+              ...(Object.keys(scopes) as Plan['scope'][]).map((value) => ({ value, label: scopes[value] })),
+            ]}
+            onValueChange={(next) => {
+              pick(next === 'branch');
+              if (next === 'current') change({ scope: 'branch', focus: initial.currentId! });
+              else change(next === 'chosen' ? { scope: next, chosen: included } : { scope: next });
+            }}
+          />
           {!choosingCurrent && scope !== 'all' && scope !== 'chosen' && (
-            <Choice
+            <ChoiceField
               label="Message"
               value={focus}
-              set={(id) => {
+              onValueChange={(id) => {
                 change({ focus: id });
                 locate(id, false);
               }}
-              options={Object.fromEntries(
-                messages.map(({ m, i, who, text }) => [
-                  m.id,
+              items={messages.map(({ m, i, who, text }) => ({
+                value: m.id,
+                label:
                   '#' +
-                    (i + 1) +
-                    ' ' +
-                    who +
-                    (m.id === initial.currentId ? ' (current)' : '') +
-                    ' · ' +
-                    text.slice(0, 45),
-                ]),
-              )}
+                  (i + 1) +
+                  ' ' +
+                  who +
+                  (m.id === initial.currentId ? ' (current)' : '') +
+                  ' · ' +
+                  text.slice(0, 45),
+              }))}
             />
           )}
           {hasBranches && (
@@ -249,7 +247,7 @@ export function Review({
                 tabIndex={-1}
                 data-included={included.has(m.id)}
               >
-                <div className="row">
+                <div className="row justify-between">
                   <Check
                     disabled={!eligible(m)}
                     checked={included.has(m.id)}
@@ -260,27 +258,37 @@ export function Review({
                       {!eligible(m) && ' · Excluded by content settings'}
                     </strong>
                   </Check>
-                  <NativeSelect
-                    aria-label={'Use message #' + (i + 1)}
-                    size="sm"
-                    value=""
-                    onChange={(event) => {
-                      const next = event.currentTarget.value;
-                      if (next === 'single' || next === 'pair' || next === 'branch') {
-                        pick(false);
-                        change({ scope: next, focus: m.id });
-                      }
-                    }}
-                  >
-                    <NativeSelectOption value="" disabled>
-                      Use
-                    </NativeSelectOption>
-                    <NativeSelectOption value="single" disabled={!eligible(m)}>
-                      Only this
-                    </NativeSelectOption>
-                    {m.parentId && <NativeSelectOption value="pair">With parent</NativeSelectOption>}
-                    <NativeSelectOption value="branch">Branch to #{i + 1}</NativeSelectOption>
-                  </NativeSelect>
+                  <Menu
+                    title={'Use message #' + (i + 1)}
+                    trigger={
+                      <Button
+                        className="ui-touch-target"
+                        size="sm"
+                        variant="outline"
+                        aria-label={'Use message #' + (i + 1)}
+                      >
+                        Use <ChevronDown />
+                      </Button>
+                    }
+                    entries={[
+                      {
+                        type: 'item',
+                        label: 'Only this',
+                        disabled: !eligible(m),
+                        onSelect: () => setMessageScope('single', m.id),
+                      },
+                      ...(m.parentId
+                        ? [
+                            {
+                              type: 'item' as const,
+                              label: 'With parent',
+                              onSelect: () => setMessageScope('pair', m.id),
+                            },
+                          ]
+                        : []),
+                      { type: 'item', label: 'Branch to #' + (i + 1), onSelect: () => setMessageScope('branch', m.id) },
+                    ]}
+                  />
                 </div>
                 <div className="row">
                   {m.parentId && hasBranches && (
@@ -493,7 +501,7 @@ function Preview({
       <div hidden={confirm} className="stack">
         <Context record={c} sourceNumbers={sourceNumbers} current={initial.currentId} open={panel === 'context'} />
         <fieldset className="stack min-w-0" disabled={pending}>
-          <Choice label="Export format" options={formats} value={format} set={choose} />
+          <ChoiceField label="Export format" items={formats} value={format} onValueChange={choose} />
           <div className="row">
             <Button
               onClick={() =>

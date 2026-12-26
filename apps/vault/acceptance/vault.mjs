@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import {
+  choiceField,
+  selectChoice,
+  readChoices,
+  shareWith,
   backend,
   pass,
   secret,
@@ -112,7 +116,7 @@ await fixture(async (ctx) => {
   // RFC 6238 Appendix B, SHA-1 at 59 seconds. Exercise the narrow navigation path.
   await copy.setViewportSize({ width: 390, height: 844 });
   await copy.clock.setFixedTime(new Date(59000));
-  await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('totp');
+  await selectChoice(choiceField(copy, 'View'), 'Authenticator');
   await click(copy, 'Add code');
   await click(dialog(copy), 'Import setup link');
   const link = field(dialog(copy), 'Authenticator setup link');
@@ -160,24 +164,17 @@ await fixture(async (ctx) => {
   await shown(copy, '287082');
   assert.equal(await copy.getByText('94287082', { exact: true }).count(), 0);
   await field(copy, 'Search authenticators').clear();
-  await field(copy, 'Filter codes by folder').selectOption({ label: 'Archive / Travel / Bookings' });
+  await selectChoice(choiceField(copy, 'Filter codes by folder'), 'Archive / Travel / Bookings');
   await shown(copy, '287082');
   await click(copy, 'Add code');
   const folder = dialog(copy).getByRole('combobox', { name: 'Personal folder', exact: true });
-  assert.equal(await folder.locator('option:checked').textContent(), 'Travel / Bookings');
+  assert.equal(await folder.innerText(), 'Travel / Bookings');
   await click(dialog(copy), 'Cancel');
-  await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('folders');
+  await selectChoice(choiceField(copy, 'View'), 'Folders');
   await copy.getByRole('button', { name: /^Travel/ }).click();
   await click(copy, 'Edit folder');
   const parent = dialog(copy).getByRole('combobox', { name: 'Parent folder' });
-  await parent.waitFor();
-  assert.equal(
-    await parent
-      .locator('option')
-      .filter({ hasText: /Bookings/ })
-      .count(),
-    0,
-  );
+  assert.ok(!(await readChoices(parent)).some(({ label }) => label.includes('Bookings')));
   assert.ok(await button(dialog(copy), 'Delete folder').isDisabled());
   await click(dialog(copy), 'Cancel');
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -238,14 +235,13 @@ await fixture(async (ctx) => {
   await a.unroute('**/commits');
   console.info('Passed · lost acknowledgement reconciled with exactly one new commit');
   await click(a, 'History');
-  const selector = a.locator('select').filter({ has: a.locator('option', { hasText: '#2 ·' }) });
-  const ancient = await selector.locator('option').filter({ hasText: '#2 ·' }).getAttribute('value');
+  const changes = a.getByRole('navigation', { name: 'Saved changes' });
   const instant = sql(
     `SELECT to_char(recorded AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS') FROM vault_commits WHERE seq=2`,
   );
   await click(a, 'Filter commits');
   await field(a, 'At or before local time').fill(instant);
-  assert.equal(await selector.inputValue(), ancient);
+  await changes.locator('[aria-current=step]').filter({ hasText: '#2 ·' }).waitFor();
   await click(a, 'Compare versions');
   await a.getByRole('heading', { name: title, exact: true }).waitFor();
   await click(a, 'Restore whole vault');
@@ -271,11 +267,7 @@ await fixture(async (ctx) => {
   assert.ok(id);
   await click(c, 'Settings');
   await click(a, 'Access and activity');
-  await field(a, 'Recipient profile ID').fill(id);
-  await a
-    .locator('select')
-    .filter({ has: a.locator('option', { hasText: 'Entire vault' }) })
-    .selectOption({ label: title });
+  await shareWith(a, id, title);
   await click(a, 'Review access');
   await dialog(a).getByRole('checkbox').click();
   await click(dialog(a), 'Grant access');
@@ -287,9 +279,9 @@ await fixture(async (ctx) => {
   console.info('Passed · manual catch-up while streaming hints are unavailable');
   assert.equal(await button(c, 'Edit').count(), 0);
   await click(c, 'History');
-  const history = c.locator('select').filter({ has: c.locator('option', { hasText: '#7 ·' }) });
-  await history.waitFor({ state: 'attached' });
-  assert.equal(await history.locator('option').count(), 1);
+  const history = c.getByRole('navigation', { name: 'Saved changes' }).getByRole('button');
+  await history.filter({ hasText: '#7 ·' }).waitFor();
+  assert.equal(await history.count(), 1);
   await click(c, 'All items');
   await click(b, 'Lock');
   await click(a, 'All items');

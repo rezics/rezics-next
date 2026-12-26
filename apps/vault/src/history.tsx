@@ -18,7 +18,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { date, Field, kinds, useClient } from './ui';
 import { group, writable, type Groups } from './model';
 import { Destroy } from './access';
@@ -61,16 +61,14 @@ function TimelinePicker({
   const times = choiceLabels(options, (m) => m.id, stamp);
   return (
     <>
-      <Label className="grid min-w-0 gap-2 min-[1120px]:hidden">
-        {timeline.commit}
-        <NativeSelect className="w-full" value={selected ?? ''} onChange={(event) => choose(event.target.value)}>
-          {options.map((m) => (
-            <option value={m.id} key={m.id}>
-              {times.get(m.id)} · {subject(m)}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <div className="min-w-0 min-[1120px]:hidden">
+        <ChoiceField
+          label={timeline.commit}
+          value={selected ?? ''}
+          onValueChange={choose}
+          items={options.map((m) => ({ value: m.id, label: times.get(m.id) + ' · ' + subject(m) }))}
+        />
+      </div>
       <nav aria-label="Saved changes" className="hidden min-w-0 min-[1120px]:block">
         <h2 className="mb-3 text-sm font-medium">Saved changes</h2>
         <ol className="grid max-h-[68dvh] gap-1 overflow-y-auto pr-2">
@@ -207,16 +205,15 @@ function ChangeRecord({ view, moment, past }: { view: View; moment: Moment; past
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
       {moment.entries.length > 1 && (
-        <Label className="grid min-w-0 gap-1">
-          Item in this change
-          <NativeSelect className="w-full" value={chosen} onChange={(event) => select(event.target.value)}>
-            {[...group(moment.entries)].map(([id, edits]) => (
-              <option key={id} value={id}>
-                {edits[0]!.value.title} · {kinds[edits[0]!.value.kind]} · {verb(edits[0]!)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <ChoiceField
+          label="Item in this change"
+          value={chosen}
+          onValueChange={select}
+          items={[...group(moment.entries)].map(([value, edits]) => {
+            const row = edits[0]!;
+            return { value, label: row.value.title + ' · ' + kinds[row.value.kind] + ' · ' + verb(row) };
+          })}
+        />
       )}
       {!rows ? (
         <ReadStatus retry={failed ? retry : undefined} />
@@ -738,26 +735,21 @@ export function History({ view, profile, devices }: { view: View; profile: strin
       {!!view.total && showFilters && (
         <FormFields className="sm:grid-cols-2">
           {(['item', 'actor', 'device'] as const).map((field) => (
-            <Label key={field} className="grid min-w-0 gap-2">
-              {timeline[field]}
-              <NativeSelect
-                className="w-full"
-                value={filters[field]}
-                onChange={(event) => {
-                  setPages([]);
-                  setFilters({ ...filters, [field]: event.target.value });
-                  setTime('');
-                  setId(undefined);
-                }}
-              >
-                <option value="">{timeline.any}</option>
-                {[...choices[field]].map(([value, title]) => (
-                  <option key={value} value={value}>
-                    {title}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              key={field}
+              label={timeline[field]}
+              value={filters[field]}
+              items={[
+                { value: '', label: timeline.any },
+                ...[...choices[field]].map(([value, label]) => ({ value, label })),
+              ]}
+              onValueChange={(value) => {
+                setPages([]);
+                setFilters({ ...filters, [field]: value });
+                setTime('');
+                setId(undefined);
+              }}
+            />
           ))}
           <Field
             label={timeline.time}

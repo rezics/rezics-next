@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.mjs';
 import {
+  choiceField,
+  selectChoice,
+  shareWith,
   createProfile,
   account,
   button,
@@ -39,7 +42,6 @@ await fixture(async (ctx) => {
   await click(owner, 'Settings');
   await pair(owner, ctx, account);
   await shown(owner, 'Synced');
-  const vault = sql('SELECT id FROM vaults');
 
   const reader = await browser.newPage();
   await reader.goto(url);
@@ -51,8 +53,8 @@ await fixture(async (ctx) => {
 
   await click(owner, 'Invite emergency contact');
   await field(dialog(owner), 'Contact profile ID').fill(id);
-  await field(dialog(owner), 'Vault').selectOption(vault);
-  await field(dialog(owner), 'Waiting period').selectOption('14');
+  await selectChoice(choiceField(dialog(owner), 'Vault'), 'Synthetic vault');
+  await selectChoice(choiceField(dialog(owner), 'Waiting period'), '14 days');
   await click(dialog(owner), 'Review invitation');
   await dialog(owner).getByRole('checkbox').click();
   await click(dialog(owner), 'Send invitation');
@@ -82,11 +84,7 @@ await fixture(async (ctx) => {
 
   // An independent item grant must never expose standby envelopes, even on a rescan.
   await click(owner, 'Access and activity');
-  await field(owner, 'Recipient profile ID').fill(id);
-  await owner
-    .locator('select')
-    .filter({ has: owner.locator('option', { hasText: 'Entire vault' }) })
-    .selectOption({ label: 'Ordinary share' });
+  await shareWith(owner, id, 'Ordinary share');
   await click(owner, 'Review access');
   await dialog(owner).getByRole('checkbox').click();
   await click(dialog(owner), 'Grant access');
