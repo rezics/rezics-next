@@ -84,7 +84,7 @@ After fresh admission, return focus to that link without selecting a row or repo
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. The list and Details offer the same private discussion mute for an admitted discussion action. The point read
 runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
-only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/README.md#muted-discussions).
+only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/notifications.md#muted-discussions).
 Back from a row reopens the control and checks the discussion again if still admitted. Back to Details
 reads the exact notice again. Expanding the control there checks the current choice.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
@@ -188,14 +188,14 @@ observation fails; the page offers a current read, not another command. Sequenti
 callbacks; the browser growth check varies unrelated notice population and visits independently at 64, 512 and 4,096
 while checking request, retained-row and materialized-byte bounds, including discarded candidates outside the 20-row
 window. Nested native disclosure and acknowledgement examined-work stay with Content
-([current inbox disclosure](../../../../services/kernel/src/content/README.md#cost-current-inbox-disclosure),
-[notification inbox projection](../../../../services/kernel/src/content/README.md#cost-notification-inbox-projection),
+([current inbox disclosure](../../../../services/kernel/src/content/inbox-contract.md#cost-current-inbox-disclosure),
+[notification inbox projection](../../../../services/kernel/src/content/notifications-contract.md#cost-notification-inbox-projection),
 [growth-notice-inbox](../../../../services/kernel/test/content/growth-notice-inbox.test.ts)
 list/disclosure/unread cases); composed Inbox work keeps the original command and read counts in diagnostic output and
 names Content's constant-row / logarithmic-block / 80-candidate list and 201-key unread window. Native database and
 Access history growth are owned by Content, not inferred from browser requests.
 
-Account integration follows Settings' [composed capability contract](../settings/README.md#composed-account-capabilities).
+Account integration follows Settings' [composed capability contract](../settings/account-safety.md#composed-account-capabilities).
 Inbox does not import Accounts Profile pages or request implementations. Its notification account identity remains the
 immutable current viewer, independent of a managed Profile selection; account navigation never acknowledges a notice.
 The existing Inbox runtime, browser and growth walks remain their sole evidence owners.
@@ -244,13 +244,13 @@ focus while the command is pending and suppresses repeat activation. On confirma
 the admitted destination, or to Back to Inbox with the original filters and cursor when the notice has no
 destination. The handoff requires the same button to still hold focus in the current detail. Pointer activation
 and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
-[Interaction research](../../../../docs/research/inbox-notice-continuation-astra.md)
+[Interaction research](../../../../docs/research/communities/notifications.md)
 
 ## Scanning and filtering notices
 
 Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
 Activating the selected choice leaves it selected. Narrow either selection to Mention or Moderation.
-Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/README.md#notifications)
+Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/notifications-contract.md#notifications)
 across the full Inbox so an older outcome remains findable even after it has been read.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
@@ -266,7 +266,7 @@ link names the exact Settings switch in its accessible label. In Details, the sw
 Keep admitted discussion controls separate. Expanding Options does not read mute state. Returning from
 Settings reopens the group and Options before restoring focus.
 
-The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes
+The [December 2 notification review](../../../../docs/research/communities/notifications.md) distinguishes
 GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.
 Keep explicit acknowledgement and the next visible action in REZICS. Exercise the routed Mixed and Keyboard
 Return examples and the delayed Unread test. Check a withheld target and a report that can still open its status.

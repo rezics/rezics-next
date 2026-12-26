@@ -4,7 +4,7 @@ Open **Activity** in the connected Library. Choose the local installation and ch
 Subject IDs. Installations linked to the same Subject share these online records. Switch to a different
 Subject if the match is wrong. The queue remains accessible even when an installation is missing.
 
-1. Open **Local runs** to review completed [Game Footprints](../footprint.md#local-game-capture) on
+1. Open **Local runs** to review completed [Game Footprints](../library/footprint.md#local-game-capture) on
    this device. A local Launcher profile can contain runs by several people. Select only your own.
    Capture works without an account and requires a separate opt-in before launching.
 2. **Queue private upload** saves the selected run for the displayed account. Check its start, end,

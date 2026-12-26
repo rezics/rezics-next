@@ -11,10 +11,10 @@ import { acquireStackSlot } from './stack-lease.ts';
 import { runOnCheckHost, testKeepsFiles } from './stack-run.ts';
 
 const root = resolve(import.meta.dir, '..');
-const waitFileKey = Symbol.for('rezics.goal-check-wait-file');
+const waitFileKey = Symbol.for('rezics.check-wait-file');
 const hostsFileKey = Symbol.for('rezics.check-hosts-file');
 const waitFileHandoff = globalThis as typeof globalThis & Record<symbol, unknown>;
-const goalCheckWaitFile = waitFileHandoff[waitFileKey] as string | undefined;
+const checkWaitFile = waitFileHandoff[waitFileKey] as string | undefined;
 const checkHostsFile = waitFileHandoff[hostsFileKey] as string | undefined;
 delete waitFileHandoff[waitFileKey];
 delete waitFileHandoff[hostsFileKey];
@@ -59,7 +59,7 @@ if (includesSpecs(args)) {
   const invocation = invocationKey(root, process.cwd(), args);
   const previousEstimates = estimateDirectory === null ? [] : readRunEstimates(estimateDirectory);
   const estimateMs = previousEstimates.find((entry) => entry.invocation === invocation)?.heldMs;
-  if (goalCheckWaitFile !== undefined) process.env.GOAL_CHECK_WAIT_FILE = goalCheckWaitFile;
+  if (checkWaitFile !== undefined) process.env.GOAL_CHECK_WAIT_FILE = checkWaitFile;
   if (checkHostsFile !== undefined) process.env.KERNEL_CHECK_REMOTE = checkHostsFile;
   let code: number | null;
   let remoteStarted: number | undefined;
@@ -91,7 +91,7 @@ if (includesSpecs(args)) {
   if (code !== null) process.exit(code);
   const slot = await acquireStackSlot('root bun test', {
     ...process.env,
-    ...(goalCheckWaitFile === undefined ? {} : { GOAL_CHECK_WAIT_FILE: goalCheckWaitFile }),
+    ...(checkWaitFile === undefined ? {} : { GOAL_CHECK_WAIT_FILE: checkWaitFile }),
   });
   if (slot.env.REZICS_STACK_SLOT !== undefined) {
     process.env.REZICS_STACK_SLOT = slot.env.REZICS_STACK_SLOT;

@@ -1,16 +1,76 @@
 # Benchmarks
 
 A Benchmark Subject describes a method independently of any particular implementation or score.
-An account can publish a version of a benchmark with immutable tasks and scoring rules. Track the publisher as well as the version. New data or methods require a new version. A model result records its specific release, provider, settings, origin and measurement. Compare like cohorts and disclose missing coverage. Keep external claims distinguishable from measurements.
+A contributor can record the results in a paper, compare published scores or share their own evaluation
+without sending any data to a model. A task-based version lets a publisher specify the exact inputs
+and scoring rules. These paths share the benchmark and model release identities.
 
 REZICS Judgment asks a model to predict audience response using only work content and a common instruction. Associate predictions and reader ratings with the same revision. Allow one work at a time, before or after ratings arrive. Never include rating history, author, popularity, reviewer information or retrieval in the generated request.
 
 Arena lets a voter compare two outputs on the same input and reveal their origins after voting. Identified comparisons are separate from blind preferences. A published score should lead back to its conditions, sample sizes and available evidence.
 
+## From the index to a comparison
+
+- **Benchmark methods** in Browse by type opens [Search](search/README.md) for indexed methods.
+  A method can have a Subject and provenance with no contributed reports or runnable tasks.
+- **Reported scores** opens the report directory. A missing score leaves that model and method
+  pair unmeasured by this source. The [analysis contract](entity-analysis.md) applies to the
+  admitted reports and the exact compared releases.
+- **Benchmarks** opens Versions. Providers can supply additional answers to published tasks.
+  The directory and report intake do not require provider configuration.
+
+## Reports
+
+From **Benchmarks**, a Benchmark Subject or a model release, choose **Reports**. Switching to
+**Versions** keeps the chosen Subject or release. A release filter finds reports containing that
+release. The directory highlights its score. Open the report to see the complete table.
+
+Use **Add a report** for aggregate results. A report ties one method or version, metric and unit
+to one to eight distinct model releases under common conditions. Enter the actual numeric value,
+including zero or a negative value where applicable. Record a positive sample count per release
+only when known. Specify whether higher or lower values are better when the method defines it.
+Describe the data split, settings and any tools used. Leave undisclosed conditions blank. Use
+separate reports for different protocols. No task, prompt, model answer, provider or run is needed.
+
+A publication citation, an HTTPS source or both identify an external claim. Include the page or
+table so someone else can check the transcription. The contributor is the account that added it.
+A citation conveys no verification by REZICS. Leave both fields empty for a self-reported result.
+**Save report** defaults to private. Only the contributing account can read a private report or
+withdraw its own report. Withdraw and replace a mistaken report. No votes or charges are involved.
+
+Choose **Compare** on a report, then **Compare reports** on a second one, including on another
+directory page. Open either report for its source. Where the same release appears in both,
+the difference is the second value minus the first, in the original unit. A change from 84% to 86%
+is two percentage points. With one distinct release in each report the difference compares the two
+releases. A missing score stays missing. There is
+no interpolation, rescaling, weighting or pooled sample count.
+
+- Match the benchmark identity, method, metric, unit, direction, conditions and evidence origin.
+  Names and conditions compare exactly after trimming and collapsing whitespace. Missing direction
+  or conditions prevent subtraction. The original claims remain visible for inspection.
+- A matching source address ignoring the fragment, a matching citation or the same account's own
+  declarations may repeat an observation. For the same release and method, show repeated or
+  conflicting values instead of calculating a difference. Inconsistent known sample counts also
+  signal a conflict. Different links alone cannot establish that studies are independent.
+- Share a comparison link only when both reports are public. Every read rechecks the contributor
+  and all referenced Subjects. If a release is hidden, withhold the whole report because the
+  citation or conditions can also name it. An unavailable report prevents a partial comparison.
+  Account erasure removes the contributor's reports.
+
+Use the same [wire contract](../packages/document/src/benchmarks.ts) and account authorization as
+versions below. Send `kind: "report"` with `subjectId`, `visibility`, `method`, `metric`, `unit` and
+`results`. Each result has `releaseId`, `score` and optional `samples`. Optional report fields are
+`lowerIsBetter`, `conditions`, `source` and `citation`. The server derives origin and contributor.
+List with `GET /v1/benchmarks?view=reports` and optional `subjectId`, `releaseId` or `cursor`.
+Use `view=reports&id=…` for one report and append `&against=…` for a second report. The response
+orders `reports` as requested, followed by `comparison` with mismatches, shared provenance,
+per-release rows and any supported difference. Withdrawal takes `kind: "withdrawReport"` and
+the report ID. Retry uncertain commands with the original key and identical payload.
+
 ## Catalogue and versions
 
-Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/README.md#benchmarks)
-or a specific model release. Contribute [sourced facts](catalogue-editing.md#benchmarks) about the
+Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/docs/software.md#benchmarks)
+or a specific model release. Contribute [sourced facts](catalogue/create.md#benchmarks) about the
 method independently of who runs it. A publication on that Subject identifies a publisher and a version
 label. It does not make the publisher the creator of the method or endorse their measurements.
 
@@ -33,6 +93,28 @@ Use `POST /v1/accounts/{accountId}/benchmarks` for commands, authenticating as t
 `account:update`. Send the same Idempotency-Key and body when retrying an uncertain command. Use
 `account:read` for private results and personalized ballots. The index and details require current
 Subject visibility. Removed accounts no longer supply results or votes.
+
+## Continue a list
+
+For Reports, Versions and a version’s entries, follow `nextCursor` until it is null. Send that opaque
+value unchanged as `cursor` with the same viewer, list, version ID and filters. Start a new list after
+changing any of them. One report or a comparison has no continuation.
+
+Each directory inspects up to 12 candidates and one lookahead. An entry page loads at most 16 answer
+bodies from the version’s bounded ranking set. A page can be empty and still have **Next page**.
+The cursor advances past the last inspected candidate even if its release or another reference
+prevented disclosure. It says nothing about that candidate’s identity or the visibility of later rows.
+
+[Kernel’s list cursor](../services/kernel/docs/http.md#opaque-list-cursors) protects this position.
+[Benchmark reads](../services/kernel/src/content/benchmarks/cursor.ts) bind the current account and
+personal access, operation, filters and page size. They recheck the native partition generation and the
+published mappings of the filters and version references. Every read checks account and Subject
+visibility again. A withdrawal can change the next page.
+
+Account cursors expire after 15 minutes. Anonymous cursors have no time expiry. An invalid or mismatched
+token returns `400 invalid_cursor`. An expired cursor or changed source returns `409 stale_cursor`.
+Use **Back to the first page** with the same filters. API clients restart by omitting `cursor` and
+discarding earlier page positions. Retry a temporary outage at the existing position.
 
 ## REZICS Judgment
 
@@ -61,9 +143,10 @@ The result estimates that audience's reactions, with no claim that it represents
 
 - **Exact** compares the literal output with the publisher's answer key. The key stays out of reads
   and provider input. A score can reveal a correct guess. Do not use secrets as answer keys.
-- **Rubric** runs a text judge separately on the prompt, answer and published rubric. Inspect its
+- **AI assessment** runs a text judge separately on the prompt, answer and published rubric. Inspect its
   explanation, score and consumption separately from the evaluated model.
-- **Reported** records a numeric observation in the publisher's stated units and direction. Cite the
+- **Reported metric** records a numeric observation for a specific task and its submitted answer
+  in the publisher's stated units and direction. Use [Reports](#reports) for aggregate evidence. Cite the
   source using HTTPS. A cited submission is an external claim. An uncited one is a declaration.
   Neither can acquire the platform execution label by including timings or prices.
 - **Arena** compares two answers to the same task. Publish a pair, run a named pair, or request
@@ -87,8 +170,26 @@ Keep release, provider, origin and generation settings separate. Compare cost in
 milliseconds per run, and output tokens per elapsed second where known. Repeated runs first contribute
 to a task mean. Each scored task has equal weight. Always read coverage beside a score. For a weighted
 comparison, select up to five versions and assign positive weights. Only complete cohorts receive an
-index. Reported metrics have arbitrary scales and are excluded. For a historical view inspect versions
-in date order and keep changes in method separate from changes in model performance.
+index. Per-task reported metrics and aggregate reports have independent scales and are excluded.
+For a historical view inspect versions in date order and keep changes in method separate from
+changes in model performance.
+
+## Optional execution
+
+[Report reads](../services/kernel/src/content/benchmarks/read-reports.ts) take stored observations
+and the current disclosure rules. There is no provider lookup on that path. Manual answers, pairs, reader judgments and per-task reported values can also work without
+providers. Evaluations by rubric require a separate text judge. Web only offers publication of a
+version with **AI assessment** when a judge can be selected. Publishing the task definition does not call the
+judge. A submitted score keeps its source even if a runner later produces the same value.
+
+For an authorized account the [model list](../services/kernel/src/benchmarks/availability.ts)
+projects the configured release, provider and output type. Version reads check release visibility.
+Run and match requests check eligibility before queueing. The [worker](../services/kernel/src/content/benchmarks/worker.ts)
+checks the live request and references. Only it calls the [execution adapter](../services/kernel/src/benchmarks/provider.ts),
+which rechecks operator permission, model selection and spending limits. Both the list and the
+runner read [operator settings](../services/kernel/src/benchmarks/provider-config.ts). Provider
+credentials and raw network replies stay outside public responses and durable results. The HTTP
+route can load without constructing the runner. Only validated output can settle a successful claim.
 
 Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
 The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs

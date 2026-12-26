@@ -195,7 +195,7 @@ or banner leaves no status message. Keep actionable retries for failed images. S
 their revision and licence or their availability at the rules link target. Other public destinations
 reserve no banner space.
 
-Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/reading.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
 current results. The Edition title also opens its overview, which is the reader's return destination even
 when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
@@ -274,7 +274,7 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.
-  The same manager can open the [private follower count](../../../../docs/private-follow-counts.md)
+  The same manager can open the [private follower count](../../../../docs/library/private-follow-counts.md)
   from Insights. Pass only the current Realm ID and target type. The link starts no read until opened.
   Library checks the exact target again. A missing count does not imply zero, and the count does not
   describe membership or readership.

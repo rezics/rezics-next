@@ -1,0 +1,148 @@
+# Read, create and correct a recipe
+
+A recipe can list ingredients and qualify their quantities before an authored method is available. Keep the
+source and qualifier with each occurrence. A method has separate authorship and publication conditions.
+
+[Catalogue guide](README.md) · [Original text and licence](text.md) · [Inspect citation coverage](sources.md#citation-coverage) · [Correct a fact](corrections.md)
+
+## Create and correct a recipe
+
+`/{locale}/catalogue/recipe`, linked from catalogue creation, creates a released `schema:Recipe` with initial
+terms and explicitly entered facts. The recipe's ordinary subject page links to
+`/{locale}/subjects/{id}/{slug}/recipe` for later field proposals. Both routes use the existing shell and session
+BFF; the correction route resolves the canonical subject address first.
+
+Recipe correction carries the source reading’s observed Context and existing public Realm selector through
+canonical redirects, its private session and native Subject read; only a matching Global read can offer the existing
+Global candidate editor. Other Contexts show an explicit limitation and retain their Realm return address. Opening
+Global is a separately named destination that drops the earlier correction intent. The Subject entry remains an
+overview; an explicit recipe-local property/statement/holder locator selects only a newly disclosed exact occurrence,
+never an equal value or row index. Malformed, duplicate, incomplete or foreign address fields are invalid. The local
+address is capped at 8 KiB and contains no public payload, evidence, native advice, credentials or candidate tokens.
+A reading refresh retires unsent evidence comparison even when its draft is unchanged; a changed or withheld source
+locks fresh submission while sealed uncertain commands keep their original bodies. Recorded proposal success remains
+visible if its subsequent current read fails. A recipe editor return carries one canonical same-locale public Subject
+address capped at 8 KiB, preserving at most one existing `via`, plus the last explicitly selected source-backed row
+and its keyboard/pointer origin. The Subject page re-reads before admitting that row; keyboard focus returns only
+when Subject, Context/Realm and the exact disclosed occurrence still match. Otherwise it reports the changed,
+removed or unsupported destination and links a fresh recipe entry. Contexts without a public Realm get no guessed
+destination. The mounted route, review retirement and exact uncertain replay continue to use the existing caller and
+session lifetimes.
+
+The explicit Context changes no native read cap: one anchored Subject read (at most 512 descriptive facts, up to 12
+preview rows per admitted relation property and the existing at-most-256 related-summary plan), one active Definition
+pointer and one immutable bundle. Private action advice adds one existing two-resource viewer-action batch. No new
+method document request, per-ingredient fanout or candidate collection is introduced. Existing authored method bodies
+remain with their original document reader. The 8 KiB address bound is independent of those payloads; these UI bounds
+do not establish native SQL growth. Candidate windows retain their native page contract.
+
+### Fields, ingredients and authored instructions
+
+Only effective fields present in the active native release appear. Ingredient monolingual text is separate from
+the released material relation `wdt:P186` and dietary Concept claims. Linked targets come from the existing subject
+picker and are admitted against the released targets; typing an ingredient or diet name never creates a claim.
+Cooking time and yield use the released quantity schemas and explicit unit choices. Definition labels follow the
+interface locale; term and ingredient languages remain explicit data values.
+
+Instructions use the shared rich text editor and native inline authored document input, with an explicit language,
+SPDX licence and confirmation that the writing is original. Correcting an existing method starts an explicit new
+replacement document. The original document reference is preserved; no rich body is silently flattened or fetched
+from an external recipe site. Citations use existing native references and never confer prose or image rights.
+
+Creation sends initial statements through native subject creation, whose facts are initially selected in Global.
+The confirmed UUID alone supplies the ordinary canonical reader; an unavailable reader can be retried without
+creating again. Later per-field submissions create candidates awaiting review and leave the current reading
+unchanged. Each field retains its own draft and request key after uncertain responses. Comparison, acceptance and
+selection reuse the existing candidate review controls and native decision heads. Current denial, concealed data,
+invalid input, conflict and unavailability remain distinct from an empty recipe profile.
+Recipe recovery retires public current markup through failed reads, retains mounted private drafts, permits explicit
+replay of sealed commands with their original requests, and restores authority only from a matching fresh read.
+
+### Recover rejected or withdrawn input
+
+Recipe creation rejection focuses the first known correction; editing clears only that control's feedback,
+and unknown server addresses stay unlinked until validation runs again. Errors retain stable language and fact
+row identities when another row is removed. Corrections preserve all other terms, facts, instructions and original
+declarations; document and subject-picker errors describe their field groups and lead into the editable control.
+Removing a populated unsent recipe field confirms locally, including authored text, language, licence,
+original-work declaration or citations; Cancel or Escape preserves the row and sibling feedback, and
+confirmation focuses the next usable control or a preceding survivor while sealed commands stay locked.
+A successful refresh that withdraws a selected additional Recipe field identifies the stale choice, returns
+the chooser to its prompt, preserves entered terms and rows, and keeps Add disabled until a currently
+admitted field with available single-value capacity is deliberately selected.
+An admitted keyboard Add focuses the first usable control in the exact new Recipe row, with its heading as
+fallback; repeated properties use row identity, and pointer or refused additions, moved focus, removed
+targets and retired editors never replay orientation.
+
+Recipe keyboard Add language uses the shared specialist handoff to the exact stable term ID's language
+control, admitted against the same current read and workspace; pointer additions and cancelled or retired
+intent stay quiet.
+An admitted keyboard Correct focuses the first usable control in the exact source-backed Recipe row, with
+its heading as fallback; pointer or refused corrections, moved focus, removed targets and retired reads
+never replay orientation.
+
+The seeded Recipe and Quotation reading and correction journeys are native host tests
+(`apps/web/tests/semantic-journey-recipe-seeded-journey.host.test.ts` and
+`apps/web/tests/semantic-journey-quotation-seeded-journey.host.test.ts`) on the owned native harness,
+because a worker cannot start the persistent local stack; their acceptance evidence comes only from a native
+run on check hosts.
+
+## Original recipe composition and correction
+
+The catalogue creation entry and a Recipe subject's Contribute menu open the canonical Recipe editor at
+`/{locale}/catalogue/recipe` and `/{locale}/subjects/{id}/{slug}/recipe`. These private, noindex pages keep
+`schema:Recipe` identity and the exact effective released profile. Ingredient text, material `wdt:P186`,
+`cookTime`, `recipeYield`, `suitableForDiet` and `recipeInstructions` keep distinct meanings, datatypes and
+multiplicity. An ingredient string is not a material identity or diet classification. Nutrition, substitutions,
+fetched instructions, ingredient parsing, serving scaling and health claims are omitted.
+
+An author enters multilingual terms and adds recipe rows through the current profile. Ingredient language,
+native quantity amount/unit/precision and item targets stay explicit. Instructions reuse the ordinary authored
+document composer with original language and licence; citations never copy source wording or grant reuse.
+Each row shows its meaning and actual definition-language fallback. Row identity and entered values survive
+removing another row or term. Populated removal keeps the established confirmation and focuses a surviving control.
+
+Each assertion composes complete evidence through shared StatementFields, retaining specialized authored, target
+and scalar value controls. Independent reference groups, ordered parts, admitted properties, value discriminators
+and supported qualifiers stay as the pinned release and creation/proposal API allow. Unsupported parts keep
+field-specific feedback. Existing groups appear in full, exactly once, without mutating source objects, replacing
+a URL in place, sharing across rows or merging look-alike groups. Empty controls send no evidence or fact.
+
+Contributors add complete groups in the shared statement editor rather than a URL-only citation field;
+untouched empty scaffolds are omitted.
+
+Before initial creation, a whole-recipe review shows exact language maps, ingredient text, distinct
+materials/diets, quantities with native units, safely rendered authored instructions and every statement's
+complete evidence. Editing a member invalidates only that unsent review and returns to its control. Unsupported
+or malformed authored input stays editable and cannot appear as a successful preview. Confirm seals the reviewed
+native RecipeCommand item and key. Unknown create outcomes keep that body, key and credential. Confirmed-but-unread
+results retry only the returned identity read. After readback, the current Recipe reader and continue-editing
+the exact UUID are ordinary navigation, not a second identity or an implicit correction.
+
+The fresh-create visit reads current `subject.create` eligibility from the mounted Global Context parent through
+the existing private observation, independently of released definitions, target suggestions and later correction.
+Guest, allowed, refused (permission, gate, or suspension) and temporarily unknown stay distinct from session
+availability. Match search remains available when creation is refused or unknown. A stale allowed observation is
+not an authorization bypass; confirm re-reads current eligibility, and the native create command remains final.
+Correction, proposal, editorial decision and selection never consume this parent create admission.
+
+Recipe creation eligibility is the current Global Context `subject.create` viewer-action observation;
+guest is session-derived; later correction omits that observation.
+
+### Create a structured Recipe identity
+
+- Touches: one active definition pointer and immutable release, one Global Context `subject.create` viewer-action observation, admitted Recipe fields, existing target/suggestion readers, and one sealed create command with its current-identity readback.
+- Bound: preserve the existing field, statement, qualifier, serialized-command and held-retry caps; no permission request per field or suggested identity, history scan or polling.
+- Growth check: hold one Recipe draft, one parent action observation and the admitted field set fixed while unrelated subjects, grants and candidate histories grow; Access preparation is charged with the existing native Recipe fixture.
+
+A correction edits one selected assertion's value or complete evidence, reviews that proposed statement against
+the currently authorized selected reading, and submits through proposeRecipe. Retained, added, edited and
+explicitly removed evidence groups are listed. Existing source evidence initializes the private draft once under
+its holder identity. A newly selected current candidate does not overwrite that draft. Untouched rows and their
+groups stay unchanged. Proposed, reviewed, selected and current readable results stay distinct. Uncertain
+correction recovery keeps its own sealed key, independent of creation. A failed correction does not roll back
+creation. Nested diagnostics use stable holder mapping so a delayed pointer cannot focus a different row after
+an earlier group is removed.
+
+Recipe departure reuses the localized authoring prompt; uncertain retries preserve the exact command while bypassing
+local definition checks and still reaching current native authorization.

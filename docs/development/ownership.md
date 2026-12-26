@@ -1,7 +1,7 @@
 # Direct ownership workflow
 
-The maintainer decides outcome-changing product choices and can work with owners directly or through a Supermanager.
-The Supermanager coordinates priorities, capacity and cross-owner dependencies. Within their assignment,
+The maintainer decides outcome-changing product choices and can work with owners directly or through a integrating manager.
+The integrating manager coordinates priorities, capacity and cross-owner dependencies. Within their assignment,
 managers and product owners at every level can [open native threads](delivery.md#before-assigning-work)
 directly. Whoever opens one manages it and owns its contribution to the parent outcome. Escalate
 conflicts and work beyond that authority through the [dispatching manager](delivery.md#worker-questions).
@@ -10,7 +10,7 @@ conflicts and work beyond that authority through the [dispatching manager](deliv
 
 Send decisions, evidence and blockers to the affected owner. Include options and a recommendation for cross-owner
 conflicts. Route [worker questions](delivery.md#worker-questions) through the dispatching manager.
-Keep routine progress and completion evidence in the owner record. The Supermanager reports project
+Keep routine progress and completion evidence in the owner record. The integrating manager reports project
 status on request. Pause only the operation that needs a decision, approval, dependency or clearance under an
 existing safety, tool, release or authority rule.
 
@@ -51,7 +51,7 @@ send the coordinator the site and exact tab for takeover and continue with acces
 For active work, record the owner, revision, evidence and next source or acceptance step. For a blocker, name
 the dependency, its owner and the observation that clears it. Send counterexamples to the decision owner.
 
-## Goal queue and completion
+## Task completion
 
 Use the [task index](tasks/README.md) for new assignments. On retirement, preserve accepted results in the
 owner record and distill any remaining outcome into a fresh brief. Drop duplicate, superseded and cancelled
@@ -69,4 +69,4 @@ read-only work and enforced security boundaries. Use the desktop permission sele
 the same app server.
 
 Set the approved profile for the new thread and verify effective permissions on its first turn. Report unavailable
-controls. [Goal coordination](supermanager.md)
+controls. [Worker questions](delivery.md#worker-questions)

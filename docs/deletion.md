@@ -29,7 +29,7 @@ promises still hold.
 Removing a Space or Realm withholds reads that depend on its current container. Withdrawing a Realm publication
 or unmounting a Zone source also closes the affected scoped read. Each remaining route requires its own current
 authority. Erasure of the referenced content requires a separate authorized command through its owning module.
-[Container removal and binding fences](../services/kernel/src/community/README.md#container-removal-and-binding-fences) ·
+[Container removal and binding fences](../services/kernel/src/community/docs/erasure.md#realm-removal-and-binding-fences) ·
 [Content identity, publication and routed presentation](architecture.md#content-identity-publication-and-routed-presentation)
 
 ## Content author thread erasure
@@ -38,7 +38,7 @@ Author thread erasure is an AIP-151/DBOS workflow. It first makes the thread log
 bodies to physical `NULL` in bounded steps of at most 100 posts, authorizing each selected post against current
 authority. Revocation stops later effects. Progress reports `processedPosts`, `erasedRevisions` and `steps`, never a
 full count; terminal errors keep native `google.rpc.Status` and HTTP RFC 9457 forms. Point erasure and takedown remain
-synchronous. See [Content deletion](../services/kernel/src/content/README.md#deletion) for its native contract.
+synchronous. See [Content deletion](../services/kernel/src/content/revisions-contract.md#deletion) for its native contract.
 
 ## Account erasure
 
@@ -87,7 +87,7 @@ pending until the workflow has the evidence described below. The status read gra
 5. **Retention.** Private, unlisted and already deleted material is erased, including archived versions. Eligible
    public contributions keep only the published contribution with de-identified attribution (`Deleted account` or
    `Deleted organization`) and no author/account link. Only the authoritative deleted identity permits that label;
-   missing, pending or unavailable identity remains unavailable, as defined by [public identity](accounts.md#public-identity).
+   missing, pending or unavailable identity remains unavailable, as defined by [public identity](accounts/identity.md#public-identity).
    Retained Collection presentation drops the curator id only after that authoritative deletion attribution is
    resolved, so a missing identity cannot become a deletion label. A dynamic Collection keeps its last completely
    published generation, never a pending one or a fresh evaluation.
@@ -113,7 +113,7 @@ pending until the workflow has the evidence described below. The status read gra
    regardless of account. The relay commits rows before advancing the checkpoint; `workflow_until` is recorded after
    that frontier passes. Rows opened later do not hold the erasure. Done and resolved rows remain.
 8. **First scope.** A coordinator plus each owner's cleanup uses the existing PostgreSQL, DBOS, OpenSearch and R2
-   APIs. [Selected personal exports](../apps/web/src/settings/README.md#download-my-data) require a live account.
+   APIs. [Selected personal exports](../apps/web/src/settings/data-access.md#download-my-data) require a live account.
    Account restore, a legal-hold engine, a separate deletion service and per-account
    encryption are not built.
 
@@ -122,7 +122,7 @@ Each owner documents in its README which records it soft-deletes, how restore wo
 ### Realm membership at deletion entry
 
 Realm membership is not an organization ownership or operator responsibility. Access's
-[Realm transition coordination contract](../services/kernel/src/access/README.md#realm-transition-coordination-and-deletion-entry)
+[Realm transition coordination contract](../services/kernel/src/access/memberships-contract.md#realm-transition-coordination-and-deletion-entry)
 requires an exact committed-publication or cancellation proof to close each transient hold, retaining the inverse
 until authoritative leave or post-erasure cleanup. An in-flight or uncertain transition still prevents tombstone
 before T, the erasure obligation and its event. The default native membership workflow now closes only its exact
@@ -159,7 +159,7 @@ gate in each remote target transaction; Accounts owns exact outcome disposition 
 The current runtime has no complete producer-family declaration and cannot issue aggregate coverage across routing
 changes. Auth's committed copies proof is required independently of its final ACK. The separate shared-history ACK
 rejects incomplete coverage and, when enabled, emits only a closed technical version/outcome marker.
-[Access's implementation status](../services/kernel/src/access/README.md#delivered-preference-history-coverage)
+[Access's implementation status](../services/kernel/src/access/history-contract.md#preference-history-coverage)
 lists the concrete remaining producer, scope, consumer and routing proof gaps. These local pages do not establish
 Commerce's mandatory unused-account `none` result.
 

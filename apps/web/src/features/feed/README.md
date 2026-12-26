@@ -160,7 +160,7 @@ A complete sparse count map treats omitted kinds as zero. A partial map requires
 An unknown score displays a dash and exposes a localized unavailable label. Exact operands and the signed score
 remain available to screen readers. A compact accessible label also includes its exact locale-formatted value.
 
-Home and thread controls use [Content's enabled choices](../../../../../services/kernel/src/content/README.md#reactions)
+Home and thread controls use [Content's enabled choices](../../../../../services/kernel/src/content/reactions-contract.md#reactions)
 from `@rezics/client`. Home requires current advice for the exact target and a known viewer slot for a signed-in
 reader. A duplicate or unsupported kind makes the whole offer unavailable, even when the client recognizes
 another choice. An empty list means denial. The shared control displays the choices and restricts changes to
@@ -360,7 +360,7 @@ Decision: signed-in Home Thread/Post reactions require native per-row action adv
 - Search's current Review summary supplies author name/handle, excerpt and optional reviewed Subject. It supplies no
   avatar or rating; Home does not infer either fact or fetch the Subject separately.
 
-Home consumes [Content's mixed Home contract](../../../../../services/kernel/src/content/README.md#mixed-home-summaries)
+Home consumes [Content's mixed Home contract](../../../../../services/kernel/src/content/feed-reading-contract.md#mixed-home-summaries)
 through the existing Home port. Web adds no second renderer or private Library merge.
 
 The [Home work Library receiver](home-work-library/README.md) defines the single-page boundary, exact association,

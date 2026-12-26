@@ -136,6 +136,20 @@ Search outcomes use `ResultEmptyState` for admitted empty result pages. Search's
 same feedback and describe a sparse window when the route supplies a continuation destination. Zone scopes keep
 their own location and cursor. A failed Type List section in a routed Zone retries the current address.
 
+### Page analysis
+
+Standalone Search offers [analysis of the current page](../../../../docs/entity-analysis.md#compare-a-page-of-results)
+for an admitted list of Subjects. The [grouping view](result-analysis.tsx) and the row both
+use [the same preview](work-context/facts.ts). Examine at most four date properties and three
+values per property, and at most four displayed key facts. Build groups only when opened.
+Grouping uses space linear in the current page. Sorting its groups costs at most O(n log n)
+for n rows. The initial list shows five groups per breakdown. Expand the rest in place.
+
+[Search return](search-window/result-return.ts) uses the ranked Subject link as the
+destination for Back. The same entry can have several links inside the breakdown.
+See [shared author and genre examples](../stories/discover/search/result-components.stories.tsx)
+and [homonyms](../stories/discover/search/search-work-context.stories.tsx).
+
 ### Catalogue presentation
 
 `CatalogueFilterForm` renders native GET controls from committed field values. The caller supplies the cursor-free
@@ -196,7 +210,7 @@ Optional `conditions` supply `id`, `label`, `active` and `onSelect(text)`. The r
 conditions from the focus panel and remove active badges in the field. The callback receives the
 trimmed draft so the owner can keep the other conditions and restart from the first matching row.
 
-For an in-place lookup such as [reply search](../threads/README.md#search-replies-in-this-discussion),
+For an in-place lookup such as [reply search](../threads/navigation.md#search-replies-in-this-discussion),
 `list.results` keeps the composer open on submit and displays the owner's scrollable results.
 The owner uses `onDraftChange` to cancel stale reads. Switching tabs to read a result keeps this
 visit open. Dismissing the panel restores the committed value even on an outside click.
@@ -296,7 +310,7 @@ values. Committed URL replacement, including Back and Forward, replaces the draf
 constraint links, sort, result-kind navigation and native option reads use the committed search.
 Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove range stages explicit removal.
 
-The [public Book catalogue](../../../../services/kernel/src/search/README.md#default-public-runtime-composition)
+The [public Book catalogue](../../../../services/kernel/src/search/docs/runtime.md#default-public-runtime-composition)
 accepts one positive Type predicate over Book, Book Series and Edition. A Browse link, a family recovery
 with repeated `f.type` values and a portable Type leaf all use that same native Subject request.
 When a standalone first-page text search is closed, offer a separate link into this family.
@@ -636,7 +650,7 @@ Prepared documents, labels and links remain in the mounted visit and never enter
 ## Result traversal and native windows
 
 Each composed Members request uses the planned native page limit, capped at 12 rows with facts when paged and 24 in
-previews. See [composed member continuation](../features/pages/README.md#composed-member-continuation) for retention,
+previews. See [composed member continuation](../features/pages/lists.md#composed-member-continuation) for retention,
 presentation windows, cursor recovery and exact Retry-After handling.
 A malformed or over-limit native Members page is a 422 failed page before projection or cursor progress, not a sliced or filtered prefix. Retry-After delay text stays on outer and selected-leaf refusals; it is not attached to a 422 admission failure.
 

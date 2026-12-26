@@ -123,7 +123,7 @@ cannot lift a replacement restriction.
 The installed `KernelClient.realms({ realmId }).bans.get` admits the composed response and original
 `selectedAccountId` query through the shared client owner's normal integration. Web derives its response,
 query, identities, episode advice and selection types from that installed route. The native owner remains
-[Current ban review page](../../../../services/kernel/src/community/README.md#current-ban-review-page) and
+[Current ban review page](../../../../services/kernel/src/community/docs/bans.md#current-ban-review-page) and
 [the mounted schemas](../../../../services/kernel/src/community/ban-review-page-schemas.ts).
 Web does not import the native schema or modify generated delivery.
 

@@ -29,10 +29,10 @@ import { SubjectLink, type Labels } from '../subject/public-labels';
 import { columns, date, help, href, link, number, prose, row, type Send } from './shared';
 
 type Model = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
-type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string };
-export function Remove({ id, send, locked, entryId }: RemoveProps) {
+type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string; report?: boolean };
+export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
   const [open, setOpen] = useState(false);
-  const title = entryId ? m.benchmark_retract() : m.benchmark_withdraw();
+  const title = report ? m.benchmark_withdraw_report() : entryId ? m.benchmark_retract() : m.benchmark_withdraw();
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={locked} />}>{title}</AlertDialogTrigger>
@@ -40,7 +40,11 @@ export function Remove({ id, send, locked, entryId }: RemoveProps) {
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {entryId ? m.benchmark_retract_help() : m.benchmark_withdraw_help()}
+            {report
+              ? m.benchmark_withdraw_report_help()
+              : entryId
+                ? m.benchmark_retract_help()
+                : m.benchmark_withdraw_help()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -50,7 +54,13 @@ export function Remove({ id, send, locked, entryId }: RemoveProps) {
             disabled={locked}
             onClick={() => {
               setOpen(false);
-              send(entryId ? { kind: 'retract', id, entryId } : { kind: 'withdraw', id });
+              send(
+                report
+                  ? { kind: 'withdrawReport', id }
+                  : entryId
+                    ? { kind: 'retract', id, entryId }
+                    : { kind: 'withdraw', id },
+              );
             }}
           >
             {title}
@@ -141,25 +151,24 @@ function Output({ text, type }: { text: string; type: BenchmarkDetail['outputTyp
   );
 }
 
+export function SourceLink({ url }: { url: string | undefined }) {
+  const source = catalogueWebUrl(url);
+  return source?.protocol === 'https:' ? (
+    <a className={link + ' min-w-0 justify-self-start'} target="_blank" rel="noopener noreferrer" href={source.href}>
+      {m.candidate_source()} ·{' '}
+      <bdi className="min-w-0 wrap-anywhere" dir="ltr">
+        {source.href}
+      </bdi>{' '}
+      ↗
+    </a>
+  ) : null;
+}
+
 function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?: Labels }) {
-  const source = catalogueWebUrl(evidence.source);
   return (
     <div className="grid gap-2">
       {labels && <Identity model={evidence} labels={labels} />}
-      {source?.protocol === 'https:' && (
-        <a
-          className={link + ' min-w-0 justify-self-start'}
-          target="_blank"
-          rel="noopener noreferrer"
-          href={source.href}
-        >
-          {m.candidate_source()} ·{' '}
-          <bdi className="min-w-0 wrap-anywhere" dir="ltr">
-            {source.href}
-          </bdi>{' '}
-          ↗
-        </a>
-      )}
+      <SourceLink url={evidence.source} />
       <NativeDisclosure label={m.benchmark_settings()}>
         <div className={row + ' ' + help}>
           <span>

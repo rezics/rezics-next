@@ -41,11 +41,12 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
-For a Gamebook, add a [reader choice](README.md#interactive-chapter-choices) at the caret with **Reader choice**
-or `/choice`. You can create a private destination while editing the choice. **Add to Book** places
-that destination at the end of the draft outline immediately. Save and place the chapter that
-contains the choice separately. **Conditional passage** lets you vary the next paragraph based on a
-remembered decision, flag or counter. The chapter draft holds the text and rules together.
+For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
+**Reader choice** or `/choice`. You can create a private destination while editing the choice.
+**Add to Book** places that destination at the end of the outline immediately. Save and place
+the chapter that contains the choice separately.
+[Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
+based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
 
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
@@ -101,13 +102,15 @@ release, choose **Retry the same operation** to check its opening again. To try 
 **Route inspector**, find the chapter and choose **Use as trial opening**. This changes only
 the trial in this editor.
 
-The trial includes a copy of the text you are editing, even before you save. Other placements
-keep the versions in the draft outline, including other uses of the same chapter. Studio marks
-unsaved edits and a saved version newer than the outline. A failed read can be retried at the
-same decision. A missing destination points back to the choice that led there.
+The [trial](book-structure.md#draft-trials-and-route-inspection) includes your current text, even
+before you save. Other placements keep the versions in the draft outline, including other uses
+of the same chapter. Studio marks unsaved edits and a saved version newer than the outline.
+Retry a failed read at the same decision. A missing destination points back to the choice that
+led there.
 
 - Open **Story state** to see which values changed, why options are hidden or disabled and
-  where a detour returns. Select a decision to open its source, or go back and try another option.
+  where a detour returns. Select a decision to open its source or choose **Rewind here** to
+  try the other option.
 - Choose **Back to editing** to return to your text. **Resume trial** uses the same versions and
   decisions as before. **Replay after edits** runs the most recent route against the edited draft.
   If a step no longer works, choose **Go to source**, repair it and replay again.
@@ -168,7 +171,7 @@ After leaving, reopen the exact version and check again.
 **Book opening** edits the title, opening text, licence and optional Subject references.
 **Review visibility** shows the saved version and explains the effect of the choice. You can publish
 the opening before releasing a single chapter. In **Works**, open the published introduction in
-the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
+the [public reader](../books/reader/contents.md#book-opening) and share that address. Readers can follow
 the references they have permission to see. Private chapter drafts stay in Studio.
 
 To change a published opening, withdraw it first. This suspends public access to the opening and chapters
@@ -191,7 +194,8 @@ requires confirmation. Cancel to change the selection.
 To publish a Gamebook, include the chapter where readers should start and every chapter reached
 by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
 same document twice and choose either placement. The starting chapter needs at least one choice.
-Check the starting chapter and reading order again in **Review publication**.
+With all counters at zero, enough options must be visible and enabled to meet the first decision’s
+minimum. Check the starting chapter and reading order again in **Review publication**.
 
 A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
 chapter visible even when you leave it out. Include it again, pick another selected chapter, or
@@ -209,10 +213,11 @@ For an omitted chapter in a direct release, include the indicated destination in
 review again. For a broken link or a translation with different rules, choose **Go to source** where
 available. Studio opens the affected chapter in a separate tab and focuses the indicated field.
 Saving a translation leaves the default chapter in place.
-Open [Translate](README.md#translate-decisions-and-passages) in the target draft to bring over
-the source decisions, conditions and effects while keeping existing translated text. Fill in
-missing alternatives, save and associate that version with the chapter language before preparing
-again. The previous release stays available.
+
+Open [Translate](book-structure.md#translate-decisions-and-passages) in the target draft to bring
+over the source decisions, conditions and effects while keeping existing translations. Fill in
+missing alternatives, save and [attach the new version](book-structure.md#chapter-body-language-associations)
+in **Chapter body languages**. Prepare the release again. The previous release stays available.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,

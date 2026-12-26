@@ -12,7 +12,7 @@ import { resolveBunCommand } from './gate.ts';
 import { runOnCheckHost, type StackRun } from './stack-run.ts';
 import { recognizeCheckHostRun } from './check-placement.ts';
 import { compilerSettlementReceiver } from './compiler-settlement.ts';
-import { beginTypingInputReceipt } from '../tools/goal/src/worker-check-typing-inputs.ts';
+import { beginTypingInputReceipt } from './typing-inputs.ts';
 
 const repository = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -69,7 +69,7 @@ function retainOriginalAndCleanupMessage(original: string, cleanup: string, cont
 
 const FULL_COMMIT = /^[0-9a-f]{40}$/;
 
-/** The train opts in only with both immutable revisions bound to this local landing check. */
+/** Local landing checks require an explicit opt-in and both immutable revisions. */
 export function isLocalTypecheckLanding(env: NodeJS.ProcessEnv): boolean {
   return (
     env.TYPECHECK_LOCAL === '1' &&

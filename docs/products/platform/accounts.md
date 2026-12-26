@@ -1,40 +1,45 @@
 ---
-title: "Accounts and profiles"
-description: "Create an account, choose what appears on your profile and review devices and app connections."
+title: "REZICS Account"
+description: "Create an account, recover access and review the devices and apps connected to you."
 ---
 
-REZICS Account handles sign-in and recovery. Your public profile is where other people can
-recognize your work and follow you. Account can open separately from the main site. Profile
-and account controls are planned for the first public release.
+REZICS Account is the sign-in and recovery service. It can open independently of
+the [main website](../applications/web.md). Use it to check who is signed in and
+what you have authorized. Use your [public profile](profiles.md) to choose how
+readers recognize your work. Both are part of the first public release plan.
 
 ## Create an account
 
-Choose **Create an account**, enter a handle and email, then verify the emailed code.
-Use 3 to 64 letters from A to Z, digits, underscores or hyphens for a new handle.
-Start and end with a letter or digit. Uppercase and lowercase spellings share one name.
+Choose **Create an account** and enter your handle and email. A new handle uses
+3 to 64 letters from A to Z, digits, underscores or hyphens. Start and end with
+a letter or digit. Uppercase and lowercase spellings share one name.
 
-For passwordless sign-up, save your Account recovery key offline, confirm it, create and
-try your passkey, then set up your first approval device. Use the sign-in link after setup.
-The Standard option offers a password. Account recovery and
-[Vault](../applications/vault.md) access are separate.
+- **Passwordless sign-up** starts with an emailed code. Save your Account recovery
+  key offline, confirm it, create and try your passkey, then set up your first
+  approval device. Use the sign-in link after setup.
+- **Use a password instead** opens Standard sign-up. Enter and confirm a password.
 
-## Check your public page
+Keep the Account recovery key somewhere you can reach when your devices and
+[Vault](../applications/vault.md) are unavailable. The key cannot unlock Vault.
 
-On the main site, open **Accounts** and choose **Edit profile**. Set your display name,
-biography, links and avatar. Choose which lists of Posts, reviews, Collections and Realms
-appear on the page. Check the signed-out preview. Hiding a list leaves the individual
-items' sharing settings intact.
+## Review a sign-in or recover access
 
-Your handle gives you a public address such as `@aurora`. After a rename, the previous
-handle forwards to your account for 30 days. It stays reserved to you afterward.
+Open **Security** from Account to review sign-in methods, devices, sessions and
+[connected apps](developers.md#review-what-an-app-receives). **Recent security activity** shows recent events.
+If you see an unfamiliar device, check its sessions and permissions.
 
-## Manage access and data
+If you lose every approval device, choose **Recover access**. Recovery with an
+Account key takes at least 72 hours. Return with the original key and repeat the
+verification. You can cancel a pending request in Security while signed in.
+Replacing your credentials ends existing sessions.
 
-On Account home, open **Security** to review sign-in methods, devices, sessions and
-[connected apps](developers.md). Review recent security activity separately. Download
-sign-in and app records from Account, and personal or Library data from the main site's
-**Settings**.
+## Get your data before leaving
 
-Account deletion is final. Review any [organization](organizations.md) or automated
-account responsibilities first. Some contributions can remain with a **Deleted account**
-credit after your profile is gone.
+Download sign-in and app records from Account. On the website, open **Settings →
+Account → Download my data** for your profile, preferences and watches. Export
+Library and Collections separately where available.
+
+Review [organization](organizations.md) ownership,
+[automated accounts](automated-accounts.md) and apps you own before choosing
+**Review account deletion**. Deletion is permanent. Apps you still own lose
+access, and some public contributions can remain credited to **Deleted account**.

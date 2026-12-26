@@ -1,0 +1,201 @@
+# Scores, populations and classification assessments
+
+A score describes a particular question and population. Before comparing two figures, inspect the scale,
+number of observations and audience. A personal judgment about a classification has its own target and evidence.
+
+[Catalogue guide](README.md) · [Analysis rules](../entity-analysis.md) · [Review windows](community.md) · [Source observations](imports.md)
+
+## Scores on pages
+
+Edit the standard work rating with five stars. A quarter-star is half a point on the visible 0–10
+scale. Hover or drag to preview. Release to choose a draft, then save it with the selected audience.
+Arrow keys move one quarter-star at a time. Select the number to type a score. Enter or leaving the
+field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
+previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
+
+An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
+sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
+observations change; a new choice creates a new intent. Reloading the current answer preserves the unresolved request
+and useful private draft, labels the reading separately and never confirms the command. Reader retirement releases
+private intent and callbacks, including account/credential replacement and A-to-B-to-A. Each explicit action sends
+one original command with only its existing exact readback, or one current-answer read; there is no polling,
+persistence, per-row hydration or shared private intent cache.
+
+The compact headline uses the standard question's eligible Global figure. Show the public 0–10 value to two
+decimal places. The accessible name includes the
+maximum. A numeric score without stars needs a visible scale. Display the rating count and any exact
+review total independently. The initial Overview and Reviews reads request the bounded
+[review count](../../services/kernel/src/content/README.md). An incomplete count supplies no total.
+Keep the published average and distribution together. On phones use one row of ten bars beside the
+standard score when they fit. The ticks mark upper bounds. The first covers 0–1 and the ninth covers
+8.5–9. Keep the exact range and vote count in the accessible label and show the selected range in Reviews.
+A bar finds reviews that cite a score in that range. Its height counts votes, including votes without
+a review. At wider sizes print the intervals, counts and shares. Custom questions keep their original scale.
+
+Compare Global with named Realm members side by side for the standard Work question. Show each score,
+scale and vote count together. Keep other questions separate with their own wording and native scale.
+A Realm visit selects its own admitted standard result when present. Global stays labeled Global,
+including after fallback. Keep provenance and additional population choices in the expanded details.
+The rating covers eligible current members, wherever they post. Reviews in that Realm follow the
+publication place, including admitted visitors' posts. Either can exist alone.
+
+From a comparison, open the same work's Reviews with `reviewPlace=<Realm UUID>`. This choice
+starts a fresh Content window without selecting an editorial Context. Preserve the place through
+search, ordering, continuation and return from writing. Show the actual publication destination by
+the writing action. Offer Global reviews of that same work even if the placed read fails. Never
+substitute Global rows or writing advice for a refused Realm read. See [ratings](../../services/kernel/src/rating/docs/figures.md#display).
+
+### Independent reading and population comparison
+
+All remaining rating, reaction-count and personal reads carry their exact Query signal outside serialized
+input through BFF preparation to native GETs; Query observers own shared transport, while the existing
+admission registries retain reader and write fences. Population cache mutation events alone replace
+admission: observer-result notifications preceding success preserve the accepted directory, including
+terminal empty pages. Public count Retry is localized, manual and independent of private recovery; focused
+retry settles on its surviving action or current counts group, and reader movement or replacement retires
+focus intent.
+
+The question, published public figure,
+Global aggregate/distribution and imported source statistics have independently settled serializable outcomes and
+separate public query keys. Each failed source has its own explicit retry, which reads that source once and keeps
+successful siblings and the personal vote draft intact. A focused Retry that is removed for idle or
+ready returns keyboard focus to that source's named group when the Subject, selected population,
+locale and source incarnation are still current and the reader has not moved focus. An absent, failed,
+unavailable or terminal source is never
+a successful zero. Genuine zero, privacy suppression and native updating/as-of observations remain distinct.
+Imported scales, dates, source names, licence and attribution come from their own source DTO; they are not Realm
+populations or community votes. Public head and JSON-LD consume only the eligible anonymous published figure.
+A healthy Global distribution can remain readable when that figure's request fails; it still requires the real
+question scale, threshold, supplied mean/buckets and a non-updating aggregate. When a headline is supplied, its
+eligibility and matching count continue to constrain the distribution. No buckets are inferred from a mean.
+
+A reader opens the installed `GET /v1/subjects/:id/ratings/populations` directory for the exact Subject
+and question. One native page examines at most twenty candidates. It may be sparse or empty while carrying `next`;
+the consumer preserves that cursor opaquely and offers explicit Next, Start again and Retry, with no automatic
+refill, text search, membership enumeration or history accumulation. Global is explicit and read separately.
+A pending or failed transport read, including an explicit first-page restart, keeps the currently disclosed directory
+window; a current refusal removes it. Repeated/cyclic cursors or 64 successful reads (including the first, excluding
+failed retries) require an explicit fresh traversal. Directory moves and restarts preserve ordered comparisons and
+their independent disclosure and source-local retry.
+The reader can select up to twenty Realm populations across pages. The selected aggregate request carries the exact
+complete selection in one call; it never silently truncates it or includes Global beyond the native twenty limit.
+Removing a selection retires its held response and callbacks. Page transitions and removal place keyboard focus at
+the next useful field or legend; native labelled checkboxes, shared fields and wrapping actions support phone use.
+Directory and comparison queries carry cancellation through the BFF Request to native reads. Each comparison's
+aggregate and bounded Realm label reads share one signal; retirement prevents later stages and aborts started
+siblings best effort. Superseding a comparison preserves the observed directory window and public sources.
+Cancellation is not a cached failure or automatic retry; deliberate retry reads only the current selection.
+Response and visit fences still apply when native transport ignores abort; vote writes retain uncertain settlement.
+
+Private directory and selection readers live only in `subject-rating-populations.ts`, its actions and its view.
+Each BFF read prepares the actual Request once, derives actual reader provenance from its credential/subject and
+returns a serializable envelope. Expected reader only compares the result; it supplies neither authentication nor
+a browser authority stamp. Current Realm identity/labels come from generated `client.realms({realmId})` reads,
+bounded to the current page or selected items. A masked aggregate zero alone never establishes readability.
+Refused Realm names/counts disappear from comparison and current choices, including after clearing; only a fresh
+matching private response can restore them. Signed-out readers use a fresh anonymous envelope, as the native
+picker permits; signing out retires the prior
+private visit before that read. Healthy same-subject signed-in observations with null CSRF may read.
+The original non-null-token native vote command, bodies, rollback and finally ownership remain unchanged.
+
+Browser keys separate actual readers and visits. The cache listener subscribes before async work. Observed session
+Query replacement/removal, every committed session success (including equal data), sign-out, Subject/question,
+QueryClient, transport and visit replacement and unmount retire old work monotonically. Selection/page versions
+prevent ABA restoration; source successes replace callback ownership before React commit, and explicit source
+replacement/removal requires a fresh private response. Useful ordinary fetch, invalidation, observer and non-success
+notifications preserve current work. Ownership is checked before reads, completion/publication, dispatch, focus and
+retry; late responses or queued callbacks cannot revive the old visit. Private payloads/provenance never enter
+public aggregate caches, loader head operands or JSON-LD.
+
+Cost: four independent anonymous source reads, one per requested source; targeted retry touches one. A private page
+uses one native directory call and at most twenty exact Realm reads. A selected batch uses at most twenty aggregate
+operands and twenty exact Realm reads concurrently, with no per-render requests or hidden page loop. Global has its
+own call. Mounted metadata retains only current/selected keys; unrelated members, votes or imported history do not
+increase the request count. Native examined-work and physical cost remain the producer's verification obligation.
+
+### Population reader ownership and evidence
+
+Population admission keeps its per-client `browserObservation` and incarnation-bound visit lease, and captures the
+public session owner's monotonic active-QueryClient revision. Server rendering stays unknown until hydration.
+Replacing that owner retires the previous comparison even when the same reader later returns. Source-isolated
+caches, actual-reader comparison, fresh anonymous/null-CSRF admission, route/Context/view binding and bounded
+current Realm labels remain part of the real generated-client BFF boundary.
+
+Content retains questions, privacy/math, aggregates and native vote authority; Accounts/Auth retain session and
+Realm disclosure authority; Search retains public composition, canonical frame and its shared-file regions.
+Reaction and personal-vote consumers keep their existing contracts. Public figure/head receive no private credential,
+population payload or provenance. Subject assessment, provider SourceStatistics and enjoyment remain independent.
+
+Exercise selection and removal, sparse continuations and independent source failure at phone and
+desktop widths in the eight interface languages. Inspect the native request, refusal and recovery.
+Include delayed work, replacement by an equal result, revisiting a previous reader, replacing the
+QueryClient and unmounting. The public head must remain free of private evidence throughout.
+
+## Classification assessment on pages
+
+The installed work-tag reader pages twelve disclosed assertions at a time and returns to the exact
+property and statement through its Concept link, including later windows. A changed reading consumes the old focus
+intent; missing or newly concealed selections focus the section. Unknown spoiler evidence contributes no row, count
+or unavailable-status hint. Source weights retain exact decimal range comparisons and their original citation groups.
+
+A person assesses one currently disclosed canonical Global classification association from the ordinary Subject page.
+This is never classification proposal, fact acceptance or native enjoyment rating. Semantic classification editors and
+the current-reading owner stay authoritative. Realm-local associations are named unavailable until native disclosure
+admits them. Display labels, redirected subjects and a concept alone cannot identify a ballot.
+
+Association identity binds subject, candidate (`associationId`), released property, concept target, Global context,
+qualifier key (including spoiler) and optional release/revision supplied by native admission. Inspecting meaning reuses
+the existing value-explanation and Changes destinations. Matching property and concept labels carry a short
+association reference through selection. Association and provenance gives the exact reference, property,
+and supplied release and revision. The private assessment keeps its original operands when a linked summary moves.
+
+Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
+
+- `PUT /v1/subjects/{id}/classification-associations/{associationId}/assessment` (`classification_ballot:set`) with
+  `{ assessment: "support" | "oppose", falsePositive: boolean }`. Response `{ associationId, revision, delivery }` where
+  `delivery` is `enqueued` or `unchanged`. Acknowledgement does not establish committed own state or a new aggregate.
+- `DELETE` on the same path withdraws the whole ballot (`204`).
+- `GET` on the same path (`classification_ballot:read-own`) returns only the authenticated person's slot:
+  `{ associationId, hasBallot, assessment, falsePositive, revision, pending }`. Own `pending` compares that person's slot
+  revision with their retained contribution.
+- `GET /v1/subjects/{id}/classification-associations/{associationId}/aggregate`
+  (`classification_ballot:read-aggregate`). Below five eligible ballots the aggregate is `{ associationId, state:
+  "suppressed", pending: "unknown" }` with no count, denominator, fraction, flag count, progress or ordering hint.
+  Missing numbers are not zero. At five or more, `state: "published"` includes support and oppose counts, an independent
+  false-positive count, `supportFraction = supportCount / (supportCount + opposeCount)`, `asOf`, `generation` and
+  `pending: "unknown"`. Public pending is unknown, never a current published aggregate. The native suppression threshold
+  stays five; Web invents no confidence, weighting or threshold adaptation.
+- `GET /v1/subjects/{id}/source-statistics` remains the independent provider array, now bounded to at most VNDB and
+  Bangumi. Each row keeps provider, alias, record, scale, mean/count, asOf, licence and attribution. Additive optional
+  `observation={kind:"unversioned",digest}` is provenance, not a version promise. Bangumi uses canonical numeric IDs and
+  a 0–10 scale. A valid zero mean differs from a missing or cleared figure. An absent provider is not a zero count.
+  Providers are never averaged, normalized into native enjoyment units, turned into classification votes or treated as
+  per-person ballots. A concealed VNDB row cannot remove an independently disclosed Bangumi row. Record links use the
+  admitted Subject Sources route, never an arbitrary URL.
+
+The generated KernelClient nested types do not yet export `classification-associations`; Web binds the installed HTTP
+paths through the same seam used for own reactions, and names the producer unavailable when the handle is missing. Native
+authorization alone admits controls. Ballots never enter `rating.vote`, the public headline, JSON-LD, ranking or native
+rating counts.
+
+Own states: preparing, signed-out, absent, acknowledged, actor-local pending, denied, concealed, unavailable, conflict
+and stale. Subject, association, viewer or session replacement retires public/private rows, callbacks and effects.
+Concealment never leaves a stale own ballot or public aggregate visible. An uncertain write keeps the original sender,
+credentials, idempotency key and operands; explicit retry replays that command. A new edit is deliberate only after
+native outcome is reconciled.
+
+Native classification aggregates have no delivered `updating` state; public `pending` stays `"unknown"` as
+installed, and write-pending is actor-local only. Source statistics retain the existing independent array
+bounded to VNDB and Bangumi, with optional unversioned observation provenance.
+
+Cost: for one selected disclosed association the fixed installed components C are current-reading, own-ballot, native
+aggregate and source-statistics. The provider array has at most two independent rows. Web projection/retention is
+O(one bounded association response + one own ballot + one aggregate + two bounded source rows); calls are at most C,
+independent of eligible voters N or provider observation history H. A deliberate set/delete uses one addressed native
+command plus a fixed reconciliation sequence. Acknowledgements do not authorize unbounded aggregate polling. Growth
+acceptance is `apps/web/tests/subject-classification-assessment.test.tsx` at 20, 200 and 2,000 eligible historical
+ballots with the selected association and two provider rows held fixed. Unknown native scan bounds remain unknown.
+No engine adapter is added; existing native engines stay producer-owned.
+
+Verify imported classifications separately from native ballots, provider statistics and enjoyment.
+Use the generated client to reach the native result and inspect the displayed provenance.

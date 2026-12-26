@@ -1,0 +1,78 @@
+---
+import { destinations } from './documents';
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const { id, data } = Astro.locals.starlightRoute.entry;
+const engineering = id.startsWith('engineering/');
+const scope = id.startsWith('engineering/areas/') ? 'Area brief' : 'Engineering';
+const directories = {
+  'development/storybook': 'Storybook',
+  'development/stack': 'Development stack',
+  'development/design': 'Feature design',
+  'development/checks': 'Verification',
+  knowledge: 'Knowledge workspaces',
+  economy: 'Economy',
+  zones: 'Zones',
+  'development/performance': 'Performance guides',
+  'development/tasks': 'Open work',
+  research: 'Research',
+  ref: 'Interface studies',
+  development: 'Development',
+  areas: 'Area briefs',
+  accounts: 'Accounts',
+  catalogue: 'Catalogue',
+  architecture: 'Architecture',
+  library: 'Library',
+  search: 'Search',
+  launcher: 'Launcher',
+  scripts: 'Repository scripts',
+};
+const section = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
+const entryPages: Record<string, string> = {
+  'development/stack': 'development/local-stack',
+  'development/design': 'development/feature-design',
+  'development/checks': 'development/verification',
+  knowledge: 'knowledge-workspaces',
+};
+// Deep module links should return to the nearest published guide.
+const parts = id.split('/');
+let parent: [string, string] | undefined;
+if (section) parent = [entryPages[section[0]] ?? section[0], section[1]];
+else if (engineering) {
+  while (parts.length > 2) {
+    parts.pop();
+    if (destinations.has(parts.join('/'))) {
+      const name = parts.at(-1)!.replaceAll('-', ' ');
+      parent = [parts.slice(1).join('/'), name.charAt(0).toUpperCase() + name.slice(1)];
+      break;
+    }
+  }
+}
+---
+
+{engineering && (
+  <nav aria-label="Engineering navigation" data-pagefind-ignore>
+    <a href="/engineering/">Engineering reference</a>
+    {parent && (
+      <>
+        {' '}
+        / <a href={'/engineering/' + parent[0] + '/'}>{parent[1]}</a>
+      </>
+    )}
+  </nav>
+)}
+<div
+  data-pagefind-weight={engineering ? 4 : 10}
+  data-pagefind-meta={engineering ? `title:${data.title} · ${scope}` : undefined}
+>
+  <PageTitle />
+</div>
+<style>
+  nav {
+    font-size: var(--sl-text-sm);
+  }
+  a {
+    color: var(--sl-color-text-accent);
+    text-underline-offset: 0.2em;
+  }
+</style>

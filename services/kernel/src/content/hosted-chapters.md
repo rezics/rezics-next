@@ -221,7 +221,7 @@ Large sets make resumable progress under the existing publication preparation in
 Web preserves language preference through outline and previous/next destinations and browser navigation, independently
 of interface locale. The native exact body remains authoritative for a saved/resumed hosted-reading checkpoint;
 positions from one alternative cannot be reinterpreted as positions in another. The
-[reader owner](../../../../apps/web/src/books/reader/README.md#chapter-body-languages) owns the control and address
+[reader owner](../../../../apps/web/src/books/reader/contents.md#chapter-body-languages) owns the control and address
 lifetime; native and mounted acceptance remain separate release obligations.
 
 ## Canonical draft initialization
@@ -238,7 +238,7 @@ under current source disclosure.
 
 ## Ordered selection model
 
-Book uses the [shared versioned ordered forest](../../../../docs/knowledge-workspaces.md#shared-versioned-outline-primitive)
+Book uses the [shared versioned ordered forest](../../../../docs/knowledge/outline.md#shared-versioned-outline-primitive)
 with its own placement values, permanent occurrence identities, source authority and immutable publication selections.
 Knowledge's notebook/document schema and sharing scope do not become Book storage or permission sources. Parts
 may parent children; chapters cannot. A title, placement or exact body-revision change keeps its logical occurrence.
@@ -313,7 +313,7 @@ A point operation never needs a complete manifest write or validation pass.
 
 Every selected target also passes Content's current exact-revision disclosure policy at metadata and body reads; a
 hard restriction defeats Book membership and source consent. This section continues to own Book-scoped consent only
-for a private Post. See [Content's Post revision access decision](README.md#native-post-history-selection).
+for a private Post. See [Content's Post revision access decision](revisions-contract.md#native-post-history-selection).
 
 [`validateHostedChapterAttachments`](hosted-chapters-attachments.ts) proves attachment identity/read admission,
 not public Post eligibility. [`resolveHostedOccurrenceMetadata`](hosted-chapters-reads.ts) and exact body opening
@@ -681,7 +681,7 @@ Required native suites include
 [`hosted-publication-activation-currentness.test.ts`](../../test/content/hosted-publication-activation-currentness.test.ts),
 [`hosted-publication-activation-http.test.ts`](../../test/content/hosted-publication-activation-http.test.ts) and
 [`hosted-chapter-languages.test.ts`](../../test/content/hosted-chapter-languages.test.ts). Mounted author/reader and
-physical-growth evidence remain separate release gates under the [Content Goal](../../../../docs/goals/content.md#acceptance).
+physical-growth evidence remain separate release gates under the [Content area](../../../../docs/areas/content.md#acceptance).
 
 | Case                          | Required native/API and mounted evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

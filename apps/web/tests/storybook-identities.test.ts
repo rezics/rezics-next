@@ -124,7 +124,7 @@ test('direct signed-out PageStory paths exercise requireSignedIn only on My Publ
 });
 
 test('Library capability references identify an unambiguous story and export', () => {
-  const manifest = readFileSync(resolve(root, 'docs/goals/library.capabilities.md'), 'utf8');
+  const manifest = readFileSync(resolve(root, 'docs/areas/library.capabilities.md'), 'utf8');
   const files = catalogues.filter(({ file }) => file.startsWith('apps/web/src/stories/'));
   for (const [, name, text] of manifest.matchAll(/([\w-]+\.stories\.tsx)([\s\S]*?)(?=[\w-]+\.stories\.tsx|$)/g)) {
     const owners = files.filter(({ file }) => basename(file) === name);

@@ -80,6 +80,23 @@ const recordings = [
     index === 0 ? 'The opening take from Harbour Sessions, recorded live at the old ferry terminal.' : '',
   ),
 );
+// Low Water has one performer credited twice in the booklet and one without a citation.
+const recording = recordings[0]!.statements;
+const booklet = (page: string) => ({
+  hash: 'booklet-' + page,
+  parts: [
+    snak('schema:name', { language: 'en', text: 'Harbour Sessions · liner notes' }),
+    snak('schema:url', 'https://north-quay.example/music/harbour-sessions/booklet'),
+    snak('schema:pagination', page),
+  ],
+});
+recording['schema:byArtist']![0]!.references = [booklet('2'), booklet('9')];
+recording['schema:byArtist']![1]!.references = [];
+recording['schema:recordingOf']![0]!.references.push(booklet('3'));
+recording['schema:genre']![0]!.references = [
+  { hash: 'festival', parts: [snak('schema:url', 'https://harbour-festival.example/2024/programme')] },
+];
+
 const editions = ['Compact disc', 'Digital download', 'Vinyl'].map((format, index) =>
   item(
     3 + index,
@@ -266,4 +283,9 @@ export const routes = catalogueRoutes({
             body: 'I saw the handwritten programme at a show and would love a copy of the arrangements.',
           },
   cover: musicCover,
+});
+routes.push({
+  method: 'GET',
+  path: '/v1/subjects/' + musicSubjects.recording.id + '/source-updates',
+  story: () => ({ status: 200, reports: [] }),
 });

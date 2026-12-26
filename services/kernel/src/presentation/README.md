@@ -1,3 +1,5 @@
+# Presentation templates and profiles
+
 ## Platform profile
 
 `platformProfile` is the shipped presentation profile, loaded from
@@ -76,7 +78,7 @@ The closed composition format, platform profile and released definitions cover t
 
 Profile commands retain their invocation digest, detached plain-data body and original callback or authorization capability. Validation, hashing and storage use the same captured body. Authority is checked fresh on every attempt and before receipt replay. Bootstrap returns after one active-pointer read without writing when a profile is already active.
 
-The page reader has one bounded descriptor aggregate, separate from routing, definition and control reads; it does not promise one total site HTTP request. A non-agent routing Subject GET is at most one. The shared limits of 16 descriptors and 128 distinct output slots apply at publication and execution, not backend postings, native Access, dependency work, bytes or SQL. See [Semantic acceptance](../../../../docs/goals/semantic.capabilities.md) for revision-bound outcome evidence; examples and typing do not certify native or browser acceptance.
+The page reader has one bounded descriptor aggregate, separate from routing, definition and control reads; it does not promise one total site HTTP request. A non-agent routing Subject GET is at most one. The shared limits of 16 descriptors and 128 distinct output slots apply at publication and execution, not backend postings, native Access, dependency work, bytes or SQL. See [Semantic acceptance](../../../../docs/areas/semantic.capabilities.md) for revision-bound outcome evidence; examples and typing do not certify native or browser acceptance.
 
 ## Aggregate execution admission
 
@@ -97,7 +99,7 @@ plan before any dispatch. Dispatch still runs at most four reads at once, forwar
 credentials, retains public statement hydration, and merges all observed session tokens with the caller's token.
 
 An Overview with a separate closing Subject GET can group distinct unfiltered inverse first pages.
-Keep each validated limit and slot cost. One public `subject:read` can carry [empty range checks](../semantic/README.md#inverse-reads)
+Keep each validated limit and slot cost. One public `subject:read` can carry [empty range checks](../semantic/docs/relations.md#inverse-reads)
 for predicted misses. Types guide scheduling only. Keep compatible lists parallel until measured.
 An author with no other credits may benefit from probing first, but several roles would cost an
 extra probe and dispatch round. Preserve the lead list's full native response and cursor.
@@ -149,13 +151,13 @@ for source soft deletion, 30-day restoration, legal holds and account erasure; C
 a non-200 subject probe propagates its result, and an unavailable public account yields no account page. Planned
 sub-reads run the same standalone disclosure routes, so page composition cannot authorize a stale search candidate
 or revive a deleted source record. Search-derived page lists inherit [Search's current disclosure, readiness and
-source/foreign dependency checks](../search/README.md#deletion-lifecycle). The initial public Search wire omits counts, including rating
+source/foreign dependency checks](../search/docs/erasure.md#deletion-lifecycle). The initial public Search wire omits counts, including rating
 totals; internal accounting remains private, and a separately proved safe aggregate contract may later admit a
 count. Composition adds no Search authorization or safety proof.
 
 Restoring source data uses the source owner's restore command and current eligibility checks. For search-backed
 lists it must also advance the source position and emit reindexing changes, producing newer external versions as
-[Search documents](../search/README.md#deletion-lifecycle); Presentation has no separate restore cache or reindex job.
+[Search documents](../search/docs/erasure.md#deletion-lifecycle); Presentation has no separate restore cache or reindex job.
 No physical cleanup operation is added here. Source cleanup bounds belong to their owners; profile reads/writes and
 page dispatch retain the Cost bounds below.
 

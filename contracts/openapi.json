@@ -38678,6 +38678,122 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "citation": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "conditions": {
+                        "maxLength": 1000,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "report",
+                        "type": "string"
+                      },
+                      "lowerIsBetter": {
+                        "type": "boolean"
+                      },
+                      "method": {
+                        "maxLength": 160,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "metric": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "results": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "releaseId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "samples": {
+                              "maximum": 2147483647,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "score": {
+                              "maximum": 1000000000000,
+                              "minimum": -1000000000000,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "releaseId",
+                            "score"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "source": {
+                        "maxLength": 2048,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "maxLength": 40,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "public",
+                          "private"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "subjectId",
+                      "visibility",
+                      "method",
+                      "metric",
+                      "unit",
+                      "results"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "withdrawReport",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
                       "category": {
                         "maxLength": 80,
                         "minLength": 1,
@@ -80365,6 +80481,15 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "const": "reports",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "subjectId",
             "required": false,
             "schema": {
@@ -80392,10 +80517,21 @@
           },
           {
             "in": "query",
-            "name": "cursor",
+            "name": "against",
             "required": false,
             "schema": {
               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
               "type": "string"
             }
           }
@@ -80407,6 +80543,82 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "comparison": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "betweenReleases": {
+                          "type": "number"
+                        },
+                        "mismatches": {
+                          "items": {
+                            "enum": [
+                              "subjectId",
+                              "method",
+                              "metric",
+                              "unit",
+                              "direction",
+                              "conditions",
+                              "origin"
+                            ],
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "delta": {
+                                "type": "number"
+                              },
+                              "first": {
+                                "maximum": 1000000000000,
+                                "minimum": -1000000000000,
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "releaseId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "repeated": {
+                                "enum": [
+                                  "duplicate",
+                                  "conflict"
+                                ],
+                                "type": "string"
+                              },
+                              "second": {
+                                "maximum": 1000000000000,
+                                "minimum": -1000000000000,
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "releaseId",
+                              "first",
+                              "second"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sameSource": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mismatches",
+                        "sameSource",
+                        "rows"
+                      ],
+                      "type": "object"
+                    },
                     "detail": {
                       "additionalProperties": false,
                       "properties": {
@@ -81290,7 +81502,9 @@
                       "type": "array"
                     },
                     "nextCursor": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_-]+$",
                       "type": [
                         "string",
                         "null"
@@ -81324,6 +81538,133 @@
                           "releaseId",
                           "provider",
                           "outputType"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "reports": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "citation": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "conditions": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "maxLength": 40,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "lowerIsBetter": {
+                            "type": "boolean"
+                          },
+                          "method": {
+                            "maxLength": 160,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "metric": {
+                            "maxLength": 80,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "origin": {
+                            "enum": [
+                              "external",
+                              "declared"
+                            ],
+                            "type": "string"
+                          },
+                          "owned": {
+                            "type": "boolean"
+                          },
+                          "publisher": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "results": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "releaseId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "samples": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "score": {
+                                  "maximum": 1000000000000,
+                                  "minimum": -1000000000000,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "releaseId",
+                                "score"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 8,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "source": {
+                            "maxLength": 2048,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "unit": {
+                            "maxLength": 40,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "private"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subjectId",
+                          "visibility",
+                          "method",
+                          "metric",
+                          "unit",
+                          "results",
+                          "id",
+                          "publisher",
+                          "owned",
+                          "createdAt",
+                          "origin"
                         ],
                         "type": "object"
                       },

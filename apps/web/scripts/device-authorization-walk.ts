@@ -9,7 +9,7 @@ import { waitUntilWalkReady } from '../../../scripts/walk-stack.ts';
 import { StackFixtureLifetime } from '../../../services/auth/scripts/dev-stack-lifetime.ts';
 import { createAccountTokenProvider } from '../../../services/importer/src/api/credentials.ts';
 import { ordinaryOwnerGrantBody } from '../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
-import { fillPasswordSignIn, kernel, origins, parseEnv, signup } from './accounts-goal-walk.ts';
+import { fillPasswordSignIn, kernel, origins, parseEnv, signup } from './accounts-journey-walk.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const client = 'rezics-launcher';

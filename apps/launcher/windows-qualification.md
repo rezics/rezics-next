@@ -35,7 +35,7 @@ entry into a test world after sign-in and after a second launch. Exercise cancel
 verification and repair of a controlled damaged download, compatible mods or pack state where the lane
 supports them, and a selected-world restore with a sibling world present. Record failures and their
 actual diagnostic or preparation states. Use the same test profile for first launch and relaunch.
-The [desktop Goal](../../docs/goals/launcher.md) defines the release conditions for this evidence.
+The [desktop area](../../docs/areas/launcher.md) defines the release conditions for this evidence.
 
 Keep the two native fixture reports and a `licensed-minecraft.json` record together. The evidence command
 reads `qualification.json` from the report directory and its immediate subdirectories. It compares artifact

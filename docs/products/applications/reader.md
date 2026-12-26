@@ -1,38 +1,88 @@
 ---
 title: "Reader"
-description: "Read a hosted edition, bookmark passages and return in the right language."
+description: "Read a hosted chapter, bookmark a translation or follow a Gamebook route."
 ---
 
-Choose the edition and open an available chapter. A work can have several releases
-and translations. The first public release focuses on books and hosted novels.
-A catalogue entry alone cannot supply missing text.
+Reader is built into the [website](web.md), [Desktop](desktop.md) and
+[Mobile](mobile.md). Books and hosted novels are the focus of the first public release.
+
+## Find the text
+
+On a [book page](../knowledge/catalogue.md), **Chapters** can list the parts of
+a print book even when there is no text online. Choose **Read** or **Read online**
+where available to open the published text. You can also follow a direct publication
+link before the book has a catalogue entry.
+
+Choose a release and use **Contents** to find a chapter. Open **Tools** to change
+the display, search inside the chapter or switch to an available translation.
+A chapter can appear twice in a book. Each place has its own neighbours.
+
+In **Search chapters**, try a character or tag to find recorded appearances.
+A chapter can be readable without a linked entry. Switch to **All chapters**
+to check the full outline if a search misses it.
 
 ## Read and return
 
-Use the contents to move between chapters and choose a language when one is available.
-Name an important passage to bookmark it. The bookmark keeps its original chapter and
-version even if another edition uses the same words. Open [Continue](../personal/progress.md)
-to resume an active session. A print copy in Library can coexist with a digital reading position.
+- **To resume later**, sign in and choose **Save position** when reading from a
+  linked work. **Continue reading** returns to that place in that release and
+  language. Each work has one saved position, so check before replacing it.
+- **To keep several passages**, sign in and open **Tools** at the paragraph, check the excerpt,
+  name it and choose **Save current passage**. You can keep up to 32 account bookmarks
+  per release, even without a catalogue entry. Device bookmarks stay in this browser.
+- **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
+  Opening a chapter or returning to a bookmark leaves that history alone.
+
+A bookmark checks access to the original text on return. If the text is withdrawn,
+you can still remove the bookmark. For eligible chapters, the installed apps also
+offer downloads.
 
 ## Play an interactive book
 
-Open a Gamebook's contents to see **Story route**. Choose **Start story** or **Continue story**.
-Follow the choices in the text. A decision can change the words you read, the routes available
-to you and the clues you see on a map. Turn on **Show spoilers** to see where a branch leads.
+Open a Gamebook’s **Contents** and choose **Start story** or **Continue story** on
+**Story route**. Follow the choices in the text. An answer can change a later paragraph,
+open a route or reveal a clue on a map. Turn on **Show spoilers** to see where a branch leads.
 
-You can try a public story in one tab. Sign in before closing the tab to keep the trial.
-If you already have a saved path, you can add the trial and keep both. When browser storage
-is unavailable, the trial lasts only until you leave the page.
+### Keep a guest trial
 
-Use **Previous step** to go back one decision. In **My visits**, bookmark a turning point,
-name an ending or revisit another path. **Start again** returns to the opening and keeps the
-earlier paths. Two visits to the same chapter may offer different choices.
+You can try a public story in one tab. Before you close it, choose **Sign in to save**.
+When you return, compare **Trial** and **Account** if both appear.
+Choose **Save trial and continue** to add the trial as another path. Your earlier paths
+stay in **My visits**. To keep only the account route, choose **Discard trial** and confirm.
+If the transfer is unconfirmed, choose **Retry and verify save** in the same tab.
 
-Switch to **Chapters** to browse the book freely. **Read full chapter** opens the current
-chapter from play. Reading ahead and updating your ordinary bookmark leave the story save
-where you last made a choice. Expand **Read alternate passages** to see how a paragraph can
-change without choosing a path.
+If your browser blocks tab storage, leaving the page ends the trial. Sign in before
+starting if you want to keep your choices.
 
-Use **Continue** in Library to reopen the edition you played, including on another device.
-A new edition keeps separate progress. To remove all your routes in one edition, choose
-**Manage story saves** and confirm the edition you want to delete.
+### Try another path
+
+**Read earlier passages** lets you look back without changing your path. Choose
+**Return to this decision** to answer again, or **Previous step** to go back one visit.
+At an ending, use **Back to last decision** when available or **Start again** to return
+to the opening. Both keep the paths you’ve already taken.
+
+After your first choice or bookmark, open **My visits** in the story or in **Contents**.
+You can bookmark a turning point, name an ending or find a path you left behind. Two visits
+to the same chapter may offer different choices. Use **Show on story route** to inspect
+a visit without moving your save. Choose the visit itself to continue from there.
+
+### Browse without choosing
+
+Open **Chapters** for the full outline or **Read full chapter** for the text you’re
+reading. Reading ahead or saving an ordinary chapter position leaves your story where
+you last played. Choose **Interactive reading** by the chapter title to return.
+
+Expand **Read alternate passages** to see other versions of a paragraph. To save a
+quotation from one, open **Tools** and **Device bookmarks**, enter a name and the words
+you want, then choose **Find matches** and **Save this occurrence**. If the text is
+folded when you return, choose **Open alternate text at my quotation**.
+
+### Resume a saved edition
+
+Open **Continue** in [Library](../personal/library.md). Under **Interactive reading**,
+check the edition, language and visit, then choose the title to resume, even on another
+device. **Open latest edition** opens a separate story history. Your earlier edition
+keeps its own paths.
+
+To erase an edition’s story history, open **Manage story saves**, choose **Delete progress**
+and check the edition before confirming. This permanently deletes its paths, story bookmarks
+and endings on every device. Other editions and ordinary chapter bookmarks stay in place.

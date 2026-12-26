@@ -1,0 +1,115 @@
+# Retire and restore a Realm question
+
+[Kernel Rating](../README.md)
+
+[Lifecycle changes](../question-lifecycle.ts) affect the [selectable directory](../question-directory.ts), current vote admission and [Realm order](realm-order.md). Keep old votes interpretable.
+
+## Realm question lifecycle
+
+Lifecycle belongs to the same authored question but has its own revision. When no lifecycle head exists, a Realm
+question is active at lifecycle revision 1. Captions remain on their separate revision head; retirement and
+restoration never edit the canonical creation label, measurement revision, meaning, grain, scale or caption.
+Global and standard questions have no lifecycle command.
+
+`POST /v1/rating-questions/{questionId}:retire` and `POST /v1/rating-questions/{questionId}:restore` accept
+`{ expectedLifecycleRevision }` and `Idempotency-Key`. Both require current native `realm:manage` on the question's
+actual Realm before receipt lookup on every attempt. Standard, unknown and concealed questions do not acquire a
+synthetic manager. A revision or state conflict returns `409` without changing state or emitting an event. An exact
+replay is admitted only while its resulting lifecycle revision remains current; a replay after a later transition
+conflicts. Manage revocation denies receipt replay.
+
+Each successful transition writes one lifecycle head, advances one per-Realm lifecycle generation and emits the
+registered `com.rezics.rating.question.lifecycle-changed.v1` event containing the question, Realm, state, lifecycle
+revision and generation. It does not delete votes, enumerate voters or Subjects, or advance figure generations.
+
+An authorized `GET /v1/rating-questions/{questionId}` may return a retired Realm question with
+`lifecycle: { state: "retired", revision }`; its current Realm readability check still runs, so this historical
+metadata is not admission to cast, rank or select. Unknown and concealed questions remain indistinguishable.
+Explicit Realm directories omit retired questions but consume their raw keys for bounded progress. Their cursors
+carry the lifecycle generation and fail with `400` after any retirement or restoration in that Realm, including an
+empty page. Default Global directory behavior remains unchanged.
+
+Retirement refuses new vote casts and changes with `409`. A voter with current ordinary vote authority and current
+question disclosure can still read their own stored vote and withdraw it through the existing account-owned
+command; no private figures or other voters' rows are exposed. Restoration admits new commands at its new active
+revision. Preserved votes retain their original question meaning and eligibility.
+
+The native Realm rank source requires an active lifecycle observation for the selected question and rechecks its
+exact lifecycle revision before returning. Its cursor is bound to that revision. A retired question produces the
+typed `RealmRankQuestionUnavailableError` reason `retired`; missing or stale native prior/source observations
+produce `unavailable`; when a pending source has no candidate rows, the page stays unavailable. Existing candidate
+rows retain their source `updating` marker. Restoration
+reuses existing figures only while the frozen measurement identity and current native prior generation remain
+active; otherwise the source stays unavailable until the existing publication producer establishes current
+figures. `com.rezics.rating.realm_rank.changed.v1` carries the exact lifecycle revision observed when its figure
+was published. The event carries both state and revision. Search owns event handling, selection controls and user
+messaging.
+
+### Retire Cost
+
+- **Touches:** One question-home read, current Realm manager preparation, one command receipt, one locked question,
+  one same-value question-tuple update, one lifecycle-head upsert, one Realm-generation upsert and one lifecycle event.
+- **Bound:** Constant statements and rows per attempt; no vote or Subject scan. Index and receipt lookup blocks grow
+  logarithmically with retained history.
+- **Growth check:** `test/rating/question-lifecycle.test.ts` checks one transition and exact replay/revocation behavior;
+  physical growth still needs measurement.
+
+### Restore Cost
+
+- **Touches:** The same bounded question, manager, receipt, lifecycle and generation rows as retirement, plus one
+  registered event. No figure or voter rows are rewritten.
+- **Bound:** Constant statements and rows per attempt; retained lifecycle and receipt indexes grow logarithmically.
+- **Growth check:** `test/rating/question-lifecycle.test.ts` checks the active revision and preserved meaning after
+  restoration; physical growth still needs measurement.
+
+### Historical point read Cost
+
+- **Touches:** One question primary-key seek joined to its lifecycle and caption heads, then current Realm
+  readability under the existing Access path.
+- **Bound:** One metadata row regardless of vote history; joined heads are unique by question.
+- **Growth check:** The focused lifecycle test compares the returned retired revision with the unchanged authored
+  definition; physical growth still needs measurement.
+
+### Selectable directory Cost
+
+- **Touches:** One `(realm_id, id)` keyset query inside one question-home read transaction, joined to at most one
+  current caption head and one lifecycle head per raw question. A Realm selection reads its generation in that same
+  transaction and again after the final native Access check. Every selection performs current caller qualification
+  before and after the bounded question snapshot; Access preparation/evaluation and its foreign pools stay outside
+  the question-home transaction. The Realm path owns two `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`,
+  `SET LOCAL statement_timeout`, `COMMIT` sequences and two partition bindings; Global owns one sequence and binding.
+  Native authority SQL, deadline controls and unsuccessful attempts also count toward the complete request cost.
+- **Bound:** At most 21 materialized raw question rows and 21 current caption/lifecycle head joins, 20 returned active definitions,
+  two Realm generation point reads and two caller qualifications. Retired rows consume raw-key progress but never
+  fill a page; empty pages still receive both caller qualifications. Global selection uses generation `0` and the
+  same two caller qualifications. Admitted definitions retain the schema's 2,000-code-point meaning and 200-code-point
+  current/canonical caption limits; UTF-8 retention and JSON escaping must be charged separately. Physical rows
+  visited by native plans and all foreign work still require observation. Caption history, vote history and catalogue
+  counts are not read. This bound makes no claim about invisible MVCC work.
+- **Growth check:** `test/rating/growth-question-directory.test.ts` measures the Global keyset path at its recorded
+  256/1024/4096 scales while independently growing unrelated question rows, measurement identities and closed
+  Global authority history. It holds selected keys and page depth fixed and checks physical access paths, row and
+  block bounds, one-pool observations, database request/response bytes, serialized response bytes and read-only SQL.
+  `test/rating/question-directory-currentness.test.ts` exercises current Access revocation, retirement during final
+  preparation, mounted client creation/caption commands, sparse empty continuations, explicit restart, same-input
+  operational retry and empty-page Global denial.
+
+### Own vote read and withdrawal Cost
+
+- **Touches:** Existing current-question disclosure, current original/terminal Subject identity and native Access,
+  plus one account and one vote point read; withdrawal uses the existing account command, one vote row and its
+  existing bounded event fanout. Point readback now withholds a concealed Subject just as the inventory does.
+- **Bound:** Account/vote primary-key probes and one lifecycle head, plus the single-source identity mapping's
+  double collection and original/terminal reference snapshots and Access preparation. Retained vote history is
+  never enumerated; nested identity/Access cost remains part of the operation.
+- **Growth check:** `test/rating/growth-own-votes.test.ts` owns own-vote read growth; the lifecycle test checks retained
+  private read and withdrawal while retired.
+
+### Protected Realm rank read Cost
+
+- **Touches:** Existing Realm and subject observations, prior/generation points and one ordered rank seek; the exact
+  lifecycle revision is included in the question read and checked again before serialization.
+- **Bound:** Existing `realm_rank_score_idx` limit still bounds candidates; lifecycle state adds no scan, index or
+  figure-generation work.
+- **Growth check:** `test/rating/growth-realm-rank-source.test.ts` owns rank growth; the lifecycle test checks the
+  retired reason even with no current prior rows.

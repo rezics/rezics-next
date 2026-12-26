@@ -411,7 +411,7 @@ test('page-data Definitions mismatch stops seed, reconciles the exact head, then
       return Response.json({ digest: bundledDigest }, { status: 201 });
     },
   };
-  await expect(reconcilePageDataDefinitions(options)).rejects.toThrow('reconcile-definitions before resuming seed');
+  await expect(reconcilePageDataDefinitions(options)).rejects.toThrow('dev-stack.ts page-data-definitions --activate');
   expect(credentials).toBe(0);
   expect(requests.map((r) => r.method)).toEqual(['GET']);
   requests.length = 0;

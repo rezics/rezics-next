@@ -463,10 +463,19 @@
       "postgresPaths": ["services/kernel/src/commerce/**"]
     },
     {
+      "id": "kernel-benchmark-provider",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/benchmarks/**"],
+      "publicEntries": ["services/kernel/src/benchmarks/availability.ts", "services/kernel/src/benchmarks/provider.ts"],
+      "allowedDependencies": ["kernel-route-contract", "kernel-strict-json"],
+      "capabilities": []
+    },
+    {
       "id": "kernel-content",
       "kind": "adapter",
       "owner": "content",
-      "paths": ["services/kernel/src/benchmarks/**", "services/kernel/src/content/**", "services/kernel/db/content/**"],
+      "paths": ["services/kernel/src/content/**", "services/kernel/db/content/**"],
       "excludes": [
         "services/kernel/src/content/community-projection/**",
         "services/kernel/src/content/contract/**",
@@ -486,7 +495,6 @@
         "services/kernel/src/content/realm-media.ts",
         "services/kernel/src/content/schemas.ts",
         "services/kernel/src/content/document-public.ts",
-        "services/kernel/src/content/realm-board-home.ts",
         "services/kernel/src/content/index.ts",
         "services/kernel/src/content/access-port.ts",
         "services/kernel/src/content/events.ts",
@@ -523,6 +531,7 @@
         "filter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-benchmark-provider",
         "kernel-commerce",
         "kernel-community",
         "kernel-content-application",
@@ -806,6 +815,7 @@
         "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
+        "kernel-strict-json",
         "operations",
         "operations-resource",
         "progress",
@@ -1129,6 +1139,7 @@
         "services/kernel/db/schema.sql"
       ],
       "excludes": [
+        "services/kernel/src/http/strict-json.ts",
         "services/kernel/src/work/contract/**",
         "services/kernel/src/work/core/**",
         "services/kernel/src/work/application/**",
@@ -1235,6 +1246,7 @@
         "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
+        "kernel-strict-json",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",
@@ -1649,7 +1661,6 @@
         "apps/web/src/features/pages/subject.tsx",
         "apps/web/src/features/pages/context-navigation.tsx",
         "apps/web/src/features/pages/subject-queries.ts",
-        "apps/web/src/features/pages/type-inheritance.ts",
         "apps/web/src/features/pages/subject-read.ts",
         "apps/web/src/features/pages/subject-page-load.ts",
         "apps/web/src/features/pages/document-value.tsx",
@@ -1861,7 +1872,6 @@
         "apps/web/src/media/summary.ts",
         "apps/web/src/media/content-failure.ts",
         "apps/web/src/threads/byline-time.ts",
-        "apps/web/src/threads/community-entry.ts",
         "apps/web/src/threads/post-command-lifetime.ts",
         "apps/web/src/threads/thread-reading-context.ts",
         "apps/web/src/threads/contract/contribution-actions.ts",
@@ -1869,7 +1879,6 @@
         "apps/web/src/threads/profile-avatar-upload.ts",
         "apps/web/src/threads/upload-vocabulary.ts",
         "apps/web/src/threads/write-prompts.tsx",
-        "apps/web/src/threads/board-navigation.ts",
         "apps/web/src/ratings/own-classifications/types.ts",
         "apps/web/src/ratings/own-classifications/window-navigation.ts",
         "apps/web/src/moderation/catalogue-reports-address.ts",
@@ -2709,6 +2718,15 @@
       "owner": "platform",
       "paths": ["services/kernel/src/memoized.ts"],
       "publicEntries": ["services/kernel/src/memoized.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "kernel-strict-json",
+      "kind": "contract",
+      "owner": "platform",
+      "paths": ["services/kernel/src/http/strict-json.ts"],
+      "publicEntries": ["services/kernel/src/http/strict-json.ts"],
       "allowedDependencies": [],
       "capabilities": []
     },

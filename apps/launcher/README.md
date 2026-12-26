@@ -41,7 +41,7 @@ Run `bun run --cwd apps/launcher storybook` from the workspace root. Open
 [Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
 for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
 Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/installed-games.stories.tsx)
-owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook.md#component-api-ownership)
+owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
 there when adding new renderer scenarios. The install review keeps its
 `hosts-launcher-package-install-review` ID for existing links.
 
@@ -162,7 +162,7 @@ could not be read.
 When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
-[REZICS account clients and consent](../../docs/accounts.md#4-clients-consent-requests-and-permission)
+[REZICS account clients and consent](../../docs/accounts/clients.md#launcher-device-authorization)
 
 ### Native preference sync
 

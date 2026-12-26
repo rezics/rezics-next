@@ -1,3 +1,5 @@
+# Change a Collection
+
 ## Native Collection mutations
 
 Decision: Collection creation, metadata/rule updates, publication phase changes and retained cleanup share the

@@ -20,11 +20,11 @@ export const INBOX_UNREAD_RAW_WINDOW = 201;
 
 export const INBOX_CONTENT_DISCLOSURE_EVIDENCE = {
   owner: 'Content',
-  cost: 'services/kernel/src/content/README.md#cost-current-inbox-disclosure',
-  projection: 'services/kernel/src/content/README.md#cost-notification-inbox-projection',
-  unread: 'services/kernel/src/content/README.md#cost-current-visible-unread-summary',
-  acknowledgement: 'services/kernel/src/content/README.md#cost-exact-one-notice-acknowledgement',
-  bulk: 'services/kernel/src/content/README.md#cost-bulk-seen-frontier',
+  cost: 'services/kernel/src/content/inbox-contract.md#cost-current-inbox-disclosure',
+  projection: 'services/kernel/src/content/notifications-contract.md#cost-notification-inbox-projection',
+  unread: 'services/kernel/src/content/inbox-contract.md#cost-current-visible-unread-summary',
+  acknowledgement: 'services/kernel/src/content/inbox-contract.md#cost-exact-one-notice-acknowledgement',
+  bulk: 'services/kernel/src/content/inbox-contract.md#cost-bulk-seen-frontier',
   growth: [
     'services/kernel/test/content/growth-notice-inbox.test.ts',
     'services/kernel/test/content/growth-notices.test.ts',

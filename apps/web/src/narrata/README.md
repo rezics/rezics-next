@@ -1,6 +1,6 @@
 # Interactive Books
 
-A Gamebook is a hosted Book. Authors add [decisions in Studio](../studio/README.md#interactive-chapter-choices)
+A Gamebook is a hosted Book. Authors add [decisions in Studio](../studio/book-structure.md#interactive-chapter-choices)
 and select a [starting chapter at publication](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases).
 The [interpreter](../../../../packages/narrata/README.md) runs in the reader. No separate program build,
 publication registry, external narrative service or per-book Worker configuration is required.
@@ -105,7 +105,7 @@ operation key and original counters before submission so reloading can verify a 
 An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
 a copy of the account history. Closing the tab can lose untransferred visits.
 
-[Continue](../library/README.md#interactive-reading) lists the last language saved with each edition.
+[Continue](../library/reading.md#interactive-reading) lists the last language saved with each edition.
 The reader can manage space there even after a source is withdrawn. Deleting progress removes the
 selected edition's paths, names and reached endings. Starting again keeps them.
 

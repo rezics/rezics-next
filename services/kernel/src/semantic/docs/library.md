@@ -1,0 +1,111 @@
+# Library title, identity and observation reads
+
+[Kernel Semantic](../README.md)
+
+The caller retains its own viewer and deadline. Semantic supplies evidence and work declarations.
+
+## Library whole-source title inputs
+
+Use one 101-entry native acceptance to cover Content/current-Access binding and multi-chunk receiving; keep Semantic v2 unchanged and gate production wiring on the confirmed Content and root composition boundaries.
+
+Library title basis v2 hashes the active Global Definitions release and all 4,096 native owner tuples plus transactionally maintained per-home title-source revisions; Semantic source and identity writes advance those revisions, while Core commit positions and Library-only derivatives do not.
+
+`adapters/title-inputs.ts` exposes `createSemanticTitleInputsAdapter(pool)`, whose `observe({subjects, deadline})`
+returns a whole-source `basis` and at most 100 exact original-key entries. Empty `subjects` returns the same kind of
+basis with no entries. Content composes this observer with its current Access disclosure and Content-owned source
+evidence; Semantic makes no viewer allow decision. A visible original with no labels returns an empty label map. A
+missing, hidden, pending or unsettled subject, identity mapping, home or release returns `unavailable`.
+
+The v2 basis is SHA-256 over the active Global Definitions release digest/head and the ordered complete vector of all
+4,096 homes: partition number, owner node, epoch, write state, moved owner and the home’s Semantic title-input
+revision. It excludes `core.partition.position`, which advances for consumer-only Library commands as well as source
+commands. The Semantic baseline seeds `title_input_home_revision` for every home.
+Row triggers advance it in the same transaction as changes to Subject
+visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
+candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
+rows and only the native commit currently referenced by an original's closure registration. Row triggers read the
+typed route or partition directly without serializing the payload. A self mapping with one home touches it once.
+Moving a mapping advances all distinct old and new source and control homes in order. This covers empty homes
+without scanning subjects or history. The clock identifies changes between committed read snapshots.
+A writer can reuse its own home invalidation when both its full transaction ID and native tuple writer match.
+The first change from each independent writer advances the revision under the home row lock. Savepoint and transaction
+rollbacks restore the prior clock with the source data. A tuple written in a subtransaction can advance again.
+Truncation is covered by a bounded update of the fixed 4,096 revision rows. The basis is independent of requested
+IDs and uses no sampled maximum, process cache or relayed projection. Any missing or inactive owner or title clock
+prevents a current observation.
+
+The [public Book input check](../search-public-book-inputs.ts) can also use
+the revision immediately before an uninterrupted sequence of new originals.
+It does so only for positively rechecked, visible, singleton self identities,
+including the direct keyword. It rechecks each identity, group, original,
+dirty head, selection and covered link range in the same observation.
+The population basis, missing keys and callers that can observe a new
+relationship keep the complete revision.
+
+The [clock triggers](../../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
+retain one predecessor and one current writer key in each fixed home.
+Only an actual Subject insertion can start this exception. Compatible
+first-state rows may extend it for that key in the same transaction.
+Another member in that transaction, a move, an ordinary mutation or
+truncation clears it. The full revision still advances for a fresh key.
+A rollback restores both observations and a missing seeded home fails
+the write. The work per key is independent of the number of originals
+that have entered its home.
+
+Each observer takes two complete basis snapshots around its batch. The batch itself reads current identity mappings,
+visible Subject state, labels and `schema:inLanguage` facts in one shared repeatable-read snapshot. It preserves the
+exact original ID while resolving one current terminal; a missing or redirected terminal stays unavailable. The label
+query matches `read-label-choices.sql` for current terms; original-language selection matches the public summary's
+Global Context, adoption, candidate disclosure and lifecycle rules. Entries carry the terminal as `sourceId` and
+`identityEpoch:terminalRevision` as `sourceBasis`; definitions changes and all
+home revisions still retire the outer complete basis. Each per-terminal label map is limited to 8,192 returned bytes,
+and the complete batch to 1 MiB; an oversized map is unavailable rather than a partial label set.
+
+Cost is fixed at two read snapshots per observation, each with one 4,096-home owner/revision statement and one resolution
+of the active release through the existing native reader (which verifies availability and reads an uncached body).
+Empty observations pay only this fixed cost. A nonempty batch adds one exact partition-metadata statement for at most
+200 original/terminal homes, one title
+statement per such home, and the existing identity reader's two evidence passes over at most 100 source and 100
+control homes. Returned semantic rows are at most 200 Subject states and 100 label maps, bounded to 1 MiB. All
+Semantic snapshots finish before the observer returns and before Library can open its transaction.
+
+Title provenance rides the same exact title batch and whole-source basis, retaining each label's current
+term support and the selected Global original-language candidate/revision; verified native and agent origins remain
+explicit, incomplete bindings are unavailable, and imported tuples use Semantic's native tuple routing.
+
+`adapters/title-inputs-provenance.ts` exposes
+`createSemanticTitleProvenanceAdapter(pool, routeKey)`. It returns each exact original, one-hop terminal, identity
+epoch and terminal revision, plus a value-matched binding for every current label and the selected Global
+`schema:inLanguage` statement. Label support is the current term head's exact support revision, slot and sequence;
+original-language support is the selected compact fact or adopted candidate and its exact revision. Selection keeps
+the existing Global adoption, rank, visibility, hidden-candidate, retraction and lifecycle rules. A present source
+revision with null `source` is native; the closed `{kind: 'agent', subject}` source remains agent provenance. Missing
+revision/source evidence, malformed origins, value mismatch, redirect drift or incomplete binding bytes return
+`unavailable`. Imported Source metadata is carried only when read from that exact support revision; its tuple route
+comes from `importedTupleRouteOf(pool)` and the supplied route key. Semantic does not read Content fences or make an
+Access decision; Content still reads the returned tuples through `readFences` before title installation.
+
+The provenance adapter reuses the existing title observer and its basis, with no second title value reader or clock.
+For a nonempty observation, the title observer takes its ordinary two complete basis snapshots around the bounded
+title batch. The keyed provenance snapshot follows, then an empty observation checks the same basis after that read;
+all four basis snapshots must agree before the adapter returns. Empty input takes only the ordinary two basis
+snapshots and no batch statement. The source snapshot touches at most 100 terminal Subject keys, returns at most 100
+Subject rows, and uses one exact partition-admission statement plus one provenance statement per touched terminal
+home. Its support map is capped at 16,384 bytes per terminal; oversized support is marked incomplete instead of
+truncated. It joins one exact support revision for each current label and at most one for the selected
+original-language candidate; these keyed joins do not read revision history. The final provenance result is capped
+at 1 MiB. There is no per-Subject HTTP. Content and Library transactions begin only after the adapter has returned.
+
+Import boundary: the adapter and native reader use title contracts through `contract/index.ts` and partition reads
+through `database/pool.ts`; Content's integrated receiver remains the acceptance owner for source-fence composition.
+
+`adapters/progress-identity-statements.ts` owns definition-release and identity-mapping SQL descriptors for Library progress planning, using `contract/progress-identity.ts` statement names. Library composes those producer maxima; it does not import the SQL. Mapping, definition activation and type/reference bounds stay Semantic-owned.
+
+## Library observation provider
+
+Semantic supplies Library one typed observation capability and owns canonical identity, Follow reference,
+release and summary reads, plus shelf identity/type reads. Its native adapter owns SQL and parameter order, array and
+JSON decoding, result projections, language fallback, currentness and each finite work declaration; the application
+returns declarations with the work reached. Library keeps its actor, deadline, transaction/pool and reservation and
+composes the declarations without treating them as funding or authorization. Production composition supplies one
+instance to all nested consumers.

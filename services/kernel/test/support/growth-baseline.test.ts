@@ -57,13 +57,15 @@ test('baseline names are unique and every entry has an existing file, matching c
   ).toThrow('must have a reason');
 });
 
+const listedName = GROWTH_BASELINE[0]!.name;
+
 test('a check without rule uses series unless its name is on the growth baseline', async () => {
   const prior = process.env.GROWTH_RULE;
   try {
     delete process.env.GROWTH_RULE;
     expect((await run('not listed')).rule).toBe('series');
-    await expect(run('account Realm page')).rejects.toThrow(
-      'account Realm page: series establishes this bound; delete its entry from growth-baseline.ts',
+    await expect(run(listedName)).rejects.toThrow(
+      `${listedName}: series establishes this bound; delete its entry from growth-baseline.ts`,
     );
   } finally {
     if (prior === undefined) delete process.env.GROWTH_RULE;
@@ -75,23 +77,9 @@ test('a listed check uses step when its rows bound is not established by series'
   const prior = process.env.GROWTH_RULE;
   try {
     delete process.env.GROWTH_RULE;
-    const report = await run('account Realm page', { allRows: true, constantRows: true });
+    const report = await run(listedName, { allRows: true, constantRows: true });
     expect(report.rule).toBe('step');
     expect(report.shadow.rows.outcome).not.toBe('compatible');
-  } finally {
-    if (prior === undefined) delete process.env.GROWTH_RULE;
-    else process.env.GROWTH_RULE = prior;
-  }
-});
-
-test('listed checks reject an explicit rule with a TypeError naming the check', async () => {
-  const prior = process.env.GROWTH_RULE;
-  try {
-    delete process.env.GROWTH_RULE;
-    await expect(run('account Realm page', { rule: 'step' })).rejects.toMatchObject({
-      name: 'TypeError',
-      message: expect.stringContaining('account Realm page'),
-    });
   } finally {
     if (prior === undefined) delete process.env.GROWTH_RULE;
     else process.env.GROWTH_RULE = prior;
@@ -102,7 +90,7 @@ test('GROWTH_RULE=series applies series to listed checks and other values fail c
   const prior = process.env.GROWTH_RULE;
   try {
     process.env.GROWTH_RULE = 'series';
-    expect((await run('account Realm page')).rule).toBe('series');
+    expect((await run(listedName)).rule).toBe('series');
     process.env.GROWTH_RULE = 'step';
     await expect(run('not listed')).rejects.toMatchObject({
       name: 'TypeError',

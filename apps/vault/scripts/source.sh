@@ -9,4 +9,4 @@ exec git archive --format=tar --prefix=vault/ "$commit" -- \
   'apps/*/package.json' 'packages/*/package.json' 'services/*/package.json' \
   apps/vault packages/ui packages/vault packages/updater packages/browser-contract services/vault \
   packages/brand-tools scripts/brand-icons.mjs \
-  docs/vault.md docs/goals/vault.md docs/goals/vault.capabilities.md
+  docs/vault.md docs/areas/vault.md docs/areas/vault.capabilities.md

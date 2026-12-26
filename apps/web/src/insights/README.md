@@ -80,7 +80,7 @@ observation. No history is inferred by differencing counts. The two native Realm
   queue count and the first eligible report's time and age. An empty sparse page never identifies an oldest
   case. Workbench links retain Realm, place, status and order. Each destination checks access again. Return to
   Manage Realm → Moderation or View Realm.
-- **Studio** enters at `/insights/studio`. The [owner inventory](../studio/README.md#hosted-author-inventory)
+- **Studio** enters at `/insights/studio`. The [owner inventory](../studio/works.md#hosted-author-inventory)
   supplies a Book picker with independent native home coverage, viewer, epoch and opaque continuation.
   Identify an untitled Book or distinguish identical titles by creation time. Where that still leaves a tie,
   add a short reference. The outline includes a copyable reference to the exact version.

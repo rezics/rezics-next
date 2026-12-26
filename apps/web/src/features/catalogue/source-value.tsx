@@ -1,6 +1,9 @@
 import { ExternalLink } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { ReadingOverviewContext } from '../pages/reading-overview';
+import { m } from '../../paraglide/messages.js';
+import { getLocale, isLocale } from '../../paraglide/runtime.js';
+import type { SourceFact } from './source-fields';
 import { CandidateValue } from '../pages/scalar-value';
 
 /** Public reading keeps the declared precision. Unsupported calendars and uncertain dates retain the full notation. */
@@ -10,6 +13,16 @@ export function SourceValue(props: ComponentProps<typeof CandidateValue>) {
       <CandidateValue {...props} />
     </ReadingOverviewContext.Provider>
   );
+}
+
+export function SourceFactValue({
+  fact,
+  ...reading
+}: Omit<ComponentProps<typeof CandidateValue>, 'snak'> & { fact: SourceFact }) {
+  const options = { locale: isLocale(reading.locale) ? reading.locale : getLocale() };
+  if (fact.display === 'document') return m.sources_authored({}, options);
+  if (fact.display === 'media') return m.sources_media({}, options);
+  return <SourceValue {...reading} snak={fact.snak} />;
 }
 
 /** Only for a cited address admitted by catalogueWebUrl. Keep the path when the source has no title. */

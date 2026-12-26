@@ -1,6 +1,6 @@
 # Native Realm subject page acceptance
 
-Owner receipt: the [subject-page contract](../../../../docs/subject-pages.md#realm-context) was adopted and
+Owner receipt: the [subject-page contract](../../../../docs/catalogue/context.md#realm-context) was adopted and
 committed before this test file. It consumes the approved Root, Search and Community request/response boundary.
 The specification and acceptance are review inputs; manager freeze still requires the full actual output and
 co-owner review. No production implementation or resolver export is included.

@@ -27,14 +27,16 @@ the map or remove the sheet.
    endpoints. A blank range spans the calendar. A child sheet also inherits the dates and branch
    of its ancestors. Select a story branch for a specific route.
    Renaming a branch updates every reference. Clear its uses before deleting it.
-5. Set spoiler preferences separately for a sheet, marker or event. Under **Story choice**, choose
-   a Book, a numbered chapter and a [reader option](../studio/README.md#remember-a-decision).
-   By default, only that placement counts. Select **Any placement of this option** to count the
-   same option wherever the source chapter appears. An Atlas stores the stable reference. Its
-   picker reads the wording from the selected Book while you have access to the draft.
-   A chapter number can also guide reveals. Readers can reveal items themselves. The spoiler
-   checkbox always requires an explicit reveal. A source map’s own spoiler layers remain separate.
-   Keep sensitive details out of independently authored text.
+5. Set spoiler preferences separately for a sheet, marker or event. Under **Story choice**,
+   choose a Book, a numbered chapter and a [reader option](../studio/book-structure.md#remember-a-decision).
+   For example, link the quay marker to “Lend him the lamp”. Only that placement counts by
+   default. Select **Any placement of this option** to count the same decision wherever the
+   chapter appears. **Remove link** clears the condition. The picker reads the wording while you
+   have access to the draft. The atlas stores the reference, so translating the option keeps the link.
+
+A chapter number can also guide reveals. Readers can reveal items themselves. The spoiler checkbox
+always requires an explicit reveal. A source map’s own spoiler layers stay separate. Keep sensitive
+details out of independently authored text.
 
 ## Sources, saving and return
 

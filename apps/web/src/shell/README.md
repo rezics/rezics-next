@@ -4,7 +4,7 @@ Every route uses `AppShell` from the root route. The root mounts Library's insta
 
 The displayed Book reader match uses a bare main landmark for chapters, published openings and
 [interactive reading](../narrata/README.md#reading-and-returning).
-[Book](../books/reader/README.md#presentation) owns exit, the outline and chapter tools. Do not mount
+[Book](../books/reader/reading.md#presentation) owns exit, the outline and chapter tools. Do not mount
 the global header, search, navigation, sidebar shortcut or phone clearance while reading. Match the displayed
 path and selection together because a new address can arrive while the previous page still owns focus.
 The work, chooser and Contents use normal shell navigation. The displayed [fixed edition reader](../content-editions/README.md)
@@ -155,7 +155,7 @@ account-menu fetch, new permission engine or private data in static configuratio
 
 Fixed Subject, Realm and provider-review entries use exact operation markers from the existing Exposure read, like Sales, because their public native routes have no gate group.
 
-The [Subject purchase slot](../features/pages/README.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
+The [Subject purchase slot](../features/pages/overview.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
 
 See [the navigation stories](../stories/site-shell/navigation/contributions.stories.tsx) for public links, private pending
 states and contextual destinations. The [Library contribution](../library/navigation.ts) shows how to

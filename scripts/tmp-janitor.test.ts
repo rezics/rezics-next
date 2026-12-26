@@ -14,9 +14,11 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { cleanTemporaryEntries, ownedTemporaryDirectory } from './tmp-janitor.ts';
-import { fixturePool, harness, temporaryDirectory } from '../tools/goal/src/test-support.ts';
-import { workerEnvironment } from '../tools/goal/src/launch.ts';
-import { processGroupRunner } from '../tools/goal/src/merge.ts';
+import { tmpdir } from 'node:os';
+
+function temporaryDirectory() {
+  return ownedTemporaryDirectory(tmpdir(), 'janitor-');
+}
 
 const agedNow = () => Date.now() + 3 * 24 * 60 * 60 * 1000;
 // Keep the real caller's cwd, fds and mappings, independent of host daemons with protected procfs entries.
@@ -33,11 +35,9 @@ test('janitor removes stale known entries, preserving recent, unknown and symlin
   const stale = [
     '.abc123-0.hm',
     'node-compile-cache',
-    'goal-rollout-old',
-    'rezics-producer-lifecycle-old',
+    'rezics-web-check-old',
     '.tmpAb1234',
     'playwright_chromiumdev_profile-old',
-    'rz-0badc0de',
   ];
   for (const name of stale) {
     const path = join(t.path, name);
@@ -48,7 +48,7 @@ test('janitor removes stale known entries, preserving recent, unknown and symlin
     }
   }
   writeFileSync(join(t.path, 'unrelated'), 'keep');
-  symlinkSync(join(t.path, 'unrelated'), join(t.path, 'goal-db-link'));
+  symlinkSync(join(t.path, 'unrelated'), join(t.path, 'rezics-web-check-link'));
   expect(cleanTemporaryEntries({ root: t.path, processDirectory }).removed).toEqual([]);
   const preview = cleanTemporaryEntries({ root: t.path, processDirectory, now: agedNow(), dryRun: true });
   expect(preview.errors).toEqual([]);
@@ -56,15 +56,15 @@ test('janitor removes stale known entries, preserving recent, unknown and symlin
   expect(existsSync(join(t.path, stale[0]!))).toBe(true);
   const result = cleanTemporaryEntries({ root: t.path, processDirectory, now: agedNow() });
   expect(result.errors).toEqual([]);
-  expect(readdirSync(t.path).sort()).toEqual(['goal-db-link', 'unrelated']);
+  expect(readdirSync(t.path).sort()).toEqual(['rezics-web-check-link', 'unrelated']);
   expect(cleanTemporaryEntries({ root: t.path, processDirectory, now: agedNow() }).removed).toEqual([]);
 });
 
 test('live cwd, descriptors, hard links and mappings reserve stale trees until released', () => {
   const t = temporaryDirectory();
   const processDirectory = inspectCaller();
-  const busy = join(t.path, 'goal-db-live');
-  const cwd = join(t.path, 'goal-ws-cwd');
+  const busy = join(t.path, 'rezics-web-check-live');
+  const cwd = join(t.path, 'rezics-web-worker-cwd');
   mkdirSync(busy);
   mkdirSync(cwd);
   const file = join(busy, 'open');
@@ -117,25 +117,22 @@ test('scratch removal handles read-only trees without following links', () => {
   owned.close();
   expect(existsSync(owned.path)).toBe(false);
   expect(existsSync(join(t.path, 'keep'))).toBe(true);
-  const h = harness();
-  chmodSync(join(h.root, 'scripts'), 0o500);
-  h.dispose();
-  expect(existsSync(h.root)).toBe(false);
 });
 
 test('a failing test cleans forgotten fixture trees and its invocation scratch directory', () => {
   const t = temporaryDirectory();
-  const support = resolve(import.meta.dir, '../tools/goal/src/test-support.ts');
-  const preload = resolve(import.meta.dir, '../tools/goal/src/test-environment.ts');
+  const support = resolve(import.meta.dir, './tmp-janitor.ts');
+  const preload = resolve(import.meta.dir, './test-environment.ts');
   writeFileSync(join(t.path, 'bunfig.toml'), `[test]\npreload = [${JSON.stringify(preload)}]\n`);
   writeFileSync(
     join(t.path, 'failure.test.ts'),
     `
     import { test } from 'bun:test';
     import { writeFileSync, chmodSync } from 'node:fs';
-    import { temporaryDirectory } from ${JSON.stringify(support)};
+    import { tmpdir } from 'node:os';
+    import { ownedTemporaryDirectory } from ${JSON.stringify(support)};
     test('failure', () => {
-      const t = temporaryDirectory();
+      const t = ownedTemporaryDirectory(tmpdir(), 'failing-');
       writeFileSync('paths.json', JSON.stringify([t.path, process.env.TMPDIR]));
       chmodSync(t.path, 0o500);
       throw new Error('intentional fixture failure');
@@ -149,31 +146,11 @@ test('a failing test cleans forgotten fixture trees and its invocation scratch d
   expect(paths.every((path) => !existsSync(path))).toBe(true);
 });
 
-test('workers and gates confine child runtime scratch and disable Node compile caching', async () => {
+test('repeated invocations confine runtime scratch and disable Node compile caching', () => {
   const t = temporaryDirectory();
-  const environment = workerEnvironment(fixturePool(), {}, process.env, t.path, join(t.path, 'worker-tmp'));
-  expect(environment.TMPDIR).toBe(join(t.path, 'worker-tmp'));
-  expect(environment.NODE_DISABLE_COMPILE_CACHE).toBe('1');
-  expect(environment.NODE_COMPILE_CACHE).toBe('');
-  const runner = processGroupRunner();
-  const result = await runner(
-    [
-      process.execPath,
-      '-e',
-      `
-    const fs = require('node:fs');
-    fs.writeFileSync(process.env.TMPDIR + '/runtime-marker', '');
-    console.log(JSON.stringify([process.env.TMPDIR, process.env.NODE_DISABLE_COMPILE_CACHE]));
-  `,
-    ],
-    t.path,
-    join(t.path, 'gate.log'),
-  );
-  expect(result.passed).toBe(true);
-  const [scratch, disabled] = JSON.parse(result.output.trim());
-  expect(scratch.startsWith(join(t.path, '.temp/gate-tmp-'))).toBe(true);
-  expect(disabled).toBe('1');
-  expect(existsSync(scratch)).toBe(false);
+  expect(t.env.TMPDIR).toBe(t.path);
+  expect(t.env.NODE_DISABLE_COMPILE_CACHE).toBe('1');
+  expect(t.env.NODE_COMPILE_CACHE).toBe('');
   // Simulate a day's repeated runs: only the currently owned run occupies scratch entries.
   for (let hour = 0; hour < 24; hour++) {
     const run = ownedTemporaryDirectory(join(t.path, 'runs'), 'run-');

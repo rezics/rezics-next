@@ -29,5 +29,13 @@ WITH mine AS MATERIALIZED (
 ), versions AS (
   DELETE FROM content.benchmark_version WHERE id IN (SELECT id FROM mine)
     AND NOT EXISTS (SELECT 1 FROM ballot_page) AND NOT EXISTS (SELECT 1 FROM entry_page) RETURNING 1
+), reports AS (
+  DELETE FROM content.benchmark_report WHERE id IN (
+    SELECT id FROM content.benchmark_report WHERE route=:route AND owner_id=:account
+      AND NOT EXISTS (SELECT 1 FROM mine) AND NOT EXISTS (SELECT 1 FROM authored)
+      AND NOT EXISTS (SELECT 1 FROM ballot_page)
+    ORDER BY id LIMIT :size::integer
+  ) RETURNING 1
 )
-SELECT ((SELECT count(*) FROM ballots)+(SELECT count(*) FROM removed_entries)+(SELECT count(*) FROM versions))::integer AS removed;
+SELECT ((SELECT count(*) FROM ballots)+(SELECT count(*) FROM removed_entries)+
+        (SELECT count(*) FROM versions)+(SELECT count(*) FROM reports))::integer AS removed;

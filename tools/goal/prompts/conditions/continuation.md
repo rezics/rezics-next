@@ -1,1 +1,0 @@
-Build the whole outcome in this attempt. Follow `docs/development/delivery.md#implementation-and-acceptance` and run only assigned checks. {{task.continuationBoundary}} If work remains, commit coherent source and write the continuation or review at `{{task.continuationBriefPath}}` for Goal {{task.goal}} and manager {{task.manager}}. Return success and name the file.

@@ -10,7 +10,6 @@ import {
   realpathSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { lifecycleSpecFromArgv } from './check-lifecycle-child.ts';
 
 // Host names are identities, not placement policy; only configured performance flags admit work.
 export const CHECK_HOST_NAME_PATTERN = '^[A-Za-z0-9][A-Za-z0-9-]{0,63}$';
@@ -383,6 +382,7 @@ export function environmentPrefixIsSafe(prefix: readonly string[]): boolean {
       if (
         executableControls.has(name) ||
         hostLocalSettings.has(name) ||
+        name.startsWith('REZICS_NATIVE_UNIT_') ||
         name.startsWith('NVM_') ||
         /^npm_/i.test(name) ||
         isAbsolute(value)
@@ -580,11 +580,6 @@ function testFilesAreSmall(args: readonly string[], cwd: string, root: string): 
 
 function classifyCommand(argv: readonly string[], cwd: string, root: string, depth = 0): CheckPlacement {
   if (argv.length === 0 || depth > 4) return { placement: 'remote', reason: 'unknown command' };
-  try {
-    if (lifecycleSpecFromArgv(argv)) return { placement: 'remote', reason: 'bounded held-child lifecycle probe' };
-  } catch {
-    return { placement: 'remote', reason: 'invalid held-child lifecycle probe' };
-  }
   const command = argv[0]!;
   const args = argv.slice(1);
   const name = executableName(command);
@@ -668,7 +663,7 @@ function classifyCommand(argv: readonly string[], cwd: string, root: string, dep
   return { placement: 'remote', reason: 'unknown command' };
 }
 
-/** Admitted `dev-stack.ts walk` sessions stay on this host when `--local` is set; remote runs drop GOAL_*. */
+/** Admitted `dev-stack.ts walk` sessions stay on this host when `--local` is set. */
 export function isWalkStackCommand(argv: readonly string[]): boolean {
   const parsed = splitEnvironmentCommand(argv);
   let command = [...(parsed?.command ?? argv)];

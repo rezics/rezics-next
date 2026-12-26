@@ -6,7 +6,7 @@ The full admission process still needs a rehearsal. Backup freshness alone canno
 
 The policy owners are [architecture](../architecture.md), [deletion](../deletion.md#account-erasure),
 [Auth admission](../../services/auth/README.md#restored-database-admission),
-[Access replay](../../services/kernel/src/access/README.md#auth-obligation-discovery) and
+[Access replay](../../services/kernel/src/access/auth-erasure-contract.md#auth-obligation-discovery) and
 [external copies](../../services/auth/src/external-custody-contract.md#restore-admission-and-replay).
 
 ## 1. Close admission and establish the recovery boundary

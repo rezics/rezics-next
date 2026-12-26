@@ -29,7 +29,7 @@ import type { ThreadRowActivationPhase } from './question-thread-tap-observation
 import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
-const evidencePath = resolve(import.meta.dir, '../../../../.temp/goal/web/community-native-host/evidence.json');
+const evidencePath = resolve(import.meta.dir, '../../../../.temp/web-walk/community-native-host/evidence.json');
 // Realm creation checks the host Space and Context before reading back the newly created Realm.
 const ownerScopes = [
   'subject:create',

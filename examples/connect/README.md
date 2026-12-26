@@ -7,7 +7,7 @@ Open [reading-status.html](reading-status.html) in a browser, or download the lo
 dependencies, sign-in or app registration.
 
 1. In REZICS, open **Manage reading status** from a saved book or edition’s status menu. Choose
-   [Export this book’s reading status](../../apps/web/src/library/README.md#export-one-books-reading-status).
+   [Export this book’s reading status](../../apps/web/src/library/records.md#export-one-books-reading-status).
    Review the contents and choose **Download JSON**.
 2. In the local HTML page, choose **Choose JSON file** and select `rezics-reading-status.json`.
    Check the title, exact subject, recorded state and the language of the state label.

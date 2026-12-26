@@ -40,7 +40,7 @@ checks the applicable Global permission independently for each command.
 
 A publication, Realm or exact catalogue case displays the current assignment and the ten most recent internal
 notes from its admitted moderator read. Current dismissal advice gates edits. Claiming, releasing, offering a
-transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/README.md#report-assignments-priority-and-internal-notes).
+transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/moderation-contract.md#report-assignments-priority-and-internal-notes).
 Offers leave the original moderator responsible until the recipient accepts. An acknowledged command triggers
 a separate exact inspection. A missing response retains its key, revision and intent for retry. An intervening
 revision requires a new observation before the next command. The prepared reader origin must still match.

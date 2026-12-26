@@ -315,7 +315,7 @@ decrypt an item can also copy it. This release does not offer non-exportable del
 
 ## Device unlock
 
-After [Account sign-in](accounts.md#passwordless-accounts-and-device-approval), prepare a
+After [Account sign-in](accounts/sign-in.md#passwordless-accounts-and-device-approval), prepare a
 screen-lock binding on supported signed-in native installations without interrupting first use.
 Use it for local verification, including system credential requests. A missing or unsupported
 hardware store leaves account sign-in available. On disconnect or observed ticket invalidation,
@@ -513,4 +513,4 @@ the saved wrapper and session in one transaction. Keep unpublished items. This p
 while a local password change is pending. Unlock with the device's password or use recovery first.
 
 [Build the clients](../apps/vault/README.md) · [Run a sync service](../services/vault/README.md) ·
-[Account pairing](../services/vault/identity.md) · [Qualification](goals/vault.md)
+[Account pairing](../services/vault/identity.md) · [Qualification](areas/vault.md)

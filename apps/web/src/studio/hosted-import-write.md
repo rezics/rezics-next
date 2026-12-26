@@ -1,6 +1,6 @@
 # Chapter sources, placement and recovery
 
-An author with [Book import access](README.md#book-manuscript-import) reviews the files and selects **Import
+An author with [Book import access](works.md#book-manuscript-import) reviews the files and selects **Import
 selected chapters** to save and place them in order. Studio checks the import grant, current account and
 authorization epoch, ownership and private opening again for each operation. The opening determines where
 the text is saved, even when the outline already contains chapters from several sources.

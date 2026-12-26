@@ -1,0 +1,62 @@
+# Read a permitted chapter offline
+
+[Hosted Book reader](README.md)
+
+Public reading and device retention require separate decisions.
+Use the [server offer](offline-offer.server.ts) for an exact authorized chapter
+and the [offline source](offline-source.ts) to open a verified copy.
+
+## One exact chapter on a native host
+
+The existing `/${locale}/books/${id}/read` route accepts a local chapter only through the installed native bridge
+and only with a canonical chapter link. Its query carries `view=chapter`, `release`, `occurrence`, either
+`bodyDocument` or `bodyPost`, `bodyRevision`, `bodySha256` and optional `bodyLanguage`, in that order.
+The offline offer, desktop admission and print offer use the same parser. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
+canonical localized chapter address. It returns `{ state: 'online' }` for the normal Web path, or
+`{ state: 'offline', manifest }` for a device read. A missing or incomplete device copy stays unavailable while
+offline. The route does not fall back from an online refusal to an old copy.
+
+The V1 manifest covers one original CC0 text chapter and carries explicit retention permission, the exact
+Content publication and structure, the canonical document bytes and the owning author. For the isolated
+acceptance fixture, its operator records the publisher's opt-in in the server's `NATIVE_OFFLINE_BOOK_OFFER`
+binding as a JSON object with the canonical exact chapter `href` and its `authorId`, or as a pair of those objects
+for two independently authorized chapters with distinct addresses. The mounted native reader shows Download chapter
+for each configured exact address. An explicit click obtains one manifest after a fresh anonymous Content read verifies
+the exact body, author and CC0 licence. The reader checks the bytes and digest before it calls
+`RezicsOfflineBook.storeExactChapter({ href, manifest })`. An incomplete or failed transfer does not show a
+successful download. Ordinary published reads supply no retention opt-in.
+
+The same route supplies the saved document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
+Discussion and server checkpoint writes require their live owners. An installed offline Reader with a current
+signed-in session observation can explicitly retain a visible block for the current viewer and exact downloaded chapter.
+After reconnect, the signed-in Subject reader compares that device position with the current server checkpoint.
+Selecting a position can reveal its admitted block. Saving the device position uses the observed server revision
+and the existing replay intent. Confirming the server choice releases only the observed local position revision
+and follows the existing exact resume link when the server checkpoint points to a different chapter.
+Removing the copy is an explicit native operation. Once confirmed, it retires the visible local source.
+
+The mounted acceptance publishes one original, explicitly permitted fixture through the native Hosted API,
+downloads it from the reader, then reopens that exact chapter in the already mounted Web app after disconnect.
+This contract covers a warm app instance. A packaged cold launch also requires locally available Web bootstrap
+and matching assets, which the native bundle owns.
+
+Electron uses the same packaged bootstrap and inventory in a dedicated offline renderer. Hosted chapter
+navigation retains the TanStack route and current Website authority. Desktop binds the library to the
+serving origin and the account confirmed by its own persistent Website session. The native download
+operation obtains the existing exact offer directly. The offline view serves the retained exact chapter
+after checking the same session binding and file integrity. Its library omits damaged records. A confirmed
+signed-out session has its own library. Origin and account changes retire access to the previous scope.
+
+The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
+`BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
+Keep server functions and interactive thread boards in their online callers. The standalone library reads
+once on entry. Inside a chapter, opening Downloaded chapters requests the list. Each link names both the
+chapter and publication and **More actions** reveals removal for that row. A failed removal leaves the
+link available. The exact address remains the sole selection and removal key.
+
+## Check the installed host
+
+Use the [offer cases](../../../tests/hosted-book-offline-offer.test.ts),
+[local source](../../../tests/hosted-book-offline-source.test.ts) and
+[host bridge journey](../../../tests/native/hosted-book-offline-bridge.host.test.ts)
+for their respective boundaries. Verify a packaged cold launch separately.

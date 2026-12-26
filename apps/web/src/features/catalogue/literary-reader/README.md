@@ -3,7 +3,7 @@
 The ordinary page mounts released Book, BookSeries and bf:Instance identities and their actual released descendants.
 It consumes the existing Subject, disclosed related summaries, current native descriptor and directed relation
 windows. A member remains its supplied Type and statement; no count, title or numbering string creates volumes,
-editions, integer positions or progress. The owning contract is [Subject pages](../../../../../../docs/subject-pages.md#read-a-literary-work).
+editions, integer positions or progress. The owning contract is [Subject pages](../../../../../../docs/catalogue/books.md#read-a-literary-work).
 
 The native descriptor's existing literary admission supplies Type ancestry, property labels and direction results.
 
@@ -19,7 +19,7 @@ The series overview uses the shared cover preview. Each cover, title and supplie
 work. The heading opens Contents. The compact frame owns the list choices it supplies. It omits confirmed
 empty alternatives and retains the selected list. Other choices remain reachable from the reader.
 In Contents, the title and cover open the book. A separate Chapters button expands a volume in place.
-A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/README.md#chapters-and-online-reading).
+A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/contents.md#chapters-and-online-reading).
 Preserve nonnumeric positions and never infer order from the title or list index. The first reader preference
 response keeps the open branch. A change of session or work resets the contents.
 

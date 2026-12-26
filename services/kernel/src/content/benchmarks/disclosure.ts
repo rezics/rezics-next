@@ -5,7 +5,8 @@ import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge
 import type { Info, Task } from './model.ts';
 
 export type Sources = Pick<KnowledgeDependencies, 'pool' | 'access'>;
-export function references(info: Info, tasks: Task[] = []) {
+type Method = Pick<Info, 'subjectId' | 'judge'>;
+export function references(info: Method, tasks: Task[] = []) {
   return [
     info.subjectId,
     ...tasks.flatMap((t) => (t.workId ? [t.workId] : [])),
@@ -19,7 +20,7 @@ export async function visible(deps: Sources, ids: string[], deadline: number) {
   });
   return check();
 }
-export async function verify(deps: Sources, info: Info, tasks: Task[], releases: string[], deadline: number) {
+export async function verify(deps: Sources, info: Method, tasks: Task[], releases: string[], deadline: number) {
   const ids = [...new Set([...references(info, tasks), ...releases])];
   if (!(await visible(deps, ids, deadline))) throw new KnowledgeNotFoundError();
   const types = await withReadTransaction(deps.pool, (client) => readItemTypes(client, ids), deadline);

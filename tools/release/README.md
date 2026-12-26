@@ -133,7 +133,7 @@ docker volume create rezics-staging-erasures
    Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
    Platform. Setting it to false suspends hosted admissions without changing grants. For immediate
    isolation stop the private listener. Protected requests fail closed. Do not disable local export.
-7. Run the [hosted Vault journeys](../../docs/goals/vault.capabilities.md#hosted-approval) with synthetic
+7. Run the [hosted Vault journeys](../../docs/areas/vault.capabilities.md#hosted-approval) with synthetic
    accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
    while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
    Complete the independent security review before using real passwords.
@@ -167,7 +167,7 @@ Auth store is account. Account migrations advance Platform and Auth. The platfor
 Platform. Main API and Main worker jobs advance only kernel. Vault Sync has its own vault database.
 Use independent owners and block public database access. No migration job activates a product.
 
-Start the [current baseline](../../services/kernel/README.md#database-changes) with empty stores.
+Start the [current baseline](../../services/kernel/docs/database.md#database-changes) with empty stores.
 For an installation with earlier pre-release migration history, provision separate empty databases
 and keep the original stores and [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md) isolated. Do not apply the baseline
 over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.

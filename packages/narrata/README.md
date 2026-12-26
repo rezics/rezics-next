@@ -5,8 +5,8 @@ checks the publication, and the reader evaluates one decision per deliberate act
 contains the shared TypeScript contract and interpreter. It has no network, database, clock or UI
 dependency. Authoring helpers allocate IDs once. Execution has no random input.
 
-- [Author a decision](../../apps/web/src/studio/README.md#interactive-chapter-choices)
-- [Play and inspect an unpublished route](../../apps/web/src/studio/README.md#draft-trials-and-route-inspection)
+- [Author a decision](../../apps/web/src/studio/book-structure.md#interactive-chapter-choices)
+- [Play and inspect an unpublished route](../../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection)
 - [Publish the exact chapters](../../services/kernel/src/content/hosted-chapters.md#gamebook-releases)
 - [Play or read freely](../../apps/web/src/narrata/README.md)
 - [Keep private progress](../../services/kernel/src/application-data/README.md#gamebook-progress)
