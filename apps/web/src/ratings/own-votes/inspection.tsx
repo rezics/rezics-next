@@ -30,7 +30,7 @@ export function OwnVotesInspection({
 }) {
   const id = useId();
   if (entries.length === 0) return null;
-  const references = voteReferences(
+  const byRow = voteReferences(
     entries.map((entry) => ({
       subjectId: entry.targetId,
       title: ownVoteSubjectLabel(entry, locale),
@@ -41,6 +41,7 @@ export function OwnVotesInspection({
   return (
     <ol className="@container/ratings min-w-0 divide-y border-y" aria-label={m.library_my_ratings_heading()}>
       {entries.map((entry, index) => {
+        const references = byRow[index]!;
         const pair = votePairKey(entry);
         const selected = selectedPair === pair;
         const destination = subjectHref({ id: entry.subject.id, label: ownVoteSubjectLabel(entry, locale) }, locale);

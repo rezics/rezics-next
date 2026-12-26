@@ -22,6 +22,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 
 type Mode =
   | 'rich'
+  | 'similar'
   | 'uncertain-current'
   | 'uncertain-audience'
   | 'ready'
@@ -94,6 +95,17 @@ function entry(
 
 function fixture(mode: Mode): OwnVotesPage {
   const editableA = entry(targetA, questionA);
+  if (mode === 'similar') {
+    const differentBook = entry(targetB, questionA);
+    differentBook.subject.label = { value: 'Snow Country', language: 'en' };
+    const otherQuestion = entry(targetA, questionC);
+    otherQuestion.question.label = 'Would you read this work again?';
+    return {
+      viewer: { accountId: subjectId },
+      votes: [editableA, entry(targetA, questionB), differentBook, otherQuestion],
+      next: null,
+    };
+  }
   if (mode === 'rich') {
     const standard = entry(targetA, QUESTION);
     standard.question = { ...standard.question, label: 'Overall rating', scale: { min: 0, max: 20, displayStep: 1 } };
@@ -285,6 +297,16 @@ export default meta;
 type StoryType = StoryObj<typeof meta>;
 
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
+export const SimilarQuestions: StoryType = {
+  render: () => <Story mode="similar" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findAllByRole('button', { name: m.library_my_ratings_inspect() });
+    await expect(canvas.getAllByText(shortenIdentifier(questionA))).toHaveLength(1);
+    await expect(canvas.getByText(shortenIdentifier(questionB))).toBeVisible();
+    await expect(canvas.queryByText(shortenIdentifier(targetA))).toBeNull();
+  },
+};
 export const RichInventory: StoryType = { render: () => <Story mode="rich" /> };
 const requestAnotherAnswer = async (canvasElement: HTMLElement) => {
   const canvas = await inspectFirst(canvasElement);

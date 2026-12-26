@@ -99,7 +99,7 @@ function PublicRecords({ accountId }: { accountId: string }) {
         )}
       </div>
     );
-  const references = voteReferences(
+  const byRow = voteReferences(
     page.votes.map(({ subject, question }) => ({
       subjectId: subject.id,
       title: subject.label?.value || m.subject_value_unlabelled(),
@@ -116,7 +116,8 @@ function PublicRecords({ accountId }: { accountId: string }) {
         <p role="status">{page.next ? m.library_my_ratings_sparse() : m.library_my_ratings_empty()}</p>
       )}
       <ol className="divide-y">
-        {page.votes.map(({ subject, question, units }) => {
+        {page.votes.map(({ subject, question, units }, index) => {
+          const references = byRow[index]!;
           const label = subject.label?.value || m.subject_value_unlabelled();
           const destination = subjectHref({ id: subject.id, label }, locale);
           const display = voteDisplayNumber(locale, question);
