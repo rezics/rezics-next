@@ -1,3 +1,4 @@
+import { characterChaptersHref } from './chapter-link';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -96,6 +97,11 @@ function CharacterWorkAppearance({
     navigation.workHref({ id: row.holder, label: title }, value.locale, value.context),
     'https://rezics.invalid',
   );
+  const chapters =
+    kind === 'appearance' &&
+    !row.item.gated &&
+    row.original &&
+    characterChaptersHref(sources.href, row.item.type, value.subject!, value.realm);
   sources.pathname += '/sources';
   const notes = row.item.qualified ?? [];
   const performer = row.performer;
@@ -129,6 +135,11 @@ function CharacterWorkAppearance({
         <p className="text-sm text-muted-foreground">{m.character_work_qualification_unavailable({}, o)}</p>
       )}
       <nav className="flex min-w-0 flex-wrap gap-3" aria-label={m.character_work_original({}, o)}>
+        {chapters && (
+          <WorkLink className={action} href={chapters}>
+            {m.book_chapter_search_appearances({}, o)}
+          </WorkLink>
+        )}
         {row.statement ? (
           <WorkLink
             className={action}

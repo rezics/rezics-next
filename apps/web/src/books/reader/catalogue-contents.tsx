@@ -7,14 +7,16 @@ import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, t
 import { spoilerLevel } from '../../features/pages/shared';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-return';
 import { m } from '../../paraglide/messages.js';
-import { locales, type Locale } from '../../paraglide/runtime.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import type { Subject } from '../../subject/types';
 import { subjectViewHref } from '../../subject/subject-href';
 import { bookWorkReturn, hostedBookHref, parseCanonicalChapterHref } from './address';
 import { chapterReading, type ChapterPlacement, type ChapterSeek } from './catalogue-chapters';
-import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
+import { printedChapterPosition } from './chapter-number';
+import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
+import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from './chapter-contents-list';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 import { readCatalogueChapterWindow, readLinkedChapter } from './subject-contents-read';
 
@@ -27,23 +29,13 @@ type Scope = {
 };
 type Book = { id: string; label: string };
 
-/** Compare decimal ordinals without converting an edition's labels to floating point. */
-function ordinal(raw?: string) {
-  const match = raw?.match(/^([+-]?)([0-9]+)(?:[.]([0-9]+))?$/);
-  if (!match) return;
-  const integer = match[2]!.replace(/^0+(?=[0-9])/, '');
-  const fraction = match[3]?.replace(/0+$/, '');
-  const sign = match[1] === '-' && (integer !== '0' || fraction) ? '-' : '';
-  return sign + integer + (fraction ? '.' + fraction : '');
-}
-
 function coordinate(row: ChapterPlacement, subject = row.id) {
-  const position = ordinal(row.position) ?? '~';
+  const position = printedChapterPosition(row.position) ?? '~';
   return { subject, statement: row.statement, position };
 }
 
 function parseFocus(value?: string): ChapterSeek | undefined {
-  const [statement, subject, position, ...rest] = value?.split(':') ?? [];
+  const [statement, subject, position, holder, token, ...rest] = value?.split(':') ?? [];
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   if (
     !statement ||
@@ -52,6 +44,8 @@ function parseFocus(value?: string): ChapterSeek | undefined {
     !uuid.test(subject) ||
     !position ||
     !/^(?:-?[0-9]+(?:[.][0-9]+)?|~)$/.test(position) ||
+    ((holder !== undefined || token !== undefined) &&
+      (!holder || !uuid.test(holder) || !token || !/^[0-9a-f-]{36}$/.test(token))) ||
     rest.length
   )
     return;
@@ -65,7 +59,7 @@ function subjectAddress(book: Book, scope: Scope, view: 'contents' | 'overview',
   return subjectViewHref(book, scope.locale, view, query.toString()) + (point ? '#literary-reader' : '');
 }
 
-function chapterAddress(row: ChapterPlacement, book: Book, scope: Scope) {
+export function chapterAddress(row: ChapterPlacement, book: Book, scope: Scope) {
   return withSubjectVisitReturn(
     subjectAddress(row, scope, 'overview'),
     subjectAddress(book, scope, 'contents', coordinate(row)),
@@ -77,10 +71,12 @@ export function chapterFocus(href?: string) {
   if (!href) return;
   const url = new URL(href, 'https://rezics.invalid');
   const focus = url.searchParams.get('focus');
-  return url.hash === '#literary-reader' && focus?.startsWith('chapter:') ? focus.slice(8) : undefined;
+  return (url.hash === '#literary-reader' || url.hash === '#book-contents-chapters') && focus?.startsWith('chapter:')
+    ? focus.slice(8)
+    : undefined;
 }
 
-function useChapterViewer() {
+export function useChapterViewer() {
   const session = readerSessionSource(useContext(QueryClientContext));
   const generation = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const observed = useSession();
@@ -153,11 +149,11 @@ function useChapterRange(scope: Scope, seek?: ChapterSeek) {
     seek &&
     (seek.statement
       ? first.statement === seek.statement && first.id === seek.subject
-      : ordinal(first.position) === seek.position);
+      : printedChapterPosition(first.position) === seek.position);
   return { forward, previous, found, pending: forward.pending || previous.pending };
 }
 
-function ChapterJump({
+export function ChapterJump({
   locale,
   jump,
   active,
@@ -177,7 +173,7 @@ function ChapterJump({
       className="flex flex-wrap items-center gap-2 px-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const position = ordinal(input.current!.value.trim());
+        const position = printedChapterPosition(input.current!.value.trim());
         if (!position) {
           setInvalid(true);
           input.current!.focus();
@@ -241,11 +237,13 @@ export function CatalogueContents({
   label,
   focus,
   online,
+  discovery,
 }: {
   scope: Scope;
   label: string;
   focus?: string | undefined;
   online?: ReactNode;
+  discovery?: ChapterSearchEntry | undefined;
 }) {
   const list = useId();
   const { locale } = scope;
@@ -277,6 +275,23 @@ export function CatalogueContents({
     setEarlier(0);
     setLater(0);
   };
+  const jumpControl = (hasEarlier ||
+    hasLater ||
+    later > 0 ||
+    earlier > 0 ||
+    missing ||
+    (target && (pending || status))) && (
+    <ChapterJump
+      locale={o.locale}
+      active={!!target}
+      initialPosition={parseFocus(focus)?.position}
+      jump={(position) => {
+        reset();
+        jump.current = position ? document.activeElement : null;
+        setTarget(position ? { position } : undefined);
+      }}
+    />
+  );
   if (online && !target && !rows.length && !hasLater)
     return (
       <>
@@ -294,102 +309,72 @@ export function CatalogueContents({
         className="min-w-0"
       >
         {online && <h4 className="px-2 text-sm font-medium">{m.book_contents_chapters({}, o)}</h4>}
-        {(hasEarlier || hasLater || later > 0 || earlier > 0 || missing || (target && (pending || status))) && (
-          <ChapterJump
-            locale={o.locale}
-            active={!!target}
-            initialPosition={parseFocus(focus)?.position}
-            jump={(position) => {
-              reset();
-              jump.current = position ? document.activeElement : null;
-              setTarget(position ? { position } : undefined);
-            }}
-          />
-        )}
-        {missing && (
-          <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
-            {target.statement
-              ? m.book_catalogue_missing({}, o)
-              : m.book_catalogue_no_number({ position: target.position }, o)}
-          </p>
-        )}
-        {hasEarlier && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm w-full text-muted-foreground"
-            aria-controls={list}
-            aria-disabled={pending || undefined}
-            onClick={() => {
-              if (pending) return;
-              if (leading + contentsPreviewSize > previous.items.length) previous.more?.();
-              setEarlier(Math.min(leading, previous.items.length) - initial + contentsPreviewSize);
-            }}
-          >
-            <ChevronUp aria-hidden />
-            {m.book_catalogue_earlier({}, o)}
-          </Button>
-        )}
-        <ChapterContentsList>
-          {rows.map((row) => (
-            <ChapterContentsRow
-              key={row.statement}
-              occurrenceId={row.statement}
-              chapter={
-                <a
-                  ref={row.statement === anchor ? selected : undefined}
-                  aria-current={row.statement === anchor ? 'location' : undefined}
-                  href={chapterAddress(row, { id: scope.id, label }, scope)}
-                  className="ui-control-sm flex min-w-0 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted aria-[current=location]:bg-muted aria-[current=location]:font-semibold scroll-my-28 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <PlacementLabel row={row} locale={o.locale} />
-                </a>
-              }
-            />
-          ))}
-        </ChapterContentsList>
-        {status}
-        {!target && !hasLater && !status && !rows.length && (
-          <p className="px-2 py-2 text-sm text-muted-foreground">{m.book_catalogue_empty({}, o)}</p>
-        )}
-        <ContentsDisclosure
-          controls={list}
-          locale={locale}
-          pending={pending}
-          onMore={
-            hasLater
-              ? () => {
-                  if (trailing + contentsPreviewSize > forward.items.length) forward.more?.();
-                  setLater(Math.min(trailing, forward.items.length) + initial);
+        <ChapterSearch entry={discovery} jump={jumpControl}>
+          {missing && (
+            <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
+              {target.statement
+                ? m.book_catalogue_missing({}, o)
+                : m.book_catalogue_no_number({ position: target.position }, o)}
+            </p>
+          )}
+          {hasEarlier && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-control-sm w-full text-muted-foreground"
+              aria-controls={list}
+              aria-disabled={pending || undefined}
+              onClick={() => {
+                if (pending) return;
+                if (leading + contentsPreviewSize > previous.items.length) previous.more?.();
+                setEarlier(Math.min(leading, previous.items.length) - initial + contentsPreviewSize);
+              }}
+            >
+              <ChevronUp aria-hidden />
+              {m.book_catalogue_earlier({}, o)}
+            </Button>
+          )}
+          <ChapterContentsList>
+            {rows.map((row) => (
+              <ChapterContentsRow
+                key={row.statement}
+                occurrenceId={row.statement}
+                chapter={
+                  <a
+                    ref={row.statement === anchor ? selected : undefined}
+                    aria-current={row.statement === anchor ? 'location' : undefined}
+                    href={chapterAddress(row, { id: scope.id, label }, scope)}
+                    className="ui-control-sm flex min-w-0 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted aria-[current=location]:bg-muted aria-[current=location]:font-semibold scroll-my-28 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <PlacementLabel row={row} locale={o.locale} />
+                  </a>
                 }
-              : undefined
-          }
-          onLess={later || earlier ? reset : undefined}
-        />
+              />
+            ))}
+          </ChapterContentsList>
+          {status}
+          {!target && !hasLater && !status && !rows.length && (
+            <p className="px-2 py-2 text-sm text-muted-foreground">{m.book_catalogue_empty({}, o)}</p>
+          )}
+          <ContentsDisclosure
+            controls={list}
+            locale={locale}
+            pending={pending}
+            onMore={
+              hasLater
+                ? () => {
+                    if (trailing + contentsPreviewSize > forward.items.length) forward.more?.();
+                    setLater(Math.min(trailing, forward.items.length) + initial);
+                  }
+                : undefined
+            }
+            onLess={later || earlier ? reset : undefined}
+          />
+        </ChapterSearch>
       </section>
       {online && <h4 className="px-2 pt-4 text-sm font-medium">{m.book_catalogue_read({}, o)}</h4>}
       {online}
-    </>
-  );
-}
-
-function PlacementLabel({ row, locale }: { row: ChapterPlacement; locale: Locale }) {
-  const language = locales.find((code) => code === row.lang) ?? locale;
-  const numbered =
-    row.position &&
-    row.label.replaceAll(' ', '') !==
-      m.atlas_reader_chapter({ chapter: row.position }, { locale: language }).replaceAll(' ', '');
-  return (
-    <>
-      {numbered && (
-        <bdi className="min-w-6 max-w-2/5 shrink-0 text-end text-muted-foreground tabular-nums wrap-anywhere">
-          {row.position}
-        </bdi>
-      )}
-      <bdi lang={row.lang} className="min-w-0 underline underline-offset-4 wrap-anywhere">
-        {row.label || m.subject_value_unlabelled({}, { locale })}
-      </bdi>
     </>
   );
 }
@@ -454,14 +439,15 @@ function ParentContents({
   preferencesPending: boolean;
   scope: Scope;
   origin?: string | undefined;
-  children: (contents?: string) => ReactNode;
+  children: (contents?: string, parent?: ChapterPlacement) => ReactNode;
 }) {
   const parents = usePlacements(scope, true);
   const [selected, setSelected] = useState<string>();
   const from = chapterFocus(origin);
   const source = origin && from ? new URL(origin, 'https://rezics.invalid') : undefined;
   const incoming = parseFocus(from);
-  const holder = source?.pathname.split('/')[3];
+  const searchedHolder = incoming && from?.split(':')[3];
+  const holder = searchedHolder ?? source?.pathname.split('/')[3];
   const seek =
     incoming?.subject === scope.id &&
     holder &&
@@ -479,7 +465,11 @@ function ParentContents({
   const o = { locale: scope.locale as Locale };
   const missing = (selected || from) && !parent && !pending && !status;
   const choose = items.length > (parent ? 1 : 0);
-  const href = parent && subjectAddress(parent, scope, 'contents', coordinate(parent, scope.id));
+  const href =
+    parent &&
+    (original(parent) && searchedHolder
+      ? origin
+      : subjectAddress(parent, scope, 'contents', coordinate(parent, scope.id)));
   return (
     <>
       {(parent || parents.more || from || status || missing) && (
@@ -539,7 +529,7 @@ function ParentContents({
           {status}
         </nav>
       )}
-      {children(from || selected ? href : undefined)}
+      {children(from || selected ? href : undefined, parent)}
       {parent && <Neighbours key={parent.statement} scope={scope} parent={parent} />}
     </>
   );
@@ -600,7 +590,7 @@ export function ChapterOverview({
   origin?: string | undefined;
   workReturn: string | undefined;
   preferencesPending: boolean;
-  editor: ReactNode;
+  editor: (parent?: ChapterPlacement) => ReactNode;
 }) {
   const locale = scope.locale as Locale;
   const readings = new Set(
@@ -626,7 +616,7 @@ export function ChapterOverview({
         origin={origin}
         preferencesPending={preferencesPending}
       >
-        {(contents) => {
+        {(contents, parent) => {
           let back = bookWorkReturn(workReturn, locale);
           if (contents && back) {
             const url = new URL(back, 'https://rezics.invalid');
@@ -641,7 +631,7 @@ export function ChapterOverview({
               {[...readings].map((href) => (
                 <LinkedChapter key={href} href={href} locale={locale} workReturn={back} />
               ))}
-              {editor}
+              {editor(parent)}
             </div>
           );
         }}

@@ -1,3 +1,4 @@
+import { chapterKinds } from './chapter-kinds';
 import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -46,7 +47,13 @@ export function classicFixtureId(id: string, suffix: number): string {
 const nodes = new Map<string, Subject>();
 const books = new Map(classicBooks.map((book) => [book.id, book]));
 
-function statement(id: string, property: string, content: unknown, source: string, spoiler = false): Statement {
+function statement(
+  id: string,
+  property: string,
+  content: unknown,
+  source: string,
+  spoiler: boolean | 2 = false,
+): Statement {
   return {
     id,
     property: { id: property, data_type: release.properties[property]!.datatype },
@@ -56,7 +63,7 @@ function statement(id: string, property: string, content: unknown, source: strin
       ? [
           {
             property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
-            value: { type: 'value', content: { amount: '+1', unit: '1' } },
+            value: { type: 'value', content: { amount: spoiler === 2 ? '+2' : '+1', unit: '1' } },
           },
         ]
       : [],
@@ -247,6 +254,10 @@ export function classicSubjectRead(id: string, locale: string, context = globalC
 export const longSerial = {
   id: '0193d120-0000-7000-8000-000000000001',
   edition: '0193d120-0000-7000-8000-000000000002',
+  series: '0193d120-0000-7000-8000-000000000004',
+  companion: '0193d120-0000-7000-8000-000000000005',
+  keeper: '0193d120-0000-7000-8000-000000000006',
+  pilot: '0193d120-0000-7000-8000-000000000007',
   chapter: (number: number) => `0193d120-0000-7000-8000-${String(10000 + number).padStart(12, '0')}`,
   membership: (number: number) => `0193d120-0000-7000-8000-${String(20000 + number).padStart(12, '0')}`,
 };
@@ -264,6 +275,28 @@ export function prepareLongSerial() {
     'zh-Hans': '灯船记选集',
   });
   const preview = node('0193d120-0000-7000-8000-000000000003', 'skos:Concept', { en: 'Flash-forward' });
+  const source = 'https://example.org/lantern-ships';
+  const series = node(longSerial.series, 'schema:BookSeries', { en: 'The Lantern Fleet', 'zh-Hant': '燈船系列' });
+  const companion = node(longSerial.companion, 'schema:Book', { en: 'The Winter Crossing', 'zh-Hant': '冬渡' });
+  const keeper = node(longSerial.keeper, 'wd:Q95074', { en: 'Mira Vale', 'zh-Hant': '米拉', 'zh-Hans': '米拉' });
+  const pilot = node(longSerial.pilot, 'wd:Q95074', { en: 'Sol Reed', 'zh-Hant': '索爾', 'zh-Hans': '索尔' });
+  const hidden = node(longSerial.chapter(3002), 'wd:Q95074', { en: 'The returning captain' });
+  const voyage = node(longSerial.chapter(3003), 'skos:Concept', {
+    en: 'Voyages',
+    'zh-Hant': '航海',
+    'zh-Hans': '航海',
+  });
+  const memory = node(longSerial.chapter(3004), 'skos:Concept', { en: 'Memory', 'zh-Hant': '記憶', 'zh-Hans': '记忆' });
+  for (const kind of chapterKinds) node(kind.id, 'skos:Concept', kind.labels);
+  for (const [index, volume] of [book, companion].entries()) {
+    const row = statement(longSerial.membership(3010 + index), 'wdt:P179', series.id, source);
+    row.qualifiers.push({
+      property: { id: 'schema:position', data_type: 'string' },
+      value: { type: 'value', content: String(index + 1) },
+    });
+    add(volume, row);
+  }
+  add(book, statement(longSerial.membership(3020), 'schema:character', keeper.id, source));
   function place(owner: Subject, chapter: number, number: number, position: number) {
     const membership = statement(
       longSerial.membership(number),
@@ -274,6 +307,11 @@ export function prepareLongSerial() {
     membership.qualifiers.push({
       property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
       value: { type: 'value', content: String(position) },
+    });
+    const member = [1600, 1602, 2005].includes(number) ? 'extra' : number === 2000 ? 'epilogue' : 'main';
+    membership.qualifiers.push({
+      property: { id: 'rezics:chapterKind', data_type: 'wikibase-item' },
+      value: { type: 'value', content: chapterKinds.find((kind) => kind.member === member)!.id },
     });
     if (number === 16)
       membership.qualifiers.push({
@@ -301,6 +339,27 @@ export function prepareLongSerial() {
   place(edition, 1590, 2001, 1);
   place(edition, 1600, 2002, 2);
   place(edition, 1610, 2003, 3);
+  node(longSerial.chapter(2001), 'schema:Chapter', { en: 'First ice', 'zh-Hant': '初冰' });
+  node(longSerial.chapter(2002), 'schema:Chapter', { en: 'The ice pilot', 'zh-Hant': '引水人' });
+  place(companion, 2001, 2004, 1);
+  place(companion, 2002, 2005, 2);
+  let witness = 3100;
+  for (const [chapter, cast, tags] of [
+    [1600, [keeper, pilot], [memory, voyage]],
+    [1602, [keeper], [memory]],
+    [1610, [pilot], [voyage]],
+    [2002, [pilot], [memory]],
+  ] as const) {
+    const subject = nodes.get(longSerial.chapter(chapter))!;
+    for (const person of cast)
+      add(subject, statement(longSerial.membership(witness++), 'schema:character', person.id, source));
+    for (const tag of tags)
+      add(subject, statement(longSerial.membership(witness++), 'schema:keywords', tag.id, source));
+  }
+  add(
+    nodes.get(longSerial.chapter(1602))!,
+    statement(longSerial.membership(witness++), 'schema:character', hidden.id, source, 2),
+  );
 }
 
 export function classicRelationPage(
@@ -361,4 +420,19 @@ export function classicRelationPage(
     count: { value: rows.length, exact: true },
     next: next > 0 && next < rows.length ? `${prefix}${next}` : null,
   };
+}
+
+/** In-memory fixture index shared with normal chapter links and reverse appearance reads. */
+export function classicChapterRows(id: string, volumes: boolean) {
+  const rows = (holder: string, volume?: Relation) =>
+    (relations.get(relationKey(holder, 'rezics:chapter', false)) ?? []).map(({ row, position, target }) => ({
+      holder,
+      row,
+      position,
+      volume,
+      chapter: nodes.get(target)!,
+    }));
+  return volumes
+    ? (relations.get(relationKey(id, 'wdt:P179', true)) ?? []).flatMap((volume) => rows(volume.target, volume))
+    : rows(id);
 }

@@ -9,6 +9,7 @@ import { AnonymousSessionContext, useSession } from '../../session/query';
 import { bookWorkReturn } from './address';
 import { BookPublicationsList } from './book-publications-list';
 import { withBookCatalogueReturn } from './catalogue-navigation';
+import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 import type { HostedFailure, HostedOccurrence, HostedRead } from './native-api';
@@ -155,6 +156,7 @@ type Scope = {
   subjectId: string;
   locale: Locale;
   workReturn?: string | undefined;
+  discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 };
 type HostedLevel = Scope & {
   catalogue: HostedSubjectCatalogue;
@@ -239,19 +241,45 @@ function HostedBranch(props: HostedLevel) {
   );
 }
 
-function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
+function ContentsSession({ source, subjectId, locale, workReturn, discovery }: Scope) {
   const id = useId();
+  const [resume, setResume] = useState(discovery?.visit);
+  const from = resume?.publicationCursor ?? null;
   const read = useMemo(
-    () => (cursor: string | null, signal: AbortSignal) => source.discover(subjectId, cursor, signal),
-    [source, subjectId],
+    () => (cursor: string | null, signal: AbortSignal) => source.discover(subjectId, cursor ?? from, signal),
+    [source, subjectId, from],
   );
   const publications = useContentsRows<HostedSubjectCatalogue>(read);
   const [selection, setSelection] = useState<HostedSubjectCatalogue>();
   const options = { locale };
-  const chosen = publications.sole ? publications.rows[0] : publications.rows.find(({ item }) => item === selection);
+  const preferred = resume?.source;
+  const chosen =
+    preferred?.kind === 'hosted'
+      ? publications.rows.find(
+          ({ item }) =>
+            item.catalogueId === preferred.catalogueId &&
+            item.revisionId === preferred.revisionId &&
+            item.sourceRevisionId === preferred.sourceRevisionId,
+        )
+      : publications.sole
+        ? publications.rows[0]
+        : publications.rows.find(({ item }) => item === selection);
+  const publicationCursor = chosen?.cursor ?? from;
+  const selected = chosen?.item;
   return (
     <section aria-label={m.book_reader_contents({}, options)} className="min-w-0" data-slot="hosted-subject-contents">
       <div id={id} tabIndex={-1} aria-busy={publications.pending}>
+        {resume && (from || (!chosen && !publications.pending)) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ui-touch-target"
+            onClick={() => setResume(undefined)}
+          >
+            {m.book_reader_catalogues_heading({}, options)}
+          </Button>
+        )}
         {!publications.sole && publications.rows.length > 0 && (
           <fieldset className="min-w-0 space-y-2 pb-2">
             <legend className="text-sm font-medium">{m.book_reader_catalogues_heading({}, options)}</legend>
@@ -261,7 +289,10 @@ function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
               actionFor={(item) => ({
                 kind: 'select',
                 selected: chosen?.item === item,
-                onClick: () => setSelection(chosen?.item === item ? undefined : item),
+                onClick: () => {
+                  setResume(undefined);
+                  setSelection(chosen?.item === item ? undefined : item);
+                },
               })}
             />
           </fieldset>
@@ -273,18 +304,34 @@ function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
         )}
         <ContentsControls contents={publications} locale={locale} controls={id} />
       </div>
-      {chosen?.item.sourceRevisionId ? (
-        <HostedBranch
-          key={`${chosen.item.catalogueId}:${chosen.item.revisionId}`}
-          source={source}
-          subjectId={subjectId}
-          locale={locale}
-          workReturn={workReturn}
-          catalogue={chosen.item}
-          catalogueCursor={chosen.cursor}
-          parentId={null}
-          depth={1}
-        />
+      {selected?.sourceRevisionId ? (
+        <ChapterSearch
+          key={selected.catalogueId + selected.revisionId}
+          entry={
+            discovery && {
+              ...discovery,
+              publicationCursor,
+              visit: resume,
+              source: {
+                kind: 'hosted',
+                catalogueId: selected.catalogueId,
+                revisionId: selected.revisionId,
+                sourceRevisionId: selected.sourceRevisionId,
+              },
+            }
+          }
+        >
+          <HostedBranch
+            source={source}
+            subjectId={subjectId}
+            locale={locale}
+            workReturn={workReturn}
+            catalogue={selected}
+            catalogueCursor={publicationCursor}
+            parentId={null}
+            depth={1}
+          />
+        </ChapterSearch>
       ) : chosen ? (
         <ContentsStatus state="unavailable" locale={locale} />
       ) : null}
@@ -292,7 +339,7 @@ function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
   );
 }
 
-function NativeContents({ subjectId, locale, workReturn }: Omit<Scope, 'source'>) {
+function NativeContents({ subjectId, locale, workReturn, discovery }: Omit<Scope, 'source'>) {
   const browserSession = useSession();
   const anonymous = useContext(AnonymousSessionContext);
   const client = useContext(QueryClientContext);
@@ -344,6 +391,7 @@ function NativeContents({ subjectId, locale, workReturn }: Omit<Scope, 'source'>
       subjectId={subjectId}
       locale={locale}
       workReturn={workReturn}
+      discovery={discovery}
     />
   );
 }
@@ -354,13 +402,20 @@ export function HostedSubjectContents({
   locale,
   source,
   workReturn,
+  discovery,
 }: {
   subjectId: string;
   locale: string;
   source?: HostedSubjectContentsSource;
   workReturn?: string | undefined;
+  discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 }) {
-  const scope = { subjectId, locale: locale as Locale, workReturn: bookWorkReturn(workReturn, locale as Locale) };
+  const scope = {
+    discovery,
+    subjectId,
+    locale: locale as Locale,
+    workReturn: bookWorkReturn(workReturn, locale as Locale),
+  };
   return source ? (
     <ContentsSession key={`${subjectId}:${locale}`} {...scope} source={source} />
   ) : (
