@@ -392,23 +392,6 @@ function ratingWriteProblem(result: { status: number; error?: unknown }): Person
   });
 }
 
-async function rereadOwnVote(
-  vote: { get: (init: { headers: { authorization: string } }) => Promise<{ status: number; data?: unknown }> },
-  authorization: string,
-  units: number | null,
-  audience?: RecordAudience,
-): Promise<PersonalScoreWriteResult | null> {
-  try {
-    const current = await vote.get({ headers: { authorization } });
-    if (units === null) return current.status === 404 ? 'successful' : null;
-    if (current.status !== 200) return null;
-    const value = decodeOwnRatingValue(current.data);
-    return value?.units === units && (!audience || value.audience === audience) ? 'successful' : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Write this reader's one vote. Each user action supplies its own idempotency key. */
 export async function writeOwnRating(
   client: KernelClient,
@@ -477,11 +460,10 @@ export async function writeRatingVote(
             { headers },
           );
     if (!result.error && result.status === (input.units === null ? 204 : 200)) return 'successful';
-    const classified = ratingWriteProblem(result);
-    if (classified !== 'uncertain') return classified;
-    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
+    return ratingWriteProblem(result);
   } catch {
-    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
+    // A separate GET can match an older answer or absence without proving delivery of this command.
+    return 'uncertain';
   }
 }
 

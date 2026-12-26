@@ -199,11 +199,11 @@ test('composed rating controls label and submit their own question, value and re
       subject: 'reader',
       csrfToken: 'replacement-credential',
     });
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-recovery"] button')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-retry-original"]')!.click());
     expect(commands).toHaveLength(2);
     expect(commands[1]).toBe(commands[0]);
     const read = spyOn(client, 'fetchQuery').mockResolvedValue({ reader: 'reader', kind: 'ready', units: null });
-    await act(async () => host.querySelectorAll<HTMLButtonElement>('[data-slot="rating-recovery"] button')[1]!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-read-current"]')!.click());
     expect(read).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[data-slot="rating-recovery"]')).not.toBeNull();
     expect(host.textContent).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));
@@ -211,7 +211,7 @@ test('composed rating controls label and submit their own question, value and re
     read.mockRestore();
     await renderRecovery();
     outcome = 'successful';
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-recovery"] button')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-retry-original"]')!.click());
     expect(commands).toHaveLength(3);
     expect(commands[2]).toBe(commands[0]);
     expect(host.querySelector('[data-slot="rating-recovery"]')).toBeNull();
