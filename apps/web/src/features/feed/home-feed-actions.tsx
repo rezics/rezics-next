@@ -158,7 +158,8 @@ export function HomeFeedActions({
     reactionsAsOf,
     hasReactionFreshness,
   });
-  const reactionStatus = busy ? undefined : homeFeedReactionStatus(item, reaction);
+  // The response owner handles a pending or retired binding once, outside the individual rows.
+  const reactionStatus = busy || (origin && !origin.isCurrent()) ? undefined : homeFeedReactionStatus(item, reaction);
   return (
     <FeedActionBar
       locale={locale}
