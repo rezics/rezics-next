@@ -51,11 +51,61 @@ export const Denied: Story = {
 };
 
 export const Retry: Story = {
-  name: 'Registration failed with retry',
+  name: 'Two installed scripts could not start',
   args: { visit: 'retry' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Retry twice. Reading time recovers on the second attempt. Open Book finder to retry the remaining failure.',
+      },
+    },
+  },
+};
+
+export const RetryRecovery: Story = {
+  tags: ['!dev'],
+  args: { visit: 'retry' },
+  async play({ canvas, userEvent }) {
+    const retry = await canvas.findByRole('button', { name: 'Retry start' });
+    await expect(canvas.getByRole('switch', { name: 'Enable this script' })).toBeChecked();
+    await userEvent.click(retry);
+    await expect(await canvas.findByText(/Retry failed/)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry start' }));
+    await expect(await canvas.findByText(/Retry succeeded/)).toBeVisible();
+    await expect(canvas.getByRole('switch', { name: 'Enable this script' })).toBeChecked();
+    await expect(canvas.getByText('1.0.0 · Installed')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /Review update to 1\.1\.0/ })).toBeVisible();
+    await expect(canvas.getByRole('checkbox', { name: 'en.wikipedia.org' })).toBeChecked();
+    await expect(canvas.queryByRole('button', { name: 'Retry start' })).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: /Book finder 1\.0\.0/ }));
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Book finder' })).toHaveFocus());
+    await expect(canvas.getByRole('button', { name: 'Retry start' })).toBeEnabled();
+  },
+};
+
+export const SavedAccess: Story = {
+  name: 'Site access saved but startup failed',
+  args: { visit: 'access' },
+  async play({ canvas, userEvent }) {
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'www.gutenberg.org' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save site access' }));
+    await expect(await canvas.findByText(/Settings saved, but startup failed/)).toBeVisible();
+    await expect(canvas.getByRole('checkbox', { name: 'www.gutenberg.org' })).not.toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: 'en.wikisource.org' })).toBeChecked();
+    await expect(canvas.getByRole('button', { name: 'Retry start' })).toBeEnabled();
+  },
 };
 export const Disabled: Story = { name: 'Disabled with site access retained', args: { visit: 'disabled' } };
-export const Paused: Story = { name: 'Chrome user scripts unavailable', args: { visit: 'paused' } };
+export const Paused: Story = {
+  name: 'Chrome user scripts unavailable',
+  args: { visit: 'paused' },
+  async play({ canvas }) {
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Allow User Scripts');
+    await expect(canvas.getByRole('switch', { name: 'Enable this script' })).toBeChecked();
+    await expect(canvas.queryByRole('button', { name: 'Retry start' })).toBeNull();
+  },
+};
 export const Empty: Story = { name: 'No installations yet', args: { visit: 'empty' } };
 export const Community: Story = {
   name: 'Community release evidence',
