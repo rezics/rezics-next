@@ -1,0 +1,18 @@
+{
+  "name": "@rezics/handbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "check": "oxfmt --check astro.config.ts src && bun run typecheck"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-satteri": "0.5.1",
+    "@astrojs/starlight": "0.43.4",
+    "@types/node": "26.6.12",
+    "astro": "7.5.3"
+  }
+}
