@@ -10,7 +10,6 @@ import {
   createRealmMembershipTransitions,
   type RealmMembershipTransition,
 } from '../../src/access/realm-membership-transition.ts';
-import { createRealmMembershipReconciler } from '../../src/access/realm-membership-transition-legacy.ts';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
@@ -21,7 +20,6 @@ import {
   worker,
   restartWorker,
   waitCommunityWorkflow,
-  reconcileCommunityMembership,
 } from '../community/community-driver.ts';
 import { startConsentServer } from '../community/membership-fixture.ts';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
@@ -670,186 +668,40 @@ test.serial(
   120_000,
 );
 
-/** Historical fixture only: represent an old writer's stable hold using the
- * actual native inverse provenance and real published intervals. No account,
- * tombstone, grant, obligation or acknowledgement is fabricated. */
-async function oldStableHold(state: Native, realmId: string, accountId = state.persona.accountId) {
-  await state.system.database.pool.query(
-    `INSERT INTO access.lifecycle_coordination(route,account_id,reservation_id,related_account_id,purpose,transaction_id)
-     SELECT route,account_id,reservation_id,group_id,'membership',transaction_id FROM access.membership_inverse
-     WHERE route=$1 AND account_id=$2 AND kind='realm' AND group_id=$3`,
-    [routeOf(accountId), accountId, realmId],
-  );
-}
-
 test.serial(
-  'legacy reconciliation persists mixed outcomes, resumes a non-null opaque keyset cursor and redrives every unresolved hold',
+  'a hold without generation evidence cannot be adopted, cleared or used to publish membership',
   async () => {
     const state = await setup();
-    const realms = [state.realm.realmId];
-    for (let n = 1; n < 34; n++) {
-      const { realm } = await body<{ realm: { realmId: string } }>(
-        await state.driver.request({
-          actor: state.fixture.owner,
-          method: 'POST',
-          path: '/v1/realms',
-          key: JSON.stringify(key()),
-          body: {
-            title: `Legacy membership ${n}`,
-            visibility: 'public',
-            contextId: state.fixture.contextId,
-          },
-        }),
-        201,
-      );
-      realms.push(realm.realmId);
-    }
-    for (const realmId of realms)
-      await body(
-        await state.driver.request({
-          actor: state.actor,
-          method: 'POST',
-          path: `/v1/realms/${realmId}/membership`,
-          key: JSON.stringify(key()),
-        }),
-        202,
-      );
-    await settleNative();
-    for (const realmId of realms) await oldStableHold(state, realmId);
-    const other = await state.deletion.person();
-    await body(
-      await state.driver.request({
-        actor: { id: other.accountId, bearer: other.bearer },
-        method: 'POST',
-        path: `/v1/realms/${realms[0]!}/membership`,
-        key: JSON.stringify(key()),
-      }),
-      202,
-    );
-    await settleNative();
-    await oldStableHold(state, realms[0]!, other.accountId);
-    // A real old source absent from the authority is pending, never cancellation.
-    const pendingRealm = newId(routeOf(state.realm.realmId)!);
-    const pendingReservation = newId(routeOf(state.persona.accountId)!);
-    const pendingTransaction = newId(routeOf(state.persona.accountId)!);
+    const accountId = state.persona.accountId;
+    const route = routeOf(accountId)!;
+    const reservationId = newId(route);
+    const transactionId = newId(route);
     await state.system.database.pool.query(
-      `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
-     VALUES ($1,$2,'realm',$3,$4,$5)`,
-      [routeOf(state.persona.accountId), state.persona.accountId, pendingRealm, pendingReservation, pendingTransaction],
-    );
-    await oldStableHold(state, pendingRealm);
-    // Source disagreement is a separate uncertain historical case. Neither source
-    // fact alone may certify it; this row has no committed native terminal receipt.
-    const ambiguousRealm = realms[0]!;
-    const stable = (
-      await state.system.database.pool.query<{ reservation_id: string }>(
-        `SELECT reservation_id::text FROM access.membership_inverse
-     WHERE route=$1 AND account_id=$2 AND kind='realm' AND group_id=$3`,
-        [routeOf(state.persona.accountId), state.persona.accountId, ambiguousRealm],
+      `WITH pending AS (
+        INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
+        VALUES ($1,$2,'realm',$3,$4,$5)
+        RETURNING route,account_id,group_id,reservation_id,transaction_id
       )
-    ).rows[0]!;
-    await state.system.database.pool.query(
-      `INSERT INTO community.realm_member_terminal(route,realm_id,account_id,reservation_id,transaction_id,at)
-     VALUES($1,$2,$3,$4,$5,now())`,
-      [routeOf(ambiguousRealm), ambiguousRealm, state.persona.accountId, stable.reservation_id, newId(0x3170)],
+      INSERT INTO access.lifecycle_coordination(route,account_id,reservation_id,related_account_id,purpose,transaction_id)
+      SELECT route,account_id,reservation_id,group_id,'membership',transaction_id FROM pending`,
+      [route, accountId, state.realm.realmId, reservationId, transactionId],
     );
-    await worker.stop();
-    const previousBarrier = process.env.KERNEL_REALM_MEMBERSHIP_BARRIER;
-    process.env.KERNEL_REALM_MEMBERSHIP_BARRIER = 'stopped-native-writers';
-    try {
-      await restartWorker();
-      const config = {
-        pool: state.system.database.pool,
-        keys: state.system.tokenKeys,
-        barrierId: 'stopped-native-writers',
-        authority: state.membership.authority,
-        certify: state.membership.certifyLegacy,
-      };
-      let reconciler = createRealmMembershipReconciler(config);
-      const firstPage = await reconcileCommunityMembership({ accountId: state.persona.accountId });
-      expect(firstPage.items).toHaveLength(32);
-      expect(firstPage.completed).toBe(false);
-      expect(firstPage.cursor).toBeString();
-      const cursor = firstPage.cursor!;
-      const changed = Math.floor(cursor.length / 2);
-      const forged = cursor.slice(0, changed) + (cursor[changed] === 'a' ? 'b' : 'a') + cursor.slice(changed + 1);
-      await expect(reconciler.page({ accountId: state.persona.accountId, cursor: forged })).rejects.toThrow();
-      await expect(reconciler.page({ accountId: other.accountId, cursor })).rejects.toThrow();
-      const otherPage = await reconcileCommunityMembership({ accountId: other.accountId });
-      expect(otherPage.completed).toBe(true);
-      expect(otherPage.items).toHaveLength(1);
-      expect(otherPage.items[0]!.state).toBe('published');
-      // Recreate the coordinator. Progress is native storage, not a process Map.
-      reconciler = createRealmMembershipReconciler(config);
-      const lastPage = await reconciler.page({ accountId: state.persona.accountId, cursor: firstPage.cursor });
-      expect(lastPage.completed).toBe(true);
-      const items = [...firstPage.items, ...lastPage.items];
-      expect(new Set(items.map((item) => item.reservationId)).size).toBe(35);
-      expect(items.filter((item) => item.state === 'published')).toHaveLength(33);
-      expect(items.find((item) => item.realmId === pendingRealm)?.state).toBe('pending');
-      expect(items.find((item) => item.realmId === ambiguousRealm)?.state).toBe('uncertain');
-      const redriven = await reconciler.page({ accountId: state.persona.accountId, redrive: true });
-      expect(redriven.items.map((item) => item.state).sort()).toEqual(['pending', 'uncertain']);
-      expect(
-        (
-          await state.system.database.pool.query(
-            `SELECT reservation_id FROM access.lifecycle_coordination WHERE route=$1 AND account_id=$2 AND purpose='membership'`,
-            [routeOf(state.persona.accountId), state.persona.accountId],
-          )
-        ).rows,
-      ).toHaveLength(2);
-      await expect(state.erase()).rejects.toThrow();
-      expect(await readErasureStatus(state.system.database.pool, state.persona.accountId)).toBeNull();
-      await deletePersona({ pool: state.system.database.pool, auth: state.deletion.auth }, other);
-      expect(await readErasureStatus(state.system.database.pool, other.accountId)).not.toBeNull();
-
-      // Historical over-cap data must refuse even when no hold joins the selected
-      // page. No truncated admission may become a completed progress receipt.
-      const overflow = await state.deletion.person();
-      const overflowRoute = routeOf(overflow.accountId)!;
-      const historical = Array.from({ length: 1001 }, () => newId(overflowRoute));
-      await state.system.database.pool.query(
-        `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
-         SELECT $1,$2,'realm',id,id,id FROM unnest($3::uuid[]) id`,
-        [overflowRoute, overflow.accountId, historical],
-      );
-      await expect(reconciler.page({ accountId: overflow.accountId })).rejects.toThrow();
-      expect(
-        (
-          await state.system.database.pool.query(
-            'SELECT 1 FROM access.realm_membership_reconciliation WHERE route=$1 AND account_id=$2',
-            [overflowRoute, overflow.accountId],
-          )
-        ).rows,
-      ).toEqual([]);
-    } finally {
-      await worker.stop();
-      if (previousBarrier === undefined) delete process.env.KERNEL_REALM_MEMBERSHIP_BARRIER;
-      else process.env.KERNEL_REALM_MEMBERSHIP_BARRIER = previousBarrier;
-      await restartWorker();
-    }
+    await expect(state.reserve()).rejects.toThrow();
+    await expect(
+      state.inverse.release({ accountId, principal: state.input.principal, reservationId, key: key() }),
+    ).rejects.toThrow();
+    await expect(state.erase()).rejects.toThrow();
+    expect(await state.hold()).toEqual([{ reservationId }]);
+    expect(await state.rows()).toEqual([]);
+    expect(await readErasureStatus(state.system.database.pool, accountId)).toBeNull();
   },
-  240_000,
+  120_000,
 );
 
 test.serial(
-  'native transition and selected legacy output stay bounded at 64/512/4096 same-home holds, proofs, receipts and generations',
+  'native transitions stay bounded at 64/512/4096 same-home holds, proofs, receipts and generations',
   async () => {
     const state = await setup();
-    const legacy = await state.deletion.person();
-    const legacyRoute = routeOf(legacy.accountId)!;
-    const reservation = newId(legacyRoute);
-    const transaction = newId(legacyRoute);
-    await state.system.database.pool.query(
-      `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
-     VALUES($1,$2,'realm',$3,$4,$5)`,
-      [legacyRoute, legacy.accountId, state.realm.realmId, reservation, transaction],
-    );
-    await state.system.database.pool.query(
-      `INSERT INTO access.lifecycle_coordination(route,account_id,reservation_id,related_account_id,purpose,transaction_id)
-     VALUES($1,$2,$3,$4,'membership',$5)`,
-      [legacyRoute, legacy.accountId, reservation, state.realm.realmId, transaction],
-    );
     const consentReader = createCurrentConsentReader({ database: state.system.database.authPool });
     const consent = await startConsentServer(
       async (input) => (await consentReader.readCurrentConsent(input))?.scopes ?? null,
@@ -875,7 +727,6 @@ test.serial(
           accountId: state.persona.accountId,
           bearer: state.persona.bearer,
           realmId: state.realm.realmId,
-          legacyAccountId: legacy.accountId,
           issuer: claims.iss,
           audience: claims.aud,
           jwks: (await response.json()) as TransitionGrowthConfig['jwks'],

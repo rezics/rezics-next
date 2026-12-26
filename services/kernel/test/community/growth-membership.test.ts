@@ -22,8 +22,6 @@ let probe: {
   realmId: string;
   route: number;
   memberId: string;
-  memberReservationId: string;
-  memberTransactionId: string;
   terminalAccountId: string;
   terminalReservationId: string;
   terminalTransactionId: string;
@@ -109,8 +107,6 @@ beforeAll(async () => {
     realmId,
     route,
     memberId,
-    memberReservationId,
-    memberTransactionId,
     terminalAccountId,
     terminalReservationId,
     terminalTransactionId,
@@ -349,17 +345,11 @@ test('publish, terminal reads and role proofs stay within their bound as Realms 
         transition: { generationId: reservation.transition?.generationId },
         outcome: 'published',
       });
-      const [terminal, change, proofs, transition] = await withConnection(db.pool, async (client) => {
+      const [terminal, proofs, transition] = await withConnection(db.pool, async (client) => {
         const terminalRow = await membership.authority.readTerminal(client, {
           accountId: probe.terminalAccountId,
           principal,
           reservationId: probe.terminalReservationId,
-        });
-        const changeRow = await membership.authority.readChange(client, {
-          accountId: probe.memberId,
-          principal,
-          key: 'growth-change',
-          sourceTransactionId: probe.memberTransactionId,
         });
         const proofRows = await membership.roleReader(client, {
           realmId: probe.realmId,
@@ -370,20 +360,13 @@ test('publish, terminal reads and role proofs stay within their bound as Realms 
           ...reservation,
           transition: reservation.transition!,
         });
-        return [terminalRow, changeRow, proofRows, transitionProof] as const;
+        return [terminalRow, proofRows, transitionProof] as const;
       });
       expect(terminal).toEqual({
         accountId: probe.terminalAccountId,
         principal,
         reservationId: probe.terminalReservationId,
         transactionId: probe.terminalTransactionId,
-      });
-      expect(change).toEqual({
-        accountId: probe.memberId,
-        principal,
-        key: 'growth-change',
-        sourceTransactionId: probe.memberTransactionId,
-        reservationId: probe.memberReservationId,
       });
       expect(proofs?.map((proof) => proof.role)).toEqual(['owner', 'member']);
       expect(proofs?.find((proof) => proof.role === 'member')?.member).toBe(true);

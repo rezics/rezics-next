@@ -381,28 +381,6 @@ export function ACCESS_EVENTS() {
           },
           { additionalProperties: false },
         ),
-        'com.rezics.access.realm-membership-legacy-adopted.v1': Type.Object(
-          { ...membershipHold, transition: membershipTransition },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.realm-membership-legacy-recorded.v1': Type.Object(
-          {
-            accountId: identity,
-            reservationId: identity,
-            realmId: identity,
-            holdTransactionId: identity,
-            state: Type.Union([membershipOutcome, Type.Literal('pending'), Type.Literal('uncertain')]),
-          },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.realm-membership-legacy-page.v1': Type.Object(
-          { afterId: Type.Union([identity, Type.Null()]), completed: Type.Boolean() },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.membership-inverse-bootstrapped.v1': Type.Object(
-          { ...membershipHold, sourceTransactionId: identity },
-          { additionalProperties: false },
-        ),
         'com.rezics.access.membership-inverse-released.v1': Type.Object(
           { ...membershipHold, proofTransactionId: identity },
           { additionalProperties: false },

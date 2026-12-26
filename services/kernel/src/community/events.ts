@@ -80,10 +80,6 @@ export function COMMUNITY_EVENTS() {
           { ...membershipProof, at: instant },
           { additionalProperties: false },
         ),
-        'com.rezics.community.realm.membership.certified.v1': Type.Object(
-          { ...membershipProof, state: Type.Union([Type.Literal('published'), Type.Literal('cancelled')]) },
-          { additionalProperties: false },
-        ),
         'com.rezics.community.party-locator.projected.v1': Type.Object(
           { accountId: id },
           { additionalProperties: false },

@@ -215,7 +215,6 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.access.handle-transition-released.v1': personal('subject'),
   'com.rezics.access.membership-changed.v1': personal('subject', 'member'),
   'com.rezics.access.membership-coordination-released.v1': personal('subject', 'member'),
-  'com.rezics.access.membership-inverse-bootstrapped.v1': personal('subject', 'member'),
   'com.rezics.access.membership-inverse-released.v1': personal('subject', 'member'),
   'com.rezics.access.membership-inverse-reserved.v1': personal('subject', 'member'),
   'com.rezics.access.membership-terminalized.v1': personal('subject', 'member'),

@@ -182,9 +182,9 @@ export async function seedCollectionGrowthPopulation(
        RETURNING member_account_id
      ), inserted_inverse AS (
        INSERT INTO access.membership_inverse
-         (route, account_id, kind, group_id, reservation_id, transaction_id, source_transaction_id)
+         (route, account_id, kind, group_id, reservation_id, transaction_id)
        SELECT memberships.account_route, memberships.guest_id, 'organization', memberships.organization_id,
-              memberships.reservation_id, memberships.reservation_id, memberships.source_transaction_id
+              memberships.reservation_id, memberships.reservation_id
        FROM memberships
        RETURNING account_id
      )
