@@ -212,7 +212,7 @@ Growth checks support `step` and `series` rules. `series` is the default; `check
 configuration error. The only checks that use step by default are in `test/support/growth-baseline.ts`; each entry must
 match a name declared directly on a `checkGrowth` call in its repository-relative test file. Finite generated names
 from literal loop axes and literal conditional choices are recognized without running the fixture. Each entry records
-the check and triage reason. When a baselined check is renamed, update its existing entry to its new declared name.
+the check and the remaining reason for an exception. When a baselined check is renamed, update its existing entry to its new declared name.
 The list may only shrink, and new checks are never added. A listed check may not set `rule`
 explicitly. When rows, blocks and statements all pass the series rule, the
 harness fails with instructions to delete the entry. Owners remove an entry in the same change that fixes the fixture or
@@ -231,7 +231,7 @@ inside aborted attempts do not count as successful work. Byte metrics have no pe
 byte violations remain inconclusive; incomplete attribution is explained in `GROWTH_REVIEW`. Every inconclusive
 verdict is in the report's `verdicts` and in one `GROWTH_REVIEW` stderr line, which performance reviews; it never blocks
 the change under test. A cost that grows with data the operation does not need still fails. The series classifier and
-shadow verdict use calibrated uncertainty from `docs/research/growth-uncertainty-calibration.md`: rows allow max(22, 0%
+shadow verdict use the [calibrated uncertainty](../../docs/research/growth-uncertainty-calibration.md). Rows allow max(22, 0%
 of the median), blocks max(9, 3%), and statements are exact. `slack` applies only to the step rule; byte metrics keep
 their existing slack handling.
 
@@ -390,7 +390,7 @@ access-path requests require an explicit identity.
 Relation metadata lookups use parameterized measured identities in chunks of at most 128; unrelated catalog entries
 are not transferred.
 Injected planner statistics do not replace seeding: they change only a plan's estimates, while a growth check
-measures executed work (`docs/research/growth-check-plan-stability.md`).
+measures executed work.
 
 Every scale is measured on backends already seen in a warm-up or earlier measured repetition; a repetition that
 reaches a new backend is discarded as a warm-up up to four times per scale. If later runs still use new backends,
@@ -446,8 +446,7 @@ later unrelated snapshot on the same backend is a different token. The harness d
 caller's work. A fixture that writes during warm-up, `prepare`, or a direct capture settles after that write and immediately
 before the capture. Work captured inside `grow` is never settled. A fixture that measures outside `checkGrowth` calls
 the exported `settle` API instead of issuing a bare VACUUM: bare VACUUM neither waits for older snapshots nor verifies
-visibility
-([growth bare VACUUM sites](../../docs/research/growth-bare-vacuum-sites.md)).
+visibility.
 
 When a settle fails, moving table counters classify a concurrent writer, which the check must stop outside the
 operation under the background-statements decision; static counters with a newer `backend_xmin` classify a snapshot

@@ -5,7 +5,6 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { accessCommandAuthorization, type AccountActor, type Actor } from '../../src/request/access.ts';
 import type { Capture, Population } from '../support/growth.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
-import { growRelationHistory, readRelationGrowthCardinalities } from '../support/growth-baseline.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { KERNEL_POOL_MAX } from '../../src/database/pool.ts';
 import { encodeCursor } from '../../src/tokens/cursor.ts';
@@ -847,3 +846,44 @@ test('a genuinely waiting link freshness probe has constant work per poll across
   }
   expect(new Set(statementsPerPoll)).toEqual(new Set([3]));
 }, fixtureTimeout);
+
+/** Unrelated production-shaped histories keep the anchor's 64/512/4096 matching degrees unchanged. */
+const RELATION_HISTORY_BASE = 4_096;
+const RELATION_HISTORY_PER_NEIGHBOUR = 4;
+
+/** Seed a fixed history baseline before the first measured scale, then grow it with relation degree. */
+async function growRelationHistory(
+  database: GrowthDatabase,
+  population: Population,
+  scale: number,
+  previous: number,
+): Promise<void> {
+  const from = previous === 0 ? 0 : RELATION_HISTORY_BASE + RELATION_HISTORY_PER_NEIGHBOUR * previous;
+  const to = RELATION_HISTORY_BASE + RELATION_HISTORY_PER_NEIGHBOUR * scale;
+  await seed(database, population, { from, to });
+}
+
+/** Read actual table and partial-index source cardinalities outside the measured operation. */
+async function readRelationGrowthCardinalities(database: GrowthDatabase): Promise<Record<string, number>> {
+  const sizes: Record<string, number> = {};
+  for (const table of [
+    'semantic.subject',
+    'semantic.fact',
+    'semantic.revision',
+    'semantic.outbound_link',
+    'semantic.outbound_link_count',
+    'core.receipt',
+    'core.outbox',
+    'editorial.write_basis',
+  ]) {
+    const result = await database.admin.query<{ n: string }>(`SELECT count(*)::text AS n FROM ${table}`);
+    sizes[table] = Number(result.rows[0]!.n);
+  }
+  const partial = await database.admin.query<{ terms: string; labels: string }>(
+    `SELECT count(*) FILTER (WHERE kind <> 'statement')::text AS terms,
+      count(*) FILTER (WHERE kind = 'label' AND operation = 'assert')::text AS labels FROM semantic.fact`,
+  );
+  sizes['semantic.fact_terms'] = Number(partial.rows[0]!.terms);
+  sizes['semantic.fact_label'] = Number(partial.rows[0]!.labels);
+  return sizes;
+}
