@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { build, type Plugin } from 'vite';
-import { clientModuleSelectorEsm } from './client-module-esm';
+import { clientModuleSelectorEsm } from './client-module-esm.ts';
 
 const shell = '/studio-offline/';
 

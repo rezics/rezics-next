@@ -42,7 +42,7 @@ export const loadShelfBookDestination = createServerFn({ method: 'GET' }).handle
   setResponseHeader('cache-control', 'private, no-store');
   const locale = getLocale();
   const { signal } = getRequest();
-  const { resolveBooksZone } = await import('../../zones/directory/server');
+  const { resolveBooksZone } = await import('../../zones/directory/read.server');
   const host = await resolveBooksZone(locale, signal);
   if (host.kind !== 'builtin') return host;
   const book = await readTypeDescriptor('schema:Book', locale);
