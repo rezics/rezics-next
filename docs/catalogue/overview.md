@@ -44,7 +44,7 @@ Releasing the press never submits a choice. The status menu also links directly 
 [management page](../../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
-On a global work with Library states, place the two [public status counts](../library/README.md#public-statuses-on-a-work)
+On a global work with Library states, place the two [public status counts](../library/visibility.md#public-statuses-on-a-work)
 after the publication and details links, or directly below a game's gallery. Keep them side by side.
 Show up to three overlapping account portraits per group, above the count on narrow screens. A visitor
 can open either group and page through the public profiles. Each person has a linked name, their own
@@ -52,7 +52,7 @@ status on this exact Subject and a Follow action when the account has an availab
 
 For signed-in visitors, show followed people first in the preview. **Following** narrows the open list
 and keeps the public total. The first filtered page also offers a separate sample of
-[other public statuses from people you follow](../library/README.md#public-statuses-from-people-you-follow).
+[other public statuses from people you follow](../library/visibility.md#public-statuses-from-people-you-follow).
 If both counts are zero, show only that sample when available. Keep the selection, identities and cursor
 out of shared page responses and addresses. Back from a profile rereads the same window and returns to
 the name when available. Closing the list returns to the group. Omit an unavailable preview.

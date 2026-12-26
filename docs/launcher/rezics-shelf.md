@@ -23,7 +23,7 @@ Choose **Device access** from the mock session to request real access separately
 **Cancel sign-in** stops polling and discards the offer. Launcher cannot close the browser tab or undo
 approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,
 request another code when ready. A rate limit requires waiting. Device authorization requires the
-[issuer gate and account grants](../accounts.md#launcher-device-authorization). Each service also
+[issuer gate and account grants](../accounts/clients.md#launcher-device-authorization). Each service also
 checks the requested operation.
 
 ## Change or end access

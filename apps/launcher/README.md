@@ -160,7 +160,7 @@ could not be read.
 When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
-[REZICS account clients and consent](../../docs/accounts.md#4-clients-consent-requests-and-permission)
+[REZICS account clients and consent](../../docs/accounts/clients.md#launcher-device-authorization)
 
 ### Native preference sync
 

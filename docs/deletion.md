@@ -87,7 +87,7 @@ pending until the workflow has the evidence described below. The status read gra
 5. **Retention.** Private, unlisted and already deleted material is erased, including archived versions. Eligible
    public contributions keep only the published contribution with de-identified attribution (`Deleted account` or
    `Deleted organization`) and no author/account link. Only the authoritative deleted identity permits that label;
-   missing, pending or unavailable identity remains unavailable, as defined by [public identity](accounts.md#public-identity).
+   missing, pending or unavailable identity remains unavailable, as defined by [public identity](accounts/identity.md#public-identity).
    Retained Collection presentation drops the curator id only after that authoritative deletion attribution is
    resolved, so a missing identity cannot become a deletion label. A dynamic Collection keeps its last completely
    published generation, never a pending one or a fresh evaluation.

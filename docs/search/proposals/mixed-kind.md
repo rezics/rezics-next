@@ -8,7 +8,7 @@ The acceptance for this artifact is documentation formatting only, after integra
 [Universal search conditions](../conditions.md) owns the product semantics.
 [Search capabilities](../../areas/search.capabilities.md) records the remaining implementation evidence;
 this proposal neither upgrades its evidence nor replaces that inventory.
-[Accounts](../../accounts.md#public-identity), [Access public identity](../../../services/kernel/src/access/README.md#public-identity-read),
+[Accounts](../../accounts/identity.md#public-identity), [Access public identity](../../../services/kernel/src/access/README.md#public-identity-read),
 [Filtered lists](../../filtered-lists.md#budgets), [kind counts](../facets.md#kind-count-exception)
 and [deletion](../../deletion.md#account-erasure) retain their respective authority.
 No topic is imported from the discussion repository.

@@ -113,7 +113,7 @@ admission. Target management additionally evaluates its existing action scope in
 Anonymous is `401 authentication_required`; a suspended requester's bearer is below the authentication floor and
 receives `401 invalid_credentials`;
 stale/revoked authentication is `401 invalid_credentials`; closed exposure gate is `403 platform_closed` under the
-[Accounts platform-gate authority](../accounts.md#8-platform-gates). Existing own
+[Accounts platform-gate authority](../accounts/access.md#platform-gates). Existing own
 outgoing requests retain their native authentication/gate checks.
 Never mount the route with optional authentication or substitute caller-asserted identity.
 

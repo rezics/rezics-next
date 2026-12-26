@@ -20,7 +20,7 @@ shows public offers only from current API-positive responses.
 ### Identity and navigation
 
 The [native subject reader](../../services/kernel/src/semantic/http/subjects.ts) owns merges, disclosure and the
-applicable release; [Accounts](../accounts.md#handles) owns case normalization, verified-agent eligibility and former
+applicable release; [Accounts](../accounts/identity.md#handles) owns case normalization, verified-agent eligibility and former
 claim lifetime. The localized subject slug is a label, never an identity. The shared
 [URL helpers](../../apps/web/src/subject/subject-href.ts) append a supported view to either a subject or an account
 address, preserving query bytes and fragments without double encoding. An id-only, stale-slug or merged subject

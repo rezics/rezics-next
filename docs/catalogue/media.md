@@ -130,7 +130,7 @@ An operator may select a press Realm with `WORK_RATING_SOURCES.press.asset`. Fol
 separate from the audience figure.
 
 The signed-in Library controls can add or remove a [private wish](../library/labels.md#private-wish-list) and
-record a Copy independently. [Personal assets](../library/README.md#personal-asset-library) brings
+record a Copy independently. [Personal assets](../library/copies.md#personal-asset-library) brings
 those items together across releases.
 
 Read the version, declared format and cited licence on the exact page before following a content or
