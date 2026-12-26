@@ -51,6 +51,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
     : [];
   const match = matches[index];
   const multiple = matches.length > 1;
+  const detail = multiple && match?.item.description;
 
   function move(step: number) {
     if (!current()) return edit('');
@@ -112,6 +113,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
           <>
             {m.reader_find_position({ position: index + 1, count: matches.length })}
             <bdi className="sr-only"> {match.title}</bdi>
+            {detail && <bdi lang={detail.language}> · {detail.value}</bdi>}
           </>
         ) : needle ? (
           m.rwcatlocate_empty()
@@ -124,6 +126,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
             variant="link"
             className="ui-control min-w-0 flex-1 justify-start px-2 text-start"
             aria-label={m.rwcatlocate_jump({ title: match.title })}
+            aria-describedby={detail ? status : undefined}
             onClick={jump}
           >
             <CornerDownLeft aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />

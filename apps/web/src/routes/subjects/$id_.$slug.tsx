@@ -41,6 +41,7 @@ import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
+import { RealmReadingMissing, SubjectReadingError } from '../../features/pages/realm-reading-unavailable';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { saveLinkFacts } from '../../library/save-link-target';
 import { SubjectSaveReview } from '../../features/pages/subject-save-review';
@@ -435,6 +436,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         })
       : { meta: [{ title: m.not_found_heading() }] },
   component: SubjectRoute,
+  notFoundComponent: RealmReadingMissing,
+  errorComponent: SubjectReadingError,
 });
 
 function SubjectRoute() {
