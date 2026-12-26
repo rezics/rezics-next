@@ -3,9 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { Database } from 'bun:sqlite';
-import { openDb } from '../../../tools/goal/src/db.ts';
-import { nativeUnitEnvironment, registerNativeUnit } from '../../../tools/goal/src/native-units.ts';
 import type { Browser } from 'playwright';
 import {
   hasWebCheckCustody,
@@ -219,131 +216,6 @@ function terminalMessages(
   };
 }
 
-type ProducerReferences = {
-  preparedExecution: { file: string; sha256: string };
-  descriptor: { file: string; sha256: string };
-  preparationIntent: { file: string; sha256: string } | null;
-};
-
-function registrationFor(
-  descriptor: PreparedCheckRunDescriptor,
-  prepared: ReturnType<typeof parsePrepare>,
-): ProducerReferences {
-  return {
-    preparedExecution: {
-      file: join(dirname(prepared.descriptorFile), 'prepared-execution.json'),
-      sha256: sha('prepared execution bytes'),
-    },
-    descriptor: { file: prepared.descriptorFile, sha256: sha(`${JSON.stringify(descriptor)}\n`) },
-    preparationIntent: null,
-  };
-}
-
-function preparationStatusFor(
-  descriptor: PreparedCheckRunDescriptor,
-  prepared: ReturnType<typeof parsePrepare>,
-  registration: ProducerReferences,
-) {
-  return {
-    schema: 1,
-    invocationId: descriptor.invocationId,
-    nonce: descriptor.nonce,
-    createdAt: '2026-11-02T00:00:00.000Z',
-    updatedAt: '2026-11-02T00:00:00.500Z',
-    phase: 'prepared',
-    binding: descriptor.binding,
-    physical: null,
-    transportChild: null,
-    native: null,
-    snapshot: {
-      workspace: '/frozen/workspace',
-      scratch: '/frozen',
-      sourceSha256: descriptor.binding.sourceSha256,
-      inputFiles: [],
-    },
-    candidateWorkspace: prepared.workspace,
-    preparedExecution: registration.preparedExecution,
-    descriptor: registration.descriptor,
-    preparationIntent: null,
-    snapshotCustody: 'owned',
-    returns: prepared.returns,
-    cancellation: { requested: false, signal: null },
-    final: null,
-    finalCustody: null,
-    failure: null,
-  };
-}
-
-function statusFor(
-  descriptor: PreparedCheckRunDescriptor,
-  messages: ReturnType<typeof terminalMessages>,
-  prepared: ReturnType<typeof parsePrepare>,
-  registration: ProducerReferences,
-) {
-  const snapshot = {
-    workspace: '/frozen/workspace',
-    scratch: '/frozen',
-    sourceSha256: descriptor.binding.sourceSha256,
-    inputFiles: [],
-  };
-  const identityCore = {
-    bindingSha256: sha(JSON.stringify(descriptor.binding)),
-    physical: messages.physical,
-    sourceSha256: descriptor.binding.sourceSha256,
-    snapshotSha256: sha(JSON.stringify(snapshot)),
-    candidateWorkspaceSha256: sha(JSON.stringify(prepared.workspace)),
-    returnsSha256: descriptor.binding.returnsSha256,
-    preparedExecutionReferenceSha256: sha(JSON.stringify(registration.preparedExecution)),
-    descriptorReferenceSha256: sha(JSON.stringify(registration.descriptor)),
-    preparationIntentReferenceSha256: registration.preparationIntent
-      ? sha(JSON.stringify(registration.preparationIntent))
-      : null,
-  };
-  const finalCustody = {
-    schema: 1,
-    aggregate: 'settled',
-    delivery: 'delivered',
-    deliverySha256: sha(messages.finalLine.slice(0, -1)),
-    privateFiles: 'settled',
-    reconciliation: 'settled',
-    originalFinalSha256: sha(JSON.stringify(messages.final)),
-    identity: { sha256: sha(JSON.stringify(identityCore)), ...identityCore },
-    observations: [
-      {
-        observedAt: '2026-11-02T00:00:01.000Z',
-        disposition: 'settled',
-        transportIdentity: null,
-        final: messages.final,
-        reason: null,
-      },
-    ],
-    continuation: null,
-  };
-  return {
-    schema: 1,
-    invocationId: descriptor.invocationId,
-    nonce: descriptor.nonce,
-    createdAt: '2026-11-02T00:00:00.000Z',
-    updatedAt: '2026-11-02T00:00:01.000Z',
-    phase: 'settled',
-    binding: descriptor.binding,
-    physical: messages.physical,
-    transportChild: null,
-    native: messages.final.native,
-    snapshot,
-    candidateWorkspace: prepared.workspace,
-    preparedExecution: null,
-    descriptor: registration.descriptor,
-    preparationIntent: null,
-    snapshotCustody: 'removed',
-    returns: prepared.returns,
-    cancellation: { requested: false, signal: null },
-    final: messages.final,
-    finalCustody,
-    failure: null,
-  };
-}
-
 function fixture() {
   const fixtureRoot = mkdtempSync(join('/tmp', 'web-placement-fixture-'));
   fixtureRoots.push(fixtureRoot);
@@ -368,7 +240,6 @@ function fixture() {
   let lastFiles: WebCheckPrivateFiles | undefined;
   let descriptor: PreparedCheckRunDescriptor | undefined;
   let prepared: ReturnType<typeof parsePrepare> | undefined;
-  let registration: ProducerReferences | undefined;
   let messages: ReturnType<typeof terminalMessages> | undefined;
   const custody: WebCheckCustodyRuntime = {
     async invoke(input) {
@@ -383,7 +254,6 @@ function fixture() {
         prepared = parsePrepare(input.command);
         const output = `${JSON.stringify(descriptor)}\n`;
         writeFileSync(prepared.descriptorFile, output, { mode: 0o600 });
-        registration = registrationFor(descriptor, prepared);
         return { code: 0, signal: null, closed: true, output, outputOverflow: false };
       }
       if (input.phase === 'run-prepared') {
@@ -543,107 +413,6 @@ function createForeignDriver(temporaryRoot: string): string {
   git(repository, ['commit', '-m', 'foreign driver']);
   return repository;
 }
-
-function registeredUnitDriver(fixture: ReturnType<typeof createDriverGitFixture>) {
-  git(fixture.candidateRoot, ['checkout', '--detach', fixture.integratedRevision]);
-  writeFileSync(join(fixture.candidateRoot, 'unrelated-model.txt'), 'another unit-owned model\n');
-  commit(fixture.candidateRoot, 'advance unrelated model');
-  const stateDirectory = join(fixture.temporaryRoot, 'unit-state');
-  const codexHome = join(fixture.temporaryRoot, 'native-codex');
-  mkdirSync(stateDirectory);
-  mkdirSync(codexHome);
-  const thread = '11111111-1111-4111-8111-111111111111';
-  const goal = '22222222-2222-4222-8222-222222222222';
-  const goals = new Database(join(codexHome, 'goals_1.sqlite'));
-  goals.exec(
-    'CREATE TABLE thread_goals(thread_id TEXT PRIMARY KEY, goal_id TEXT, objective TEXT, status TEXT, updated_at_ms INTEGER)',
-  );
-  goals.query('INSERT INTO thread_goals VALUES (?, ?, ?, ?, ?)').run(thread, goal, 'Read a book', 'active', 1);
-  goals.close();
-  const threads = new Database(join(codexHome, 'state_5.sqlite'));
-  threads.exec('CREATE TABLE threads(id TEXT PRIMARY KEY, cwd TEXT, rollout_path TEXT, source TEXT)');
-  threads.query('INSERT INTO threads VALUES (?, ?, ?, ?)').run(thread, fixture.candidateRoot, '', 'vscode');
-  threads.close();
-  const briefPath = join(fixture.temporaryRoot, 'native-goal.md');
-  writeFileSync(
-    briefPath,
-    '---\nacceptance:\n  command: [bun, test, book-journey.test.ts]\n  requires: [native, browser]\n---\nRead a book.\n',
-  );
-  const db = openDb(join(stateDirectory, 'goal.sqlite'));
-  try {
-    const unit = registerNativeUnit(db, {
-      id: 'books',
-      threadId: thread,
-      pane: '%12',
-      worktree: fixture.candidateRoot,
-      briefPath,
-      codexHome,
-      pool: 'codex',
-      mainCheckout: fixture.repository,
-      stateDirectory,
-      termspacesStatus: {
-        protocolVersion: 1,
-        ok: true,
-        data: {
-          sessions: [
-            {
-              owned: true,
-              windows: [
-                {
-                  owned: true,
-                  panes: [
-                    {
-                      runtimeId: '%12',
-                      owned: true,
-                      dead: false,
-                      cwd: fixture.candidateRoot,
-                      spec: { argv: ['codex', 'resume', thread] },
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      },
-    });
-    return { ...nativeUnitEnvironment(unit), WEB_CHECK_DRIVER_ROOT: fixture.candidateRoot };
-  } finally {
-    db.close();
-  }
-}
-
-test('a registered native unit uses its clean canonical driver closure in the shared worktree', () => {
-  const f = createDriverGitFixture();
-  try {
-    const environment = registeredUnitDriver(f);
-    expect(git(f.candidateRoot, ['merge-base', 'HEAD', 'dev'])).not.toBe(git(f.candidateRoot, ['rev-parse', 'HEAD']));
-    expect(trustedDriver(f.candidateRoot, environment)).toBe(f.candidateRoot);
-    writeFileSync(join(f.candidateRoot, 'scripts/driver-helper.ts'), 'dirty driver\n');
-    expect(() => trustedDriver(f.candidateRoot, environment)).toThrow('driver sources must be clean');
-  } finally {
-    rmSync(f.temporaryRoot, { recursive: true, force: true });
-  }
-});
-
-test('native unit driver selection still refuses foreign and mismatched committed closures', () => {
-  const f = createDriverGitFixture();
-  try {
-    const environment = registeredUnitDriver(f);
-    const foreign = createForeignDriver(f.temporaryRoot);
-    expect(() => trustedDriver(f.candidateRoot, { ...environment, WEB_CHECK_DRIVER_ROOT: foreign })).toThrow(
-      'share the candidate common Git repository',
-    );
-    writeFileSync(join(f.candidateRoot, 'scripts/driver-helper.ts'), 'export function run(): number { return 99; }\n');
-    commit(f.candidateRoot, 'different committed driver');
-    expect(() => trustedDriver(f.candidateRoot, environment)).toThrow('differs from canonical dev');
-    expect(() => trustedDriver(f.candidateRoot, { WEB_CHECK_DRIVER_ROOT: f.candidateRoot })).toThrow(
-      'must be separate',
-    );
-  } finally {
-    rmSync(f.temporaryRoot, { recursive: true, force: true });
-  }
-});
 
 function gitFixtureAdapter(candidateRoot: string) {
   const f = fixture();

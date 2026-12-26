@@ -14,7 +14,7 @@ services/kernel/dist/
 apps/web/storybook-static/
 /apps/auth/project.inlang/cache/
 /apps/web/project.inlang/cache/
-# Reference projects cloned by research tasks; see tools/goal/README.md, Research.
+# Local reference checkouts for research.
 .reference/
 
 # Generated kernel check diagnostics are evidence, not source.

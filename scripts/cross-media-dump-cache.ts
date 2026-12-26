@@ -11,7 +11,7 @@ import {
   VNDB_ARCHIVE_SHA256,
   VNDB_ARCHIVE_URL,
   crossMediaDumpCacheRoot,
-} from './datasets/fetch-dumps.ts';
+} from './datasets/dump-pins.ts';
 
 export { CROSS_MEDIA_DUMP_CACHE_ENV, crossMediaDumpCacheRoot };
 

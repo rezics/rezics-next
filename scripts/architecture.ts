@@ -1209,7 +1209,7 @@ export function validateManifest(manifest: ArchitectureManifest): string[] {
     if (!module.id || ids.has(module.id)) errors.push(`duplicate or empty module id: ${module.id || '<empty>'}`);
     ids.add(module.id);
     if (!KINDS.has(module.kind)) errors.push(`${module.id}: unsupported kind ${String(module.kind)}`);
-    if (!module.owner?.trim()) errors.push(`${module.id}: owner Goal is required`);
+    if (!module.owner?.trim()) errors.push(`${module.id}: module owner is required`);
     if (!Array.isArray(module.paths) || module.paths.length === 0)
       errors.push(`${module.id}: at least one path is required`);
     if (
