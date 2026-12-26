@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { DocumentSnapshot } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { PostReadingBody } from '../post-reading-body';
@@ -77,7 +78,7 @@ export function OwnDraftCurrentPost({
           ? m.own_drafts_readback_published
           : readback.visibility === 'draft'
             ? m.own_drafts_readback_draft
-            : m.own_drafts_readback_other)({ revision: readback.revision }, { locale })}
+            : m.own_drafts_readback_other)({ revision: shortenIdentifier(readback.revision) }, { locale })}
       </p>
       {readback.body ? (
         <OwnDraftBodyPreview

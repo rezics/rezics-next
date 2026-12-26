@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -164,12 +165,12 @@ test('discussion readers keep human context primary and exact source data reacha
   expect(historyHtml).toContain(subject.summary.label?.value ?? '');
   expect(historyHtml).toContain(completeDocumentText);
   expect(historyHtml).toContain(m.discussion_provenance_details_heading());
-  expect(historyHtml).toContain(questionId);
+  expect(historyHtml).toContain(shortenIdentifier(questionId));
   expect(historyHtml).toContain(m.discussion_provenance_details_subject_unavailable());
-  expect(historyHtml).toContain(m.thread_provenance_subject_reference({ id: sourceId }));
+  expect(historyHtml).toContain(shortenIdentifier(sourceId));
   expect(historyHtml.split(selected.licence).length - 1).toBe(1);
-  expect(historyHtml.slice(0, historyHtml.indexOf('<details'))).not.toContain(questionId);
-  expect(historyHtml.slice(0, historyHtml.indexOf('<details'))).not.toContain(sourceId);
+  expect(historyHtml.slice(0, historyHtml.indexOf('<details'))).not.toContain(shortenIdentifier(questionId));
+  expect(historyHtml.slice(0, historyHtml.indexOf('<details'))).not.toContain(shortenIdentifier(sourceId));
 
   expect(threadHtml).toContain(m.thread_post_deleted());
   expect(threadHtml).not.toContain(documentText(erasedSource.body));

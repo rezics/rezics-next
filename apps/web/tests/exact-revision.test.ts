@@ -75,7 +75,6 @@ test('two exact revisions retain their original document/block identity, licence
     expect(html).not.toContain(
       m.thread_provenance_vote({
         units: String(revision.voteCitation!.units),
-        questionId: revision.voteCitation!.questionId,
         revision: String(revision.voteCitation!.revision),
       }),
     );

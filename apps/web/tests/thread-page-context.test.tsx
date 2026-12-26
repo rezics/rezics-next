@@ -125,7 +125,7 @@ test('the mounted review reaches the reader with its recorded zero, vote revisio
   );
   expect(markup).toContain('Reviewed work');
   expect(markup).toContain(m.discussion_provenance_details_rating_units({ units: '0' }));
-  expect(markup).toContain(m.thread_provenance_vote({ units: '0', questionId, revision: '3' }));
+  expect(markup).toContain(m.thread_provenance_vote({ units: '0', revision: '3' }));
   expect(markup).toContain(m.search_review_historical_question_unavailable());
   expect(publishedCitationForPost(context, { ...opening, revisionId: subjectId })).toBeUndefined();
   response.reviewContext.source.revisionId = subjectId;

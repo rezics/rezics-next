@@ -1747,6 +1747,7 @@ export function ThreadReadingPost({
             />
           )}
           <InlinePostEditor
+            destination={threadTitle ?? undefined}
             reviewScope={reviewScope}
             reviewOpening={review && target.kind === 'thread'}
             onRevisionReplacement={

@@ -1,3 +1,5 @@
+import { RecordedVote } from './recorded-vote';
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -73,12 +75,16 @@ export function RevisionProvenance({
         : `${m.post_history_question()} ${formatNumber(index + 1)}`;
     return `${citationLabel(labels.get(questionId), fallback)} · `;
   };
-  const formatVoteCitation = (vote: VoteCitation) =>
-    m.thread_provenance_vote({
-      units: formatNumber(vote.units),
-      questionId: vote.questionId,
-      revision: formatNumber(vote.revision),
-    });
+  const questionIds = citations.map((item) => item.questionId);
+  const formatVoteCitation = (vote: VoteCitation) => (
+    <RecordedVote
+      units={formatNumber(vote.units)}
+      questionId={vote.questionId}
+      revision={formatNumber(vote.revision)}
+      peers={questionIds}
+      locale={locale}
+    />
+  );
   const subjectsById = new Map(subjects.map((subject) => [subject.id, subject] as const));
   const unresolvedSubjectIds = revision.subjectIds.filter((id) => {
     const subject = subjectsById.get(id);
@@ -175,7 +181,9 @@ export function RevisionProvenance({
             {unresolvedSubjectIds.map((id) => (
               <div key={id}>
                 <dt className="font-medium">{m.thread_provenance_subjects()}</dt>
-                <dd>{m.thread_provenance_subject_reference({ id })}</dd>
+                <dd>
+                  <ResourceIdentifier label={m.thread_provenance_subjects()} value={id} peers={unresolvedSubjectIds} />
+                </dd>
               </div>
             ))}
             {citation ? (

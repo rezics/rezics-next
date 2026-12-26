@@ -169,6 +169,7 @@ export function OwnDraftEditor({
             ...(initialTitle === undefined ? [entry.title ?? m.own_drafts_no_title()] : []),
             entry.board.title ?? m.own_drafts_board_unavailable(),
             startedFrom,
+            sourceDate,
           ].join(' · '),
           postId: entry.id,
           threadId: entry.threadId,
