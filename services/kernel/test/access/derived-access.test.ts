@@ -103,7 +103,7 @@ test.serial('identity bridges resolve through every derived access level', async
 
   for (const access of [derived, twiceDerived]) {
     await expect(
-      runCommand(system.database.pool, { partition: partitionOf(route) }, async (_tx, { time }) => {
+      runCommand(system.database.pool, { maintenance: true, partition: partitionOf(route) }, async (_tx, { time }) => {
         await restoreOperationIdentity(
           {
             pool: system.database.pool,

@@ -67,9 +67,10 @@ export async function acknowledgeOwnDraftLocator(pool: Pool, postId: string, sou
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: projector },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: projector,
         kind: 'content.own-drafts.acknowledge',
         key,
         digest: createHash('sha256')
@@ -102,8 +103,10 @@ async function repairLocator(pool: Pool, postId: string) {
   const outcome = await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: projector },
       partition: partitionOf(route),
-      receipt: { actorAccountId: projector, kind: 'content.own-drafts.repair', key: digest.toString('hex'), digest },
+      receipt: { kind: 'content.own-drafts.repair', key: digest.toString('hex'), digest },
     },
     async (tx) => {
       if (await lockErasureFence(tx, source.author_account_id)) {
@@ -199,9 +202,10 @@ export async function repairOwnDraftPage(pool: Pool): Promise<{ complete: boolea
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: projector },
       partition: 0,
       receipt: {
-        actorAccountId: projector,
         kind: 'content.own-drafts.progress',
         key,
         digest: createHash('sha256')

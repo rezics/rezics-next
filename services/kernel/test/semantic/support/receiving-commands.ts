@@ -48,7 +48,7 @@ export async function seedReceivingCommands({
             order_key: '1',
           },
         ];
-        await runCommand(db.pool, { partition }, async () => ({
+        await runCommand(db.pool, { maintenance: true, partition }, async () => ({
           value: null,
           events: [{ type: LINKS_CHANGED, subject, data: { subject, revision: 1, security_revision: 0, changes } }],
         }));

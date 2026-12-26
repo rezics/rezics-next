@@ -639,7 +639,7 @@ for (const drift of ['node', 'epoch', 'state', 'moved-to', 'delete'] as const) {
         ).rows,
       ).toEqual([basis]);
       const head = await sourceHead(db, b);
-      await runCommand(db.pool, { partition: home(b) }, async () => ({
+      await runCommand(db.pool, { maintenance: true, partition: home(b) }, async () => ({
         value: null,
         events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: home(b), generation: '1' } }],
       }));
@@ -662,7 +662,7 @@ test('rolled-back capture retains the old edge and never publishes its uncommitt
     expect((await settle(db, ids)).observed).toMatchObject({ state: 'mapped', terminal });
     const rollback = new Error('test rolls back actual source capture');
     await expect(
-      runIdentityTerminalCommand(writer, { partition: home(b) }, async (tx, { transactionId }) => {
+      runIdentityTerminalCommand(writer, { maintenance: true, partition: home(b) }, async (tx, { transactionId }) => {
         await admitIdentityTerminalCapture(tx, [b]);
         await tx.query(
           `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
@@ -721,7 +721,7 @@ for (const failRelease of [false, true]) {
             throw acquisitionFailure;
           },
           () =>
-            runIdentityTerminalCommand(db.pool, { partition: home(first.original) }, async (tx) => {
+            runIdentityTerminalCommand(db.pool, { maintenance: true, partition: home(first.original) }, async (tx) => {
               await admitIdentityTerminalCapture(
                 tx,
                 pairs.map((pair) => pair.original),

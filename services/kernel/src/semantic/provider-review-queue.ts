@@ -39,11 +39,10 @@ import readHidden from './slots-read-hidden.sql';
 export const PROVIDER_REVIEW_CONSUMER = 'semantic_provider_review';
 export const PROVIDER_REVIEW_PROJECTED = 'com.rezics.semantic.provider-review.projected.v1';
 const WORKFLOW = 'semantic.provider-review.prepare';
-const projectionBasis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-provider-review',
-  requestedBy: null,
-};
+const projectionIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-provider-review', requestedBy: null },
+} as const;
 const NIL = '00000000-0000-0000-0000-000000000000';
 export type ProviderReviewStatus = 'pending' | 'accepted_unselected';
 export type ProviderReviewScope = { source: string; context: string; status: ProviderReviewStatus };
@@ -100,7 +99,7 @@ export async function prepareProviderReviewQueue(
  */
 export async function stepProviderReviewBootstrap(pool: Pool, source: string, partition: number) {
   return (
-    await runCommand(pool, { partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
       const owner = await readPartition(tx, partition);
       if (!owner || owner.writeState !== 'active') throw new ProviderReviewNotReadyError();
       await tx.query(
@@ -191,7 +190,7 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
       ).rows,
   );
   if (!keys.length) return 0;
-  await runCommand(pool, { partition: 0, basis: projectionBasis }, async (tx, { transactionId }) => {
+  await runCommand(pool, { partition: 0, ...projectionIdentity }, async (tx, { transactionId }) => {
     let changed = false;
     for (let index = 0; index < keys.length; index++) {
       const key = keys[index]!;
@@ -227,7 +226,7 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
     }
     return changed ? { value: null, events: [{ type: PROVIDER_REVIEW_PROJECTED, data: {} }] } : noEffect(null);
   });
-  await runCommand(pool, { partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     await tx.query(
       `UPDATE semantic.provider_review_queue_key SET published=true
        WHERE route BETWEEN $1 AND $2 AND erasure_key=ANY($3::bigint[]) AND NOT published`,
@@ -281,7 +280,7 @@ type ProviderOwner = { partition_no: number; epoch: number };
 async function publishReadiness(pool: Pool, source: string, owners: readonly ProviderOwner[]) {
   if (!owners.length) return;
   if (owners.length > providerHomes) throw new RangeError('Too many provider homes');
-  await runCommand(pool, { partition: 0 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
     const { rowCount } = await tx.query(
       `INSERT INTO semantic.provider_review_queue_ready(route,source,source_partition,source_epoch)
        SELECT 0,$1,p.home,p.epoch FROM unnest($2::integer[], $3::integer[]) p(home,epoch)

@@ -26,11 +26,7 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import {
-  cutoverFixture,
-  libraryCutoverInput,
-  withoutOwner,
-} from './support/identity-epoch-cutover.ts';
+import { cutoverFixture, libraryCutoverInput, withoutOwner } from './support/identity-epoch-cutover.ts';
 import { digest, release } from './support/identity-epoch.ts';
 
 const allowance = (): NativeStepWork => ({
@@ -123,7 +119,8 @@ test('The exact native admitted prearm directory remains boundedly readable and 
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
         ...context(),
       },
@@ -321,7 +318,8 @@ test('Cancelled native sealed empty inputs retain real final pages and release p
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
         ...context(),
       },
@@ -385,7 +383,8 @@ test('The native colocated empty seal is retained without treating an absent dir
     const actor = await f.actor(),
       key = randomUUID();
     const authority = {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
       ...context(),
     };
@@ -441,7 +440,8 @@ test('Retained custody refuses omitted original input coverage before issuing it
     const actor = await f.actor(),
       key = randomUUID();
     const authority = {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
       ...context(),
     };

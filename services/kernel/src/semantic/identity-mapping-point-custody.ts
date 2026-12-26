@@ -178,7 +178,7 @@ async function recordIdentityMappingPointControlProof(
   const pin = names(input);
   const outcome = await runCommand(
     pool,
-    { partition: input.controlPartition, deadline: Date.now() + 5000 },
+    { maintenance: true, partition: input.controlPartition, deadline: Date.now() + 5000 },
     async (tx, { transactionId }) => {
       const command = currentCommand(tx);
       if (
@@ -296,7 +296,7 @@ async function depositIdentityMappingPointCustody(
   const pin = depositPin(home, committed);
   const outcome = await runCommand(
     pool,
-    { partition: home, deadline: Date.now() + 5000 },
+    { maintenance: true, partition: home, deadline: Date.now() + 5000 },
     async (tx, { transactionId }) => {
       const command = currentCommand(tx);
       if (command.basis !== null || command.partition !== home || command.transactionId !== transactionId)

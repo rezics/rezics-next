@@ -1783,7 +1783,8 @@ test.serial(
           {
             partition: partitionOf(resource.route),
             deadline: Date.now() + 30_000,
-            basis: { actorAccountId: context.actor.accountId, clientId: context.actor.clientId, requestedBy: null },
+            principal: { kind: 'account', id: context.actor.accountId },
+            basis: { clientId: context.actor.clientId, requestedBy: null },
             authorization,
           },
           async (tx, { transactionId }) => {

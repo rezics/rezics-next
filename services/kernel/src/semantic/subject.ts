@@ -42,7 +42,7 @@ import {
   principalCommandIdentity,
   type CommandAuthorization,
   type CommandTransaction,
-  type LegacyCommandOptions,
+  type CommandOptions,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
@@ -134,7 +134,7 @@ export async function createSubject(
     authorization?: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
-    waitForContentionRetry?: LegacyCommandOptions['waitForContentionRetry'];
+    waitForContentionRetry?: CommandOptions['waitForContentionRetry'];
   },
 ): Promise<CreateSubjectResult> {
   const release = { ...options.release };
@@ -153,21 +153,16 @@ export async function createSubject(
   const { route, id: subjectId } = target;
   if (routeOf(subjectId) !== route) throw new RangeError('Subject target id must carry its route');
   const partition = partitionOf(route);
-  const commandOptions: LegacyCommandOptions = {
+  const commandOptions: CommandOptions = {
     partition,
     ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
     ...(options.waitForContentionRetry === undefined ? {} : { waitForContentionRetry: options.waitForContentionRetry }),
     receipt: {
-      actorAccountId: options.actor.accountId,
       kind: CREATE_SUBJECT,
       key: options.idempotencyKey,
       digest: options.digest,
     },
-    basis: {
-      actorAccountId: options.actor.accountId,
-      clientId: options.actor.clientId,
-      requestedBy: options.actor.requestedBy,
-    },
+    ...principalCommandIdentity(options.actor),
     authorization: authoredAuthorization(
       options.authorization ?? {
         action: 'subject:create',

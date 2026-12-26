@@ -1315,10 +1315,14 @@ export async function createAccountAuthorizationDriver(): Promise<AccountAuthori
           context(),
         );
         return (
-          await runCommand(kernelPool, { partition: partitionOf(route(accountId)) }, async (tx, { time }) => ({
-            value: await check(tx, time),
-            events: [{ type: 'com.rezics.test.checked.v1', data: {} }],
-          }))
+          await runCommand(
+            kernelPool,
+            { maintenance: true, partition: partitionOf(route(accountId)) },
+            async (tx, { time }) => ({
+              value: await check(tx, time),
+              events: [{ type: 'com.rezics.test.checked.v1', data: {} }],
+            }),
+          )
         ).value;
       };
       if (scenario === 'self-read') return (await read(record.actor.accountId)) ? { outcome: 'permitted' } : denied;

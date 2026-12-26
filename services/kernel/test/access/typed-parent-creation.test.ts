@@ -84,7 +84,8 @@ async function createUnderGlobal(granted: boolean) {
     {
       partition: partitionOf(child.route),
       deadline,
-      basis: { actorAccountId: actorId, clientId: actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: actorId },
+      basis: { clientId: actor.clientId, requestedBy: null },
       authorization,
     },
     async (tx) => {

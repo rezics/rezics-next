@@ -98,10 +98,11 @@ export function executeHostedLifecyclePage<T>(
   return runCommand<T>(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: selected.anchor.authorAccountId },
       partition: partitionOf(route),
       deadline: context.deadline,
       receipt: {
-        actorAccountId: selected.anchor.authorAccountId,
         kind: 'content.hosted-catalogue.private-title-disposition',
         key: context.idempotencyKey,
         digest: createHash('sha256').update(JSON.stringify(selected)).digest(),

@@ -83,10 +83,7 @@ export async function advanceHistoryFamilyCoverage(
   // and reread the root, fence, inventory, current page and custody together.
   const result = await runCommand(
     deps.pool,
-    {
-      partition: partitionOf(barrier.accountRoute),
-      deadline: Date.now() + 2_000,
-    },
+    { maintenance: true, partition: partitionOf(barrier.accountRoute), deadline: Date.now() + 2_000 },
     async (tx) => {
       const next = await advanceLocked(tx, barrier, family);
       if (next === needsReceivingCommand) throw new TypeError('History receiving command unavailable');

@@ -304,7 +304,7 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
     }
     const command = await runCommand(
       pool,
-      { partition: partitionOf(targetRoute), deadline: Date.now() + 10_000 },
+      { maintenance: true, partition: partitionOf(targetRoute), deadline: Date.now() + 10_000 },
       async (tx, context) => {
         await tx.query(insert, values(context.transactionId));
         return {

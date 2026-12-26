@@ -157,28 +157,32 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
       }
       for (const accountId of parties) {
         const accountRoute = partyRoute(accountId);
-        const result = await runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
-          if (await lockErasureFence(tx, accountId)) {
-            await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
-            await markAccountErasureFound(tx, accountId, 'content');
-            return {
-              value: true,
-              events: [
-                {
-                  type: 'com.rezics.access.account-updated.v1',
-                  subject: accountId,
-                  data: { accountId },
-                },
-              ],
-            };
-          }
-          await tx.query(
-            `INSERT INTO content.party_locator(route,account_id,kind,due_at,owner_route,owner_id)
+        const result = await runCommand(
+          pool,
+          { maintenance: true, partition: partitionOf(accountRoute) },
+          async (tx) => {
+            if (await lockErasureFence(tx, accountId)) {
+              await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
+              await markAccountErasureFound(tx, accountId, 'content');
+              return {
+                value: true,
+                events: [
+                  {
+                    type: 'com.rezics.access.account-updated.v1',
+                    subject: accountId,
+                    data: { accountId },
+                  },
+                ],
+              };
+            }
+            await tx.query(
+              `INSERT INTO content.party_locator(route,account_id,kind,due_at,owner_route,owner_id)
              VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING owner_id`,
-            [accountRoute, accountId, kind, record.due, ownerRoute, record.id],
-          );
-          return noEffect(false);
-        });
+              [accountRoute, accountId, kind, record.due, ownerRoute, record.id],
+            );
+            return noEffect(false);
+          },
+        );
         if (result.value) {
           const status = await readErasureStatus(pool, accountId);
           if (!status) throw new Error('Content late locator has no committed account erasure');

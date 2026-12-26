@@ -334,7 +334,8 @@ export async function ensureAccountAgent(
       pool,
       {
         partition: partitionOf(agentRoute),
-        basis: { actorAccountId: account, clientId: ACCOUNT_AGENT_PRODUCER, requestedBy: null },
+        principal: { kind: 'account', id: account },
+        basis: { clientId: ACCOUNT_AGENT_PRODUCER, requestedBy: null },
         authorization: accountAgentProducer(account, agentRoute, agentId),
         ...(options.deadline !== undefined ? { deadline: options.deadline } : {}),
       },

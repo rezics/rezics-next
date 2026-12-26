@@ -5,7 +5,7 @@ import { withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/retention.ts';
-import { COMMUNITY_PLATFORM_BASIS } from './contract/index.ts';
+import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
 import page from './account-erasure-records-page.sql';
 import purgePage from './account-erasure-records-purge-page.sql';
 import nextDue from './account-erasure-records-next-due.sql';
@@ -85,7 +85,7 @@ function changed(accountId: string) {
   return { type: 'com.rezics.community.account-records.erased.v1', subject: accountId, data: { accountId } };
 }
 async function remove(pool: Pool, accountId: string, route: number, row: Locator) {
-  await runCommand(pool, { partition: partitionOf(route), basis: COMMUNITY_PLATFORM_BASIS }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(route), ...COMMUNITY_PLATFORM_IDENTITY }, async (tx) => {
     const parameters = { ...row, route, account_id: accountId };
     const result = await tx.query(
       removeLocator.sql,
@@ -140,7 +140,7 @@ export async function eraseAccountCommunityRecordItem(
     return { pending: true, reasonsKeptUntil: null };
   const result = await runCommand(
     deps.pool,
-    { partition: partitionOf(row.owner_route), basis: COMMUNITY_PLATFORM_BASIS },
+    { partition: partitionOf(row.owner_route), ...COMMUNITY_PLATFORM_IDENTITY },
     async (tx) => {
       const params = { ...row, ...key, purge: late };
       let kept: string | null = null;
@@ -226,7 +226,7 @@ export async function purgeAccountBanReasonsPage(
     purgePage.run(client, { ...key, ...cursor(input.after), as_of: input.asOf }),
   );
   for (const row of rows) {
-    await runCommand(pool, { partition: partitionOf(row.owner_route), basis: COMMUNITY_PLATFORM_BASIS }, async (tx) => {
+    await runCommand(pool, { partition: partitionOf(row.owner_route), ...COMMUNITY_PLATFORM_IDENTITY }, async (tx) => {
       const parameters = { ...key, ...row, purge: true };
       const result = await tx.query(
         eraseBan.sql,

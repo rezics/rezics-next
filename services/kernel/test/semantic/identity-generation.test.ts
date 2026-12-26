@@ -70,7 +70,8 @@ test('structural identity generation changes atomically on redirect unmerge and 
         partition: homeOf(source),
         deadline: deadline(),
         authorization,
-        basis: { actorAccountId: f.editor.accountId, clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
+        principal: { kind: 'account', id: f.editor.accountId },
+        basis: { clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
       },
       async (tx, { transactionId }) => {
         await mergeSubjectsInCommand(tx, transactionId, { survivor: root, redirected: source, release });

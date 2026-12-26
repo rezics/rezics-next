@@ -161,6 +161,11 @@ async function settle(
   return (Array.isArray(completed) ? completed.length > 0 : completed !== null) ? 'complete' : 'owners';
 }
 
+const accessIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-access', requestedBy: null },
+} as const;
+
 /** Internal platform work, called only after the owner's final purge transaction commits.
  * The acknowledgement itself is the permanent idempotency record, independent of receipts and DBOS history.
  */
@@ -184,15 +189,7 @@ export async function acknowledgeErasure(
       partition: partitionOf(route),
       clock: deps.clock,
       ...(deps.deadline === undefined ? {} : { deadline: deps.deadline }),
-      ...(participant === 'shared-history'
-        ? {}
-        : {
-            basis: {
-              actorAccountId: '00000000-0000-8000-8000-000000000001',
-              clientId: 'internal-access',
-              requestedBy: null,
-            },
-          }),
+      ...(participant === 'shared-history' ? { maintenance: true as const } : accessIdentity),
     },
     async (tx, { time }) => {
       const key = { route, account_id: accountId };
@@ -252,7 +249,7 @@ export async function resolveRetention(
     {
       partition: partitionOf(route),
       clock: deps.clock,
-      basis: { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId: 'internal-access', requestedBy: null },
+      ...accessIdentity,
     },
     async (tx, { time }) => {
       const rows = await resolve.run(tx, {
@@ -356,7 +353,7 @@ export async function resolveLateErasureItem(deps: { pool: Pool; clock?: () => D
     {
       partition: partitionOf(key.route),
       clock: deps.clock,
-      basis: { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId: 'internal-access', requestedBy: null },
+      ...accessIdentity,
     },
     async (tx, { time }) => {
       // Exact account/item predicates remain indexed before fresh participant tables have planner statistics.
@@ -396,7 +393,7 @@ async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accou
     {
       partition: partitionOf(key.route),
       clock: deps.clock,
-      basis: { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId: 'internal-access', requestedBy: null },
+      ...accessIdentity,
     },
     async (tx, { time }) => {
       const record = await lock.run(tx, key);

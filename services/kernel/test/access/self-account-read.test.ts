@@ -96,10 +96,14 @@ async function prepare(actor: AccountActor, accountId = actor.accountId) {
 async function read(actor: AccountActor, accountId = actor.accountId) {
   const check = await prepare(actor, accountId);
   return (
-    await runCommand(pool, { partition: partitionOf(routeOf(accountId)!) }, async (tx, { time }) => ({
-      value: await check(tx, time),
-      events: [{ type: 'com.rezics.test.checked.v1', data: {} }],
-    }))
+    await runCommand(
+      pool,
+      { maintenance: true, partition: partitionOf(routeOf(accountId)!) },
+      async (tx, { time }) => ({
+        value: await check(tx, time),
+        events: [{ type: 'com.rezics.test.checked.v1', data: {} }],
+      }),
+    )
   ).value;
 }
 async function grant(resourceId: string, subjectId: string) {
@@ -182,7 +186,7 @@ test('own account read requires scope and intersects the principal and current d
       );
       const result = await runCommand(
         pool,
-        { partition: partitionOf(routeOf(f.accountId)!) },
+        { maintenance: true, partition: partitionOf(routeOf(f.accountId)!) },
         async (tx, { time }) => ({
           value: await check(tx, time),
           events: [{ type: 'com.rezics.test.checked.v1', data: {} }],

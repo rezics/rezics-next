@@ -216,7 +216,7 @@ export async function scanRelationPublications(
           await acknowledgeDeferred.run(pool, { ...page.deferred, ordered: state.usable !== true });
         }
       } else if (page.subjects) {
-        await runCommand(pool, { partition: proof.partition }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: proof.partition }, async (tx) => {
           const [publicationId] = await deferPublication.run(tx, { ...proof, subjects: page.subjects! });
           if (!publicationId) return noEffect(undefined);
           return {

@@ -78,43 +78,46 @@ export function createHostedCatalogueSubjectEffect(pool: Pool): Effect {
       const digest = createHash('sha256').update(JSON.stringify(change)).digest();
       for (const [partition, group] of groups) {
         const receipt = {
-          actorAccountId: projector,
           kind: 'content.hosted-catalogue-subject.project',
           key: `${event.id}:${partition}`,
           digest,
         };
         try {
-          await runCommand(pool, { partition, receipt }, async (tx) => {
-            const written: string[] = [];
-            for (const [route, subjectIds] of group) {
-              const rows = await upsertSql.run(tx, {
-                route,
-                catalogue_id: change.catalogueId,
-                active: change.active,
-                source_epoch: change.epoch,
-                source_position: change.position,
-                subject_ids: subjectIds,
-              });
-              for (const row of rows) {
-                if (!row.subject_id) throw new Error('Missing projected Subject identity');
-                written.push(row.subject_id);
+          await runCommand(
+            pool,
+            { maintenance: true, principal: { kind: 'account', id: projector }, partition, receipt },
+            async (tx) => {
+              const written: string[] = [];
+              for (const [route, subjectIds] of group) {
+                const rows = await upsertSql.run(tx, {
+                  route,
+                  catalogue_id: change.catalogueId,
+                  active: change.active,
+                  source_epoch: change.epoch,
+                  source_position: change.position,
+                  subject_ids: subjectIds,
+                });
+                for (const row of rows) {
+                  if (!row.subject_id) throw new Error('Missing projected Subject identity');
+                  written.push(row.subject_id);
+                }
               }
-            }
-            if (!written.length) throw new UnchangedAssociation();
-            return {
-              value: null,
-              events: written.map((subjectId) => ({
-                type: 'com.rezics.content.hosted-catalogue-subject.projected.v1',
-                subject: subjectId,
-                data: {
-                  subjectId,
-                  catalogueId: change.catalogueId,
-                  sourceEpoch: change.epoch,
-                  sourcePosition: change.position,
-                },
-              })),
-            };
-          });
+              if (!written.length) throw new UnchangedAssociation();
+              return {
+                value: null,
+                events: written.map((subjectId) => ({
+                  type: 'com.rezics.content.hosted-catalogue-subject.projected.v1',
+                  subject: subjectId,
+                  data: {
+                    subjectId,
+                    catalogueId: change.catalogueId,
+                    sourceEpoch: change.epoch,
+                    sourcePosition: change.position,
+                  },
+                })),
+              };
+            },
+          );
         } catch (error) {
           if (!(error instanceof UnchangedAssociation)) throw error;
         }

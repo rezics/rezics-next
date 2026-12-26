@@ -118,7 +118,12 @@ test('one database T is shared by the final formula, body SQL and immutable live
   let retainedTime: AuthoritativeTime;
   const result = await runCommand(
     pool,
-    { partition: partitionOf(f.target.route), basis: f.basis, authorization: binding },
+    {
+      partition: partitionOf(f.target.route),
+      principal: { kind: 'account', id: f.basis.actorAccountId },
+      basis: { clientId: f.basis.clientId, requestedBy: f.basis.requestedBy },
+      authorization: binding,
+    },
     async (tx, context) => {
       retained = tx;
       retainedTime = context.time;
@@ -180,7 +185,12 @@ test('a real PostgreSQL retry chooses a fresh T and prepares and reauthorizes on
   let bodies = 0;
   const result = await runCommand(
     pool,
-    { partition: partitionOf(f.target.route), basis: f.basis, authorization: binding },
+    {
+      partition: partitionOf(f.target.route),
+      principal: { kind: 'account', id: f.basis.actorAccountId },
+      basis: { clientId: f.basis.clientId, requestedBy: f.basis.requestedBy },
+      authorization: binding,
+    },
     async (tx, context) => {
       expect(authoritativeTimeValue(context.time)).toBe(checked.at(-1)!);
       if (++bodies === 1)
@@ -228,18 +238,27 @@ test('a separately anchored parent is checked at the same T before child checkou
   const before = (
     await admin.query('SELECT position FROM core.partition WHERE partition_no=$1', [partitionOf(f.target.route)])
   ).rows;
-  await runCommand(pool, { partition: partitionOf(childRoute), basis: f.basis, authorization }, async (tx) => {
-    const context = currentCommand(tx);
-    expect(context.partition).toBe(partitionOf(childRoute));
-    expect(context.basis?.actorAccountId).toBe(f.actor.accountId);
-    expect(context.authorization).toMatchObject({ action: 'account:create', resource: f.target, mode: 'execute' });
-    expect(authoritativeTimeValue(context.time)).toBe(parentAt);
-    await tx.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','pending',$3)`,
-      [childRoute, childId, Bun.randomUUIDv7()],
-    );
-    return { value: childId, events: [event] };
-  });
+  await runCommand(
+    pool,
+    {
+      partition: partitionOf(childRoute),
+      principal: { kind: 'account', id: f.basis.actorAccountId },
+      basis: { clientId: f.basis.clientId, requestedBy: f.basis.requestedBy },
+      authorization,
+    },
+    async (tx) => {
+      const context = currentCommand(tx);
+      expect(context.partition).toBe(partitionOf(childRoute));
+      expect(context.basis?.actorAccountId).toBe(f.actor.accountId);
+      expect(context.authorization).toMatchObject({ action: 'account:create', resource: f.target, mode: 'execute' });
+      expect(authoritativeTimeValue(context.time)).toBe(parentAt);
+      await tx.query(
+        `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','pending',$3)`,
+        [childRoute, childId, Bun.randomUUIDv7()],
+      );
+      return { value: childId, events: [event] };
+    },
+  );
   expect(
     (await admin.query('SELECT position FROM core.partition WHERE partition_no=$1', [partitionOf(f.target.route)]))
       .rows,
@@ -252,9 +271,18 @@ test('a separately anchored parent is checked at the same T before child checkou
     },
   };
   await expect(
-    runCommand(pool, { partition: partitionOf(childRoute), basis: f.basis, authorization: denied }, async () => {
-      throw new Error('forged parent proof reached a body');
-    }),
+    runCommand(
+      pool,
+      {
+        partition: partitionOf(childRoute),
+        principal: { kind: 'account', id: f.basis.actorAccountId },
+        basis: { clientId: f.basis.clientId, requestedBy: f.basis.requestedBy },
+        authorization: denied,
+      },
+      async () => {
+        throw new Error('forged parent proof reached a body');
+      },
+    ),
   ).rejects.toBeInstanceOf(Denied);
 });
 
@@ -264,6 +292,7 @@ test('a trusted service clock is minted once and reused, with no transaction set
   await runCommand(
     pool,
     {
+      maintenance: true,
       partition: partitionOf(0xb240),
       clock: () => {
         reads++;

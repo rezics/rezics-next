@@ -175,7 +175,7 @@ test('default account History stages an exact relation behind a pending receipt 
     }
     expect(await retryPending()).toBeUndefined();
     expect((await unresolvedReceipt()).rows).toHaveLength(1);
-    const verified = await runCommand(f.db.pool, { partition }, async (tx) =>
+    const verified = await runCommand(f.db.pool, { maintenance: true, partition }, async (tx) =>
       noEffect(await verifyCurrentHistoryReceiving(tx, barrier, { partition, locator, accounts })),
     );
     expect(verified.value).toBe(true);

@@ -10,7 +10,7 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test data
 const pool = createPool(databaseUrl);
 const route = 0x42a0;
 const at = '2026-01-20T12:00:00.000Z';
-const options = { partition: partitionOf(route), clock: () => new Date(at) };
+const options = { maintenance: true as const, partition: partitionOf(route), clock: () => new Date(at) };
 const role = 'commerce.payout.owner';
 const event = { type: 'com.rezics.fixture.created.v1', data: {} };
 const account = (accountRoute = route) => ({ route: accountRoute, id: newId(accountRoute) });

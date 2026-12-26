@@ -741,19 +741,23 @@ async function advanceSearchErasure(
     )
       return pending('copies-pending', 'finalize');
     turn.check();
-    const finalized = await runCommand(pool, { partition: home, deadline: context.deadline }, async (tx) => {
-      turn.check();
-      if (!proof || !(await verifySubjectErasureSourceProof(tx, barrier, proof, page.receipt.id)))
-        return noEffect(false);
-      turn.check();
-      const updated = await tx.query(
-        `UPDATE search.erasure_progress SET phase='done',pending_reason=NULL
+    const finalized = await runCommand(
+      pool,
+      { maintenance: true, partition: home, deadline: context.deadline },
+      async (tx) => {
+        turn.check();
+        if (!proof || !(await verifySubjectErasureSourceProof(tx, barrier, proof, page.receipt.id)))
+          return noEffect(false);
+        turn.check();
+        const updated = await tx.query(
+          `UPDATE search.erasure_progress SET phase='done',pending_reason=NULL
         WHERE (partition_no,account_id)=($1,$2) AND source_complete AND personal_complete AND frontier=$3`,
-        [...keys, page.receipt.id],
-      );
-      turn.check();
-      return updated.rowCount === 1 ? { value: true, events: sourceProgress(accountId) } : noEffect(false);
-    });
+          [...keys, page.receipt.id],
+        );
+        turn.check();
+        return updated.rowCount === 1 ? { value: true, events: sourceProgress(accountId) } : noEffect(false);
+      },
+    );
     turn.check();
     return finalized.value ? progress('complete', 'done') : pending('source-changed', 'finalize');
   } catch (error) {
@@ -768,32 +772,36 @@ async function advanceSearchErasure(
     page: Extract<SubjectErasureSourcePage, { status: 'complete' | 'progress' }>,
     revision: string,
   ) {
-    const advanced = await runCommand(pool, { partition: home, deadline: context.deadline }, async (tx) => {
-      turn.check();
-      const current = await tx.query(
-        'SELECT 1 FROM search.erasure_progress WHERE (partition_no,account_id,revision)=($1,$2,$3) FOR UPDATE',
-        [...keys, revision],
-      );
-      if (!current.rowCount || !(await verifySubjectErasureSourcePage(tx, barrier, page.receipt)))
-        return noEffect(false);
-      turn.check();
-      const updated = await tx.query(
-        `UPDATE search.erasure_progress SET frontier=$4,source_complete=$5,
+    const advanced = await runCommand(
+      pool,
+      { maintenance: true, partition: home, deadline: context.deadline },
+      async (tx) => {
+        turn.check();
+        const current = await tx.query(
+          'SELECT 1 FROM search.erasure_progress WHERE (partition_no,account_id,revision)=($1,$2,$3) FOR UPDATE',
+          [...keys, revision],
+        );
+        if (!current.rowCount || !(await verifySubjectErasureSourcePage(tx, barrier, page.receipt)))
+          return noEffect(false);
+        turn.check();
+        const updated = await tx.query(
+          `UPDATE search.erasure_progress SET frontier=$4,source_complete=$5,
         ever_applied=ever_applied OR $6,revision=revision+1,phase=$7,pending_reason=NULL
         WHERE (partition_no,account_id)=($1,$2) AND revision=$3`,
-        [
-          ...keys,
-          revision,
-          page.status === 'complete' ? page.receipt.id : page.frontier,
-          page.status === 'complete',
-          page.records.length > 0,
-          page.status === 'complete' ? 'finalize' : 'source',
-        ],
-      );
-      turn.check();
-      if (updated.rowCount !== 1) throw sourceChanged;
-      return { value: true, events: sourceProgress(accountId) };
-    });
+          [
+            ...keys,
+            revision,
+            page.status === 'complete' ? page.receipt.id : page.frontier,
+            page.status === 'complete',
+            page.records.length > 0,
+            page.status === 'complete' ? 'finalize' : 'source',
+          ],
+        );
+        turn.check();
+        if (updated.rowCount !== 1) throw sourceChanged;
+        return { value: true, events: sourceProgress(accountId) };
+      },
+    );
     turn.check();
     return advanced.value;
   }

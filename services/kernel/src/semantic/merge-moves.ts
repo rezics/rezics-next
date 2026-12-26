@@ -104,7 +104,7 @@ async function register(
     const route = routeOf(survivor)!;
     const result = await runIdentityTerminalCommand<{ redirect: string | null; state: Move | null }>(
       pool,
-      { partition: partitionOf(route) },
+      { maintenance: true, partition: partitionOf(route) },
       async (tx) => {
         await admitIdentityTerminalCapture(tx, [survivor]);
         const redirect = await redirectOf(tx, survivor);
@@ -135,7 +135,7 @@ async function register(
     }
     const repointed = await runIdentityTerminalCommand(
       pool,
-      { partition: partitionOf(routeOf(id)!) },
+      { maintenance: true, partition: partitionOf(routeOf(id)!) },
       async (tx, { transactionId }) => {
         await admitIdentityTerminalCapture(tx, [id]);
         const last = await readLastRedirect.run(tx, { route: routeOf(id)!, subject_id: id });
@@ -179,83 +179,87 @@ export async function moveMergePage(
   if (expected && survivor === target && JSON.stringify(expected) !== JSON.stringify([state.phase, ...state.cursor]))
     return false;
   const sourceRoute = routeOf(id)!;
-  const page = await runIdentityTerminalCommand(pool, { partition: partitionOf(sourceRoute) }, async (tx) => {
-    let links: Link[] = [];
-    let outbound: Outbound[] = [];
-    let members: ({ member_id: string } & Move)[] = [];
-    let next: Move;
-    if (state.phase === 'links') {
-      links = (
-        await pageLinks.run(tx, {
+  const page = await runIdentityTerminalCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(sourceRoute) },
+    async (tx) => {
+      let links: Link[] = [];
+      let outbound: Outbound[] = [];
+      let members: ({ member_id: string } & Move)[] = [];
+      let next: Move;
+      if (state.phase === 'links') {
+        links = (
+          await pageLinks.run(tx, {
+            route: sourceRoute,
+            subject_id: id,
+            after_property: state.cursor[0] ?? '',
+            after_source: state.cursor[1] ?? NIL,
+            after_statement: state.cursor[2] ?? NIL,
+            after_filter: state.cursor[3] ?? NIL,
+            after_context: state.cursor[4] ?? NIL,
+          })
+        ).map((link) => ({ ...link, source_security_revision: Number(link.source_security_revision) }));
+        const last = links.at(-1);
+        if (links.length === 100 && last)
+          next = {
+            phase: 'links',
+            cursor: [last.property, last.source_subject_id, last.statement_id, last.filter_value, last.context_id],
+          };
+        else {
+          next = { phase: 'outbound', cursor: [] };
+        }
+      } else if (state.phase === 'outbound') {
+        const latest = await readLatestRevision.run(tx, { route: sourceRoute, subject_id: id });
+        outbound = (
+          await pageOutbound.run(tx, {
+            route: sourceRoute,
+            subject_id: id,
+            after_property: state.cursor[0] ?? '',
+            after_target: state.cursor[1] ?? NIL,
+            after_statement: state.cursor[2] ?? NIL,
+            after_filter: state.cursor[3] ?? NIL,
+            after_context: state.cursor[4] ?? NIL,
+          })
+        ).map((row) => ({
+          ...row,
+          source_revision: Number(latest?.revision ?? row.source_revision),
+          source_security_revision: Number(latest?.security_revision ?? row.source_security_revision),
+          target_revision: Number(row.target_revision),
+          target_type: String(row.target_type),
+          relation: row.relation === true,
+          target: typeof row.target === 'string' ? row.target : null,
+          external: typeof row.external === 'string' ? row.external : null,
+          value: row.value === 'novalue' || row.value === 'somevalue' ? row.value : 'value',
+          outbound_order:
+            row.outbound_order === 'position' || row.outbound_order === 'date' || row.outbound_order === 'name'
+              ? row.outbound_order
+              : null,
+        })) as Outbound[];
+        const last = outbound.at(-1);
+        if (outbound.length === 100 && last)
+          next = {
+            phase: 'outbound',
+            cursor: [last.property, last.target ?? NIL, last.statement, last.filter_value, last.context_id],
+          };
+        else {
+          const member = await firstMember.run(tx, { route: sourceRoute, subject_id: id });
+          next = { phase: member ? 'members' : 'done', cursor: [] };
+        }
+      } else {
+        members = (await pageMembers.run(tx, {
           route: sourceRoute,
           subject_id: id,
-          after_property: state.cursor[0] ?? '',
-          after_source: state.cursor[1] ?? NIL,
-          after_statement: state.cursor[2] ?? NIL,
-          after_filter: state.cursor[3] ?? NIL,
-          after_context: state.cursor[4] ?? NIL,
-        })
-      ).map((link) => ({ ...link, source_security_revision: Number(link.source_security_revision) }));
-      const last = links.at(-1);
-      if (links.length === 100 && last)
-        next = {
-          phase: 'links',
-          cursor: [last.property, last.source_subject_id, last.statement_id, last.filter_value, last.context_id],
-        };
-      else {
-        next = { phase: 'outbound', cursor: [] };
+          after_member: state.cursor[0] ?? NIL,
+        })) as ({ member_id: string } & Move)[];
+        next =
+          members.length === 100
+            ? { phase: 'members', cursor: [members.at(-1)!.member_id] }
+            : { phase: 'done', cursor: [] };
       }
-    } else if (state.phase === 'outbound') {
-      const latest = await readLatestRevision.run(tx, { route: sourceRoute, subject_id: id });
-      outbound = (
-        await pageOutbound.run(tx, {
-          route: sourceRoute,
-          subject_id: id,
-          after_property: state.cursor[0] ?? '',
-          after_target: state.cursor[1] ?? NIL,
-          after_statement: state.cursor[2] ?? NIL,
-          after_filter: state.cursor[3] ?? NIL,
-          after_context: state.cursor[4] ?? NIL,
-        })
-      ).map((row) => ({
-        ...row,
-        source_revision: Number(latest?.revision ?? row.source_revision),
-        source_security_revision: Number(latest?.security_revision ?? row.source_security_revision),
-        target_revision: Number(row.target_revision),
-        target_type: String(row.target_type),
-        relation: row.relation === true,
-        target: typeof row.target === 'string' ? row.target : null,
-        external: typeof row.external === 'string' ? row.external : null,
-        value: row.value === 'novalue' || row.value === 'somevalue' ? row.value : 'value',
-        outbound_order:
-          row.outbound_order === 'position' || row.outbound_order === 'date' || row.outbound_order === 'name'
-            ? row.outbound_order
-            : null,
-      })) as Outbound[];
-      const last = outbound.at(-1);
-      if (outbound.length === 100 && last)
-        next = {
-          phase: 'outbound',
-          cursor: [last.property, last.target ?? NIL, last.statement, last.filter_value, last.context_id],
-        };
-      else {
-        const member = await firstMember.run(tx, { route: sourceRoute, subject_id: id });
-        next = { phase: member ? 'members' : 'done', cursor: [] };
-      }
-    } else {
-      members = (await pageMembers.run(tx, {
-        route: sourceRoute,
-        subject_id: id,
-        after_member: state.cursor[0] ?? NIL,
-      })) as ({ member_id: string } & Move)[];
-      next =
-        members.length === 100
-          ? { phase: 'members', cursor: [members.at(-1)!.member_id] }
-          : { phase: 'done', cursor: [] };
-    }
-    next.publication_origin = state.publication_origin ?? null;
-    return { value: { links, outbound, members, next }, events: [projected(survivor)] };
-  });
+      next.publication_origin = state.publication_origin ?? null;
+      return { value: { links, outbound, members, next }, events: [projected(survivor)] };
+    },
+  );
   // Repoint at most this page of members. Their pending link moves get separate continuations.
   for (const member of page.value.members)
     await register(pool, member.member_id, survivor, {
@@ -268,36 +272,40 @@ export async function moveMergePage(
     const sourceRoute = routeOf(id)!;
     const revision = page.value.outbound[0]!.source_revision;
     const securityRevision = page.value.outbound[0]!.source_security_revision;
-    await runIdentityTerminalCommand(pool, { partition: partitionOf(sourceRoute) }, async (tx, { transactionId }) => {
-      await upsertOutboundLinks.run(tx, {
-        route: sourceRoute,
-        transaction_id: transactionId,
-        changes: page.value.outbound.map((link) => ({
-          subject_id: id,
-          context_id: link.context_id,
-          suppressed: link.suppressed,
-          property: link.property,
-          filter_value: link.filter_value,
-          order_key: link.order_key,
-          target_subject_id: link.target ?? NIL,
-          statement_id: link.statement,
-          slot_id: link.slot,
-          relation: link.relation,
-          source_type: link.source_type,
-          source_order_key: link.source_order_key,
-          outbound_order: link.outbound_order,
-          source_revision: revision,
-          source_security_revision: securityRevision,
-          source_key_revision: link.source_key_revision,
-          target_revision: link.target_revision,
-          target_type: link.target_type,
-          external: link.external,
-          value: link.value,
-          present: false,
-        })),
-      });
-      return { value: null, events: [projected(id)] };
-    });
+    await runIdentityTerminalCommand(
+      pool,
+      { maintenance: true, partition: partitionOf(sourceRoute) },
+      async (tx, { transactionId }) => {
+        await upsertOutboundLinks.run(tx, {
+          route: sourceRoute,
+          transaction_id: transactionId,
+          changes: page.value.outbound.map((link) => ({
+            subject_id: id,
+            context_id: link.context_id,
+            suppressed: link.suppressed,
+            property: link.property,
+            filter_value: link.filter_value,
+            order_key: link.order_key,
+            target_subject_id: link.target ?? NIL,
+            statement_id: link.statement,
+            slot_id: link.slot,
+            relation: link.relation,
+            source_type: link.source_type,
+            source_order_key: link.source_order_key,
+            outbound_order: link.outbound_order,
+            source_revision: revision,
+            source_security_revision: securityRevision,
+            source_key_revision: link.source_key_revision,
+            target_revision: link.target_revision,
+            target_type: link.target_type,
+            external: link.external,
+            value: link.value,
+            present: false,
+          })),
+        });
+        return { value: null, events: [projected(id)] };
+      },
+    );
     const targets = new Map<number, Outbound[]>();
     for (const link of page.value.outbound) {
       if (!link.target) continue;
@@ -315,7 +323,7 @@ export async function moveMergePage(
         group.push(link);
         byRoute.set(targetRoute, group);
       }
-      await runIdentityTerminalCommand(pool, { partition }, async (tx, { transactionId }) => {
+      await runIdentityTerminalCommand(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         for (const [targetRoute, routeLinks] of byRoute)
           await upsertInboundLinks.run(tx, {
             route: targetRoute,
@@ -341,14 +349,14 @@ export async function moveMergePage(
     }
   }
   if (state.phase === 'outbound' && page.value.next.phase !== 'outbound') {
-    await runIdentityTerminalCommand(pool, { partition: partitionOf(sourceRoute) }, async (tx) => {
+    await runIdentityTerminalCommand(pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) => {
       await clearProjectionPending.run(tx, { route: sourceRoute, subject_id: id });
       return { value: null, events: [projected(id)] };
     });
   }
   const applied = await runIdentityTerminalCommand(
     pool,
-    { partition: partitionOf(route) },
+    { maintenance: true, partition: partitionOf(route) },
     async (tx, { transactionId }) => {
       await admitIdentityTerminalCapture(tx, [survivor]);
       const redirect = await redirectOf(tx, survivor);
@@ -430,7 +438,7 @@ export async function reverseAccountAgentLinks(
   for (;;) {
     const page = await runIdentityTerminalCommand<ReversalLink[]>(
       pool,
-      { partition: partitionOf(route) },
+      { maintenance: true, partition: partitionOf(route) },
       async (tx) => {
         await tx.query('SET LOCAL enable_seqscan = off');
         const links = (await pageMovedAgentLinks.run(tx, {
@@ -462,39 +470,43 @@ export async function reverseAccountAgentLinks(
       } => link.source_revision !== null && link.source_security_revision !== null && link.present !== null,
     );
     if (restored.length) {
-      await runIdentityTerminalCommand(pool, { partition: partitionOf(nodeRoute) }, async (tx, { transactionId }) => {
-        await tx.query('SET LOCAL enable_seqscan = off');
-        await upsertInboundLinks.run(tx, {
-          route: nodeRoute,
-          transaction_id: transactionId,
-          changes: restored.map((link) => ({
-            subject_id: options.movedFrom,
-            context_id: link.context_id,
-            property: link.property,
-            source_subject_id: link.source_subject_id,
-            statement_id: link.statement_id,
-            source_revision: link.source_revision,
-            source_security_revision: Number(link.source_security_revision),
-            present: link.present,
-            source_type: link.source_type ?? '',
-            order_key: link.order_key ?? '',
-            filter_value: link.filter_value,
-          })),
-        });
-        await enqueueSubjectPageRepair(tx, {
-          subject: { route: nodeRoute, id: options.movedFrom },
-          cause: 'continuation',
-          delivery: {
-            owner: { kind: 'subject', route: nodeRoute, key: options.movedFrom },
-            changeId: publicationOrigin.changeId,
-            eventId: `unverify:${options.receipt}:${JSON.stringify(after)}`,
-            time: publicationOrigin.time,
-          },
-        });
-        return { value: null, events: [projected(options.movedFrom)] };
-      });
+      await runIdentityTerminalCommand(
+        pool,
+        { maintenance: true, partition: partitionOf(nodeRoute) },
+        async (tx, { transactionId }) => {
+          await tx.query('SET LOCAL enable_seqscan = off');
+          await upsertInboundLinks.run(tx, {
+            route: nodeRoute,
+            transaction_id: transactionId,
+            changes: restored.map((link) => ({
+              subject_id: options.movedFrom,
+              context_id: link.context_id,
+              property: link.property,
+              source_subject_id: link.source_subject_id,
+              statement_id: link.statement_id,
+              source_revision: link.source_revision,
+              source_security_revision: Number(link.source_security_revision),
+              present: link.present,
+              source_type: link.source_type ?? '',
+              order_key: link.order_key ?? '',
+              filter_value: link.filter_value,
+            })),
+          });
+          await enqueueSubjectPageRepair(tx, {
+            subject: { route: nodeRoute, id: options.movedFrom },
+            cause: 'continuation',
+            delivery: {
+              owner: { kind: 'subject', route: nodeRoute, key: options.movedFrom },
+              changeId: publicationOrigin.changeId,
+              eventId: `unverify:${options.receipt}:${JSON.stringify(after)}`,
+              time: publicationOrigin.time,
+            },
+          });
+          return { value: null, events: [projected(options.movedFrom)] };
+        },
+      );
     }
-    await runIdentityTerminalCommand(pool, { partition: partitionOf(route) }, async (tx) => {
+    await runIdentityTerminalCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan = off');
       await deleteMovedAgentLinks.run(tx, {
         route,

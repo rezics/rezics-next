@@ -17,7 +17,7 @@ export async function recordAccountErasureStatementExpiry(
     routeOf(input.decisionId) !== input.ownerRoute
   )
     throw new TypeError('Invalid account erasure statement expiry');
-  await runCommand(deps.pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(deps.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     const result = await tx.query(
       `UPDATE content.account_erasure_progress
        SET statements_kept_until=GREATEST(COALESCE(statements_kept_until,$3),$3)
@@ -60,7 +60,7 @@ export async function noteAccountErasureFound(
 ): Promise<void> {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid account erasure identity');
-  await runCommand(deps.pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(deps.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     await markAccountErasureFound(tx, accountId, kind);
     return noEffect(null);
   });

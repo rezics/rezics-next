@@ -186,7 +186,7 @@ export async function acknowledgeForeignFollowNewTarget(
     () =>
       run<IdentityNativeReceipt | 'applied' | 'refresh' | 'waiting'>(
         pool,
-        { partition: account.partition, deadline },
+        { maintenance: true, partition: account.partition, deadline },
         async (tx, { transactionId }) => {
           const owner = await lockCountOwner(tx, accountId);
           const [prior] = (await tx.query<NativeRow & { account_id: string }>(ackReceipt.sql, ackKey)).rows;
@@ -236,7 +236,7 @@ export async function acknowledgeForeignFollowNewTarget(
     targetCopy.position.toString(),
   ];
   const saved = await turn(frame, sourceCopy, () =>
-    run(pool, { partition: source.partition, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx, { transactionId }) => {
       const written =
         result === 'refresh'
           ? await tx.query(refresh.sql, copyKey)

@@ -56,8 +56,11 @@ async function create(actor?: Actor, access: Access = f.access, parentExists = t
       partition: partitionOf(child.route),
       deadline: context.deadline,
       ...(caller.kind === 'account'
-        ? { basis: { actorAccountId: caller.accountId, clientId: caller.clientId, requestedBy: caller.requestedBy } }
-        : {}),
+        ? {
+            principal: { kind: 'account' as const, id: caller.accountId },
+            basis: { clientId: caller.clientId, requestedBy: caller.requestedBy },
+          }
+        : { maintenance: true as const }),
       authorization,
     },
     async (tx) => {

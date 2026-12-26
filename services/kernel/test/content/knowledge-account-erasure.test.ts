@@ -295,6 +295,8 @@ test('account disposition retains all selected revisions and media without priva
       runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: accountId },
           partition: partitionOf(route),
           deadline: Date.now() + 120_000,
           authorization: {
@@ -309,7 +311,6 @@ test('account disposition retains all selected revisions and media without priva
             denied: () => new Error('Original immutable erasure obligation is missing'),
           },
           receipt: {
-            actorAccountId: accountId,
             kind: 'content.knowledge.account-disposition',
             key: `${accountId}:${number}`,
             digest: createHash('sha256')

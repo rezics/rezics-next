@@ -98,7 +98,8 @@ beforeAll(async () => {
   expect((await readIdentityEpochCutover(native.pool)).state).toBe('ready');
   const actor = await semantic.actor();
   const authority = {
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    principal: { kind: 'account' as const, id: actor.accountId },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     authorization: await semantic.authorization('subject:merge'),
   };
   const key = randomUUID();
@@ -817,7 +818,7 @@ async function withAuthenticLibraryOriginal<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(native.pool, { partition: home }, async (tx) =>
+  await runCommand(native.pool, { maintenance: true, partition: home }, async (tx) =>
     noEffect(await admitSharedHistory(tx, account, historyJob)),
   );
   await native.pool.query(
@@ -892,7 +893,7 @@ for (const count of [0, 1]) {
       expect(page.work).toEqual(work.receipt());
       await expect(readLibraryScopeEffectsPageWithWork(native.pool, input, work)).rejects.toThrow('Missing unspent');
       await withIdentitySourceNoEffectCommand(native.pool, context.deadline, () =>
-        runCommand(native.pool, { partition: home, deadline: context.deadline }, async (tx) => {
+        runCommand(native.pool, { maintenance: true, partition: home, deadline: context.deadline }, async (tx) => {
           expect(currentCommandResources(tx)).toMatchObject({ pool: native.pool, deadline: context.deadline });
           claimIdentitySourceLibraryCall(native.pool, 'currentVerifications');
           expect(await verifyLibraryScopeEffectsSeal(tx, key, page.seal)).toBe(true);

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
-import { runCommand, type CommandReceipt } from '../command/command.ts';
+import { runCommand, type PrincipalCommandReceipt } from '../command/command.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
@@ -167,7 +167,10 @@ export function createBoardEffect(pool: Pool): Effect {
         },
         data.revisionId,
         timestamp(activityAt),
-        { actorAccountId: data.actorId, kind: 'content.board-thread.project', key: digest.toString('hex'), digest },
+        {
+          principal: { kind: 'account', id: data.actorId },
+          receipt: { kind: 'content.board-thread.project', key: digest.toString('hex'), digest },
+        },
       );
     },
   };
@@ -291,7 +294,9 @@ async function updateCandidate(
   candidate: BoardCandidate,
   revisionId: string | null,
   activityAt: string,
-  receipt?: CommandReceipt,
+  scope:
+    | { principal?: never; receipt?: never }
+    | { principal: { kind: 'account'; id: string }; receipt: PrincipalCommandReceipt } = {},
 ) {
   const boardRoute = route(candidate.boardId);
   route(candidate.id);
@@ -308,7 +313,7 @@ async function updateCandidate(
   )
     throw new RangeError('Invalid candidate source watermark');
   try {
-    await runCommand(pool, { partition: partitionOf(boardRoute), ...(receipt ? { receipt } : {}) }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(boardRoute), ...scope }, async (tx) => {
       const parameters = {
         route: boardRoute,
         board_id: candidate.boardId,

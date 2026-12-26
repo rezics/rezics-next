@@ -408,7 +408,7 @@ test.each([
     expect([control.nativeCloses, shared.nativeCloses]).toEqual([0, 1]);
     expect(await adapter.confirmEmptyBookForIndex!(pool, home, id, {})).toBeUndefined();
 
-    const advanced = await runCommand(admin, { partition: home }, async () => ({
+    const advanced = await runCommand(admin, { maintenance: true, partition: home }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
     }));
@@ -952,7 +952,7 @@ test('native rated Source shares the Semantic position and keeps figures on the 
 
   const expected = await read(control);
   const held = await read(native, async () => {
-    const changed = await runCommand(admin, { partition: home }, async (tx) => {
+    const changed = await runCommand(admin, { maintenance: true, partition: home }, async (tx) => {
       const update = await tx.query<{ position: string }>(
         `UPDATE rating.public_figure
          SET mean = 8, revision = 2, position = (SELECT position + 1 FROM core.partition WHERE partition_no = $5)

@@ -260,7 +260,8 @@ function claimInput(id: string): Extract<ClaimMediaInput, { reference: unknown }
 }
 const commandOptions = {
   partition: partitionOf(route),
-  basis: { actorAccountId: uploaderId, clientId: 'cover-importer', requestedBy: null },
+  principal: { kind: 'account' as const, id: uploaderId },
+  basis: { clientId: 'cover-importer', requestedBy: null },
 };
 const claimEvent = { type: 'com.rezics.test.cover_claimed.v1', data: {} };
 async function claimedAt(id: string) {

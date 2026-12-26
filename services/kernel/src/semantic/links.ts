@@ -762,7 +762,7 @@ function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange
 async function enqueueKeyContinuation(pool: Pool, data: LinkKeysChanged): Promise<void> {
   const route = routeOf(data.subject);
   if (route === null) return;
-  await runCommand(pool, { partition: partitionOf(route) }, async () => ({
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async () => ({
     value: null,
     events: [{ type: LINK_KEYS_CHANGED, subject: data.subject, data }],
   }));
@@ -908,7 +908,7 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
 async function enqueueVisibilityContinuation(pool: Pool, data: LinksVisibilityChanged): Promise<void> {
   const route = routeOf(data.subject);
   if (route === null) return;
-  await runCommand(pool, { partition: partitionOf(route) }, async () => ({
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async () => ({
     value: null,
     events: [{ type: LINKS_VISIBILITY_CHANGED, subject: data.subject, data }],
   }));

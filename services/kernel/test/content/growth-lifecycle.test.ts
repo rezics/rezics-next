@@ -416,7 +416,7 @@ async function erasureFixture(route: number, text: string, upperCreatedAt?: stri
   const first = { postId: newId(route), revisionId: newId(route), createdAt: '2000-01-01T00:00:00.000Z' };
   const postRows = [first];
   if (upperCreatedAt) postRows.push({ postId: newId(route), revisionId: newId(route), createdAt: upperCreatedAt });
-  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, async (tx, { transactionId }) => {
     await tx.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
@@ -573,7 +573,10 @@ test('Author erasure request stays within its bound as p grows', async () => {
 test('Author erasure binding and status stays within its bound as P grows', async () => {
   await beginCheck();
   const route = 0x6a42;
-  const { actor, deps, input, context, threadId, postId } = await erasureFixture(route, 'fixed operation status anchor');
+  const { actor, deps, input, context, threadId, postId } = await erasureFixture(
+    route,
+    'fixed operation status anchor',
+  );
   const fixtures: { operationId: string; envelope: Envelope }[] = [];
   for (let index = 0; index < 18; index++) {
     const outcome = await beginAuthorErasure(deps, actor, input, context());
@@ -716,32 +719,36 @@ async function reserveMediaAnchor(
   idempotencyKey = randomUUID(),
 ): Promise<string> {
   const mediaId = newId(route);
-  await runCommand(db.pool, { partition: partitionOf(route), deadline: Date.now() + 15_000 }, async (tx, command) => {
-    const row = await reserveImportedMedia.run(tx, {
-      route,
-      media_id: mediaId,
-      container_id: request.containerId,
-      uploader_id: actorId,
-      reservation_request_id: idempotencyKey,
-      key: `m/${mediaId}/original`,
-      source_url: request.sourceUrl,
-      credit: request.credit,
-      provenance: jsonParameter(request.provenance),
-      at: authoritativeTimeValue(command.time),
-      transaction_id: command.transactionId,
-    });
-    if (row.media_id !== mediaId) throw new Error('Growth media reservation did not create its anchor');
-    return {
-      value: mediaId,
-      events: [
-        {
-          type: 'com.rezics.content.media.import-requested.v1',
-          subject: mediaId,
-          data: { mediaId },
-        },
-      ],
-    };
-  });
+  await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 15_000 },
+    async (tx, command) => {
+      const row = await reserveImportedMedia.run(tx, {
+        route,
+        media_id: mediaId,
+        container_id: request.containerId,
+        uploader_id: actorId,
+        reservation_request_id: idempotencyKey,
+        key: `m/${mediaId}/original`,
+        source_url: request.sourceUrl,
+        credit: request.credit,
+        provenance: jsonParameter(request.provenance),
+        at: authoritativeTimeValue(command.time),
+        transaction_id: command.transactionId,
+      });
+      if (row.media_id !== mediaId) throw new Error('Growth media reservation did not create its anchor');
+      return {
+        value: mediaId,
+        events: [
+          {
+            type: 'com.rezics.content.media.import-requested.v1',
+            subject: mediaId,
+            data: { mediaId },
+          },
+        ],
+      };
+    },
+  );
   return mediaId;
 }
 
@@ -755,25 +762,29 @@ async function grantMediaOwner(route: number, mediaId: string, actorId: string):
 }
 
 async function rejectMediaAnchor(route: number, mediaId: string, containerId: string): Promise<void> {
-  await runCommand(db.pool, { partition: partitionOf(route), deadline: Date.now() + 15_000 }, async (tx, command) => {
-    const changed = await rejectImportedMedia.run(tx, {
-      route,
-      media_id: mediaId,
-      decision: `source-url:${command.transactionId}`,
-      transaction_id: command.transactionId,
-    });
-    if (!changed) throw new Error('Growth media rejection did not commit its terminal anchor');
-    return {
-      value: mediaId,
-      events: [
-        {
-          type: 'com.rezics.content.media.rejected.v1',
-          subject: mediaId,
-          data: { mediaId, containerId, decisionId: command.transactionId },
-        },
-      ],
-    };
-  });
+  await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 15_000 },
+    async (tx, command) => {
+      const changed = await rejectImportedMedia.run(tx, {
+        route,
+        media_id: mediaId,
+        decision: `source-url:${command.transactionId}`,
+        transaction_id: command.transactionId,
+      });
+      if (!changed) throw new Error('Growth media rejection did not commit its terminal anchor');
+      return {
+        value: mediaId,
+        events: [
+          {
+            type: 'com.rezics.content.media.rejected.v1',
+            subject: mediaId,
+            data: { mediaId, containerId, decisionId: command.transactionId },
+          },
+        ],
+      };
+    },
+  );
 }
 
 async function createMediaDependencies() {

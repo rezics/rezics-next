@@ -101,12 +101,13 @@ export async function purgeExpiredMemberDeletion(
   return runCommand<{ purged: boolean }>(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: actorAccountId },
       partition,
       deadline,
       clock,
       authorization,
       receipt: {
-        actorAccountId,
         kind,
         key: normalizeCommandKey({ kind: 'account', id: actorAccountId }, deletionId),
         digest: createHash('sha256')

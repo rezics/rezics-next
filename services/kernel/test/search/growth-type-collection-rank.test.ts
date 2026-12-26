@@ -285,12 +285,16 @@ test('rank owner atomically moves both type revisions and retains withdrawal aga
     },
   });
   const settle = async (epoch: number, action: IndexAction) => {
-    const result = await runCommand(f.pool, { partition: 0, deadline: Date.now() + 10_000 }, async (tx) => {
-      const count = await settleTypeCollectionRank(tx, { physicalTarget: f.target, incarnation: f.incarnation }, [
-        typeCollectionRankEffect(epoch, action),
-      ]);
-      return count ? { value: count, events: [{ type: 'com.rezics.test.updated.v1', data: {} }] } : noEffect(0);
-    });
+    const result = await runCommand(
+      f.pool,
+      { maintenance: true, partition: 0, deadline: Date.now() + 10_000 },
+      async (tx) => {
+        const count = await settleTypeCollectionRank(tx, { physicalTarget: f.target, incarnation: f.incarnation }, [
+          typeCollectionRankEffect(epoch, action),
+        ]);
+        return count ? { value: count, events: [{ type: 'com.rezics.test.updated.v1', data: {} }] } : noEffect(0);
+      },
+    );
     return result.value;
   };
   const published = async () => {

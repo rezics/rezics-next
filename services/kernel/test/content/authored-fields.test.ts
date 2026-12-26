@@ -76,7 +76,8 @@ async function command<T>(
       partition: partitionOf(resource.route),
       deadline: Date.now() + 120_000,
       authorization,
-      basis: { actorAccountId: actorId, clientId: actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: actorId },
+      basis: { clientId: actor.clientId, requestedBy: null },
     },
     async (tx) => {
       const value = await work(tx);
@@ -173,16 +174,24 @@ test('an authored document is appended inside the authorized subject command and
 test('append requires the subject partition and current execute authorization', async () => {
   const value = input();
   await expect(
-    runCommand(db.pool, { partition: partitionOf(route + 16), deadline: Date.now() + 10_000 }, async (tx) => {
-      await expect(appendAuthoredField(tx, value)).rejects.toThrow();
-      return { value: null, events: [{ type: 'com.rezics.test.imported.v1', data: {} }] };
-    }),
+    runCommand(
+      db.pool,
+      { maintenance: true, partition: partitionOf(route + 16), deadline: Date.now() + 10_000 },
+      async (tx) => {
+        await expect(appendAuthoredField(tx, value)).rejects.toThrow();
+        return { value: null, events: [{ type: 'com.rezics.test.imported.v1', data: {} }] };
+      },
+    ),
   ).resolves.toMatchObject({ value: null });
   await expect(
-    runCommand(db.pool, { partition: partitionOf(route), deadline: Date.now() + 10_000 }, async (tx) => {
-      await expect(appendAuthoredField(tx, value)).rejects.toThrow(/authorization/i);
-      return { value: null, events: [{ type: 'com.rezics.test.imported.v1', data: {} }] };
-    }),
+    runCommand(
+      db.pool,
+      { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 10_000 },
+      async (tx) => {
+        await expect(appendAuthoredField(tx, value)).rejects.toThrow(/authorization/i);
+        return { value: null, events: [{ type: 'com.rezics.test.imported.v1', data: {} }] };
+      },
+    ),
   ).resolves.toMatchObject({ value: null });
   await command(async (tx) => {
     await expect(appendAuthoredField(tx, { ...value, candidate: newId(route + 1) })).rejects.toThrow(/route/i);
@@ -446,7 +455,8 @@ async function creationCommand<T>(anchor: string, work: (tx: CommandTransaction)
       partition: partitionOf(route),
       deadline: Date.now() + 10_000,
       authorization: binding,
-      basis: { actorAccountId: actorId, clientId: creationActor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: actorId },
+      basis: { clientId: creationActor.clientId, requestedBy: null },
     },
     async (tx, command) => {
       expect(currentCommand(tx).authorization).toMatchObject({ action: propose, resource: global, mode: 'execute' });

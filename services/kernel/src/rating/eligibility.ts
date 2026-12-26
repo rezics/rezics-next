@@ -73,9 +73,10 @@ export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCa
       await (capabilities?.command ?? runCommand)(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: accountId },
           partition: partitionOf(route),
           receipt: {
-            actorAccountId: accountId,
             kind: 'rating.voter-eligibility.event',
             key: createHash('sha256')
               .update(canonicalize([event.source, event.id])!)

@@ -43,7 +43,7 @@ for (const [name, reason, code] of failures) {
       })
       .get('/command', { detail: { ...detail, operationId: 'probe.command' } }, async () => {
         try {
-          await runCommand(seam, { partition: 0, deadline: Date.now() + 100 }, async () => {
+          await runCommand(seam, { maintenance: true, partition: 0, deadline: Date.now() + 100 }, async () => {
             throw new Error('A failed checkout must never reach the command body');
           });
           throw new Error('Expected command unavailability');

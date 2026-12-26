@@ -268,7 +268,7 @@ test('the content initiator reader accepts only the committed operation source a
     let value!: T;
     const complete = new Error('Read complete; roll back without publishing an event');
     try {
-      await runCommand(fixture.pool, { partition }, async (tx, { time }) => {
+      await runCommand(fixture.pool, { maintenance: true, partition }, async (tx, { time }) => {
         // Receipt-free inspection has no command principal to bind the wrapper's ring.
         bindReceiptKeys(tx, receiptKeysFor(fixture.pool));
         value = await read(tx, time);
@@ -826,7 +826,9 @@ test('a lost first cleanup checkpoint replays the same 32 receipts before contin
   );
   expect(events.rows).toEqual([{ events: 62, receipts: 62 }]);
   expect(await client.getEvent(started.workflowId, 'progress', -1)).toEqual({
-    processedPosts: 31, erasedRevisions: 31, steps: 1,
+    processedPosts: 31,
+    erasedRevisions: 31,
+    steps: 1,
   });
 });
 
@@ -877,7 +879,7 @@ test('every measured revision erasure is a HOT update while another backend hold
   async function eraseRun(target: typeof db, scale: number, repetition: number, measured: boolean): Promise<void> {
     const value = values.get(repetition)!;
     try {
-      await runCommand(target.pool, { partition }, async (tx) => {
+      await runCommand(target.pool, { maintenance: true, partition }, async (tx) => {
         const before = measured
           ? await tx.query<{ updated: string; hot: string }>(
               `SELECT pg_stat_get_xact_tuples_updated('content.revision'::regclass) AS updated,
@@ -1064,7 +1066,7 @@ test('checkGrowth proves fixed native erasure pages against unrelated and same-p
       async operation(target, _scale, repetition) {
         const selected = fixedScopes.get(repetition)!;
         try {
-          await runCommand(target.pool, { partition }, async (tx) => {
+          await runCommand(target.pool, { maintenance: true, partition }, async (tx) => {
             // This receipt-free measurement still invokes the native page-receipt reader.
             bindReceiptKeys(tx, receiptKeysFor(target.pool));
             expect(configuredReceiptKeys(tx)).toEqual(receiptKeys);

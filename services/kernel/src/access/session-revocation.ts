@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
-import { runCommand, type CommandOutcome } from '../command/command.ts';
+import { principalCommandIdentity, runCommand, type CommandOutcome } from '../command/command.ts';
 import type { Access, AccessContext, AccountActor } from '../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { readAccount } from './account-data.ts';
@@ -111,11 +111,11 @@ export function createSessionRevocationCommands(config: { pool: Pool; access: Ac
         config.pool,
         {
           partition,
-          basis,
+          ...principalCommandIdentity(actor),
           deadline: context.deadline,
           clock: config.clock,
           authorization,
-          receipt: { actorAccountId: actor.accountId, kind: 'access.account.revoke-sessions', key: input.key, digest },
+          receipt: { kind: 'access.account.revoke-sessions', key: input.key, digest },
         },
         async (tx, { transactionId }) => {
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:revocation`, route);

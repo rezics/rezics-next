@@ -159,8 +159,8 @@ async function changeProgress(pool: Pool, accountId: string, phase: string, bloc
     pool,
     {
       partition: partitionOf(route),
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-commerce-erasure',
         requestedBy: null,
       },
@@ -196,8 +196,8 @@ export async function prepareCommerceOrderRetention(pool: Pool, input: { orderId
     pool,
     {
       partition: partitionOf(route),
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-commerce-erasure-fixture',
         requestedBy: null,
       },
@@ -281,8 +281,8 @@ export async function advanceCommerceErasure(
     pool,
     {
       partition: partitionOf(route),
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-commerce-erasure',
         requestedBy: null,
       },
@@ -301,10 +301,13 @@ export async function advanceCommerceErasure(
       if (progress.phase === 'none') return noEffect('none' as const);
       const remainingBlocker = withoutPaymentProfileBlocker(progress.blocker);
       const providerCustodyCleared =
-        remainingBlocker !== undefined &&
-        (await paymentProfileCustody.run(tx, key))?.hasProfile === false;
+        remainingBlocker !== undefined && (await paymentProfileCustody.run(tx, key))?.hasProfile === false;
       const updatedBlocker = providerCustodyCleared ? (remainingBlocker ?? COMMERCE_CUSTODY_BLOCKER) : progress.blocker;
-      const erasedAccountEvent = { type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } };
+      const erasedAccountEvent = {
+        type: 'com.rezics.access.account-updated.v1',
+        subject: accountId,
+        data: { accountId },
+      };
       if (progress.phase === 'pending') {
         if (!providerCustodyCleared) return noEffect('pending' as const);
         await checkpoint.run(tx, checkpointInput(key, progress, progress.cursor, 'pending', updatedBlocker));
@@ -601,16 +604,16 @@ export async function advanceCommerceErasure(
   return result.value;
 }
 
-export function registerCommerceErasure({ pool, client, addEffects }: WorkContext, paymentProfiles?: BuyerPaymentMethodsRail) {
-  const advance = DBOS.registerStep(
-    (accountId: string) => advanceCommerceErasure(pool, accountId, paymentProfiles),
-    {
-      name: 'commerce.erasure.advance',
-      retriesAllowed: true,
-      maxAttempts: 5,
-      intervalSeconds: 1,
-    },
-  );
+export function registerCommerceErasure(
+  { pool, client, addEffects }: WorkContext,
+  paymentProfiles?: BuyerPaymentMethodsRail,
+) {
+  const advance = DBOS.registerStep((accountId: string) => advanceCommerceErasure(pool, accountId, paymentProfiles), {
+    name: 'commerce.erasure.advance',
+    retriesAllowed: true,
+    maxAttempts: 5,
+    intervalSeconds: 1,
+  });
   const retentionDeadline = DBOS.registerStep(
     async (accountId: string) => {
       const route = routeForAccount(accountId);

@@ -186,7 +186,7 @@ export async function applyForeignFollowNewTarget(
   if (current === null) return false;
   if (!current) {
     const reopened = await withMappingFollowWork(frame, sourceCopy, () =>
-      run(pool, { partition: source.partition, deadline }, async (tx) => {
+      run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx) => {
         const result = await tx.query(refresh.sql, [
           source.partition,
           job.jobId,
@@ -212,7 +212,7 @@ export async function applyForeignFollowNewTarget(
     () =>
       run<IdentityNativeReceipt | 'applied' | 'waiting'>(
         pool,
-        { partition: target, deadline },
+        { maintenance: true, partition: target, deadline },
         async (tx, { transactionId }) => {
           const [prior] = (
             await tx.query<{
@@ -281,7 +281,7 @@ export async function applyForeignFollowNewTarget(
   if (outcome.value === 'applied') return true;
   const receipt = outcome.value;
   const saved = await withMappingFollowWork(frame, sourceCopy, () =>
-    run(pool, { partition: source.partition, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx, { transactionId }) => {
       const result = await tx.query(copy.sql, [
         source.partition,
         job.jobId,

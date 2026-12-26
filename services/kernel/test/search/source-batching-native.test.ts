@@ -130,7 +130,7 @@ async function checkpoint(consumer: string) {
 }
 async function invalidate(selected: string[]) {
   return (
-    await runCommand(pool, { partition }, async () => ({
+    await runCommand(pool, { maintenance: true, partition }, async () => ({
       value: null,
       events: selected.map((id) => ({ type: 'com.rezics.subject.created.v1', subject: id, data: { id } })),
     }))
@@ -232,7 +232,7 @@ for (const failure of [true])
     const probe = observed(async (_, ordinal) => {
       if (ordinal === 1)
         advanced = (
-          await runCommand(pool, { partition }, async () => ({
+          await runCommand(pool, { maintenance: true, partition }, async () => ({
             value: null,
             events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
           }))

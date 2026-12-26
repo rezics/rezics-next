@@ -175,7 +175,8 @@ test('private Knowledge attachments stay on their originals through published me
         const job = await identityEpochStore().prepareAdmission(
           pool,
           {
-            basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+            principal: { kind: 'account' as const, id: actor.accountId },
+            basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
             authorizationFor: () =>
               accessCommandAuthorization(
                 system.access,

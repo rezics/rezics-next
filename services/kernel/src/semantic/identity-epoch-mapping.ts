@@ -631,7 +631,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
     if (outputs.length > 2 || outputs.some((o) => o.count > 4096)) throw stale();
     const initialized = await runCommand(
       pool,
-      { partition: identityJobPartition(job), deadline: Date.now() + 5000 },
+      { maintenance: true, partition: identityJobPartition(job), deadline: Date.now() + 5000 },
       async (tx, { transactionId }) => {
         const locked = await lock(tx, job, saved, measured);
         if (locked) return noEffect(null);
@@ -684,65 +684,73 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   const controlHome = identityJobPartition(job);
   const enrollment = proposed.action === 'enroll' ? getOutputKey(proposed) : null;
   // The pending intent commits before any other home is visited. Competing deliveries use the same unit/hash.
-  const intended = await runCommand(pool, { partition: controlHome, deadline: Date.now() + 5000 }, async (tx) => {
-    const current = await lock(tx, job, saved, measured);
-    if (!current || current.unit !== head.unit) return noEffect(false);
-    const key = String(head.unit + 1);
-    const previous = (
+  const intended = await runCommand(
+    pool,
+    { maintenance: true, partition: controlHome, deadline: Date.now() + 5000 },
+    async (tx) => {
+      const current = await lock(tx, job, saved, measured);
+      if (!current || current.unit !== head.unit) return noEffect(false);
+      const key = String(head.unit + 1);
+      const previous = (
+        await query(
+          tx,
+          measured,
+          `SELECT plan_digest FROM semantic.identity_epoch_mapping_plan WHERE partition_no=$1 AND job_id=$2 AND unit=$3`,
+          [controlHome, job.jobId, head.unit + 1],
+        )
+      ).rows[0];
+      if (previous) {
+        if (previous.plan_digest !== digest) throw stale();
+        return noEffect(true);
+      }
+      bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
+      // A withdrawn original still awaits its final Mapping stamp after
+      // directory promotion. Follow must receive only the authoritative unit.
+      let follow: IdentityChange | null = null;
+      if (proposed.action === 'mapping') {
+        if (!current.change || hash(current.change) !== hash(head.change)) throw stale();
+        if (!current.change.enroll) follow = current.change;
+      } else if (enrollment?.phase === 'ack') {
+        const prior = getOutputKey(current);
+        if (
+          prior.phase !== 'promote' ||
+          !prior.previousTerminal ||
+          hash({ ...prior, phase: 'ack' }) !== hash(enrollment)
+        )
+          throw stale();
+        follow = { original: prior.original, previousTerminal: prior.previousTerminal, terminal: prior.terminal };
+      }
       await query(
         tx,
         measured,
-        `SELECT plan_digest FROM semantic.identity_epoch_mapping_plan WHERE partition_no=$1 AND job_id=$2 AND unit=$3`,
-        [controlHome, job.jobId, head.unit + 1],
-      )
-    ).rows[0];
-    if (previous) {
-      if (previous.plan_digest !== digest) throw stale();
-      return noEffect(true);
-    }
-    bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
-    // A withdrawn original still awaits its final Mapping stamp after
-    // directory promotion. Follow must receive only the authoritative unit.
-    let follow: IdentityChange | null = null;
-    if (proposed.action === 'mapping') {
-      if (!current.change || hash(current.change) !== hash(head.change)) throw stale();
-      if (!current.change.enroll) follow = current.change;
-    } else if (enrollment?.phase === 'ack') {
-      const prior = getOutputKey(current);
-      if (prior.phase !== 'promote' || !prior.previousTerminal || hash({ ...prior, phase: 'ack' }) !== hash(enrollment))
-        throw stale();
-      follow = { original: prior.original, previousTerminal: prior.previousTerminal, terminal: prior.terminal };
-    }
-    await query(
-      tx,
-      measured,
-      `INSERT INTO semantic.identity_epoch_mapping_plan
+        `INSERT INTO semantic.identity_epoch_mapping_plan
       (partition_no,job_id,unit,plan_digest,home,follow_classified,follow_original,follow_previous_terminal,follow_terminal)
       VALUES($1,$2,$3,$4,$5,true,$6,$7,$8)`,
-      [
-        controlHome,
-        job.jobId,
-        head.unit + 1,
-        digest,
-        proposed.home,
-        follow?.original ?? null,
-        follow?.previousTerminal ?? null,
-        follow?.terminal ?? null,
-      ],
-    );
-    await query(
-      tx,
-      measured,
-      `INSERT INTO semantic.identity_epoch_effect_receipt(partition_no,job_id,step,effect_key,kind) VALUES($1,$2,'mapping',$3,$4)`,
-      [
-        controlHome,
-        job.jobId,
-        key,
-        proposed.action.includes('remove') ? 'remove' : proposed.action === 'source' ? 'pending-fence' : 'add',
-      ],
-    );
-    return { value: true, events: [wake(job, controlHome)] };
-  });
+        [
+          controlHome,
+          job.jobId,
+          head.unit + 1,
+          digest,
+          proposed.home,
+          follow?.original ?? null,
+          follow?.previousTerminal ?? null,
+          follow?.terminal ?? null,
+        ],
+      );
+      await query(
+        tx,
+        measured,
+        `INSERT INTO semantic.identity_epoch_effect_receipt(partition_no,job_id,step,effect_key,kind) VALUES($1,$2,'mapping',$3,$4)`,
+        [
+          controlHome,
+          job.jobId,
+          key,
+          proposed.action.includes('remove') ? 'remove' : proposed.action === 'source' ? 'pending-fence' : 'add',
+        ],
+      );
+      return { value: true, events: [wake(job, controlHome)] };
+    },
+  );
   if (!intended.value) {
     return (await readProgress(pool, job, measured)).progress;
   }
@@ -783,76 +791,80 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   if (!local && enrollment) await advanceOutputEnrollment(pool, job, saved, enrollment, measured);
   if (!local) {
     const published = await publishedMappingPoints(pool, proposed.home, previous.retained, measured);
-    await runCommand(pool, { partition: proposed.home, deadline: Date.now() + 5000 }, async (tx, { transactionId }) => {
-      const existing = (
+    await runCommand(
+      pool,
+      { maintenance: true, partition: proposed.home, deadline: Date.now() + 5000 },
+      async (tx, { transactionId }) => {
+        const existing = (
+          await query(
+            tx,
+            measured,
+            `SELECT plan_digest FROM semantic.identity_epoch_mapping_effect WHERE partition_no=$1 AND job_id=$2 AND unit=$3 FOR UPDATE`,
+            [proposed.home, job.jobId, head.unit + 1],
+          )
+        ).rows[0];
+        if (existing) {
+          if (existing.plan_digest !== digest) throw stale();
+          return noEffect(null);
+        }
+        bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
         await query(
           tx,
           measured,
-          `SELECT plan_digest FROM semantic.identity_epoch_mapping_effect WHERE partition_no=$1 AND job_id=$2 AND unit=$3 FOR UPDATE`,
-          [proposed.home, job.jobId, head.unit + 1],
-        )
-      ).rows[0];
-      if (existing) {
-        if (existing.plan_digest !== digest) throw stale();
-        return noEffect(null);
-      }
-      bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
-      await query(
-        tx,
-        measured,
-        `INSERT INTO semantic.identity_epoch_mapping_effect(partition_no,job_id,unit,job_epoch,scope_digest,plan_digest,transaction_id) VALUES($1,$2,$3,$4,$5,$6,$7)`,
-        [proposed.home, job.jobId, head.unit + 1, job.epoch.toString(), saved.scope_digest, digest, transactionId],
-      );
-      const sources = new Set<string>();
-      mappingSourceFrames.set(tx, {
-        decision,
-        targets: sources,
-        unit: head.unit + 1,
-        planDigest: digest,
-        foreignUnregistered,
-      });
-      let result: Plan;
-      const events: CommandEvent[] = [wake(job, proposed.home)];
-      try {
-        result = await apply(tx, job, saved, head, proposed, point, published, measured, transactionId, events);
-      } finally {
-        mappingSourceFrames.delete(tx);
-      }
-      await query(
-        tx,
-        measured,
-        `INSERT INTO semantic.identity_epoch_mapping_payload(partition_no,job_id,unit,result) VALUES($1,$2,$3,$4)`,
-        [proposed.home, job.jobId, head.unit + 1, json(result)],
-      );
-      recordIdentityEpochNativeCommit(tx, 'mapping');
-      if (sources.size) {
-        // FIFO callbacks capture the final Source after its writes and the real
-        // native commit row, before the command's receipt and outbox are written.
-        registerCommandCallback(tx, async (frameTransactionId) => {
-          if (frameTransactionId !== transactionId || currentCommand(tx).partition !== proposed.home) throw stale();
-          const sourceOriginal = proposed.action === 'source' ? (head.change?.original ?? null) : null;
-          const captured = await query(
-            tx,
-            measured,
-            `SELECT semantic.capture_identity_epoch_source_image($1,$2,$3,$4,$5,$6,$7::uuid,$8::text) AS digest`,
-            [
-              proposed.home,
-              job.jobId,
-              job.epoch.toString(),
-              head.unit + 1,
-              saved.scope_digest,
-              transactionId,
-              sourceOriginal,
-              proposed.action === 'source' ? 'source' : null,
-            ],
-          );
-          const image = captured.rows[0]?.digest;
-          if (captured.rowCount !== 1 || !Buffer.isBuffer(image) || image.length !== 32)
-            throw unavailable('Native mapping Source image lacks exact same-frame custody');
+          `INSERT INTO semantic.identity_epoch_mapping_effect(partition_no,job_id,unit,job_epoch,scope_digest,plan_digest,transaction_id) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+          [proposed.home, job.jobId, head.unit + 1, job.epoch.toString(), saved.scope_digest, digest, transactionId],
+        );
+        const sources = new Set<string>();
+        mappingSourceFrames.set(tx, {
+          decision,
+          targets: sources,
+          unit: head.unit + 1,
+          planDigest: digest,
+          foreignUnregistered,
         });
-      }
-      return { value: null, events };
-    });
+        let result: Plan;
+        const events: CommandEvent[] = [wake(job, proposed.home)];
+        try {
+          result = await apply(tx, job, saved, head, proposed, point, published, measured, transactionId, events);
+        } finally {
+          mappingSourceFrames.delete(tx);
+        }
+        await query(
+          tx,
+          measured,
+          `INSERT INTO semantic.identity_epoch_mapping_payload(partition_no,job_id,unit,result) VALUES($1,$2,$3,$4)`,
+          [proposed.home, job.jobId, head.unit + 1, json(result)],
+        );
+        recordIdentityEpochNativeCommit(tx, 'mapping');
+        if (sources.size) {
+          // FIFO callbacks capture the final Source after its writes and the real
+          // native commit row, before the command's receipt and outbox are written.
+          registerCommandCallback(tx, async (frameTransactionId) => {
+            if (frameTransactionId !== transactionId || currentCommand(tx).partition !== proposed.home) throw stale();
+            const sourceOriginal = proposed.action === 'source' ? (head.change?.original ?? null) : null;
+            const captured = await query(
+              tx,
+              measured,
+              `SELECT semantic.capture_identity_epoch_source_image($1,$2,$3,$4,$5,$6,$7::uuid,$8::text) AS digest`,
+              [
+                proposed.home,
+                job.jobId,
+                job.epoch.toString(),
+                head.unit + 1,
+                saved.scope_digest,
+                transactionId,
+                sourceOriginal,
+                proposed.action === 'source' ? 'source' : null,
+              ],
+            );
+            const image = captured.rows[0]?.digest;
+            if (captured.rowCount !== 1 || !Buffer.isBuffer(image) || image.length !== 32)
+              throw unavailable('Native mapping Source image lacks exact same-frame custody');
+          });
+        }
+        return { value: null, events };
+      },
+    );
     local = (await readUnit(pool, job, proposed.home, head.unit + 1, digest, measured)).effect;
   }
   if (!local || local.scope_digest !== saved.scope_digest) throw unavailable();
@@ -862,39 +874,43 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
     if (latest.unit > head.unit) return latest.progress;
     throw unavailable();
   }
-  await runCommand(pool, { partition: controlHome, deadline: Date.now() + 5000 }, async (tx, { transactionId }) => {
-    const current = await lock(tx, job, saved, measured);
-    if (!current || current.unit !== head.unit) return noEffect(null);
-    bindSemanticProducerRoles(tx, mergedRoles(saved.roles, payload.payload?.roles));
-    const recorded = await query(
-      tx,
-      measured,
-      `UPDATE semantic.identity_epoch_effect_receipt SET native_partition=$4,native_epoch=$5,native_position=$6,native_transaction_id=$7 WHERE partition_no=$1 AND job_id=$2 AND step='mapping' AND effect_key=$3 AND native_transaction_id IS NULL RETURNING effect_key`,
-      [
+  await runCommand(
+    pool,
+    { maintenance: true, partition: controlHome, deadline: Date.now() + 5000 },
+    async (tx, { transactionId }) => {
+      const current = await lock(tx, job, saved, measured);
+      if (!current || current.unit !== head.unit) return noEffect(null);
+      bindSemanticProducerRoles(tx, mergedRoles(saved.roles, payload.payload?.roles));
+      const recorded = await query(
+        tx,
+        measured,
+        `UPDATE semantic.identity_epoch_effect_receipt SET native_partition=$4,native_epoch=$5,native_position=$6,native_transaction_id=$7 WHERE partition_no=$1 AND job_id=$2 AND step='mapping' AND effect_key=$3 AND native_transaction_id IS NULL RETURNING effect_key`,
+        [
+          controlHome,
+          job.jobId,
+          String(head.unit + 1),
+          proposed.home,
+          local.native_epoch,
+          local.native_position,
+          local.transaction_id,
+        ],
+      );
+      if (recorded.rowCount !== 1) throw stale();
+      const advanced = await query(tx, measured, advanceHead.sql, [
         controlHome,
         job.jobId,
-        String(head.unit + 1),
-        proposed.home,
-        local.native_epoch,
-        local.native_position,
-        local.transaction_id,
-      ],
-    );
-    if (recorded.rowCount !== 1) throw stale();
-    const advanced = await query(tx, measured, advanceHead.sql, [
-      controlHome,
-      job.jobId,
-      head.unit + 1,
-      json(payload.frontier),
-      json(payload.change),
-      json(payload.payload),
-      json(payload.outputs),
-      transactionId,
-    ]);
-    if (advanced.rowCount !== 1) throw stale();
-    await saveStep(tx, job, saved.scope_digest, payload.frontier, measured);
-    return { value: null, events: [wake(job, controlHome)] };
-  });
+        head.unit + 1,
+        json(payload.frontier),
+        json(payload.change),
+        json(payload.payload),
+        json(payload.outputs),
+        transactionId,
+      ]);
+      if (advanced.rowCount !== 1) throw stale();
+      await saveStep(tx, job, saved.scope_digest, payload.frontier, measured);
+      return { value: null, events: [wake(job, controlHome)] };
+    },
+  );
   const current = await readProgress(pool, job, measured);
   if (current.progress.state === 'complete') {
     await cleanCustodiedPayload(pool, job, current.unit, measured, saved.roles);
@@ -2017,7 +2033,7 @@ async function cleanCustodiedPayload(
       ).rows[0],
   );
   if (!saved?.native_transaction_id) throw unavailable('Mapping payload lacks released control custody');
-  await runCommand(pool, { partition: saved.home, deadline: Date.now() + 5000 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: saved.home, deadline: Date.now() + 5000 }, async (tx) => {
     const removed = await query(
       tx,
       measured,
@@ -2528,7 +2544,7 @@ async function advanceOutputEnrollment(pool: Pool, job: IdentityJobRef, saved: S
   const phase = key.phase;
   await runCommand(
     pool,
-    { partition: control ? key.control : homeOf(key.original), deadline: Date.now() + 5000 },
+    { maintenance: true, partition: control ? key.control : homeOf(key.original), deadline: Date.now() + 5000 },
     async (tx, { transactionId }) => {
       await admitEnrollment(tx, job, key, measured);
       const current = control

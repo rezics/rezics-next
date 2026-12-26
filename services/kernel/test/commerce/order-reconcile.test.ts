@@ -36,7 +36,7 @@ async function recordedOrder(person = buyer, session = true) {
     revision: 1,
     contentEdition: null,
   };
-  await runCommand(f.pool, { partition: partitionOf(route) }, async (tx, command) => {
+  await runCommand(f.pool, { maintenance: true, partition: partitionOf(route) }, async (tx, command) => {
     const context = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
     await store.insertOrder(tx, route, { id, buyerAccountId: person.actor.accountId, offer }, context);
     if (session)

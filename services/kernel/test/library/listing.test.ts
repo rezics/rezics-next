@@ -68,7 +68,7 @@ async function sourceWrite(
   collectionId: string,
   body: (client: Parameters<typeof store.readCollection>[0], writeContext: ReturnType<typeof context>) => Promise<void>,
 ) {
-  await runCommand(pool, { partition: partitionOf(sourceRoute), clock }, async (tx, command) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(sourceRoute), clock }, async (tx, command) => {
     await body(tx, { time: authoritativeTimeValue(command.time), transactionId: command.transactionId });
     return {
       value: null,

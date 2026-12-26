@@ -300,7 +300,7 @@ test('default Content dispatch requires a complete native rebuild before acknowl
 
     const initial = await counter(partition);
     await expect(
-      runCommand(pool, { partition }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition }, async (tx) => {
         await tx.query(
           `UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1
            WHERE route=$1 AND subject_id=$2`,
@@ -382,7 +382,7 @@ test('default Content dispatch requires a complete native rebuild before acknowl
     const continued = (await notifications(partition)).find((e) => e.type === CANONICAL_GENERATION_REBUILD_CONTINUED)!;
     expect(continued.data).toEqual(first);
 
-    await runCommand(pool, { partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
       const row = (
         await tx.query<{ revision: string }>(
           `UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1
@@ -429,7 +429,7 @@ test('default Content dispatch requires a complete native rebuild before acknowl
       )
     ).rows[0]!.partition;
     const [removed] = await insertSubjects(f.db.admin, [emptyHome]);
-    await runCommand(pool, { partition: emptyHome }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: emptyHome }, async (tx) => {
       await tx.query("SET LOCAL semantic.erasure_cleanup='on'");
       const key = [emptyHome * 16, removed];
       await tx.query('DELETE FROM semantic.search_selection_state WHERE route=$1 AND subject_id=$2', key);

@@ -145,7 +145,12 @@ async function verifyPage(f: AccountErasureFixture, barrier: HistoryBarrier, art
   if (!source || !receipt) throw new Error('Native Source or receiving custody unavailable');
   const verified = await runCommand(
     f.db.pool,
-    { partition: partitionOf(barrier.accountRoute), basis, deadline: Date.now() + 5000 },
+    {
+      partition: partitionOf(barrier.accountRoute),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      deadline: Date.now() + 5000,
+    },
     async (tx) =>
       noEffect(
         (await verifySubjectErasureSourceProof(tx, barrier, source)) &&

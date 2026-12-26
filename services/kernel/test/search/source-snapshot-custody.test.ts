@@ -18,7 +18,7 @@ test('a wrong-home empty source observation cannot delete or acknowledge another
   let listingCalls = 0;
   await createSubjectIndex(native, prefix, 1);
   try {
-    const committed = await runCommand(pool, { partition }, async () => ({
+    const committed = await runCommand(pool, { maintenance: true, partition }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.subject.created.v1', subject: id, data: { id } }],
     }));

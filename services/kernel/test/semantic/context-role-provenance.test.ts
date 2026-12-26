@@ -56,19 +56,27 @@ async function occurrences(tx: CommandTransaction, resource: { id: string; route
   return page;
 }
 async function enroll(resource: { id: string; route: number }, accountId: string) {
-  return runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx) => {
-    const rows = await occurrences(tx, resource, accountId);
-    const results = [];
-    for (const row of rows)
-      results.push(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row }));
-    const position = (
-      await tx.query<{ position: string }>(
-        'SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1',
-        [partitionOf(resource.route)],
-      )
-    ).rows[0]!.position;
-    return { value: { rows, results }, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
-  });
+  return runCommand(
+    single,
+    {
+      partition: partitionOf(resource.route),
+      principal: { kind: 'account', id: platform.actorAccountId },
+      basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+    },
+    async (tx) => {
+      const rows = await occurrences(tx, resource, accountId);
+      const results = [];
+      for (const row of rows)
+        results.push(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row }));
+      const position = (
+        await tx.query<{ position: string }>(
+          'SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1',
+          [partitionOf(resource.route)],
+        )
+      ).rows[0]!.position;
+      return { value: { rows, results }, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
+    },
+  );
 }
 async function relay(result: Awaited<ReturnType<typeof enroll>>) {
   const effect = createSemanticLocatorEffect(single);
@@ -460,7 +468,11 @@ test('Native Access Context creator new and former owner occurrences enroll exac
   const another = await f.person();
   const produced = await runCommand(
     single,
-    { partition: delivered.partition, basis: platform },
+    {
+      partition: delivered.partition,
+      principal: { kind: 'account', id: platform.actorAccountId },
+      basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+    },
     async (tx, { transactionId }) => {
       await tx.query(
         `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
@@ -687,23 +699,31 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
     FOR EACH ROW WHEN (NEW.route=${resource.route} AND NEW.side='new') EXECUTE FUNCTION public.interrupt_context_enrollment()`);
   try {
     await expect(
-      runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx, { transactionId }) => {
-        await tx.query(
-          `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+      runCommand(
+        single,
+        {
+          partition: partitionOf(resource.route),
+          principal: { kind: 'account', id: platform.actorAccountId },
+          basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+        },
+        async (tx, { transactionId }) => {
+          await tx.query(
+            `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
           VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-          [resource.route, resource.id, holder.accountId, transactionId],
-        );
-        rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
-        expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
-          'pending',
-        );
-        const position = (
-          await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
-            partitionOf(resource.route),
-          ])
-        ).rows[0]!.position;
-        return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
-      }),
+            [resource.route, resource.id, holder.accountId, transactionId],
+          );
+          rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
+          expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
+            'pending',
+          );
+          const position = (
+            await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
+              partitionOf(resource.route),
+            ])
+          ).rows[0]!.position;
+          return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
+        },
+      ),
     ).rejects.toMatchObject({
       name: 'CommandCommitUncertainError',
       partition: partitionOf(resource.route),
@@ -732,20 +752,36 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
   // A genuine row can still be pending when invoked in a different physical home.
   const source = (await enroll(resource, creator.accountId)).value.rows[0]!;
   const otherRoute = (resource.route + 16) % 65536;
-  await runCommand(single, { partition: partitionOf(otherRoute), basis: platform }, async (tx) => {
-    expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: source })).toEqual({
-      state: 'pending',
-    });
-    return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: '0' } }] };
-  });
-  await runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx) => {
-    // Missing key is a Source lookup case; this altered input is deliberately not an Access receipt.
-    expect(
-      await enrollContextRoleProvenance(tx, {
-        route: resource.route,
-        occurrence: { ...source, resourceId: newId(resource.route) },
-      }),
-    ).toEqual({ state: 'pending' });
-    return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: '0' } }] };
-  });
+  await runCommand(
+    single,
+    {
+      partition: partitionOf(otherRoute),
+      principal: { kind: 'account', id: platform.actorAccountId },
+      basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+    },
+    async (tx) => {
+      expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: source })).toEqual({
+        state: 'pending',
+      });
+      return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: '0' } }] };
+    },
+  );
+  await runCommand(
+    single,
+    {
+      partition: partitionOf(resource.route),
+      principal: { kind: 'account', id: platform.actorAccountId },
+      basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+    },
+    async (tx) => {
+      // Missing key is a Source lookup case; this altered input is deliberately not an Access receipt.
+      expect(
+        await enrollContextRoleProvenance(tx, {
+          route: resource.route,
+          occurrence: { ...source, resourceId: newId(resource.route) },
+        }),
+      ).toEqual({ state: 'pending' });
+      return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: '0' } }] };
+    },
+  );
 });

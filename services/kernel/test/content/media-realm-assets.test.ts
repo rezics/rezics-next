@@ -167,7 +167,7 @@ test('native Realm management selects only matching available same-Realm uploade
     deadline: Date.now() + 30_000,
   });
   await expect(
-    runCommand(fixture.db.pool, { partition: partitionOf(routeOf(realmId)!) }, async (tx) => {
+    runCommand(fixture.db.pool, { maintenance: true, partition: partitionOf(routeOf(realmId)!) }, async (tx) => {
       await claimRealmPresentationMedia(tx, { realmId, author: actor, avatarMediaId: icon, bannerMediaId: banner });
       throw new Error('Standalone claim must never execute');
     }),

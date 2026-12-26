@@ -60,11 +60,12 @@ export async function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: s
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: 0,
       deadline,
       authorization,
       receipt: {
-        actorAccountId: accountId,
         kind: 'access.local-catalogue.reviewed-person-merge',
         key: accountId,
         digest,
@@ -141,22 +142,26 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
   let replayed = false;
   for (let conflict = 0; conflict < 3; conflict++) {
     try {
-      await runCommand(pool, { partition: 0, deadline, authorization }, async (tx, { transactionId }) => {
-        const installed = await install.run(tx, {
-          route: PLATFORM_RESOURCE.route,
-          resource_id: PLATFORM_RESOURCE.id,
-          account_id: accountId,
-          role: PLATFORM_GOVERNANCE_ROLE,
-          transaction_id: transactionId,
-        });
-        if (!installed) throw new BootstrapGovernanceUnavailableError();
-        return {
-          value,
-          events: [
-            { type: 'com.rezics.access.governance.bootstrapped.v1', subject: PLATFORM_RESOURCE.id, data: value },
-          ],
-        };
-      });
+      await runCommand(
+        pool,
+        { maintenance: true, partition: 0, deadline, authorization },
+        async (tx, { transactionId }) => {
+          const installed = await install.run(tx, {
+            route: PLATFORM_RESOURCE.route,
+            resource_id: PLATFORM_RESOURCE.id,
+            account_id: accountId,
+            role: PLATFORM_GOVERNANCE_ROLE,
+            transaction_id: transactionId,
+          });
+          if (!installed) throw new BootstrapGovernanceUnavailableError();
+          return {
+            value,
+            events: [
+              { type: 'com.rezics.access.governance.bootstrapped.v1', subject: PLATFORM_RESOURCE.id, data: value },
+            ],
+          };
+        },
+      );
       break;
     } catch (error) {
       if (error instanceof AlreadyBootstrapped) {

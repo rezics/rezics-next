@@ -209,14 +209,25 @@ test('the last owner pays the same late and locator cut as the coordinator', asy
       } finally {
         setup.release();
       }
-      await runCommand(db.pool, { partition: partitionOf(route), basis }, async (tx) => {
-        await tx.query('SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [route, accountId]);
-        await recordLateErasureItem(tx, copy);
-        return {
-          value: null,
-          events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
-        };
-      });
+      await runCommand(
+        db.pool,
+        {
+          partition: partitionOf(route),
+          principal: { kind: 'account', id: basis.actorAccountId },
+          basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+        },
+        async (tx) => {
+          await tx.query('SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
+            route,
+            accountId,
+          ]);
+          await recordLateErasureItem(tx, copy);
+          return {
+            value: null,
+            events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+          };
+        },
+      );
       expect(await status()).toMatchObject({
         completedAt: null,
         outstanding: { lateItems: true, effectsFrontier: held },

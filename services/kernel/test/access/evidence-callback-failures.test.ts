@@ -153,9 +153,10 @@ async function execute(authorization: CommandAuthorization, child?: string, type
     {
       partition: partitionOf(f.resource.route),
       deadline,
-      basis: { actorAccountId: f.actorId, clientId: f.actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: f.actorId },
+      basis: { clientId: f.actor.clientId, requestedBy: null },
       authorization,
-      receipt: { actorAccountId: f.actorId, kind: 'callback.test', key: crypto.randomUUID(), digest: Buffer.alloc(32) },
+      receipt: { kind: 'callback.test', key: crypto.randomUUID(), digest: Buffer.alloc(32) },
     },
     async (tx) => {
       await tx.query('INSERT INTO public.callback_effect VALUES ($1)', [child ?? newId(f.resource.route)]);

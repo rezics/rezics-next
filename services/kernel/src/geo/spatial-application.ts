@@ -2,7 +2,13 @@ import type { Pool } from 'pg';
 import { readNativeAccountStates } from '../access/account-authority.ts';
 import { admitGroup } from '../access/gates/admission.ts';
 import { resourceAuthorization } from '../access/resource-authorization.ts';
-import { authoritativeTimeValue, commandTime, runCommand, type CommandTransaction } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  commandTime,
+  runCommand,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { realmGovernanceAuthorization } from '../community/realm-governance.ts';
 import { readRealm, readRealmSettingsHead } from '../community/realm-read.ts';
@@ -200,11 +206,10 @@ export function createSpatialAnnotations(dependencies: Dependencies) {
       pool,
       {
         partition,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        ...principalCommandIdentity(actor),
         deadline,
         clock: dependencies.clock,
         receipt: {
-          actorAccountId: actor.accountId,
           kind: operation,
           key,
           digest: requestDigest(operation, actor, input),

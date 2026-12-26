@@ -226,6 +226,7 @@ test('wrong binding, foreign Pool, foreign home and foreign authoritative T neve
       runCommand(
         f.pool,
         {
+          maintenance: true,
           partition: foreign === 'home' ? (s.capture.partition + 1) % 4096 : s.capture.partition,
           deadline: Date.now() + 30000,
         },
@@ -296,18 +297,22 @@ test('missing staged disposition and uncertain foreign writer closure refuse rel
   await exhaust(s);
   await s.producer.seal(s.capture, work());
   const b = await binding(s.capture);
-  await runCommand(f.pool, { partition: s.capture.partition, deadline: Date.now() + 30000 }, async (tx) => {
-    const result = await lockPublicIdentityOutputCaptureDisposition(
-      tx,
-      { captureId: s.capture.captureId, holdId: b.holdId, bindingDigest: b.bindingDigest, disposition: b.accepted },
-      { ...work(), pool: f.pool, at: currentCommand(tx).time },
-    );
-    expect(result.status).toBe('unavailable');
-    return {
-      value: null,
-      events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
-    };
-  });
+  await runCommand(
+    f.pool,
+    { maintenance: true, partition: s.capture.partition, deadline: Date.now() + 30000 },
+    async (tx) => {
+      const result = await lockPublicIdentityOutputCaptureDisposition(
+        tx,
+        { captureId: s.capture.captureId, holdId: b.holdId, bindingDigest: b.bindingDigest, disposition: b.accepted },
+        { ...work(), pool: f.pool, at: currentCommand(tx).time },
+      );
+      expect(result.status).toBe('unavailable');
+      return {
+        value: null,
+        events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
+      };
+    },
+  );
   expect((await s.producer.enrollConsumer(s.capture, randomUUID(), work())).status).toBe('enrolled');
   expect(await s.producer.apply(s.capture, work())).toMatchObject({
     status: 'unavailable',
@@ -352,21 +357,25 @@ test('a failed atomic staged successor transition rolls native and Semantic rows
   expect(await count('transition', s.capture)).toBe(0);
   expect(await count('fence', s.capture)).toBe(0);
   const b = await binding(s.capture);
-  await runCommand(f.pool, { partition: s.capture.partition, deadline: Date.now() + 30000 }, async (tx) => {
-    expect(
-      (
-        await revalidateNativePublicCollectionOutputHold(tx, b, {
-          ...work(),
-          pool: f.pool,
-          at: currentCommand(tx).time,
-        })
-      ).status,
-    ).toBe('locked');
-    return {
-      value: null,
-      events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
-    };
-  });
+  await runCommand(
+    f.pool,
+    { maintenance: true, partition: s.capture.partition, deadline: Date.now() + 30000 },
+    async (tx) => {
+      expect(
+        (
+          await revalidateNativePublicCollectionOutputHold(tx, b, {
+            ...work(),
+            pool: f.pool,
+            at: currentCommand(tx).time,
+          })
+        ).status,
+      ).toBe('locked');
+      return {
+        value: null,
+        events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
+      };
+    },
+  );
   const applied = await s.producer.apply(s.capture, work());
   expect(applied.status).toBe('applied');
   const replay = await composePublicIdentityOutputCapture(config()).apply(s.capture, work());
@@ -579,19 +588,23 @@ test('Exact public COMPLETE output can be bound and held natively for the existi
     expect(page.rows.map((r) => r.storedSubjectId)).toEqual([subject]);
     expect(page.tuple.publication).toEqual(b.tuple.publication);
   }
-  await runCommand(f.pool, { partition: s.capture.partition, deadline: Date.now() + 30000 }, async (tx) => {
-    const locked = await lockNativePublicCollectionOutput(tx, b.tuple.identity, {
-      ...work(),
-      pool: f.pool,
-      at: currentCommand(tx).time,
-    });
-    expect(locked.status).toBe('locked');
-    if (locked.status === 'locked') expect(locked.tuple.publication).toEqual(b.tuple.publication);
-    return {
-      value: null,
-      events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
-    };
-  });
+  await runCommand(
+    f.pool,
+    { maintenance: true, partition: s.capture.partition, deadline: Date.now() + 30000 },
+    async (tx) => {
+      const locked = await lockNativePublicCollectionOutput(tx, b.tuple.identity, {
+        ...work(),
+        pool: f.pool,
+        at: currentCommand(tx).time,
+      });
+      expect(locked.status).toBe('locked');
+      if (locked.status === 'locked') expect(locked.tuple.publication).toEqual(b.tuple.publication);
+      return {
+        value: null,
+        events: [{ type: 'com.rezics.semantic.public-output.capture.v1', data: { captureId: s.capture.captureId } }],
+      };
+    },
+  );
   // Child deletion and owner retirement are independently guarded, before any canonical page is needed.
   for (const sql of [
     'DELETE FROM library.collection_source_output_member WHERE route=$1 AND collection_id=$2 AND generation=$3',

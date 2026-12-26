@@ -109,7 +109,8 @@ async function seedNativeHistory() {
       {
         partition: home(originals[offset]!),
         authorization,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       },
       async (tx, { transactionId }) => {
         const events = [];
@@ -132,7 +133,8 @@ async function seedNativeHistory() {
       db.pool,
       {
         authorization,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       },
       {
         intent: {
@@ -269,7 +271,8 @@ test('native capped admission includes current authorization, immutable inputs a
     const { actor, authorization } = await authorize('subject:merge');
     const authority = {
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     };
     const input = {
       intent: { kind: 'merge' as const, survivor, redirected, release: release.digest },
@@ -322,7 +325,8 @@ test('coherent admission and ordered cancellation stay indexed', async () => {
       database.pool,
       {
         authorization,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       },
       {
         intent: { kind: 'merge', survivor, redirected, release: release.digest },

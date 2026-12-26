@@ -14,11 +14,10 @@ import type { WorkContext } from '../work/registry.ts';
 import { handleRoute } from './handle-route.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-access',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-access', requestedBy: null },
+} as const;
 type Intent = { route: number; accountId: string; revision: string };
 function validate(input: Intent) {
   const route = routeOf(input.accountId);
@@ -52,7 +51,7 @@ export async function consumeAccountDiscoveryClaim(deps: { pool: Pool; clock?: (
   if (!source.rowCount) return false;
   const command = await runCommand(
     deps.pool,
-    { partition: partitionOf(route), clock: deps.clock, basis },
+    { partition: partitionOf(route), clock: deps.clock, ...serviceIdentity },
     async (tx) => {
       const account = await tx.query<{ state: string }>(
         'SELECT state FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE',
@@ -96,24 +95,28 @@ export async function deliverAccountDiscoveryIntent(
   source: 'account' | 'claim',
 ) {
   validate(input);
-  return runCommand(deps.pool, { partition: partitionOf(input.route), clock: deps.clock, basis }, async (tx) => {
-    const table = source === 'account' ? 'account_discovery_intent' : 'account_discovery_claim_intent';
-    const removed = await tx.query(
-      `DELETE FROM access.${table} WHERE route=$1 AND account_id=$2 AND revision=$3::bigint RETURNING revision`,
-      [input.route, input.accountId, input.revision],
-    );
-    if (!removed.rowCount) return noEffect(false);
-    return {
-      value: true,
-      events: [
-        {
-          type: 'com.rezics.access.account-discovery-changed.v1',
-          subject: input.accountId,
-          data: { ...input, source },
-        },
-      ],
-    };
-  });
+  return runCommand(
+    deps.pool,
+    { partition: partitionOf(input.route), clock: deps.clock, ...serviceIdentity },
+    async (tx) => {
+      const table = source === 'account' ? 'account_discovery_intent' : 'account_discovery_claim_intent';
+      const removed = await tx.query(
+        `DELETE FROM access.${table} WHERE route=$1 AND account_id=$2 AND revision=$3::bigint RETURNING revision`,
+        [input.route, input.accountId, input.revision],
+      );
+      if (!removed.rowCount) return noEffect(false);
+      return {
+        value: true,
+        events: [
+          {
+            type: 'com.rezics.access.account-discovery-changed.v1',
+            subject: input.accountId,
+            data: { ...input, source },
+          },
+        ],
+      };
+    },
+  );
 }
 
 /** One indexed finite native page, with released custody between anchors. A

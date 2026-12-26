@@ -96,11 +96,12 @@ export function createCollectionJob(
   function options(partition: number, candidate: Candidate, phase: 'fence' | 'finish') {
     const kind = `content.media.collection.${phase}`;
     return {
+      maintenance: true as const,
+      principal: { kind: 'account' as const, id: candidate.uploaderId },
       partition,
       clock,
       deadline: Date.now() + 30_000,
       receipt: {
-        actorAccountId: candidate.uploaderId,
         kind,
         key: candidate.mediaId,
         digest: createHash('sha256').update(`${kind}:${candidate.mediaId}`).digest(),

@@ -44,8 +44,9 @@ async function refused(event: CommandEvent): Promise<unknown> {
     pool,
     {
       partition,
-      basis: { actorAccountId, clientId: 'registration', requestedBy: null },
-      receipt: { actorAccountId, kind: 'fixture.registration', key: 'refused', digest: new Uint8Array(32) },
+      principal: { kind: 'account', id: actorAccountId },
+      basis: { clientId: 'registration', requestedBy: null },
+      receipt: { kind: 'fixture.registration', key: 'refused', digest: new Uint8Array(32) },
       authorization,
     },
     async (tx) => {
@@ -102,6 +103,7 @@ test('registered JSON snapshots commit, read back unchanged, and seal registrati
   const result = await runCommand(
     pool,
     {
+      maintenance: true,
       partition,
       authorization: {
         action: 'fixture:write',

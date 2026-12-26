@@ -3253,6 +3253,7 @@ export function createNativePublicFilterSourceBinding(
           runCommand(
             db,
             {
+              maintenance: true,
               partition: state.partition,
               deadline: context.deadline,
               clock: ports.sourceOrigin(sourceReader(bootstrap.definition))?.clock ?? systemClock,

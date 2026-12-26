@@ -265,7 +265,7 @@ export function registerIdentityEpochCoordinator(
     async (job: JobLocator) => {
       const ref = nativeJob(job);
       // The command rechecks native ACKs and current control ownership even after a lost local result.
-      await runCommand(context.pool, { partition: identityJobPartition(ref) }, (tx) =>
+      await runCommand(context.pool, { maintenance: true, partition: identityJobPartition(ref) }, (tx) =>
         identityEpochStore().publish(tx, ref),
       );
     },

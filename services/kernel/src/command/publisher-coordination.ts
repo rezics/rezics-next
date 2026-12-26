@@ -141,7 +141,7 @@ function resolve(input: Input, row: Row | undefined): PublisherResolution {
     },
   };
 }
-type Options = { partition: number; deadline: number; clock?: (() => Date) | undefined };
+type Options = { maintenance: true; partition: number; deadline: number; clock?: (() => Date) | undefined };
 type Scope = { pool: Pool; options: Options; input?: Input; work: WorkDimensions; claimed: boolean };
 const scopes = new AsyncLocalStorage<Scope>();
 
@@ -247,6 +247,7 @@ export function runPublisherActivation(
   const bodyWork = finite(options.bodyWork);
   publisherCommandWork(bodyWork);
   const selected: Options = {
+    maintenance: true,
     partition: 0,
     deadline: Math.min(options.deadline ?? input.deadline, input.deadline),
     clock: options.clock,
@@ -273,7 +274,7 @@ export async function resolvePublisherActivation(
   const key = mechanical().catalogueMechanicalSelection(selected).originalKey;
   return (
     await withSingleCommandAttempt(() =>
-      runCommand(pool, { partition: 0, deadline }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
         noEffect(resolve(selected, (await tx.query<Row>(readSQL, [0, key])).rows[0])),
       ),
     )
@@ -284,7 +285,7 @@ export async function resolvePublisherActivation(
  * Identity/digest/fence tombstones remain, so a late retry never repeats effects. */
 export async function cleanupPublisherResults(pool: Pool, deadline: number, limit = 100): Promise<number> {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new TypeError('Invalid publisher cleanup limit');
-  const options: Options = { partition: 0, deadline };
+  const options: Options = { maintenance: true, partition: 0, deadline };
   return scopes.run(
     { pool, options, work: PUBLISHER_COMMAND_COST().cleanup, claimed: false },
     async () =>

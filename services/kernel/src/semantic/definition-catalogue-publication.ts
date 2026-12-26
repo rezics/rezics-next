@@ -449,7 +449,7 @@ export async function runCatalogueBuildStep(pool: Pool, pin: KindCataloguePin, c
   const invocation = cataloguePublisherInvocation(pool, 'step');
   const parsed = parseCataloguePin(pin);
   return (
-    await invocation.run(parsed.rootDigest, { partition: 0, clock }, async (tx) => {
+    await invocation.run(parsed.rootDigest, { maintenance: true, partition: 0, clock }, async (tx) => {
       // Public steps and the scheduler share this lock. The committed build identity
       // and selected position identify a single native mutation/result association.
       const build = (await cataloguePublisherQuery<Build>(tx, 'buildLock', [parsed.rootDigest])).rows[0];
@@ -492,7 +492,7 @@ export async function runCatalogueActivationStep(
   const invocation = cataloguePublisherInvocation(pool, 'activation-step');
   const parsed = parseCataloguePin(pin);
   return (
-    await invocation.run(parsed.rootDigest, { partition: 0, clock }, async (tx, _context, work) => {
+    await invocation.run(parsed.rootDigest, { maintenance: true, partition: 0, clock }, async (tx, _context, work) => {
       // Head/root order is shared with enrollment and all activation callers.
       await lockCatalogueEnrollment(tx, parsed.rootDigest, work);
       const value = await catalogueCheckpoint(

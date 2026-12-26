@@ -225,7 +225,7 @@ test('Source resumes the original Access page and replays both command groups af
       const saved = await measure(ordinal === 1 ? 'window' : 'events', () => step(ordinal));
       bridge.push(saved);
       if (saved.phase === 'window') {
-        await runCommand(db.pool, { partition: 1 }, async () => ({
+        await runCommand(db.pool, { maintenance: true, partition: 1 }, async () => ({
           value: null,
           events: [{ type: 'com.rezics.fixture.created.v1', data: null }],
         }));
@@ -363,7 +363,7 @@ test('held repair reopens the exact ordered prefix through a real original and r
       await readHeldRepairHomes(db.pool, successor, context(), { heads: empty.map((row) => row.head), key: null }),
     ).toEqual(empty);
     const command = (partition: number, count: number) =>
-      runCommand(db.pool, { partition }, async () => ({
+      runCommand(db.pool, { maintenance: true, partition }, async () => ({
         value: null,
         events: Array.from({ length: count }, () => ({ type: 'com.rezics.fixture.created.v1', data: null })),
       }));

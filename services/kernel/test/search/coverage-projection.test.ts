@@ -389,7 +389,10 @@ test('all real source chunks are at most 256 and every chunk is visible before t
     [partition, through.toString()],
   );
   expect(original.rows.map((event) => event.subject)).toEqual(ids);
-  const redelivery = await runCommand(f.pool, { partition }, async () => ({ value: null, events: original.rows }));
+  const redelivery = await runCommand(f.pool, { maintenance: true, partition }, async () => ({
+    value: null,
+    events: original.rows,
+  }));
   expect(redelivery.position).toBe(through + 1n);
   const sizes: number[] = [];
   const visible = new Set<string>();

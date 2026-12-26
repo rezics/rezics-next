@@ -94,6 +94,7 @@ export async function advanceCollectionOrderRepair(
         runCommand<{ state: 'stale' | 'done' | 'complete' | 'more' }>(
           context.pool,
           {
+            maintenance: true,
             partition: partitionOf(route),
             authorization,
             clock: context.clock,

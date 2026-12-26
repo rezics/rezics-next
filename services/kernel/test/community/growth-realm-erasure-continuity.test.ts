@@ -185,6 +185,7 @@ test('Realm erasure continuity stays bounded at 256, 1024 and 4096 unrelated row
     runCommand(
       fixture.db.pool,
       {
+        maintenance: true,
         partition: partitionOf(ordinary.route),
         deadline: Date.now() + 30_000,
         authorization: commands.erasureSuccessionAuthorization({

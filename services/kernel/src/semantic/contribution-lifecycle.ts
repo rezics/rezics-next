@@ -1,7 +1,13 @@
 import type { Pool } from 'pg';
 import { requestDigest } from '../http/request.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { noEffect, runCommand, type CommandAuthorization, type CommandEvent } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+  type CommandEvent,
+} from '../command/command.ts';
 import type { AccountActor, Resource } from '../request/access.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
 import { candidateVisibilityStart, expandSlot, slotView } from './slots.ts';
@@ -71,13 +77,8 @@ async function changeContribution(
       deadline: input.deadline,
       clock: input.clock,
       authorization: input.authorization,
-      basis: {
-        actorAccountId: input.actor.accountId,
-        clientId: input.actor.clientId,
-        requestedBy: input.actor.requestedBy,
-      },
+      ...principalCommandIdentity(input.actor),
       receipt: {
-        actorAccountId: input.actor.accountId,
         kind,
         key: input.idempotencyKey,
         digest: requestDigest(kind, input.actor, { subject: input.subject, candidate: input.candidate }),

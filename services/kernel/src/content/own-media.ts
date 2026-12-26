@@ -490,7 +490,7 @@ export async function recordOwnMediaReservation(pool: Pool, actor: AccountActor,
   const mediaRoute = routeOf(mediaId);
   const homeRoute = accountRoute(actor);
   if (mediaRoute === null) throw new ProblemError('not_found');
-  await runCommand(pool, { partition: partitionOf(homeRoute) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(homeRoute) }, async (tx) => {
     if (await lockErasureFence(tx, actor.accountId)) return noEffect(null);
     await insertLocator.run(tx, { route: homeRoute, account_id: actor.accountId, id: mediaId });
     return noEffect(null);

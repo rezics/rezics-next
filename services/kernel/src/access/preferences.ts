@@ -7,7 +7,7 @@ import {
   type EditorPreferencePatch,
 } from '@rezics/editor/preferences';
 import type { Pool, PoolClient } from 'pg';
-import { noEffect, runCommand } from '../command/command.ts';
+import { principalCommandIdentity, noEffect, runCommand } from '../command/command.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { requestDigest } from '../http/request.ts';
@@ -68,9 +68,7 @@ export type ShelfSort = {
   direction: (typeof SHELF_SORT_DIRECTIONS)[number];
 };
 export type Shelf = {
-  recordAudiences?: Partial<
-    Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>
-  >;
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
   layouts?: Record<string, ShelfLayout>;
   sorts?: Partial<Record<ShelfTab, ShelfSort>>;
   gridSize?: (typeof SHELF_GRID_SIZES)[number];
@@ -78,9 +76,7 @@ export type Shelf = {
 };
 /** A JSON Merge Patch (RFC 7396) over {@link Shelf}: `null` removes, an array replaces. */
 export type ShelfPatch = {
-  recordAudiences?: Partial<
-    Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>
-  >;
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
   layouts?: Record<string, ShelfLayout | null> | null;
   sorts?: Partial<
     Record<ShelfTab, { field?: ShelfSort['field'] | null; direction?: ShelfSort['direction'] | null } | null>
@@ -481,12 +477,11 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
         config.pool,
         {
           partition,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          ...principalCommandIdentity(actor),
           deadline: context.deadline,
           clock: config.clock,
           authorization,
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'access.account.preferences',
             key: input.key,
             digest: requestDigest('account.set_preferences', actor, input),

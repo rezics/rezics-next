@@ -298,8 +298,9 @@ test('production validation still stops on extra data, credentials, wrong payloa
         f.pool,
         {
           partition,
-          basis: { actorAccountId: f.actor, clientId: 'grant-relay', requestedBy: null },
-          receipt: { actorAccountId: f.actor, kind: 'fixture.grant-relay', key: key(), digest: new Uint8Array(32) },
+          principal: { kind: 'account', id: f.actor },
+          basis: { clientId: 'grant-relay', requestedBy: null },
+          receipt: { kind: 'fixture.grant-relay', key: key(), digest: new Uint8Array(32) },
         },
         async () => ({ value: null, events: [event] }),
       ),

@@ -205,7 +205,7 @@ async function publishAcceptedIdentity(
     if (classifyUnavailability(error) !== 'deadline') throw error;
     const source = await loadAccountIdentitySource(pool, receipt);
     const maintenance = agentIdentityMaintenance();
-    const job = await maintenance.store().prepareAdmission(pool, {}, source.input);
+    const job = await maintenance.store().prepareAdmission(pool, { maintenance: true }, source.input);
     await maintenance.waitPublished(pool, job);
     await deliver();
     expect(await probeAccountIdentityPublication(pool, receipt)).toEqual(job);
@@ -536,11 +536,11 @@ async function originalReversal(account: Seeded, withBasis = true) {
     pool,
     {
       partition: accountRoute >>> 4,
+      principal: { kind: 'account', id: account.id },
       ...(withBasis
-        ? { basis: { actorAccountId: account.id, clientId: actor.clientId, requestedBy: actor.requestedBy } }
-        : {}),
+        ? { basis: { clientId: actor.clientId, requestedBy: actor.requestedBy } }
+        : { maintenance: true as const }),
       receipt: {
-        actorAccountId: account.id,
         kind: 'access.agent-verification.released',
         key: randomUUID(),
         digest: requestDigest('account.reverse_agent_verification', actor, {
@@ -628,7 +628,7 @@ test('original in-flight reversal recovers real original custody with a distinct
     await import('../../src/semantic/identity-epoch-store.ts');
   const identityEpochStore = identityEpochStoreGetter();
   const published = (
-    await runCommand(pool, { partition: identityJobPartition(job) }, async (tx) =>
+    await runCommand(pool, { maintenance: true, partition: identityJobPartition(job) }, async (tx) =>
       noEffect(await identityEpochStore.readJob(tx, job)),
     )
   ).value;
@@ -808,13 +808,13 @@ test('identity source declaration rejects foreign live commands and post-seriali
     receiptId: randomUUID(),
   };
   await expect(
-    runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
       await declareAgentIdentitySource(tx, key, 'a'.repeat(64));
       return noEffect(null);
     }),
   ).rejects.toThrow('actual original source writer');
   await expect(
-    runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
       beginRecordHistorySerialization(tx);
       await declareAgentIdentitySource(tx, key, 'a'.repeat(64));
       return noEffect(null);
@@ -941,7 +941,7 @@ test('New fully converted original identity source has a genuine sealed finite g
   expect(await readAgentIdentityNativeInventory(pool, sourceKey, context())).toEqual(inventory);
   const barrier = await erasureBarrier(account);
   const verify = (candidate = proof) =>
-    runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) =>
+    runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) =>
       noEffect(await verifyAgentIdentityInventory(tx, barrier, sourceKey, candidate)),
     );
   expect((await verify()).value.native).toBe('pending');
@@ -1034,13 +1034,13 @@ test('identity inventory rejects foreign source declarations and late native enr
     receiptId: randomUUID(),
   };
   await expect(
-    runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
       await declareAgentIdentitySource(tx, sourceKey, 'a'.repeat(64));
       return noEffect(null);
     }),
   ).rejects.toThrow('actual original source writer');
   await expect(
-    runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
       beginRecordHistorySerialization(tx);
       await declareAgentIdentitySource(tx, sourceKey, 'a'.repeat(64));
       return noEffect(null);
@@ -1260,7 +1260,7 @@ test('accepted original reversal Source recovers without the old Accounts verifi
   const reversal = released.body.reversal as AgentVerificationReversal;
   const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: reversal.receiptId };
   const before = await loadAccountIdentitySource(pool, receipt);
-  const job = await store.prepareAdmission(pool, {}, before.input);
+  const job = await store.prepareAdmission(pool, { maintenance: true }, before.input);
   for (let page = 0; page < 512; page++) {
     const progress = await stepIdentityEpochAdmission(pool, job);
     if (progress.state === 'pending') break;
@@ -1463,7 +1463,7 @@ test('Close genuine identity SDK future writers and receiving retirement', async
     expect(stage.handoff.source).toEqual(native.source);
     expect(stage.consumer).toBeNull();
     const verify = (candidate = stage) =>
-      runCommand(pool, { partition: source.partition }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) =>
         noEffect(await verifyAgentIdentityRetirementStage(tx, candidate)),
       );
     expect((await verify()).value).toEqual({ state: 'pending', gap: 'identity-source-consumer-custody-pending' });
@@ -1471,19 +1471,21 @@ test('Close genuine identity SDK future writers and receiving retirement', async
       'identity-sdk-retirement-source-fence-changed',
     );
     await expect(
-      runCommand(pool, { partition: 0 }, async (tx) => noEffect(await verifyAgentIdentityRetirementStage(tx, stage))),
+      runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
+        noEffect(await verifyAgentIdentityRetirementStage(tx, stage)),
+      ),
     ).rejects.toThrow('SAME native source home');
 
     expect(
       (
-        await runCommand(pool, { partition: 0 }, async (tx) =>
+        await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
           noEffect(await agentIdentityRetirementReadiness(tx, artifact, barrier)),
         )
       ).value,
     ).toEqual({ ready: false, gap: AGENT_IDENTITY_SDK_RETIREMENT.gap });
     expect(
       (
-        await runCommand(pool, { partition: 0 }, async (tx) =>
+        await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
           noEffect(await agentIdentityRetirementReadiness(tx, { ...artifact, accounts: [] }, barrier)),
         )
       ).value,
@@ -1557,7 +1559,7 @@ test('Compose genuine SDK permanent fence into identity receiving retirement', a
     const { native, artifact, reference, expectRetained } = await stageReversalRetirement(client, published);
     const { barrier } = reference;
     const observe = (candidate = artifact, fence = barrier) =>
-      runCommand(pool, { partition: 0 }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, candidate, fence)),
       );
     expect((await observe()).value).toEqual({
@@ -1590,7 +1592,7 @@ test('Compose genuine SDK permanent fence into identity receiving retirement', a
       gap: 'identity-sdk-native-binding-unavailable',
     });
     await expect(
-      runCommand(pool, { partition: source.partition }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) =>
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, artifact, barrier)),
       ),
     ).rejects.toThrow('SAME receiving home');
@@ -1632,7 +1634,7 @@ test('A copied SDK fence cannot discharge a retained original identity consumer'
     const { native, artifact, reference, expectRetained } = await stageReversalRetirement(client, published);
     const { barrier } = reference;
     const binding = (
-      await runCommand(pool, { partition: 0 }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, artifact, barrier)),
       )
     ).value;
@@ -1714,7 +1716,7 @@ test('Native Account identity technical receiver retains indispensable accepted 
   const { identityEpochStore: identityEpochStoreGetter } = await import('../../src/semantic/identity-epoch-store.ts');
   const identityEpochStore = identityEpochStoreGetter();
   const { account, original, reference } = await acceptedTechnicalFixture();
-  const accepted = await runCommand(pool, { partition: original.source.partition }, async (tx) => {
+  const accepted = await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) => {
     const receipt = await acceptAccountIdentityTechnicalSource(tx, reference);
     expect(receipt).not.toBeNull();
     if (!receipt) throw new Error('Original accepted native binding reader must produce technical custody');
@@ -1729,7 +1731,7 @@ test('Native Account identity technical receiver retains indispensable accepted 
     transactionId: accepted.transactionId,
   });
   expect(receiving.transactionId).not.toBe(original.source.transactionId);
-  const replay = await runCommand(pool, { partition: original.source.partition }, async (tx) =>
+  const replay = await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) =>
     noEffect(await acceptAccountIdentityTechnicalSource(tx, reference)),
   );
   expect(replay.value).toEqual(receiving);
@@ -1816,24 +1818,28 @@ test('Native Account identity technical receiver retains indispensable accepted 
   const beforeReplay = (
     await pool.query('SELECT position FROM core.partition WHERE partition_no=$1', [original.source.partition])
   ).rows[0].position;
-  const minimizedReplay = await runCommand(pool, { partition: original.source.partition }, async (tx) => {
-    expect(await verifyAccountIdentityTechnicalSource(tx, requesterReference, receiving)).toBe(true);
-    return noEffect(await acceptAccountIdentityTechnicalSource(tx, requesterReference));
-  });
+  const minimizedReplay = await runCommand(
+    pool,
+    { maintenance: true, partition: original.source.partition },
+    async (tx) => {
+      expect(await verifyAccountIdentityTechnicalSource(tx, requesterReference, receiving)).toBe(true);
+      return noEffect(await acceptAccountIdentityTechnicalSource(tx, requesterReference));
+    },
+  );
   expect(minimizedReplay.value).toEqual(receiving);
   expect(minimizedReplay.position).toBe(BigInt(beforeReplay));
   expect(() => assertAccountIdentitySource(undo.source, reference.receipt)).toThrow();
   await expect(loadAccountIdentitySource(pool, reference.receipt)).rejects.toThrow();
-  await expect(identityEpochStore.prepareAdmission(pool, {}, undo.source.input)).rejects.toThrow();
+  await expect(identityEpochStore.prepareAdmission(pool, { maintenance: true }, undo.source.input)).rejects.toThrow();
   expect(
     (
-      await runCommand(pool, { partition: original.source.partition }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) =>
         noEffect(await verifyAccountIdentityTechnicalSource(tx, reference, receiving)),
       )
     ).value,
   ).toBe(true);
   await expect(
-    runCommand(pool, { partition: original.source.partition }, async (tx) =>
+    runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) =>
       noEffect(await readAccountIdentitySource(tx, { ...reference.receipt, receipt: randomUUID() }, undefined, true)),
     ),
   ).rejects.toThrow('missing original');
@@ -1847,11 +1853,11 @@ test('Native technical identity receiver retains no requester or decider copies 
   const { account, original, reference } = await acceptedTechnicalFixture('organization');
   expect(original.source.roles).toContainEqual({ account_id: manager.id, role: 'actor' });
   expect(original.source.roles).toContainEqual({ account_id: staff.id, role: 'editor' });
-  await runCommand(pool, { partition: original.source.partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) => {
     expect(await acceptAccountIdentityTechnicalSource(tx, reference)).not.toBeNull();
     return { value: null, events: technicalWake(account.id) };
   });
-  const retained = await runCommand(pool, { partition: original.source.partition }, async (tx) =>
+  const retained = await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) =>
     noEffect(await readAccountIdentityTechnicalSource(tx, reference.receipt)),
   );
   expect(retained.value).toEqual({ ...original.source, roles: [{ account_id: account.id, role: 'subject' }] });
@@ -1912,7 +1918,7 @@ test('technical identity receiver rejects mismatched originals without callbacks
   for (const candidate of candidates)
     expect(
       (
-        await runCommand(pool, { partition: original.source.partition }, async (tx) =>
+        await runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) =>
           noEffect(await acceptAccountIdentityTechnicalSource(tx, candidate)),
         )
       ).value,
@@ -1931,7 +1937,7 @@ test('technical identity receiver rejects mismatched originals without callbacks
     { ...reference, job: { ...reference.job, epoch: reference.job.epoch + 1n } },
   ]) {
     await expect(
-      runCommand(pool, { partition: original.source.partition }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition: original.source.partition }, async (tx) => {
         const receipt = await acceptAccountIdentityTechnicalSource(tx, reference);
         if (!receipt) throw new Error('Expected real native technical receiving acceptance');
         await verifyAccountIdentityTechnicalSource(tx, mismatch, receipt);
@@ -1953,13 +1959,13 @@ test('accepted reversal technical custody binds its current accepted job indepen
   const reference = await reversalReference(published);
   expect(
     (
-      await runCommand(pool, { partition: source.partition }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) =>
         noEffect(await acceptAccountIdentityTechnicalSource(tx, { ...reference, job: priorJob })),
       )
     ).value,
   ).toBeNull();
   const native = (
-    await runCommand(pool, { partition: source.partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) => {
       const accepted = await acceptAccountIdentityTechnicalSource(tx, reference);
       expect(accepted).not.toBeNull();
       return { value: accepted, events: technicalWake(account.id) };
@@ -1977,14 +1983,14 @@ test('accepted reversal technical custody binds its current accepted job indepen
   ).toEqual([{ role_account_id: account.id, roles: 32 }]);
   expect(
     (
-      await runCommand(pool, { partition: source.partition }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) =>
         noEffect(await verifyAccountIdentityTechnicalSource(tx, reference, native)),
       )
     ).value,
   ).toBe(true);
   expect(
     (
-      await runCommand(pool, { partition: source.partition }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: source.partition }, async (tx) =>
         noEffect(await verifyAccountIdentityTechnicalSource(tx, { ...reference, job: priorJob }, native)),
       )
     ).value,
@@ -2014,7 +2020,7 @@ test('Default History maintenance passes one genuinely funded Source native and 
     expect(readSpy).not.toHaveBeenCalled();
 
     const jobId = randomUUID();
-    await runCommand(pool, { partition: accountRoute >>> 4 }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: accountRoute >>> 4 }, async (tx) => {
       await admitSharedHistory(tx, account.id, jobId);
       return noEffect(null);
     });
@@ -2284,7 +2290,7 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   if (!proof) throw new Error('Expected the actual original Account settlement');
   const verify = (candidate = reference, evidence = proof, home = source.partition) =>
     frame((context) =>
-      runCommand(pool, { partition: home, deadline: context.deadline }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: home, deadline: context.deadline }, async (tx) =>
         noEffect(await verifyAccountIdentityReversalSettlement(tx, candidate, evidence)),
       ).then((result) => result.value),
     );
@@ -2478,11 +2484,11 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         engineRequests: 0,
       });
       const check = (expected = live, phase: 'readiness' | 'closure' = 'readiness', sdk = client) =>
-        runCommand(pool, { partition: source.partition, deadline }, async (tx) =>
+        runCommand(pool, { maintenance: true, partition: source.partition, deadline }, async (tx) =>
           noEffect(await lockAgentIdentitySDKWriterState(tx, sdk, source.workflowId, expected, phase)),
         ).then((result) => result.value);
       const spent = balance();
-      await runCommand(pool, { partition: source.partition, deadline }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: source.partition, deadline }, async (tx) => {
         expect(await lockAgentIdentitySDKWriterState(tx, client, source.workflowId, live, 'readiness')).toEqual({
           state: 'observed',
           writer: live,
@@ -2549,7 +2555,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
     expect(closed).toEqual({ ...fence, restoreGeneration: live.restoreGeneration });
     await withIdentitySourceConsumerMaintenance({ pool, env: {} }, { deadline }, async () => {
       const check = (expected = closed) =>
-        runCommand(pool, { partition: source.partition, deadline }, async (tx) =>
+        runCommand(pool, { maintenance: true, partition: source.partition, deadline }, async (tx) =>
           noEffect(await lockAgentIdentitySDKWriterState(tx, client, source.workflowId, expected, 'closure')),
         ).then((result) => result.value);
       expect(await check()).toEqual({ state: 'observed', writer: closed });
@@ -2580,7 +2586,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         });
         expect(
           (
-            await runCommand(pool, { partition: source.partition, deadline }, async (tx) =>
+            await runCommand(pool, { maintenance: true, partition: source.partition, deadline }, async (tx) =>
               noEffect(await lockAgentIdentitySDKWriterState(tx, client, source.workflowId, closed, 'closure')),
             )
           ).value,
@@ -2594,7 +2600,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
       accounts: native.accounts,
     };
     const binding = (
-      await runCommand(pool, { partition: 0, deadline }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, artifact, barrier)),
       )
     ).value;
@@ -2607,7 +2613,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
     ]);
     expect(
       (
-        await runCommand(pool, { partition: 0, deadline }, async (tx) =>
+        await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
           noEffect(await agentIdentityRetirementReadiness(tx, artifact, barrier)),
         )
       ).value,
@@ -2621,7 +2627,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
     });
     expect(
       (
-        await runCommand(pool, { partition: 0, deadline }, async (tx) =>
+        await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
           noEffect(await agentIdentityRetirementReadiness(tx, artifact, barrier)),
         )
       ).value.ready,
@@ -2754,7 +2760,7 @@ test('The real default selected identity unit records guarded readiness retires 
     ).rejects.toThrow('requires durable source transfer');
     await pool.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES(0,$1,1,now())', [account.id]);
     const job = randomUUID();
-    await runCommand(pool, { partition: 0 }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
       await admitSharedHistory(tx, account.id, job);
       return noEffect(null);
     });
@@ -3004,7 +3010,7 @@ test('native identity retention refuses a foreign root on a source-home command 
   ).rows;
   const otherRoute = 0x5274 ^ 0x10;
   const answer = (
-    await runCommand(pool, { partition: accountRoute >>> 4 }, async (tx) =>
+    await runCommand(pool, { maintenance: true, partition: accountRoute >>> 4 }, async (tx) =>
       noEffect(
         await prepareAgentIdentityRetention(tx, {
           barrier: { accountId: newId(otherRoute), accountRoute: otherRoute, version: 1, at: new Date().toISOString() },
@@ -3127,7 +3133,7 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
     ).toBe('verification-source-custody');
 
     const history = randomUUID();
-    await runCommand(pool, { partition: 0 }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
       await admitSharedHistory(tx, account.id, history);
       return noEffect(null);
     });
@@ -3302,7 +3308,7 @@ test('released original receipt receiving uses a real command and rechecks curre
   );
   // Independently committed physical-owner disposition, using the original generated
   // receipt and exact locator. No SDK or Source closure is fabricated by this fixture.
-  await runCommand(pool, { partition: 0 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
     await sealHistoryAccount(tx, 0, 0, account.id);
     await tx.query(
       `UPDATE core.receipt SET response='null'::jsonb,payload_state='minimized'
@@ -3325,7 +3331,7 @@ test('released original receipt receiving uses a real command and rechecks curre
   expect(receipt).not.toBeNull();
   expect(
     (
-      await runCommand(pool, { partition: 0 }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
         noEffect(await verifyHistoryReceivingReceipt(tx, barrier, artifact, receipt!)),
       )
     ).value,
@@ -3337,7 +3343,7 @@ test('released original receipt receiving uses a real command and rechecks curre
   ).toBeNull();
   expect(
     (
-      await runCommand(pool, { partition: 0 }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
         noEffect(
           await verifyHistoryReceivingReceipt(
             tx,
@@ -3351,7 +3357,7 @@ test('released original receipt receiving uses a real command and rechecks curre
   ).toBe(false);
   expect(
     (
-      await runCommand(pool, { partition: 0 }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) =>
         noEffect(await verifyAgentIdentityInventory(tx, barrier, key, inventory.proof)),
       )
     ).value.state,
@@ -3388,7 +3394,7 @@ test('SDK identity observations reject an ended explicit token and a foreign Acc
       expect(owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(before);
     });
     const foreign = newId(accountRoute);
-    const observed = await runCommand(pool, { partition: 0, deadline }, async (tx) =>
+    const observed = await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
       noEffect(
         await readAgentIdentitySDKReceivingBinding(
           tx,
@@ -3402,7 +3408,7 @@ test('SDK identity observations reject an ended explicit token and a foreign Acc
       ),
     );
     expect(observed.value).toEqual({ state: 'pending', gap: 'agent-identity-source-barrier-home-unavailable' });
-    const homes = await runCommand(pool, { partition: 0, deadline }, async (tx) => {
+    const homes = await runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
       const locator = { artifactType: 'durable-work/v1' as const, workId: randomUUID() };
       const barrier = { accountRoute, accountId: foreign, version: 1, at: new Date().toISOString() };
       return noEffect({
@@ -3454,7 +3460,7 @@ test('recovery snapshot controls and direct Account preparation spend the inheri
     async (context) => {
       const before = owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
       await expect(
-        runCommand(pool, { partition: 0, deadline }, async (tx) =>
+        runCommand(pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
           noEffect(await prepareAgentIdentityRetention(tx, { barrier, role: 'account_id', keys: [key] })),
         ),
       ).rejects.toThrow('identity-history-native-funding-unavailable');

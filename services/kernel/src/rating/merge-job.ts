@@ -334,9 +334,10 @@ async function processVoterPartition(
   const outcome = await (capabilities?.command ?? runCommand)(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: job.id },
       partition,
       receipt: {
-        actorAccountId: job.id,
         kind: 'rating.subject-merge.page',
         key,
         digest,

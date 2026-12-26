@@ -286,82 +286,86 @@ async function seedGrowthBackground(db: GrowthDatabase): Promise<void> {
     slot: randomUUID(),
     receipt: `background-${index}`,
   }));
-  await runCommand(db.pool, { partition: partitionOf(growthBackgroundRoute) }, async (tx, { transactionId }) => {
-    const payload = JSON.stringify(rows);
-    await tx.query(
-      `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
+  await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(growthBackgroundRoute) },
+    async (tx, { transactionId }) => {
+      const payload = JSON.stringify(rows);
+      await tx.query(
+        `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
        SELECT $1, row.subject, 'schema:Person', $2, 1, $3
        FROM jsonb_to_recordset($4::jsonb) row(subject uuid)`,
-      [growthBackgroundRoute, transactionId, bundledDigest, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
+        [growthBackgroundRoute, transactionId, bundledDigest, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
        SELECT $1, row.agent, 'schema:Person', $2, 0, $3
        FROM jsonb_to_recordset($4::jsonb) row(agent uuid)`,
-      [growthRoute, transactionId, bundledDigest, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
+        [growthRoute, transactionId, bundledDigest, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
        SELECT $1, row.subject, 1, 'create', $2, $3
        FROM jsonb_to_recordset($4::jsonb) row(subject uuid)`,
-      [growthBackgroundRoute, bundledDigest, transactionId, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.fact
+        [growthBackgroundRoute, bundledDigest, transactionId, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.fact
        (route, subject_id, slot_id, log_seq, operation, kind, language, body, recorded_transaction_id)
        SELECT $1, row.subject, row.slot, 1, 'assert', 'label', 'en', '{"body":"background"}'::jsonb, $2
        FROM jsonb_to_recordset($3::jsonb) row(subject uuid, slot uuid)`,
-      [growthBackgroundRoute, transactionId, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.account_agent_subject
+        [growthBackgroundRoute, transactionId, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.account_agent_subject
        (route, account_route, subject_id, account_id, agent_id)
        SELECT $1, $2, row.subject, row.account, row.agent
        FROM jsonb_to_recordset($3::jsonb) row(subject uuid, account uuid, agent uuid)`,
-      [growthBackgroundRoute, growthRoute, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.redirect (route, subject_id, sequence, target, recorded_transaction_id)
+        [growthBackgroundRoute, growthRoute, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.redirect (route, subject_id, sequence, target, recorded_transaction_id)
        SELECT $1, row.agent, 1, row.target, $2
        FROM jsonb_to_recordset($3::jsonb) row(target uuid, agent uuid)`,
-      [growthRoute, transactionId, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.merge_member (route, subject_id, member_id, phase, cursor)
+        [growthRoute, transactionId, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.merge_member (route, subject_id, member_id, phase, cursor)
        SELECT $1, row.subject, row.source, 'done', '[]'::jsonb
        FROM jsonb_to_recordset($2::jsonb) row(subject uuid, source uuid)`,
-      [growthBackgroundRoute, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.inbound_link
+        [growthBackgroundRoute, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.inbound_link
        (route, subject_id, property, source_subject_id, statement_id, source_revision,
         source_security_revision, present, recorded_transaction_id, source_type, order_key, filter_value)
        SELECT $1, row.subject, 'schema:author', row.source, row.statement, 1, 0, true, $2,
               'schema:Book', '', $3
        FROM jsonb_to_recordset($4::jsonb) row(subject uuid, source uuid, statement uuid)`,
-      [growthBackgroundRoute, transactionId, nil, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.inbound_link_count (route, subject_id, property, filter_value, value)
+        [growthBackgroundRoute, transactionId, nil, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.inbound_link_count (route, subject_id, property, filter_value, value)
        SELECT $1, row.subject, 'schema:author', $2, 1
        FROM jsonb_to_recordset($3::jsonb) row(subject uuid)`,
-      [growthBackgroundRoute, nil, payload],
-    );
-    await tx.query(
-      `INSERT INTO semantic.account_agent_moved_link
+        [growthBackgroundRoute, nil, payload],
+      );
+      await tx.query(
+        `INSERT INTO semantic.account_agent_moved_link
        (route, receipt_id, account_id, survivor, moved_from, statement_id, property, source_subject_id, filter_value)
        SELECT $1, row.receipt, row.account, row.subject, row.agent,
               row.statement, 'schema:author', row.source, $2
        FROM jsonb_to_recordset($3::jsonb) row(
          subject uuid, account uuid, agent uuid, source uuid, statement uuid, slot uuid, receipt text
        )`,
-      [growthBackgroundRoute, nil, payload],
-    );
-    return {
-      value: null,
-      events: [{ type: LINKS_PROJECTED, subject: rows[0]!.subject, data: { subjects: [rows[0]!.subject] } }],
-    };
-  });
+        [growthBackgroundRoute, nil, payload],
+      );
+      return {
+        value: null,
+        events: [{ type: LINKS_PROJECTED, subject: rows[0]!.subject, data: { subjects: [rows[0]!.subject] } }],
+      };
+    },
+  );
 }
 
 async function seedGrowthFixture(db: GrowthDatabase, scale: number, repetition: number): Promise<void> {
@@ -370,81 +374,89 @@ async function seedGrowthFixture(db: GrowthDatabase, scale: number, repetition: 
   const survivor = newId(growthCatalogueRoute);
   const verificationReceipt = randomUUID();
   await ensureAccountAgent(db.pool, { account, kind: 'person', name: `Growth agent ${repetition}`, language: 'en' });
-  await runCommand(db.pool, { partition: partitionOf(growthCatalogueRoute) }, async (tx, { transactionId }) => {
-    await tx.query(
-      `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
+  await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(growthCatalogueRoute) },
+    async (tx, { transactionId }) => {
+      await tx.query(
+        `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id, current_facts, current_release)
        VALUES ($1, $2, 'schema:Person', $3, 0, $4)`,
-      [growthCatalogueRoute, survivor, transactionId, bundledDigest],
-    );
-    await tx.query(
-      `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
+        [growthCatalogueRoute, survivor, transactionId, bundledDigest],
+      );
+      await tx.query(
+        `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
        VALUES ($1, $2, 1, 'create', $3, $4)`,
-      [growthCatalogueRoute, survivor, bundledDigest, transactionId],
-    );
-    await tx.query('UPDATE semantic.partition_subjects SET visible = visible + 1 WHERE partition_no = $1', [
-      partitionOf(growthCatalogueRoute),
-    ]);
-    return { value: null, events: [{ type: LINKS_PROJECTED, subject: survivor, data: { subjects: [survivor] } }] };
-  });
-  await runCommand(db.pool, { partition: partitionOf(growthRoute) }, async (tx, { transactionId }) => {
-    await tx.query(
-      `UPDATE semantic.account_agent_subject
+        [growthCatalogueRoute, survivor, bundledDigest, transactionId],
+      );
+      await tx.query('UPDATE semantic.partition_subjects SET visible = visible + 1 WHERE partition_no = $1', [
+        partitionOf(growthCatalogueRoute),
+      ]);
+      return { value: null, events: [{ type: LINKS_PROJECTED, subject: survivor, data: { subjects: [survivor] } }] };
+    },
+  );
+  await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(growthRoute) },
+    async (tx, { transactionId }) => {
+      await tx.query(
+        `UPDATE semantic.account_agent_subject
        SET route = $1, subject_id = $2, verified = true, receipt_id = $3
        WHERE account_id = $4 AND subject_id = $5`,
-      [growthCatalogueRoute, survivor, verificationReceipt, account, agent],
-    );
-    await tx.query(
-      `INSERT INTO semantic.revision
+        [growthCatalogueRoute, survivor, verificationReceipt, account, agent],
+      );
+      await tx.query(
+        `INSERT INTO semantic.revision
        (route, subject_id, revision, kind, release, recorded_transaction_id, verification_receipt_id)
        VALUES ($1, $2, 2, 'merge', $3, $4, $5)`,
-      [growthRoute, agent, bundledDigest, transactionId, verificationReceipt],
-    );
-    await tx.query(
-      'INSERT INTO semantic.redirect (route, subject_id, sequence, target, recorded_transaction_id) VALUES ($1, $2, 1, $3, $4)',
-      [growthRoute, agent, survivor, transactionId],
-    );
-    await tx.query(
-      `INSERT INTO semantic.merge_member (route, subject_id, member_id, phase, cursor)
+        [growthRoute, agent, bundledDigest, transactionId, verificationReceipt],
+      );
+      await tx.query(
+        'INSERT INTO semantic.redirect (route, subject_id, sequence, target, recorded_transaction_id) VALUES ($1, $2, 1, $3, $4)',
+        [growthRoute, agent, survivor, transactionId],
+      );
+      await tx.query(
+        `INSERT INTO semantic.merge_member (route, subject_id, member_id, phase, cursor)
        VALUES ($1, $2, $3, 'done', '[]'::jsonb)`,
-      [growthCatalogueRoute, survivor, agent],
-    );
-    await tx.query('UPDATE semantic.partition_subjects SET visible = visible - 1 WHERE partition_no = $1', [
-      partitionOf(growthRoute),
-    ]);
+        [growthCatalogueRoute, survivor, agent],
+      );
+      await tx.query('UPDATE semantic.partition_subjects SET visible = visible - 1 WHERE partition_no = $1', [
+        partitionOf(growthRoute),
+      ]);
 
-    const noise = Array.from({ length: scale - 4 }, () => ({
-      source: newId(growthSourceRoute),
-      statement: randomUUID(),
-    }));
-    const moved = Array.from({ length: 4 }, () => ({
-      source: newId(growthSourceRoute),
-      statement: randomUUID(),
-    }));
-    const links = [...noise, ...moved];
-    await tx.query(
-      `INSERT INTO semantic.inbound_link
+      const noise = Array.from({ length: scale - 4 }, () => ({
+        source: newId(growthSourceRoute),
+        statement: randomUUID(),
+      }));
+      const moved = Array.from({ length: 4 }, () => ({
+        source: newId(growthSourceRoute),
+        statement: randomUUID(),
+      }));
+      const links = [...noise, ...moved];
+      await tx.query(
+        `INSERT INTO semantic.inbound_link
        (route, subject_id, property, source_subject_id, statement_id, source_revision,
         source_security_revision, present, recorded_transaction_id, source_type, order_key, filter_value)
        SELECT $1, $2, 'schema:author', row.source, row.statement, 1, 0, true, $3,
               'schema:Book', '', $4
        FROM jsonb_to_recordset($5::jsonb) row(source uuid, statement uuid)`,
-      [growthCatalogueRoute, survivor, transactionId, nil, JSON.stringify(links)],
-    );
-    await tx.query(
-      `INSERT INTO semantic.inbound_link_count (route, subject_id, property, filter_value, value)
+        [growthCatalogueRoute, survivor, transactionId, nil, JSON.stringify(links)],
+      );
+      await tx.query(
+        `INSERT INTO semantic.inbound_link_count (route, subject_id, property, filter_value, value)
        VALUES ($1, $2, 'schema:author', $3, $4)`,
-      [growthCatalogueRoute, survivor, nil, links.length],
-    );
-    await tx.query(
-      `INSERT INTO semantic.account_agent_moved_link
+        [growthCatalogueRoute, survivor, nil, links.length],
+      );
+      await tx.query(
+        `INSERT INTO semantic.account_agent_moved_link
        (route, receipt_id, account_id, survivor, moved_from, statement_id,
         property, source_subject_id, filter_value)
        SELECT $1, $2, $3, $4, $5, row.statement, 'schema:author', row.source, $6
        FROM jsonb_to_recordset($7::jsonb) row(source uuid, statement uuid)`,
-      [growthCatalogueRoute, verificationReceipt, account, survivor, agent, nil, JSON.stringify(moved)],
-    );
-    return { value: null, events: [{ type: LINKS_PROJECTED, subject: survivor, data: { subjects: [survivor] } }] };
-  });
+        [growthCatalogueRoute, verificationReceipt, account, survivor, agent, nil, JSON.stringify(moved)],
+      );
+      return { value: null, events: [{ type: LINKS_PROJECTED, subject: survivor, data: { subjects: [survivor] } }] };
+    },
+  );
   growthFixtures.set(repetition, { account, agent, survivor, verificationReceipt });
 }
 
