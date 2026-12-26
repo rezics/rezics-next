@@ -12,6 +12,7 @@ import {
   hostedKey,
   hostedOwnerViewer,
   sameHostedViewer,
+  validOpeningSelection,
   type HostedOwnerViewer,
 } from './hosted-contract';
 import { hostedFailure } from './hosted-native';
@@ -226,6 +227,7 @@ export function createManuscriptNative(
           value.catalogueId !== catalogueId ||
           value.documentId !== documentId ||
           (documentId !== catalogueId && value.visibility !== 'draft') ||
+          !validOpeningSelection(value, value.headRevisionId) ||
           !sameHome(value) ||
           hostedRoute(value.headRevisionId) !== hostedRoute(catalogueId) ||
           value.revisionId !== (revisionId ?? value.headRevisionId) ||

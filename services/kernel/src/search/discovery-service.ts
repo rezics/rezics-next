@@ -651,7 +651,8 @@ function executeDiscoverySearch(
           pageSize: admitted.limit,
           ...(feedAfter ? { after: feedAfter } : {}),
           ...(introductions && { feedIntroductions: introductions.scope }),
-          ...(context.feedWindow && admitted.sort === 'id' && { descendingId: true as const }),
+          ...((context.feedWindow || context.publishedHomeOrder) &&
+            admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}

@@ -1,3 +1,4 @@
+import { editionAnalysis } from './edition-analysis';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps, type ReactElement } from 'react';
@@ -496,12 +497,7 @@ function RepairExample() {
         },
       }),
       inspect: async (requested, notebookId) => {
-        if (
-          notebookId !== null ||
-          requested.kind === 'subject' ||
-          requested.kind === 'conversation' ||
-          requested.documentId !== target.documentId
-        )
+        if (notebookId !== null || !('documentId' in requested) || requested.documentId !== target.documentId)
           return { state: 'unavailable' };
         return {
           state: 'ready',
@@ -644,3 +640,40 @@ export const TargetUnavailable: Story = {
     await expect(canvas.queryByRole('button', { name: copy.inspect })).not.toBeInTheDocument();
   },
 };
+
+function EditionAnalysis({ withdrawn = false, changed = false }: { withdrawn?: boolean; changed?: boolean }) {
+  const [draft] = useState(() => editionAnalysis(withdrawn));
+  if (!changed) {
+    const subjectId = draft.subjectIds[0]!;
+    return (
+      <KnowledgeDocumentPage
+        request={{ ...knowledgeExactRequest, locale: getLocale() }}
+        page={{
+          state: 'ready',
+          document: knowledgeAdmitted({
+            ...draft,
+            subjectId,
+          }),
+        }}
+        clipboard={null}
+      />
+    );
+  }
+  return (
+    <article className="space-y-4">
+      <h1 className="text-2xl font-semibold">{draft.title}</h1>
+      <KnowledgeReferenceBody
+        locale={getLocale()}
+        document={draft.body}
+        references={draft.references}
+        inspect={async ({ target }) =>
+          target.kind === 'fact' ? { state: 'changed', target } : { state: 'unavailable' }
+        }
+      />
+    </article>
+  );
+}
+
+export const PublishedEditionCredit: Story = { render: () => <EditionAnalysis /> };
+export const ChangedEditionCredit: Story = { render: () => <EditionAnalysis changed /> };
+export const WithdrawnEditionCredit: Story = { render: () => <EditionAnalysis withdrawn /> };

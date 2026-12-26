@@ -685,7 +685,12 @@ export function bookSubjectRead(
           : [],
       ),
   );
-  return { subject: { ...item, context }, summary: bookSummary(id, locale), related, account: null };
+  return {
+    subject: { ...item, context },
+    summary: bookSummary(id, locale),
+    related: { ...related, ...bookPropertyRelated },
+    account: null,
+  };
 }
 
 type AuthoredDocument = NonNullable<
@@ -737,9 +742,8 @@ export function atlasHistoryDocument(): AuthoredDocument {
 
 /** Page reads embed the separately disclosed native documents, keyed by their exact statements. */
 export function bookPageSubjectRead(id: string, locale: string, context: string, details = false) {
-  const read = bookSubjectRead(id, locale, context);
-  const pageRead = { ...read, related: { ...read.related, ...bookPropertyRelated } };
-  if (!read.subject.statements['schema:abstract']?.length) return pageRead;
+  const pageRead = bookSubjectRead(id, locale, context);
+  if (!pageRead.subject.statements['schema:abstract']?.length) return pageRead;
   const documents = [bookSynopsisDocument(id)];
   if (details && id === book.id) documents.push(atlasHistoryDocument());
   return { ...pageRead, documents: Object.fromEntries(documents.map((doc) => [doc.candidateId, doc])) };

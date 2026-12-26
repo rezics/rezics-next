@@ -72,11 +72,15 @@ export function selectHostedCatalogue(
   return prepareCatalogue(deps, catalogueId, selection, context, requireRevise ? 'revise' : 'read');
 }
 
+// A new reading selection can depend on a Subject from one published
+// opening. Keep that observation through the retained final Access check.
+type ResolutionContext = ReadContext & Readonly<{ expectedOpeningRevisionId?: string }>;
+
 async function prepareCatalogue(
   deps: HostedDependencies,
   catalogueId: string,
   selection: HostedReadSelection,
-  context: ReadContext,
+  context: ResolutionContext,
   purpose: 'read' | 'revise' | 'description' | { occurrenceId: string },
   requireCurrentPublication = false,
 ) {
@@ -121,6 +125,8 @@ async function prepareCatalogue(
   const privateRead = purpose === 'revise' || view.kind === 'structure';
   const opening = post ?? (await prepareManuscriptOpening(deps, catalogueId, context, privateRead));
   if (!post && opening.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
+  if (context.expectedOpeningRevisionId !== undefined && context.expectedOpeningRevisionId !== opening.value.revisionId)
+    throw new ContentNotFoundError();
   const revise =
     post && privateRead
       ? await accessCheck(
@@ -214,7 +220,7 @@ async function selectResolutionPoint(
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const selected = await prepareCatalogue(deps, catalogueId, selection, context, { occurrenceId });
   const found =
@@ -420,7 +426,7 @@ export async function resolveHostedOccurrence(
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection & HostedBodyLanguageQuery,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const {
     selected,
@@ -521,7 +527,7 @@ export async function resolveHostedOccurrenceMetadata(
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection & HostedBodyLanguageQuery,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const {
     selected,

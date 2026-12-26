@@ -7,9 +7,9 @@ import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
 import type { BookStructure } from './contract';
-import { hostedOpeningVisibility, sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
+import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
-import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
+import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
@@ -24,7 +24,12 @@ export function ManuscriptCreateBook(props: ManuscriptBinding) {
   return <ManuscriptWorkspace {...props} />;
 }
 
-type BookEntry = { initial?: 'drafts' | 'new' | undefined; bookHref?: string | undefined };
+type BookEntry = {
+  initial?: 'drafts' | 'new' | undefined;
+  bookHref?: string | undefined;
+  observation?: OpeningObservation | undefined;
+  onOpening?: (observation: OpeningObservation) => void;
+};
 
 export function ManuscriptBookTools({ owner, ...props }: BookProps & BookEntry) {
   if (owner.item.threadId !== null) return null;
@@ -198,7 +203,7 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
-function ManuscriptTools({ owner, point, initial, bookHref, ...props }: WorkspaceProps) {
+function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpening, ...props }: WorkspaceProps) {
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
@@ -211,6 +216,13 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
   );
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
+  // Closing an opening editor leaves independent chapter selections mounted.
+  const summary =
+    observation && observation.owner === owner
+      ? observation.summary
+      : owner?.item.threadId === null
+        ? owner.item
+        : null;
   const returning = useRef<ManuscriptSelection['kind'] | null>(null);
   const alive = useSyncExternalStore(source.subscribe, current, current);
   useLayoutEffect(() => {
@@ -234,6 +246,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
           current={point?.current ?? current}
+          onOpening={onOpening}
           onBack={
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
@@ -252,15 +265,18 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
       ) : owner ? (
         <>
           <div className="studio-section-heading">
-            <h1>{owner.item.title?.trim() || m.own_drafts_no_title({}, options)}</h1>
+            <h1>{summary?.title.trim() || copy.opening}</h1>
             {initial ? (
               <WorkspaceSectionButton label={m.studio_title()} current={copy.chapters} compact />
+            ) : !summary ? (
+              <span>{m.studio_document_stale({}, options)}</span>
             ) : (
               <span>
                 {copy.opening} ·{' '}
-                {hostedOpeningVisibility(owner.item) === 'published'
+                {summary.visibility === 'published'
                   ? m.studio_books_published({}, options)
                   : m.studio_books_draft({}, options)}
+                {summary.openingChanged ? ' · ' + copy.pendingOpening : null}
               </span>
             )}
           </div>

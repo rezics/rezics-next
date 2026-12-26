@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -46,12 +46,14 @@ export function ReceivedEntryRecord({
   isCurrent,
   progressAdmitted,
   openProgress,
+  chapters,
 }: {
   row: ShelfRow;
   locale: string;
   isCurrent: () => boolean;
   progressAdmitted: boolean;
   openProgress: () => void;
+  chapters?: ReactNode;
 }) {
   const stateId = useId();
   const contextId = useId();
@@ -124,6 +126,7 @@ export function ReceivedEntryRecord({
           )}
         </div>
       </section>
+      {chapters}
       {context?.facts.length ? (
         <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
           <h3 id={contextId} className="font-medium">

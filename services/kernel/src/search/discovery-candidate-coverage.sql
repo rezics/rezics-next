@@ -43,7 +43,9 @@ JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,o.registrat
 JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
   AND (i.definition_id IS NULL OR d.read_definition=i.definition_id)
   AND '["domain","accounts"]'=ANY(d.coverage_keys)
-  AND semantic.discovery_read_domain(d.capture) IS NOT NULL
+  AND (semantic.discovery_read_domain(d.capture) IS NOT NULL OR
+       (NOT i.book_view AND semantic.public_filter_feed_domain(
+          d.capture,d.coverage_keys,d.dependency_keys,true)->>'feedIntroductions'='subjects'))
 JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
 JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_array(a.lane,a.revision) ORDER BY a.lane) AS revisions

@@ -43,7 +43,7 @@ export async function prepareFeedViewerPersonalActions(
   const subjects = await enrichment.readSubjectSummaryObservation(
     { ...deps, actor, deadline },
     [...new Set(references.map((row) => row.subjectId))],
-    { languages },
+    { languages, exactSubjectCurrentness: true },
   );
   const rows = references.filter((row) => {
     const subject = subjects.summaries.get(row.subjectId);

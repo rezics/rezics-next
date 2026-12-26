@@ -1,4 +1,4 @@
-import { KnowledgeSubjectNoteAction } from './navigation-route';
+import { KnowledgeSubjectNoteAction } from './note-action';
 import { KnowledgePublicationReturnLink } from './publication-return';
 import { KnowledgeTransferCaller } from './transfer-caller';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';

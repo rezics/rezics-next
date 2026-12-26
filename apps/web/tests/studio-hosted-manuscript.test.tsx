@@ -37,15 +37,21 @@ const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')
 const catalogueId = id(1);
 const revision = { catalogueId, revisionId: id(2), kind: 'structure' as const, sourceRevisionId: null };
 const viewer = { accountId: id(3), authnEpoch: 7 };
-const opening = {
+const unpublished = {
   catalogueId,
   threadId: null,
   documentRevisionId: id(4),
   title: 'Manuscript',
-  visibility: 'published' as const,
+  visibility: 'draft' as const,
   createdAt: '2026-01-01T00:00:00Z',
   headRevisionId: revision.revisionId,
   publicationId: null,
+};
+const opening = {
+  ...unpublished,
+  visibility: 'published' as const,
+  publishedRevisionId: unpublished.documentRevisionId,
+  openingChanged: false,
 };
 const owner: HostedOwnedBook = { viewer, item: opening, scope: { kind: 'all-homes', route: 0, crossHome: 'complete' } };
 const exact = { revisionId: id(5), sha256: 'a'.repeat(64) };
@@ -79,6 +85,16 @@ test('exact Studio sources keep both namespaces and reject mixed, foreign and op
   ).toBe(false);
   expect(hostedOpeningVisibility(opening)).toBe('published');
   expect(hostedOpeningRevisionId(opening)).toBe(opening.documentRevisionId);
+  const correction = { ...opening, documentRevisionId: id(20), openingChanged: true };
+  expect(v.parse(hostedOwnerBookResponse, { ...owner, item: correction }).item).toEqual(correction);
+  expect(hostedOpeningRevisionId(correction)).toBe(opening.publishedRevisionId);
+  for (const item of [
+    { ...opening, openingChanged: true },
+    { ...opening, visibility: 'draft' },
+    { ...correction, publishedRevisionId: foreignViewer.accountId },
+    { ...unpublished, visibility: 'published' },
+  ])
+    expect(v.is(hostedOwnerBookResponse, { ...owner, item })).toBe(false);
   expect(v.is(hostedOwnerBookResponse, { ...owner, item: { ...opening, postRevisionId: id(9) } })).toBe(false);
   expect(v.is(hostedOwnerBookResponse, { ...owner, item: { ...opening, visibility: 'protected' } })).toBe(false);
   expect(v.is(hostedDocumentTarget, { ...document, documentId: catalogueId })).toBe(true);
@@ -180,7 +196,11 @@ test('the native outline keeps both exact source types and refuses to send a for
 
 async function visit(visibility: 'draft' | 'published' = 'published', reusedDraft = false) {
   const state = {
-    owner: { ...owner, item: { ...opening, visibility } } as HostedOwnedBook,
+    // Withdrawal leaves an existing chapter release in storage. Its manifest is no longer public.
+    owner: {
+      ...owner,
+      item: visibility === 'published' ? opening : { ...unpublished, publicationId: id(19) },
+    } as HostedOwnedBook,
     draft: structure,
     readback: null as { occurrenceId: string; target: HostedTarget } | null,
     postCalls: 0,
@@ -205,7 +225,10 @@ async function visit(visibility: 'draft' | 'published' = 'published', reusedDraf
     listOwn: unexpected,
     create: unexpected,
     readOwn: async () => ok(state.owner),
-    read: async () => ok(state.draft),
+    read: async ({ kind }) => {
+      if (kind === 'publication' && visibility === 'draft') throw new Error('Withdrawn release is unavailable');
+      return ok(state.draft);
+    },
     revise: async (_, body, _key, _signal, expected) => {
       expect(expected).toEqual(viewer);
       writes.push(body);
@@ -282,8 +305,8 @@ test('a manuscript opening cannot authorize Post actions or a release from a pri
   expect(f.state.postCalls).toBe(0);
 
   for (const replacement of [
-    { ...owner, item: { ...opening, documentRevisionId: id(20) } },
-    { ...owner, item: { ...opening, visibility: 'draft' as const } },
+    { ...owner, item: { ...opening, documentRevisionId: id(20), publishedRevisionId: id(20) } },
+    { ...owner, item: unpublished },
     { ...owner, viewer: { ...viewer, authnEpoch: 8 } },
   ]) {
     const live = await visit();
@@ -310,6 +333,17 @@ test('organizing a mixed Book preserves source identity, reviews exact versions 
   ]);
   expect(releases).toHaveLength(0);
 
+  // A private title edit does not replace the opening that admitted this chapter review.
+  state.owner = {
+    ...owner,
+    item: {
+      ...opening,
+      headRevisionId: id(11),
+      title: 'Private title',
+      documentRevisionId: id(20),
+      openingChanged: true,
+    },
+  };
   controller.selectBookChapters(null, true);
   expect(await controller.reviewPublication()).toBe(true);
   const entries = controller.snapshot().review!.entries;
