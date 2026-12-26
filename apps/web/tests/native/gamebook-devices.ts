@@ -66,14 +66,18 @@ async function loseOneResponse(page: Page, path: string, decision: string) {
   proof('One committed detour after a lost response', { ms: Date.now() - before });
 }
 
-async function browseUnchosenEnding(phone: Page, path: string) {
+async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfBoundaryFixture['stack']) {
   const chapter = 'Fare paid in shells';
   const bookmark = 'A corrected list';
   const tools = phone.locator('[data-slot="chapter-tools"] > summary');
-  const bookmarks = phone.locator('details[data-bookmarks]').filter({ hasText: 'Account bookmarks' });
+  const bookmarks = phone.locator('details[data-bookmarks]').filter({
+    has: phone.getByText('Account bookmarks', { exact: true }),
+  });
+  const name = bookmarks.getByRole('textbox', { name: 'Bookmark name', exact: true });
   const account = async () => {
     await tools.click();
     await bookmarks.locator('summary').first().click();
+    await name.waitFor();
   };
   const returnToStory = async () => {
     await phone.getByRole('link', { name: 'Interactive reading', exact: true }).click();
@@ -95,10 +99,20 @@ async function browseUnchosenEnding(phone: Page, path: string) {
     await phone.getByRole('link', { name: 'Read chapter · ' + chapter, exact: true }).click();
     await heading(phone, chapter).waitFor();
     const passage = phone.locator('article [data-block-id="petition-proof"]');
-    await passage.scrollIntoViewIfNeeded();
+    // Tools captures the first visible paragraph before its panel covers the story.
+    const visible = await passage.evaluate((element) => {
+      element.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const edge = document.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect().bottom + 16;
+      const { top, bottom } = element.getBoundingClientRect();
+      return bottom > edge && top < innerHeight;
+    });
+    expect(visible).toBe(true);
     await account();
-    await bookmarks.getByText(/^At dawn a hundred copies/).waitFor();
-    await bookmarks.getByLabel('Bookmark name', { exact: true }).fill(bookmark);
+    await bookmarks
+      .locator('[data-slot="bookmark-passage"]')
+      .filter({ hasText: /^At dawn a hundred copies/ })
+      .waitFor();
+    await name.fill(bookmark);
     await bookmarks.getByRole('button', { name: 'Save this passage', exact: true }).click();
     await bookmarks.getByText('Bookmark saved · ' + bookmark, { exact: true }).waitFor();
     await tools.click();
@@ -112,6 +126,27 @@ async function browseUnchosenEnding(phone: Page, path: string) {
     await returnToStory();
     expect(moves).toBe(0);
     proof('A native account bookmark reopened an unreached ending without changing the story');
+  } catch (cause) {
+    // Distinguish a missed block from an account read failure without logging text, names or URLs.
+    const mounted = (await stack.sampleKernelRequests())
+      .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/libraryPassageBookmarks'))
+      .slice(-5)
+      .map(({ responseStatus, access }) => ({
+        status: responseStatus,
+        authenticated: access?.authenticated,
+        authorized: access?.authorized,
+      }));
+    const panel = await bookmarks.evaluateAll((rows) =>
+      rows.map((element) => ({
+        open: element.hasAttribute('open'),
+        busy: element.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
+        form: !!element.querySelector('form'),
+        feedback: !!element.querySelector('[role="status"]'),
+        preview: !!element.querySelector('[data-slot="bookmark-passage"]'),
+        first: !!element.querySelector('[data-slot="bookmark-passage"]')?.textContent?.startsWith('At dawn'),
+      })),
+    );
+    throw new Error('Gamebook passage ' + JSON.stringify({ mounted, panel, moves }), { cause });
   } finally {
     phone.off('request', watch);
   }
@@ -201,7 +236,7 @@ export async function readAcrossDevices(
     await phone.getByText('Home by water', { exact: true }).waitFor();
     proof('First ending named on the phone');
 
-    await browseUnchosenEnding(phone, path);
+    await browseUnchosenEnding(phone, path, stack);
     const next = await pilot.correct(first);
     proof('Corrected and translated edition released after rejecting divergent rules');
 
