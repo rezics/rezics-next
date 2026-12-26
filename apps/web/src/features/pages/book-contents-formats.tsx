@@ -1,6 +1,8 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
-import { CatalogueContents } from '../../books/reader/catalogue-contents';
+import { appearanceSelection, restoreChapterSearch, type DiscoveryVisit } from '../../books/reader/chapter-discovery';
+import { ChapterSearch } from '../../books/reader/chapter-search';
+import { CatalogueContents, useChapterViewer } from '../../books/reader/catalogue-contents';
 import { chapterMembership } from '../../books/reader/catalogue-chapters';
 import type { Subject } from '../../subject/types';
 import { CataloguePartEditor } from './subject-page-application';
@@ -14,20 +16,7 @@ import { m } from '../../paraglide/messages.js';
 
 export type BookContentsFormat = 'book' | 'series' | 'manga';
 
-export function BookContentsFormats({
-  page,
-  book,
-  label,
-  chapterFocus,
-  spoiler,
-  subjectId,
-  locale,
-  kind,
-  onlineFirst = false,
-  onlineOnly = false,
-  workReturn,
-  children,
-}: {
+type Props = {
   page: SubjectPageData;
   book: Subject;
   label: string;
@@ -40,19 +29,82 @@ export function BookContentsFormats({
   onlineOnly?: boolean;
   workReturn?: string | undefined;
   children: ReactNode;
-}) {
+};
+
+const subscribe = () => () => {};
+
+export function BookContentsFormats(props: Props) {
+  const browser = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const { viewer, ready, generation } = useChapterViewer();
+  const key = JSON.stringify([
+    props.subjectId,
+    props.book.context,
+    props.chapterFocus,
+    props.locale,
+    props.spoiler,
+    viewer,
+    ready,
+    generation,
+    browser,
+  ]);
+  return <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />;
+}
+
+function Formats({
+  reader,
+  generation,
+  page,
+  book,
+  label,
+  chapterFocus,
+  spoiler,
+  subjectId,
+  locale,
+  kind,
+  onlineFirst = false,
+  onlineOnly = false,
+  workReturn,
+  children,
+}: Props & { reader: string | null | undefined; generation: number }) {
   const reading = useContext(BookReadActionContext);
   const catalogue = ['schema:Book', 'bf:Instance', 'schema:PublicationVolume', 'schema:ComicSeries'].includes(
     book.type,
   );
   const hasChapters = !!book.relationCounts?.[chapterMembership] || !!book.statements[chapterMembership]?.length;
   const scope = { id: subjectId, context: book.context, locale, realm: subjectPageRealm(page), spoiler };
+  const holder = { ...scope, label };
+  const [visit] = useState<DiscoveryVisit | undefined>(() =>
+    reader === undefined ? undefined : restoreChapterSearch(holder, reader, chapterFocus),
+  );
+  const start = appearanceSelection(chapterFocus);
+  const discovery = reader !== undefined ? { book: holder, viewer: reader, generation } : undefined;
   const showOnline = onlineFirst || (!chapterFocus && !hasChapters && kind === 'book' && !!reading);
   const catalogueFirst =
     catalogue && (chapterFocus || (hasChapters && book.type !== 'schema:ComicSeries') || onlineOnly);
-  const [format, setFormat] = useState(showOnline ? 'chapters' : catalogueFirst ? 'catalogue' : 'volumes');
+  const [format, setFormat] = useState(
+    visit
+      ? visit.source.kind === 'hosted'
+        ? 'chapters'
+        : visit.source.kind
+      : showOnline
+        ? 'chapters'
+        : catalogueFirst
+          ? 'catalogue'
+          : 'volumes',
+  );
   const visited = useVisitedTabs(format);
-  const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
+  const chapters = (
+    <HostedSubjectContents
+      subjectId={subjectId}
+      locale={locale}
+      workReturn={workReturn}
+      discovery={discovery && { ...discovery, visit: visit?.source.kind === 'hosted' ? visit : undefined }}
+    />
+  );
   const options = { locale: locale as never };
   const published =
     kind === 'manga'
@@ -99,7 +151,7 @@ export function BookContentsFormats({
               {catalogue ? m.book_catalogue_read({}, options) : online}
             </TabsTrigger>
           </TabsList>
-          {format === 'catalogue' && (
+          {catalogue && (format === 'catalogue' || format === 'chapters') && (
             <CataloguePartEditor
               id={subjectId}
               type={book.type}
@@ -112,11 +164,36 @@ export function BookContentsFormats({
         </div>
         {catalogue && (
           <TabsContent keepMounted={visited.includes('catalogue')} value="catalogue" className="min-w-0 space-y-2">
-            <CatalogueContents scope={scope} label={label} focus={chapterFocus} />
+            <CatalogueContents
+              scope={scope}
+              label={label}
+              focus={visit ? undefined : chapterFocus}
+              discovery={
+                discovery && {
+                  ...discovery,
+                  source: { kind: 'catalogue' },
+                  start,
+                  visit: visit?.source.kind === 'catalogue' ? visit : undefined,
+                }
+              }
+            />
           </TabsContent>
         )}
         <TabsContent keepMounted={visited.includes('volumes')} value="volumes" className="min-w-0">
-          <NativeContentsContext value={page}>{children}</NativeContentsContext>
+          <ChapterSearch
+            entry={
+              discovery && kind !== 'book'
+                ? {
+                    ...discovery,
+                    source: { kind: 'volumes' },
+                    start: catalogue ? undefined : start,
+                    visit: visit?.source.kind === 'volumes' ? visit : undefined,
+                  }
+                : undefined
+            }
+          >
+            <NativeContentsContext value={page}>{children}</NativeContentsContext>
+          </ChapterSearch>
         </TabsContent>
         <TabsContent keepMounted={visited.includes('chapters')} value="chapters" className="min-w-0">
           {chapters}

@@ -760,6 +760,10 @@ books) and chapters (serialized installments, 話 in Japanese). A Book or Editio
 button opens its table of contents in place. An admitted membership supplies the book identity, cover and position.
 Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
+Keep [chapter search](../apps/web/src/books/reader/README.md#finding-chapters) collapsed beside the printed
+jump on an ordinary visit. Search the active catalogue, ordered volumes or selected publication. A Character
+appearance can start the same search within that work. Close the search to return to the existing directory.
+
 Hosted Contents opens a sole publication directly and offers a choice when several are available.
 A flat list needs no additional container. Opening a volume or part reveals its immediate children below
 the title. Keep the parent, neighboring rows and other expanded branches in place. Closing a branch

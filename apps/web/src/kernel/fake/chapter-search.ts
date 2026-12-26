@@ -1,0 +1,135 @@
+import type { ChapterQuery, ChapterFacetQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
+import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import { spoilerLevel } from '../../features/pages/shared';
+import type { FakeRoute } from '../fake-modules';
+import { classicBook, classicChapterRows, classicSummary, longSerial } from '../fixtures/classic-books';
+import { savedStoryChapter } from './book-catalogue-stress';
+
+const chamber = classicBook('dream-of-the-red-chamber');
+type Match = ChapterSearchPage['items'][number];
+
+function slice<T>(items: T[], cursor?: string, limit = 8) {
+  const start = cursor ? Number(cursor.slice('chapters:'.length)) : 0;
+  return {
+    items: items.slice(start, start + limit),
+    next: start + limit < items.length ? 'chapters:' + (start + limit) : null,
+  };
+}
+
+async function records(id: string, query: ChapterQuery, request: Request) {
+  const { scope, characters, filter, spoilerThreshold, placementKinds } = query;
+  const locale = query.languages[0]!;
+  let hostedHref: string | undefined;
+  if (scope.kind === 'hosted') {
+    // Only the first chapter has a confirmed binding in this fixture.
+    if (id !== chamber.id) return [];
+    const reading = await savedStoryChapter(id, 1, request);
+    if (
+      !reading ||
+      reading.publication.catalogueId !== scope.catalogueId ||
+      reading.publication.revisionId !== scope.revisionId ||
+      reading.publication.sourceRevisionId !== scope.sourceRevisionId
+    )
+      return [];
+    const { metadata } = reading;
+    hostedHref = hostedBookHref(scope.catalogueId, 'en', {
+      view: 'chapter',
+      release: scope.revisionId,
+      occurrence: metadata.occurrenceId,
+      ...bodySearch(metadata.target),
+      ...(metadata.bodyLanguage ? { bodyLanguage: metadata.bodyLanguage } : {}),
+    });
+  }
+  const rows = classicChapterRows(id, scope.kind === 'volumes');
+  const matches: Match[] = [];
+  for (const { holder, row, position, volume, chapter } of rows) {
+    if (hostedHref && position !== 1) continue;
+    if (spoilerLevel(row) > spoilerThreshold) continue;
+    const kind = row.qualifiers.find((part) => part.property.id === 'rezics:chapterKind')?.value;
+    const placementKind = kind?.type === 'value' && typeof kind.content === 'string' ? kind.content : undefined;
+    if (placementKinds && (!placementKind || !placementKinds.includes(placementKind))) continue;
+    const facts = (property: string) =>
+      (chapter.statements[property] ?? []).flatMap((witness) =>
+        spoilerLevel(witness) <= spoilerThreshold &&
+        witness.value.type === 'value' &&
+        typeof witness.value.content === 'string'
+          ? [witness.value.content]
+          : [],
+      );
+    const cast = facts('schema:character');
+    if (characters && !characters.ids[characters.match === 'all' ? 'every' : 'some']((person) => cast.includes(person)))
+      continue;
+    const tags = facts('schema:keywords');
+    if (filter) {
+      const clauses = 'and' in filter ? filter.and : 'or' in filter ? filter.or : [filter];
+      if (
+        !clauses['and' in filter ? 'every' : 'some'](({ statement }) => statement.in.some((key) => tags.includes(key)))
+      )
+        continue;
+    }
+    const label = classicSummary(chapter.id, locale).label;
+    if (query.text && !label.value.toLocaleLowerCase().includes(query.text.toLocaleLowerCase())) continue;
+    matches.push({
+      chapter: { id: chapter.id, label },
+      placement: { holder, position: String(position), statement: row.id },
+      ...(hostedHref ? { hostedHref } : {}),
+      ...(volume
+        ? {
+            volume: {
+              id: volume.target,
+              label: classicSummary(volume.target, locale).label,
+              statement: volume.row.id,
+              position: String(volume.position),
+            },
+          }
+        : {}),
+      matched: { characters: cast, tags, ...(placementKind ? { placementKind } : {}) },
+    });
+  }
+  return matches;
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: /^\/v1\/subjects\/([^/]+)\/chapters:(search|facets)$/,
+    story: async ({ request, match }) => {
+      const id = match![1]!;
+      const query = (await request.json()) as ChapterQuery | ChapterFacetQuery;
+      // Sparse tag searches exercise the same explicit continuation as native index preparation.
+      if (!('facets' in query) && id === longSerial.id && query.filter) {
+        const cursors = [undefined, 'checking:1', 'checking:2', 'chapters:0'];
+        const step = cursors.indexOf(query.cursor);
+        if (step >= 0 && step < cursors.length - 1) return { status: 202, preparing: true, next: cursors[step + 1]! };
+      }
+      const rows = await records(id, query, request);
+      const value = (id: string) => ({ id, label: classicSummary(id, query.languages[0]).label });
+      if ('facets' in query)
+        return {
+          status: 200,
+          facets: query.facets.map(({ property, cursor, text, size }) => {
+            const choices = rows.flatMap(({ matched }) =>
+              property === 'schema:character'
+                ? matched.characters
+                : property === 'schema:keywords'
+                  ? matched.tags
+                  : matched.placementKind
+                    ? [matched.placementKind]
+                    : [],
+            );
+            const options = [...new Set(choices)]
+              .map(value)
+              .filter(({ label }) => !text || label.value.toLocaleLowerCase().includes(text.toLocaleLowerCase()));
+            return { property, ...slice(options, cursor, size) };
+          }),
+        };
+      const { items, next } = slice(rows, query.cursor, query.limit);
+      const keys = items.flatMap(({ matched }) => [
+        ...matched.characters,
+        ...matched.tags,
+        ...(matched.placementKind ? [matched.placementKind] : []),
+      ]);
+      return { status: 200, items, next, labels: [...new Set(keys)].map(value), basis: 'recordedFacts' };
+    },
+  },
+];
