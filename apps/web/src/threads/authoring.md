@@ -39,7 +39,9 @@ The expanded reader stays in page flow on phones and uses a bounded side panel b
 Keep the title and body together. The optional related discussion check follows the Subject and poll controls
 so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
 same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
-Polls and account draft saving remain mutually exclusive. Browser recovery stays separate.
+Explain beside the choice that the writer must press Save private draft to request an account save.
+Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
+Polls and account draft saving remain mutually exclusive.
 
 An author can check for related discussions before publishing an ordinary discussion or question. This
 explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
