@@ -57790,6 +57790,14 @@
                     "shelf": {
                       "additionalProperties": false,
                       "properties": {
+                        "bookAction": {
+                          "enum": [
+                            "read",
+                            "details",
+                            "contents"
+                          ],
+                          "type": "string"
+                        },
                         "gridSize": {
                           "enum": [
                             "small",
@@ -58073,6 +58081,14 @@
                         "effective": {
                           "additionalProperties": false,
                           "properties": {
+                            "bookAction": {
+                              "enum": [
+                                "read",
+                                "details",
+                                "contents"
+                              ],
+                              "type": "string"
+                            },
                             "gridSize": {
                               "enum": [
                                 "small",
@@ -58370,6 +58386,20 @@
                         "supported": {
                           "additionalProperties": false,
                           "properties": {
+                            "bookActions": {
+                              "items": {
+                                "enum": [
+                                  "read",
+                                  "details",
+                                  "contents"
+                                ],
+                                "type": "string"
+                              },
+                              "maxItems": 3,
+                              "minItems": 1,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
                             "gridSizes": {
                               "items": {
                                 "enum": [
@@ -58475,6 +58505,7 @@
                             "sortFields",
                             "sortDirections",
                             "gridSizes",
+                            "bookActions",
                             "tableColumns"
                           ],
                           "type": "object"
@@ -60031,6 +60062,18 @@
                   "shelf": {
                     "additionalProperties": false,
                     "properties": {
+                      "bookAction": {
+                        "enum": [
+                          "read",
+                          "details",
+                          "contents",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "gridSize": {
                         "enum": [
                           "small",
@@ -61801,6 +61844,14 @@
                     "shelf": {
                       "additionalProperties": false,
                       "properties": {
+                        "bookAction": {
+                          "enum": [
+                            "read",
+                            "details",
+                            "contents"
+                          ],
+                          "type": "string"
+                        },
                         "gridSize": {
                           "enum": [
                             "small",
@@ -62084,6 +62135,14 @@
                         "effective": {
                           "additionalProperties": false,
                           "properties": {
+                            "bookAction": {
+                              "enum": [
+                                "read",
+                                "details",
+                                "contents"
+                              ],
+                              "type": "string"
+                            },
                             "gridSize": {
                               "enum": [
                                 "small",
@@ -62381,6 +62440,20 @@
                         "supported": {
                           "additionalProperties": false,
                           "properties": {
+                            "bookActions": {
+                              "items": {
+                                "enum": [
+                                  "read",
+                                  "details",
+                                  "contents"
+                                ],
+                                "type": "string"
+                              },
+                              "maxItems": 3,
+                              "minItems": 1,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
                             "gridSizes": {
                               "items": {
                                 "enum": [
@@ -62486,6 +62559,7 @@
                             "sortFields",
                             "sortDirections",
                             "gridSizes",
+                            "bookActions",
                             "tableColumns"
                           ],
                           "type": "object"
@@ -282254,6 +282328,24 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "answer": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          },
                           "status": {
                             "enum": [
                               "no-public-replies",
