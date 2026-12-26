@@ -1,3 +1,4 @@
+import { manualModDesktop } from './manual-mods';
 import { searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
 import {
@@ -145,6 +146,7 @@ export function createDesktopRpc(
     },
     device.authorize,
   );
+  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal);
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const steam = steamShortcutDesktop(
     core.steamShortcuts,
@@ -199,6 +201,7 @@ export function createDesktopRpc(
     ...gameImport.handlers,
     ...steam.handlers,
     ...workbench.handlers,
+    ...manualMods.handlers,
     readGameLibrary: () => core.library.list(),
     listCreativeTools: () => core.creativeTools.list(),
     async chooseCreativeTool() {
@@ -444,6 +447,7 @@ export function createDesktopRpc(
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
       return Promise.all([
         steam.abandonRendererRequests(),
+        manualMods.abandon(),
         cloud.abandonRendererRequests(),
         packageInstalls.abandon(),
         shelf.abandonRendererRequests(),

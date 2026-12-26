@@ -33,9 +33,9 @@ export function GameIcon({ instance }: { instance: Instance }) {
 
 export function instanceMetadata(instance: Instance, includeSource = true) {
   if (instance.openSource) return ['Open-source game', instance.openSource.version];
-  const labels = bundledInstancePresentation(instance)?.metadata(instance) ?? [
-    instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
-  ];
+  const labels = bundledInstancePresentation(instance)
+    ?.metadata(instance)
+    .filter((value) => value !== false) ?? [instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game'];
   const source = instance.installSource;
   return includeSource && source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }

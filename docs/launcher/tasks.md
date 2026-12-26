@@ -8,6 +8,10 @@ and any pending online changes alone. The existing `downloads` extension slot re
 
 ## Follow work and recover
 
+- **Mod file collections** keeps [requests for missing files](manual-mods.md) across restarts.
+  Choose **Portable mod list** to [compare or export a game's JSON list](game-profiles.md#collect-missing-files-offline).
+  Opening a collection rechecks its saved copies. These local requests have their own storage
+  and do not count as running downloads. Removing a collection requires a separate confirmation.
 - [Minecraft preparation](minecraft.md) keeps its own per-instance queue, phase counts, cancellation and
   recovery journal. Open the game from its entry to inspect the current installation, retry a repair or
   review a version change. The host checks whether a preparation already committed before offering recovery.

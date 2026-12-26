@@ -59,8 +59,11 @@ uses a hash of the loader's file name, so a renamed file needs review even with 
 The actual file names and generated configuration text stay local. Provider references grant no
 permissions and transfer no extension switches or settings.
 
-Missing, additional or changed artifacts block reconstruction. Check the publisher, licence and
-digest for each missing release before obtaining it separately. A withdrawn artifact must remain
+Missing, additional or changed artifacts block reconstruction. If the game and loader match,
+choose **Collect missing files** to start or resume a [local collection](manual-mods.md). This
+preserves both copies of the profile. **Save to cloud** replaces the cloud mod list with the
+local one after confirmation. Review providers separately in Extensions. Check the publisher,
+licence and digest for each missing release before obtaining it separately. A withdrawn artifact must remain
 unresolved until an exact trusted copy is available. There is no automatic download, installation,
 removal or substitution. With matching bytes, **Apply next change** confirms one local operation
 through the normal loader or Minecraft review. Check all dependent changes before confirming.
@@ -79,6 +82,16 @@ computers, explicit remapping, hidden journal fields, stale copies, cancellation
 [Workbench tests](../../packages/launcher-core/test/workbench.test.ts) cover ordered file fingerprints.
 
 ## Collect missing files offline
+
+Choose **Task Hub → Portable mod list** and select the game on the original computer. Review
+the list for the installed loader, expand the artifact count to check the contents, then choose
+**Export mod list**. Save a new `.json` file. Move it to the other computer and select the
+destination installation under **Portable mod list**. Choose **Choose mod list**, check the game,
+loader, versions and warnings, then choose **Collect missing files**. A changed list or installation
+requires another comparison. No account is required. The [collection](manual-mods.md) stays on the
+receiving device when you leave Task Hub.
+
+### Headless exchange
 
 With the desktop closed, use the [portable manifest example](../../examples/launcher/portable-mods.ts)
 on the original host. The instance ID comes from `list-installed`. For a contributed loader, replace

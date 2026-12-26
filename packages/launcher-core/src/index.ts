@@ -292,11 +292,11 @@ export {
   type GamePackRequest,
   type GamePackTarget,
 } from './game-packs.ts';
-export { packExtension, validateExtensionFile } from './extensions/registry.ts';
+export { packExtension, readBounded, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
 export type { SteamShortcutRequest, SteamShortcutPreview } from './steam-shortcuts.ts';
-export type { ManualModRequirement, ManualModStatus } from './manual-mod-acquisition.ts';
 export { thunderstorePage } from './thunderstore-share.ts';
+export { ManualModError, type ManualModRequirement, type ManualModStatus } from './manual-mod-acquisition.ts';
 export type { ThunderstoreRequest, ThunderstoreReview } from './thunderstore.ts';
 export type { LoaderRequest } from './extensions/mods.ts';
 
