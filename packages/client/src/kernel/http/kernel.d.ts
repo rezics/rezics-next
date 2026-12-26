@@ -15877,7 +15877,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; limit?: string | number; };
             response: {
-              200: { realms: { id: string; title: string; official: boolean; includeInFeed: boolean; }[]; next: string | null; };
+              200: { realms: { id: string; title: string; address?: string; official: boolean; includeInFeed: boolean; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;

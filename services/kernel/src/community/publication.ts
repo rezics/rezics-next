@@ -360,7 +360,7 @@ export async function readAdoptedRealm(
 ) {
   const result = await observePublication(deps, realmId, subjectId, context);
   return result.state === 'current' && result.publication
-    ? { publication: result.publication, title: result.title }
+    ? { publication: result.publication, title: result.title, realmHead: result.binding.realmHead }
     : null;
 }
 

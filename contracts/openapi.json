@@ -331075,6 +331075,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "address": {
+                            "type": "string"
+                          },
                           "id": {
                             "format": "uuid",
                             "type": "string"
