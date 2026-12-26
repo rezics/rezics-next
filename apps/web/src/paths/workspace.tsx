@@ -8,7 +8,7 @@ import {
   type PathTarget,
 } from '@rezics/operations/paths';
 import { ContentActionMenu } from '@rezics/ui/content-actions';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -21,8 +21,9 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
-import { pathHref, pathManagerHref, selectedTarget, routedIdPattern, type PathSearch } from './address';
-import { PathEditor, accessName, policyName, type Editing, type OpenEditor } from './editor';
+import { pathHref, pathManagerHref, selectedTarget, type PathSearch } from './address';
+import { PathEditor, accessName, type Editing, type OpenEditor } from './editor';
+import { AddressLookup, policyName } from './target-fields';
 import { changePath, type PathCommand, type PathWorkspace } from './server';
 import { headingClass, linkClass, PageLinks, PathLink, TargetIdentity } from './shared';
 
@@ -50,11 +51,13 @@ function pathFor(binding: PathBinding, root: string | undefined) {
 }
 
 function BindingRow({
+  bindings,
   binding,
   namespace,
   root,
   open,
 }: {
+  bindings: readonly PathBinding[];
   binding: PathBinding;
   namespace: PathNamespace | null;
   root: string | undefined;
@@ -82,7 +85,7 @@ function BindingRow({
             <Badge variant="outline">{m.work_names_alias()}</Badge>
           )}
         </div>
-        {namespace && <TargetIdentity target={binding.target} />}
+        {namespace && <TargetIdentity target={binding.target} bindings={bindings} />}
       </div>
       {open && (
         <ContentActionMenu
@@ -137,7 +140,14 @@ function Names({
     <>
       <ul className="divide-y">
         {page.items.map((binding) => (
-          <BindingRow key={binding.path} binding={binding} namespace={namespace} root={root} open={open} />
+          <BindingRow
+            key={binding.path}
+            bindings={page.items}
+            binding={binding}
+            namespace={namespace}
+            root={root}
+            open={open}
+          />
         ))}
       </ul>
       {!page.items.length && (
@@ -212,13 +222,21 @@ function Entrances({
   );
 }
 
-function NamespaceMeta({ namespace, peers }: { namespace: PathNamespace; peers?: string[] }) {
+function NamespaceMeta({
+  namespace,
+  peers,
+  details,
+}: {
+  namespace: PathNamespace;
+  peers?: readonly string[] | undefined;
+  details?: boolean;
+}) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-      <ResourceIdentifier value={namespace.id} peers={peers ?? []} />
       <span>{namespace.visibility === 'public' ? m.settings_privacy_public() : m.settings_privacy_private()}</span>
       <span>{policyName(namespace.policy)}</span>
       {namespace.role !== 'owner' && <span>{accessName(namespace.role)}</span>}
+      {(details || peers) && <ResourceIdentifier value={namespace.id} label={m.paths_namespace()} peers={peers} />}
     </div>
   );
 }
@@ -278,16 +296,15 @@ function NamespaceList({
   navigate,
 }: Visit & { data: Extract<PathWorkspace, { kind: 'inventory' }> }) {
   const locale = getLocale();
-  const target = selectedTarget(search);
+  const target = data.selected ?? selectedTarget(search);
   const scope = returnAddress(search);
   const { ownerId: account, ...personal } = scope;
   const owner = account ? data.accounts[account] : undefined;
-  const peers = data.namespaces.items.map((item) => item.id);
-  function openId(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const namespaceId = String(new FormData(event.currentTarget).get('id'));
-    void navigate({ ...scope, namespaceId });
-  }
+  const peers = identityPeers(
+    data.namespaces.items,
+    (item) => item.id,
+    (item) => [item.title, item.visibility, item.policy, item.role],
+  );
   return (
     <>
       <header className="space-y-2">
@@ -337,17 +354,23 @@ function NamespaceList({
               <Link
                 to="/my/paths"
                 search={{ ...scope, namespaceId: item.id }}
-                aria-label={item.title + ' · ' + shortenIdentifier(item.id, peers)}
+                aria-label={[
+                  item.title,
+                  item.visibility === 'public' ? m.settings_privacy_public() : m.settings_privacy_private(),
+                  policyName(item.policy),
+                  accessName(item.role),
+                  ...(peers.has(item.id) ? [shortenIdentifier(item.id, peers.get(item.id))] : []),
+                ].join(' · ')}
                 className="flex ui-control items-center justify-between gap-3 font-semibold text-destination underline-offset-4 hover:underline"
               >
                 <bdi>{item.title}</bdi>
                 <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
               </Link>
-              <NamespaceMeta namespace={item} peers={peers} />
+              <NamespaceMeta namespace={item} peers={peers.get(item.id)} />
             </li>
           ))}
         </ul>
-        {!peers.length && (
+        {!data.namespaces.items.length && (
           <p role="status" className="py-4 text-sm">
             {m.paths_empty()}
           </p>
@@ -359,16 +382,13 @@ function NamespaceList({
         />
       </section>
       <details className="border-t pt-2">
-        <NativeDisclosureSummary className={summaryClass}>{m.paths_open_by_id()}</NativeDisclosureSummary>
-        <form onSubmit={openId} className="flex min-w-0 flex-wrap items-end gap-2 py-2">
-          <label className="grid min-w-0 flex-1 basis-60 gap-1 text-sm font-medium">
-            {m.paths_namespace_id()}
-            <Input className="ui-control" name="id" dir="ltr" required pattern={routedIdPattern} />
-          </label>
-          <Button type="submit" variant="outline" className={actionClass}>
-            {m.exposure_open()}
-          </Button>
-        </form>
+        <NativeDisclosureSummary className={summaryClass}>{m.paths_open_address()}</NativeDisclosureSummary>
+        <AddressLookup
+          key={data.viewer}
+          family="namespace"
+          viewer={data.viewer}
+          open={(namespaceId) => void navigate({ ...scope, namespaceId })}
+        />
       </details>
     </>
   );
@@ -382,7 +402,7 @@ function NamespaceDetail({
 }: Visit & { data: Extract<PathWorkspace, { kind: 'namespace' }> }) {
   const { namespace, bindings, entrances } = data;
   const root = entrances?.items.find((item) => item.primary)?.path;
-  const target = selectedTarget(search);
+  const target = data.selected ?? selectedTarget(search);
   const canEdit = namespace.role !== 'reader';
   const owner = namespace.role === 'owner';
   function filter(event: FormEvent<HTMLFormElement>) {
@@ -418,7 +438,7 @@ function NamespaceDetail({
             </Button>
           )}
         </div>
-        <NamespaceMeta namespace={namespace} />
+        <NamespaceMeta namespace={namespace} details />
         {namespace.ownerId !== data.viewer && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {m.access_role_owner()}{' '}
@@ -430,7 +450,7 @@ function NamespaceDetail({
           </p>
         )}
         <Entrances
-          target={{ family: 'namespace', id: namespace.id }}
+          target={{ family: 'namespace', id: namespace.id, title: namespace.title }}
           search={search}
           data={data}
           open={owner ? open : undefined}
@@ -500,7 +520,7 @@ export function PathsWorkspace({
   useLayoutEffect(() => () => pending.current?.abort(), []);
   const open: OpenEditor = (edit, opener) => setEditing({ edit, opener });
   const visit = { search, open, navigate };
-  const target = selectedTarget(search);
+  const target = (data.kind !== 'organizations' ? data.selected : null) ?? selectedTarget(search);
 
   async function save(command: PathCommand, key: string) {
     const request = new AbortController();

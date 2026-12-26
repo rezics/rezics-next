@@ -1,4 +1,5 @@
-import type { PathFamily, PathTarget } from '@rezics/operations/paths';
+import type { PathBinding, PathFamily, PathTarget } from '@rezics/operations/paths';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -40,16 +41,37 @@ export function familyName(family: PathFamily) {
   }
 }
 
-export function TargetIdentity({ target }: { target: PathTarget }) {
+export function TargetIdentity({ target, bindings = [] }: { target: PathTarget; bindings?: readonly PathBinding[] }) {
+  const label = familyName(target.family);
+  const title = target.title && target.title !== target.id ? target.title : null;
+  const page = target.family === 'zone-page';
+  const identity = (row: PathTarget) => row.zoneId ?? row.id;
+  const comparable = bindings
+    .map(({ target }) => target)
+    .filter((row) => row.family === target.family && row.route === target.route);
+  const unique = new Map(comparable.map((row) => [identity(row), row]));
+  const peers = identityPeers([...unique.values()], identity, (row) => [row.title, row.handle]).get(identity(target));
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-      <span>
-        {[familyName(target.family), target.title || (target.handle ? '@' + target.handle : '')]
-          .filter(Boolean)
-          .join(' · ')}
-      </span>
-      {target.zoneId && <ResourceIdentifier value={target.zoneId} />}
-      <ResourceIdentifier value={target.id} />
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground wrap-anywhere">
+      <span>{label}</span>
+      {title && <bdi className="text-foreground">{title}</bdi>}
+      {target.handle && <bdi dir="ltr">@{target.handle}</bdi>}
+      {page && target.zoneId && (!title || peers) && (
+        <ResourceIdentifier
+          label={familyName('zone')}
+          value={target.zoneId}
+          peers={bindings.flatMap(({ target }) => (target.zoneId ? [target.zoneId] : []))}
+        />
+      )}
+      {page && target.route !== undefined && <bdi dir="ltr">{target.route ? '/' + target.route : m.zone_home()}</bdi>}
+      {(page ? target.route === undefined : peers || (!title && !target.handle)) && (
+        <ResourceIdentifier
+          value={target.id}
+          label={label}
+          peers={page ? undefined : peers}
+          full={target.family === 'plugin' || target.family === 'launcher-package'}
+        />
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { projectReleaseHref } from '../open-source-market/project-release-data';
 import { m } from '../paraglide/messages.js';
@@ -28,6 +29,14 @@ export function PathLanding({
   const title =
     data.kind === 'namespace' ? data.title : data.kind === 'package' ? data.project.title : familyName(target.family);
   const root = binding.namespaceId === ROOT_NAMESPACE_ID && binding.primary ? binding.path : undefined;
+  const versions =
+    data.kind === 'package'
+      ? identityPeers(
+          data.releases,
+          (release) => release.id,
+          (release) => [release.version],
+        )
+      : undefined;
   const subject =
     data.kind === 'package' && data.project.subjectId
       ? subjectHref({ id: data.project.subjectId, label: data.project.title }, locale)
@@ -50,11 +59,20 @@ export function PathLanding({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <PathLink label={address.path} href={href} />
-          <ResourceIdentifier value={target.id} />
+          <ResourceIdentifier
+            label={familyName(target.family)}
+            full={data.kind === 'plugin' || data.kind === 'package'}
+            value={target.id}
+          />
         </div>
         {data.kind === 'plugin' && (
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            {m.paths_namespace()} <ResourceIdentifier value={binding.namespaceId} />
+            {m.paths_namespace()}{' '}
+            {data.namespace ? (
+              <bdi>{data.namespace}</bdi>
+            ) : (
+              <ResourceIdentifier value={binding.namespaceId} label={m.paths_namespace()} />
+            )}
           </p>
         )}
       </header>
@@ -68,7 +86,7 @@ export function PathLanding({
                   label={item.path}
                   href={root ? pathHref(locale, root + '/' + item.path) : pathHref(locale, item.path, item.namespaceId)}
                 />
-                <TargetIdentity target={item.target} />
+                <TargetIdentity target={item.target} bindings={data.bindings.items} />
               </li>
             ))}
           </ul>
@@ -105,7 +123,9 @@ export function PathLanding({
                 ) : (
                   <span>{release.version}</span>
                 )}
-                <ResourceIdentifier value={release.id} />
+                {versions?.has(release.id) && (
+                  <ResourceIdentifier value={release.id} peers={versions.get(release.id)} />
+                )}
               </li>
             ))}
           </ul>

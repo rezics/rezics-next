@@ -5,6 +5,19 @@ import { storyAccountId } from './identities';
 
 export const pathOwner = '01a1a000-0000-7000-8000-000000000101';
 export const studioNamespace = '019b37c0-182e-7000-8000-000000000401';
+export const pathZone = '019b37c0-182e-7000-8000-000000000490';
+export const pathPage = 'ead3d670-1505-44ee-8048-6a35dbc97c0d';
+const zones = [pathZone, '019b37c0-182e-7000-8000-000000000491'].map((id, index) => ({
+  id,
+  revision: '3',
+  labels: { en: 'Aurora Shelf' },
+  ownerId: pathOwner,
+  visibility: 'private',
+  appearance: {},
+  navigation: [{ route: '' }, { route: index ? 'notes' : 'editions' }],
+  deletedAt: null,
+  restoreUntil: null,
+}));
 const blankNamespace = '019b37c0-182e-7000-8000-000000000402';
 const target = { family: 'plugin' as const, id: 'aurora.components' };
 const ok = (body: unknown) => ({
@@ -92,6 +105,33 @@ const accounts = [
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/zones',
+    story: ({ request }) => (active && request.headers.has('authorization') ? ok({ zones, next: null }) : undefined),
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/zones\/([^/]+)(\/configuration)?$/,
+    story: ({ request, match }) => {
+      const zone = zones.find((row) => row.id === match?.[1]);
+      if (!active || !zone || !request.headers.has('authorization')) return;
+      if (!match?.[2]) return ok({ zone });
+      return ok({
+        zone,
+        configuration: {
+          labels: zone.labels,
+          scope: [],
+          pages: zone.navigation.map(({ route }, index) => ({
+            id: index ? pathPage : '6799ddbb-bc49-4343-9ffc-8850969294da',
+            route,
+            document: { root: { props: {} }, content: [] },
+          })),
+        },
+        mounts: [],
+      });
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/accounts',
     story: ({ request }) => {
       if (!active) return;
@@ -117,6 +157,15 @@ export const routes: FakeRoute[] = [
       const path = query.get('path');
       switch (match?.[1]) {
         case 'resolve': {
+          if (query.get('namespaceKind') === 'zone' && ns === pathZone && path === 'editions')
+            return ok({
+              namespaceId: ns,
+              namespaceKind: 'zone',
+              path,
+              target: { family: 'zone-page', zoneId: ns, id: pathPage, route: path, title: zones[0]!.labels.en },
+              primary: true,
+              revision: 1,
+            });
           const item = bindings.find(
             (row) =>
               path === (ns ? row.path : row.namespaceId === ROOT_NAMESPACE_ID ? row.path : 'npm/' + row.path) &&
@@ -189,7 +238,10 @@ export const routes: FakeRoute[] = [
         const result = {
           namespaceId,
           path,
-          target,
+          target:
+            target.family === 'zone-page' && target.zoneId === pathZone && target.id === pathPage
+              ? { ...target, title: zones[0]!.labels.en, route: 'editions' }
+              : target,
           revision: 1,
           primary: !inScope.some((row) => row.target.id === target.id),
         };
