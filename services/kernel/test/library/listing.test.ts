@@ -97,8 +97,12 @@ async function visibility(collectionId: string, value: CollectionVisibility) {
 
 async function remove(collectionId: string, memberId?: string) {
   await sourceWrite(collectionId, async (client, context) => {
-    if (memberId) await store.deleteMember(client, sourceRoute, collectionId, memberId, context);
-    else await store.tombstoneCollection(client, sourceRoute, collectionId, context);
+    if (memberId) {
+      const { revision } = (await store.readCollection(client, sourceRoute, collectionId))!;
+      expect(
+        await store.deleteMember(client, sourceRoute, collectionId, memberId, revision, newId(sourceRoute), context),
+      ).not.toBeNull();
+    } else await store.tombstoneCollection(client, sourceRoute, collectionId, context);
   });
 }
 
