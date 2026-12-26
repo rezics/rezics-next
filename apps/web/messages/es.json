@@ -17572,6 +17572,7 @@
   "work_reviews_in": "Reseñas en {place}",
   "work_rating_anonymous": "Las valoraciones privadas también pueden contar de forma anónima para la media de la comunidad y la global.",
   "work_rating_answer": "Responder a esta pregunta",
+  "work_rating_saved": "Tu valoración guardada: {score}",
   "work_rating_count": "{count} valoraciones",
   "work_rating_explore": "Explorar todas las valoraciones",
   "work_rating_media": "Valoración de la crítica",

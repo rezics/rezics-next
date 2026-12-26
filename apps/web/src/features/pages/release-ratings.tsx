@@ -59,15 +59,30 @@ type Visit = {
   lock: (value: boolean) => void;
 };
 
-function choices(rows: readonly { id: string; label: string }[], empty: string) {
-  const peers = identityPeers(
+function meaningExcerpt(meaning: string) {
+  const text = meaning.trim().replace(/\s+/gu, ' ');
+  const characters = Array.from(text);
+  return characters.length <= 80 ? text : characters.slice(0, 52).join('') + '…' + characters.slice(-24).join('');
+}
+
+function choices(rows: readonly { id: string; label: string; meaning?: string | undefined }[], empty: string) {
+  const duplicates = identityPeers(
     rows,
+    (row) => row.id,
+    (row) => [row.label],
+  );
+  const options = rows.map(({ id, label, meaning }) => ({
+    id,
+    label: duplicates.has(id) && meaning && meaning !== label ? label + ' · ' + meaningExcerpt(meaning) : label,
+  }));
+  const peers = identityPeers(
+    options,
     (row) => row.id,
     (row) => [row.label],
   );
   return [
     { value: '', label: empty },
-    ...rows.map(({ id, label }) => ({
+    ...options.map(({ id, label }) => ({
       value: id,
       label: peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label,
     })),
@@ -285,10 +300,7 @@ function SelectedQuestion({
   return (
     <div className="space-y-2 border-t pt-3">
       {question.meaning && question.meaning !== question.label && <p className="text-sm">{question.meaning}</p>}
-      <p className="text-sm text-muted-foreground">
-        {m.work_rating_members({ name: source.name }, options)} · {question.scale.min}–{question.scale.max}
-      </p>
-      <RealmQuestionFigure source={source} locale={locale} />
+      <RealmQuestionFigure source={source} population={source.name} locale={locale} />
       <WorkQuestionAnswer
         control={control}
         source={source}

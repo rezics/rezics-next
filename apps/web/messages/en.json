@@ -17572,6 +17572,7 @@
   "work_reviews_in": "Reviews in {place}",
   "work_rating_anonymous": "Private ratings can still count anonymously toward community and global averages.",
   "work_rating_answer": "Answer this question",
+  "work_rating_saved": "Your saved rating: {score}",
   "work_rating_count": "{count} ratings",
   "work_rating_explore": "Explore all ratings",
   "work_rating_media": "Media rating",

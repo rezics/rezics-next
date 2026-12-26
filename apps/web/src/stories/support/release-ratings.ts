@@ -30,7 +30,7 @@ export const releases = {
     meaning: 'Consider unexpected shutdowns while using this version.',
   },
 };
-const realmName = 'Tide Archive';
+export const realmName = 'Tide Archive';
 const next = 'versions+/=';
 type Answer = { units: number; audience: 'private' | 'public'; revision: number; at: string };
 const refused = (status: number, code: string) => Response.json({ code }, { status });
@@ -38,7 +38,11 @@ const refused = (status: number, code: string) => Response.json({ code }, { stat
 export function prepareReleaseRatings(pair: typeof editions, interrupt = false) {
   const teardown = pair === editions ? prepareBookShowcase() : prepareSoftwareShowcase({ suitability: 'show' });
   const { targets, label } = pair;
-  const questions = [editions.question, releases.question];
+  const questions = [
+    { ...editions.question, id: bookId(9704), meaning: 'Rate the accuracy of the translator’s notes on place names.' },
+    editions.question,
+    releases.question,
+  ];
   const pages = targets.map((id, index) => {
     const page =
       pair === editions

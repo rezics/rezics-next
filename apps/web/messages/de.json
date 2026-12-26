@@ -17572,6 +17572,7 @@
   "work_reviews_in": "Rezensionen in {place}",
   "work_rating_anonymous": "Auch private Bewertungen können anonym in den Durchschnitt der Community und aller Nutzer einfließen.",
   "work_rating_answer": "Diese Frage beantworten",
+  "work_rating_saved": "Deine gespeicherte Bewertung: {score}",
   "work_rating_count": "{count} Bewertungen",
   "work_rating_explore": "Alle Bewertungen erkunden",
   "work_rating_media": "Medienbewertung",

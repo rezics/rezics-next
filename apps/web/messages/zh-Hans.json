@@ -17572,6 +17572,7 @@
   "work_reviews_in": "{place} 的评论",
   "work_rating_anonymous": "私密评分也可能匿名计入社区和全站均分。",
   "work_rating_answer": "回答这道题",
+  "work_rating_saved": "你已保存的评分：{score}",
   "work_rating_count": "{count} 个评分",
   "work_rating_explore": "查看所有评分",
   "work_rating_media": "媒体评分",

@@ -6,8 +6,8 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
-import { editions, releases, prepareReleaseRatings } from '../../support/release-ratings';
-import { chooseSelectValue } from '../../support/select-option';
+import { editions, releases, prepareReleaseRatings, realmName } from '../../support/release-ratings';
+import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 
 const meta = {
   title: 'Subjects/Library and Rating/Release Ratings',
@@ -53,7 +53,10 @@ function journey(pair: typeof editions, interrupt = false): Story {
         await expect(slot).toHaveTextContent(pair.distinctions[index]!);
         await chooseSelectValue(await area.findByRole('combobox', { name: m.review_rating_source() }), bookRealm);
         if (interrupt) await userEvent.click(await area.findByRole('button', { name: m.threads_next_page() }));
-        await chooseSelectValue(await area.findByRole('combobox', { name: m.home_question_label() }), pair.question.id);
+        await chooseSelectOptionByName(
+          await area.findByRole('combobox', { name: m.home_question_label() }),
+          pair === editions ? pair.question.label + ' · ' + pair.question.meaning : pair.question.label,
+        );
         const trigger = await area.findByRole('button', { name: (name) => name.includes(pair.question.label) });
         await userEvent.click(trigger);
         const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
@@ -75,7 +78,10 @@ function journey(pair: typeof editions, interrupt = false): Story {
           await waitFor(() => expect(retry).toBeEnabled());
           await userEvent.click(retry);
         }
-        await waitFor(() => expect(trigger).toHaveTextContent(score + ' / 4'));
+        await waitFor(() => expect(trigger).toHaveTextContent(m.work_rating_saved({ score: score + ' / 4' })));
+        await expect(slot).toHaveTextContent(
+          m.work_rating_members({ name: realmName }) + ' · ' + m.work_rating_count({ count: '0' }),
+        );
         await waitFor(() => expect(dialog).not.toBeInTheDocument());
       };
       await answer(0, '4');

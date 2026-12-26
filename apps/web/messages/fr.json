@@ -17572,6 +17572,7 @@
   "work_reviews_in": "Critiques dans {place}",
   "work_rating_anonymous": "Les notes privées peuvent aussi compter anonymement dans les moyennes de la communauté et du site.",
   "work_rating_answer": "Répondre à cette question",
+  "work_rating_saved": "Votre note enregistrée : {score}",
   "work_rating_count": "{count} notes",
   "work_rating_explore": "Explorer toutes les notes",
   "work_rating_media": "Note de la critique",

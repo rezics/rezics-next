@@ -216,7 +216,7 @@ function AnswerDialog({
 
   const saved =
     answer && answer.units !== null
-      ? m.subject_ratings_yours({ score: display.value(answer.units) + ' / ' + display.max }, options) +
+      ? m.work_rating_saved({ score: display.value(answer.units) + ' / ' + display.max }, options) +
         ' · ' +
         audienceLabel(answer.audience, options)
       : null;
