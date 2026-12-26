@@ -1,3 +1,4 @@
+import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
 import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
 import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
@@ -90,7 +91,7 @@ import { countFromLinks, hasMore, sumCounts, type Count } from '../count';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
 import { synopsisVisitHref } from './subject-summary-reading/visit';
-import { summaryReadingFragment, summaryReadingReturn } from './subject-visit-navigation';
+import { summaryReadingFragment, summaryReadingReturn, withSubjectVisitReturn } from './subject-visit-navigation';
 import {
   selectedSummary,
   synopsisChoices,
@@ -711,6 +712,41 @@ function LinkSection(
         <CoverList
           items={character && more && href ? listed.items.slice(0, 6) : listed.items}
           returnTo={character ? character + '#subject-heading' : undefined}
+          {...(value.subjectType === 'wd:Q95074' && !forward && props.property === 'schema:character'
+            ? {
+                itemVisit: (item: Item) => {
+                  if (
+                    item.gated ||
+                    !item.statement ||
+                    !value.subject ||
+                    item.credit?.statement.value.content !== value.subject
+                  )
+                    return;
+                  const work = relationTargetHref({ id: item.id, label: item.label.text }, value.locale, value.context);
+                  const chapters = characterChaptersHref(
+                    work,
+                    item.type ?? item.summary?.type,
+                    value.subject,
+                    value.realm,
+                  );
+                  if (!chapters) return;
+                  return {
+                    details: (
+                      <value.link
+                        href={withSubjectVisitReturn(
+                          chapters,
+                          character ? character + '#subject-heading' : (value.currentHref ?? ''),
+                          value.locale,
+                        )}
+                        className="ui-touch-target flex items-center justify-center px-2 text-center text-xs font-medium underline underline-offset-4 wrap-anywhere"
+                      >
+                        {m.book_chapter_search_appearances({}, { locale: value.locale as never })}
+                      </value.link>
+                    ),
+                  };
+                },
+              }
+            : {})}
           value={value}
           label={text.text || title}
           preview={props.paged !== true}

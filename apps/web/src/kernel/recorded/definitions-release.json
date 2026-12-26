@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:5a7beee923c627ea672a28d9e91305b7035ac1952086d89a5ee1d9d5680462bf",
+  "digest": "sha256:a92b57c71142160760df3bb461591316028aa7c60eb17c473135e39f3783ea93",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -16388,7 +16388,7 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": ["schema:position", "wdt:P642"],
+        "qualifiers": ["rezics:chapterKind", "schema:position", "wdt:P642"],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "membership",
@@ -16434,7 +16434,7 @@
         "mappings": [],
         "datatype": "string",
         "multivalued": true,
-        "qualifiers": [],
+        "qualifiers": ["rezics:chapterPlacement"],
         "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
         "descriptions": {
           "de": "Der REZICS-Leselink zur genauen veröffentlichten Fassung des Kapitels.",
@@ -17268,6 +17268,69 @@
           "pattern": "^(depiction|excerpt|sample|quotation|reference|adaptation|tribute)$"
         },
         "descriptions": { "en": "How this other work appears in the source." }
+      },
+      "rezics:chapterKind": {
+        "iri": "https://rezics.com/vocab/chapterKind",
+        "labels": {
+          "de": "Kapitelart",
+          "en": "Chapter type",
+          "es": "Tipo de capítulo",
+          "fr": "Type de chapitre",
+          "ja": "章の種類",
+          "ko": "장 유형",
+          "zh-Hans": "章节类型",
+          "zh-Hant": "章節類型"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "classification", "order": "name", "inverse": "none" },
+        "targets": ["skos:Concept"],
+        "descriptions": {
+          "de": "Die Funktion dieses Kapitels in diesem Inhaltsverzeichnis.",
+          "en": "The role of this chapter in this table of contents.",
+          "es": "La función de este capítulo en este índice.",
+          "fr": "Le rôle de ce chapitre dans ce sommaire.",
+          "ja": "この目次での章の位置づけ。",
+          "ko": "이 목차에서 해당 장이 맡는 역할입니다.",
+          "zh-Hans": "本章在这份目录中的类型。",
+          "zh-Hant": "本章在這份目錄中的類型。"
+        }
+      },
+      "rezics:chapterPlacement": {
+        "iri": "https://rezics.com/vocab/chapterPlacement",
+        "labels": {
+          "de": "Kapiteleintrag",
+          "en": "Chapter placement",
+          "es": "Entrada del índice",
+          "fr": "Entrée du sommaire",
+          "ja": "目次の項目",
+          "ko": "목차 항목",
+          "zh-Hans": "目录条目",
+          "zh-Hant": "目錄項目"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "descriptions": {
+          "de": "Der genaue Eintrag im Inhaltsverzeichnis für dieses veröffentlichte Kapitel.",
+          "en": "The exact entry in the table of contents for this published chapter.",
+          "es": "La entrada exacta del índice que corresponde a este capítulo publicado.",
+          "fr": "L’entrée précise du sommaire qui correspond à ce chapitre publié.",
+          "ja": "公開された章に対応する目次の項目。",
+          "ko": "공개된 장과 정확히 일치하는 목차 항목입니다.",
+          "zh-Hans": "与此已发布章节对应的具体目录条目。",
+          "zh-Hant": "與此已發布章節對應的確切目錄項目。"
+        }
       }
     },
     "libraryProfiles": {

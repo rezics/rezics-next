@@ -40,6 +40,7 @@ export function BookStory({
   subject = 'book',
   realm = false,
   reviewQuery,
+  relatedCursor,
 }: {
   state?: BookScenario;
   view?: View;
@@ -47,6 +48,7 @@ export function BookStory({
   subject?: 'book' | 'edition' | 'series';
   realm?: boolean;
   reviewQuery?: string;
+  relatedCursor?: string;
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => prepareBookVisit(state, member && !realm), [state, member, realm]);
@@ -59,6 +61,10 @@ export function BookStory({
   const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
   const search = new URLSearchParams();
   if (realm) search.set('realm', bookRealm);
+  if (view === 'relations' && relatedCursor) {
+    search.set('node', 'related-works');
+    search.set('cursor', relatedCursor);
+  }
   if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
   const page = (
     <PageStory
@@ -111,7 +117,7 @@ export async function atView(context: Context, view: View | 'classification') {
           view === 'classification'
             ? '[data-slot="subject-concept-tags"]'
             : view === 'relations'
-              ? '[data-slot="relation-stream"]'
+              ? '[data-slot="book-related-works"][id^="detail-relations-"], [data-slot="relation-stream"]'
               : '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]',
         ),
       ).toBeVisible();

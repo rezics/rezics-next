@@ -3,6 +3,8 @@ types:
   schema:Book: book
   bf:Instance: edition
 properties:
+  rezics:chapterKind: 'Chapter type'
+  rezics:chapterPlacement: 'Chapter placement'
   rezics:chapter: 'chapter'
   rezics:hostedChapter: 'Published text'
   schema:wordCount: 'word count'
@@ -68,6 +70,8 @@ typeDescriptions:
   schema:Book: 'A book work independent of any particular edition, translation or physical copy.'
   bf:Instance: 'An identified published edition of a book work, such as a particular translation; separate from a personal copy.'
 propertyDescriptions:
+  rezics:chapterKind: 'The role of this chapter in this table of contents.'
+  rezics:chapterPlacement: 'The exact entry in the table of contents for this published chapter.'
   rezics:chapter: 'A chapter in the order of this book or edition.'
   rezics:hostedChapter: 'The REZICS reader link to the exact published chapter.'
   schema:wordCount: 'Exact number of words in the book work as a unitless integer; not character count or edition page count.'

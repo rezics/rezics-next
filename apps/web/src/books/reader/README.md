@@ -51,6 +51,35 @@ example with one linked reading. Chapter 2 has the same title as a hosted item a
 In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
 switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
 
+## Finding chapters
+
+Contents keeps the ordinary directory and printed jump in place. **Search chapters** opens one inline panel
+for the active source. Opening the panel makes no chapter search. Choosing a chapter type, tag or character
+picker requests just that facet, including the other draft conditions. **Search** applies those choices
+and the title together. **All chapters** returns to the existing directory and its expanded branches.
+
+Catalogue entries belong to their exact holder. A series groups hits under the ordered volume that contains
+them. Read online uses the chosen catalogue, publication and source revisions. Only linked, disclosed Web
+entries can match. The ordinary online outline still includes unlinked readings. Previous and Next retain
+the narrative order of the selected parent. From a Character's appearances, **Chapters in this book**
+starts a fresh search for recorded appearances in the selected work.
+
+The [chapter search](chapter-search.tsx) requests eight placements at a time and independent facet windows
+of ten. A type belongs to the placement. Tags and characters must occur on that chapter. Multiple choices
+within a dimension match any by default. **Require all** makes each selected tag or each character necessary
+within the same chapter. An empty result describes the recorded facts within the current disclosure.
+
+A preparing window can advance automatically twice. Continue searching requests one further window.
+Failures offer retry and leave All chapters accessible. A direct trip to a result keeps one bounded return
+in the current tab for 30 minutes, tied to the work, reader, context, locale and spoiler setting. It holds
+the query, cursor, publication and exact focus coordinates. Labels and reading content come from fresh reads.
+The public return address carries the placement and an opaque token. It never carries a search cursor,
+private title query or disclosure preference. If the original match is missing, no substitute receives focus.
+
+In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), select Extra, Mira Vale,
+Sol Reed and Require all. Only placement 1600 matches. The same passage at 16 is main text. Search the
+series for extras across both volumes or try the Memory tag to exercise deferred preparation.
+
 ## Hosted visit lifetime
 
 The entry's `hostedBookNavigationForRouter` owns the revealed outline, bounded chooser/focus visit and subscriptions.

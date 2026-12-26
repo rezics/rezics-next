@@ -13,6 +13,7 @@ const published: PresentationProfile = {
 };
 function fakePorts(): PageApplicationPorts {
   const semantic: PageApplicationPorts['semantic'] = {
+    readRelatedWorks: async () => undefined,
     characterDocumentProperties: (_release, type, available) =>
       type === 'wd:Q95074' ? [...available].filter((id) => id === 'schema:description').sort() : [],
     activeRelease: async () => null,

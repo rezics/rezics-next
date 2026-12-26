@@ -12,7 +12,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Statement } from './item.ts';
 import { withReadTransaction } from './read.ts';
 import { applyWorkReleaseCardFieldFences } from './work-release-card-field-fences.ts';
-import { waitForReleaseCardLinks } from './link-freshness.ts';
+import { waitForSubjectBatchLinks } from './link-freshness.ts';
 import type { WorkReleaseCardsInput } from './copy-work-reader-port.ts';
 import {
   workReleaseCardFieldLimit,
@@ -210,7 +210,7 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
 
   try {
     const ids = [...new Set(memberships.map(({ id }) => id))];
-    if (!(await waitForReleaseCardLinks(input.pool, input.seen, ids, input.deadline))) return { state: 'unavailable' };
+    if (!(await waitForSubjectBatchLinks(input.pool, input.seen, ids, input.deadline))) return { state: 'unavailable' };
     const requested = new Map<string, string[]>();
     for (const { id, type } of memberships) {
       const admitted = input.release.types[type]?.properties ?? [];

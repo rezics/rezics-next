@@ -11,7 +11,7 @@ import type { SessionComponent } from '../tokens/session.ts';
 import type { MissingCheckpointOwner, SubjectLinkWaitReason } from './contract/subject-errors.ts';
 import readLinkCheckpoint from './read-link-checkpoint.sql';
 import readRelatedCoverage from './links-read-related-coverage.sql';
-import readCardCoverage from './work-release-cards-coverage.sql';
+import readBatchCoverage from './work-release-cards-coverage.sql';
 import readPendingMember from './links-read-pending-member.sql';
 import prioritizeReads from './links-prioritize-reads.sql';
 import readProjectionPending from './merge-read-projection-pending.sql';
@@ -262,7 +262,7 @@ async function pollSubjectLinkCoverage(
         pool,
         async (client) => {
           if (typeof subject !== 'string') {
-            const result = await readCardCoverage.run(client, {
+            const result = await readBatchCoverage.run(client, {
               ...linkRequirements(seen, false),
               routes: subject.map((id) => routeOf(id)!),
               subjects: [...subject],
@@ -382,8 +382,8 @@ export function waitForRelatedSubjectLinks(
   return pollSubjectLinkCoverage(pool, seen, subject, subjectLinkWaitDeadline(deadline), { members, scope: true });
 }
 
-/** Poll one session cut and all selected release barriers within the ordinary wait budget. */
-export async function waitForReleaseCardLinks(
+/** Poll one session cut and all selected subject barriers within the ordinary wait budget. */
+export async function waitForSubjectBatchLinks(
   pool: Pool,
   seen: readonly SessionComponent[],
   subjects: readonly string[],

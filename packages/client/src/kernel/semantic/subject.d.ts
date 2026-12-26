@@ -33,6 +33,7 @@ export declare function createSubject(pool: Pool, options: {
     idempotencyKey: string;
     digest: Uint8Array;
     item: unknown;
+    routeKey?: Uint8Array;
     release: DefinitionReleaseSelection;
     authorize?: AccessCheck;
     authorization?: CommandAuthorization;

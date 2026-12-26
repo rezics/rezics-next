@@ -186,20 +186,6 @@ function copyInventorySchema() {
     t.Object({ kinds: copyInventoryFacetSchema(), statuses: copyInventoryFacetSchema() }, closed),
   );
 }
-const audienceRole = t.Union([t.Literal('active'), t.Literal('planned')]);
-const audiencePerson = t.Object(
-  {
-    accountId: id,
-    handle: t.String(),
-    displayName: nullable,
-    avatar: AvatarSummarySchema,
-    targetId: nullable,
-    following: t.Union([t.Boolean(), t.Null()]),
-    state: libraryStoredVocabularySchema,
-    label: t.Object({ value: t.String(), language: t.String() }, closed),
-  },
-  closed,
-);
 const recordAudience = t.Union([t.Literal('private'), t.Literal('public')]);
 function profileRecordResponse() {
   return t.Object(
@@ -1144,6 +1130,20 @@ function followView({ targetId, targetType, state, reason, updatedAt, accountId 
 
 /** Private account-owned library transport. Domain commands retain authorization and receipts. */
 export function personalLibraryRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const audienceRole = t.Union([t.Literal('active'), t.Literal('planned')]);
+  const audiencePerson = t.Object(
+    {
+      accountId: id,
+      handle: t.String(),
+      displayName: nullable,
+      avatar: AvatarSummarySchema,
+      targetId: nullable,
+      following: t.Union([t.Boolean(), t.Null()]),
+      state: libraryStoredVocabularySchema,
+      label: t.Object({ value: t.String(), language: t.String() }, closed),
+    },
+    closed,
+  );
   const recordSelection = {
     scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
     state: t.Optional(stateInput()),

@@ -3,6 +3,8 @@ types:
   schema:Book: 'livre'
   bf:Instance: 'édition'
 properties:
+  rezics:chapterKind: 'Type de chapitre'
+  rezics:chapterPlacement: 'Entrée du sommaire'
   rezics:chapter: 'chapitre'
   rezics:hostedChapter: 'Texte publié'
   schema:wordCount: 'nombre de mots'
@@ -70,6 +72,8 @@ libraryProfiles:
       digital:
         owned: 'Possédé'
 propertyDescriptions:
+  rezics:chapterKind: 'Le rôle de ce chapitre dans ce sommaire.'
+  rezics:chapterPlacement: 'L’entrée précise du sommaire qui correspond à ce chapitre publié.'
   rezics:chapter: 'Un chapitre du sommaire de ce livre ou de cette édition.'
   rezics:hostedChapter: 'Lien de lecture REZICS vers la version publiée exacte du chapitre.'
   schema:wordCount: 'Nombre exact de mots de l’œuvre, entier sans unité ; ni nombre de caractères ni pagination d’une édition.'

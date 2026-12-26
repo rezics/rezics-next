@@ -1,7 +1,8 @@
+import { ChapterAnnotations } from './chapter-annotations';
 import { partAction } from './catalogue-part-editor';
 import { RelationSignIn } from './relation-visit';
 import { candidateSession } from '../../subject/candidate-lifetime';
-import type { RelationSlot } from '../../subject/relation-candidates';
+import type { RelationSlot, RelationTransport } from '../../subject/relation-candidates';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,6 +25,7 @@ function RelationEditorSessionLive({
   embedded,
   addArtist,
   addPart,
+  chapterHolder,
   locator,
   creditHandoffToken,
   relatedWorkHandoffToken,
@@ -32,6 +34,7 @@ function RelationEditorSessionLive({
   locale: string;
   addArtist?: boolean;
   addPart?: string | undefined;
+  chapterHolder?: string | undefined;
   locator?: string | undefined;
   embedded?: boolean;
   initialSlot?: RelationSlot | undefined;
@@ -104,6 +107,27 @@ function RelationEditorSessionLive({
     ) : (
       <p role="status">{m.candidate_loading()}</p>
     );
+  const transport = (holder: string): RelationTransport => ({
+    read: (slot, cursor, session) =>
+      readSubjectRelationEditor({
+        data: editorRequest({ id: holder, slot, cursor, session }, editorWork),
+        headers: csrfHeaders(),
+      }),
+    propose: (data) => proposeSubjectRelation({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
+    confirm: (data) => confirmSubjectRelation({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
+  });
+  if (chapterHolder !== undefined && part === 'rezics:chapter')
+    return (
+      <ChapterAnnotations
+        id={id}
+        label={chapterHolder}
+        locale={locale}
+        search={search}
+        work={editorWork}
+        transport={transport}
+        onSelected={() => router.invalidate()}
+      />
+    );
   return (
     <RelationEditor
       id={id}
@@ -112,7 +136,15 @@ function RelationEditorSessionLive({
       initialProperty={addArtist ? 'schema:contributor' : (part ?? initialSlot?.property)}
       initialLocator={locator}
       propertyIds={part ? [part] : undefined}
-      autoOpen={!!(part || addArtist || creditHandoff || relatedWorkHandoff)}
+      autoOpen={
+        !!(
+          part ||
+          addArtist ||
+          creditHandoff ||
+          relatedWorkHandoff ||
+          (initialSlot && ['rezics:chapter', 'schema:character', 'schema:keywords'].includes(initialSlot.property))
+        )
+      }
       initialSlot={initialSlot}
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}
@@ -122,15 +154,7 @@ function RelationEditorSessionLive({
       onRelatedWorkHandoffConsumed={consumeRelatedWork}
       search={search}
       onSelected={() => router.invalidate()}
-      transport={{
-        read: (slot, cursor, session) =>
-          readSubjectRelationEditor({
-            data: editorRequest({ id, slot, cursor, session }, editorWork),
-            headers: csrfHeaders(),
-          }),
-        propose: (data) => proposeSubjectRelation({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
-        confirm: (data) => confirmSubjectRelation({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
-      }}
+      transport={transport(id)}
     />
   );
 }

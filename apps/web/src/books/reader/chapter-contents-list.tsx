@@ -1,3 +1,6 @@
+import type { ChapterPlacement } from './catalogue-chapters';
+import { locales, type Locale } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
@@ -96,5 +99,31 @@ export function ChapterContentsRow({
         </p>
       ) : null}
     </li>
+  );
+}
+
+export function PlacementLabel({
+  row,
+  locale,
+}: {
+  row: Pick<ChapterPlacement, 'position' | 'label' | 'lang'>;
+  locale: Locale;
+}) {
+  const language = locales.find((code) => code === row.lang) ?? locale;
+  const numbered =
+    row.position &&
+    row.label.replaceAll(' ', '') !==
+      m.atlas_reader_chapter({ chapter: row.position }, { locale: language }).replaceAll(' ', '');
+  return (
+    <>
+      {numbered && (
+        <bdi className="min-w-6 max-w-2/5 shrink-0 text-end text-muted-foreground tabular-nums wrap-anywhere">
+          {row.position}
+        </bdi>
+      )}
+      <bdi lang={row.lang} className="min-w-0 underline underline-offset-4 wrap-anywhere">
+        {row.label || m.subject_value_unlabelled({}, { locale })}
+      </bdi>
+    </>
   );
 }

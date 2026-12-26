@@ -7,6 +7,9 @@ import {
   profileDigest,
   resolveAccountView,
   resolveView,
+  relatedWorkDirectory,
+  subjectStreams,
+  selectSubjectStream,
   type PageRead,
   type PresentationProfile,
 } from '@rezics/composition';
@@ -1053,12 +1056,26 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
       };
   if (!page?.resolved) return notFound();
   const { resolved, views } = page;
-  const plan = planReads(platformRegistry, resolved.document, {
-    subject: payload?.subject.id ?? null,
-    account: pageAccount,
-  });
+  const context = { subject: payload?.subject.id ?? null, account: pageAccount };
+  const directory = relatedWorkDirectory(resolved.document);
+  const streams = directory
+    ? selectSubjectStream(
+        subjectStreams(resolved.document, context),
+        isRecord(body) && typeof body.stream === 'string' ? body.stream : undefined,
+        undefined,
+        undefined,
+        false,
+        directory,
+      )
+    : undefined;
+  const plan = planReads(platformRegistry, resolved.document, { ...context, stream: streams?.selected });
   const reads: Record<string, { status: number; body: unknown }> = {};
   for (const [key, descriptor] of Object.entries(plan.reads)) {
+    // The general demo books carry no related-work statements. The Atlas has its own directed fixture.
+    if (descriptor.kind === 'relatedWorks') {
+      reads[key] = { status: 200, body: { items: [], next: null } };
+      continue;
+    }
     // The subject read that selected the template is reused.
     reads[key] =
       descriptor.kind === 'subject' && descriptor.id === payload?.subject.id && payload
@@ -1099,6 +1116,7 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
     profile: platformDigest,
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
+    ...(streams ? { streams } : {}),
     ...(payload || account ? { views } : {}),
     reads,
   });

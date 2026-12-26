@@ -1223,3 +1223,57 @@ test('the relation executor independently publishes both mirrors and releases it
     relays.resume();
   }
 }, 60_000);
+
+test('a chapter appearance joins its own placement, survives pagination and cannot be inferred from the work cast', async () => {
+  const person = (en: string) => created({ type: 'wd:Q95074', labels: { en } });
+  const guest = await person('The ferryman');
+  const passenger = await person('The passenger');
+  const captain = await person('The captain');
+  const cast = 'schema:character';
+  const entry = 'rezics:chapter';
+  const first = await created({
+    type: 'schema:Chapter',
+    labels: { en: 'The crossing' },
+    statements: { [cast]: [statement(cast, guest.id)] },
+  });
+  const second = await created({
+    type: 'schema:Chapter',
+    labels: { en: 'The crossing' },
+    statements: {
+      [cast]: [
+        {
+          ...statement(cast, passenger.id),
+          qualifiers: [statement('rezics:spoilerLevel', { amount: '+2', unit: '1' })],
+        },
+      ],
+    },
+  });
+  const book = await work('Two crossings', {
+    [entry]: [first, second].map(({ id }, index) => ({
+      ...statement(entry, id),
+      qualifiers: [statement('schema:position', String(index + 1))],
+    })),
+    [cast]: [
+      statement(cast, captain.id),
+      { ...statement(cast, guest.id), qualifiers: [statement('wdt:P518', second.id)] },
+    ],
+  });
+  const query = { scope: { kind: 'catalogue' }, context: GLOBAL_CONTEXT, languages: ['en'], spoilerThreshold: 0 };
+  const read = (method: string, body: unknown) =>
+    call('POST', '/v1/subjects/' + book.id + '/chapters:' + method, { token: 'editor', body });
+  const byGuest = { ...query, characters: { match: 'any', ids: [guest.id] }, limit: 1 };
+  const page = await read('search', byGuest);
+  expect(page.response.status).toBe(200);
+  expect(page.body.items.map((x: any) => x.chapter.id)).toEqual([first.id]);
+  expect(page.body.next).toBeString();
+  const last = await read('search', { ...byGuest, cursor: page.body.next });
+  expect(last.body.items.map((x: any) => x.chapter.id)).toEqual([second.id]);
+  expect(last.body.next).toBeNull();
+  const both = { ...query, characters: { match: 'all', ids: [guest.id, passenger.id] } };
+  expect((await read('search', { ...both, cursor: page.body.next })).response.status).toBe(400);
+  expect((await read('search', both)).body.items).toEqual([]);
+  const disclosed = await read('search', { ...both, spoilerThreshold: 2 });
+  expect(disclosed.body.items.map((x: any) => x.chapter.id)).toEqual([second.id]);
+  const facets = await read('facets', { ...query, facets: [{ property: cast }] });
+  expect(facets.body.facets[0].items.map((x: any) => x.id)).toEqual([guest.id]);
+});

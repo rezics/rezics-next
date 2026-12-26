@@ -3,6 +3,8 @@ types:
   schema:Book: 'Buch'
   bf:Instance: 'Ausgabe'
 properties:
+  rezics:chapterKind: 'Kapitelart'
+  rezics:chapterPlacement: 'Kapiteleintrag'
   rezics:chapter: 'Kapitel'
   rezics:hostedChapter: 'Veröffentlichter Text'
   schema:wordCount: 'Wortanzahl'
@@ -68,6 +70,8 @@ libraryProfiles:
       digital:
         owned: 'Im Besitz'
 propertyDescriptions:
+  rezics:chapterKind: 'Die Funktion dieses Kapitels in diesem Inhaltsverzeichnis.'
+  rezics:chapterPlacement: 'Der genaue Eintrag im Inhaltsverzeichnis für dieses veröffentlichte Kapitel.'
   rezics:chapter: 'Ein Kapitel im Inhaltsverzeichnis dieses Buchs oder dieser Ausgabe.'
   rezics:hostedChapter: 'Der REZICS-Leselink zur genauen veröffentlichten Fassung des Kapitels.'
   schema:wordCount: 'Exakte Wortzahl des Buchwerks als einheitenlose ganze Zahl; weder Zeichenanzahl noch Seitenzahl einer Ausgabe.'

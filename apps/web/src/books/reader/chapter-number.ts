@@ -20,3 +20,13 @@ export function hostedChapterNumber(page: BookChapterPage & ChapterOrder) {
   const chapter = page.originChapter;
   return chapter !== undefined && Number.isSafeInteger(chapter) && chapter > 0 ? chapter : undefined;
 }
+
+/** Compare decimal ordinals without converting an edition's labels to floating point. */
+export function printedChapterPosition(raw?: string) {
+  const match = raw?.match(/^([+-]?)([0-9]+)(?:[.]([0-9]+))?$/);
+  if (!match) return;
+  const integer = match[2]!.replace(/^0+(?=[0-9])/, '');
+  const fraction = match[3]?.replace(/0+$/, '');
+  const sign = match[1] === '-' && (integer !== '0' || fraction) ? '-' : '';
+  return sign + integer + (fraction ? '.' + fraction : '');
+}

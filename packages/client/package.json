@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./offline-queue": "./src/offline-queue.ts",
     "./agent": "./src/agent/index.ts",
+    "./chapter-discovery": "./src/chapter-discovery.ts",
     "./conversation-agent": "./src/conversation-agent.ts",
     "./question-management-schemas": "./src/question-management-schemas.ts"
   },

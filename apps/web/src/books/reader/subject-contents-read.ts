@@ -1,3 +1,11 @@
+import {
+  chapterFacets,
+  searchChapters,
+  type ChapterQuery,
+  type ChapterFacetQuery,
+} from '@rezics/client/chapter-discovery';
+import { ChapterQuerySchema, ChapterFacetQuerySchema } from '@rezics/composition/chapter-discovery';
+import { Value } from 'typebox/value';
 import { chapterWindow, linkedChapterTitle } from './catalogue-chapters';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -140,4 +148,38 @@ export const readLinkedChapter = createServerFn({ method: 'GET' })
     const reader = await preparedContentReader(data.locale, data.viewer);
     if (reader.state !== 'prepared') return null;
     return linkedChapterTitle(createHostedCatalogueApi(reader.client, reader.authorization, reader.signal), data.href);
+  });
+
+const discoveryReader = { locale: shared.locale, viewer: shared.viewer, id: v.pipe(v.string(), v.uuid()) };
+
+export const readChapterMatches = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...discoveryReader,
+        query: v.custom<ChapterQuery>((input) => Value.Check(ChapterQuerySchema, input)),
+      }),
+      value,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return searchChapters(reader.client, data.id, data.query, reader.signal);
+  });
+
+export const readChapterFacets = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...discoveryReader,
+        query: v.custom<ChapterFacetQuery>((input) => Value.Check(ChapterFacetQuerySchema, input)),
+      }),
+      value,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return chapterFacets(reader.client, data.id, data.query, reader.signal);
   });

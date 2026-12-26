@@ -1,7 +1,9 @@
 import { CollectionVisitLink, SubjectVisitLink } from './collection-visit-link';
 export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
-import { selectedStreamDocument } from './subject-streams';
+import { relatedWorkDirectory, relatedWorkProperties } from '@rezics/composition';
+import { relationDefinitions } from '../../subject/relations';
+import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { VideoOverview } from '../catalogue/subject-gallery/video';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
@@ -95,7 +97,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkAudienceStatus } from './work-audience';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
-import { BookOverviewSimilar } from './book-overview-similar';
+import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { BookReviewCount, RatingsOnly } from './review-section';
@@ -548,7 +550,7 @@ export function SubjectPage({
   reader,
   typeLabel,
   ratio,
-  relations,
+  relations: suppliedRelations,
   view = 'overview',
   returnTo,
   selectedNode,
@@ -653,6 +655,12 @@ export function SubjectPage({
   curation?: ReactNode;
 }) {
   const overview = view === 'overview';
+  // The mounted release supplies directional reasons before any supplementary label query resolves.
+  const relations = useMemo(() => {
+    const release = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
+    if (!release || !page.document.content.some((node) => node.type === 'RelatedWorks')) return suppliedRelations;
+    return { ...suppliedRelations, ...relationDefinitions(release, relatedWorkProperties, locale) };
+  }, [page.catalogue, page.document, suppliedRelations, locale]);
   const pageStreamHeading = useContext(PageStreamHeadingContext);
   const read = subjectBody(page);
   const semanticProfiles = read
@@ -1484,6 +1492,9 @@ export function SubjectPage({
   const workSubject = workIdentity?.subject;
   const literaryWork = workSubject && literaryReaderType(workSubject.type, workIdentity?.summary?.types);
   const bookWorkOverview = bookOverview && literaryWork;
+  const directory = view === 'relations' && relatedWorkDirectory(page.document);
+  const bookDirectoryAvailable =
+    bookWorkOverview && !!viewHref('relations') && page.document.content.some((node) => node.type === 'RelatedWorks');
   const workRelease = overview ? vocabulary : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
   const workConnections = workSubject &&
     workRelease &&
@@ -1501,9 +1512,13 @@ export function SubjectPage({
         realm={realm ?? factsRealm}
         digest={workSubject.release}
         release={workRelease}
-        populated={Object.entries(workSubject.statements)
-          .filter(([, rows]) => rows?.length)
-          .map(([id]) => id)}
+        populated={
+          bookDirectoryAvailable
+            ? []
+            : Object.entries(workSubject.statements)
+                .filter(([, rows]) => rows?.length)
+                .map(([id]) => id)
+        }
         preview={!!(bookWorkOverview && viewHref('relations'))}
         currentHref={literaryWork ? currentHref : undefined}
         spoiler={publicationReader.spoilerLevel}
@@ -1912,8 +1927,9 @@ export function SubjectPage({
         }}
         origin={visitReturn}
         workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
-        editor={
+        editor={(placement) => (
           <HostedChapterEditor
+            placement={placement}
             id={read.subject.id}
             type={read.subject.type}
             label={subjectPageTitle(page, locale)}
@@ -1921,7 +1937,7 @@ export function SubjectPage({
             realm={realm}
             locale={locale}
           />
-        }
+        )}
       />
     );
   const detailLead =
@@ -2749,7 +2765,7 @@ export function SubjectPage({
           />
         ) : null}
 
-        {!bookWorkOverview && workConnections}
+        {!bookWorkOverview && !directory && workConnections}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider
             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
@@ -2801,7 +2817,6 @@ export function SubjectPage({
                 </div>
               ) : readingOverview ? (
                 <BookOverviewSections>
-                  {bookWorkOverview && workConnections}
                   {bookParts ? (
                     <>
                       {aboutArticle}
@@ -2815,11 +2830,14 @@ export function SubjectPage({
                         />
                       )}
                       {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
-                      {bookParts.similarNode && <BookOverviewSimilar node={bookParts.similarNode} />}
+                      {bookParts.relatedNode && (
+                        <BookRelatedWorks node={bookParts.relatedNode} href={viewHref('relations')} />
+                      )}
                     </>
                   ) : (
                     !detailTop && !gameOverview && readingLead
                   )}
+                  {bookWorkOverview && workConnections}
                   {!detailTop && !bookParts && factLinks}
                   {screenOverview ?? (gameOverview ? null : readingCommunity)}
                   {!bookParts && literaryFocus}
@@ -2832,7 +2850,9 @@ export function SubjectPage({
                   {view === 'relations' && detailIdentity && !composition.remaining.content.length && (
                     <p role="status">{m.subject_relation_empty_page({}, { locale: locale as never })}</p>
                   )}
-                  {preparingChoices ? (
+                  {directory && !page.streams?.selected ? (
+                    <BookRelatedWorks node={directory} directory={page.streams ?? { entries: [] }} href={currentHref} />
+                  ) : preparingChoices ? (
                     <p role="status">{m.subject_relation_loading({}, { locale: locale as never })}</p>
                   ) : (
                     <CompositionRender
@@ -2841,6 +2861,22 @@ export function SubjectPage({
                       components={pageComponents(framed)}
                       root={CompositionRoot}
                     />
+                  )}
+                  {directory && (
+                    <>
+                      {!!page.streams?.entries.length && (
+                        <NativeDisclosure label={m.book_related_browse({}, { locale: locale as never })}>
+                          <SubjectStreamDirectory
+                            streams={page.streams}
+                            baseHref={currentHref}
+                            document={page.document}
+                            locale={locale}
+                            relations={relations}
+                          />
+                        </NativeDisclosure>
+                      )}
+                      {workConnections}
+                    </>
                   )}
                 </OverviewSummaryContext.Provider>
               )}

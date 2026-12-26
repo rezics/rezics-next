@@ -44,11 +44,11 @@ Prefer the work's contents, its versions or an identified use of a recording. Th
 screen, gallery, game and music readers keep their own primary lists. A missing list entry can be
 added from the holder. An inverse release list can start a child draft with the parent selected.
 
-On a book, show related titles such as **Side stories** first. When **Relations** is available,
-put the full **Works and parts** selector and contributions there. Overview can follow the related
-titles with a named list the book already identifies. Omit an empty first page that has finished
-loading and has no continuation. Keep navigation through sparse pages, incomplete reads, recovery
-and explicit returns. Books without a Relations view keep the selector after their related titles.
+On a book, open **Relations** to browse the full **Related works** directory, twelve works at
+a time. Follow a reason or use **Browse by relationship** to inspect the original directed list.
+Keep those lists and the **Works and parts** selector and contributions available when the combined
+read fails. Keep navigation through sparse pages, recovery and explicit returns. Books without a
+directory keep their native previews and a path to the full selector.
 
 Keep the title as a same-tab internal destination. A second appearance keeps its own order, source,
 role, time and spoiler gate. A hidden placement reveals no destination until the reader chooses to
@@ -652,17 +652,26 @@ title beside Open Work and keep the full title in the accessible name.
 Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
 and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
 
-Show the installed related work preview on Book Overview before commentary. Name a single group by its
-disclosed relation, such as Side stories. Keep longer lists in Relations. Use each work’s own cover or
-the shared fallback. A side story identifies its disclosed parent by the byline. Returning to the preview
-restores the same statement and target in the original context, even when two titles match.
+Show **Related works** once after the introduction and author, before commentary. Show up to
+three titles, each with its own cover or the shared fallback and a reason from the released relation
+in the reader’s direction. Link the heading to the start of Relations when more are available.
+Omit an empty preview. Keep a failure local to the section. A side story identifies its disclosed
+parent by the byline and can omit that parent from its preview.
+
+Prefer explicit predecessors, successors, sources and independent spin-offs and side stories.
+Reserve space for other disclosed reasons before filling from one group. A shared series alone
+proves no sequel. A catalogue association gives no evidence of readership. Collapse works by
+authorized identity before paging. Keep all disclosed reasons, holders and statement identities
+in Relations. Chapters, episodes, editions, tracks, people and scenes keep their own destinations.
+Returning to a title restores its statement and target in the source context and directory window,
+even when two titles match.
 
 Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
 concepts by classification property and respect the same spoiler threshold as the preview.
 Switching tabs keeps the URL, title, cover and personal controls in place. Read each panel on demand.
 Keep visited panels and Contents formats mounted for that book visit. When the tab bar is pinned,
-restore the reading position within each panel. Going back restores disclosures and the selected carousel page. A fresh read can run in the background while the current result stays
+restore the reading position within each panel. Going back restores disclosures. A fresh read can run in the background while the current result stays
 visible. Clear the panel state on a change of book, reader, context or locale. Local panel IDs leave
 the overview's public fragment targets unique.
 The standalone Contents, Reviews and Relations pages support direct visits, specific windows and return links.
@@ -717,9 +726,6 @@ and tags. Start with three credits. Link to Credits when there are more than eig
 roles and the view is available. Keep the author portrait, name, counts and Follow on one row. Align Follow
 to the right edge and center it vertically with the portrait. Place the biography below that row at full width.
 Show up to three lines and expand the text without moving the button.
-Use the shared [cover carousel](../packages/ui/README.md#work-shelves) for similar books. Keep the
-recommendation covers slightly shorter than the main book cover on phones and desktops. Load additional
-author and score information for visible books only.
 
 Show up to six distinct, readable concept links in one flat list, applying the reader’s spoiler threshold before
 selection. Expand ordinary tags in place. Link to the full reader at `/details#work-tags` when there are
@@ -765,6 +771,10 @@ Contents shows published volumes and hosted Web catalogues for literary series. 
 books) and chapters (serialized installments, 話 in Japanese). A Book or Edition can list Chapter Subjects independently of its hosted Web publication. The shared cover and linked title open the exact volume. A separate Chapters
 button opens its table of contents in place. An admitted membership supplies the book identity, cover and position.
 Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
+
+Keep [chapter search](../apps/web/src/books/reader/README.md#finding-chapters) collapsed beside the printed
+jump on an ordinary visit. Search the active catalogue, ordered volumes or selected publication. A Character
+appearance can start the same search within that work. Close the search to return to the existing directory.
 
 Hosted Contents opens a sole publication directly and offers a choice when several are available.
 A flat list needs no additional container. Opening a volume or part reveals its immediate children below

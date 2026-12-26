@@ -96,7 +96,19 @@ a supplied version description on `rezics:versionConstraint`, and credit spellin
 A timecode, section locator, spoiler level and evidence apply to the individual use. Keep a directed
 adaptation claim separate from a general cross-media similarity.
 
-A Chapter's optional `rezics:hostedChapter` identifies an exact REZICS reading. VideoWork accepts
+Release 1.0.37 gives each `rezics:chapter` placement one optional `rezics:chapterKind` Concept.
+The [reviewed inventory](src/reviewed-vocabulary.json) supplies main text, extra, prologue, epilogue
+and appendix in the scheme `https://rezics.com/schemes/chapter-kind`. A missing qualifier means
+unclassified. `schema:position` and the `wdt:P642` repeated-placement key keep their independent
+meanings. Ordinary tags and character appearances belong to the Chapter itself through
+`schema:keywords` and `schema:character`.
+
+A Chapter's optional `rezics:hostedChapter` identifies an exact REZICS reading. Its optional
+`rezics:chapterPlacement` names the UUID of the selected `rezics:chapter` statement. Recheck the
+holder, Chapter, current placement and published occurrence before applying that placement’s kind.
+Replacing the statement invalidates that evidence until an editor confirms the new selection.
+
+VideoWork accepts
 `rezics:watchUrl` for an external watch destination and `schema:associatedMedia` for a catalogue
 file. A screenshot can remain an uploaded image. Assets and package releases keep their existing
 `rezics:hasFile`, inclusion and version relations. None of these references grants access.
@@ -1704,7 +1716,7 @@ source/canonical meanings without equivalence, merge or filter expansion;
 No measurement, cardinality or existing Book/anime/filter profile changes follow.
 `src/reviewed-vocabulary.json` is the finite authored seed input. The public
 entry `@rezics/definitions/reviewed-vocabulary` publishes that inventory as
-immutable, revision-bound data (`reviewed-vocabulary@1`): citations and
+immutable, revision-bound data (`reviewed-vocabulary@2`): citations and
 metadata rights, not native IDs or publication authority. Importer consumes
 this entry through its vocabulary port; it does not import the JSON privately.
 Released data and both web definition recordings are generated through the

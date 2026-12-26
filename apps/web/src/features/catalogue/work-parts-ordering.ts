@@ -305,7 +305,7 @@ export function sealOrdering(drafts: OrderingDraft[]): OrderingDraft[] {
 }
 
 export async function sendOrdering(
-  drafts: OrderingDraft[],
+  drafts: Pick<OrderingDraft, 'included' | 'command' | 'result' | 'key'>[],
   propose: (input: RelationProposal) => Promise<OrderingResult>,
   onResult: (key: string, result: OrderingResult) => void,
 ): Promise<void> {
@@ -318,7 +318,11 @@ export async function sendOrdering(
       const command = draft.command!;
       let result: OrderingResult;
       try {
-        result = await propose(orderingUncertain(draft.result) ? { ...command, retry: true } : command);
+        // A failed basis check never reached the native writer and must be checked again.
+        const replay =
+          orderingUncertain(draft.result) &&
+          (command.basis === undefined || (draft.result && !draft.result.ok && draft.result.retry));
+        result = await propose(replay ? { ...command, retry: true } : command);
       } catch {
         result = { ...candidateFailure(503), retry: true };
       }

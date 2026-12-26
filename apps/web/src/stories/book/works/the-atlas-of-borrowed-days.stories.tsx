@@ -18,7 +18,7 @@ import {
   editionSpecs,
   sideStories,
 } from '../../../kernel/fixtures/book-showcase';
-import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
+import { atlasRelatedBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -101,7 +101,7 @@ export const SideStoryReturn: Story = {
     const side = (story: (typeof sideStories)[number]) =>
       within(
         canvasElement.querySelector<HTMLElement>(
-          '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
+          '[data-slot="reading-overview-sections"] [data-slot="book-related-works"]',
         )!,
       ).getByRole('link', { name: story.labels.en! });
     const first = sideStories[0]!;
@@ -584,15 +584,15 @@ export const TabNavigationInteraction: Story = {
         await expect(linkHref(editor)).toContain('/relation-edit?property=');
         await waitFor(() =>
           expect(
-            context.canvasElement.querySelector('[data-slot="relation-stream"][data-node="out-related"]'),
-          ).toHaveTextContent(atlasSimilarBooks[0]!.title),
+            context.canvasElement.querySelector('[data-slot="book-related-works"][id^="detail-relations-"]'),
+          ).toHaveTextContent(atlasRelatedBooks[0]!.title),
         );
       }
       await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
       await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(window.location.href).toBe(frameUrl);
     }
-    for (const id of ['literary-reader', 'out-related', 'side-stories']) {
+    for (const id of ['literary-reader', 'related-works', 'detail-relations-related-works']) {
       await expect(context.canvasElement.querySelectorAll('#' + id)).toHaveLength(1);
     }
     const destination = (view: 'details' | 'editions') =>

@@ -5,7 +5,7 @@ import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
 import { catalogueStressSubjects, harborBook } from './book-catalogue-stress';
-import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
+import { atlasAuthorBiography, atlasAuthorBookCount, atlasRelatedBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
 /** Invented bibliography shared by the real-page showcase and its transport. */
@@ -119,7 +119,8 @@ const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:keywords', bookId(21)),
   bookStatement('wdt:P179', bookSeries.id, position(1)),
   bookStatement('schema:abstract', { language: 'en', document: bookId(90), digest: synopsis.digest }),
-  ...atlasSimilarBooks.map(({ ordinal }) => bookStatement('rezics:bangumiRelatedTo', bookId(ordinal))),
+  bookStatement('rezics:bangumiRelatedTo', bookId(600)),
+  ...atlasRelatedBooks.map(({ ordinal }) => bookStatement('rezics:bangumiRelatedTo', bookId(ordinal))),
 ]);
 primary.labels = {
   en: book.label,
@@ -443,7 +444,7 @@ export const bookSubjects: Subject[] = [
   subject(letteringRole, 'skos:Concept', 'Lettering'),
   ...catalogueStressSubjects(digest),
 ];
-atlasSimilarBooks.forEach(({ ordinal, title }, index) => {
+atlasRelatedBooks.forEach(({ ordinal, title }, index) => {
   bookSubjects.push(
     subject(bookId(ordinal), 'schema:Book', title, [bookStatement('schema:author', people[5 + (index % 10)]!.id)]),
   );
@@ -504,7 +505,9 @@ const printedCovers = new Map([
   [bookSeries.id, bookId(72)],
   ...bookEditions.flatMap(({ id }, index) => (editionSpecs[index]?.[1] === 'en' ? [[id, bookId(71)] as const] : [])),
 ]);
-const sequelArtwork = new Map([
+const storyArtwork = new Map([
+  [bookId(601), discoveryArtwork('0193c100-0001-7000-8000-000000000010', '#e7af36')],
+  [bookId(6801), discoveryArtwork('0193c100-0001-7000-8000-000000000005', '#944032')],
   [bookId(300), discoveryArtwork('0193c100-0001-7000-8000-000000000003', '#29485f')],
   [bookId(301), discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#c3503c')],
   [bookId(302), discoveryArtwork('0193c100-0001-7000-8000-000000000008', '#34473f')],
@@ -528,7 +531,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     creativeWork,
     cover:
       (id === bookAuthor.id ? authorAvatar : null) ??
-      sequelArtwork.get(id) ??
+      storyArtwork.get(id) ??
       (media
         ? {
             media,

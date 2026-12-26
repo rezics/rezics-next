@@ -726,6 +726,7 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
   const reads: Record<string, { status: number; body: unknown }> = {};
   for (const [key, read] of Object.entries(plan.reads)) {
     if (read.kind === 'subject') reads[key] = { status: 200, body: subject };
+    else if (read.kind === 'relatedWorks') reads[key] = { status: 200, body: { items: [], next: null } };
     else if (read.kind === 'links' || read.kind === 'relations')
       reads[key] = {
         status: 200,

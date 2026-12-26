@@ -1,7 +1,9 @@
 /** Released reviewed vocabulary: immutable public data, not native IDs or publication authority. */
 import authored from './reviewed-vocabulary.json';
 
-export const reviewedVocabularyRevision = 'reviewed-vocabulary@1' as const;
+export const reviewedVocabularyRevision = 'reviewed-vocabulary@2' as const;
+
+export const chapterKindScheme = 'https://rezics.com/schemes/chapter-kind';
 
 export type ReviewedVocabularyNativeType = 'skos:ConceptScheme' | 'skos:Concept';
 

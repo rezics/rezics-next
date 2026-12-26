@@ -2,38 +2,62 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
 import { useChapterTitle } from '../../books/reader/catalogue-contents';
-import { chapterReading } from '../../books/reader/catalogue-chapters';
+import { chapterReading, type ChapterPlacement } from '../../books/reader/catalogue-chapters';
 import { pastedChapter } from '../../books/reader/address';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { browserPublicOrigin } from '../../shell/origin';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import type { CataloguePartEditorProps } from '../pages/semantic-render-port';
 import { CorrectionEntry } from './correction-entry';
 import { submitFactCorrection } from './subject-facts-actions';
 import type { FactResult } from './subject-facts';
 
-export function HostedChapterEditor({ id, label, locale, context, realm }: CataloguePartEditorProps) {
+type Binding = { placement?: Pick<ChapterPlacement, 'id' | 'label' | 'position' | 'statement'> | undefined };
+
+export function HostedChapterEditor({
+  id,
+  label,
+  locale,
+  context,
+  realm,
+  placement,
+}: CataloguePartEditorProps & Binding) {
   const session = useSession();
   if (context !== PAGE_GLOBAL_CONTEXT || realm) return null;
   const here = subjectHref({ id, label: label ?? '' }, locale).href;
-  const action = m.book_catalogue_bind({}, { locale: locale as Locale });
+  const o = { locale: locale as Locale };
+  const action = m.chapter_edit_single({}, o);
+  const link = (property: string) =>
+    subjectViewHref({ id, label: label ?? '' }, locale, 'relation-edit', new URLSearchParams({ property }).toString());
   if (session.state === 'signed-out') return <CorrectionEntry returnTo={here} label={action} />;
   if (session.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
   return (
     <NativeDisclosure label={action} className="min-w-0 text-sm">
-      <BindingForm
-        key={JSON.stringify([id, locale, session.subject])}
-        id={id}
-        viewer={session.subject}
-        csrf={session.csrfToken}
-        locale={locale as Locale}
-        here={here}
-      />
+      <div className="flex flex-wrap items-center gap-x-5 py-1 text-destination">
+        <a className="ui-touch-target inline-flex items-center hover:underline" href={link('schema:keywords')}>
+          {m.chapter_edit_tag({}, o)}
+        </a>
+        <a className="ui-touch-target inline-flex items-center hover:underline" href={link('schema:character')}>
+          {m.chapter_edit_character({}, o)}
+        </a>
+      </div>
+      <NativeDisclosure label={m.book_catalogue_bind({}, o)}>
+        <BindingForm
+          placement={placement}
+          key={JSON.stringify([id, locale, session.subject])}
+          id={id}
+          viewer={session.subject}
+          csrf={session.csrfToken}
+          locale={locale as Locale}
+          here={here}
+        />
+      </NativeDisclosure>
     </NativeDisclosure>
   );
 }
@@ -44,7 +68,8 @@ function BindingForm({
   csrf,
   locale,
   here,
-}: {
+  placement,
+}: Binding & {
   id: string;
   viewer: string;
   csrf: string;
@@ -52,7 +77,10 @@ function BindingForm({
   here: string;
 }) {
   const input = useId();
-  const [draft, setDraft] = useState({ raw: '', key: '' });
+  const [draft, setDraft] = useState<{ raw: string; key: string; placement?: Binding['placement'] }>({
+    raw: '',
+    key: '',
+  });
   const [result, setResult] = useState<FactResult>();
   const [busy, setBusy] = useState(false);
   const href = draft.raw ? pastedChapter(draft.raw, browserPublicOrigin()) : undefined;
@@ -72,12 +100,15 @@ function BindingForm({
     );
   const uncertain = result?.reason === 'uncertain' || result?.reason === 'unavailable';
   const invalid = !!draft.raw && !href;
+  const locked = busy || uncertain;
+  const current = draft.placement ?? placement;
+  const changedPlacement = !!draft.placement && placement?.statement !== draft.placement.statement && !locked;
   return (
     <form
       className="grid min-w-0 gap-3 py-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!href || !title || busy) return;
+        if (!href || !title || busy || changedPlacement) return;
         setBusy(true);
         try {
           const response = await submitFactCorrection({
@@ -90,7 +121,14 @@ function BindingForm({
                 property: { id: chapterReading },
                 value: { type: 'value', content: href },
                 rank: 'normal',
-                qualifiers: [],
+                qualifiers: draft.placement
+                  ? [
+                      {
+                        property: { id: 'rezics:chapterPlacement' },
+                        value: { type: 'value', content: draft.placement.statement },
+                      },
+                    ]
+                  : [],
                 references: [
                   {
                     parts: [
@@ -120,7 +158,7 @@ function BindingForm({
           autoComplete="off"
           spellCheck={false}
           value={draft.raw}
-          disabled={busy}
+          disabled={locked}
           aria-invalid={invalid}
           aria-describedby={input + '-hint'}
           aria-errormessage={invalid ? input + '-error' : undefined}
@@ -152,6 +190,22 @@ function BindingForm({
             </Button>
           </div>
         ))}
+      {current && title && (
+        <label className="flex min-w-0 cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={!!draft.placement}
+            disabled={locked}
+            onCheckedChange={(checked) => {
+              setDraft({ raw: draft.raw, key: crypto.randomUUID(), placement: checked ? current : undefined });
+              setResult(undefined);
+            }}
+          />
+          <bdi>
+            {m.chapter_edit_placement({ book: current.label, position: current.position || current.statement }, o)}
+          </bdi>
+        </label>
+      )}
+      {changedPlacement && <p role="alert">{m.chapter_edit_changed({}, o)}</p>}
       {result && (
         <p role="alert">
           {uncertain
@@ -161,7 +215,12 @@ function BindingForm({
               : m.candidate_invalid({}, o)}
         </p>
       )}
-      <Button type="submit" size="sm" className="ui-control-sm justify-self-start" disabled={!title || busy}>
+      <Button
+        type="submit"
+        size="sm"
+        className="ui-control-sm justify-self-start"
+        disabled={!title || busy || changedPlacement}
+      >
         {uncertain ? m.correction_retry({}, o) : m.correction_submit({}, o)}
       </Button>
     </form>

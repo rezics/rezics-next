@@ -457,7 +457,7 @@ export function CoverList({
         {...(item.statement && visit?.holder
           ? { 'data-connection-statement': item.statement, 'data-connection-holder': visit.holder }
           : {})}
-        className="min-w-0"
+        className={visit?.details ? 'min-w-0 [&>[data-slot=cover-card]]:h-auto' : 'min-w-0'}
       >
         {card}
         {!item.gated && visit?.details}
