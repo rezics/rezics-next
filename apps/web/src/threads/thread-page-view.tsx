@@ -46,6 +46,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import {
+  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -332,7 +333,10 @@ function ThreadReadingWindow({
   return connecting && !disclosed.current ? null : <ThreadReading {...reading} />;
 }
 
+export const ThreadPostOrigin = createContext<{ postId: string; control: ReactNode } | null>(null);
+
 export function ThreadPage() {
+  const origin = useContext(ThreadPostOrigin);
   const loadedPage = Route.useLoaderData();
   const [refreshed, setRefreshed] = useState<{
     source: typeof loadedPage;
@@ -745,10 +749,19 @@ export function ThreadPage() {
     callerRef.current?.retireMounted();
     currentRead.current.operation?.retire();
   }, [locale, activeAdmission.identity.locale]);
+  if (origin && origin.postId === post && page.linkedPostUnavailable) {
+    return (
+      <section className="mx-auto max-w-3xl space-y-3 p-4">
+        {origin.control}
+        <p role="status">{m.thread_post_unavailable()}</p>
+      </section>
+    );
+  }
   return (
     <AuthoringDepartureProvider sessionBound="subject">
       {currentPageUnavailable ? (
         <div role="alert" className="mx-auto max-w-3xl space-y-3 p-4">
+          {origin?.control}
           <p>{m.thread_post_unavailable()}</p>
           <Button className="ui-control" onClick={() => void refreshThreadPage(true).catch(() => {})}>
             {m.thread_post_refresh()}
@@ -923,6 +936,11 @@ export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>, ti
   const locale = extractLocaleFromUrl(window.location.href) ?? getLocale();
   const href = threadPostShareLocation(locale, post, title);
   return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+}
+
+function PostReturn({ postId }: { postId: string }) {
+  const origin = useContext(ThreadPostOrigin);
+  return origin?.postId === postId ? origin.control : null;
 }
 
 export function ThreadReadingPost({
@@ -1721,6 +1739,7 @@ export function ThreadReadingPost({
       }
       context={
         <>
+          <PostReturn postId={post.id} />
           <SavedPostMarker postId={post.id} />
           {post.parentId && post.parentId !== post.id && !parentInPath ? (
             <ReplyContext

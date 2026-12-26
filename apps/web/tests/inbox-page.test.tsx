@@ -1059,10 +1059,12 @@ for (const outcome of [
       if (outcome === 'next visible' || outcome === 'row retry') {
         expect(document.activeElement).toBe(action('next'));
         expect(view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]')?.open).toBe(false);
-      } else if (outcome === 'sparse' || outcome === 'group dissolves') {
+      } else if (outcome === 'group dissolves') {
+        expect(action('next')?.closest('details')).toBeNull();
+        expect(document.activeElement).toBe(action('next'));
+      } else if (outcome === 'sparse') {
         expect(document.activeElement).toBe(heading);
-        if (outcome === 'sparse') expect(view.host.textContent).toContain(m.inbox_selection_sparse());
-        else expect(action('next')?.closest('details')).toBeNull();
+        expect(view.host.textContent).toContain(m.inbox_selection_sparse());
       } else if (outcome === 'moved focus') {
         expect(document.activeElement).toBe(preferences);
       } else {

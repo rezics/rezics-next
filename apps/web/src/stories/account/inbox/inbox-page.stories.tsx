@@ -224,7 +224,7 @@ export const MoreThanNinetyNine: Story = {
 const largeInboxDescription = {
   docs: {
     description: {
-      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Unread → Reply → page two puts two same-second recorded posts next to another discussion with the same title. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
     },
   },
 };

@@ -190,7 +190,7 @@ nativeTest(
     expect(replyNotice.context).toContain('Alice replies');
     const replyRow = alicePage.locator(`[data-notice-id="${replyNotice.id}"]`);
     await browserExpect(replyRow).toHaveAttribute('data-kind', 'reply');
-    await browserExpect(replyRow.locator('[data-notice-byline]')).toContainText('Reply');
+    await browserExpect(replyRow.locator('[data-notice-byline]')).toContainText('Replied to you');
     const replyHref = threadLocation(
       'en',
       { id: replyNotice.threadId!, title: replyNotice.target?.threadTitle ?? null },
@@ -238,10 +238,14 @@ nativeTest(
     await browserExpect(destination).toBeFocused();
     await alicePage.keyboard.press('Enter');
     await alicePage.waitForURL(new URL(replyHref, stack.web).href);
+    const exactPost = alicePage.locator(`#post-${replyNotice.postId}`);
+    const replyIndex = initialReplies.findIndex((reply) => reply.id === replyNotice.postId);
+    expect(replyIndex).toBeGreaterThanOrEqual(0);
+    await browserExpect(exactPost.getByText(`Bob reply ${replyIndex + 1}`, { exact: true })).toBeInViewport();
     const stillUnread = (await fixture.readInbox(aliceId, 'alice')).items.find(({ id }) => id === replyNotice.id);
     expect(stillUnread?.unread).toBe(true);
-    await alicePage.goBack({ waitUntil: 'domcontentloaded' });
-    await replyRow.waitFor();
+    await exactPost.getByRole('button', { name: 'Back to inbox', exact: true }).click();
+    await browserExpect(replyRow.locator('[data-inbox-notice-action]')).toBeFocused();
     await browserExpect(alicePage.locator(`[data-notice-id="${replyNotice.id}"]`)).toHaveCount(1);
 
     await followAcknowledgedMention(fixture, alicePage, 'alice', initialMentionNotice);

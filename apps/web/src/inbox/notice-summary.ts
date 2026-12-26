@@ -1,5 +1,6 @@
 import { m } from '../paraglide/messages.js';
-import type { InboxNotice } from './inbox-decode';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import type { InboxNotice, NativeTarget, ResolvedNotice } from './inbox-decode';
 
 function discussionActivity({ kind, summary }: Pick<InboxNotice, 'kind' | 'summary'>) {
   if (kind === 'reply' && summary === 'replied in a discussion') return m.inbox_notice_reply_summary();
@@ -48,4 +49,36 @@ export function inboxNoticeSummary(notice: Pick<InboxNotice, 'kind' | 'summary'>
 export function noticeDiscussionTitle(notice: Pick<InboxNotice, 'kind' | 'summary' | 'target'>) {
   if (notice.target?.state === 'available' && discussionActivity(notice))
     return notice.target.threadTitle?.trim() || undefined;
+}
+
+export function noticePlace(target: NativeTarget | undefined) {
+  if (!target || target.state !== 'available') return;
+  const { place, boardTitle } = target;
+  if (!place) return boardTitle ?? undefined;
+  if (place.kind === 'global') return m.subject_discussion_global();
+  return [place.title, place.address ?? shortenIdentifier(place.id)].join(' · ');
+}
+
+/** Only compare current, visible sources. A title or slug never chooses a discussion. */
+export function noticeSources(items: readonly ResolvedNotice[]) {
+  const threads = items.filter((item) => item.href && item.threadId && noticeDiscussionTitle(item));
+  const peers = identityPeers(
+    threads.filter((item) => item.kind === 'reply'),
+    (item) => item.threadId!,
+    (item) => [
+      item.target?.threadTitle,
+      noticePlace(item.target),
+      item.actor?.displayName,
+      new Date(item.createdAt).toISOString().slice(0, 10),
+    ],
+  );
+  const sources = new Map<string, string>();
+  for (const item of threads) {
+    const id = item.threadId!;
+    if (item.kind !== 'reply' && sources.has(id)) continue;
+    const ids = peers.get(id);
+    const source = [noticePlace(item.target), ids && shortenIdentifier(id, ids)].filter(Boolean).join(' · ');
+    if (source) sources.set(id, source);
+  }
+  return sources;
 }

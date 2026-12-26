@@ -7,7 +7,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
 import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
-import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
+import { inboxNoticeSummary, noticeDiscussionTitle, noticePlace } from './notice-summary';
 import { inboxLinkVisit } from './inbox-return';
 import { inboxNoticeDateFormat } from './notice-time';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
@@ -80,6 +80,7 @@ export function InboxNoticeDetailView({
   kind,
   content,
   acknowledgement,
+  confirmed,
   conversationMute,
   continuationRef,
   onOpen,
@@ -91,6 +92,7 @@ export function InboxNoticeDetailView({
   kind?: InboxPageQuery['kind'];
   content: InboxContentPort;
   acknowledgement?: ReactNode;
+  confirmed?: boolean;
   conversationMute?: ReactNode;
   continuationRef?: Ref<HTMLAnchorElement>;
   onOpen?: (href: string) => void;
@@ -108,7 +110,7 @@ export function InboxNoticeDetailView({
     content.initials,
   );
   const title = noticeDiscussionTitle(notice);
-  const context = title ? notice.target.boardTitle : inboxTargetContext(notice.target);
+  const context = title ? noticePlace(notice.target) : inboxTargetContext(notice.target);
   const summary = inboxNoticeSummary(notice);
   const reason = inboxNoticeReason(notice, !!destination);
   const date = new Date(notice.createdAt);
@@ -167,7 +169,13 @@ export function InboxNoticeDetailView({
                   <span className="sr-only">{m.inbox_notice_event_time()} </span>
                   {timeLabel}
                 </time>
-                {!notice.unread ? <span className="text-sm text-muted-foreground">{m.inbox_notice_read()}</span> : null}
+                <span role="status" className="text-sm text-muted-foreground">
+                  {confirmed
+                    ? m.inbox_notice_marked_seen()
+                    : notice.unread
+                      ? m.inbox_notice_unread()
+                      : m.inbox_notice_read()}
+                </span>
               </div>
             </header>
           </div>

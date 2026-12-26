@@ -227,6 +227,7 @@ test('Back repairs only the current focused reply after native scroll restoratio
     window.document.body.append(other);
     for (const reason of [
       'restored',
+      'displaced',
       'visible',
       'hidden',
       'withdrawn',
@@ -246,19 +247,22 @@ test('Back repairs only the current focused reply after native scroll restoratio
       let current = true;
       let scrolls = 0;
       boundary.scrollIntoView = () => scrolls++;
-      boundary.getBoundingClientRect = () => new view.DOMRect(0, reason === 'visible' ? 120 : -4685, 120, 80);
+      let top = reason === 'visible' || reason === 'displaced' ? 120 : -4685;
+      boundary.getBoundingClientRect = () => new view.DOMRect(0, top, 120, 80);
       const arrival = beginPostArrival(view, target.id);
       focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => current, arrival);
       expect(scrolls).toBe(1);
       expect(frames).toHaveLength(1);
-      if (reason === 'hidden') boundary.hidden = true;
+      if (reason === 'displaced') top += 121;
+      else if (reason === 'hidden') boundary.hidden = true;
       else if (reason === 'withdrawn') current = false;
       else if (reason === 'replaced') view.history.replaceState({ __TSR_key: 'replacement' }, '', address);
       else if (reason === 'other-focus') other.focus();
       else if (reason === 'unmounted') arrival.release();
       else if (reason !== 'visible' && reason !== 'restored') view.dispatchEvent(new view.Event(reason));
       frames.shift()!(1);
-      expect(scrolls, reason).toBe(reason === 'restored' ? 2 : 1);
+      expect(scrolls, reason).toBe(reason === 'restored' || reason === 'displaced' ? 2 : 1);
+      frames.splice(0);
       if (reason === 'other-focus') expect(window.document.activeElement).toBe(other);
       arrival.release();
     }

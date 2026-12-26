@@ -25,7 +25,13 @@ export async function followAcknowledgedMention(
   await page.goto(new URL(filter, stack.web).href, { waitUntil: 'domcontentloaded' });
   const row = page.locator(`[data-notice-id="${notice.id}"]`);
   await browserExpect(row).toHaveAttribute('data-unread', 'true');
+  const group = row.locator('xpath=ancestor::details[@data-inbox-conversation and not(@open)]/summary');
+  if (await group.count()) await group.click();
+  const options = row.locator('details[data-inbox-reason] > summary');
+  await options.focus();
+  await page.keyboard.press('Enter');
   const details = row.getByRole('link', { name: 'Details', exact: true });
+  await browserExpect(details).toBeVisible();
   await details.focus();
   await page.keyboard.press('Enter');
   const address = new URL('/en/inbox/notice', stack.web);
