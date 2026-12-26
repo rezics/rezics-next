@@ -331,8 +331,19 @@ export const hostedDraftLanguageRequest = v.strictObject({
   revisionId: hostedId,
   occurrenceId: hostedId,
   expectedViewer: hostedOwnerViewer,
-  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language })]),
+  /** Review and editing follow the head. An author trial may pin an older accessible outline. */
+  frozen: v.exactOptional(v.literal(true)),
+  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language: v.nullable(language) })]),
 });
+export const hostedDraftBodyRequest = v.strictObject({
+  catalogueId: hostedId,
+  revisionId: hostedId,
+  occurrenceId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  language: v.nullable(language),
+  target: hostedTarget,
+});
+export type HostedDraftBodyRequest = v.InferOutput<typeof hostedDraftBodyRequest>;
 const draftRevision = { ...revision, kind: v.literal('structure'), sourceRevisionId: v.null() };
 export const hostedDraftLanguagePage = v.strictObject({
   ...draftRevision,
@@ -347,6 +358,7 @@ export const hostedDraftLanguageMetadata = v.strictObject({
   ...draftRevision,
   occurrence: v.strictObject({
     ...address,
+    position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
     kind: v.literal('chapter'),
     availability: v.literal('available'),
     title,

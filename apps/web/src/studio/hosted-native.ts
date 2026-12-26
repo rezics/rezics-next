@@ -1,3 +1,6 @@
+import type { DocumentSnapshot } from '@rezics/document';
+import { bodySchema } from '../books/reader/native-api';
+import { bodyFromHostedTarget, decodeHostedBookDocument } from '../books/reader/native-mapper';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
@@ -5,6 +8,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { StudioFailure, StudioResult } from './contract';
 import {
   hostedCommand,
+  sameHostedTarget,
+  type HostedDraftBodyRequest,
   hostedChapterFor,
   hostedDraftPointRequest,
   hostedRootAppendRequest,
@@ -61,7 +66,11 @@ export function createHostedBookNative(
   HostedRootAppendNative &
   HostedDraftPointNative &
   HostedPublicationPointNative & {
-    readDraftLanguages(input: HostedDraftLanguageRequest, signal: AbortSignal): Promise<StudioResult<HostedDraftLanguages>>;
+    readDraftBody(input: HostedDraftBodyRequest, signal: AbortSignal): Promise<StudioResult<DocumentSnapshot>>;
+    readDraftLanguages(
+      input: HostedDraftLanguageRequest,
+      signal: AbortSignal,
+    ): Promise<StudioResult<HostedDraftLanguages>>;
   } {
   const options = { locale };
   const unavailable = () => hostedFailure('unavailable', m.studio_book_structure_unavailable({}, options));
@@ -324,20 +333,68 @@ export function createHostedBookNative(
     }
   }
   return {
+    async readDraftBody(input, signal) {
+      const { catalogueId, revisionId, occurrenceId, expectedViewer, language, target } = input;
+      const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
+      if (!owner.ok) return owner;
+      if (!hostedChapterFor(catalogueId, target)) return unavailable();
+      try {
+        const response = await client
+          .hostedCatalogues({ id: catalogueId })
+          .occurrences({ occurrenceId })
+          .body.get({
+            query: {
+              kind: 'structure',
+              revisionId,
+              ...(language ? { language } : {}),
+              ...('documentId' in target ? { targetDocumentId: target.documentId } : { targetPostId: target.postId }),
+              targetRevisionId: target.revisionId,
+              targetSha256: target.sha256,
+            },
+            fetch: fetchOptions(signal),
+          });
+        if (signal.aborted) return unavailable();
+        if (response.error || response.status !== 200) return failure(response.status, false);
+        const parsed = v.safeParse(bodySchema, response.data);
+        if (!parsed.success) return unavailable();
+        const resolution = parsed.output;
+        const row = resolution.occurrence;
+        if (
+          resolution.kind !== 'structure' ||
+          resolution.catalogueId !== catalogueId ||
+          resolution.revisionId !== revisionId ||
+          resolution.sourceRevisionId !== null ||
+          resolution.selectedLanguage !== language ||
+          row.occurrenceId !== occurrenceId ||
+          row.availability !== 'available' ||
+          row.kind !== 'chapter' ||
+          !sameHostedTarget(row.target, target)
+        )
+          return unavailable();
+        const body = await decodeHostedBookDocument(resolution, {
+          occurrenceId,
+          ...(language ? { bodyLanguage: language } : {}),
+          body: bodyFromHostedTarget(target),
+        });
+        return body && !signal.aborted ? { ok: true, value: body } : unavailable();
+      } catch {
+        return unavailable();
+      }
+    },
     async readDraftLanguages(input, signal) {
       const parsed = v.safeParse(hostedDraftLanguageRequest, input);
       if (!parsed.success) return hostedFailure('invalid', m.studio_book_rejected({}, options));
       const { catalogueId, revisionId, occurrenceId, expectedViewer, query } = parsed.output;
       const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
       if (!owner.ok) return owner;
-      if (owner.value.item.headRevisionId !== revisionId)
+      if (!parsed.output.frozen && owner.value.item.headRevisionId !== revisionId)
         return hostedFailure('stale', m.studio_book_language_changed({}, options));
       const occurrence = client.hostedCatalogues({ id: catalogueId }).occurrences({ occurrenceId });
       const selection = { kind: 'structure' as const, revisionId };
       try {
         if ('language' in query) {
           const response = await occurrence.metadata.get({
-            query: { ...selection, language: query.language },
+            query: { ...selection, ...(query.language ? { language: query.language } : {}) },
             fetch: fetchOptions(signal),
           });
           if (signal.aborted) return unavailable();
