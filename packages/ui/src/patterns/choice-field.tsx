@@ -25,6 +25,7 @@ export type ChoiceFieldProps<Value extends string = string> = {
   items: readonly ChoiceItem<Value>[];
   value?: Value | undefined;
   defaultValue?: Value | undefined;
+  /** Use this for draft and feedback changes. Selecting an item does not fire a native form change. */
   onValueChange?: ((value: Value) => void) | undefined;
   name?: string | undefined;
   form?: string | undefined;

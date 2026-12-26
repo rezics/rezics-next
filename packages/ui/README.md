@@ -264,6 +264,9 @@ accessible name on the trigger. Use `defaultValue` for an uncontrolled form. It 
 item. Resetting that form restores the default value and its label. An explicit empty item clears to `''` and submits
 that string. It fails `required` validation.
 Use `wrap` when the end of a long label distinguishes two records, as in [Atlas sheets](../../apps/web/src/atlas/studio-fields.tsx).
+Use `onValueChange` for effects such as protecting an unsaved draft or clearing a previous error.
+The [report editor](../../apps/web/src/benchmarks/report-editor.tsx) passes the same callback to its
+fields and the form. A choice updates `FormData` without firing a native change event on the form.
 Keep a retained unavailable value in the list with its label and `disabled`. The caller owns availability,
 validation, saving and the route. [Gallery](src/components/gallery.tsx) updates its media immediately
 while retaining the choice.

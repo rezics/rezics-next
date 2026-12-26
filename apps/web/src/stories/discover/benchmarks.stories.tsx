@@ -306,3 +306,22 @@ export const RetryReport: Story = {
     />
   ),
 };
+
+export const ReportVisibilityDraft: Story = {
+  name: 'Keep a report after editing only its visibility',
+  tags: ['!dev', 'interaction'],
+  render: RetryReport.render,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const visibility = await page.findByRole('combobox', { name: m.collection_review_visibility() });
+    await chooseSelectOptionByName(visibility, m.library_visibility_public());
+    await userEvent.click(page.getByRole('link', { name: '← ' + m.benchmark_reports() }));
+    const screen = within(canvasElement.ownerDocument.body);
+    const prompt = await screen.findByRole('alertdialog', { name: m.benchmark_leave_title() });
+    await userEvent.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(prompt).not.toBeInTheDocument());
+    await expect(visibility).toHaveTextContent(m.library_visibility_public());
+    await expect(new FormData(visibility.closest('form')!).get('visibility')).toBe('public');
+  },
+};
