@@ -166,7 +166,7 @@ Storybook includes one-result pages and an illustrative directory of 240 results
 Choose a living [review summary](subject-pages.md#editorial-review-summaries) in that community’s
 Reviews section. The catalogue decision here applies only to the introduction.
 
-Open the published Post’s history and copy the link from the exact revision. On an existing supported work,
+Open the published Post’s history and copy the link from the exact revision. On any existing Subject,
 open **Edit facts** and find **Introduction post**. Add a translation or edit the selected value, paste the
 link and specify the language of the article. Open the revision to check it. The editor can fill the citation
 from the link and keeps separately entered sources. The URL’s interface locale does not set the article language.

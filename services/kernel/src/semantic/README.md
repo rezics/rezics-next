@@ -546,7 +546,7 @@ An omitted language is unchanged and a null value removes that translation. A Su
 an authored `schema:abstract` synopsis and a longer introduction at the same time.
 
 [Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
-for `rezics:aboutPost`. Content owns [living review summaries](../content/README.md#living-review-summaries).
+for `rezics:aboutPost` on every Subject type. Content owns [living review summaries](../content/README.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that
 observation with the target Subject, Post, revision and language. Compact creation and bulk submissions
@@ -3857,11 +3857,13 @@ Correction entry comes from the mounted `subject.propose` operation and is evalu
 ## Qualified list work context
 
 `readListPresentationFacts(..., {workContext: true})` supplies Search. The default supplies generic facts to Commerce.
-Home requests `prepareListPresentationFacts(..., {recommendation: true})` for the selected works. This limits the
-plan to released author credits, the Global About selection and the name and language facts needed for fallback.
-The provisional pin is internal to the [Home composition](../content/feed-delivery.md#work-recommendations).
-Content can publish the body only after this observation closes on the same work and its own exact revision
-checks succeed.
+[Home](../content/feed-delivery.md#subject-introductions) uses
+`prepareListPresentationFacts(..., {recommendation: 'introductions'})` for a bounded set of Subjects.
+The reader selects the Global About slot and the released name and language properties needed for language
+fallback. It retains at most one exact Post revision per Subject. Content checks publication, the Subject link
+and reader access before using a candidate. It repeats those checks for the selected page and publishes the
+body only if the Semantic observation still confirms the same selection. A separate `recommendation: 'authors'`
+read requests optional author credits for selected creative works. Credit availability never decides admission.
 
 The complete Search plan uses the following selection rules. It reads the current terminal Type's admitted credit properties,
 forward order/derivation/world/membership/association properties and time properties. The Type owns each category;

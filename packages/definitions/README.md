@@ -121,10 +121,11 @@ recipe, event, application or model. Reference groups identify the edition and l
 [Review summaries](../../docs/subject-pages.md#editorial-review-summaries) belong to the Content
 review place and are independent of the Subject Type.
 
-Release 1.0.31 adds `rezics:aboutPost` to Book works and editions, creative work series, launch works
-and software applications. Its monolingual text is the exact path `/posts/{postId}/revisions/{revisionId}`
-with a canonical article language. [Long introductions](../../docs/subject-pages.md#long-introductions)
-require an existing Subject and a reviewed selection. The path carries no host, display locale or visit state.
+Release 1.0.38 admits `rezics:aboutPost` on every Subject type. Types inherit the property from
+`schema:Thing`. Video Game Release (`wd:Q20631656`) declares it directly because it has no base type.
+The value pairs the exact path `/posts/{postId}/revisions/{revisionId}` with a canonical article language.
+[Long introductions](../../docs/subject-pages.md#long-introductions) require an existing Subject and a
+reviewed selection. The path carries no host, display locale or visit state.
 
 Release 1.0.28 adds three independent authored documents to the profiles that admit further reading.
 Use `rezics:background` for origins or creation, `rezics:history` for developments over time and

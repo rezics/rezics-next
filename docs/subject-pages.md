@@ -487,10 +487,11 @@ a model, effect, UI and runtime dependency.
 
 ## Long introductions
 
-Keep the description short enough for the lead and linked previews. The synopsis stays with the work.
-A separate About article can introduce a novel’s world, show how software works or illustrate gameplay.
-Book puts it below the tabs before the author section. Game uses its introduction beside the work facts.
-Other supported Subject overviews place it at the start of the detail panel.
+Every Subject can have an About article. It can introduce a novel’s world, explain a concept or show how
+software works. Keep the description short enough for the lead and catalogue lookups. A synopsis stays
+with its work. Only the selected About article supplies a [Home introduction](feeds.md#subject-introductions).
+Book puts the article below the tabs before the author section. Game places it beside the work facts.
+Other Subject overviews place it at the start of the detail panel.
 
 The released `rezics:aboutPost` statement selects one published Post revision for one article language.
 Its value holds a canonical language tag and the path `/posts/{postId}/revisions/{revisionId}`. Only a
