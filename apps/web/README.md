@@ -1,3 +1,8 @@
+# Main website
+
+The website combines [REZICS products](../../docs/product-model.md) in a shared shell.
+Start with the [product guide](../../docs/products/applications/web.md) or the [engineering reference](../../docs/reference.md).
+
 ## Local public app
 
 For the complete loopback stack, generated keys, persona and reset command, see

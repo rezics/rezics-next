@@ -31,7 +31,8 @@ the chapter’s credits, cite the page in your print edition and [discuss it](..
 Save the edition in [Library](../personal/library.md). Record a borrowed paperback and a
 digital copy separately. Use [Continue](../personal/progress.md) to return to your reading
 session. For new posts from an author, [follow them](../community/follows.md) and open
-[Feeds](../community/feeds.md). A reading group can share a suggested order in a
+[Feeds](../community/feeds.md). Use [Saved items](../personal/saved.md) to keep a reply or
+pin a shortcut. A reading group can share a suggested order in a
 [Collection](../personal/collections.md) without sharing anyone’s progress.
 
 ## Write or publish

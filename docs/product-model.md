@@ -11,13 +11,23 @@ with the actions people take. Some products work independently and connect only 
 
 ## Separate the decisions
 
-| Question | Who decides? | Example |
-| --- | --- | --- |
-| Which thing is this? | The [shared index](architecture.md#reusing-the-common-index) identifies Subjects, claims, relationships, editorial selection and supporting evidence. [Definitions](../packages/definitions/README.md) supply the vocabulary for each field. | A method, its named edition and the model release each have an identity. |
-| What was recorded? | The domain that accepts a record controls its meaning, access, revision and withdrawal. | A lab reported a result. A reader completed a session. A publisher selected a chapter revision. |
-| What can we learn? | [Analytics](entity-analysis.md) draws on records admitted by those owners. Each domain defines comparable units, populations and operations. | Compare measurements or distinguish repeated chapters from different chapters. |
-| What can someone do next? | A product brings together the relevant views and operations, including corrections and returns. | Open the source, discuss an interpretation, read the chapter or publish a report. |
-| Where is it available? | An application hosts the interaction. A service runs one or more capabilities. [Module boundaries](architecture.md#modules-and-boundaries) define which code can call each operation. | A reader can open Books on Web or Desktop. A runner can process jobs independently of the reports directory. |
+1. **Which thing is this?** The [shared index](architecture.md#reusing-the-common-index)
+   identifies Subjects, relationships, claims, editorial selections and evidence.
+   [Definitions](../packages/definitions/README.md) supply each field’s vocabulary.
+   A method, its named edition and the model release each have an identity.
+2. **What was recorded?** A lab reported a result. A reader completed a session.
+   A publisher selected a chapter revision. The domain accepting each record controls
+   its meaning, access, revision and withdrawal.
+3. **What can we learn?** [Analytics](entity-analysis.md) draws on records admitted by
+   their owners. Each domain defines comparable units, populations and operations.
+   This is how a reader can tell repeated chapters from different chapters.
+4. **What can someone do next?** A product brings together the relevant actions.
+   A reader can open the source, discuss an interpretation, read the chapter or publish
+   a report. Include a way to correct a record and get back to the original question.
+5. **Where does this run?** An application hosts the interaction. A service runs one or more
+   capabilities. [Module boundaries](architecture.md#modules-and-boundaries) define which code
+   can call each operation. Web and Desktop can both offer Books. A runner can process jobs
+   independently of the reports directory.
 
 A Post, a reading position and a store order each have an owner. They can refer to the same book.
 A link uses the [resource identity](architecture.md#resource-identity) of its target. Keep the original
@@ -44,15 +54,27 @@ run, message or private record into a public Subject.
 
 ## The same design in other fields
 
-| Product | Indexed knowledge | Question a person can answer from REZICS data | Capability with its own lifecycle |
-| --- | --- | --- | --- |
-| [Benchmarks](benchmarks.md) | Methods, version lineage, suite membership, model releases | Do two independent measurements agree under the same conditions? | Report intake, task publishing, Arena, Judgment and optional execution |
-| [Music and screen](products/guides/music-and-screen.md) | Compositions, recordings, ordered tracks, scenes, credits | Which uses point to this performance, and which identify only the composition? | Audio, video and access to a particular release |
-| [Games and software](products/guides/games.md) | Releases, platforms, dependency and asset relationships | Which add-on versions work together? | Package resolution, download, local installation, play sessions |
-| [Research](products/guides/research.md) | Works, people, credited contributions and citations | Which selected facts depend on one publication? | Private notes, [Conversations](conversations.md) and selective publication |
-| [Communities](products/guides/communities.md) | Shared entries, editorial Contexts and named concepts | How does this community’s selection or rating population differ? | Realm membership, moderation and Posts can exist before a catalogue is adopted |
-| [Geography](geo.md) | Places, names, administrative relations and sources | Which records lie in a region under a given spatial rule? | Spatial observations and private subscriptions. [Atlas](atlas.md) owns authored maps and story timelines. |
-| [Trading](commerce.md) | Product, release and asset identity | Which versions and terms does an offer cover? | [Inventory](inventory.md), [orders](asset-shop.md) and [settlement](economy.md) retain separate authorities |
+- **[Benchmarks](benchmarks.md).** Do independent measurements agree under the same conditions?
+  The index connects methods, version lineage, suites and model releases. Report intake,
+  task publication, Arena, Judgment and optional execution each have their own rules.
+- **[Music and screen](products/guides/music-and-screen.md).** Which scenes use this performance?
+  Compare compositions, recordings, ordered tracks and credits. Media playback depends on access
+  to the particular release.
+- **[Games and software](products/guides/games.md).** Which add-on versions work together?
+  Check releases, platforms and dependencies. Package resolution, download, installation and
+  play sessions belong to distribution and device workflows.
+- **[Research](products/guides/research.md).** Which selected facts depend on one publication?
+  Trace citations to works, people and credited contributions. Keep private notes and
+  [Conversations](conversations.md) separate from selective publication.
+- **[Communities](products/guides/communities.md).** How does this group’s selection or rating
+  population differ? Compare shared entries under different editorial Contexts. Realm membership,
+  moderation and Posts can exist before a community adopts a catalogue.
+- **[Geography](geo.md).** Which records lie in a region under a given spatial rule?
+  Connect places, names and administrative relations to observations. Subscriptions stay private.
+  [Atlas](atlas.md) owns authored maps and story timelines.
+- **[Trading](commerce.md).** Which versions and terms does this offer cover?
+  Follow product, release and asset identity. [Inventory](inventory.md), [orders](asset-shop.md)
+  and [settlement](economy.md) each control their own records.
 
 ## Applications and services
 

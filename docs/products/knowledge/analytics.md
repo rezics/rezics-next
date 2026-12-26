@@ -1,5 +1,5 @@
 ---
-title: "Index & Analytics"
+title: "Compare records and evidence"
 description: "Compare indexed works, sources and observations. Check the scope behind a count, a pattern or a disagreement."
 ---
 
@@ -9,13 +9,16 @@ translations without a digital copy, or check two labs’ scores without running
 
 ## Start with the question
 
-| Question | Compare | Watch for |
-| --- | --- | --- |
-| Which edition added a preface? | [Contents and chapter credits](../guides/books.md) in the same work | The same chapter can move. A missing entry may be a gap in the index. |
-| Is that the same performance? | [Recording credits](../guides/music-and-screen.md) and uses in a soundtrack | A shared composition can have many recordings. |
-| How often did this source contribute? | [Sources](sources.md) on a Subject | Several citations may all point to one publication. |
-| Do two labs agree? | [Reports](benchmarks.md) for the same release, method, measure and conditions | Two articles can quote one experiment. |
-| Will the new release work in my project? | [Asset versions](../creation/assets.md) and [dependencies](../creation/distribution.md) | A newer file can require a different runtime. |
+- **Which edition added a preface?** Check [contents and chapter credits](../guides/books.md)
+  for the same work. A chapter can move. A missing entry may be a gap in the index.
+- **Is that the same performance?** Check [recording credits](../guides/music-and-screen.md)
+  against the soundtrack. A shared composition can have many recordings.
+- **How often did this source contribute?** Check [Sources](sources.md) on the entry.
+  Several citations may all point to one publication.
+- **Do two labs agree?** Compare [reports](benchmarks.md) for the same release, method,
+  measure and conditions. Two articles can quote one experiment.
+- **Will the new release work in my project?** Check [asset versions](../creation/assets.md)
+  and [dependencies](../creation/distribution.md). A newer file can require a different runtime.
 
 ## Count the right thing
 
@@ -27,6 +30,7 @@ For a [rating](../community/reviews.md), look at the exact target, the question 
 audience. A reading group’s average can differ from the global one. A hidden score or a
 blank field tells you too little to conclude that nobody voted.
 
+For local play, [compare time across installations](../applications/launcher.md#compare-time-across-installations).
 For your own history, start with [reading progress](../personal/progress.md) or
 [recorded time](../personal/footprints.md). A total reported by a store could already
 include sessions from your computer. Keep them separate unless you know which overlap.

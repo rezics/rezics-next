@@ -12,6 +12,7 @@ forum before the group has a name or a membership list.
 [Follow](../community/follows.md) the author for their writing or the Subject for
 updates about the work. Choose what you want to see in [Feeds](../community/feeds.md).
 [Notifications](../community/notifications.md) can bring you back to a particular reply.
+Check [achievements](../personal/achievements.md) for recognition from the group.
 Use [Messaging](../community/messaging.md) for a conversation with its own participants.
 
 ## Give the group a home

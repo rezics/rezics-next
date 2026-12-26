@@ -6,6 +6,8 @@ description: "Find a work, compare evidence, publish a chapter or choose an appl
 Find a work, follow the evidence behind it and decide what to read, use or share.
 REZICS is in development. The first public release focuses on books and hosted novels.
 
+[How REZICS works](../README.md) · [Engineering reference](../reference.md)
+
 ## Explore a product
 
 - **[Books](guides/books.md)** · Find a translation, compare editions, read a serial or publish a chapter.

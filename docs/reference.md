@@ -7,14 +7,29 @@ Check [release scope](scope.md) before treating an implemented capability as pub
 
 ## Index & Analytics
 
-| Question | Product contract | Implementation |
-| --- | --- | --- |
-| Does this need a new type, a relationship or an occurrence? | [Shared index](architecture.md#reusing-the-common-index), [editing](catalogue-editing.md), [Subject pages](subject-pages.md) | [Definitions](../packages/definitions/README.md), [Semantic](../services/kernel/src/semantic/README.md) |
-| What does a reader see after a correction? | [Review and adoption](import-review.md), [viewer actions](viewer-actions.md) | [Importer](../services/importer/README.md), [correction recovery](../apps/web/src/features/catalogue/correction-recovery.md) |
-| What does a count or comparison cover? | [Index & Analytics](entity-analysis.md), [filtered lists](filtered-lists.md), [Benchmarks](benchmarks.md) | [Collection comparison](../apps/web/src/library/collection-comparison/README.md), [operational insights](../apps/web/src/insights/README.md) |
-| What does this query include? | [Search](search/README.md), [Books](book-discovery.md), [SEO](seo.md) | [Search reader](../apps/web/src/search/README.md), [execution](../services/kernel/src/search/README.md) |
-| Which view belongs to a community? | [Zones](zones.md), [membership](zone-membership.md), [sections](zone-sections.md), [feeds](feeds.md) | [Communities](../services/kernel/src/community/README.md), [Realm menus](../apps/web/src/community/realm-catalogue-navigation.md) |
-| Which map should host a location? | [Geo](geo.md), [spatial annotations](geo-spatial-annotations.md), [Atlas](atlas.md) | [Geography](../apps/web/src/features/geography/README.md), [maps in Posts](../apps/web/src/threads/subject-boards/maps.md) |
+**Does this need a new type, a relationship or an occurrence?**
+
+[Shared index](architecture.md#reusing-the-common-index), [editing](catalogue-editing.md), [Subject pages](subject-pages.md) · [Definitions](../packages/definitions/README.md), [Semantic](../services/kernel/src/semantic/README.md)
+
+**What does a reader see after a correction?**
+
+[Review and adoption](import-review.md), [viewer actions](viewer-actions.md) · [Importer](../services/importer/README.md), [correction recovery](../apps/web/src/features/catalogue/correction-recovery.md)
+
+**What does a count or comparison cover?**
+
+[Index & Analytics](entity-analysis.md), [filtered lists](filtered-lists.md), [Benchmarks](benchmarks.md) · [Collection comparison](../apps/web/src/library/collection-comparison/README.md), [operational insights](../apps/web/src/insights/README.md)
+
+**What does this query include?**
+
+[Search](search/README.md), [Books](book-discovery.md), [SEO](seo.md) · [Search reader](../apps/web/src/search/README.md), [execution](../services/kernel/src/search/README.md)
+
+**Which view belongs to a community?**
+
+[Zones](zones.md), [membership](zone-membership.md), [sections](zone-sections.md), [feeds](feeds.md) · [Communities](../services/kernel/src/community/README.md), [Realm menus](../apps/web/src/community/realm-catalogue-navigation.md)
+
+**Which map should host a location?**
+
+[Geo](geo.md), [spatial annotations](geo-spatial-annotations.md), [Atlas](atlas.md) · [Geography](../apps/web/src/features/geography/README.md), [maps in Posts](../apps/web/src/threads/subject-boards/maps.md)
 
 ## Writing, reading and keeping a history
 
