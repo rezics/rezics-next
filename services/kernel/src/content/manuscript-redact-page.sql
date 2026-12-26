@@ -9,7 +9,7 @@ WITH page AS MATERIALIZED (
     AND revision_id IN (SELECT revision_id FROM page)
 )
 UPDATE content.manuscript_revision
-SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,character_count_v1=NULL,
+SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,character_count_v1=NULL,word_count_v1=NULL,
     licence=NULL,subject_ids='{}',media_ids='{}'
 WHERE route=:route AND catalogue_id=:catalogue_id AND document_id=:document_id
   AND revision_id IN (SELECT revision_id FROM page);

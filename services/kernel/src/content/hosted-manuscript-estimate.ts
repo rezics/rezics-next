@@ -70,7 +70,10 @@ export async function readManuscriptEstimate(client: AccessClient, catalogueId: 
   const chapterCount = Number(row.chapter_count);
   if (!Number.isSafeInteger(chapterCount)) return;
   const characterCount = row.character_count === null ? undefined : Number(row.character_count);
-  return characterCount !== undefined && Number.isSafeInteger(characterCount)
-    ? { chapterCount, characterCount }
-    : { chapterCount };
+  const wordCount = row.word_count === null ? undefined : Number(row.word_count);
+  return {
+    chapterCount,
+    ...(characterCount !== undefined && Number.isSafeInteger(characterCount) && { characterCount }),
+    ...(wordCount !== undefined && Number.isSafeInteger(wordCount) && { wordCount }),
+  };
 }

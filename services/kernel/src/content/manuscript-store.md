@@ -26,10 +26,12 @@ identity and transaction evidence remain available to enforce historical denials
 
 ## Published estimates
 
-For a chapter save, count non-whitespace Unicode code points, including punctuation, in the existing
-validated document text. Store this observation as `character_count_v1` on the immutable revision.
-This adds one pass over text bounded by the 2 MiB document limit. The opening contributes nothing.
-An unpublished save never changes the selected revision.
+For a chapter save, [count the existing validated text](../../../../packages/document/src/text-counts.ts)
+in one pass, bounded by the 2 MiB document limit. Store non-whitespace Unicode code points, including
+punctuation, as `character_count_v1`. Store runs of Unicode letters and numbers joined by internal straight
+or curly apostrophes as `word_count_v1`. When script boundaries require locale segmentation, leave words
+unknown for that revision. A blank chapter has two observed zeros. No opening contributes to either
+count. An unpublished save never changes the selected revision.
 
 [Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted canonical
 selection by document and revision. Keep a reuse count and selection ID per pinned revision and one
@@ -39,8 +41,8 @@ pin multiplicities on one document. A translation-only change advances the publi
 
 A document takedown, exact restriction, head hold, restoration or logical erasure reselects one
 document under the summary lock. Indexed lookups find its previous contribution and the first
-eligible canonical revision. Apply the difference to the chapter, character and missing observation
-counts in the same transaction. Physical cleanup removes pins and stored observations with the existing
+eligible canonical revision. Update the chapter count and each measurement’s total and missing count
+in the same transaction. Physical cleanup removes pins and stored observations with the existing
 25-revision page. The [public read](hosted-reading.md#current-original-estimates) looks up one current
 summary, with no chapter fetch, draft traversal or per-reader recount.
 

@@ -43,7 +43,7 @@ test('a physically erased chapter stays withheld while the author appends and po
     });
     const estimates = async () =>
       (await f.get(`${path}?kind=publication&includeTitle=1&includeEstimates=1`, guest)).estimates;
-    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 14 });
+    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 14, wordCount: 2 });
     await f.post(`${documentPath(revised.documentId)}:erase`, {}, { ifMatch: JSON.stringify(revised.revisionId) });
     expect(await estimates()).toBeUndefined();
 
@@ -64,14 +64,20 @@ test('a physically erased chapter stays withheld while the author appends and po
     if (!event) throw new Error('Missing committed chapter erasure');
     await createManuscriptErasureEffect(pool).run(event);
     const erased = await pool.query(
-      `SELECT availability,body_sha256,character_count_v1,
+      `SELECT availability,body_sha256,character_count_v1,word_count_v1,
           EXISTS (SELECT FROM content.hosted_manuscript_pin WHERE route=$1 AND catalogue_id=$2 AND document_id=$3) AS pinned
        FROM content.manuscript_revision
        WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
       [routeOf(catalogueId), catalogueId, revised.documentId],
     );
     expect(erased.rows).toEqual(
-      Array(2).fill({ availability: 'erased', body_sha256: null, character_count_v1: null, pinned: false }),
+      Array(2).fill({
+        availability: 'erased',
+        body_sha256: null,
+        character_count_v1: null,
+        word_count_v1: null,
+        pinned: false,
+      }),
     );
 
     // Neither the current author nor a lower-level overlay can select an erased pin.
@@ -123,7 +129,7 @@ test('a physically erased chapter stays withheld while the author appends and po
       else expect(page.items[1]).toMatchObject({ occurrenceId: second, position: 1, target: next });
     }
     await book.read(second, next, text, published.revisionId);
-    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 0 });
+    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 0, wordCount: 0 });
 
     // An earlier matching state cannot authorize resurrection through a newer tombstone.
     const removed = await f.post(`${path}:removeDraftPoint`, {

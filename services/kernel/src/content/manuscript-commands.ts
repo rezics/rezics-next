@@ -1,3 +1,4 @@
+import { countDocumentText } from '@rezics/document';
 import { createHmac } from 'node:crypto';
 import {
   authoritativeTimeValue,
@@ -98,15 +99,10 @@ function manuscriptSnapshot(input: ManuscriptInput, chapter: boolean): Manuscrip
   )
     throw new InvalidDocumentError();
   const validated = validateContentDocument(content);
-  // The normalized text already exists here. Count code points, including
-  // punctuation, without allocating a second copy or reading the body again.
-  let characters = 0;
-  if (chapter) {
-    const whitespace = /\s/u;
-    for (const character of validated.searchText) if (!whitespace.test(character)) characters++;
-  }
+  const counts = chapter ? countDocumentText(validated.searchText) : null;
   return {
-    characterCount: chapter ? characters : null,
+    characterCount: counts?.characters ?? null,
+    wordCount: counts && !counts.needsSegmentation ? counts.runs : null,
     title,
     body: validated.canonicalBytes,
     sha256: validated.sha256,

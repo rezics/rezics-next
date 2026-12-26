@@ -55,7 +55,7 @@ test('The current original counts each released manuscript once across placement
   await withManuscriptJourney(async (f) => {
     const book = await f.createBook();
     const [first, repeat, second] = [f.id(), f.id(), f.id()] as const;
-    const shared = await book.chapter(manuscript('山 河'));
+    const shared = await book.chapter(manuscript('A B'));
     const inserted = await book.append(book.structure.revisionId, first, shared);
     const reused = await book.append(inserted.revisionId, repeat, shared);
     const chapter = await book.chapter(manuscript('春风'));
@@ -75,7 +75,7 @@ test('The current original counts each released manuscript once across placement
     const description = `${book.path}?kind=publication&includeTitle=1`;
     const current = `${description}&includeEstimates=1`;
     const estimates = async () => (await f.get(current, guest)).estimates;
-    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 2 });
+    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 2, wordCount: 2 });
     expect(await f.get(description, guest)).not.toHaveProperty('estimates');
     expect(await f.get(`${book.path}?kind=structure&includeEstimates=1`)).not.toHaveProperty('estimates');
 
@@ -92,7 +92,7 @@ test('The current original counts each released manuscript once across placement
     const { value: correction } = await f.request<HostedDocumentTarget>(
       'PUT',
       book.documentPath(chapter.documentId),
-      manuscript('春 风\n又绿🌱！'),
+      manuscript('We’re 2'),
       { ifMatch: JSON.stringify(chapter.revisionId) },
     );
     const pinned = await book.pin(translated.revisionId, second, correction);
@@ -107,7 +107,7 @@ test('The current original counts each released manuscript once across placement
     const replace = () => f.post(`${book.path}:replacePublishedChapter`, input, { key });
     const updated = await replace();
     expect(await replace()).toEqual(updated);
-    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 8 });
+    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 8, wordCount: 4 });
     expect(await f.get(`${current}&revisionId=${release.revisionId}`, guest)).not.toHaveProperty('estimates');
 
     // A repeated occurrence can pin a different eligible revision of the same source.
@@ -124,10 +124,11 @@ test('The current original counts each released manuscript once across placement
       occurrenceId: repeat,
       target: variant,
     });
-    expect(await estimates()).toEqual({
-      chapterCount: 2,
-      characterCount: shared.revisionId < variant.revisionId ? 8 : 10,
-    });
+    expect(await estimates()).toEqual(
+      shared.revisionId < variant.revisionId
+        ? { chapterCount: 2, characterCount: 8, wordCount: 4 }
+        : { chapterCount: 2, characterCount: 10 },
+    );
 
     const shorter = await f.post(`${book.path}:publish`, {
       expectedRevisionId: changed.revisionId,
@@ -135,7 +136,7 @@ test('The current original counts each released manuscript once across placement
       occurrenceIds: [second],
     });
     expect(await replace()).toEqual(updated);
-    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 6 });
+    expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 6, wordCount: 2 });
     await f.post(`${book.path}:publish`, {
       expectedRevisionId: changed.revisionId,
       expectedPublicationId: shorter.revisionId,
@@ -246,7 +247,7 @@ test('Publishing or replacing one chapter requires consent for each reused trans
     const consent = await issue(book.catalogueId);
     const current = await f.post(publish, insert());
     const estimates = async () => (await f.get(`${book.path}?includeEstimates=1`, guest)).estimates;
-    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 29 });
+    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 29, wordCount: 7 });
     const address = (revisionId: string) =>
       `${path}/body?kind=publication&revisionId=${revisionId}&language=en&targetPostId=${translation.postId}&targetRevisionId=${translation.revisionId}&targetSha256=${translation.sha256}`;
     expect((await f.get(address(current.revisionId), guest)).document).toEqual(documentEvidence(letter, f.authorId));
@@ -262,7 +263,7 @@ test('Publishing or replacing one chapter requires consent for each reused trans
     expect((await f.get(address(corrected.revisionId), guest)).document).toEqual(documentEvidence(letter, f.authorId));
     await revoke(renewed.disclosureId);
     expect((await f.get(address(corrected.revisionId), guest)).document).toBeNull();
-    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 29 });
+    expect(await estimates()).toEqual({ chapterCount: 2, characterCount: 29, wordCount: 7 });
     await book.read(first, openingChapter, original, baseline.revisionId);
   });
 }, 240_000);

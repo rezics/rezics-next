@@ -283,7 +283,7 @@ test('report admission, late report outcomes and reversal bind the exact release
   await outcome.run(await latestEvent('com.rezics.content.manuscript.restricted.v1', chapter.documentId));
   await appeal(chapter, restricted.securityRevision);
   expect(await call('anonymous', address, 200)).toMatchObject({ document: { sha256: chapter.sha256 } });
-  expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 16 });
+  expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 16, wordCount: 3 });
   await call('moderator', restrict, 200, { reason, revisionId: saved.revisionId, mode: 'public' });
   expect(await estimates()).toBeUndefined();
   await createReportEffect(pool()).run(await latestEvent('com.rezics.content.report.created.v1', receipt.reportId));

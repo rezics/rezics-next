@@ -142,7 +142,7 @@ test('A moderator can take down one manuscript chapter and then the entire openi
       expectedPublicationId: publication,
       occurrenceIds: [first, second],
     });
-    expect((await f.get(description, guest)).estimates).toEqual({ chapterCount: 2, characterCount: 46 });
+    expect((await f.get(description, guest)).estimates).toEqual({ chapterCount: 2, characterCount: 46, wordCount: 10 });
     const moderate = (id: string) => `/v1/manuscript-documents/${id}:takeDown`;
     const reason = { reason: 'Confirmed violation of publication rules' };
     const moderator = { as: nativeOperator(f.system) };
@@ -154,7 +154,7 @@ test('A moderator can take down one manuscript chapter and then the entire openi
     await book.withheld(first, 0, publication);
     await f.get(book.documentPath(target.documentId), { status: 404 });
     await book.read(second, other, sibling, publication);
-    expect((await f.get(description, guest)).estimates).toEqual({ chapterCount: 1, characterCount: 28 });
+    expect((await f.get(description, guest)).estimates).toEqual({ chapterCount: 1, characterCount: 28, wordCount: 6 });
 
     // A Book decision closes the entire catalogue, including previously issued links.
     await f.post(moderate(book.catalogueId), reason, moderator);

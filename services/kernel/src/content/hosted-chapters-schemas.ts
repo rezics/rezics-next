@@ -154,6 +154,7 @@ export const HostedCatalogueDescriptionSchema = t.Object(
         {
           chapterCount: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
           characterCount: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+          wordCount: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
         },
         closed,
       ),

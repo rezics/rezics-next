@@ -1,9 +1,11 @@
 -- migrate:up
--- v1 counts non-whitespace Unicode code points in documentText. A missing
--- observation is different from a published chapter with no visible text.
-ALTER TABLE content.manuscript_revision ADD COLUMN character_count_v1 integer
-  CHECK (character_count_v1 IS NULL OR
-    (character_count_v1 >= 0 AND document_id <> catalogue_id AND availability = 'available'));
+-- Independent v1 observations on the saved document text. Unknown word
+-- boundaries do not suppress characters. A measured empty chapter has two zeros.
+ALTER TABLE content.manuscript_revision
+  ADD COLUMN character_count_v1 integer CHECK (character_count_v1 IS NULL OR
+    (character_count_v1 >= 0 AND document_id <> catalogue_id AND availability = 'available')),
+  ADD COLUMN word_count_v1 integer CHECK (word_count_v1 IS NULL OR
+    (word_count_v1 >= 0 AND document_id <> catalogue_id AND availability = 'available'));
 
 -- Only the current direct selection and its serial changes have an estimate.
 -- A new selection replaces the aggregate without walking the outgoing Book.
@@ -14,7 +16,9 @@ CREATE TABLE content.hosted_manuscript_estimate (
   publication_id uuid NOT NULL,
   chapter_count bigint NOT NULL CHECK (chapter_count >= 0),
   character_count bigint NOT NULL CHECK (character_count >= 0),
-  missing_count bigint NOT NULL CHECK (missing_count BETWEEN 0 AND chapter_count),
+  word_count bigint NOT NULL CHECK (word_count >= 0),
+  missing_word_count bigint NOT NULL CHECK (missing_word_count BETWEEN 0 AND chapter_count),
+  missing_character_count bigint NOT NULL CHECK (missing_character_count BETWEEN 0 AND chapter_count),
   PRIMARY KEY (route, catalogue_id),
   FOREIGN KEY (route, catalogue_id, publication_id)
     REFERENCES content.hosted_version_revision(route, catalogue_id, revision_id)
@@ -48,15 +52,18 @@ DECLARE
   selection uuid;
   previous_pin uuid;
   next_pin uuid;
-  previous_count integer;
-  next_count integer;
+  previous_characters integer;
+  next_characters integer;
+  previous_words integer;
+  next_words integer;
 BEGIN
   SELECT e.selection_id INTO selection
   FROM content.hosted_manuscript_estimate e
   WHERE e.route=home AND e.catalogue_id=book FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
 
-  SELECT p.revision_id,r.character_count_v1 INTO previous_pin,previous_count
+  SELECT p.revision_id,r.character_count_v1,r.word_count_v1
+  INTO previous_pin,previous_characters,previous_words
   FROM content.hosted_manuscript_pin p
   JOIN content.manuscript_revision r USING (route,catalogue_id,document_id,revision_id)
   WHERE p.route=home AND p.catalogue_id=book AND p.selection_id=selection
@@ -64,7 +71,8 @@ BEGIN
 
   -- A hold on the working head gates every released pin of that chapter.
   -- Exact holds are reflected in the eligible index by the trigger below.
-  SELECT pin.revision_id,r.character_count_v1 INTO next_pin,next_count
+  SELECT pin.revision_id,r.character_count_v1,r.word_count_v1
+  INTO next_pin,next_characters,next_words
   FROM content.manuscript m
   JOIN content.manuscript_revision h ON (h.route,h.catalogue_id,h.document_id,h.revision_id)
     =(m.route,m.catalogue_id,m.document_id,m.head_revision_id)
@@ -89,9 +97,14 @@ BEGIN
   WHERE route=home AND catalogue_id=book AND document_id=doc AND revision_id=next_pin;
   UPDATE content.hosted_manuscript_estimate
   SET chapter_count=chapter_count+(next_pin IS NOT NULL)::integer-(previous_pin IS NOT NULL)::integer,
-      character_count=character_count+coalesce(next_count,0)-coalesce(previous_count,0),
-      missing_count=missing_count+(next_pin IS NOT NULL AND next_count IS NULL)::integer
-                                 -(previous_pin IS NOT NULL AND previous_count IS NULL)::integer
+      character_count=character_count+coalesce(next_characters,0)-coalesce(previous_characters,0),
+      word_count=word_count+coalesce(next_words,0)-coalesce(previous_words,0),
+      missing_character_count=missing_character_count
+        +(next_pin IS NOT NULL AND next_characters IS NULL)::integer
+        -(previous_pin IS NOT NULL AND previous_characters IS NULL)::integer,
+      missing_word_count=missing_word_count
+        +(next_pin IS NOT NULL AND next_words IS NULL)::integer
+        -(previous_pin IS NOT NULL AND previous_words IS NULL)::integer
   WHERE route=home AND catalogue_id=book;
 END;
 $$;
@@ -176,4 +189,4 @@ DROP FUNCTION content.refresh_manuscript_disclosure_count();
 DROP FUNCTION content.refresh_hosted_manuscript_count(integer,uuid,uuid);
 DROP TABLE content.hosted_manuscript_pin;
 DROP TABLE content.hosted_manuscript_estimate;
-ALTER TABLE content.manuscript_revision DROP COLUMN character_count_v1;
+ALTER TABLE content.manuscript_revision DROP COLUMN word_count_v1, DROP COLUMN character_count_v1;

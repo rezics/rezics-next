@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export * from './snapshot.ts';
+export { countDocumentText, unspacedScript } from './text-counts.ts';
 export { fromMarkdown } from './markdown.ts';
 export { textSnapshotFromDom } from './text-dom.ts';
 export * from './subject-boards.ts';
