@@ -1279,7 +1279,11 @@ function SubjectFactsLive({
   if (changedReading) setComparisonRead(read);
   const needsReview =
     changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
-  const nextReview = advanceChangedSetReview(changedReview, fingerprint, needsReview);
+  // Keep a prefilled estimate with its source until the reader opens the comparison.
+  const nextReview =
+    comparison && changedReview.status === 'closed' && !needsReview
+      ? changedReview
+      : advanceChangedSetReview(changedReview, fingerprint, needsReview);
   if (
     nextReview.status !== changedReview.status ||
     (nextReview.status !== 'closed' &&
@@ -1350,6 +1354,18 @@ function SubjectFactsLive({
     if (factLocked(draft)) openHolder(factHolder(draft));
     else jumpTo(factHolder(draft));
   }
+  function reviewIncluded() {
+    if (!editable() || !changed.length) return;
+    if (comparison && sourceChanged) {
+      feedback.outcome.current?.focus();
+      return;
+    }
+    flushSync(() => setChangedReview({ status: 'current', fingerprint }));
+    if (!lifetime.active()) return;
+    const review = form.current?.querySelector<HTMLElement>('[data-fact-review]');
+    review?.focus();
+    if (comparison) review?.scrollIntoView({ block: 'start' });
+  }
   function returnToReview(draft: FactDraft) {
     if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
     const holder = factHolder(draft);
@@ -1364,6 +1380,7 @@ function SubjectFactsLive({
   }
   function reviewPath(draft: FactDraft) {
     if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
+    if (comparison && changedReview.status !== 'current') return null;
     return (
       <FactReviewPath
         draft={draft}
@@ -1372,8 +1389,10 @@ function SubjectFactsLive({
         locale={locale}
         busy={busy}
         onJump={openResult}
-        comparing={!draft.result && changedReview.status === 'current' && changed.includes(draft)}
-        onReturn={returnToReview}
+        comparing={
+          !draft.result && (comparison ? !sourceChanged : changedReview.status === 'current') && changed.includes(draft)
+        }
+        onReturn={comparison && changed.includes(draft) ? reviewIncluded : returnToReview}
       />
     );
   }
@@ -1509,7 +1528,6 @@ function SubjectFactsLive({
           return;
         if (!valid) {
           setSourceChanged(true);
-          setChangedReview({ status: 'stale', fingerprint });
           return;
         }
       }
@@ -1908,17 +1926,13 @@ function SubjectFactsLive({
                 tabIndex={-1}
                 className="min-w-0 scroll-mt-24 space-y-5 focus-visible:outline-2 focus-visible:outline-ring"
               >
-                {comparison &&
-                  !sourceChanged &&
-                  changedReview.status !== 'closed' &&
-                  changed.length > 0 &&
-                  comparison.note}
                 {changedReview.status !== 'closed' && changed.length > 0 && (
                   <FactsChangedReview
                     items={projectChangedSet(drafts)}
                     read={current}
                     locale={locale}
-                    stale={changedReview.status === 'stale'}
+                    countSource={comparison && !sourceChanged && comparison.note}
+                    stale={changedReview.status === 'stale' && !(comparison && sourceChanged)}
                     onJump={jumpTo}
                     returnTargets={indexed}
                   />
@@ -1952,12 +1966,12 @@ function SubjectFactsLive({
                 </div>
                 {(showSubmission || success > 0 || busy) && (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
-                    {showSubmission && (
+                    {showSubmission && !comparison && (
                       <ContentItemHeading level={2} className="text-lg font-semibold">
                         {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
                       </ContentItemHeading>
                     )}
-                    {changed.length > 0 && changedReview.status === 'closed' && (
+                    {!comparison && changed.length > 0 && changedReview.status === 'closed' && (
                       <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                     )}
                     {!!success && (
@@ -1969,20 +1983,17 @@ function SubjectFactsLive({
                     {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                     {showSubmission && (
                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        <Button
-                          type="button"
-                          variant={changedReview.status === 'stale' ? 'default' : 'outline'}
-                          className={factActionClassName}
-                          disabled={busy || !changed.length || (!!comparison && sourceChanged)}
-                          onClick={() => {
-                            if (!editable()) return;
-                            flushSync(() => setChangedReview({ status: 'current', fingerprint }));
-                            if (lifetime.active())
-                              form.current?.querySelector<HTMLElement>('[data-fact-review]')?.focus();
-                          }}
-                        >
-                          {m.facts_review({}, o)}
-                        </Button>
+                        {(!comparison || changedReview.status !== 'current') && (
+                          <Button
+                            type="button"
+                            variant={comparison || changedReview.status === 'stale' ? 'default' : 'outline'}
+                            className={factActionClassName}
+                            disabled={busy || !changed.length || (!!comparison && sourceChanged)}
+                            onClick={reviewIncluded}
+                          >
+                            {m.facts_review({}, o)}
+                          </Button>
+                        )}
                         <Button
                           type="submit"
                           className={factActionClassName}

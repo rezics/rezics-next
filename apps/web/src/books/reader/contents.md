@@ -48,6 +48,11 @@ counts on the same publication require a fresh comparison. The editor keeps the 
 candidate precondition, confirmation and receipt. Content and Wiki have independent reads and writes.
 A confirmed contribution does not follow subsequent changes to the serial.
 
+In [Installed Reader](../../stories/book/reader/installed-reader.stories.tsx), open **Compare a serial
+with a work or edition** to choose the work's 47 characters or the expanded edition's zero. Compare
+either with the same 62-character afterword. **Serial withdrawn during edition review** follows the
+edition decision through a failed recheck. No catalogue write is attempted.
+
 ## Story route in Contents
 
 The selected publication can advertise a Gamebook entry. On the work’s inline Contents, read the exact

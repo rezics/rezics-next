@@ -1398,7 +1398,7 @@
   "book_count_save": "儲存修改",
   "book_count_saved": "已儲存，公開頁面已更新。",
   "book_count_sign_in": "登入後比較篇幅",
-  "book_count_snapshot": "依 {at} 時公開的章節估算。請核對是否適用於本作品或版本。儲存後不會隨連載同步更新。",
+  "book_count_snapshot": "根據 {at} 的公開章節估算。請核對是否適用於本作品或版本。儲存只更新這一項，後續連載不會自動同步。",
   "book_count_sources": "原數值的出處只保留在原紀錄中。",
   "book_count_unconfirmed": "已記錄修改，請重新載入以核對目前的值。",
   "book_overview_author_book": "{count} 本書",
