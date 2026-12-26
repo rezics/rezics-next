@@ -15,6 +15,7 @@ type Options = {
   rowAttribute: `data-${string}`;
   position: Position;
   ids: readonly string[];
+  headIds?: readonly string[] | undefined;
   groups?: readonly Group[];
   order?: FeedPlace['order'];
   onOrder?: (order: NonNullable<FeedPlace['order']>) => void;
@@ -25,7 +26,7 @@ type Options = {
   returning?: boolean;
   readHead: (signal: AbortSignal) => Promise<readonly string[] | 'denied' | undefined>;
   onRefused?: () => void;
-  move: (position: FeedPlace) => boolean | void;
+  move: (position: FeedPlace, latest: boolean) => boolean | void;
 };
 
 const interval = 60_000;
@@ -37,6 +38,7 @@ export function useFeedContinuity({
   root,
   position,
   ids,
+  headIds,
   rowAttribute,
   groups,
   order,
@@ -171,10 +173,12 @@ export function useFeedContinuity({
     if (!scope || !ready || busy || denied) return;
     const first = batches[0];
     if (first && !first.position.cursor) {
-      const key = JSON.stringify([...first.ids].sort());
+      // An existing item that becomes eligible after a new sort or a rule edit is not an arrival.
+      const known = headIds ?? first.ids;
+      const key = JSON.stringify([...known].sort());
       if (visit.observed !== key) {
         visit.observed = key;
-        visit.baseline = new Set(first.ids);
+        visit.baseline = new Set(known);
       }
     }
     const pending = visit.pending;
@@ -270,7 +274,7 @@ export function useFeedContinuity({
     const target = latest ? firstPosition() : visit.previous;
     if (!scope || busy || !ready || !target || denied) return;
     const current = latest && window.scrollY === 0 && visit.last ? visit.last : capture();
-    if (move(target) === false) return;
+    if (move(target, latest) === false) return;
     // Keep a deep place if the reader checks the first page again before going back.
     if (latest && (!visit.previous || current.cursor || window.scrollY > 0)) visit.previous = current;
     visit.checked = Date.now();

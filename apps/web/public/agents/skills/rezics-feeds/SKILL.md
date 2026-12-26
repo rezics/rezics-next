@@ -88,6 +88,8 @@ excluded terms. `limited` counts rows withheld by caps. A cap such as
 and every following window of 20. Pass the returned `tail` unchanged as `previous` only for
 the next page under identical caps. The preview has no private learning history. If a
 `proposedFocus` is available, review it separately before sending any terms to Explore.
+Supply displayed author names as `bylines`. For a Home recommendation preview, pass the
+other Home tabs' `homeOnly` phrases as `reserved`. Omit them for direct subscriptions.
 
 ## Edit private feeds and the sidebar
 
@@ -149,7 +151,10 @@ the next page under identical caps. The preview has no private learning history.
   `less`, `keep`, `variety`, `allOf`, `anyOf`, `exclude`, `caps`, `weights`, `pause` and
   `learning` as needed. Set `pause` or `weights` to null to clear that override, or clear an
   individual phrase list with `[]`. Do not enable shared learning without the reader’s explicit choice.
-  Exact Search and Book topic feeds retain their own order.
+  Only Home and its recommendation mixes accept `homeOnly`. These phrases boost matches here
+  and exclude matches on other Home recommendation tabs. Release the prior reservation before
+  assigning it elsewhere, or change both records in one patch. Exact Search, Zone and Book
+  topic feeds retain their own order.
 - `removeFeeds`, `removeTuning` and `removeSections` are explicit lists of IDs. Removing a custom
   feed removes its tab, tuning and pin. Removing an edited preset restores its default. Only
   custom sidebar groups can be deleted. Keep at most 32 saved feeds in total, 32 non-feed sections,
@@ -167,9 +172,9 @@ Return a single JSON object that the reader can copy.
 
 Use literal phrases in the languages the reader actually sees. Each list accepts up to eight distinct
 phrases of 1–48 characters without commas, semicolons or line breaks. `keep` cancels a matching
-demotion. `variety` asks the browser to spread out similar items. Recipes can also include
+demotion and prioritizes exceptions within a shared cap. `variety` asks the browser to spread out similar items. Recipes can also include
 `allOf`, `anyOf`, `exclude`, `caps` and `weights` in the same shape as the preview rule.
-An imported recipe replaces the editable rules. Leave item numbers, private source
+An imported recipe preserves `homeOnly`, pauses and learning settings. Leave item numbers, private source
 names, credentials, personal history and reasoning out of the recipe.
 
 On the chosen feed, open **Tune feed → Learning and sharing → Paste shared rules**. Choose **Apply**

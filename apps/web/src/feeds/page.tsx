@@ -459,6 +459,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     scope: placeScope,
     order,
     position: ({ page }) => ({ cursor: page.position.cursor, next: offered(page) }),
+    response: ({ page }) => page,
     onApply: () => setSelection({ scope, order: 'default' }),
     describe: (item: Activity) => ({
       id: item.id,
@@ -540,6 +541,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     onOrder: (order) => setSelection({ scope, order }),
     rowAttribute: 'data-entry',
     ids: entries.map((entry) => entry.id),
+    headIds: baseGroups[0]?.items.map((entry) => entry.id),
     groups: groups.map(({ page, items }) => ({ position: page.position, ids: items.map((item) => item.id) })),
     ready: enabled && !!data && !sources && !replaceFailed,
     busy,

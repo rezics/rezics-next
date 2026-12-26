@@ -240,7 +240,7 @@ export function HomeFeed({
   onNext?: ContinueList;
   onKeepPage?: (batch: FeedBatch) => void;
   onPrevious?: (guard?: () => boolean) => void;
-  onVisit?: (target: FeedPlace) => boolean;
+  onVisit?: (target: FeedPlace, latest: boolean) => boolean;
   onPage?: (input: FeedInput, trail: PageTrail) => void;
   onRestart?: () => void;
 }) {
@@ -498,26 +498,38 @@ export function HomeFeed({
     groups: baseGroups,
     enabled: signedIn,
     busy: stale || appending || !!bindings?.snapshot.refreshing,
-    home: onSelect ? { stream, select: (id) => onSelect(stream, id) } : undefined,
+    home: onSelect ? { stream, select: (id, created) => onSelect(stream, id, created) } : undefined,
     manual,
     scope: displayed && signedIn && reader ? readingScope(locale, reader, tabId, displayed) : undefined,
     position: ({ batch }) => ({ cursor: batch.input.cursor, next: batch.result.page.next }),
+    response: ({ batch }) => batch.result,
     order,
-    onApply: (focus) => {
+    onApply: (focus, reviewed) => {
       setOrder('default');
-      if (stream === 'home') onDirection?.(focus);
+      if (stream === 'home' && !reviewed) onDirection?.(focus);
     },
     describe: (item: FeedItem) => {
       const label = feedCardLabel(item, locale);
+      const summary = item.summary;
+      const author = 'author' in summary ? summary.author : undefined;
+      const bylines =
+        'label' in summary
+          ? (summary.authors?.map(({ label }) => label.value) ?? [])
+          : [author?.displayName || (author?.handle ? '@' + author.handle : '')].filter(Boolean);
+      const source =
+        item.source === 'following'
+          ? m.home_card_source_following({}, options)
+          : item.source === 'continue'
+            ? m.home_card_source_continue({}, options)
+            : m.home_card_source_discovery({}, options);
       return {
         id: item.id,
         title: homeFeedTitle(item, locale),
         label,
-        group: item.source + ':' + item.key.kind,
-        reason:
-          (item.source === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options)) +
-          ' · ' +
-          label,
+        group: item.source + ':' + (bylines[0] || item.key.kind),
+        bylines,
+        ...(bylines[0] && { topic: bylines[0] }),
+        reason: [source, label, bylines[0]].filter(Boolean).join(' · '),
         detail: (feedCardText(item) ?? '').slice(0, 500),
       };
     },
@@ -572,6 +584,7 @@ export function HomeFeed({
     position: { cursor: displayed?.cursor, trail },
     rowAttribute: 'data-feed-id',
     ids: items.map((item) => item.id),
+    headIds: baseGroups[0]?.items.map((item) => item.id),
     groups: groups.map(({ batch, items }) => ({
       ids: items.map((item) => item.id),
       position: {
@@ -604,7 +617,7 @@ export function HomeFeed({
       if (Object.values(head.page.sources).some((state) => state === 'preparing' || state === 'unavailable')) return;
       return tuning.visibleIds(head.page.feedItems);
     },
-    move: (place) => onVisit?.(place),
+    move: (place, latest) => onVisit?.(place, latest),
   });
   // A frozen tab may be reading a previous batch. Keep only its coordinates while every row is replaced.
   const frozen = useRef<{ id: string; owner: string; top: number } | null>(null);
@@ -1199,9 +1212,10 @@ export function HomeFeedConsumer({
     historyMode: 'push' | 'replace' = 'push',
     position?: FeedPosition,
     tabId?: string,
+    focus = tabId === undefined ? undefined : directionFor(tabId),
   ) => {
     restoreGeneration.current++;
-    if (tabId !== undefined) input = directed(input, directionFor(tabId));
+    if (tabId !== undefined) input = directed(input, focus);
     saveNavigation(input, historyMode, tabId);
     choices.retire();
     realms.retire();
@@ -1590,8 +1604,13 @@ export function HomeFeedConsumer({
         if (selection.profile === current.input.profile) return;
         loadSelection(selection, 'replace');
       }}
-      onSelect={(stream, tabId = stream) => {
+      onSelect={(stream, tabId = stream, created) => {
         const changedTab = tabId !== tabs.active(stream);
+        // This mix starts from an already reviewed page. Its cursor keeps the old focus until a fresh read.
+        if (created?.reviewed && stream === snapshot.input.stream && result.state === 'ready') {
+          saveNavigation(snapshot.input, 'push', tabId);
+          return;
+        }
         if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {
           if (snapshot.refreshFailure || result.state !== 'ready') retry();
           return;
@@ -1599,7 +1618,7 @@ export function HomeFeedConsumer({
         const { cursor: _cursor, ...selection } = snapshot.input;
         // Another tab on this stream may apply different rules to the same native request.
         if (changedTab && stream === snapshot.input.stream) window.retire(undefined, selection);
-        loadSelection({ ...selection, stream }, 'push', undefined, tabId);
+        loadSelection({ ...selection, stream }, 'push', undefined, tabId, created?.focus);
       }}
       onRetry={retry}
       onRestart={() => {
@@ -1610,9 +1629,11 @@ export function HomeFeedConsumer({
         if (window.keepPage(snapshot, batch)) saveNavigation(batch.input, 'replace');
       }}
       onPage={(input, trail) => loadSelection(input, 'replace', { trail, ...(replay && { replay }) })}
-      onVisit={(place) => {
+      onVisit={(place, latest) => {
         if (window.snapshot() !== snapshot) return false;
-        const input = atPosition(snapshot.input, place.cursor);
+        const input = latest
+          ? directed(atPosition(snapshot.input), directionFor(tabs.active(snapshot.input.stream)))
+          : atPosition(snapshot.input, place.cursor);
         return loadSelection(input, 'replace', restoredNeighbors(input, place, readFeedBrowsing() === 'pages'));
       }}
       onPrevious={(guard) => {

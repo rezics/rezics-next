@@ -442,7 +442,7 @@ export function createHomeFeedWindow(
       const retain =
         snapshot.result.state === 'ready' &&
         applied.realmId === input.realmId &&
-        applied.profile === input.profile &&
+        (applied.profile === input.profile || applied.stream === input.stream) &&
         applied.ratingQuestionId === input.ratingQuestionId;
       const trail = neighbors?.trail ?? (sameRequest ? (snapshot.requestedTrail ?? snapshot.trail) : undefined);
       const pending: FeedWindow = {

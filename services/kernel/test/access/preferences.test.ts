@@ -142,6 +142,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const rule = {
     id: mix.id,
     more: ['history'],
+    homeOnly: ['architecture'],
     less: ['anime'],
     keep: ['production'],
     allOf: ['interview'],
@@ -191,6 +192,10 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   for (const change of [
     { sections: [section, { ...section, visible: false }] },
     { feedTuning: [{ ...rule, caps: [{ phrase: 'anime', percent: 17 }] }] },
+    { feedTuning: [rule, { ...rule, id: 'home', homeOnly: ['ARCHITECTURE'] }] },
+    { feedTuning: [{ ...rule, id: 'following' }] },
+    { feedTuning: [{ ...rule, id: feed.id }] },
+    { feedTuning: [{ ...rule, homeOnly: ['SPOILER'] }] },
     { feedTuning: [{ ...rule, caps: [...rule.caps, { phrase: 'ＡＮＩＭＥ', percent: 15 }] }] },
     { feedTuning: [{ ...rule, weights: { ...rule.weights, more: 101 } }] },
     { feedTuning: [{ ...rule, exclude: ['word,word'] }] },

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   defaults,
   learn,
+  otherHomeTopics,
   parseDirection,
   rank,
   rankPage,
@@ -65,6 +66,7 @@ test('a natural direction retains percentage and exception semantics in a portab
     variety: false,
   });
   expect(parseDirection('我想看点建筑，但不要二次元')?.exclude).toEqual(['二次元']);
+  expect(parseDirection('多看和平与发展')?.more).toEqual(['和平', '发展']);
   expect(parseDirection('More music, at most 17% anime')).toBeUndefined();
   const rule = {
     ...defaults('home'),
@@ -83,6 +85,36 @@ test('a natural direction retains percentage and exception semantics in a portab
   expect(readFormula('5*more + 20*more')).toBeUndefined();
   expect(readFormula('90*more + alert(1)')).toBeUndefined();
   expect(readFormula('2*less')).toBeUndefined();
+});
+
+test('a reserved byline only affects other Home recommendations and stays out of recipes', () => {
+  const privateMix = { ...defaults('reading'), homeOnly: ['Inez'] };
+  const settings = {
+    sections: [],
+    favorites: [],
+    hidden: [],
+    directories: {},
+    feedMixes: [{ id: 'reading', stream: 'home' as const, title: 'Reading' }],
+    feedTuning: [privateMix],
+  };
+  const rows = [items[0]!, { ...items[1]!, bylines: ['Inez Martin'] }];
+  expect(discoveryFocus(privateMix)).toBe('Inez');
+  expect(rank(rows, describe, privateMix)[0]).toBe(rows[1]!);
+  const reserved = otherHomeTopics(settings, 'home').flatMap((owner) => owner.phrases);
+  expect(rank(rows, describe, defaults('home'), undefined, undefined, { reserved })).toEqual([rows[0]!]);
+  expect(otherHomeTopics(settings, 'following')).toEqual([]);
+  expect(otherHomeTopics(settings, 'reading')).toEqual([]);
+  expect(recipe(privateMix)).not.toContain('Inez');
+});
+
+test('exceptions win the available cap slot while a title or date sort stays a subsequence', () => {
+  const rule = { ...defaults('home'), keep: ['幕后'], caps: [{ phrase: '动漫', percent: 50 }] };
+  const rows = [items[0]!, items[2]!, items[1]!];
+  expect(rank(rows, describe, rule)).toEqual([items[2]!, items[1]!]);
+  expect(rankPage(rows, describe, rule, undefined, undefined, { manual: true })).toMatchObject({
+    items: [items[2]!, items[1]!],
+    limited: 1,
+  });
 });
 
 test('a hard limit survives partial windows and an exact model order, including manual sorting', () => {

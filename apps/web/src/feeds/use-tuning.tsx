@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -10,12 +10,14 @@ import {
   learn,
   rankPage,
   discoveryFocus,
+  otherHomeTopics,
   type Candidate,
   type Interests,
   type Tuning,
 } from './tuning';
 import { capCheckpoint, capHistory, rememberCaps } from './cap-history';
 import { TuneFeed } from './tune-feed';
+import type { NewMix } from './navigation';
 
 type Row = { id: string };
 type Group<T> = { items: T[] };
@@ -23,14 +25,14 @@ type Session = {
   key: symbol;
   temporary: Map<string, Tuning>;
   learned: Map<string, Interests>;
-  observed: WeakMap<Row, Map<string, Interests>>;
-  orders: Map<string, WeakMap<Row, string[]>>;
+  observed: Map<string, WeakMap<object, Interests>>;
+  orders: Map<string, WeakMap<object, string[]>>;
 };
 const sessions = new WeakMap<object, Session>();
 function sessionFor(owner: object) {
   let session = sessions.get(owner);
   if (!session) {
-    session = { key: Symbol(), temporary: new Map(), learned: new Map(), observed: new WeakMap(), orders: new Map() };
+    session = { key: Symbol(), temporary: new Map(), learned: new Map(), observed: new Map(), orders: new Map() };
     sessions.set(owner, session);
   }
   return session;
@@ -53,6 +55,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   manual,
   scope,
   position,
+  response,
   order,
   onApply,
   home,
@@ -66,8 +69,9 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   scope: string | undefined;
   order: string;
   position: (group: G) => { cursor: string | undefined; next: string | undefined | null };
-  onApply: (focus?: string) => void;
-  home?: { stream: 'home' | 'following'; select: (id: string) => void } | undefined;
+  response: (group: G) => object;
+  onApply: (focus: string | undefined, reviewed: boolean) => void;
+  home?: { stream: 'home' | 'following'; select: (id: string, created?: NewMix) => void } | undefined;
 }) {
   const { settings, feedSession, pending, failed } = useContext(SidebarContext);
   const session = useMemo(() => (feedSession ? sessionFor(feedSession) : undefined), [feedSession]);
@@ -90,34 +94,36 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     return () => clearTimeout(timer);
   }, [available, until]);
   const orders = available ? session.orders.get(id) : undefined;
+  const elsewhere = available && home?.stream === 'home' ? otherHomeTopics(settings, id, session.temporary) : [];
+  const reserved = elsewhere.flatMap(({ phrases }) => phrases);
   const active =
     available &&
-    (!!temporary || isTuned(rule) || (!!orders && groups.some((g) => g.items[0] && orders.has(g.items[0]))));
+    (!!temporary || isTuned(rule) || reserved.length > 0 || (!!orders && groups.some((g) => orders.has(response(g)))));
   const limits = active && scope && rule.caps?.length ? JSON.stringify([scope, order, rule.caps]) : undefined;
   const input = manual ?? groups;
   let tail = limits && input[0] ? capHistory(limits, position(input[0]).cursor) : [];
   const checkpoints: ReturnType<typeof capCheckpoint>[] = [];
   const preceding = new Map<G, number[]>();
+  const learned = new Map<object, Interests>();
   let hidden = 0;
   const ranked = !active
     ? input
     : input.map((group, index) => {
         const { cursor, next } = position(group);
         const base = groups[index]!;
-        const row = base.items[0];
+        const batch = response(base);
         preceding.set(base, tail);
         if (limits && cursor) checkpoints.push(capCheckpoint(limits, cursor, tail));
         // An open can affect later batches. Keep the score inputs for an already visible batch stable.
         let interests: Interests | undefined;
-        if (row && rule.learning !== 'off') {
+        if (rule.learning !== 'off') {
           const key = bucket(rule);
-          const observed = session.observed.get(row) ?? new Map<string, Interests>();
-          interests = observed.get(key) ?? new Map(session.learned.get(key));
-          observed.set(key, interests);
-          session.observed.set(row, observed);
+          interests = session.observed.get(key)?.get(batch) ?? new Map(session.learned.get(key));
+          learned.set(batch, interests);
         }
-        const page = rankPage(group.items, describe, rule, interests, row && orders?.get(row), {
+        const page = rankPage(group.items, describe, rule, interests, orders?.get(batch), {
           previous: tail,
+          reserved,
           manual: !!manual,
         });
         tail = page.tail;
@@ -125,7 +131,13 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
         if (limits && next) checkpoints.push(capCheckpoint(limits, next, tail));
         return { ...group, items: page.items };
       });
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (session && learned.size) {
+      const key = bucket(rule);
+      const seen = session.observed.get(key) ?? new WeakMap<object, Interests>();
+      for (const [batch, snapshot] of learned) seen.set(batch, snapshot);
+      session.observed.set(key, seen);
+    }
     rememberCaps(checkpoints);
   });
   const opened = available && edit?.key === session.key && edit.id === id;
@@ -133,7 +145,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     opened && edit.item
       ? groups.find((g) => g.items.some((item) => item.id === edit.item))
       : groups.find((g) => g.items.length);
-  const candidates = opened && target ? target.items.slice(0, 20).map(describe) : [];
+  const candidates = opened && target ? target.items.map(describe) : [];
   const selected = opened && edit.item ? target?.items.find((item) => item.id === edit.item) : undefined;
   const entry = (item: string): MenuEntry[] =>
     available
@@ -154,7 +166,10 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     visibleIds(items: T[]) {
       return (
         active
-          ? rankPage(items, describe, rule, session.learned.get(bucket(rule)), undefined, { manual: !!manual }).items
+          ? rankPage(items, describe, rule, session.learned.get(bucket(rule)), undefined, {
+              manual: !!manual,
+              reserved,
+            }).items
           : items
       ).map((item) => item.id);
     },
@@ -186,28 +201,35 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
             temporary={!!temporary}
             items={candidates}
             previous={target ? preceding.get(target) : undefined}
-            initialOrder={!selected && target?.items[0] ? orders?.get(target.items[0]) : undefined}
+            initialOrder={!manual && target ? orders?.get(response(target)) : undefined}
+            manual={!!manual}
+            elsewhere={elsewhere}
             selected={selected && describe(selected)}
             home={home}
             busy={busy}
             close={() => setEdit(undefined)}
-            interests={(draft) => session.learned.get(bucket(draft))}
+            interests={(draft) =>
+              (target && session.observed.get(bucket(draft))?.get(response(target))) ??
+              session.learned.get(bucket(draft))
+            }
             clearLearning={(draft) => {
               session.learned.delete(bucket(draft));
-              session.observed = new WeakMap();
+              session.observed.delete(bucket(draft));
               invalidate((n) => n + 1);
             }}
             apply={(once, order, nextId, committed) => {
               if (once) session.temporary.set(id, once);
               else if (!nextId) session.temporary.delete(id);
-              const row = target?.items[0];
+              const batch = target && response(target);
               // The exact order belongs to this response. Never keep a page alive for its model result.
               const destination = nextId ?? id;
-              if (order.length && row) session.orders.set(destination, new WeakMap<Row, string[]>([[row, order]]));
+              if (order.length && batch)
+                session.orders.set(destination, new WeakMap<object, string[]>([[batch, order]]));
               else session.orders.delete(destination);
               setEdit(undefined);
-              if (nextId) home?.select(nextId);
-              else onApply(discoveryFocus(once ?? committed ?? saved ?? defaults(id)));
+              const focus = discoveryFocus(once ?? committed ?? saved ?? defaults(id));
+              if (nextId) home?.select(nextId, { focus, reviewed: !!order.length });
+              else onApply(focus, !!order.length);
             }}
           />
         )}

@@ -175,6 +175,7 @@ const row = t.Object(
     detail: t.Optional(t.String({ maxLength: 1024 })),
     group: t.Optional(rowText),
     label: t.Optional(rowText),
+    bylines: t.Optional(t.Array(rowText, { maxItems: 32 })),
   },
   closed,
 );
@@ -185,16 +186,17 @@ export function feedTools(context: AgentContext, personal: boolean) {
     ...feedConfigurationTools(context),
     tool(
       'feed_tuning_preview',
-      'Rank up to 20 caller-supplied rows locally. No account read, write, learning history or network call. Returns IDs, matching signals, exclusions and cap counts. Pass a prior tail as previous only for the same caps.',
+      'Rank up to 20 caller-supplied rows locally. No account read, write, learning history or network call. For Home, supply the other recommendation tabs’ homeOnly phrases as reserved. Pass a prior tail as previous only for the same caps.',
       t.Object(
         {
           rule: previewRule,
           rows: t.Array(row, { minItems: 1, maxItems: 20 }),
+          reserved: t.Optional(t.Array(previewRule.properties.more.items, { maxItems: 256 })),
           previous: t.Optional(t.Array(t.Integer({ minimum: 0, maximum: 15 }), { maxItems: 19 })),
         },
         closed,
       ),
-      ({ rule, rows, previous }) => {
+      ({ rule, rows, previous, reserved }) => {
         const tuning = { ...defaults('home'), ...rule };
         if (
           new Set(rows.map((item) => item.id)).size !== rows.length ||
@@ -209,13 +211,14 @@ export function feedTools(context: AgentContext, personal: boolean) {
             id: item.id,
             title: item.title,
             label: item.label ?? '',
+            ...(item.bylines && { bylines: item.bylines }),
             detail: item.detail ?? '',
             group: item.group ?? item.id,
           }),
           tuning,
           undefined,
           undefined,
-          { previous },
+          { previous, reserved },
         );
         const order = ranked.items.map((item) => item.id);
         const omitted = rows.map((item) => item.id).filter((id) => !order.includes(id));

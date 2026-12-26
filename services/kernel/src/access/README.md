@@ -3632,7 +3632,10 @@ records. Each record has its own revision and uses dedicated application permiss
     All IDs must be distinct.
     `feedTabs` lists visible IDs in order with the default first, including topic, Search and Zone feeds.
   - `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
-    Optional `allOf`, `anyOf` and `exclude` contain selection phrases. An optional `pause` records
+    Optional `allOf`, `anyOf` and `exclude` contain selection phrases. `homeOnly` reserves phrases
+    for Home or one named Home recommendation tab. Reject duplicate normalized reservations,
+    a reservation matching its own exclusion, or a reservation in a subscription feed.
+    An optional `pause` records
     phrases to demote until an absolute time in Unix milliseconds. Each phrase list holds up to
     eight entries of at most 48 characters. Optional `caps` sets a percentage for up to four distinct
     phrases in increments of five from 5 to 95. Optional `weights` sets `position`, `more`, `less`,

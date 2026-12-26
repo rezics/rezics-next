@@ -14,7 +14,8 @@ import { feedPath, feedsFor, homeFeedTabLink } from './model';
 
 const defaults = ['home', 'following'];
 type Tab = { id: string; title: string; stream?: FeedStream };
-export type SelectHomeFeed = (stream: FeedStream, tabId?: string) => void;
+export type NewMix = { focus: string | undefined; reviewed: boolean };
+export type SelectHomeFeed = (stream: FeedStream, tabId?: string, created?: NewMix) => void;
 
 const tabClass =
   'relative ui-control max-w-48 px-2 text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary sm:px-3';

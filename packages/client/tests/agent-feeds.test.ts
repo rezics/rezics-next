@@ -232,6 +232,16 @@ test('a local preview explains hard filters and carries rolling caps without a K
     tail: [0, 1],
   });
   const next = { rule, rows: [rows[0]], previous: [0, 1] };
+  expect(
+    await agent.call('feed_tuning_preview', {
+      rule: { homeOnly: ['architecture'] },
+      reserved: ['Inez'],
+      rows: [
+        { id: 'one', title: 'Architecture', bylines: ['Inez Martin'] },
+        { id: 'two', title: 'Architecture' },
+      ],
+    }),
+  ).toMatchObject({ order: ['two'], filtered: 1, proposedFocus: 'architecture' });
   expect(await agent.call('feed_tuning_preview', next)).toMatchObject({ order: [], limited: 1 });
   await expect(agent.call('feed_tuning_preview', { ...next, previous: [2] })).rejects.toThrow('tail');
   await expect(agent.call('feed_tuning_preview', { rule, rows: [rows[0], rows[0]] })).rejects.toThrow('distinct');

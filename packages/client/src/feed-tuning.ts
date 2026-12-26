@@ -12,6 +12,7 @@ export type Candidate = {
   detail: string;
   group: string;
   label: string;
+  bylines?: readonly string[];
   topic?: string;
   reason?: string;
 };
@@ -22,6 +23,7 @@ export function lessToday(rule: Tuning, now = Date.now()) {
 export const isTuned = (rule: Tuning) =>
   Boolean(
     rule.more.length ||
+    rule.homeOnly?.length ||
     rule.less.length ||
     lessToday(rule).length ||
     rule.allOf?.length ||
@@ -33,7 +35,19 @@ export const isTuned = (rule: Tuning) =>
     rule.learning !== 'off',
   );
 
-const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase();
+export const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase();
+
+/** Direct visits and Following never inherit a recommendation tab's private exclusions. */
+export function otherHomeTopics(settings: SidebarSettings, id: string, temporary?: ReadonlyMap<string, Tuning>) {
+  const home = ['home', ...(settings.feedMixes ?? []).filter((mix) => mix.stream === 'home').map((mix) => mix.id)];
+  if (!home.includes(id)) return [];
+  const saved = new Map(settings.feedTuning?.map((rule) => [rule.id, rule]));
+  return home.flatMap((other) => {
+    if (other === id) return [];
+    const phrases = (temporary?.get(other) ?? saved.get(other))?.homeOnly;
+    return phrases?.length ? [{ id: other, phrases }] : [];
+  });
+}
 export const terms = (s: string) => [
   ...new Set(
     s
@@ -117,7 +131,7 @@ export function validSignals(value: unknown): value is Signals {
 // A phrase which cannot be expressed as Search text still participates in the final local decision.
 export function discoveryFocus(rule: Tuning): string | undefined {
   const chosen: string[] = [];
-  for (const word of new Set([...(rule.allOf ?? []), ...(rule.anyOf ?? []), ...rule.more])) {
+  for (const word of new Set([...(rule.allOf ?? []), ...(rule.anyOf ?? []), ...(rule.homeOnly ?? []), ...rule.more])) {
     if (chosen.length === 8) break;
     if (!validPhrase(word) || new TextEncoder().encode([...chosen, word].join(',')).length > 512) continue;
     try {
@@ -155,7 +169,11 @@ export function readFormula(text: string): Weights | undefined {
 }
 
 export type Match = { more: string[]; less: string[]; keep: string[]; affinity: number; repeat: number; score: number };
-export type RankOptions = { previous?: readonly number[] | undefined; manual?: boolean | undefined };
+export type RankOptions = {
+  previous?: readonly number[] | undefined;
+  manual?: boolean | undefined;
+  reserved?: readonly string[] | undefined;
+};
 export type Ranking<T> = { items: T[]; tail: number[]; matches: Map<string, Match>; filtered: number; limited: number };
 
 export function rankPage<T extends { id: string }>(
@@ -178,13 +196,16 @@ export function rankPage<T extends { id: string }>(
   const previous = new Set<string>();
   const matches = new Map<string, Match>();
   const less = [...rule.less, ...lessToday(rule)];
+  const positive = [...new Set([...rule.more, ...(rule.homeOnly ?? [])])];
+  const reserved = options.reserved?.map(normalize);
   const caps = rule.caps ?? [];
   const signals = rule.learning === 'off' ? undefined : interests;
   const scored = items.flatMap((item, index) => {
     const row = describe(item);
-    const text = normalize([row.title, row.label, row.detail].join('\n'));
+    const text = normalize([row.title, row.label, row.detail, ...(row.bylines ?? [])].join('\n'));
     const hit = (word: string) => text.includes(normalize(word));
     if (
+      reserved?.some((word) => text.includes(word)) ||
       rule.exclude?.some(hit) ||
       (rule.allOf && !rule.allOf.every(hit)) ||
       (rule.anyOf?.length && !rule.anyOf.some(hit))
@@ -192,7 +213,7 @@ export function rankPage<T extends { id: string }>(
       return [];
     const keep = rule.keep.filter(hit);
     const down = less.filter(hit);
-    const more = rule.more.filter(hit);
+    const more = positive.filter(hit);
     const topics = rule.variety || signals ? words(row.title) : [];
     const affinity =
       Math.min(
@@ -220,7 +241,7 @@ export function rankPage<T extends { id: string }>(
       repeat * weights.variety;
     const mask = caps.reduce((mask, cap, bit) => (hit(cap.phrase) ? mask | (1 << bit) : mask), 0);
     matches.set(item.id, { more, less: down, keep, affinity, repeat, score });
-    return [{ item, index, mask, score }];
+    return [{ item, index, mask, score, keep: !!keep.length }];
   });
   if (!options.manual)
     scored.sort((a, b) => {
@@ -230,6 +251,7 @@ export function rankPage<T extends { id: string }>(
       return b.score - a.score || a.index - b.index;
     });
   const filtered = items.length - scored.length;
+  if (!caps.length) return { items: scored.map(({ item }) => item), tail: [], matches, filtered, limited: 0 };
   const visible: T[] = [];
   const tail = caps.length ? (options.previous?.slice(-19) ?? []) : [];
   // Each bit records membership in one cap. Try other eligible rows before giving up a slot.
@@ -239,8 +261,17 @@ export function rankPage<T extends { id: string }>(
       const count = tail.reduce((n, prior) => n + ((prior >> bit) & 1), 0);
       return 100 * (count + 1) > cap.percent * (tail.length + 1) ? mask | (1 << bit) : mask;
     }, 0);
-    const next = scored.findIndex(({ mask }) => !(mask & full));
+    let next = scored.findIndex(({ mask }) => !(mask & full));
     if (next < 0) break;
+    // A manual sort is a subsequence. Never move a blocked item below a later one.
+    if (options.manual && next) {
+      scored.splice(0, next);
+      next = 0;
+    } else if (!options.manual && !reviewed && scored[next]!.mask && !scored[next]!.keep) {
+      // Within the same allowance the reader's exception gets first choice of a scarce slot.
+      const preferred = scored.findIndex((row) => row.keep && row.mask === scored[next]!.mask);
+      if (preferred >= 0) next = preferred;
+    }
     const { item, mask } = scored.splice(next, 1)[0]!;
     visible.push(item);
     if (caps.length) {
@@ -248,7 +279,7 @@ export function rankPage<T extends { id: string }>(
       if (tail.length >= 20) tail.shift();
     }
   }
-  return { items: visible, tail, matches, filtered, limited: scored.length };
+  return { items: visible, tail, matches, filtered, limited: items.length - filtered - visible.length };
 }
 
 export function rank<T extends { id: string }>(

@@ -93,7 +93,7 @@ export function parseDirection(input: string): Signals | undefined {
         }
       }
     if (!prior) return;
-    const parts = phrase.split(/(?:以及|和|与|與|\s+and\s+)/iu);
+    const parts = phrase.split(/(?<=\S)(?:以及|和|与|與)(?=\S)|\s+and\s+/iu);
     signals[prior] = [...new Set([...(signals[prior] ?? []), ...parts.flatMap(terms)])];
   }
   return input.trim() && validSignals(signals) ? signals : undefined;

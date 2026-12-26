@@ -90,7 +90,8 @@ and an exception for behind-the-scenes interviews.
 | --- | --- |
 | More of, Less of | Promote or demote matching items within each result batch. |
 | Less until midnight | Apply a temporary demotion until the next local midnight. Saving shares the expiry instant across devices. |
-| Exceptions | Cancel the matching demotion. Exclusions and percentage limits still apply. |
+| Only here | Favor matching items on this Home recommendation tab. Hide them on other Home recommendation tabs. |
+| Exceptions | Cancel a matching demotion. Give exceptions first choice within the same percentage allowance. Hard limits and exclusions still apply. |
 | Include all, Include at least one, Never show | Require every AND term and at least one supplied OR term. An exclusion always wins. |
 | Maximum share | Limit up to four phrases independently. Each limit is 5–95% in steps of five. |
 | Mix topics and sources | Reduce repetition of titles and source groups. |
@@ -99,7 +100,16 @@ and an exception for behind-the-scenes interviews.
 **Try for this session** applies a reversible change. **Save** syncs editable rules to the
 account. **Learning and sharing** lets readers copy or import the rules as an editable
 recipe. Review the phrases before sharing. A recipe excludes private source selections,
-account IDs, learning history, temporary breaks, item order, prompts and credentials.
+account IDs, reserved topics, learning history, temporary breaks, item order, prompts and credentials.
+
+### Keep an interest separate
+
+Save a Home mix called **Animation**. Put “anime” in **Only here** on that tab. Other Home
+recommendations now skip matches, including on a newly created tab. **Following**, explicit
+source feeds, search results and Zone pages remain available as chosen. To see which tab owns
+a phrase, expand **Reserved for other Home feeds**. Remove it from the original tab to release
+it. A copy of a tab starts without its reservations. If an item matches phrases reserved by
+two tabs, both exclude it. The reader can still look it up directly.
 
 ### How ranking works today
 
@@ -107,12 +117,13 @@ account IDs, learning history, temporary breaks, item order, prompts and credent
    alongside other discoveries. Following and source feeds keep their selected sources.
    A saved Search or Zone query keeps its own predicates and order.
 2. On a tunable feed, match normalized, case-insensitive phrases against the disclosed title,
-   kind and excerpt. Personal activity also includes the source title. Apply the required
+   byline, kind and excerpt. Personal activity also includes the source title. Apply the required
    and excluded phrases before scoring.
 3. Score the current batch. The [shared calculation](../packages/client/src/feed-tuning.ts)
    combines original position, positive matches and learned affinity, then subtracts
-   demotion and repetition. An explicit sort overrides scoring. A model can reorder only
-   the exact items reviewed. All orders respect the hard filters and limits.
+   demotion and repetition. An explicit sort preserves the relative order of the items
+   that fit. A model can reorder only the exact items reviewed. Keep this page when applying
+   a reviewed order. Use changed retrieval phrases on the next fresh read.
 4. Apply each percentage to the first items, then to every 20 consecutive visible items
    across pages. At 20%, the first matching item can appear in fifth place. At most four
    can appear in any 20. If too few other items qualify, show fewer results and offer
