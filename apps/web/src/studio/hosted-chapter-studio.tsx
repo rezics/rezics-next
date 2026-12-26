@@ -155,6 +155,8 @@ function HostedChapterStudioVisit({
           port={read.port}
           deviceDraftViewer={owner.viewer}
           presentation={{ editor: () => ({ lang: chapter.item.selectedLanguage ?? locale }) }}
+          chapterOccurrenceId={chapter.item.occurrenceId}
+          {...(owner.item.threadId === null ? { chapterCsrfToken: csrfToken } : {})}
           chapterOutline={{ catalogueId, revision: chapter.revisionId, native: hostedOutlineWindowNative }}
         />
       ) : null}

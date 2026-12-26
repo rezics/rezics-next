@@ -155,6 +155,10 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       locale,
       language,
       current: visit.isCurrent,
+      viewer: binding.viewer,
+      csrfToken: binding.csrfToken,
+      occurrenceId: selection.placement?.occurrenceId,
+      documentId: () => visit.snapshot().saved?.documentId ?? selection.documentId,
       body() {
         const draft = visit.snapshot();
         return draft.phase === 'editing' && draft.snapshot === 'ready' && !draft.uploading && draft.error?.kind !== 'stale'
@@ -162,7 +166,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           : null;
       },
     });
-  }, [language, locale, selection, outlineRevision, visit]);
+  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, visit]);
   const title = placementTitle ?? placement?.title ?? saved?.title ?? '';
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';

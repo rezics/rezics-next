@@ -23,8 +23,14 @@ import { choiceAnchors, choiceValue, newChoice, newOption } from './narrata-choi
 import { choiceCopy } from './narrata-choice-copy';
 import { ChapterDestination, useChoiceDestinations, type chapterDestinations } from './narrata-destination';
 import { OptionRules } from './narrata-rules';
+import type { HostedOwnerViewer } from './hosted-contract';
+import { TryChoice } from './narrata-trial-entry';
 
 export type ChoiceHost = {
+  occurrenceId?: string | undefined;
+  viewer?: HostedOwnerViewer | undefined;
+  csrfToken?: string | undefined;
+  documentId?: () => string | undefined;
   source: ReturnType<typeof chapterDestinations>;
   locale: Locale;
   language: string;
@@ -452,18 +458,21 @@ export function ChoiceInChapter({
           {(choice.max ?? 1) > 1 ? ' · ' + (choice.min ?? 1) + '–' + choice.max : null}
         </span>
         {controls.editable ? (
-          <Button
-            type="button"
-            data-choice-edit
-            size="sm"
-            variant="ghost"
-            className="ui-control-sm"
-            aria-haspopup="dialog"
-            onClick={(event) => setEditor(event.currentTarget.closest<HTMLElement>('[contenteditable="true"]'))}
-          >
-            <Pencil aria-hidden />
-            {copy.edit}
-          </Button>
+          <div className="flex flex-wrap gap-1">
+            <TryChoice markerId={markerId} />
+            <Button
+              type="button"
+              data-choice-edit
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm"
+              aria-haspopup="dialog"
+              onClick={(event) => setEditor(event.currentTarget.closest<HTMLElement>('[contenteditable="true"]'))}
+            >
+              <Pencil aria-hidden />
+              {copy.edit}
+            </Button>
+          </div>
         ) : null}
       </div>
       <div className="grid gap-1 py-1">
