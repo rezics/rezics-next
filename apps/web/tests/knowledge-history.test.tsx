@@ -324,11 +324,11 @@ test('history reads one replacing page per action, preserves sparse continuation
     await view.findText('No revisions on this page. More continues the native history reading.');
     expect(cursors).toEqual([null]);
     await view.click(view.button('More revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_page_unavailable);
     await view.click(view.button(english.knowledge_private_retry));
-    await view.findText('This history cursor has changed.');
+    await view.findText(english.knowledge_history_stale);
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor']);
-    await view.click(view.button('Restart history'));
+    await view.click(view.button(english.knowledge_history_restart));
     await view.findText('No saved revisions are available on this page.');
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor', null]);
     expect(compareCalls).toBe(0);
@@ -374,7 +374,7 @@ test('Previous rereads exact cursors, retries a failed traversal and stops at th
     }
     failPrevious = true;
     await view.click(view.button('Previous revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_page_unavailable);
     view.expectMissingText('Page 22');
     await view.click(view.button(english.knowledge_private_retry));
     await view.findText('Page 21');
@@ -391,7 +391,7 @@ test('Previous rereads exact cursors, retries a failed traversal and stops at th
     const reads = cursors.length;
     await view.click(view.button('Previous revisions'));
     expect(cursors).toHaveLength(reads);
-    await view.click(view.button('Restart history'));
+    await view.click(view.button(english.knowledge_history_restart));
     await view.findText('Page 0');
     expect(cursors.at(-1)).toBe(null);
     expect(view.button('Previous revisions').disabled).toBe(true);
@@ -560,7 +560,7 @@ test('exact comparison return retains the draft and publication selection; uncer
     expect(document.querySelector('#knowledge-revisions ol')?.textContent).not.toContain(savedTitle(revisionB));
     await chooseRevision('right', revisionA);
     await view.click(view.button('Compare selected revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_compare_unavailable);
     await view.click(view.button('Retry this exact comparison'));
     await view.findText(`Exact saved ${revisionB}`);
     const expectedPair = {

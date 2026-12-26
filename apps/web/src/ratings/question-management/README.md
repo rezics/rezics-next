@@ -17,7 +17,10 @@ definition on wide screens. On phones the definition and its actions come first,
 directory. The exact selection can be retired or outside the current page. It owns its own caption history.
 A directory row gives the caption once, the rated object, range and step. The immutable meaning, scale and
 revision details come from the selected observation. For matching captions on the same rated object and
-scale, show the same short reference in the directory, selected definition and confirmation. The definition
+scale, show the [meaning excerpt](../question-presentation.ts) in the directory and confirmation, and carry
+the same short reference through the selected definition. Include the exact selection even outside this
+directory page. A matching historical caption belongs to the selected question. Show its current caption
+and question reference beside the history heading to distinguish it from the caption author. The definition
 revision disclosure offers the exact question reference. Caption history uses admitted author names and handles.
 Unnamed authors retain a copyable reference alongside their account status. Never infer an author from the viewer.
 

@@ -1,3 +1,4 @@
+import { grainLabel, meaningExcerpt } from '../question-presentation';
 import type { QuestionLabel } from '@rezics/client';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -98,19 +99,6 @@ function retireQuestionVisit(visit: QuestionVisitLease | null) {
 async function digest(value: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function grainLabel(grain: 'work' | 'release' | 'episode' | 'character') {
-  switch (grain) {
-    case 'work':
-      return m.home_question_work();
-    case 'release':
-      return m.home_question_release();
-    case 'episode':
-      return m.home_question_episode();
-    case 'character':
-      return m.home_question_character();
-  }
 }
 
 const newScale = { min: 0, max: 10, displayStep: 1 };
@@ -396,7 +384,10 @@ export function QuestionManagementContent({
     }
   }, [captionOpen, captionReview]);
   useEffect(() => {
-    if (lifecycleConfirm) lifecycleHeading.current?.focus();
+    if (lifecycleConfirm) {
+      lifecycleHeading.current?.focus();
+      lifecycleHeading.current?.scrollIntoView?.({ block: 'start' });
+    }
     if (lifecycleConfirm === null && focusLifecycleTriggerOnReturn.current) {
       focusLifecycleTriggerOnReturn.current = false;
       lifecycleButton.current?.focus();
@@ -485,12 +476,29 @@ export function QuestionManagementContent({
     (author) => author.id,
     (author) => [captionAuthor(author)],
   );
+  // The selected definition can be retired or off this page. Its visible past captions still belong to that ID.
+  const selectedQuestion = page.selected?.question;
+  const visibleQuestions = [...page.directory.ratingQuestions];
+  if (selectedQuestion) {
+    visibleQuestions.push(selectedQuestion);
+    if (captionOpen && captionReview) visibleQuestions.push({ ...selectedQuestion, label: caption });
+    if (history?.state === 'ready') {
+      for (const item of history.page.labels)
+        if (item.questionId === selectedQuestion.id) visibleQuestions.push({ ...selectedQuestion, label: item.label });
+    }
+  }
   const questionPeers = identityPeers(
-    page.directory.ratingQuestions,
+    visibleQuestions,
     (question) => question.id,
     (question) => [question.label, question.grain, question.scale.min, question.scale.max, question.scale.displayStep],
   );
   const selectedPeers = selectedId ? questionPeers.get(selectedId) : undefined;
+  const selectedMeaning =
+    selectedPeers && selectedQuestion ? (
+      <p className="text-sm text-muted-foreground wrap-anywhere" dir="auto">
+        {meaningExcerpt(selectedQuestion.meaning)}
+      </p>
+    ) : null;
   const backToDefinition = page.selected ? (
     <Button
       className="ui-control"
@@ -845,6 +853,7 @@ export function QuestionManagementContent({
                                   />
                                 </>
                               )}
+                              {selectedMeaning}
                             </dd>
                           </div>
                           <div>
@@ -948,6 +957,7 @@ export function QuestionManagementContent({
                           </>
                         )}
                       </h2>
+                      {selectedMeaning}
                       <p>
                         {lifecycleConfirm === 'retire'
                           ? m.realm_question_confirm_retire_text()
@@ -1013,10 +1023,21 @@ export function QuestionManagementContent({
                   ref={onHistoryHeading}
                   tabIndex={-1}
                   id="realm-question-history-heading"
+                  aria-describedby={selectedPeers ? 'realm-question-history-owner' : undefined}
                   className="scroll-mt-20 text-lg font-semibold"
                 >
                   {m.realm_question_caption_history()}
                 </h2>
+                {selectedPeers && (
+                  <p id="realm-question-history-owner" className="text-sm font-medium wrap-anywhere">
+                    <bdi>{page.selected.question.label}</bdi>{' '}
+                    <ResourceIdentifier
+                      value={page.selected.question.id}
+                      label={m.rating_population_source_question()}
+                      peers={selectedPeers}
+                    />
+                  </p>
+                )}
                 {historyLoading ? <p role="status">{m.home_questions_loading()}</p> : null}
                 {history?.state === 'ready' ? (
                   <>
@@ -1158,6 +1179,11 @@ export function QuestionManagementContent({
                   >
                     <span className="min-w-0 space-y-1">
                       <bdi className="block text-base font-medium">{question.label}</bdi>
+                      {questionPeers.has(question.id) && question.meaning !== question.label && (
+                        <bdi className="block text-sm font-normal leading-snug wrap-anywhere">
+                          {meaningExcerpt(question.meaning)}
+                        </bdi>
+                      )}
                       <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-normal text-muted-foreground tabular-nums">
                         <span>
                           {grainLabel(question.grain)} · {question.scale.min}–{question.scale.max} ·{' '}

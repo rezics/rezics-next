@@ -2,13 +2,14 @@ import {
   thunderstoreSelection,
   thunderstoreRoots,
   type ActiveThunderstoreProfile,
+  type Instance,
   type ThunderstoreProfile,
   type ThunderstoreSelection,
 } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { CheckCircle2, Copy, Download, FileCheck2 } from 'lucide-react';
+import { Copy, Download, FileCheck2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Failure, Pending, useRemote } from '../../renderer/actions';
 import type { PlayReview, ProfileHealth, SavedProfile } from '../../shared/thunderstore';
@@ -20,6 +21,7 @@ type ProfileProps = {
   api: ModApi;
   id: string;
   selected: ThunderstoreProfile;
+  name: string;
   active: ActiveThunderstoreProfile | undefined;
   flow: Workflow;
   blocked: boolean;
@@ -28,26 +30,29 @@ type ProfileProps = {
 
 function ModSelection({
   data,
+  name,
   active,
   flow,
   blocked,
   preview,
 }: {
   data: SavedProfile;
+  name: string;
   active: ActiveThunderstoreProfile | undefined;
   flow: Workflow;
   blocked: boolean;
   preview(input: ThunderstoreSelection): void;
 }) {
   const { community, profile, portable } = data;
-  const validActive = active?.roots.every((pin) => portable.pins.includes(pin));
-  const defaults = validActive ? active!.roots : (data.previousRoots ?? portable.roots);
+  const available = active?.roots.every((pin) => portable.pins.includes(pin));
+  const defaults = active && available ? active.roots : (data.previousRoots ?? portable.roots);
   const key = [profileId(data), portable.sha256, active?.revision, defaults.join(',')].join('/');
   const busy = !!flow.pending;
   const roots = flow.choices?.key === key ? flow.choices.roots : thunderstoreRoots(portable.packages, defaults);
   const choose = (roots: string[]) => flow.patch({ choices: { key, roots }, message: '', error: '' });
   const { selected, requiredBy, loader } = thunderstoreSelection(portable.packages, roots);
   const initial = thunderstoreSelection(portable.packages, defaults).selected;
+  const validActive = available && initial.size === active?.enabled;
   const removed = portable.pins.filter((pin) => initial.has(pin) && !selected.has(pin));
   const added = portable.pins.filter((pin) => !initial.has(pin) && selected.has(pin));
   const same = validActive && !added.length && !removed.length;
@@ -57,8 +62,13 @@ function ModSelection({
         <h3 className="text-sm">
           {selected.size} of {portable.packages.length} packages selected
         </h3>
-        <Button size="sm" disabled={busy || blocked || !loader} onClick={() => preview({ community, profile, roots })}>
-          {same ? 'Review current setup' : 'Review for Play'}
+        <Button
+          size="sm"
+          className="h-auto min-h-8 max-w-full py-1 wrap-anywhere whitespace-normal"
+          disabled={busy || blocked || !loader}
+          onClick={() => preview({ community, profile, roots })}
+        >
+          {same ? 'Review current setup' : active ? 'Review changes to ' + name : 'Review switch to ' + name}
         </Button>
       </div>
       {!active && data.previousRoots && !added.length && !removed.length && (
@@ -138,6 +148,7 @@ export function InstalledProfile(props: ProfileProps) {
       <ModSelection
         key={active?.revision ?? data.overlaySha256}
         data={data}
+        name={props.name}
         active={active}
         flow={flow}
         blocked={blocked}
@@ -257,32 +268,41 @@ export function InstalledProfile(props: ProfileProps) {
 
 export function PlayConfirmation({
   review,
+  instance,
   busy,
   blocked,
   confirm,
   back,
 }: {
   review: PlayReview;
+  instance: Instance;
   busy: boolean;
   blocked: boolean;
   confirm(): void;
   back(): void;
 }) {
-  const { current, selection, game, executable, existing, runtime, files, skipped } = review;
+  const { current, selection, executable, existing, runtime, files, skipped } = review;
+  const active = instance.modProfile;
+  const changed = review.game !== instance.name || current?.revision !== active?.revision;
+  const describe = (setup: ActiveThunderstoreProfile | null | undefined) =>
+    setup ? profileId(setup) + ' · ' + setup.enabled + '\u00a0enabled' : 'Original game';
   return (
     <>
-      <div className="grid min-w-0 gap-1 wrap-anywhere">
-        <h3 className="actions">
-          <CheckCircle2 className="size-4" /> {game} · {selection ? profileId(selection) : 'Original game'}
-        </h3>
+      <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
         <p className="muted select-text">{executable}</p>
-        <p className="text-sm">Current selection · {current ? profileId(current) : 'Original game'}</p>
+        <p>Current · {describe(active)}</p>
+        <h3>Proposed · {describe(selection)}</h3>
+        {changed && !busy && (
+          <p role="alert" className="text-destructive">
+            The game or Play selection changed. Go back and review this setup again.
+          </p>
+        )}
       </div>
       {selection ? (
         <div className="grid max-w-2xl gap-2 text-sm">
           <p>
-            {existing ? 'Keep this setup’s settings.' : 'Prepare a copy outside the game folder.'} Play will load{' '}
-            {selection.enabled} packages. Launcher returns the loader and mods to their folder when tracking ends.
+            {existing ? 'Keep this setup’s settings.' : 'Prepare a copy outside the game folder.'} Launcher returns the
+            loader and mods to their folder when tracking ends.
           </p>
           <p className="font-medium">
             Use only trusted mods for this game and build. They run with your access to files. Switch back to the
@@ -291,11 +311,11 @@ export function PlayConfirmation({
         </div>
       ) : (
         <p className="text-sm">
-          Play will skip this BepInEx setup. Its files and settings stay available if you switch back.
+          Switching to the original game skips BepInEx. Its files and settings stay available if you switch back.
         </p>
       )}
       <div className="actions">
-        <Button disabled={busy || blocked} onClick={confirm}>
+        <Button disabled={busy || blocked || changed} onClick={confirm}>
           {selection ? 'Use profile' : 'Use original game'}
         </Button>
         <Button variant="outline" disabled={busy} onClick={back}>

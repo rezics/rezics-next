@@ -89,7 +89,7 @@ export function modProfiles(
       : [
           example({ community, profile: 'coastal-routes' }, [tide, fog, radar]),
           example({ community, profile: 'night-shift' }, [radar, fog]),
-          example({ community: 'apricot-orchard', profile: 'spring' }, [map]),
+          example({ community: 'apricot-orchard', profile: 'co-op' }, [map]),
         ];
   const shared = example({ community, profile: 'co-op' }, [tide], [config]);
   let incoming = shared;
@@ -228,25 +228,41 @@ export function modProfiles(
       const game = instance(id);
       const profile = input && find(input);
       const { selected } = thunderstoreSelection(profile?.portable.packages ?? [], input?.roots ?? []);
-      const selection = input ? { ...input, enabled: selected.size, revision: sha } : null;
+      const current = game.modProfile;
+      const existing =
+        !!input &&
+        !!current &&
+        input.community === current.community &&
+        input.profile === current.profile &&
+        input.roots.join() === current.roots.join();
+      const selection = input
+        ? { ...input, enabled: selected.size, revision: existing ? current.revision : crypto.randomUUID() }
+        : null;
       review = {
         game: game.name,
         instanceId: id,
-        current: game.modProfile,
+        current,
         selection,
         executable: destination + 'HarborPilot.exe',
         runtime: input ? 'D:/Launcher/instances/game-harbor/.rezics-bepinex-' + sha : undefined,
-        existing: input?.profile === game.modProfile?.profile,
+        existing,
         packages: profile?.portable.packages.filter((pkg) => selected.has(pkg.pin)) ?? [],
         files: profile?.files.filter((file) => file.pin && selected.has(file.pin) && !file.path.endsWith('.sh')) ?? [],
         skipped: input ? ['start_game_bepinex.sh'] : [],
-        revision: sha,
+        revision: crypto.randomUUID(),
       };
       return review;
     },
-    async selectThunderstoreProfile(id) {
+    async selectThunderstoreProfile(id, revision) {
       const game = instance(id);
-      if (review?.selection) {
+      if (
+        !review ||
+        review.instanceId !== id ||
+        review.revision !== revision ||
+        review.current?.revision !== game.modProfile?.revision
+      )
+        throw new Error('The game, selection or profile changed. Review the setup again in Mod profiles.');
+      if (review.selection) {
         game.modProfile = review.selection;
         const saved = find(review.selection);
         const selected = choices.get(id) ?? new Map<SavedProfile, string[]>();
@@ -254,6 +270,7 @@ export function modProfiles(
         else selected.delete(saved);
         choices.set(id, selected);
       } else delete game.modProfile;
+      review = undefined;
       changed();
       return structuredClone(game);
     },
@@ -263,7 +280,10 @@ export function modProfiles(
     },
     async discardThunderstoreDraft(_, reviewOnly) {
       saved = undefined;
-      if (!reviewOnly) picks = 0;
+      if (!reviewOnly) {
+        picks = 0;
+        review = undefined;
+      }
     },
   };
 }
