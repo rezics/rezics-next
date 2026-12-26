@@ -287,13 +287,14 @@ test('only first installation schedules the complete Book population before Home
     expect(prepareDefaultHome.mock.calls).toEqual([
       [first, expect.any(Number), 'book-filters'],
       [first, expect.any(Number), 'home'],
+      [first, expect.any(Number), 'mixed-home'],
     ]);
   } finally {
     await active.stop();
   }
 });
 
-test('Home and Book preparations reconcile the current physical generation once per maintenance interval', async () => {
+test('both Home scopes and Book filters reconcile the current generation once per maintenance interval', async () => {
   availableGenerations = [generation, { ...secondGeneration, state: 'replaying' }];
   const prepareDefaultHome = mock(
     async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
@@ -305,14 +306,17 @@ test('Home and Book preparations reconcile the current physical generation once 
     expect(prepareDefaultHome.mock.calls).toEqual([
       [generation, expect.any(Number), 'home'],
       [generation, expect.any(Number), 'book-filters'],
+      [generation, expect.any(Number), 'mixed-home'],
     ]);
     availableGenerations = [secondGeneration];
     await active.refresh();
     expect(prepareDefaultHome.mock.calls).toEqual([
       [generation, expect.any(Number), 'home'],
       [generation, expect.any(Number), 'book-filters'],
+      [generation, expect.any(Number), 'mixed-home'],
       [secondGeneration, expect.any(Number), 'home'],
       [secondGeneration, expect.any(Number), 'book-filters'],
+      [secondGeneration, expect.any(Number), 'mixed-home'],
     ]);
   } finally {
     await active.stop();
@@ -370,6 +374,7 @@ test('Discovery keeps relaying and preparing Book on its exact retiring allocati
     expect(prepareDefaultHome.mock.calls).toEqual([
       [secondGeneration, expect.any(Number), 'home'],
       [secondGeneration, expect.any(Number), 'book-filters'],
+      [secondGeneration, expect.any(Number), 'mixed-home'],
       [book, expect.any(Number), 'book-filters'],
     ]);
   } finally {
@@ -392,7 +397,7 @@ test('an interrupted Home attempt leaves Book filters due on the same physical g
     await expect(active.refresh()).rejects.toThrow('interrupted preparation');
     await active.refresh();
     await active.refresh();
-    expect(attempts).toEqual(['home', 'book-filters']);
+    expect(attempts).toEqual(['home', 'book-filters', 'mixed-home']);
   } finally {
     await active.stop();
   }
@@ -420,7 +425,7 @@ test('untried Book filters run first after a Home preparation used the turn dead
     // The next turn arrives after Home is due again. The previously untried family still goes first.
     offset += 30_001;
     await active.refresh();
-    expect(attempts).toEqual(['home', 'book-filters', 'home']);
+    expect(attempts).toEqual(['home', 'book-filters', 'mixed-home', 'home']);
   } finally {
     clock.mockRestore();
     await active.stop();
@@ -443,6 +448,7 @@ test('repeated Review failures leave Home and Book preparation eligible on the s
     expect(prepareDefaultHome.mock.calls).toEqual([
       [generation, expect.any(Number), 'home'],
       [generation, expect.any(Number), 'book-filters'],
+      [generation, expect.any(Number), 'mixed-home'],
     ]);
   } finally {
     await active.stop();
@@ -468,6 +474,7 @@ test('Review may consume a whole turn without again preceding untried Book prepa
     expect(prepareDefaultHome.mock.calls).toEqual([
       [generation, expect.any(Number), 'home'],
       [generation, expect.any(Number), 'book-filters'],
+      [generation, expect.any(Number), 'mixed-home'],
     ]);
     expect(review).toHaveBeenCalledTimes(2);
   } finally {

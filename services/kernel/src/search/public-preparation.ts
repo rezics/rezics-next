@@ -12,7 +12,7 @@ import type {
   PublicFilterConsumerUnavailable,
 } from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
-import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
+import type { DefaultPublicFilterRuntime, DiscoveryPopulation } from './public-runtime.ts';
 import { releaseStockBookRankPits, stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
@@ -373,7 +373,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     async publishBookView(target: DiscoveryTarget, deadline: number) {
       return (await attemptBookPublication(target, deadline)) === 'published';
     },
-    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
+    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: DiscoveryPopulation = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {

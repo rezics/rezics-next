@@ -19,17 +19,17 @@ async function present(
   signal: AbortSignal,
 ): Promise<PathTarget | null> {
   const { family, id } = target;
-  const fetch = { signal, cache: 'no-store', redirect: 'error' } as const;
+  const fetch = { signal };
   if (family === 'plugin') return target;
   if (family === 'launcher-package') {
     if (!packageName.test(id)) return null;
-    const { data } = await client.launcher.packages({ packageId: id }).get({ fetch });
-    return data?.id === id ? { family, id, title: data.title } : null;
+    const { status, data } = await client.launcher.packages({ packageId: id }).get({ fetch });
+    return status === 200 && data?.id === id ? { family, id, title: data.title } : null;
   }
   if (family === 'zone-page') {
     if (!routedId(target.zoneId) || !exactPage(id)) return null;
-    const { data } = await client.zones({ id: target.zoneId }).configuration.get({ fetch });
-    if (!data || data.zone.id !== target.zoneId || data.zone.deletedAt !== null) return null;
+    const { status, data } = await client.zones({ id: target.zoneId }).configuration.get({ fetch });
+    if (status !== 200 || !data || data.zone.id !== target.zoneId || data.zone.deletedAt !== null) return null;
     const page = data.configuration.pages.find((page) => page.id === id);
     return page && isZoneRoute(page.route) && data.zone.navigation.some((item) => item.route === page.route)
       ? { family, id, zoneId: target.zoneId, route: page.route, title: pickZoneName(data.zone, locale).text }
@@ -42,8 +42,9 @@ async function present(
       return namespace.id === id ? { family, id, title: namespace.title } : null;
     }
     case 'zone': {
-      const { data } = await client.zones({ id }).get({ fetch });
-      return data?.zone.id === id ? { family, id, title: pickZoneName(data.zone, locale).text } : null;
+      const { status, data } = await client.zones({ id }).get({ fetch });
+      if (status !== 200 || data?.zone.id !== id) return null;
+      return { family, id, title: pickZoneName(data.zone, locale).text };
     }
     case 'account': {
       const row = await resolveAccount(client, undefined, { ids: id }, signal);
@@ -52,13 +53,14 @@ async function present(
         : null;
     }
     case 'realm': {
-      const { data } = await client.realms({ realmId: id }).get({ fetch });
-      const realm = data?.realm;
+      const { status, data } = await client.realms({ realmId: id }).get({ fetch });
+      const realm = status === 200 ? data?.realm : null;
       return realm?.realmId === id && realm.state === 'active' ? { family, id, title: realm.title } : null;
     }
     case 'subject': {
-      const { data } = await client.subjects({ id }).get({ fetch });
+      const { status, data } = await client.subjects({ id }).get({ fetch });
       if (
+        status !== 200 ||
         data?.subject.id !== id ||
         data.subject.context !== PAGE_GLOBAL_CONTEXT ||
         (data.summary && data.summary.id !== id)
@@ -68,28 +70,29 @@ async function present(
     }
     case 'collection': {
       const result = await client.collections({ collectionId: id }).get({ query: libraryFullQuery(), fetch });
-      if (result.error || !result.data) return null;
+      if (result.status !== 200 || result.error || !result.data) return null;
       const { collection } = readLibraryResult(result);
       return collection.id === id ? { family, id, title: dynamicCollectionTitle(collection, locale) } : null;
     }
     case 'post': {
-      const { data } = await client.posts({ id }).get({ fetch });
-      const post = data?.post;
+      const { status, data } = await client.posts({ id }).get({ fetch });
+      const post = status === 200 ? data?.post : null;
       if (post?.id !== id || post.availability !== 'available' || !checkDocument(post.body) || !routedId(post.threadId))
         return null;
       return { family, id, threadId: post.threadId, title: replyParentExcerpt(post.body) };
     }
     case 'thread': {
-      const { data } = await client.threads({ id }).get({ fetch });
-      const thread = data?.thread;
+      const { status, data } = await client.threads({ id }).get({ fetch });
+      const thread = status === 200 ? data?.thread : null;
       return thread?.id === id && thread.availability === 'available' && thread.firstPost.availability === 'available'
         ? { family, id, title: thread.title ?? null }
         : null;
     }
     case 'conversation': {
-      const { data } = await client.conversations({ id }).get({ query: {}, fetch });
+      const { status, data } = await client.conversations({ id }).get({ query: {}, fetch });
       const conversation = data?.conversation;
-      return data?.id === id &&
+      return status === 200 &&
+        data?.id === id &&
         conversation &&
         typeof conversation === 'object' &&
         'title' in conversation &&

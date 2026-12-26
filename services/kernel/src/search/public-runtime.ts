@@ -15,7 +15,6 @@ import {
   type TitleWorkCandidates,
 } from './public-filter-coverage-page.ts';
 import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
-import { initialBookProgress, InitialDiscoveryPopulation } from './initial-discovery-population.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
@@ -102,7 +101,7 @@ export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
   capture: PublicFilterConsumerCapture;
 }>;
-type DiscoveryPopulation = 'home' | 'book-filters';
+export type DiscoveryPopulation = 'home' | 'mixed-home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
 type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
 type BookViewPublication =
@@ -638,8 +637,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       scope.incarnation !== target.incarnation
     )
       return null;
+    const home = population === 'home' ? 'subjects' : population === 'mixed-home' ? 'mixed' : undefined;
     if (
-      (scope.state === 'retiring' && population !== 'book-filters') ||
+      (scope.state === 'retiring' && home) ||
       (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
       (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state))
     )
@@ -648,11 +648,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const owners = await resolveDiscoveryOwnerAdapters(
       producers,
       scope.metadataKinds,
-      active && population === 'home' && role === 'enrollment' ? undefined : 'population',
+      active && home && role === 'enrollment' ? undefined : 'population',
     );
     // Pre-activation Home enrollment waits for the full configured owner set. Book uses every owner bound to its copy.
     if (
-      (population === 'home' &&
+      (home &&
         !active &&
         Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
       scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
@@ -660,8 +660,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     )
       return;
     const release = await requestMeaning(context);
-    const matches =
-      active && population === 'home' && role === 'enrollment' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+    const matches = active && home && role === 'enrollment' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
     if (release === null || !(await matches(requestSearch(context), scope))) return;
     const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
       release: release.release,
@@ -669,8 +668,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       accounts: producers.accounts,
       omittedKinds: owners.omittedKinds,
     });
-    const plan =
-      population === 'home' ? defaultHomeDiscoveryPlan(registry) : bookFilterPopulationPlan(registry, release.release);
+    const plan = home ? defaultHomeDiscoveryPlan(registry, home) : bookFilterPopulationPlan(registry, release.release);
     return plan && { scope, release, registry, plan };
   }
 
@@ -680,32 +678,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     { digest, release }: Pick<ActiveRelease, 'digest' | 'release'>,
     plan: DiscoveryConsumerCaptureInput,
     context: PublicFilterConsumerContext,
-    readOnly = true,
   ) {
     const capture = compileDiscoveryCapture(plan, registry, release);
-    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly }, context);
+    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly: true }, context);
     if (resolved.status !== 'resolved') return;
     return discoveryCandidateRegistration(target, resolved.definition);
-  }
-
-  const initialPopulation = new InitialDiscoveryPopulation();
-  function waitForBookPopulation(
-    { scope, registry, release, plan }: NonNullable<Awaited<ReturnType<typeof discoveryPopulationTarget>>>,
-    context: PublicFilterConsumerContext,
-  ) {
-    return initialPopulation.deferHome(scope, release.digest, async (original) => {
-      const bookPlan = bookFilterPopulationPlan(registry, release.release);
-      if (!bookPlan) return;
-      const book = await resolveCandidateRegistration(scope, registry, release, bookPlan, context);
-      if (!book) return;
-      // Resolve the ordinary Home definition, without enrolling another
-      // physical population before the first one can publish its coverage.
-      const home = await resolveCandidateRegistration(scope, registry, release, plan, context, false);
-      if (!home) return;
-      return withBoundedReadOnlyTransaction(config.pool, context.deadline, (client) =>
-        initialBookProgress(client, scope, original, book, home),
-      );
-    });
   }
 
   return {
@@ -815,7 +792,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, population);
         if (!candidate) return;
-        if (population === 'home' && (await waitForBookPopulation(candidate, context))) return;
         const { scope, release, registry, plan } = candidate;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
@@ -828,9 +804,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         try {
           // Enrollment produces only the durable repair locator for this population.
           const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
-          if (capture.status !== 'preparing') return;
-          if (population === 'book-filters') initialPopulation.remember(scope, release.digest, capture.repair);
-          return capture.repair;
+          return capture.status === 'preparing' ? capture.repair : undefined;
         } finally {
           await operations.close(context);
         }
@@ -840,7 +814,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, 'home');
         if (!candidate || candidate.scope.state !== 'active') return;
-        if (await waitForBookPopulation(candidate, context)) return;
         const { scope, release, registry, plan } = candidate;
         const view = { target: scope, release };
         if (!(await homeViewNeedsPublication(config.pool, view, context.deadline))) return;

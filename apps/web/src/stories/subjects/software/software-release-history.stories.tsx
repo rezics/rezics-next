@@ -68,6 +68,8 @@ function SoftwareReleaseStory({
               <h2 className="text-xl font-semibold">{fields.labels.history.text}</h2>
               <SoftwareReleaseHistory
                 history={history}
+                current={current}
+                currentLabel={fields.labels.current}
                 firstHref={historyHref + '?node=software-releases'}
                 locale={locale}
               />

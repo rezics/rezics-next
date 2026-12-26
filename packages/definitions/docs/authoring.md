@@ -133,7 +133,7 @@ Use `'*'` alone to admit any absolute IRI or `1`. Only quantities accept finite 
 values. `minimum_exclusive: true` requires a minimum. Amounts and optional `lowerBound` and
 `upperBound` are signed decimal strings. Preserve them as strings. Bounds must enclose the
 amount and respect the property’s limits. `exact: true` excludes both uncertainty bounds.
-An exact numeric shape alone cannot prove [what was measured](evidence.md#public-classification-and-genuine-measurements).
+For [basic book counts](evidence.md#edit-book-and-edition-counts) an estimate uses the same integer shape.
 
 ## Context defaults and saved filters
 
