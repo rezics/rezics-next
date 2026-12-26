@@ -42,11 +42,6 @@
       "bytes": 40000
     },
     {
-      "path": "docs/development/observations/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
       "path": "docs/development/design/*.md",
       "kind": "file",
       "bytes": 40000
@@ -78,6 +73,11 @@
     },
     {
       "path": "docs/economy/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/zones/**/*.md",
       "kind": "file",
       "bytes": 40000
     },

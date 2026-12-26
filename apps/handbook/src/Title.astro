@@ -5,7 +5,13 @@ const { id, data } = Astro.locals.starlightRoute.entry;
 const engineering = id.startsWith('engineering/');
 const scope = id.startsWith('engineering/areas/') ? 'Area brief' : 'Engineering';
 const directories = {
-  'development/observations': 'Earlier acceptance results',
+  'development/storybook': 'Storybook',
+  'development/stack': 'Development stack',
+  'development/design': 'Feature design',
+  'development/checks': 'Verification',
+  knowledge: 'Knowledge workspaces',
+  economy: 'Economy',
+  zones: 'Zones',
   'development/performance': 'Performance studies',
   'development/tasks': 'Open work',
   research: 'Research',
@@ -20,7 +26,13 @@ const directories = {
   scripts: 'Repository scripts',
 };
 const parent = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
-const parentPage = parent?.[0] === 'development/observations' ? 'development/continuous-improvement' : parent?.[0];
+const entryPages: Record<string, string> = {
+  'development/stack': 'development/local-stack',
+  'development/design': 'development/feature-design',
+  'development/checks': 'development/verification',
+  knowledge: 'knowledge-workspaces',
+};
+const parentPage = parent && (entryPages[parent[0]] ?? parent[0]);
 ---
 
 {engineering && (

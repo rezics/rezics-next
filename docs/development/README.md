@@ -9,7 +9,7 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
   [Qualify and publish a pinned candidate](release.md) separately.
 - [Assess costly work](efficiency.md#costly-work), [investigate delays](efficiency.md#incident-method)
   and [maintain shared tools](maintenance.md).
-- Choose [new tasks](tasks/README.md) and check [prior acceptance](continuous-improvement.md) before assignment.
+- Choose [open work](tasks/README.md) and check the [current acceptance requirements](../areas/README.md).
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
 - Follow [Web check entrypoints](web-check-entrypoints.md) and [remote input custody](remote-check-input-custody.md) for placed work.
 - For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).

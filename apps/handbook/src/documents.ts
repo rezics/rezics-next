@@ -67,9 +67,6 @@ for (const [path, slug] of pages) {
 export function archive(id: string) {
   if (id.startsWith('engineering/research/')) return 'research';
   if (id.startsWith('engineering/development/performance/')) return 'measurements';
-  if (id.startsWith('engineering/search/proposals/')) return 'proposal';
-  if (id === 'engineering/development/continuous-improvement' || id.startsWith('engineering/development/observations/'))
-    return 'observations';
   if (id.startsWith('engineering/areas/') && (id.endsWith('-capabilities') || id.split('/').length > 3))
     return 'acceptance';
 }
