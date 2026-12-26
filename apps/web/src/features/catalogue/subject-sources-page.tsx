@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
-import { CitationAddress, SourceValue } from './source-value';
+import { CitationAddress, SourceFactValue, SourceValue } from './source-value';
 import { SourcesSection, type OverviewValue } from '../pages/overview';
 import { isRecord, PlainLink, type PageLink } from '../pages/shared';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -30,6 +30,7 @@ import { NamesReturnAnchor } from './work-names/navigation';
 import { summaryReadingReturn } from '../pages/subject-visit-navigation';
 import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
 import { bibliographyIndex, SubjectBibliography } from './subject-bibliography';
+import { SubjectSourcesCoverage } from './subject-sources-coverage';
 import { SubjectNotes } from './subject-notes';
 import { SubjectResourceLinks } from './subject-resource-links';
 
@@ -42,7 +43,8 @@ function watchFragment(update: () => void) {
   };
 }
 
-type ReferenceReturn = { factId: string; number: number; triggerId: string };
+type SourceOrigin = { mode: 'sources'; number: number; triggerId: string } | { mode: 'coverage'; triggerId: string };
+type SourceMode = 'facts' | SourceOrigin['mode'];
 
 type SourceObservationMount = {
   source: SourceObservationProvider;
@@ -63,6 +65,7 @@ type Props = {
   reports?: SourceUpdateReportsPort;
   returnTo?: string;
 };
+const modeItemClass = `${choiceItemClass} @max-sm/reader:px-1.5!`;
 const linkClassName =
   'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -131,7 +134,11 @@ export function SubjectSourcesPage({
   );
   const fragment = routeFragment === undefined ? windowFragment : '#' + routeFragment;
   const visit = useMemo(() => ({}), [indexVisit, fragment]);
-  const [selection, setSelection] = useState<{ visit: object; sources: boolean; from?: ReferenceReturn }>();
+  const [selection, setSelection] = useState<{
+    visit: object;
+    mode: SourceMode;
+    from?: SourceOrigin & { factId: string };
+  }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
   const evidence = useEvidenceReturn(
     result.kind === 'ready' && !returnTo && !observation && !result.page.selectedSynopsis ? result.page : undefined,
@@ -229,13 +236,20 @@ export function SubjectSourcesPage({
   const records = page.sources.records;
   const canGroup = bibliography.rows.length > 0;
   const current = selection?.visit === visit ? selection : undefined;
-  const grouped = canGroup && (current?.sources ?? fragment === '#references');
+  const canCompare = !page.selectedSynopsis && page.fields.length > 0;
+  const mode =
+    current?.mode ??
+    (canGroup && fragment === '#references'
+      ? 'sources'
+      : canCompare && fragment === '#coverage'
+        ? 'coverage'
+        : 'facts');
   const factId = (field: number, fact: number) => `${headingId}-fact-${field}-${fact}`;
-  const showFact = (field: number, fact: number, source?: Omit<ReferenceReturn, 'factId'>) => {
+  const showFact = (field: number, fact: number, source?: SourceOrigin) => {
     const id = factId(field, fact);
     const target = document.getElementById(id);
     if (!target) return;
-    flushSync(() => setSelection({ visit, sources: false, ...(source && { from: { factId: id, ...source } }) }));
+    flushSync(() => setSelection({ visit, mode: 'facts', ...(source && { from: { factId: id, ...source } }) }));
     focusEvidence(target);
   };
   return (
@@ -342,28 +356,54 @@ export function SubjectSourcesPage({
         link={ContextLink}
         onChoose={showFact}
       />
-      {canGroup && (
+      {(canGroup || canCompare) && (
         <ToggleGroup
           id={readerHeadingId === 'subject-sources-heading' ? 'references' : `${headingId}-mode`}
           aria-label={m.subject_sources({}, o)}
-          value={[grouped ? 'sources' : 'facts']}
+          value={[mode]}
           onValueChange={([next]) => {
-            if (next === 'sources' || next === 'facts') setSelection({ visit, sources: next === 'sources' });
+            if (next === 'sources' || next === 'facts' || next === 'coverage') setSelection({ visit, mode: next });
           }}
           variant="outline"
           spacing={0}
           className={`${choiceGroupClass} scroll-mt-32`}
         >
-          <ToggleGroupItem className={choiceItemClass} value="facts">
+          <ToggleGroupItem className={modeItemClass} value="facts">
             {m.sources_by_fact({}, o)}
           </ToggleGroupItem>
-          <ToggleGroupItem className={choiceItemClass} value="sources">
-            {m.sources_by_source({}, o)}
-          </ToggleGroupItem>
+          {canGroup && (
+            <ToggleGroupItem className={modeItemClass} value="sources">
+              {m.sources_by_source({}, o)}
+            </ToggleGroupItem>
+          )}
+          {canCompare && (
+            <ToggleGroupItem className={modeItemClass} value="coverage">
+              {m.sources_coverage_mode({}, o)}
+            </ToggleGroupItem>
+          )}
         </ToggleGroup>
       )}
-      {(grouped || current?.from) && (
-        <section hidden={!grouped} aria-labelledby={`${headingId}-references`} className="min-w-0 space-y-3">
+      {(mode === 'coverage' || current?.from?.mode === 'coverage') && (
+        <section
+          id={readerHeadingId === 'subject-sources-heading' ? 'coverage' : `${headingId}-coverage`}
+          hidden={mode !== 'coverage'}
+          aria-label={m.sources_coverage_mode({}, o)}
+          className="min-w-0 scroll-mt-32 space-y-3 text-sm leading-relaxed"
+        >
+          <SubjectSourcesCoverage
+            visit={visit}
+            page={page}
+            locale={o.locale}
+            link={ContextLink}
+            index={bibliography}
+            onInspect={({ fieldIndex, factIndex }, triggerId) =>
+              showFact(fieldIndex, factIndex, { mode: 'coverage', triggerId })
+            }
+          />
+        </section>
+      )}
+      {(mode === 'sources' || current?.from?.mode === 'sources') && (
+        <section hidden={mode !== 'sources'} aria-labelledby={`${headingId}-references`} className="min-w-0 space-y-3">
           <h2 id={`${headingId}-references`} className="text-xl font-semibold">
             {m.sources_references({}, o)}
           </h2>
@@ -374,12 +414,16 @@ export function SubjectSourcesPage({
             locale={locale}
             link={ContextLink}
             onInspect={({ fieldIndex, factIndex }, number, triggerId) =>
-              showFact(fieldIndex, factIndex, { number, triggerId })
+              showFact(fieldIndex, factIndex, { mode: 'sources', number, triggerId })
             }
           />
         </section>
       )}
-      <section hidden={grouped} aria-labelledby={`${headingId}-selected-facts-title`} className="min-w-0 space-y-3">
+      <section
+        hidden={mode !== 'facts'}
+        aria-labelledby={`${headingId}-selected-facts-title`}
+        className="min-w-0 space-y-3"
+      >
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4">
           <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
             {m.sources_selected({}, o)}
@@ -471,13 +515,7 @@ export function SubjectSourcesPage({
                           aria-describedby={`${headingId}-source-field-${index}`}
                           className="min-w-0 scroll-mt-32 text-[17px] font-semibold leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring sm:text-lg md:text-xl"
                         >
-                          {fact.display === 'document' ? (
-                            m.sources_authored({}, o)
-                          ) : fact.display === 'media' ? (
-                            m.sources_media({}, o)
-                          ) : (
-                            <SourceValue snak={fact.snak} related={page.related} locale={locale} link={ContextLink} />
-                          )}
+                          <SourceFactValue fact={fact} related={page.related} locale={locale} link={ContextLink} />
                         </ContentItemHeading>
                         {current?.from?.factId === factId(index, factIndex) && (
                           <Button
@@ -487,11 +525,13 @@ export function SubjectSourcesPage({
                             onClick={(event) => {
                               const trigger = event.currentTarget.ownerDocument.getElementById(current.from!.triggerId);
                               if (!trigger) return;
-                              flushSync(() => setSelection({ visit, sources: true }));
+                              flushSync(() => setSelection({ visit, mode: current.from!.mode }));
                               focusEvidence(trigger);
                             }}
                           >
-                            {m.sources_return_reference({ number: String(current.from.number) }, o)}
+                            {current.from.mode === 'coverage'
+                              ? m.sources_coverage_return({}, o)
+                              : m.sources_return_reference({ number: String(current.from.number) }, o)}
                           </Button>
                         )}
                         {!!fact.qualifiers.length && (
@@ -589,7 +629,7 @@ export function SubjectSourcesPage({
         aria-describedby={`${headingId}-rights`}
         className="min-w-0 scroll-mt-32 space-y-3 border-t border-border pt-5 focus-visible:outline-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
       >
-        {origin && records.length > 0 && (origin === 'header' || (originIndex >= 0 && !grouped)) && (
+        {origin && records.length > 0 && (origin === 'header' || (originIndex >= 0 && mode === 'facts')) && (
           <Button
             type="button"
             variant="outline"
@@ -597,7 +637,7 @@ export function SubjectSourcesPage({
             onClick={(event) => {
               const id = `${headingId}-source-field-${originIndex}`;
               const target =
-                !grouped && originIndex >= 0
+                mode === 'facts' && originIndex >= 0
                   ? event.currentTarget.ownerDocument.getElementById(id)
                   : providerLink.current;
               if (target) focusEvidence(target);
