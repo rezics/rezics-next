@@ -2,6 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
+import type { ReportRuleOptions, ReportRuleSource } from '../src/report/rule-options';
 import type { ReportDraft, ReportResult } from '../src/report/submit.server';
 
 // Mount real ResourceMoreActions, ContentActions, ReportDialog, session cache and Verification.
@@ -44,6 +45,15 @@ type SendCall = {
   headers: Headers;
 };
 const calls: SendCall[] = [];
+const ruleReads: { source: ReportRuleSource; signal: AbortSignal; resolve: (options: ReportRuleOptions) => void }[] =
+  [];
+mock.module('../src/report/rule-options-action', () => ({
+  loadReportRules: ({ data, signal }: { data: { source: ReportRuleSource }; signal: AbortSignal }) => {
+    const read = deferred<ReportRuleOptions>();
+    ruleReads.push({ source: data.source, signal, resolve: read.resolve });
+    return read.promise;
+  },
+}));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -283,6 +293,7 @@ function statusLink() {
 beforeEach(async () => {
   verification.mockClear();
   calls.length = 0;
+  ruleReads.length = 0;
   currentTurnstile = undefined;
   props = baseline();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -365,6 +376,63 @@ test('the connected report visit lazily verifies, preserves the refused draft an
   expect(window.document.querySelector('[role="status"]')?.textContent).toContain(m.report_success());
   expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/report-current');
   expect(scriptLoads).toBe(1);
+});
+
+test('only the current dialog can offer rules and a replacement requires a new selection even for the same heading ID', async () => {
+  const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+  const source = { kind: 'place', id: id(1) } as const;
+  const target = { kind: 'post', id: id(2) } as const;
+  const pin = {
+    state: 'available',
+    postId: id(4),
+    revisionId: id(5),
+    sections: [
+      { blockId: 'citations', title: 'Links', description: 'Cite the original.' },
+      { blockId: 'promotions', title: 'Links', description: 'No ads.' },
+    ],
+  } as const;
+  await paint({ target, revisionId: id(3), ruleSource: source });
+  expect(ruleReads).toHaveLength(0);
+  await openReport();
+  expect(ruleReads[0]!.source).toEqual(source);
+  await click(button(m.report_cancel(), dialog()));
+  expect(ruleReads[0]!.signal.aborted).toBe(true);
+  await openReport();
+  await act(async () => {
+    ruleReads[1]!.resolve(pin);
+    ruleReads[0]!.resolve({ state: 'none' });
+    await tick();
+  });
+  await loadLatestScript(makeTurnstile());
+  await click(button(m.report_realm_rule(), dialog()));
+  await verify();
+  expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(true);
+  await click(radio('2. Links'));
+  await fillDetails('Repeated advertisements');
+  await click(button(m.report_submit(), dialog()));
+  expect(calls[0]!.data).toEqual({
+    target,
+    revisionId: id(3),
+    reason: 'realm_rule',
+    ruleRef: { postId: pin.postId, revisionId: pin.revisionId, blockId: 'promotions' },
+    evidence: 'Repeated advertisements',
+    botToken: expect.any(String),
+    idempotencyKey: expect.any(String),
+  });
+  await settle(0, { ok: false, reason: 'rule-unavailable' });
+  await act(async () => {
+    ruleReads[2]!.resolve({ ...pin, revisionId: id(6) });
+    await tick();
+  });
+  expect(detailField().value).toBe('Repeated advertisements');
+  expect(radio('2. Links').getAttribute('aria-checked')).toBe('false');
+  await verify();
+  expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(true);
+  await click(radio('2. Links'));
+  await click(button(m.report_submit(), dialog()));
+  expect(calls[1]!.data.ruleRef).toEqual({ ...calls[0]!.data.ruleRef, revisionId: id(6) });
+  expect(calls[1]!.data.idempotencyKey).not.toBe(calls[0]!.data.idempotencyKey);
+  await settle(1, { ok: true, reportId: 'reconfirmed' });
 });
 
 test('keyboard menu entry and anonymous credentials use the real form and retain the empty anonymous CSRF header', async () => {

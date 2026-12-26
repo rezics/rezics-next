@@ -29,7 +29,7 @@ export function catalogueStatistic(
     section,
   } = source;
   const slot = page.reads[key];
-  if (slot?.status !== 200 || !isRecord(slot.body) || !receiveSlotContinuation(slot.body)) return;
+  if (slot?.status !== 200 || !isRecord(slot.body) || !receiveSlotContinuation(slot.body, visit.cursor)) return;
   const { zoneStatistic: evidence, bookContinuation: hint } = slot.body;
   if (!isRecord(evidence) || evidence.relation !== 'exact') return;
   const { count } = evidence;

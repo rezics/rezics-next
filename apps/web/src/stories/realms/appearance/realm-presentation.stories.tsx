@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { RealmAppearanceSettings } from '../../../community/realm-presentation-settings';
@@ -249,7 +250,7 @@ export const SameTitleRevision: Story = {
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
     await userEvent.click(await view.findByRole('button', { name: m.realm_appearance_use_selection() }));
     const previous = await view.findByRole('region', { name: m.realm_rules_authoring_attached() });
-    await expect(previous).toHaveTextContent(revisionId);
+    await expect(previous).toHaveTextContent(shortenIdentifier(revisionId, [revision]));
     await expect(view.getByRole('link', { name: m.realm_appearance_open_revision() })).toHaveAttribute(
       'href',
       expect.stringContaining(revision),

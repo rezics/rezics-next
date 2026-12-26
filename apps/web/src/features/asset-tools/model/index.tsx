@@ -322,7 +322,20 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
           </p>
         </>
       )}
-      {stats && <Measurements stats={stats} locale={locale} />}
+      {stats && (
+        <section className="min-w-0 space-y-2">
+          <h3 className="text-sm font-medium wrap-anywhere">
+            {file ? (
+              <>
+                {m.asset_model_measured({}, o)} · <bdi>{file.name}</bdi>
+              </>
+            ) : (
+              m.asset_tool_sample({}, o)
+            )}
+          </h3>
+          <Measurements stats={stats} locale={locale} />
+        </section>
+      )}
     </section>
   );
 }

@@ -378,7 +378,7 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
       };
     if (role === 'realms' || role === 'books') outcome = { ...outcome, directory: { kind: role } };
     if (role === 'zones') {
-      const { readZoneDirectoryPage } = await import('./directory/server');
+      const { readZoneDirectoryPage } = await import('./directory/read.server');
       const listing = await capturePageRead(async () => ({
         kind: 'ready' as const,
         page: await readZoneDirectoryPage(input.locale, request.signal, {

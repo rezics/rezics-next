@@ -1,7 +1,6 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { Actor } from '../../request/access.ts';
 import { ContentNotFoundError } from '../reads.ts';
-import { RevisionPreconditionError } from '../commands.ts';
 import { validateHostedTarget } from '../hosted-target.ts';
 import {
   InvalidHostedStructureError,
@@ -9,12 +8,8 @@ import {
   type HostedOccurrenceView,
   type HostedRevisionView,
 } from '../hosted-chapters-model.ts';
-import {
-  readHostedCatalogue,
-  resolveHostedOccurrence,
-  resolveHostedOccurrenceMetadata,
-} from '../hosted-chapters-reads.ts';
-import { hasHostedReadingSubjectAssociation } from '../hosted-reading-association.ts';
+import { resolveHostedOccurrence, resolveHostedOccurrenceMetadata } from '../hosted-chapters-reads.ts';
+import { readHostedReadingSubjectAssociation } from '../hosted-reading-association.ts';
 import {
   hostedChapterAddress,
   matchesHostedReadingTarget,
@@ -84,6 +79,7 @@ async function resolve(
   actor: Actor,
   address: HostedChapterAddress,
   deadline: number,
+  expectedOpeningRevisionId?: string,
 ): Promise<HostedReadingResume> {
   try {
     const result = await resolveHostedOccurrence(
@@ -91,7 +87,7 @@ async function resolve(
       address.catalogueId,
       address.occurrenceId,
       exactSelection(address),
-      { actor, deadline },
+      { actor, deadline, ...(expectedOpeningRevisionId === undefined ? {} : { expectedOpeningRevisionId }) },
     );
     const metadata = exactMetadata(address, result.value);
     if (metadata.availability !== 'available') return metadata;
@@ -101,6 +97,29 @@ async function resolve(
     // Library resume has its own closed body contract.
     const { encoding, canonicalBytes, sha256, authorId, licence } = document;
     return { ...metadata, document: { encoding, canonicalBytes, sha256, authorId, licence } };
+  } catch (error) {
+    if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
+      return hostedReadingUnavailable(address.occurrenceId);
+    throw error;
+  }
+}
+
+async function resolveMetadata(
+  deps: HostedDependencies,
+  actor: Actor,
+  address: HostedChapterAddress,
+  deadline: number,
+  expectedOpeningRevisionId?: string,
+): Promise<HostedReadingMetadata> {
+  try {
+    const result = await resolveHostedOccurrenceMetadata(
+      deps,
+      address.catalogueId,
+      address.occurrenceId,
+      exactSelection(address),
+      { actor, deadline, ...(expectedOpeningRevisionId === undefined ? {} : { expectedOpeningRevisionId }) },
+    );
+    return exactMetadata(address, result.value);
   } catch (error) {
     if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
       return hostedReadingUnavailable(address.occurrenceId);
@@ -131,14 +150,20 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           !value.sourceRevisionId ||
           occurrence.occurrenceId !== occurrenceId ||
           occurrence.availability !== 'available' ||
-          occurrence.kind !== 'chapter' ||
-          !(await hasHostedReadingSubjectAssociation(deps, context.actor, subjectId, catalogueId, deadline))
+          occurrence.kind !== 'chapter'
         )
           return null;
         validateHostedTarget(occurrence.target, catalogueId);
-        // An exact occurrence in a former publication can remain readable after withdrawal.
-        const current = await readHostedCatalogue(deps, catalogueId, { kind: 'publication' }, context);
-        if (current.value.revisionId !== value.revisionId) return null;
+        // Check the Subject and current publication together. Switching an
+        // opening can remove this Subject without changing any chapter.
+        const current = await readHostedReadingSubjectAssociation(
+          deps,
+          context.actor,
+          subjectId,
+          catalogueId,
+          deadline,
+        );
+        if (current?.publicationId !== value.revisionId) return null;
         return {
           occurrenceId,
           releaseRevisionId: value.revisionId,
@@ -151,28 +176,21 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           targetSha256: occurrence.target.sha256,
         };
       } catch (error) {
-        if (
-          error instanceof ContentNotFoundError ||
-          error instanceof InvalidHostedStructureError ||
-          error instanceof RevisionPreconditionError
-        )
-          return null;
+        if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return null;
         throw error;
       }
     },
     async validateSelection(actor, selection, deadline): Promise<HostedReadingValidation> {
       if (!hostedChapterShape(selection)) return { ok: false, reason: 'invalid_selection' };
-      if (
-        !(await hasHostedReadingSubjectAssociation(
-          deps,
-          actor as Actor,
-          selection.subjectId,
-          selection.catalogueId,
-          deadline,
-        ))
-      )
-        return { ok: false, reason: 'unavailable' };
-      const resume = await resolve(deps, actor as Actor, selection, deadline);
+      const current = await readHostedReadingSubjectAssociation(
+        deps,
+        actor as Actor,
+        selection.subjectId,
+        selection.catalogueId,
+        deadline,
+      );
+      if (!current) return { ok: false, reason: 'unavailable' };
+      const resume = await resolve(deps, actor as Actor, selection, deadline, current.openingRevisionId);
       if (resume.availability !== 'available')
         return { ok: false, reason: resume.kind === 'unknown' ? 'not_found' : 'unavailable' };
       return { ok: true, address: hostedChapterAddress(selection) };
@@ -181,9 +199,15 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       if (!hostedChapterShape(selection)) return { ok: false, reason: 'invalid_selection' };
       const { subjectId } = selection;
       const address = hostedChapterAddress(selection);
-      if (!(await hasHostedReadingSubjectAssociation(deps, actor as Actor, subjectId, address.catalogueId, deadline)))
-        return { ok: false, reason: 'unavailable' };
-      const metadata = await port.readMetadata(actor, address, deadline);
+      const current = await readHostedReadingSubjectAssociation(
+        deps,
+        actor as Actor,
+        subjectId,
+        address.catalogueId,
+        deadline,
+      );
+      if (!current) return { ok: false, reason: 'unavailable' };
+      const metadata = await resolveMetadata(deps, actor as Actor, address, deadline, current.openingRevisionId);
       if (metadata.availability !== 'available') return { ok: false, reason: 'unavailable' };
       return {
         ok: true,
@@ -199,20 +223,7 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
     },
     async readMetadata(actor, address, deadline): Promise<HostedReadingMetadata> {
       if (!hostedChapterShape(address)) return hostedReadingUnavailable(address.occurrenceId);
-      try {
-        const result = await resolveHostedOccurrenceMetadata(
-          deps,
-          address.catalogueId,
-          address.occurrenceId,
-          exactSelection(address),
-          { actor: actor as Actor, deadline },
-        );
-        return exactMetadata(address, result.value);
-      } catch (error) {
-        if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
-          return hostedReadingUnavailable(address.occurrenceId);
-        throw error;
-      }
+      return resolveMetadata(deps, actor as Actor, address, deadline);
     },
   };
   return port;

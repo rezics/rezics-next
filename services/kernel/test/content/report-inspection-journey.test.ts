@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
@@ -9,7 +9,9 @@ import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
-import { readModerationReportReference, readRelatedReportCases } from '../../src/content/reports.ts';
+import { eraseAccountReportItem } from '../../src/content/account-erasure-reactions.ts';
+import readRevisionBatch from '../../src/content/read-revision-batch.sql';
+import { createReport, readModerationReportReference, readRelatedReportCases } from '../../src/content/reports.ts';
 import relatedCasesPage from '../../src/content/page-related-report-cases.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
@@ -19,7 +21,12 @@ import {
   registerNativeContentAccount,
   type NativeContentSystem,
 } from './support/native-system.ts';
-import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
+import {
+  createDisclosureTurnstile,
+  HIGH_RATE_OVERRIDES,
+  seedGovernanceAuthority,
+  seedResourceDenial,
+} from './support/disclosure-fixtures.ts';
 import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { observeSql } from './support/sql-observer.ts';
 import type { ContentCredential } from './support/system.ts';
@@ -229,8 +236,160 @@ async function reportDiscussion(label: string) {
     expect(result.status).toBe(201);
     return result.body.post as { id: string; revisionId: string };
   }
-  return { owner, reporter, moderator, thread, grant, reply };
+  return { owner, reporter, moderator, thread, grant, reply, realmId: board.realmId };
 }
+
+test('a report cites one adopted clause independently of the reported revision and later rule edits', async () => {
+  const { owner, reporter, moderator, thread, grant, reply, realmId } =
+    await reportDiscussion('Specific community rule');
+  const post = await reply('An undisclosed ending');
+  await grant(post.id, reporter, ['post:read', 'report:create']);
+  await grant(post.id, moderator, ['post:read', 'moderation:read_reports']);
+  await grant(thread.id, moderator, ['moderation:read_reports']);
+
+  // The source and the reported reply are in different discussions in the same Realm.
+  const published = await call(owner, 'POST', '/v1/threads', {
+    placeId: realmId,
+    title: 'Reading group rules',
+    kind: 'discussion',
+    body: fromMarkdown('## Spoilers\n\nMark the ending.\n\n## Advertising\n\nNo promotions.', 'text'),
+    licence: 'MIT',
+    subjectIds: [],
+    visibility: 'published',
+  });
+  expect(published.status).toBe(201);
+  const source = published.body.thread.firstPost;
+  const pin = { postId: source.id, revisionId: source.revisionId };
+  const [spoilers, paragraph, ads] = source.body.doc.content;
+  const ruleRef = { ...pin, blockId: spoilers.attrs.id };
+  const target = { kind: 'post', id: post.id };
+  const filing = { target, revisionId: post.revisionId, reason: 'realm_rule', ruleRef };
+  const send = (input: unknown, key?: string) => call(reporter, 'POST', '/v1/reports', input, key ? { key } : {});
+  const realmPath = `/v1/realms/${realmId}`;
+  const initial = await call(owner, 'GET', realmPath);
+  expect(initial.status).toBe(200);
+  const select = (head: string, revisionId: string) =>
+    call(
+      owner,
+      'PATCH',
+      realmPath,
+      {
+        presentation: { ...initial.body.realm.presentation, rules: { ...pin, revisionId } },
+      },
+      { head },
+    );
+
+  expect((await send(filing)).status).toBe(404);
+  const selected = await select(initial.body.realm.headRevisionId, pin.revisionId);
+  expect(selected.status).toBe(200);
+  for (const invalid of [
+    { target, reason: 'realm_rule' },
+    { ...filing, reason: 'spam' },
+    { ...filing, ruleRef: { ...ruleRef, title: 'Invented label' } },
+    { ...filing, ruleRef: { ...ruleRef, blockId: '   ' } },
+    { target: { kind: 'realm', id: realmId }, reason: 'realm_rule', ruleRef },
+  ])
+    expect((await send(invalid)).status).toBe(400);
+  for (const blockId of [paragraph.attrs.id, 'unknown']) {
+    expect((await send({ ...filing, ruleRef: { ...pin, blockId } })).status).toBe(404);
+  }
+  const other = await reportDiscussion('Another community');
+  await other.grant(other.thread.id, reporter, ['report:create']);
+  expect((await send({ target: { kind: 'thread', id: other.thread.id }, reason: 'realm_rule', ruleRef })).status).toBe(
+    404,
+  );
+
+  const edited = await call(
+    owner,
+    'POST',
+    `/v1/posts/${pin.postId}/revisions`,
+    {
+      body: fromMarkdown('## Discussion guidelines\n\nPlease be civil.', 'text'),
+    },
+    { head: pin.revisionId },
+  );
+  expect(edited.status).toBe(200);
+  const next = edited.body.post;
+  const replacement = { postId: pin.postId, revisionId: next.revisionId, blockId: next.body.doc.content[0].attrs.id };
+  expect((await send({ ...filing, ruleRef: replacement })).status).toBe(404);
+  // Anonymous filing and account erasure both give a null reporter ID.
+  // Only the former keeps the submitted rule reference.
+  const provider = createDisclosureTurnstile();
+  const anonymous = await createReport(
+    {
+      pool: system.database.pool,
+      access: system.access,
+      routeKey: system.routeKey,
+      clock: () => new Date(),
+      anonymousVerifier: provider.verifier,
+    },
+    { kind: 'anonymous' },
+    { target: { kind: 'thread', id: thread.id }, reason: 'realm_rule', ruleRef },
+    {
+      botToken: provider.mint(),
+      idempotencyKey: crypto.randomUUID(),
+      requestId: crypto.randomUUID(),
+      deadline: Date.now() + 30_000,
+    },
+  );
+  const threadCase = await call(moderator, 'GET', `/v1/reports/${anonymous.value.reportId}`);
+  expect(threadCase.status).toBe(200);
+  expect(threadCase.body.report).toMatchObject({ reporterId: null, reason: 'realm_rule', ruleRef, revisionId: null });
+
+  const key = crypto.randomUUID();
+  const saved = await send(filing, key);
+  expect(saved.status).toBe(201);
+  const reportId = saved.body.reportId as string;
+  expect((await send(filing, key)).body).toEqual(saved.body);
+  expect((await send({ ...filing, ruleRef: { ...pin, blockId: ads.attrs.id } }, key)).status).toBe(422);
+  await project(reportId);
+
+  // Change the pin while preparation holds the original source snapshot.
+  // An exact retry must still check the writer's selection before returning its receipt.
+  const observer = observeSql(system.database.pool);
+  const barrier = observer.hold({ statement: readRevisionBatch.sql }, 'after');
+  const retry = send(filing, key);
+  try {
+    const sourceRead = await Promise.race([
+      barrier.entered,
+      retry.then(() => {
+        throw new Error('Skipped the current Realm selection');
+      }),
+    ]);
+    expect(JSON.stringify(sourceRead.parameters)).toContain(pin.revisionId);
+    expect((await select(selected.body.realm.headRevisionId, next.revisionId)).status).toBe(200);
+  } finally {
+    barrier.release();
+    await observer.close();
+  }
+  expect((await retry).status).toBe(404);
+  expect((await send(filing)).status).toBe(404);
+  const fresh = await send({ ...filing, ruleRef: replacement });
+  expect(fresh.status).toBe(201);
+  await seedResourceDenial(system.database.pool, routeOf(pin.postId)!, pin.postId, reporter.actor.accountId, [
+    'post:read',
+  ]);
+  expect((await send({ ...filing, ruleRef: replacement })).status).toBe(404);
+
+  const path = `/v1/reports/${reportId}`;
+  const own = await call(reporter, 'GET', path);
+  const history = await call(reporter, 'GET', `/v1/reports/me?reportId=${reportId}`);
+  const reviewed = await call(moderator, 'GET', path);
+  const queue = await call(moderator, 'GET', `/v1/posts/${post.id}/reports`);
+  for (const read of [own, history, reviewed, queue]) {
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(read.body)).not.toContain('Mark the ending.');
+  }
+  for (const record of [own.body.report, history.body.entries[0], reviewed.body.report, queue.body.reports[0]])
+    expect(record).toMatchObject({ ...filing, id: reportId, evidence: null });
+  expect(reviewed.body.inspection.reportedRevision.value.revisionId).toBe(post.revisionId);
+
+  await eraseAccountReportItem({ pool: system.database.pool }, reporter.actor.accountId, routeOf(reportId)!, reportId);
+  const minimized = await call(moderator, 'GET', path);
+  expect(minimized.status).toBe(200);
+  expect(minimized.body.report).toMatchObject({ reason: 'realm_rule', reporterId: null });
+  expect(minimized.body.report).not.toHaveProperty('ruleRef');
+}, 60_000);
 
 test('a moderator can dismiss a retained report after the author erases the reported reply', async () => {
   const { owner, reporter, moderator, grant, reply } = await reportDiscussion('Retained reply report');

@@ -20,6 +20,7 @@ import {
   discoveryGenerations,
   discoveryConsumer,
   DiscoveryProducerCoverageError,
+  DiscoveryCensusError,
   admitSearchTurn,
   runSearchTurn,
   outsideSearchTurn,
@@ -942,7 +943,7 @@ export function startDiscoveryIndexing(options: {
     if (stopped) return Promise.resolve();
     const { queued, result } = queueSearchTurn(running, context, lifetime.signal, (turn) => step(turn, scheduled));
     running = queued.catch((error) => {
-      delay = options.intervalMs ?? 100;
+      delay = options.intervalMs ?? (error instanceof DiscoveryCensusError ? 30_000 : 100);
       if (!stopped)
         console.error(
           'Discovery maintenance failed',

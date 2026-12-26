@@ -1,7 +1,7 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, type MouseEvent, type RefObject } from 'react';
-import { browserObservation } from '../reader/lifetime';
+import { browserObservation, browserSessionOwner } from '../reader/lifetime';
 import { rememberSavedChapter } from './hosted-checkpoint-return';
 import { useSession } from '../session';
 import {
@@ -10,6 +10,8 @@ import {
   restoreHistoryReturnFocus,
 } from '../shell/history-return-focus';
 import type { ShelfColumnId } from '@rezics/ui/shelf-table';
+import type { PersonalLibraryEntry } from './entries-read';
+import type { ShelfRow } from './shelf-rows';
 import type { ShelfSort } from './shelf-params';
 
 const entries = new WeakMap<AnyRouter, { viewer: string; key: string }>();
@@ -22,10 +24,18 @@ function workLink(region: HTMLElement, key: string) {
   );
 }
 
+export type OpenShelfChapter = (event: MouseEvent<HTMLAnchorElement>, entry: PersonalLibraryEntry) => void;
+
+// Only an in-memory focus key. A fresh entry for the same edition cannot inherit this return.
+function chapterKey(entry: PersonalLibraryEntry) {
+  return 'chapter:' + entry.subjectId + ':' + entry.incarnationId + ':' + browserSessionOwner.getSnapshot().revision;
+}
+
 export function useShelfReturn(
   region: RefObject<HTMLDivElement | null>,
   current: (() => boolean) | undefined,
   sort?: ShelfSort,
+  rows?: readonly ShelfRow[],
 ) {
   const router = useRouter({ warn: false });
   const client = useContext(QueryClientContext);
@@ -53,11 +63,34 @@ export function useShelfReturn(
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         if (region.current !== page || (current && !current())) return;
-        restoreHistoryReturnFocus(router, 'library-shelf', page, owner, (id) => workLink(page, id));
+        restoreHistoryReturnFocus(router, 'library-shelf', page, owner, (id) => {
+          if (!id.startsWith('chapter:')) return workLink(page, id);
+          const row = rows?.find(({ entry }) => entry.incarnationId && chapterKey(entry) === id);
+          if (row && row.entry.subject?.id === row.entry.subjectId) return workLink(page, row.entry.subjectId);
+        });
       });
     });
     return () => cancelAnimationFrame(frame);
   });
+
+  function rememberReader(link: HTMLAnchorElement, subjectId: string, direct = false) {
+    const key = router?.history.location.state.__TSR_key;
+    if (!router || !client || !viewer || !key) return false;
+    const observation = browserObservation(client);
+    const captured = observation.getSnapshot();
+    if (captured.state !== 'signed-in' || captured.observation.subject !== viewer) return false;
+    const locale = link.pathname.split('/')[1];
+    rememberSavedChapter(router, link.getAttribute('href')!, {
+      key,
+      subjectId,
+      ...(direct ? { direct: true as const } : {}),
+      preview: true,
+      page: null,
+      current: (cache, language, subject) =>
+        cache === client && language === locale && subject === viewer && observation.getSnapshot() === captured,
+    });
+    return true;
+  }
 
   return {
     rememberSort(field: ShelfColumnId) {
@@ -68,6 +101,30 @@ export function useShelfReturn(
         if (action.type === 'PUSH' && key) sortFocus.set(router, { viewer, key, field });
       });
     },
+    openChapter(event: MouseEvent<HTMLAnchorElement>, entry: PersonalLibraryEntry) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      event.preventDefault();
+      const link = event.currentTarget;
+      if (
+        !router ||
+        link.origin !== location.origin ||
+        (current && !current()) ||
+        !rememberReader(link, entry.subjectId, true)
+      )
+        return;
+      const title = region.current && workLink(region.current, entry.subjectId);
+      if (title && entry.incarnationId)
+        rememberHistoryReturnTarget(router, 'library-shelf', chapterKey(entry), owner, title);
+      void router.navigate({ href: link.getAttribute('href')! });
+    },
     openWork(event: MouseEvent<HTMLDivElement>) {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
       const key = link?.dataset.shelfCredit ?? link?.pathname.match(/\/subjects\/([^/]+)\//)?.[1];
@@ -75,21 +132,7 @@ export function useShelfReturn(
       if (!rememberHistoryReturnFocus(router, 'library-shelf', event, owner, { link, key })) return;
       event.preventDefault();
       const href = link.getAttribute('href')!;
-      const origin = router.history.location.state.__TSR_key;
-      if (client && origin && link.search === '?open=read') {
-        const session = browserObservation(client);
-        const captured = session.getSnapshot();
-        const locale = link.pathname.split('/')[1];
-        if (captured.state === 'signed-in' && captured.observation.subject === viewer)
-          rememberSavedChapter(router, href, {
-            key: origin,
-            subjectId: key,
-            preview: true,
-            page: null,
-            current: (cache, language, subject) =>
-              cache === client && language === locale && subject === viewer && session.getSnapshot() === captured,
-          });
-      }
+      if (link.search === '?open=read') rememberReader(link, key);
       void router.navigate({ href });
     },
     remember(subjectId: string, entry = false) {

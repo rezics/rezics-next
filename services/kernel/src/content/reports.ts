@@ -1,3 +1,6 @@
+import { isRealmRuleBlockId, realmRuleSections } from '@rezics/document/realm-rules';
+import { jsonParameter } from '../database/json.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import type { ReportTriage } from './report-triage-schemas.ts';
 import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
@@ -57,7 +60,8 @@ import readReportPostThread from './read-report-post-thread.sql';
 import readReportRevision from './read-report-revision.sql';
 import readInspectionRevision from './report-inspection-revision.sql';
 import readReportThread from './read-report-thread.sql';
-import { readBoard, readPost, readThread } from './reads.ts';
+import readReportRule from './read-report-rule.sql';
+import { preparePublishedRulesForReport, readBoard, readPost, readThread } from './reads.ts';
 import type { TurnstileVerifier } from './turnstile.ts';
 import type { Anchored, BoardId, Page, PostId, ReportId, RequestContext, RevisionId, ThreadId } from './model.ts';
 
@@ -82,11 +86,13 @@ export type ReportSelection = Readonly<{
   order?: 'newest' | 'oldest';
   triage?: 'urgent' | 'mine' | 'unassigned';
 }>;
+export type ReportRuleRef = Readonly<{ postId: PostId; revisionId: RevisionId; blockId: string }>;
 export type ReportInput = Readonly<{
   target: ReportTarget;
   revisionId?: RevisionId;
   profileVersion?: string;
   manuscript?: ReportManuscriptSelection;
+  ruleRef?: ReportRuleRef;
   reason: string;
   evidence?: string;
 }>;
@@ -96,6 +102,7 @@ export type ReportView = Readonly<{
   partition: number;
   target: ReportTarget;
   revisionId: RevisionId | null;
+  ruleRef?: ReportRuleRef;
   reason: string;
   evidence: string | null;
   createdAt: string;
@@ -109,7 +116,7 @@ export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' 
 /** The reporter's submitted record, without moderator-only storage metadata. */
 export type ReporterReportView = Pick<
   ReportView,
-  'id' | 'target' | 'revisionId' | 'reason' | 'evidence' | 'reporterId' | 'createdAt' | 'outcome' | 'resolvedAt'
+  'id' | 'target' | 'revisionId' | 'ruleRef' | 'reason' | 'evidence' | 'reporterId' | 'createdAt' | 'outcome' | 'resolvedAt'
 > &
   Readonly<{ targetAvailability: 'available' | 'unavailable' }>;
 export type ReportReadView = ReportView | ReporterReportView;
@@ -126,7 +133,7 @@ export type ReportRequestContext = RequestContext & Readonly<{ botToken?: string
 const operation = 'content.report.create';
 const createAction = 'report:create';
 const inspectAction = 'moderation:read_reports';
-const reasons = new Set(['off_topic', 'inappropriate', 'spam', 'illegal', 'other']);
+const reasons = new Set(['realm_rule', 'off_topic', 'inappropriate', 'spam', 'illegal', 'other']);
 export type ReportReadContext = Readonly<{ actor: Actor; deadline: number }>;
 type ReadContext = ReportReadContext;
 type ReportRow = {
@@ -139,6 +146,9 @@ type ReportRow = {
   target_kind: ReportTarget['kind'];
   target_id: string;
   revision_id: string | null;
+  rule_post_id: string | null;
+  rule_revision_id: string | null;
+  rule_block_id: string | null;
   reason: string | null;
   evidence: string | null;
   reporter_account_id: string | null;
@@ -152,6 +162,7 @@ type TargetFacts = {
   fingerprint: string;
   threadId?: string;
   firstPostId?: string;
+  placeId?: string;
 };
 
 export class ReportUnavailableError extends Error {
@@ -249,7 +260,12 @@ async function targetFacts(client: AccessClient, target: ReportTarget): Promise<
     fences.push(post);
     postId = post.reply_to_post_id;
   }
-  return { fingerprint: JSON.stringify(fences), threadId, firstPostId: thread.first_post_id };
+  return {
+    fingerprint: JSON.stringify(fences),
+    threadId,
+    firstPostId: thread.first_post_id,
+    placeId: thread.publication_place_id,
+  };
 }
 
 /** Use the actual disclosure driver; neither a publication flag nor authorship
@@ -305,6 +321,40 @@ async function exactRevision(
   return !!revision && (target.kind === 'thread' || revision.post_id === target.id);
 }
 
+// Resolve the pin before following any caller-supplied Post pointer. Both the
+// target placement and the active selection must survive to the receipt boundary.
+async function prepareReportRule(
+  dependencies: ReportDependencies,
+  target: ReportTarget,
+  facts: TargetFacts,
+  rule: ReportRuleRef,
+  context: ReadContext,
+  attempt: CommandAttempt,
+) {
+  const realmId = facts.placeId;
+  if (!realmId || realmId === GLOBAL_CONTEXT || routeOf(rule.postId) !== routeOf(rule.revisionId))
+    throw new ReportUnavailableError();
+  const pin = (client: AccessClient) =>
+    nativeSourceQuery(client, readReportRule, {
+      route: route(realmId),
+      realm_id: realmId,
+      post_id: rule.postId,
+      revision_id: rule.revisionId,
+    });
+  const head = (await snapshot(dependencies, realmId, context.deadline, pin)).value?.head_revision_id;
+  if (!head) throw new ReportUnavailableError();
+  const readCurrent = await preparePublishedRulesForReport(dependencies, { ...rule, realmId }, context, attempt);
+  if (!readCurrent) throw new ReportUnavailableError();
+  return async (client: AccessClient) => {
+    const partition = await readPartition(client, partitionOf(route(target.id)));
+    if (!partition || partition.writeState === 'moved') return false;
+    if ((await targetFacts(client, target))?.fingerprint !== facts.fingerprint) return false;
+    if ((await pin(client))?.head_revision_id !== head) return false;
+    const published = await readCurrent(client);
+    return !!published && realmRuleSections(published.body).some((section) => section.blockId === rule.blockId);
+  };
+}
+
 export async function createReport(
   dependencies: ReportDependencies,
   actor: Actor,
@@ -315,6 +365,17 @@ export async function createReport(
   if ((input.target.kind === 'manuscript') !== (input.manuscript !== undefined)) throw new ReportUnavailableError();
   if (input.target.kind === 'account' && actor.kind !== 'account') throw new ReportUnavailableError();
   if (input.revisionId !== undefined) route(input.revisionId);
+  const rule = input.ruleRef;
+  if (
+    (input.reason === 'realm_rule') !== (rule !== undefined) ||
+    (rule !== undefined &&
+      (!rule ||
+        (input.target.kind !== 'thread' && input.target.kind !== 'post') ||
+        routeOf(rule.postId) === null ||
+        routeOf(rule.revisionId) === null ||
+        !isRealmRuleBlockId(rule.blockId)))
+  )
+    throw new ProblemError('invalid_request');
   if (
     input.target.kind === 'account'
       ? typeof input.profileVersion !== 'string' ||
@@ -338,6 +399,7 @@ export async function createReport(
   const semantic = {
     target,
     revisionId: input.revisionId ?? null,
+    ...(rule && { ruleRef: { postId: rule.postId, revisionId: rule.revisionId, blockId: rule.blockId } }),
     ...(manuscript && {
       manuscript: {
         catalogueId: manuscript.catalogueId,
@@ -402,6 +464,7 @@ export async function createReport(
     if (proof?.ok !== true) throw new ReportProofRequiredError();
   }
   let validRevision = false;
+  let verifyRule: Awaited<ReturnType<typeof prepareReportRule>> | undefined;
   let subjectReadCheck: AccessCheck | undefined;
   const resource =
     target.kind === 'subject' || target.kind === 'account' || target.kind === 'manuscript'
@@ -477,6 +540,16 @@ export async function createReport(
         );
       }
       const prepared = await accessAuthorization.prepare!(attempt);
+      if (semantic.ruleRef) {
+        verifyRule = await prepareReportRule(
+          dependencies,
+          target,
+          observed,
+          semantic.ruleRef,
+          { actor, deadline: context.deadline },
+          attempt,
+        );
+      }
       if (target.kind === 'realm') {
         if (
           !(await readableCommunityTarget(
@@ -492,6 +565,7 @@ export async function createReport(
     },
     async authorize(tx, attempt, proof) {
       const mode = await accessAuthorization.authorize(tx, attempt, proof);
+      if (semantic.ruleRef && !(await verifyRule?.(tx))) throw new ReportUnavailableError();
       // Global admission prepared on a released connection. Require the exact
       // public source to remain valid at the writer before receipt lookup.
       if (target.kind === 'manuscript') {
@@ -533,16 +607,16 @@ export async function createReport(
             ? observed!.fingerprint
             : null,
       revision_id: semantic.revisionId,
+      rule_post_id: semantic.ruleRef?.postId ?? null,
+      rule_revision_id: semantic.ruleRef?.revisionId ?? null,
+      rule_block_id: semantic.ruleRef?.blockId ?? null,
       reason: semantic.reason,
       evidence: semantic.evidence,
       reporter_account_id: actor.kind === 'account' ? actor.accountId : null,
       created_at: authoritativeTimeValue(command.time),
       transaction_id: command.transactionId,
     };
-    await tx.query(
-      insert.sql,
-      insert.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
+    await insert.run(tx, parameters);
     return {
       value: { reportId: home.id },
       events: [
@@ -763,13 +837,9 @@ export async function readReporterHistoryCases(
   for (const keys of groups.values()) {
     if (!(await reporterHistoryAuthority(dependencies, context)).value) throw new ReportUnavailableError();
     const result = await snapshot(dependencies, keys[0]!, context.deadline, async (client) => {
-      const parameters = { reporter, keys: JSON.stringify(keys.map((id) => ({ route: route(id), id }))) };
-      return (
-        await client.query<ReportRow>(
-          reporterHistoryCases.sql,
-          reporterHistoryCases.params.map((name) => parameters[name as keyof typeof parameters]),
-        )
-      ).rows;
+      const parameters = { reporter, keys: jsonParameter(keys.map((id) => ({ route: route(id), id }))) };
+      return (await client.query<ReportRow>(reporterHistoryCases.sql, nativeQueryValues(reporterHistoryCases, parameters)))
+        .rows;
     });
     for (const row of result.value) {
       if (row.reporter_account_id === reporter && row.reason !== null) records.set(row.report_id, view(row));
@@ -785,6 +855,9 @@ function view(row: ReportRow): ReportView {
     partition: partitionOf(row.route),
     target: { kind: row.target_kind, id: row.target_id },
     revisionId: row.revision_id,
+    ...(row.rule_post_id && row.rule_revision_id && row.rule_block_id && {
+      ruleRef: { postId: row.rule_post_id, revisionId: row.rule_revision_id, blockId: row.rule_block_id },
+    }),
     reason: row.reason,
     evidence: row.evidence,
     reporterId: row.reporter_account_id,
@@ -817,10 +890,7 @@ async function loadReport(
       include_private: includePrivate,
       owner_account_id: ownerAccountId,
     };
-    const { rows } = await client.query<ReportRow>(
-      read.sql,
-      read.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
+    const { rows } = await client.query<ReportRow>(read.sql, nativeQueryValues(read, parameters));
     return rows[0] ?? null;
   });
 }
@@ -1263,6 +1333,7 @@ export function reportReadView(report: ReportView): ReportReadView {
     id: report.id,
     target: report.target,
     revisionId: report.revisionId,
+    ...(report.ruleRef && { ruleRef: report.ruleRef }),
     reason: report.reason,
     evidence: report.evidence,
     reporterId: report.reporterId,

@@ -11,7 +11,9 @@ the wire contract, bounded assembly and final disclosure of Home and Following, 
 
 `GET /v1/feedItems` returns one mixed page. `stream` is `home` (default) or `following`,
 `limit` is 1–20 (default 20), and `cursor` is an opaque continuation. `Accept-Language`
-selects native summary languages. The response includes `{feedItems,next,asOf,sources}`.
+selects native summary languages. An absent header or a wildcard leaves Discovery on its
+default. Forward up to eight distinct supported language tags in preference order. The
+response includes `{feedItems,next,asOf,sources}`.
 The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-inferred wire.
 
 ### Explore on signed-in Home
@@ -174,7 +176,9 @@ into an empty or unavailable lane.
 
 The existing `KernelDependencies.discovery` supplies DiscoverySearch unchanged, including
 its owner hydration, final disclosure and selected ordering. The feed does not create a
-second Search factory. Anonymous catalogue pages keep their native name order. Continue calls the existing owner reader with `limit:6`
+second Search factory. Default Home uses descending ID order for guests and account readers. This separates
+the opening screen from the catalogue's alphabetical runs of same-title editions. Explicit anonymous kind
+and Realm views keep their native catalogue order. Continue calls the existing owner reader with `limit:6`
 and `view:'FULL'`, its native Access, pool, route key, tokens and optional Search service.
 A missing canonical owner Source remains preparing/unavailable. No state/session is
 manufactured. Every requested source independently reports `ready`, `preparing` or
@@ -275,7 +279,7 @@ the private page boundary or anonymous discovery's native freshness timestamp.
 ### Published order for anonymous default Home
 
 With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Realm, or rating-question
-selectors. The view covers the indexed Subject introduction candidates in native name order. It uses the same
+selectors. The view covers the indexed Subject introduction candidates in descending ID order. It uses the same
 physical generation, Source registration, and PIT retirement as other Discovery observations. The short-lived Search
 frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
 first-page path available. An expired or retired publication requires restart for its continuations. The view expires
@@ -288,7 +292,7 @@ erasure fence new engine reads and drain admitted database holders before deleti
 native coordinating and shard tasks tagged to that view before settling retirement, including after a lost local
 connection. Each raw window holds one read-only PostgreSQL checkout for the engine request. Card disclosure and signing
 follow after releasing it. Measure the checkout hold time and the worker's publication cost alongside serving WAL.
-The windows fetch only identity, source position, security revision and native name-order evidence. One Search allowance
+The windows fetch only identity, source position and security revision. Kind and identity break ID ties. One Search allowance
 charges those windows, current Source and Access work, and the closing proof. Exceeding it withholds the page and cursor.
 
 ### Cost: Home and Subject conversation activity assembly

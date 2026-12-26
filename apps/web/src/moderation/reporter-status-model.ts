@@ -1,13 +1,15 @@
 import type { Kernel } from '@rezics/client';
 import { sameManuscriptRoute } from './reporter-history/manuscript';
+import { reportRuleFields, type ReportRule } from './report-rule';
 
 type NativeReport = Kernel['~Routes']['v1']['reports'][':id']['get']['response'][200]['report'];
 /** Narrow the installed reporter branch; inspection is a different native response. */
 type NativeReporterStatus = Extract<NativeReport, { targetAvailability: 'available' | 'unavailable' }>;
-export type ReporterStatus = NativeReporterStatus & {
-  reporterId: string;
-  reason: 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other';
-};
+export type ReporterStatus = NativeReporterStatus &
+  ReportRule & {
+    reporterId: string;
+    reason: 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other' | 'realm_rule';
+  };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const isReporterStatusId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
 
@@ -49,6 +51,7 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
       record.reason !== 'inappropriate' &&
       record.reason !== 'spam' &&
       record.reason !== 'illegal' &&
+      record.reason !== 'realm_rule' &&
       record.reason !== 'other') ||
     !('evidence' in record) ||
     (record.evidence !== null && (typeof record.evidence !== 'string' || record.evidence.length > 4096)) ||
@@ -75,6 +78,7 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     target: { kind: record.target.kind, id: record.target.id },
     revisionId: record.revisionId,
     reason: record.reason,
+    ...reportRuleFields(record, record.target.kind, record.reason),
     evidence: record.evidence,
     reporterId: record.reporterId,
     createdAt: record.createdAt,

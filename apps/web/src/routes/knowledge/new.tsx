@@ -32,7 +32,7 @@ export const Route = createFileRoute('/knowledge/new')({
     | { rootNotebookId: string }
     | KnowledgeChildNoteAddress {
     if (search.citation !== undefined) {
-      const citation = citationSource(search.citation);
+      const citation = citationSource(search.citation, search.subjectId);
       if (!citation || !isKnowledgeId(search.subjectId) || Object.keys(search).length !== 2) throw notFound();
       return { subjectId: search.subjectId, citation };
     }

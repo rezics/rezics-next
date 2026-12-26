@@ -3,7 +3,9 @@
 Profile Web owns the anonymous overview and named Collection view. Follow the
 [Accounts requirements](../../areas/accounts.md). A fresh request tests cold return. To check
 withdrawal from a restored page, use the [native case](../../../apps/web/tests/native/README.md#persisted-back-observation)
-in an environment that supports browser restoration with normal cookies, network activity and cache rules.
+only after confirming the browser can restore a no-store document that made a no-store Fetch or XHR
+and kept ordinary locale cookie renewal. Use the existing prebuilt client and normal session traffic.
+A browser that only restores pages without those reads cannot settle this question.
 
 Use an anonymous browser and a separate owner. Capture the document identity, listed Collection and Next cursor
 before navigating away. Withdraw the listing, confirm the anonymous read has changed, then use physical Back.

@@ -68,11 +68,11 @@ action. Unavailable actions carry a reason of `admission`, `currentness` or `dep
 leave unavailable facts concealed. Mounted `ViewerActionBindings` and `readViewerActions` supply
 each action and operation pair.
 
-- The owner’s Library authority governs entry update and deletion and progress-session creation
-  and update. The resource’s rating authority governs manual votes. Only the standard question above
-  permits `rating.vote_put` or `rating.vote_delete`. Imported conditional vote effects stay unavailable.
-- Entry and progress commands and Content’s `createVoteCommands.putVoteOutcome` remain the writers.
-  Web owns controls, pending writes, recovery and readback. Observing an action cannot execute it.
+- Entry put/delete and progress create/record require their native account authority and gates.
+- Manual vote put/delete require the rating scope, personal Library exposure and current readable
+  standard question. A missing question withholds scoring. The reader can still use their Entry.
+- Archive and import commands can share an Entry scope. Their operation IDs never belong to a card.
+- The native writers recheck every command. Web owns controls, pending writes, recovery and readback.
 - An optional Book completion read matches the accepting Type and pin on an actual state.
   [Historical meaning](../../services/kernel/src/library/viewer-book-completion.ts) requires
   the original release. The batch allows up to four cold releases. Withhold completion evidence
@@ -134,16 +134,12 @@ preparation and snapshots without hidden refill or internal retries.
 ### Additional work for actions
 
 Validate raw multiplicity and typed input before deduplicating `(resourceType, subjectId)`.
-Release Library’s home connection before Access preparation. Read generic Subject and exact
-resource-type batches, recheck Library facts, repeat both batches and check facts again.
-Changed actions or mounted bindings yield unavailable.
-
-The two passes add four bounded Access preparations and reads and two complete
-`viewerFactsCurrent` finishes. With Entry access this costs three Entry statements in total.
-Each batch has at most 100 distinct references. The per-Type Access caps are 64 actions and
-256 operations. All repeated occurrence action lists must fit the same 65,536-byte total response.
-Use one request deadline with no per-row network calls or internal retries. This is an internal
-callable. Content retains client publication.
+Release Library’s home connection before Access preparation. Each pass packs generic Subject
+and exact type references into batches of up to 100 distinct keys. Each of two passes reads
+one or two batches and finishes with `viewerFactsCurrent`. A page with Entry access needs
+three Entry statements in total. A change to the mounted bindings or available actions
+withholds that advice. Access limits each type to 64 actions and 256 bindings. All repeated
+occurrence action lists must fit the 65,536-byte response cap under the original deadline.
 
 These are source bounds. Measuring unrelated owner and vote history growth with fixed admitted
 identities, page size and bytes remains part of [Library acceptance](lifecycle.md#acceptance-and-cost-evidence).

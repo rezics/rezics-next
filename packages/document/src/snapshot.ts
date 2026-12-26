@@ -440,12 +440,15 @@ export function documentTextOutsideSpoilers(snapshot: DocumentSnapshot): string[
   return runs;
 }
 
+/** Preview the visible paragraphs of one block from a checked snapshot, including its nested blocks. */
+export function blockParagraphsWithoutSpoilers(block: DocumentNode): string[] {
+  return paragraphsOf(block, undefined, false).map(({ text }) => text);
+}
+
 /** Text for discovery that excludes spoiler-marked content and keeps adjacent visible words separate. */
 export function documentTextWithoutSpoilers(snapshot: DocumentSnapshot): string {
   parseDocument(snapshot);
-  return (snapshot.doc.content ?? [])
-    .flatMap((block) => paragraphsOf(block, undefined, false).map(({ text }) => text))
-    .join('\n');
+  return (snapshot.doc.content ?? []).flatMap(blockParagraphsWithoutSpoilers).join('\n');
 }
 
 export type DocumentProseRun = { text: string; spoiler: boolean; subjectId?: string };

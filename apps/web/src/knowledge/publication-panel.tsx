@@ -870,7 +870,7 @@ export function KnowledgePublicationPanel({
                   revisionId: currentReview.document.revisionId,
                   sha256: currentReview.document.sourceSha256,
                 })}
-                inspectable={false}
+                inspectable="facts"
               />
               {currentReview.document.provenance ? (
                 <KnowledgeReuseProvenance openInNewTab provenance={currentReview.document.provenance} locale={locale} />

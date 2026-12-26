@@ -1,3 +1,8 @@
+import { flushSync } from 'react-dom';
+import { FactPreview } from './fact-preview';
+import { factCitation, parseFactCitation } from './fact-citation';
+import type { FactInspection } from './fact-read';
+import type { SelectedFact } from '@rezics/composition';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useSubjectLabels } from '../subject/public-labels';
@@ -41,7 +46,8 @@ import type { ReferenceInspector, ReferenceInspection } from './reference-read';
 type Entry = {
   id: string;
   role: KnowledgeReference['role'];
-  kind: 'subject' | 'document' | 'revision' | 'conversation' | 'unavailable';
+  kind: NonNullable<KnowledgeReference['target']>['kind'] | 'unavailable';
+  fact?: SelectedFact;
   conversationId: string;
   messageId: string;
   subjectId: string;
@@ -58,6 +64,7 @@ function entry(reference: KnowledgeReference, draft: ReferenceDraft): Entry {
     id: reference.id,
     role: reference.role,
     kind: target?.kind ?? 'unavailable',
+    ...(target?.kind === 'fact' ? { fact: target } : {}),
     subjectId: target?.kind === 'subject' ? target.subjectId : '',
     documentId: target?.kind === 'document' || target?.kind === 'revision' ? target.documentId : '',
     conversationId: target?.kind === 'conversation' ? target.conversationId : '',
@@ -124,17 +131,34 @@ export function KnowledgeReferenceAuthoring({
   const [address, setAddress] = useState('');
   const [pasteState, setPasteState] = useState<'idle' | 'loading' | 'invalid' | 'unavailable' | 'ready'>('idle');
   const [turnPreview, setTurnPreview] = useState<Extract<ReferenceInspection, { state: 'turn' }> | null>(null);
+  const [factReview, setFactReview] = useState<FactInspection | null>(null);
   const pasteSequence = useRef(0);
   const canInspect = !!inspect;
   useLayoutEffect(() => {
     if (!canInspect) setAddress('');
     setPasteState('idle');
     setTurnPreview(null);
+    setFactReview(null);
     setChecked(null);
     return () => {
       pasteSequence.current++;
     };
-  }, [locale, disabled, canInspect]);
+  }, [locale, disabled, canInspect, citation]);
+  useLayoutEffect(() => {
+    function leave() {
+      if (editing?.kind !== 'fact') return;
+      pasteSequence.current++;
+      flushSync(() => {
+        setFactReview(null);
+        setPasteState('unavailable');
+      });
+    }
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, [editing?.kind]);
+  const incomingFact = parseFactCitation(citation);
+  const alreadyCited =
+    incomingFact && draft.references.some(({ target }) => target?.kind === 'fact' && factCitation(target) === citation);
   const issues = referenceIssues(draft);
   const addingSource = editing?.kind === 'revision' && !draft.references.some((item) => item.id === editing.id);
   const chapter =
@@ -179,7 +203,10 @@ export function KnowledgeReferenceAuthoring({
       if (pendingFocus.current?.token !== token) return;
       pendingFocus.current = null;
       const target = resolve();
-      if (!disabledRef.current && focusable(target)) target.focus();
+      if (!disabledRef.current && focusable(target)) {
+        target.focus();
+        if (target === checkedReview.current) target.scrollIntoView({ block: 'center' });
+      }
     });
     pendingFocus.current = { token, frame };
   }
@@ -224,6 +251,7 @@ export function KnowledgeReferenceAuthoring({
     setAddress(value);
     setPasteState('idle');
     setTurnPreview(null);
+    setFactReview(null);
     setChecked(null);
   }
   function replaceAddress(value: string) {
@@ -233,6 +261,21 @@ export function KnowledgeReferenceAuthoring({
         ? { ...current, documentId: '', revisionId: '', sha256: '', blockId: '', messageId: '', conversationId: '' }
         : current,
     );
+  }
+  async function checkFact(target: SelectedFact) {
+    if (!inspect || disabled) return;
+    const ticket = ++pasteSequence.current;
+    setFactReview(null);
+    setPasteState('loading');
+    const result = await inspect({ target, locale, notebookId: null }).catch(() => null);
+    if (ticket !== pasteSequence.current || disabledRef.current) return;
+    if (
+      (result?.state === 'fact' || result?.state === 'changed') &&
+      factCitation(result.target) === factCitation(target)
+    ) {
+      setFactReview(result);
+      setPasteState('ready');
+    } else setPasteState('unavailable');
   }
   async function fillTarget(selected = editing, link = address) {
     if (
@@ -280,11 +323,14 @@ export function KnowledgeReferenceAuthoring({
     originAction.current = event.currentTarget;
     onEditingChange(true);
     setInvalid(false);
-    changeAddress(source);
-    const next: Entry = { ...entry({ id: crypto.randomUUID(), role: 'cites', target: null }, draft), kind: 'revision' };
+    const fact = parseFactCitation(source);
+    changeAddress(fact ? '' : source);
+    const next = entry({ id: crypto.randomUUID(), role: 'cites', target: fact ?? null }, draft);
+    if (!fact) next.kind = 'revision';
     setEditing(next);
-    if (source) void fillTarget(next, source);
-    if (event.detail === 0) orientEntry();
+    if (fact) void checkFact(fact);
+    else if (source) void fillTarget(next, source);
+    if (fact || event.detail === 0) orientEntry();
     else cancelFocusRequest();
   }
   function beginEdit(event: MouseEvent<HTMLButtonElement>, reference: KnowledgeReference) {
@@ -292,10 +338,11 @@ export function KnowledgeReferenceAuthoring({
     onEditingChange(true);
     setInvalid(false);
     setEditing(entry(reference, draft));
+    if (reference.target?.kind === 'fact') void checkFact(reference.target);
     if (event.detail === 0) orientEntry();
     else requestFocus(() => entryLegendRef.current);
   }
-  function field(name: keyof Entry, title: string, maxLength = 256) {
+  function field(name: Exclude<keyof Entry, 'fact'>, title: string, maxLength = 256) {
     return (
       <label className="block min-w-0 space-y-2" htmlFor={`${fields}-${name}`}>
         <span className="block text-sm font-medium">{title}</span>
@@ -346,21 +393,23 @@ export function KnowledgeReferenceAuthoring({
     if (!editing || address || choosingLocal) return;
     const e = editing;
     const target = parseReferenceTarget(
-      e.kind === 'unavailable'
-        ? null
-        : e.kind === 'subject'
-          ? { kind: e.kind, subjectId: e.subjectId }
-          : e.kind === 'conversation'
-            ? { kind: e.kind, conversationId: e.conversationId, revisionId: e.revisionId, messageId: e.messageId }
-            : e.kind === 'document'
-              ? { kind: e.kind, documentId: e.documentId }
-              : {
-                  kind: e.kind,
-                  documentId: e.documentId,
-                  revisionId: e.revisionId,
-                  sha256: e.sha256,
-                  ...(e.blockId ? { blockId: e.blockId } : {}),
-                },
+      e.kind === 'fact'
+        ? e.fact
+        : e.kind === 'unavailable'
+          ? null
+          : e.kind === 'subject'
+            ? { kind: e.kind, subjectId: e.subjectId }
+            : e.kind === 'conversation'
+              ? { kind: e.kind, conversationId: e.conversationId, revisionId: e.revisionId, messageId: e.messageId }
+              : e.kind === 'document'
+                ? { kind: e.kind, documentId: e.documentId }
+                : {
+                    kind: e.kind,
+                    documentId: e.documentId,
+                    revisionId: e.revisionId,
+                    sha256: e.sha256,
+                    ...(e.blockId ? { blockId: e.blockId } : {}),
+                  },
     );
     if (target === undefined) {
       if (manual.current) manual.current.open = true;
@@ -373,7 +422,7 @@ export function KnowledgeReferenceAuthoring({
       target,
       ...(e.sourceBlockId ? { sourceBlockId: e.sourceBlockId } : {}),
     };
-    onChange(writeReference(draft, reference, e.label));
+    onChange(writeReference(draft, reference, e.kind === 'fact' ? copy.fact : e.label));
     finishEntry(event);
   }
   function repair(issue: (typeof issues)[number], event: MouseEvent<HTMLButtonElement>) {
@@ -413,14 +462,14 @@ export function KnowledgeReferenceAuthoring({
           {copy.title}
           {draft.references.length ? ` (${draft.references.length})` : null}
         </h2>
-        {citation && inspect && (
+        {citation && inspect && !alreadyCited && (
           <Button
             type="button"
             className={referenceControl}
             disabled={disabled || draft.references.length >= referenceLimit || !!editing}
             onClick={(event) => beginAdd(event, citation)}
           >
-            {copy.cite}
+            {incomingFact ? copy.factCheck : copy.cite}
           </Button>
         )}
         <Button
@@ -475,14 +524,40 @@ export function KnowledgeReferenceAuthoring({
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
                 {copy.edit}
               </legend>
+              {editing.fact && (
+                <div
+                  ref={checkedReview}
+                  tabIndex={-1}
+                  className="space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {factReview ? (
+                    <FactPreview locale={locale} result={factReview} />
+                  ) : pasteState === 'loading' ? (
+                    <p role="status">{copy.loading}</p>
+                  ) : (
+                    <p role="alert">{copy.unavailable}</p>
+                  )}
+                  {pasteState !== 'loading' && factReview?.state !== 'fact' && (
+                    <Button
+                      type="button"
+                      className={referenceControl}
+                      variant="outline"
+                      onClick={() => void checkFact(editing.fact!)}
+                    >
+                      {m.knowledge_retry({}, options)}
+                    </Button>
+                  )}
+                </div>
+              )}
               <div className={chapter ? 'hidden' : 'grid min-w-0 gap-4 sm:grid-cols-2'}>
-                {select('kind', copy.kind, [
-                  ...(editing.kind === 'unavailable' ? [{ value: 'unavailable', label: copy.unavailable }] : []),
-                  { value: 'subject', label: copy.subject },
-                  { value: 'document', label: copy.live },
-                  { value: 'revision', label: copy.exact },
-                  { value: 'conversation', label: copy.turn },
-                ])}
+                {!editing.fact &&
+                  select('kind', copy.kind, [
+                    ...(editing.kind === 'unavailable' ? [{ value: 'unavailable', label: copy.unavailable }] : []),
+                    { value: 'subject', label: copy.subject },
+                    { value: 'document', label: copy.live },
+                    { value: 'revision', label: copy.exact },
+                    { value: 'conversation', label: copy.turn },
+                  ])}
                 {select(
                   'role',
                   copy.role,
@@ -628,35 +703,41 @@ export function KnowledgeReferenceAuthoring({
               )}
               {!chapter && (
                 <>
-                  <details
-                    ref={manual}
-                    key={editing.kind}
-                    className="min-w-0 space-y-3"
-                    open={(!inspect && editing.kind !== 'subject') || undefined}
-                  >
-                    <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
-                      {copy.manual}
-                    </NativeDisclosureSummary>
-                    {editing.kind === 'subject' ? (
-                      field('subjectId', copy.subjectId, 36)
-                    ) : editing.kind === 'conversation' ? (
-                      <>
-                        {field('conversationId', copy.conversationId, 36)}
-                        {field('revisionId', copy.revisionId, 36)}
-                        {field('messageId', copy.messageId, 80)}
-                      </>
-                    ) : editing.kind !== 'unavailable' ? (
-                      field('documentId', copy.documentId, 36)
-                    ) : null}
-                    {editing.kind === 'revision' ? (
-                      <>
-                        {field('revisionId', copy.revisionId, 36)}
-                        {field('sha256', copy.digest, 64)}
-                        {field('blockId', copy.blockId)}
-                      </>
-                    ) : null}
-                    <ResourceIdentifier label={m.rwkbfix_occurrence({}, options)} value={editing.id} locale={locale} />
-                  </details>
+                  {!editing.fact && (
+                    <details
+                      ref={manual}
+                      key={editing.kind}
+                      className="min-w-0 space-y-3"
+                      open={(!inspect && editing.kind !== 'subject') || undefined}
+                    >
+                      <NativeDisclosureSummary className={`${referenceControl} cursor-pointer`}>
+                        {copy.manual}
+                      </NativeDisclosureSummary>
+                      {editing.kind === 'subject' ? (
+                        field('subjectId', copy.subjectId, 36)
+                      ) : editing.kind === 'conversation' ? (
+                        <>
+                          {field('conversationId', copy.conversationId, 36)}
+                          {field('revisionId', copy.revisionId, 36)}
+                          {field('messageId', copy.messageId, 80)}
+                        </>
+                      ) : editing.kind !== 'unavailable' ? (
+                        field('documentId', copy.documentId, 36)
+                      ) : null}
+                      {editing.kind === 'revision' ? (
+                        <>
+                          {field('revisionId', copy.revisionId, 36)}
+                          {field('sha256', copy.digest, 64)}
+                          {field('blockId', copy.blockId)}
+                        </>
+                      ) : null}
+                      <ResourceIdentifier
+                        label={m.rwkbfix_occurrence({}, options)}
+                        value={editing.id}
+                        locale={locale}
+                      />
+                    </details>
+                  )}
                   {select('sourceBlockId', copy.sourceBlock, [
                     { value: '', label: copy.whole },
                     ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
@@ -665,7 +746,7 @@ export function KnowledgeReferenceAuthoring({
                     ...blocks,
                   ])}
                   <PassagePreview text={blocks.find((block) => block.value === editing.sourceBlockId)?.text} />
-                  {field('label', copy.label, 512)}
+                  {!editing.fact && field('label', copy.label, 512)}
                   <p className="text-sm text-muted-foreground">
                     {editing.kind === 'revision'
                       ? copy.exactHint
@@ -696,7 +777,13 @@ export function KnowledgeReferenceAuthoring({
                   <Button
                     type="button"
                     className={referenceControl}
-                    disabled={!!address || choosingLocal}
+                    disabled={
+                      !!address ||
+                      choosingLocal ||
+                      (!!editing.fact &&
+                        factReview?.state !== 'fact' &&
+                        !draft.references.some((item) => item.id === editing.id))
+                    }
                     onClick={apply}
                   >
                     {copy.apply}

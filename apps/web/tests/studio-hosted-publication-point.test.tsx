@@ -103,6 +103,8 @@ function fixture(mixed?: { draft?: HostedTarget; released?: HostedTarget }) {
         catalogueId: id(1),
         threadId: null,
         documentRevisionId: id(3),
+        publishedRevisionId: id(3),
+        openingChanged: false,
         title: 'Mixed book',
         visibility: 'published',
         headRevisionId: id(4),

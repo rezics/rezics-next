@@ -1,6 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { ruleRef } from '../src/stories/moderation/reports/rule';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { Window } = await import('happy-dom');
@@ -35,7 +36,8 @@ const origin = { subject: 'moderator', csrfFingerprint: await privateReaderFinge
 const report = {
   id: 'selected-report',
   target: { kind: 'post', id: 'selected-post' },
-  reason: 'spam',
+  reason: 'realm_rule',
+  ruleRef,
   evidence: null,
   revisionId: null,
   createdAt: '2026-11-01T00:00:00Z',

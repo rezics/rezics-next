@@ -40,6 +40,7 @@ type Admission = {
   viteClientRequested: boolean;
   webSocketsSoFar: number;
   noStore: boolean;
+  noStoreResponses?: { fetch: number; xhr: number };
   localeCookiePresent: boolean;
   localeExpiryAdvanced: boolean;
   otherCookies: number;
@@ -48,6 +49,7 @@ type Evidence = {
   case: string;
   status: 'PASS' | 'FAIL' | 'INCONCLUSIVE';
   stage: string;
+  browserVersion?: string;
   admissions: Admission[];
   nextPath?: string;
   ownerPublicationWithdrawn?: boolean;
@@ -60,12 +62,29 @@ function observeAdmissions(page: Page, admissions: Admission[]) {
   let webSocketsSoFar = 0;
   let viteClientRequested = false;
   let previousExpiry: number | undefined;
+  // Associate each Fetch/XHR with its initiating Profile even when it finishes after departure.
+  const requests = new WeakMap<Request, NonNullable<Admission['noStoreResponses']>>();
+  let tracking: Admission['noStoreResponses'];
   page.on('websocket', () => webSocketsSoFar++);
   page.on('request', (request) => {
+    if (tracking && (request.resourceType() === 'fetch' || request.resourceType() === 'xhr'))
+      requests.set(request, tracking);
     if (request.resourceType() === 'script' && new URL(request.url()).pathname === '/@vite/client')
       viteClientRequested = true;
   });
+  page.on('response', (response) => {
+    const request = response.request();
+    const counts = requests.get(request);
+    const type = request.resourceType();
+    if (
+      counts &&
+      (type === 'fetch' || type === 'xhr') &&
+      /\bno-store\b/iu.test(response.headers()['cache-control'] ?? '')
+    )
+      counts[type]++;
+  });
   return async (document: Admission['document'], href: string) => {
+    tracking = document === 'collection' ? undefined : { fetch: 0, xhr: 0 };
     const response = await settledPage(page, href);
     expect(response?.status()).toBe(200);
     const compiledEntry = /<script\b[^>]*\ssrc="\/assets\/index-[\w-]+\.js"/u.test((await response?.text()) ?? '');
@@ -77,6 +96,7 @@ function observeAdmissions(page: Page, admissions: Admission[]) {
       viteClientRequested,
       webSocketsSoFar,
       noStore: /\bno-store\b/iu.test(response?.headers()['cache-control'] ?? ''),
+      ...(tracking && { noStoreResponses: tracking }),
       localeCookiePresent: !!locale,
       localeExpiryAdvanced: previousExpiry !== undefined && !!locale && locale.expires > previousExpiry,
       otherCookies: cookies.length - Number(!!locale),
@@ -154,7 +174,8 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
     const anonymous = await auth.newContext('anonymous');
     try {
       const browser = journey.context.browser();
-      expect(browser).not.toBeNull();
+      if (!browser) throw new Error('The owner needs a case-owned browser');
+      evidence.browserVersion = browser.version();
       expect(anonymous.browser()).toBe(browser);
       expect(anonymous).not.toBe(journey.context);
       expect((await anonymous.cookies(stack.web)).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);

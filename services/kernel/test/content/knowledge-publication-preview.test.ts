@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { KNOWLEDGE_REFERENCE_DEFINITION, type KnowledgeReference } from '../../src/content/knowledge-portable.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT, GLOBAL_CONTEXT_RESOURCE } from '../../src/semantic/contract/global-context.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
+import { grantAccountActions } from './support/native-board-host.ts';
+import { nativeOperator } from './support/native-system.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 setDefaultTimeout(180_000);
@@ -21,7 +25,7 @@ function input(title: string) {
   return { title, body: fromPlainText(title), licence: 'MIT', language: 'en', subjectIds: [] };
 }
 
-function citationBody(references: readonly KnowledgeReference[]) {
+function citationBody(references: readonly KnowledgeReference[], claim = 'Draft analysis') {
   return normalizeDocument({
     version: 'rezics-document-v1',
     profile: 'blocks',
@@ -32,7 +36,7 @@ function citationBody(references: readonly KnowledgeReference[]) {
           type: 'paragraph',
           attrs: { id: 'argument' },
           content: [
-            { type: 'text', text: 'Draft analysis' },
+            { type: 'text', text: claim },
             ...references.map((reference, index) => ({
               type: 'extensionInline' as const,
               attrs: {
@@ -367,4 +371,181 @@ test('a Knowledge citation discloses only an exact released turn and loses its p
     changedFallback,
   );
   expect((await fixture.call('GET', own)).value.document.references).toEqual(references);
+});
+
+test('an edition citation keeps its exact assertion across an equal replacement and conceals it on withdrawal', async () => {
+  const { system, command, call } = fixture;
+  const account = fixture.author.actor.accountId;
+  await grantAccountActions(system.kernel, nativeOperator(system), GLOBAL_CONTEXT_RESOURCE, account, [
+    'statement:propose',
+    'context:accept',
+    'context:adopt',
+    'moderation:hide',
+  ]);
+  const { subject: translator } = await command('/v1/subjects', { type: 'schema:Person', labels: { en: 'Mara Chen' } });
+  const { subject: edition } = await command('/v1/subjects', {
+    type: 'bf:Instance',
+    labels: { en: 'The Atlas of Borrowed Days — English hardback' },
+  });
+  const property = 'schema:translator';
+  const editionPath = `/v1/subjects/${edition.id}`;
+  const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
+  const evidence = 'https://publisher.example/atlas/credits';
+  const statement = { ...snak(property, translator.id), references: [{ parts: [snak('schema:url', evidence)] }] };
+  const links = linkProjection(fixture.pool);
+  async function readEdition() {
+    const partition = partitionOf(routeOf(edition.id)!);
+    for (let step = 0; step < 20; step++) {
+      const batch = await links.run(partition);
+      if (batch.status !== 'read' || batch.envelopes) continue;
+      const result = await call('GET', editionPath, undefined, { anonymous: true });
+      expect(result.status).toBe(200);
+      return result.value.subject.statements[property][0];
+    }
+    throw new Error('The edition link projection did not catch up');
+  }
+  async function selectCredit(expected_head: number | null) {
+    const { candidate } = await command(editionPath + '/candidates', { statement });
+    await command(
+      `${editionPath}/candidates/${candidate}:accept`,
+      { context: GLOBAL_CONTEXT, expected_head: null },
+      200,
+    );
+    await command(
+      editionPath + ':adopt',
+      {
+        context: GLOBAL_CONTEXT,
+        property,
+        target: translator.id,
+        mode: 'replace',
+        selection: [{ candidate, rank: 'normal' }],
+        expected_head,
+      },
+      200,
+    );
+    const selected = await readEdition();
+    expect(selected).toMatchObject({ id: candidate, value: { content: translator.id } });
+    return selected;
+  }
+
+  const credit = await selectCredit(null);
+  const target = {
+    kind: 'fact' as const,
+    subjectId: edition.id,
+    property,
+    statementId: credit.id,
+    revision: credit.rezics.revision,
+    release: credit.rezics.release,
+  };
+  const references: KnowledgeReference[] = [
+    { id: 'credit', role: 'cites', sourceBlockId: 'argument', target },
+    { id: 'wrong-revision', role: 'cites', target: { ...target, revision: target.revision + 1 } },
+  ];
+  const notebook = await command('/v1/knowledge/notebooks', { subjectId: edition.id, title: 'Private research' });
+  const create = `/v1/knowledge/notebooks/${notebook.notebookId}/documents`;
+  const parent = await command(create, {
+    ...input('Private correspondence'),
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const claim = 'The translation predates the paperback.';
+  const analysis = await command(create, {
+    ...input('Comparing two editions'),
+    body: citationBody(references, claim),
+    references,
+    expectedStructureRevisionId: parent.structureRevisionId,
+    parentPlacementId: parent.placementId,
+  });
+  const own = `/v1/accounts/${account}/knowledge/notebooks/${notebook.notebookId}/documents/${analysis.documentId}`;
+  const published = publicPath(analysis.documentId, analysis.revisionId);
+  const read = () => call('GET', published, undefined, { other: true });
+  expect((await read()).status).toBe(404);
+  expect((await call('GET', own, undefined, { other: true })).status).toBe(404);
+  const preview = await call('GET', previewPath(own, analysis.revisionId));
+  expect(preview.status).toBe(200);
+  const { publicationId } = await command(
+    publicationPath(analysis.documentId),
+    {
+      expectedHeadRevisionId: analysis.revisionId,
+      expectedPublicationId: null,
+      revisionId: analysis.revisionId,
+      previewSha256: preview.value.previewSha256,
+    },
+    200,
+  );
+  const live = await read();
+  const cited = live.value.document.references[0].target;
+  expect(cited).toEqual(target);
+  const publicEdition = await call('GET', '/v1/subjects/' + cited.subjectId, undefined, { other: true });
+  expect(publicEdition.value.subject.statements[cited.property]).toContainEqual(credit);
+  expect(publicEdition.value.related[translator.id].labels.en).toBe('Mara Chen');
+  expect((await call('GET', publicPath(parent.documentId), undefined, { anonymous: true })).status).toBe(404);
+
+  // The public credit and citation parts look identical. Only the proposal identity has changed.
+  const replacement = await selectCredit(1);
+  expect(replacement.id).not.toBe(credit.id);
+  expect(replacement.references).toEqual(credit.references);
+  const changed = await read();
+  await command(`${editionPath}/candidates/${credit.id}:hide`, { reason: 'Withdraw the earlier credit' }, 200);
+  expect((await readEdition()).id).toBe(replacement.id);
+  const refreshed = await call('GET', previewPath(own, analysis.revisionId, publicationId));
+  const withdrawn = await call('GET', published, undefined, { anonymous: true });
+  expect(withdrawn.value.document.sourceSha256).toBe(live.value.document.sourceSha256);
+  expect((await call('GET', own)).value.document.references).toEqual(references);
+
+  const exported = await call(
+    'GET',
+    `${publicPath(analysis.documentId)}/export?revisionId=${analysis.revisionId}`,
+    undefined,
+    {
+      anonymous: true,
+    },
+  );
+  const destination = await command('/v1/knowledge/notebooks', { subjectId: edition.id, title: 'Copies' });
+  const copy = await command(`/v1/knowledge/notebooks/${destination.notebookId}/documents:copy`, {
+    source: { representation: 'public', documentId: analysis.documentId, revisionId: analysis.revisionId },
+    expectedStructureRevisionId: destination.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const copied = await call(
+    'GET',
+    `/v1/accounts/${account}/knowledge/notebooks/${destination.notebookId}/documents/${copy.documentId}`,
+  );
+  for (const [result, hidden] of [
+    [preview, false],
+    [live, false],
+    [changed, false],
+    [refreshed, true],
+    [withdrawn, true],
+    [exported, true],
+    [copied, true],
+  ] as const) {
+    expect(result.status).toBe(200);
+    const document = result.value.document ?? result.value;
+    expect(document.references.map((reference: KnowledgeReference) => reference.target)).toEqual([
+      hidden ? null : target,
+      null,
+    ]);
+    const snapshot = document.snapshot ?? JSON.parse(Buffer.from(document.canonicalBytes, 'base64').toString('utf8'));
+    expect(snapshot.doc.content[0].content).toMatchObject([
+      { text: claim },
+      { attrs: { fallback: hidden ? 'Unavailable reference' : 'Catalogue fact' } },
+      { attrs: { fallback: 'Unavailable reference' } },
+    ]);
+    const bytes = JSON.stringify([result.value, snapshot]);
+    for (const secret of [
+      changedFallback,
+      privateFallback,
+      'Private correspondence',
+      'Mara Chen',
+      translator.id,
+      evidence,
+      parent.documentId,
+      parent.placementId,
+      notebook.notebookId,
+      replacement.id,
+    ])
+      expect(bytes).not.toContain(secret);
+    if (hidden) expect(bytes).not.toContain(credit.id);
+  }
 });

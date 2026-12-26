@@ -1,6 +1,6 @@
 import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
-import { afterAll, expect, expectTypeOf, mock, test } from 'bun:test';
+import { afterAll, expect, expectTypeOf, mock, setSystemTime, test } from 'bun:test';
 import type { FeedItem as InstalledFeedItem, FeedPage as InstalledFeedPage } from '@rezics/client';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -1488,6 +1488,81 @@ test('Home waits for the saved default and a same-stream tab change can return w
   } finally {
     history.destroy();
     await fixture.close();
+  }
+});
+
+test('Home fills only the waiting head and offers new items without replacing partial rows', async () => {
+  setLocale('en', { reload: false });
+  for (const member of [false, true]) {
+    const fixture = await mountHomeFixture();
+    const { host, root, browser } = fixture;
+    const initial: ReadyHome = { state: 'ready', page: homeFeedStoryPage('en', false, 'preparing') };
+    const ready: ReadyHome = { state: 'ready', page: homeFeedStoryPage('en', member, 'mixed') };
+    const requests: FeedInput[] = [];
+    let hidden = false;
+    Object.defineProperty(browser.document, 'hidden', { get: () => hidden, configurable: true });
+    const check = async (elapsed: number) => {
+      setSystemTime(Date.now() + elapsed);
+      await act(async () => {
+        browser.document.dispatchEvent(new browser.Event('visibilitychange'));
+        browser.document.dispatchEvent(new browser.Event('visibilitychange'));
+      });
+    };
+    try {
+      await act(async () => {
+        root.render(
+          <HomeFeedConsumer
+            initial={initial}
+            locale="en"
+            signedIn={member}
+            signedOut={false}
+            reader={member ? 'reader' : null}
+            origin="https://rezics.example"
+            read={async (input) => {
+              requests.push(input);
+              if (requests.length > 1) return ready;
+              return member
+                ? { state: 'ready', page: homeFeedStoryPage('en', true, 'partial') }
+                : { state: 'unavailable', code: 'overloaded' };
+            }}
+            readKinds={async () => ({ status: 'unavailable' })}
+            readRealm={async () => ({ status: 'unavailable' })}
+            readQuestions={async () => ({ status: 'unavailable', code: 'unavailable' })}
+            readQuestion={async () => ({ status: 'unavailable', code: 'unavailable' })}
+          />,
+        );
+      });
+      const rows = () => [...host.querySelectorAll('[data-feed-id]')];
+      const prior = rows();
+      expect(prior).toHaveLength(member ? 2 : 0);
+      hidden = true;
+      await check(61_000);
+      expect(requests).toHaveLength(member ? 1 : 0);
+      hidden = false;
+      await check(0);
+      if (member) {
+        expect(requests).toHaveLength(2);
+        expect(rows()).toHaveLength(2);
+        expect(rows()[0]).toBe(prior[0]);
+        await fixture.click(m.feeds_reading_new());
+        expect(requests).toHaveLength(3);
+        expect(rows()).toHaveLength(3);
+        expect(host.textContent).toContain(m.feeds_reading_return());
+      } else {
+        await check(61_000);
+        expect(requests).toHaveLength(1);
+        expect(rows()).toHaveLength(0);
+        await check(61_000);
+        expect(requests).toHaveLength(2);
+        expect(rows()).toHaveLength(1);
+        expect(host.textContent).not.toContain(m.feeds_reading_new());
+        expect(browser.sessionStorage.getItem('rezics.feeds.places')).toBeNull();
+      }
+      expect(requests.every((input) => input.stream === 'home' && !input.cursor)).toBe(true);
+    } finally {
+      setSystemTime();
+      await fixture.close();
+    }
   }
 });
 

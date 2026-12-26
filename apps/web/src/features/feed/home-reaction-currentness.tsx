@@ -60,7 +60,12 @@ export function useHomeReactionCurrentness(
       (!awaitingBrowserObservation &&
         (browser.state !== 'signed-in' || browser.observation.subject !== sessionValue.subject)));
   const sessionState = client?.getQueryState(['session']);
-  const changingSession = !!client && (sessionState?.fetchStatus !== 'idle' || sessionState?.isInvalidated === true);
+  // A server-rendered public page can arrive before the first browser session observation.
+  // It has no admitted action to retire while that first observation is pending.
+  const firstGuestRead =
+    !signedIn && awaitingBrowserObservation && (!sessionState || sessionState.status === 'pending');
+  const changingSession =
+    !!client && ((!firstGuestRead && sessionState?.fetchStatus !== 'idle') || sessionState?.isInvalidated === true);
   const unavailable = busy || result.state !== 'ready' || invalidSession || changingSession;
 
   const [binding, setBinding] = useState(() => {
@@ -94,7 +99,13 @@ export function useHomeReactionCurrentness(
       visit: binding.visit + 1,
     });
   } else if (binding.pending) {
-    if (unavailable || binding.client !== client || binding.source !== source) {
+    if (
+      unavailable ||
+      binding.client !== client ||
+      binding.source !== source ||
+      (!signedIn &&
+        (browser.state === 'signed-in' || sessionState?.status === 'error' || sessionValue?.state === 'unavailable'))
+    ) {
       setBinding({ ...binding, retired: true, pending: false, visit: binding.visit + 1 });
     } else if (awaitingBrowserObservation) {
       if (binding.browser !== browser || binding.revision !== revision || binding.identity !== identity)
@@ -140,6 +151,7 @@ export function useHomeReactionCurrentness(
 
   return {
     available,
+    retired: binding.retired,
     retire: () => {
       if (current.current !== binding || binding.retired) return;
       current.current = null;

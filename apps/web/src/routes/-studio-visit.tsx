@@ -47,6 +47,7 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { manuscriptCopy } from '../studio/manuscript-editor-copy';
+import type { OpeningObservation } from '../studio/manuscript-editor';
 import { ManuscriptOutlineEditor } from '../studio/manuscript-workspace';
 import { manuscriptNative } from '../studio/manuscript-actions';
 import { ManuscriptEraseReview } from '../studio/manuscript-erase-review';
@@ -621,6 +622,7 @@ function BookStudioVisit({
   const [origin] = useState(() => source?.read());
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
+  const [observation, setObservation] = useState<OpeningObservation>();
   const [result, setResult] = useState<StudioResult<Parameters<typeof StudioWorkspace>[0]> | null>(null);
   useEffect(() => {
     setResult(null);
@@ -771,12 +773,18 @@ function BookStudioVisit({
     );
   }
   if (!opened) return <StudioPreparing />;
+  const refreshPublication =
+    opened.item.threadId === null &&
+    observation?.owner === opened &&
+    (!observation.summary || observation.summary.publishedRevisionId !== opened.item.publishedRevisionId);
   const recovery = (
     <>
       <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
         {m.studio_books_retry({}, { locale })}
       </Button>
-      {error?.kind === 'unavailable' ? <BookPublicationTools owner={opened} locale={locale} bounded /> : null}
+      {!refreshPublication && error?.kind === 'unavailable' ? (
+        <BookPublicationTools owner={opened} locale={locale} bounded />
+      ) : null}
     </>
   );
   const original = opened.item.threadId === null && opened.viewer.accountId === accountId;
@@ -817,19 +825,42 @@ function BookStudioVisit({
   }
   return (
     <StudioCanvas returnBook={returnBook}>
-      {manuscript && !outlineRevision ? <ManuscriptBookTools {...manuscript} bookHref={bookHref} /> : null}
+      {manuscript && !outlineRevision ? (
+        <ManuscriptBookTools {...manuscript} bookHref={bookHref} observation={observation} onOpening={setObservation} />
+      ) : null}
       {!result ? (
         <StudioPreparing />
       ) : result.ok ? (
         <StudioWorkspace
           {...result.value}
           {...(manuscript ? { manuscriptHref: bookHref } : {})}
-          publicationTools={<BookPublicationTools owner={opened} locale={locale} />}
+          refreshPublication={refreshPublication}
+          publicationTools={
+            refreshPublication ? (
+              observation?.summary ? (
+                <a className="studio-skip" href={bookHref}>
+                  {manuscriptCopy[locale].reopen}
+                </a>
+              ) : null
+            ) : (
+              <BookPublicationTools owner={opened} locale={locale} />
+            )
+          }
         />
       ) : (
         <StudioMessage message={result.error.message}>
-          {result.error.kind === 'unavailable' && source && csrfToken && opened.viewer.accountId === accountId ? (
-            <HostedWithdrawalEntry owner={opened} bookHref={bookHref} source={source} csrfToken={csrfToken} locale={locale}>
+          {!refreshPublication &&
+          result.error.kind === 'unavailable' &&
+          source &&
+          csrfToken &&
+          opened.viewer.accountId === accountId ? (
+            <HostedWithdrawalEntry
+              owner={opened}
+              bookHref={bookHref}
+              source={source}
+              csrfToken={csrfToken}
+              locale={locale}
+            >
               {recovery}
             </HostedWithdrawalEntry>
           ) : (

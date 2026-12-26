@@ -4,7 +4,10 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import type { Locale } from '../../../paraglide/runtime.js';
+import { EditionReadingOptions } from './edition-reading';
+import { workDescription } from '../../pages/work-shelf';
 import type { SelectedContext } from '@rezics/composition';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
 import type { Reader } from '../../../subject/reader';
@@ -214,6 +217,7 @@ export function LiteraryNativeWindow({
     locale,
     reader.spoilerLevel,
   );
+  const [selected, setSelected] = useState<string>();
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
@@ -289,6 +293,21 @@ export function LiteraryNativeWindow({
               : [];
             const edition = editionList && literaryGrain(row.type, definitions) === 'edition';
             const notes = edition ? filter.notes(row) : [];
+            const sameTitle = edition ? rows.filter(({ row: other }) => other.label.text === row.label.text) : [];
+            const duplicate = sameTitle.length > 1;
+            const description = (duplicate || label === rootLabel) && workDescription(row.description, label);
+            const repeated =
+              duplicate &&
+              sameTitle.some(
+                ({ row: other }) =>
+                  other.key !== row.key &&
+                  other.description?.value === row.description?.value &&
+                  filter.notes(other).join(' · ') === notes.join(' · '),
+              );
+            const readingKey =
+              edition && comparison ? JSON.stringify([row.key, row.id, filter.selectionKey]) : undefined;
+            const titleId = literaryFocusId(rowFocus);
+            const infoId = titleId + '-edition';
             const evidence = !compact && (
               <>
                 {!edition && (type.text || row.label.lang) && (
@@ -322,7 +341,7 @@ export function LiteraryNativeWindow({
                 )}
                 <li
                   data-statement-id={row.statement.id}
-                  className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
+                  className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 scroll-my-20 space-y-3 py-4 sm:py-5'}
                 >
                   {edition ? (
                     <div className="flex min-w-0 items-start gap-4">
@@ -334,19 +353,45 @@ export function LiteraryNativeWindow({
                         decorative
                         src={coverSrc}
                       />
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <a
-                          id={literaryFocusId(rowFocus)}
-                          href={href}
-                          lang={row.label.lang}
-                          className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          {label}
-                        </a>
-                        {notes.length > 0 && (
-                          <MetaLine className="block text-sm text-muted-foreground wrap-anywhere" items={notes} />
+                      <div className="grid min-w-0 flex-1 items-start gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <div className="min-w-0 space-y-1.5">
+                          <a
+                            id={titleId}
+                            href={href}
+                            lang={row.label.lang}
+                            aria-describedby={duplicate ? infoId : undefined}
+                            className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {label}
+                          </a>
+                          <div
+                            id={infoId}
+                            className="space-y-1 text-sm text-muted-foreground wrap-anywhere empty:hidden"
+                          >
+                            {description}
+                            {notes.length > 0 && <MetaLine className="block" items={notes} />}
+                            {repeated && (
+                              <span>
+                                {m.literary_edition_chapters_entry(
+                                  { number: rows.findIndex((item) => item.row.key === row.key) + 1 },
+                                  o,
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {readingKey && (
+                          <EditionReadingOptions
+                            edition={row.id}
+                            titleId={titleId}
+                            infoId={infoId}
+                            locale={locale as Locale}
+                            returnTo={rowReturn}
+                            open={selected === readingKey}
+                            toggle={() => setSelected(selected === readingKey ? undefined : readingKey)}
+                          />
                         )}
-                        {evidence}
+                        <div className="min-w-0 sm:col-span-2">{evidence}</div>
                       </div>
                     </div>
                   ) : volume ? (

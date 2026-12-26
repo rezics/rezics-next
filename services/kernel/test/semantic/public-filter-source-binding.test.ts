@@ -341,6 +341,98 @@ test('native mixed coverage shares pagination widths while preserving the exact 
   }
 });
 
+test('mixed Feed coverage separates cursor execution from population and keeps each About scope exact', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  try {
+    const initial = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      sort: 'id',
+      descendingId: true,
+      size: 41,
+      pageSize: 20,
+      text: undefined,
+      filterDocument: undefined,
+      filter: { terms: { kind: ['schema:Book', 'subject'] } },
+      overflowProperties: [],
+    };
+    const after = [newId(160), 'schema:Book', 'subject'];
+    const second = { ...initial, after };
+    const third = { ...initial, after: [newId(161), ...after.slice(1)] };
+    const focus = {
+      ...second,
+      text: admitText('architecture'),
+      query: { match: { search_text: { _name: 't0', operator: 'and', query: 'architecture' } } },
+    };
+    const { descendingId: _direction, ...ranked } = focus;
+    const relevance = { ...ranked, sort: 'relevance', after: [2.5, ...after] };
+    const subject = { term: { owner: 'semantic' } };
+    const pin = { prefix: { statements: 'rezics:aboutPost=/posts/' } };
+    const placed = (scope: 'subjects' | 'mixed') => ({
+      ...second,
+      feedIntroductions: scope,
+      filter: {
+        bool: {
+          filter: [
+            initial.filter,
+            scope === 'subjects'
+              ? { bool: { filter: [subject, pin] } }
+              : { bool: { should: [{ bool: { must_not: [subject] } }, pin], minimum_should_match: 1 } },
+          ],
+        },
+      },
+    });
+    const subjects = placed('subjects');
+    const mixed = placed('mixed');
+    const { after: _cursor, descendingId: _directional, ...base } = subjects;
+    const home = { ...base, sort: 'name' };
+    const cases: [object, string | null, boolean, boolean?, boolean?][] = [
+      [initial, 'plain', true],
+      [second, 'plain', false],
+      [third, 'plain', false],
+      [focus, 'plain', false],
+      [relevance, 'plain', false],
+      [{ ...relevance, after: ['2.5', ...after] }, null, false],
+      [{ ...second, after: ['bad', ...after.slice(1)] }, null, false],
+      [{ ...second, after: [after[0], {}, 'subject'] }, null, false],
+      [{ ...second, after: [...after, 'extra'] }, null, false],
+      [{ ...second, descendingId: false }, null, false],
+      [{ ...second, size: 39 }, null, false],
+      [{ ...focus, textField: 'credited_creator' }, null, false],
+      [home, 'subjects', true],
+      [subjects, 'subjects', false],
+      [mixed, 'mixed', false],
+      [{ ...subjects, feedIntroductions: 'mixed' }, null, false],
+      [{ ...subjects, filter: initial.filter }, null, false],
+      [subjects, null, false, false, true],
+      [mixed, null, false, true, false],
+    ];
+    const entries = cases.map(([capture, , , keys = true, dependencies = true]) => ({
+      value: JSON.stringify(tree(capture, 'value')),
+      keys,
+      dependencies,
+    }));
+    const actual = await pool.query<{ scope: string | null; publisher: boolean }>(
+      `WITH inputs AS (
+         SELECT n,value,
+           CASE WHEN keys THEN ARRAY['["property","rezics:aboutPost"]'] ELSE ARRAY[]::text[] END AS coverage,
+           CASE WHEN dependencies THEN '[{"kind":"property","property":"rezics:aboutPost"}]'::jsonb ELSE '[]'::jsonb END AS deps
+         FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY items(entry,n)
+         CROSS JOIN LATERAL jsonb_to_record(entry) AS r(value text,keys boolean,dependencies boolean)
+       ), observed AS MATERIALIZED (
+         SELECT n,semantic.public_filter_feed_domain(value,coverage,deps,false) AS child,
+           semantic.public_filter_feed_domain(value,coverage,deps,true) IS NOT NULL AS publisher
+         FROM inputs
+       ) SELECT CASE WHEN child IS NOT NULL THEN coalesce(child->>'feedIntroductions','plain') END AS scope,publisher
+         FROM observed ORDER BY n`,
+      [JSON.stringify(entries)],
+    );
+    expect(actual.rows).toEqual(cases.map(([, scope, publisher]) => ({ scope, publisher })));
+  } finally {
+    await pool.end();
+  }
+});
+
 test('mixed term population coverage preserves filters, order, and credited search', async () => {
   const pool = createPool(process.env.DATABASE_URL!);
   try {
