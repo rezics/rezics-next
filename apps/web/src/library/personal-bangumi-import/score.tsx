@@ -122,7 +122,7 @@ export function BangumiScoreReviewPanel({
               </ImportDetails>
             </div>
           ) : (
-            <p className="text-sm">{m.library_bangumi_score_question_unavailable({ id: review.native.questionId })}</p>
+            <p className="text-sm">{m.library_bangumi_score_question_unavailable()}</p>
           )}
           <p className="h-auto text-sm [overflow-wrap:anywhere]">
             {current === null

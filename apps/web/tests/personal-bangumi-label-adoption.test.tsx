@@ -374,7 +374,7 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
   const query = host.querySelector<HTMLInputElement>('#bangumi-label-query-0-0')!;
   expect(query.value).toBe('café');
   await click(m.library_bangumi_label_search_owned());
-  await click(m.library_bangumi_label_use_existing({ name: 'café', revision: 3 }));
+  await click(m.library_bangumi_label_use_existing({ name: 'café' }));
   await click(m.library_bangumi_label_review_mapping());
   expect(fixture.reviewCommands[0]).toMatchObject({
     ordinal: 0,
@@ -382,7 +382,8 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
     mappings: [{ index: 0, target: { labelId } }],
     custody,
   });
-  expect(host.textContent).toContain(m.library_bangumi_label_review_existing({ id: labelId, revision: 3 }));
+  expect(host.textContent).toContain('café');
+  expect(host.querySelector('[data-bangumi-label-target]')?.textContent).not.toContain(labelId);
   expect(host.textContent).toContain('cafe\u0301');
   await click(m.library_bangumi_label_confirm_exact());
   expect(host.textContent).toContain(m.library_bangumi_label_retry_original());
