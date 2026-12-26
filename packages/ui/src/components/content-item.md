@@ -52,6 +52,7 @@ primary hit area; do not wrap an entire preview in `ListRowControl` just to rais
 
 ```tsx
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
 <ContentItem
@@ -77,7 +78,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
         <NativeDisclosureSummary moreLabel="Read more" lessLabel="Show less" />
         <p>The rest of the supplied note appears here.</p>
         <label>
-          <input type="checkbox" name="pinned" /> Pin this note
+          <Checkbox name="pinned" /> Pin this note
         </label>
         <ChoiceField
           aria-label="Chapter"

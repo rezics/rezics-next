@@ -1,6 +1,15 @@
 'use client';
 
-import { useId, type AriaAttributes, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type AriaAttributes,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Field, FieldLabel } from '../shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../shadcn/select';
 import { cn } from '../utils';
@@ -50,6 +59,23 @@ export function ChoiceField<Value extends string>({
   const generatedId = useId();
   const triggerId = id ?? `${generatedId}-trigger`;
   const initial = defaultValue ?? items.find((item) => !item.disabled)?.value;
+  const [draft, setDraft] = useState(initial);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => trigger.current!, []);
+  const controlled = value !== undefined;
+  // Base UI serializes the current value into an input. Reset that value along with the visible label.
+  useEffect(() => {
+    const owner = trigger.current?.form;
+    if (controlled || !owner) return;
+    function reset(event: Event) {
+      queueMicrotask(() => {
+        if (!event.defaultPrevented) setDraft(initial);
+      });
+    }
+    owner.addEventListener('reset', reset);
+    return () => owner.removeEventListener('reset', reset);
+  }, [controlled, form, initial]);
+  const current = controlled ? value : items.some((item) => item.value === draft) ? draft : initial;
   const options = items.map((item) => ({
     ...item,
     value: item.value || null,
@@ -62,15 +88,17 @@ export function ChoiceField<Value extends string>({
       form={form}
       required={required}
       disabled={disabled}
-      value={value === undefined ? undefined : value || null}
-      defaultValue={initial || null}
+      value={current || null}
       onValueChange={(next) => {
         const selected = items.find((item) => item.value === (next ?? ''));
-        if (selected && !selected.disabled) onValueChange?.(selected.value);
+        if (!selected || selected.disabled) return;
+        if (!controlled) setDraft(selected.value);
+        onValueChange?.(selected.value);
       }}
     >
       <SelectTrigger
-        ref={ref}
+        ref={trigger}
+        form={form}
         id={triggerId}
         aria-labelledby={label != null ? generatedId : undefined}
         {...aria}

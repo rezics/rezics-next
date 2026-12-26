@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 import { Button } from '../shadcn/button';
+import { Checkbox } from '../shadcn/checkbox';
 import { sharedRatio } from './cover.tsx';
 import { CoverCard, CoverGrid, CoverRow, type CoverCardLink } from './cover-card.tsx';
 
@@ -409,7 +410,7 @@ function IndependentControlsExample() {
           state={
             <div className="flex min-w-0 flex-col items-start gap-1">
               <label>
-                <input type="checkbox" /> Keep this note private
+                <Checkbox /> Keep this note private
               </label>
               <ChoiceField
                 aria-label="Note visibility"

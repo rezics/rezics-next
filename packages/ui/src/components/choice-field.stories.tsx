@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { dismissed, settled, withSurface } from '../stories/support';
 
@@ -44,5 +44,9 @@ export const RequiredChoice: Story = {
     await expect(form.checkValidity()).toBe(true);
     await expect(new FormData(form).getAll('edition')).toEqual(['first']);
     await expect(field).toHaveFocus();
+    form.reset();
+    await waitFor(() => expect(field).toHaveTextContent('Choose an edition'));
+    await expect(new FormData(form).getAll('edition')).toEqual(['']);
+    await expect(form.checkValidity()).toBe(false);
   },
 };
