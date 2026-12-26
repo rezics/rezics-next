@@ -49,8 +49,15 @@ function load(storage: StoragePort, key: string): Trial[] {
 }
 
 function store(storage: StoragePort, key: string, trials: Trial[]) {
-  if (trials.length) storage.setItem(key, JSON.stringify(trials));
-  else storage.removeItem(key);
+  if (!trials.length) return storage.removeItem(key);
+  // Reserve the two UUIDs, revision pair and language when accepting a visit.
+  // JSON whitespace lets the claim and receipt replace that space in the same
+  // atomic write, even when another part of the tab has filled its quota.
+  const reserve = trials.reduce(
+    (n, { subject, pending }) => n + Math.max(0, 384 - JSON.stringify({ subject, pending }).length),
+    0,
+  );
+  storage.setItem(key, JSON.stringify(trials) + ' '.repeat(reserve));
 }
 
 function guest(source: GamebookSource, storage: StoragePort | undefined, key: string): GamebookSource {

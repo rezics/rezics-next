@@ -87,8 +87,9 @@ reader can reopen it explicitly. Saved IDs never authorize reading its contents.
 
 A [public trial](trial.ts) keeps up to 128 visits and 160 KiB in this tab. It never requests
 account progress. Signing in binds an offer to the first reader who returns to this edition in
-the tab. One storage update claims the trial in place, so a transfer needs no second copy of the
-route. Only the matching reader can accept or discard an offer. A transfer appends the trial as
+the tab. Each trial reserves space for the account and retry receipt inside the same storage item.
+The claim and the receipt can each replace that space in one write even at the tab quota.
+Only the matching reader can accept or discard an offer. A transfer appends the trial as
 another path from the opening. The trial stores its
 operation key and original counters before submission so reloading can verify a lost response.
 An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains

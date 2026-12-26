@@ -26,14 +26,14 @@ function tab() {
 const pick = (session: GamebookSession, index: number) =>
   session.choose([session.snapshot().reading!.passage.options[index]!.id]);
 
-test('sign-in claims the only copy of a guest route even when the tab has no room for a second copy', async () => {
+test('sign-in can claim and transfer a guest route with no remaining tab storage', async () => {
   const { source, scope } = await openStormLedger('en');
   const storage = tab();
   const guest = new GamebookSession(scope, withTrial(source, scope, undefined, storage));
   await guest.open();
   expect(await pick(guest, 0)).toBe(true);
-  storage.leaveSpace(256);
-  const reader = new GamebookSession(scope, withTrial(source, scope, 'reader', storage));
+  storage.leaveSpace(0);
+  const reader = new GamebookSession(scope, withTrial(source, scope, crypto.randomUUID(), storage));
   await reader.open();
   expect(reader.source.offer?.route.cursor).toBe(1);
   expect(withTrial(source, scope, 'other', storage).offer).toBeUndefined();
