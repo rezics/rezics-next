@@ -226,12 +226,12 @@ export const RateBook: Story = {
     const saved = (score: number) => expectRating(bookRatingText(score, getLocale()));
     await saved(8);
     const reopened = await openRating(context);
-    await userEvent.click(reopened.editor.getByRole('button', { name: '8 / 10' }));
+    await userEvent.click(reopened.editor.getByRole('button', { name: /^8\s*\/10$/ }));
     const field = reopened.editor.getByRole('textbox');
     await expect(field).toHaveFocus();
     await userEvent.keyboard('2.25{Enter}');
     const rounded = reopened.editor.getByRole('button', {
-      name: new Intl.NumberFormat(getLocale()).format(2.5) + ' / 10',
+      name: new Intl.NumberFormat(getLocale()).format(2.5) + ' /10',
     });
     await expect(rounded).toHaveFocus();
     await userEvent.click(rounded);

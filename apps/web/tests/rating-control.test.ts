@@ -129,7 +129,9 @@ test.each([
     expect(range.getAttribute('aria-valuenow')).toBe(String(units ?? 0));
     expect(range.disabled).toBe(pending);
     expect(range.getAttribute('tabindex')).not.toBe('-1');
-    expect(control.querySelector('[data-slot=rating-control-value]')?.textContent).toBe(value);
+    const score = control.querySelector<HTMLButtonElement>('[data-slot=rating-control-value]')!;
+    expect(score.textContent).toBe(value.replace(' / ', '/'));
+    expect(score.disabled).toBe(pending);
     expect(control.querySelectorAll('[aria-valuetext]')).toHaveLength(1);
     expect(control.querySelector('[role="group"][aria-label], [role="group"][aria-labelledby]')).toBeNull();
     expect(range.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(String(pending));
@@ -137,7 +139,6 @@ test.each([
     const actions = [...control.querySelectorAll('button')];
     const save = m.subject_rating_control_save({}, options);
     const clear = m.subject_rating_control_clear({}, options);
-    expect(actions.find((button) => button.textContent === value)?.disabled).toBe(pending);
     expect(actions.find((button) => button.textContent === save)?.disabled).toBe(true);
     expect(actions.find((button) => button.textContent === clear)?.disabled).toBe(pending || units === null);
     for (const action of actions) expect(action.type).toBe('button');

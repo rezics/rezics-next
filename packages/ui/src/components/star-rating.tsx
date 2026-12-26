@@ -1,7 +1,5 @@
-import { Pencil, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { startTransition, useRef, useState, type PointerEvent } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '../utils.ts';
 
 const stars = [0, 1, 2, 3, 4] as const;
@@ -13,16 +11,11 @@ function pointerUnits(event: PointerEvent<HTMLInputElement>) {
   return Math.max(0, Math.min(quarters, Math.ceil(fraction * quarters)));
 }
 
-function decimal(raw: string) {
+function typedUnits(raw: string) {
   const text = raw.normalize('NFKC').trim().replace(',', '.');
   if (!/^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(text)) return null;
   const value = Number(text);
-  return Number.isFinite(value) ? value : null;
-}
-
-function typedUnits(raw: string) {
-  const value = decimal(raw);
-  return value === null ? null : Math.max(0, Math.min(quarters, Math.round(value * 2)));
+  return Number.isFinite(value) ? Math.max(0, Math.min(quarters, Math.round(value * 2))) : null;
 }
 
 function selectScore(input: HTMLInputElement | null) {
@@ -54,9 +47,10 @@ export function StarRating({
   const [preview, setPreview] = useState<number | null>(null);
   const [editing, setEditing] = useState<{ text: string; original: number | null } | null>(null);
   const returnFocus = useRef(false);
-  const shown = disabled || editing ? units : (preview ?? units);
+  const shown = editing ? (units ?? editing.original) : disabled ? units : (preview ?? units);
   const number = new Intl.NumberFormat(locale);
-  const score = (value: number) => number.format(value / 2) + ' / ' + number.format(10);
+  const displayed = shown === null ? '' : number.format(shown / 2);
+  const maximum = number.format(10);
   const choose = (next: number) => {
     setPreview(null);
     if (!disabled && next !== units) onChange(next);
@@ -100,7 +94,7 @@ export function StarRating({
           value={units ?? 0}
           aria-label={label}
           aria-valuenow={units ?? 0}
-          aria-valuetext={units === null ? unrated : score(units)}
+          aria-valuetext={units === null ? unrated : number.format(units / 2) + ' / ' + maximum}
           disabled={disabled}
           className="absolute inset-0 m-0 size-full cursor-pointer touch-pan-y opacity-0 disabled:cursor-default"
           onChange={(event) => choose(event.currentTarget.valueAsNumber)}
@@ -143,17 +137,21 @@ export function StarRating({
           onBlur={() => setPreview(null)}
         />
       </div>
-      <div className="flex min-h-11 items-center justify-center gap-2 tabular-nums">
+      <div className="flex min-h-11 items-center justify-center tabular-nums">
+        <span className="sr-only" id={id + '-hint'}>
+          {scaleLabel}
+        </span>
         {editing && !disabled ? (
-          <>
-            <Input
+          <label className="inline-flex min-h-11 cursor-text items-baseline gap-0.5 py-1.5">
+            <input
               ref={selectScore}
               type="text"
               inputMode="decimal"
               autoComplete="off"
               aria-label={label}
               aria-describedby={id + '-hint'}
-              className="h-11 w-24 rounded-xl px-2 text-center text-2xl font-semibold md:text-2xl"
+              className="w-auto max-w-32 min-w-[1ch] appearance-none field-sizing-content border-0 bg-transparent p-0 text-end text-2xl font-semibold outline-none focus:ring-0"
+              size={Math.max(1, editing.text.length)}
               value={editing.text}
               onChange={(event) => {
                 const text = event.currentTarget.value;
@@ -170,42 +168,39 @@ export function StarRating({
                 finish(event.key === 'Escape', true);
               }}
             />
-            <span id={id + '-hint'} className="text-sm text-muted-foreground">
-              {units === null
-                ? scaleLabel
-                : decimal(editing.text) === units / 2
-                  ? '/ ' + number.format(10)
-                  : '→ ' + score(units)}
+            <span aria-hidden className="text-sm text-muted-foreground">
+              /{maximum}
             </span>
-          </>
+          </label>
         ) : (
-          <Button
+          <button
             type="button"
-            variant="ghost"
+            data-slot="rating-control-value"
             ref={(button) => {
               if (!button || !returnFocus.current) return;
               returnFocus.current = false;
               button.focus({ preventScroll: true });
             }}
             disabled={disabled}
-            className="h-auto min-h-11 gap-2"
+            className="group/score inline-flex min-h-11 cursor-text items-baseline gap-0.5 px-3 py-1.5 focus-visible:outline-none disabled:cursor-default"
             onClick={() => {
               setPreview(null);
               setEditing({ text: units === null ? '' : number.format(units / 2), original: units });
             }}
           >
-            <span data-slot="rating-control-value" dir="auto">
-              {shown === null ? (
-                unrated
-              ) : (
-                <>
-                  <strong className="text-2xl font-semibold">{number.format(shown / 2)}</strong>
-                  <span className="text-sm text-muted-foreground"> / {number.format(10)}</span>
-                </>
-              )}
-            </span>
-            <Pencil aria-hidden className="size-3.5 text-muted-foreground" />
-          </Button>
+            {shown === null ? (
+              <span className="self-center text-sm text-muted-foreground underline-offset-4 group-focus-visible/score:underline">
+                {unrated}
+              </span>
+            ) : (
+              <>
+                <strong className="text-2xl font-semibold decoration-1 underline-offset-4 group-focus-visible/score:underline">
+                  {displayed}
+                </strong>
+                <span className="text-sm text-muted-foreground">/{maximum}</span>
+              </>
+            )}
+          </button>
         )}
       </div>
     </div>
