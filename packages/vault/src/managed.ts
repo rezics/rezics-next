@@ -20,6 +20,7 @@ export async function openManaged(
   account: string,
   copyId: string,
   previous: Profile | undefined,
+  temporary: boolean,
   current: () => boolean,
 ) {
   const pair = await crypto.subtle.generateKey(
@@ -28,14 +29,17 @@ export async function openManaged(
     ['encrypt', 'decrypt'],
   );
   const recipient = base64(await crypto.subtle.exportKey('spki', pair.publicKey));
-  const destroyKey = await createDestruction(host, copyId);
+  // A returning installation only accepts its existing profile. It cannot
+  // create Personal, and does not need a new local destruction authority.
+  const destroyKey = previous ? undefined : await createDestruction(host, copyId);
   // Retain the key on an ambiguous failure. A lost reply may follow a committed creation.
   const result = await server.request<ManagedRelease>('/login/managed', 'POST', {
     recipient,
     destroyKey,
     expected: previous?.id,
+    temporary,
   });
-  if (!result.created) await forgetDestruction(destroyKey, copyId);
+  if (destroyKey && !result.created) await forgetDestruction(destroyKey, copyId);
   const { account: subject, ...profile } = result.profile;
   if (
     subject !== account ||

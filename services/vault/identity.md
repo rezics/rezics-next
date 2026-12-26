@@ -101,6 +101,10 @@ purpose. The transaction records the release, creates Personal once under the im
 protection ID and commits its public destruction key. The client keeps the destruction code
 encrypted on the creating installation outside Sync and portable exports. If the reply is lost,
 start a new pairing. The original local installation can retrieve the code after reconnecting.
+Returning installations supply their expected profile ID instead of a new destruction key.
+On an already connected copy, desktop passkey verification uses a separate in-memory approval.
+The picker ends it when it closes. Sync caps it at three minutes even if the popup disappears
+before sign-out and leaves the manager's encrypted ticket unchanged.
 
 Keep the custody keys in separate protected storage outside database backups. A restored service
 needs the original values. Replacing either without rewrapping strands managed profiles. Keep

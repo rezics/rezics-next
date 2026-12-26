@@ -95,7 +95,7 @@ export async function release(
   s: Session,
   profile: Identity,
   digest: string,
-  input: { recipient: string; destroyKey: string; expected?: string },
+  input: { recipient: string; destroyKey?: string; expected?: string; temporary: boolean },
   created: boolean,
 ): Promise<ManagedRelease> {
   requireThat(!input.expected || input.expected === profile.id, 409);
@@ -124,13 +124,18 @@ export async function release(
       key.fill(0);
     }
   };
-  if (created) await create(s, profile.protectionId, input.destroyKey);
+  if (created) {
+    requireThat(input.destroyKey && !input.temporary, 409);
+    await create(s, profile.protectionId, input.destroyKey);
+  }
   const result = { created, profile, content: await encrypt('content'), authority: await encrypt('authority') };
   requireThat(
     await tx.first(
-      `UPDATE vault_sessions SET released=clock_timestamp()
+      `UPDATE vault_sessions SET released=clock_timestamp(),
+       expires=CASE WHEN $2 THEN LEAST(expires,clock_timestamp()+interval '3 minutes') ELSE expires END
     WHERE digest=$1 AND expires>clock_timestamp() AND released IS NULL RETURNING digest`,
       digest,
+      input.temporary,
     ),
     401,
   );

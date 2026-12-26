@@ -361,6 +361,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       previous.profile?.protectionId !== current.profile?.protectionId ||
       previous.deviceLock?.id !== current.deviceLock?.id ||
       previous.profile?.wrappedKey !== current.profile?.wrappedKey ||
+      previous.archivePassword !== current.archivePassword ||
       previous.server !== current.server ||
       previous.ticket?.ciphertext !== current.ticket?.ciphertext
     ) {
@@ -552,9 +553,11 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         detach();
         status = 'account-paused';
       } else if (e instanceof Refused && (e.status === 401 || e.status === 423)) {
+        const expiredPicker = temporary && e.status === 401 && !!store.state.ticket;
         stop();
         await client.lock();
         status = 'sign-in';
+        if (expiredPicker) throw e;
         const d = store.state;
         // A fresh identity still requires an explicit browser approval. Never reuse a revoked ID.
         await persist(d, {
@@ -854,11 +857,14 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     let prepared: Disk['deviceLock'];
     const valid = () => entered === generation && staged === store.state && attempt === pairing;
     try {
-      const profile = await openManaged(host, server, account, source.copyId, source.profile, valid);
+      // Verifying a website request must not replace a live manager's ticket
+      // and lock other tabs with pending edits. Keep this approval in memory.
+      const picker = provider && !!(source.profile && source.ticket && source.lastSync);
+      const profile = await openManaged(host, server, account, source.copyId, source.profile, picker, valid);
       if (!valid() || (await host.signingKey()) !== profile.signingKey) throw Error('Start sign-in again.');
       for (const r of source.replicas) await verifyDirectory(host, profile, r.directory);
-      const next: Disk = { ...source, account, server: server.server, profile };
-      await saveTicket(server, next);
+      const next: Disk = picker ? source : { ...source, account, server: server.server, profile };
+      if (!picker) await saveTicket(server, next);
       // Publish the first complete download at once. A returning installation
       // keeps its independent queue and can render before the next sync.
       let initial = next;
@@ -875,7 +881,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         if (!valid() || checkLock()) throw Error('Start sign-in again.');
         initial.deviceLock = prepared;
       }
-      await write(staged, initial, staged !== source);
+      if (!picker) await write(staged, initial, staged !== source);
       prepared = undefined;
       if (entered !== generation || attempt !== pairing || store.state !== initial) throw Error('Vault locked.');
       pairing = undefined;
@@ -883,6 +889,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       if (!provider) rememberLock(false);
       await render();
       if (entered !== generation) throw Error('Vault locked.');
+      temporary = picker;
       watch(server);
     } catch (e) {
       if (prepared && store.state.deviceLock?.id !== prepared.id) await discardDevice(prepared).catch(() => {});
