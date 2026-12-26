@@ -4,6 +4,18 @@ import { useContext, useId, useState, type ReactElement, type ReactNode } from '
 import { SpoilerMediaConcealed } from './media-image-sources.ts';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../shadcn/hover-card.tsx';
 
+const returning = new WeakSet<HTMLElement>();
+
+/** Restoring a link on Back should leave nearby destinations available for the next gesture. */
+export function focusWithoutResourcePreview(target: HTMLElement, options?: FocusOptions) {
+  returning.add(target);
+  try {
+    target.focus(options);
+  } finally {
+    returning.delete(target);
+  }
+}
+
 export type ResourcePreviewData = {
   title: string;
   lang?: string | undefined;
@@ -35,7 +47,14 @@ function PreviewCard({ children, title, lang, subtitle, description, description
   const [open, setOpen] = useState(false);
   return (
     <HoverCard onOpenChange={setOpen}>
-      <HoverCardTrigger render={children} delay={350} aria-describedby={open ? id : undefined} />
+      <HoverCardTrigger
+        render={children}
+        delay={350}
+        aria-describedby={open ? id : undefined}
+        onFocus={(event) => {
+          if (returning.has(event.currentTarget)) event.preventBaseUIHandler();
+        }}
+      />
       <HoverCardContent
         id={id}
         role="tooltip"

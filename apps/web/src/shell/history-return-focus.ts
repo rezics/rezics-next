@@ -1,3 +1,4 @@
+import { focusWithoutResourcePreview } from '@rezics/ui/resource-preview';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { browserSessionOwner } from '../session/browser-state';
@@ -241,7 +242,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
       const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement) && !restoredLink?.isConnected) {
         if (remounts) restoredLink = target;
-        target.focus({ preventScroll: true });
+        focusWithoutResourcePreview(target, { preventScroll: true });
         if (viewportTop !== undefined && target === document.activeElement) {
           const delta = target.getBoundingClientRect().top - viewportTop;
           document.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
@@ -253,7 +254,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
       (link) => link.dataset.historyReturnKey === linkKey,
     );
-    (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
+    if (opener) focusWithoutResourcePreview(opener);
+    else page.querySelector<HTMLElement>('[data-history-return-heading]')?.focus();
   }
 
   return {
