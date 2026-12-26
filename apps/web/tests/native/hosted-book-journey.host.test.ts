@@ -254,7 +254,7 @@ async function saveBookAndFindReadAction(
   await page.getByRole('option', { name: plannedLabel, exact: true }).click();
   const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
   await receipt.waitFor({ state: 'visible' });
-  expect(await receipt.innerText()).toBe(m.library_subject_state_saved({ state: plannedLabel }, options));
+  expect(await receipt.innerText()).toContain(m.library_subject_state_saved({ state: plannedLabel }, options));
 
   const query = { view: 'FULL' as const };
   const [memberEntry, authorEntry] = await Promise.all([
@@ -263,6 +263,11 @@ async function saveBookAndFindReadAction(
   ]);
   expect(memberEntry.status).toBe(200);
   expect(memberEntry.data?.libraryEntry).toMatchObject({ subjectId: control.subjectId, state: planned.id });
+  expect(await receipt.innerText()).toContain(
+    memberEntry.data?.libraryEntry.audience === 'public'
+      ? m.library_visibility_public({}, options)
+      : m.library_visibility_private({}, options),
+  );
   expect(authorEntry.status).toBe(404);
 
   return bookReadAction(page, control.subjectId, locale);

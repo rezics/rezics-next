@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, BookmarkPlus } from 'lucide-react';
+import { ListTodo, ListCheck, ListPlus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
@@ -184,12 +184,12 @@ function useWishControl({
               if (isCurrent()) choice.add(target);
             }}
           >
-            <BookmarkPlus aria-hidden="true" />
+            <ListPlus aria-hidden="true" />
             {m.library_wishlist_add()}
           </Button>
         )}
         <a className={link} href={shelfHref(locale, { label: target.id })}>
-          {assignment ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
+          {assignment ? <ListCheck aria-hidden="true" /> : <ListTodo aria-hidden="true" />}
           {assignment ? m.library_wishlist_saved() : m.library_wishlist()}
           {target.name !== m.library_wishlist() && <bdi> · {target.name}</bdi>}
         </a>
@@ -219,7 +219,7 @@ function useWishControl({
         title={m.library_wishlist()}
         onClick={() => setOpen(true)}
       >
-        <Bookmark aria-hidden="true" />
+        <ListTodo aria-hidden="true" />
         <span className={compact ? 'max-md:sr-only' : undefined}>{m.library_wishlist()}</span>
       </Button>
     );

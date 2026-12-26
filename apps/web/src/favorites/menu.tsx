@@ -5,7 +5,8 @@ import { useContext, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { websiteSignInHref } from '../session/return-target';
 import { SaveDialog, SavedPagesContext } from './save-dialog';
-import { useBookmark } from './toggle';
+import { announceSavedLink, useBookmark } from './toggle';
+import type { FavoriteStates } from './contract';
 import { useOperationAdmission } from '../kernel/exposure';
 export { SavedPagesContext };
 
@@ -14,7 +15,7 @@ type Location = {
   triggerRef: RefObject<HTMLButtonElement | null>;
   children: (entries?: MenuEntry[]) => ReactNode;
   source?: string | undefined;
-  bookmarkState?: { batch: string | null | undefined; refreshing: boolean } | undefined;
+  bookmarkState?: { batch: FavoriteStates['favorite'] | undefined; refreshing: boolean } | undefined;
 };
 type Props = Location & { target: CollectionTarget; listOnly: boolean };
 
@@ -55,7 +56,9 @@ export function FavoriteMenu({
           disabled: false,
           label: saved ? m.favorites_saved() : m.favorites_save(),
           toggle: () => {
-            if (location.current()) preview.change(key, saved ? undefined : 'private');
+            if (!location.current()) return;
+            preview.change(key, saved ? undefined : 'private');
+            announceSavedLink(saved, saved ? undefined : 'private');
           },
         }}
       />
@@ -70,7 +73,6 @@ function Current(props: Props) {
 }
 function BookmarkActions(props: Props & { add: boolean }) {
   const bookmark = useBookmark(props.target, props.current, {
-    announce: true,
     source: props.source,
     ...props.bookmarkState,
   });
@@ -91,7 +93,7 @@ function Actions({
     entries.push({
       type: 'item',
       icon: <Bookmark fill={bookmark.saved ? 'currentColor' : 'none'} />,
-      label: bookmark.label,
+      label: bookmark.saved ? m.favorites_unsave_link() : bookmark.label,
       disabled: bookmark.disabled,
       onSelect: bookmark.toggle,
     });

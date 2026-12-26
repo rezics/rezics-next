@@ -95,11 +95,13 @@ const threadAction = 'ui-control-sm px-2 sm:px-3';
 export function useThreadFavorite(postId?: string) {
   const context = useContext(FavoritesContext);
   if (!context?.reader.csrfToken) return null;
-  const saved = context.states
-    ? postId
-      ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
-      : (context.states.favorite?.id ?? null)
-    : undefined;
+  const post = postId ? context.states?.posts.find((entry) => entry.postId === postId) : undefined;
+  const saved =
+    postId && context.states
+      ? post
+        ? { id: post.favoriteId, audience: post.audience }
+        : null
+      : context.states?.favorite;
   return {
     threadId: context.threadId,
     key: JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId]),
@@ -163,7 +165,7 @@ type ThreadSaveProps = {
   current: () => boolean;
 } & (
   | { placement: 'card'; className: string }
-  | { placement: 'thread'; refreshing: boolean; saved: string | null | undefined }
+  | { placement: 'thread'; refreshing: boolean; saved: FavoriteStates['favorite'] | undefined }
 );
 
 export function ThreadSaveButton(props: ThreadSaveProps) {

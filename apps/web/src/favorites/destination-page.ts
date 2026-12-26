@@ -10,8 +10,9 @@ export async function loadSaveDestinationPage(
   env: Partial<SessionEnv>,
   subject: string,
   cursor?: string,
+  subjectId?: string,
 ) {
-  const page = await loadSubjectLibraryCollections(client, request, env, cursor);
+  const page = await loadSubjectLibraryCollections(client, request, env, cursor, subjectId ? { subjectId } : undefined);
   if (!page.provenance || page.provenance.viewer !== subject || !page.provenance.csrfToken)
     return { state: 'failed' } as const;
   if (page.state === 'expired') return { state: 'expired' } as const;
@@ -22,11 +23,18 @@ export async function loadSaveDestinationPage(
     state: 'loaded' as const,
     readerOrigin: { subject, csrfFingerprint: await privateReaderFingerprint(page.provenance.csrfToken) },
     destinations: page.collections.flatMap(
-      ({ curatorAccountId, membershipKind, builtinKind, id, title, visibility }) => {
+      ({ curatorAccountId, membershipKind, builtinKind, id, title, visibility, previewSubjectId }) => {
         if (curatorAccountId !== subject || membershipKind !== 'curated' || builtinKind !== undefined || !visibility)
           return [];
         // The Library chooser substitutes the ID when there is no title. Leave localization to the dialog.
-        return [{ id, visibility, title: title === id || !title.trim() ? '' : title }];
+        return [
+          {
+            id,
+            visibility,
+            title: title === id || !title.trim() ? '' : title,
+            ...(subjectId && previewSubjectId === subjectId ? { included: true as const } : {}),
+          },
+        ];
       },
     ),
     next: page.next ?? null,

@@ -175,7 +175,14 @@ export const ToggleSavedRealm: Story = {
       const list = await dialog.findByRole('radio', { name: new RegExp(destination.title) });
       await userEvent.click(list);
       await userEvent.click(
-        dialog.getByRole('button', { name: confirm ? m.library_subject_add_confirm() : m.action_cancel() }),
+        dialog.getByRole('button', {
+          name:
+            step === 'repeat'
+              ? m.library_subject_chooser_repeat()
+              : confirm
+                ? m.library_subject_add_confirm()
+                : m.action_cancel(),
+        }),
       );
       if (step === 'retry') {
         const retry = await dialog.findByRole('button', { name: m.library_collection_add_retry_action() });
@@ -186,7 +193,7 @@ export const ToggleSavedRealm: Story = {
       await waitFor(() => expect(more()).toHaveFocus());
       if (!confirm) await expect(placementCount()).toBe(0);
     }
-    await open(m.favorites_saved());
+    await open(m.favorites_unsave_link());
     await waitFor(() => expect(savedAudience()).toBeUndefined());
     await expect(placementCount()).toBe(2);
   },
