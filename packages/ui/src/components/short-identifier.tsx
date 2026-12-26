@@ -11,7 +11,7 @@ export function identityPeers<T>(
   id: (item: T) => string,
   visible: (item: T, index: number) => readonly (string | number | boolean | null | undefined)[],
 ) {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, Set<string>>();
   const peers = new Map<string, readonly string[]>();
   for (const [index, item] of items.entries()) {
     const key = JSON.stringify(
@@ -20,17 +20,32 @@ export function identityPeers<T>(
       ),
     );
     const group = groups.get(key);
-    if (group) group.push(id(item));
-    else groups.set(key, [id(item)]);
+    if (group) group.add(id(item));
+    else groups.set(key, new Set([id(item)]));
   }
   for (const group of groups.values()) {
-    if (group.length > 1) for (const value of group) peers.set(value, group);
+    if (group.size < 2) continue;
+    const ids = [...group];
+    for (const value of ids) {
+      const earlier = peers.get(value);
+      peers.set(value, earlier ? [...new Set([...earlier, ...ids])] : ids);
+    }
   }
   return peers;
 }
 
 /** Keep readable slugs intact. Only compare identities already disclosed together. */
-export function shortenIdentifier(value: string, peers: readonly string[] = []): string {
+export function shortenIdentifier(value: string, peers: readonly string[] = [], prefixLength?: number): string {
+  // Prefix lookups need a contiguous, searchable value in the choice and its confirmation.
+  if (prefixLength && prefixLength > 0 && Number.isInteger(prefixLength)) {
+    let length = prefixLength;
+    for (const peer of peers) {
+      if (peer === value || !peer.startsWith(value.slice(0, length))) continue;
+      while (length < value.length && peer[length] === value[length]) length++;
+      if (length < value.length) length++;
+    }
+    return value.slice(0, length);
+  }
   if (value.length <= 16 || !/^[\w.:-]+$/.test(value)) return value;
   if (value.length <= 32 && /[-_.:]/.test(value) && !/^[a-f\d-]+$/i.test(value)) return value;
 
@@ -65,6 +80,8 @@ export type ShortIdentifierProps = {
   label?: string | undefined;
   /** Show the exact value for explicit inspection or verification. */
   full?: boolean | undefined;
+  /** Minimum shared search convention for surfaces that accept an ID prefix. */
+  prefixLength?: number | undefined;
   className?: string | undefined;
   labels: { copy: string; copied: string; failed: string };
 };
@@ -73,8 +90,8 @@ export function ShortIdentifier(props: ShortIdentifierProps) {
   return <Identifier key={props.value} {...props} />;
 }
 
-function Identifier({ value, peers, label, full, labels, className }: ShortIdentifierProps) {
-  const displayed = full ? value : shortenIdentifier(value, peers);
+function Identifier({ value, peers, label, full, prefixLength, labels, className }: ShortIdentifierProps) {
+  const displayed = full ? value : shortenIdentifier(value, peers, prefixLength);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<'pending' | 'copied' | 'failed' | null>(null);
   const action = label ? labels.copy + ' · ' + label : labels.copy;

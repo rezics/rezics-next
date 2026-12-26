@@ -206,7 +206,10 @@ Keep this button outside links, labels and other controls. Inside a selection or
 use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
 Short values and readable slugs stay intact. For shared prefixes and suffixes the
 [edition example](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
-shows how differing characters disambiguate records.
+shows how differing characters disambiguate records. Where people search by an established ID prefix,
+set `prefixLength` on the button and pass the same number as the third argument of
+`shortenIdentifier` in the choices. This keeps a contiguous prefix, extending it through the first
+difference among visible peers. Copy still writes the original value.
 
 ## Form fields
 
