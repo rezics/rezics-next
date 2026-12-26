@@ -1598,6 +1598,26 @@ referenced footnotes of the displayed document. Leave the full reader reachable 
 It offers views by fact and by source when citations exist. Opening a use moves focus to the exact value.
 The return control restores the same citation disclosure. A general visit with `#references` starts by source.
 
+**Citation coverage.** On a general Sources visit choose **Coverage** or open `/subjects/{id}/{slug}/sources#coverage`.
+For example, a recording's booklet names a performer on two pages. Both uses count once for that credit.
+If the booklet and the album catalogue both identify the composition, each counts the composition once and neither
+is its only reference. Open **Values** for either entry, **Only reference** for a smaller set citing that
+entry alone, or **No citations shown** for gaps. **View fact** opens the exact selected value with its locators.
+**Back to coverage** returns to that value in the expanded group. In **By fact**, the field finder gives
+the cited fraction for fields with a mixture of cited and uncited values.
+
+This [analysis](entity-analysis.md) counts displayed statements in this Subject reading, including separate
+values of the same field. It uses the numbered bibliography above. Reference counts may overlap, and
+different entries can describe the same source. Count only citations attached to a value. A cited work,
+provider credit, or external link cannot support a statement just by appearing on the page. No citation
+shown means the reader sees none here. Visibility and source quality cannot be inferred from these counts.
+
+Use the current reader, language, Context, rank and spoiler selection. Start in field order and stop before
+a value would exceed 100 values or 200 displayed citation parts in total. Mark a partial comparison, or
+show an unavailable comparison if the first value cannot fit. **By fact** keeps the full reading. Reuse
+the existing bibliography in memory, with one expanded group and no additional requests. A new reading
+retires the comparison and its return target. Focused synopsis visits keep their own evidence.
+
 Keep the selected synopsis separate from a general Sources visit. Only the active disclosed passage can publish
 its statement, footnotes and correction controls to this Subject’s footer. Switching languages or candidates,
 hiding the passage or replacing the reading retires the previous selection. The [exact reading](#exact-selected-synopsis-sources-contract)
