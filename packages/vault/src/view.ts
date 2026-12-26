@@ -7,6 +7,7 @@ export {
   restoreWrites,
   discloses,
   selectableFields,
+  relatedMethods,
   type RestoreSource,
 } from './restore';
 export { credentialVersion, indexVersion, passwordPage } from './credentials';

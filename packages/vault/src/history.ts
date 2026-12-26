@@ -55,7 +55,7 @@ export async function decrypt(
 ): Promise<Entry> {
   const { id, item, parents, restoredFrom } = r;
   const actor = 'actor' in batch ? batch.actor : profile;
-  const moment = { actor, recorded: 'recorded' in batch ? batch.recorded : batch.created };
+  const moment = { id: batch.id, actor, recorded: 'recorded' in batch ? batch.recorded : batch.created };
   if (!r.ciphertext) {
     // Keep the edge so destroying this value can never revive its predecessor.
     return {

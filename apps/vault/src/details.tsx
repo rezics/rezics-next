@@ -10,7 +10,7 @@ import { useId, useRef, useState } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
 import { ArrowDown, ArrowUpRight, CircleCheck, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
-import type { Attachment, Entry, Scope, View } from '@rezics/vault';
+import type { Attachment, Entry, RestoreRequest, Scope, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { date, Failure, kinds, useClient, useTask, Value } from './ui';
@@ -239,7 +239,7 @@ export function Details({
 }) {
   const client = useClient();
   const { pending, error, run } = useTask();
-  const [restore, selectRestore] = useState<string>();
+  const [restore, selectRestore] = useState<RestoreRequest>();
   const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
@@ -344,17 +344,19 @@ export function Details({
                     disabled={pending}
                     onClick={() =>
                       row.deleted && !conflict
-                        ? selectRestore(row.id)
-                        : run(() =>
-                            client.save(view.directory.id, [
-                              {
-                                item: row.item,
-                                parents: rows.map((e) => e.id),
-                                value: row.value,
-                                deleted: conflict || !row.deleted,
-                              },
-                            ]),
-                          )
+                        ? selectRestore({ mode: 'trash', source: row.id })
+                        : !conflict && (row.value.kind === 'login' || row.value.kind === 'passkey')
+                          ? selectRestore({ mode: 'discard', source: row.id })
+                          : run(() =>
+                              client.save(view.directory.id, [
+                                {
+                                  item: row.item,
+                                  parents: rows.map((e) => e.id),
+                                  value: row.value,
+                                  deleted: conflict || !row.deleted,
+                                },
+                              ]),
+                            )
                     }
                   >
                     {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
@@ -369,7 +371,7 @@ export function Details({
       {restore && (
         <RestoreDialog
           view={view}
-          request={{ mode: 'trash', source: restore }}
+          request={restore}
           close={() => selectRestore(undefined)}
           done={() => selectRestore(undefined)}
         />

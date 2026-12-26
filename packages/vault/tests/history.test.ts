@@ -166,6 +166,33 @@ test('undoing an import preserves later edits, registrations and conflicts', asy
   expect(preview.skipped.map((e) => e.reason)).toEqual(['later', 'later', 'conflict', 'passkey']);
 });
 
+test('undoing a login deletion leaves passwords retired in earlier commits in trash', async () => {
+  const { write, timeline, profile } = await ledger();
+  const drafts = splitLogin({ item, parents: [], value: { kind: 'login', title: 'Mail', secret: 'current' } });
+  const old = { ...drafts[1]!, item: crypto.randomUUID(), value: { ...drafts[1]!.value, secret: 'retired' } };
+  const batch = await write(...drafts, old);
+  await write({ ...old, parents: [batch.revisions[2]!.id], deleted: true });
+  const t = timeline();
+  const live = await t.project();
+  const key: Entry = {
+    ...entry('Key', [], crypto.randomUUID()),
+    value: { kind: 'passkey', title: 'Key', account: item },
+  };
+  const view = { ...live, heads: [...live.heads, key] };
+  const remove = await prepareRestore(t, view, profile.id, { mode: 'discard', source: batch.revisions[0]!.id });
+  expect(remove.preview.skipped).toEqual([{ item: key.item, title: 'Key', reason: 'passkey' }]);
+  expect(remove.plan.map((e) => e.item)).toEqual([item, drafts[1]!.item]);
+  const trash = await write(...remove.plan);
+  const saved = timeline(),
+    after = await saved.project();
+  const request = { mode: 'trash' as const, source: trash.revisions[0]!.id };
+  const { preview } = await prepareRestore(saved, after, profile.id, request);
+  const { plan } = await restoreWrites(saved, after, profile.id, preview);
+  expect(plan.map((e) => e.value.secret)).toEqual([undefined, 'current']);
+  const only = await prepareRestore(saved, after, profile.id, { ...request, includeMethods: false });
+  expect(only.plan.map((e) => e.item)).toEqual([item]);
+});
+
 test('reader replacement without changing the number of grants invalidates a restore decision', async () => {
   const old = entry('Before');
   const latest = entry('After', [old]);

@@ -521,7 +521,7 @@ function indexed(view: View): View {
       const entry = indexVersion(
         {
           ...row,
-          moment: { actor: m.actor, recorded: m.recorded },
+          moment: { id: m.id, actor: m.actor, recorded: m.recorded },
           credentialVersion: credentialVersion(row.id, row.value, row.restoredFrom ? undefined : previous),
         },
         previous,
@@ -1079,7 +1079,7 @@ export function previewClient(scenario: Scenario): Client {
     async entries(key, ids) {
       const history = view(key).history;
       const revisions = history.flatMap((m) => m.entries);
-      return history.flatMap(({ actor, recorded, entries }) =>
+      return history.flatMap(({ id, actor, recorded, entries }) =>
         entries
           .filter((e) => ids.includes(e.id))
           .map((e) =>
@@ -1087,7 +1087,7 @@ export function previewClient(scenario: Scenario): Client {
               ? summary(e)
               : {
                   ...e,
-                  moment: { actor, recorded },
+                  moment: { id, actor, recorded },
                   value:
                     e.value.kind === 'recovery'
                       ? safeContent(

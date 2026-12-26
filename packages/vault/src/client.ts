@@ -91,7 +91,7 @@ export type Content = {
 };
 export type Entry = {
   credential?: Pick<Passkey, 'rpId' | 'credentialId'>;
-  moment?: Pick<Moment, 'actor' | 'recorded'>;
+  moment?: Pick<Moment, 'actor' | 'recorded'> & { id?: string };
   hasSecret?: boolean;
   hasFile?: boolean;
   credentialVersion?: string;
@@ -208,7 +208,7 @@ export type RestoreRequest =
   | { mode: 'undo'; source: string; items?: string[] }
   | { mode: 'password'; source: string; current: string }
   | { mode: 'fields'; source: string; current: string; fields: RestoreField[] }
-  | { mode: 'trash'; source: string };
+  | { mode: 'discard' | 'trash'; source: string; includeMethods?: boolean };
 export type RestoreEffect = {
   item: string;
   title: string;

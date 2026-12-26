@@ -27,9 +27,6 @@ export function library(view: View) {
   const passkeys = new Set<string>();
   const children = new Map<string, Entry[]>();
   for (const [item, versions] of groups) {
-    for (const e of versions) {
-      if (liveItem(e) && e.value.kind === 'passkey' && e.value.account) passkeys.add(e.value.account);
-    }
     if (versions.length !== 1) {
       conflicts.add(item);
       continue;
@@ -37,6 +34,7 @@ export function library(view: View) {
     const entry = versions[0]!;
     const account = entry.value.account;
     if (!account || !liveItem(entry)) continue;
+    if (entry.value.kind === 'passkey' && entry.credential) passkeys.add(account);
     const parent = groups.get(account);
     if (parent?.length !== 1 || !liveItem(parent[0]!) || parent[0]!.value.kind !== 'login') continue;
     const rows = children.get(account) ?? [];

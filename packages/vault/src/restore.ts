@@ -35,6 +35,18 @@ const stale = () => Error('The preview changed. Check the differences and reader
 const blocked = (e: Entry) => e.invalid || e.destroyed || e.redacted;
 const passkey = (e: Entry) => e.value.kind === 'passkey';
 
+// Only children retired in the same atomic move belong to this undo. An
+// earlier tombstone might be an intentionally retired password or OTP seed.
+export function relatedMethods(view: View, root: Entry) {
+  if (root.value.kind !== 'login') return [];
+  return view.heads.filter(
+    (row) =>
+      row.value.account === root.item &&
+      row.deleted === root.deleted &&
+      (!root.deleted || (!!root.moment?.id && root.moment.id === row.moment?.id)),
+  );
+}
+
 // Matching scope and operational state are never independently replayed.
 // File equality ignores the revision that refers to the same immutable bytes.
 export function selectableFields(prior: Entry, current: Entry) {
@@ -113,9 +125,11 @@ export async function prepareRestore(history: RestoreSource, view: View, profile
     const parents = live.map((e) => e.id).sort();
     const title = live[0]?.value.title ?? target[0]?.value.title ?? 'Unavailable item';
     if (mode === 'point' && target.length === parents.length && target.every((e) => parents.includes(e.id))) return;
-    if (live.some(passkey) || target.some(passkey)) skip = 'passkey';
+    const retiringKey = mode === 'discard' && live.length === 1 && live[0]!.id === request.source;
+    if (!retiringKey && (live.some(passkey) || target.some(passkey))) skip = 'passkey';
     else if (!writable(directory, profile, item)) skip = 'read-only';
-    else if (!restorable(view, profile, item, target, live)) skip = 'unavailable';
+    else if (mode === 'discard' ? live.some(blocked) : !restorable(view, profile, item, target, live))
+      skip = 'unavailable';
     else if (mode === 'point' && !target.length && request.mode === 'point' && !request.removeLater) skip = 'later';
     if (skip) {
       skipped.push({ item, title, reason: skip });
@@ -186,8 +200,23 @@ export async function prepareRestore(history: RestoreSource, view: View, profile
     add(source.item, [source], 'password');
   } else {
     const source = view.heads.find((e) => e.id === request.source);
-    if (!source?.deleted || current.get(source.item)?.length !== 1) throw stale();
-    add(source.item, [source], 'trash');
+    const trashing = request.mode === 'discard';
+    if (
+      !source ||
+      source.deleted === trashing ||
+      current.get(source.item)?.length !== 1 ||
+      source.value.organization ||
+      blocked(source) ||
+      !writable(directory, profile, source.item)
+    )
+      throw stale();
+    add(source.item, trashing ? [] : [source], request.mode);
+    if (request.includeMethods !== false) {
+      for (const [item, methods] of groups(relatedMethods(view, source))) {
+        const conflict = current.get(item)?.length !== 1;
+        add(item, trashing ? [] : methods, request.mode, conflict ? 'conflict' : undefined);
+      }
+    }
   }
 
   const review: Review = {

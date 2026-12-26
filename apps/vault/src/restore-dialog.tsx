@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RestorePreview, RestoreRequest, View } from '@rezics/vault';
-import { discloses } from '@rezics/vault/view';
+import { discloses, relatedMethods } from '@rezics/vault/view';
 import { FormActions } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -89,13 +89,23 @@ export function RestoreDialog({
   const client = useClient();
   const { pending, error, run, clearError } = useTask();
   const [removeLater, remove] = useState(false);
+  const [includeMethods, include] = useState(true);
+  const [keyRemoval, acknowledge] = useState(false);
   const [share, confirm] = useState(false);
   const [attempt, retry] = useState(0);
   const [failure, fail] = useState('');
   const [loaded, show] = useState<{ preview: RestorePreview; checkpoint: string }>();
   const whole = request.mode === 'point' && !request.items;
-  const title =
-    request.mode === 'undo'
+  const trashing = request.mode === 'discard';
+  const root = trashing || request.mode === 'trash' ? view.heads.find((row) => row.id === request.source) : undefined;
+  const removingKey = trashing && root?.value.kind === 'passkey';
+  const methods = root ? relatedMethods(view, root) : [];
+  const optional = methods.some((row) => row.value.kind !== 'passkey');
+  const title = trashing
+    ? removingKey
+      ? 'Remove passkey'
+      : items.delete
+    : request.mode === 'undo'
       ? 'Undo this change'
       : request.mode === 'trash'
         ? items.restore
@@ -107,17 +117,18 @@ export function RestoreDialog({
               ? timeline.all
               : timeline.restore;
   const checkpoint = JSON.stringify([view.directory.id, view.directory.epoch, view.heads.map((e) => e.id).sort()]);
-  const preview = loaded?.preview;
+  const choice = whole ? { ...request, removeLater } : root ? { ...request, includeMethods } : request;
+  const key = JSON.stringify(choice);
+  const preview = loaded && JSON.stringify(loaded.preview.request) === key ? loaded.preview : undefined;
   const stale = !!loaded && checkpoint !== loaded.checkpoint;
   const shared = preview && discloses(preview);
-  const key = JSON.stringify(request);
   useEffect(() => {
     let canceled = false;
     show(undefined);
     fail('');
     confirm(false);
+    acknowledge(false);
     clearError();
-    const choice = whole ? { ...request, removeLater } : request;
     void client.previewRestore(view.directory.id, choice).then(
       (result) => {
         if (!canceled) show({ preview: result, checkpoint });
@@ -129,12 +140,45 @@ export function RestoreDialog({
     return () => {
       canceled = true;
     };
-  }, [client, view.directory.id, key, attempt, removeLater]);
+  }, [client, view.directory.id, key, attempt]);
   const skipped = preview?.skipped ?? [];
+  const sharedTrash =
+    trashing &&
+    preview?.changes.some((change) =>
+      view.directory.members.some(
+        (member) => member.id !== client.snapshot().profileId && (!member.item || member.item === change.item),
+      ),
+    );
   const later = skipped.some((row) => row.reason === 'later');
   return (
     <Prompt title={title} description={when ? view.name + ' · ' + when : view.name} close={close}>
       <div className="grid min-w-0 gap-4">
+        {optional && (
+          <Label className="min-h-10 items-start leading-snug">
+            <Checkbox
+              checked={includeMethods}
+              disabled={pending || stale}
+              onCheckedChange={(v) => include(v === true)}
+            />
+            {trashing
+              ? 'Include linked methods you can edit, except passkeys'
+              : 'Restore methods moved to trash with this login'}
+          </Label>
+        )}
+        {trashing && methods.some((row) => row.value.kind === 'passkey') && (
+          <p>Linked passkeys stay active. Remove each one separately after checking access on the website.</p>
+        )}
+        {trashing && optional && !includeMethods && <p>Kept methods stay in Vault with their own sharing settings.</p>}
+        {removingKey && (
+          <Label className="min-h-10 items-start leading-snug">
+            <Checkbox
+              checked={keyRemoval}
+              disabled={pending || stale}
+              onCheckedChange={(v) => acknowledge(v === true)}
+            />
+            I have another way to sign in. Vault cannot restore this passkey from trash or history.
+          </Label>
+        )}
         {!preview && !failure && <p role="status">Checking current access and versions…</p>}
         {preview && (
           <>
@@ -194,7 +238,14 @@ export function RestoreDialog({
                 </Label>
               </>
             )}
-            <p className="text-sm text-muted-foreground">{timeline.confirm}</p>
+            {sharedTrash && <p role="alert">Shared items will move to trash for everyone who has access.</p>}
+            <p className="text-sm text-muted-foreground">
+              {trashing
+                ? removingKey
+                  ? 'Remove the registration on the website too. Other copies may still work.'
+                  : 'The website account stays open. You can restore the listed items from trash.'
+                : timeline.confirm}
+            </p>
           </>
         )}
         <Failure
@@ -208,7 +259,8 @@ export function RestoreDialog({
             </Button>
           ) : (
             <Button
-              disabled={pending || !preview?.changes.length || (shared && !share)}
+              variant={trashing ? 'destructive' : 'default'}
+              disabled={pending || !preview?.changes.length || (shared && !share) || (removingKey && !keyRemoval)}
               onClick={() =>
                 preview &&
                 run(async () => {

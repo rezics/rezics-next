@@ -256,7 +256,8 @@ export const access = {
   checkRecipient: 'Check recipient ID',
   self: 'This is your own profile ID. Ask the recipient for theirs.',
   missing: 'This item is no longer available. Choose a different item.',
-  wholeHelp: 'Includes current and future items in this vault.',
+  wholeHelp:
+    'Includes current and future items, passwords, passkeys, synced verification codes and shared folders and tags.',
   wholeRemains: 'A separate share of the entire vault stays active',
   itemsRemain: 'Separate item shares stay active.',
   previous: 'Current share',
@@ -313,7 +314,7 @@ export const emergency = {
   send: 'Send invitation',
   compare: 'Compare both keys with the other person through a separate channel.',
   caution: {
-    read: 'After release, the contact can view and copy current and future items in this vault. Emergency access gives no editing rights. Other shares stay in effect.',
+    read: 'After release, the contact can use current and future credentials in this vault, including passkeys, and copy readable data. Emergency access gives no editing rights. Other shares stay in effect.',
     takeover:
       'After release, the contact can reset the master password and act as the owner across the entire synced profile. This includes private vaults, shared items and history. Revocation cannot recall a released profile key.',
   },
