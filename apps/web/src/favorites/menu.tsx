@@ -14,6 +14,7 @@ type Location = {
   triggerRef: RefObject<HTMLButtonElement | null>;
   children: (entries?: MenuEntry[]) => ReactNode;
   source?: string | undefined;
+  bookmarkState?: { batch: string | null | undefined; refreshing: boolean } | undefined;
 };
 type Props = Location & { target: CollectionTarget; listOnly: boolean };
 
@@ -68,7 +69,11 @@ function Current(props: Props) {
   return props.listOnly ? <Actions {...props} add={add} /> : <BookmarkActions {...props} add={add} />;
 }
 function BookmarkActions(props: Props & { add: boolean }) {
-  const bookmark = useBookmark(props.target, props.current, { announce: true, source: props.source });
+  const bookmark = useBookmark(props.target, props.current, {
+    announce: true,
+    source: props.source,
+    ...props.bookmarkState,
+  });
   return <Actions {...props} bookmark={bookmark} />;
 }
 function Actions({
