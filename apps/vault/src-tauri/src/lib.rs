@@ -1,6 +1,24 @@
 mod backups;
 mod device;
+#[cfg(target_os = "android")]
+mod provider;
 mod storage;
+
+#[cfg(target_vendor = "apple")]
+fn provider_root(default: std::path::PathBuf) -> std::io::Result<std::path::PathBuf> {
+    unsafe extern "C" {
+        fn vault_shared_root(out: *mut std::ffi::c_char, size: usize) -> i32;
+    }
+    let mut path = [0i8; 4096];
+    match unsafe { vault_shared_root(path.as_mut_ptr(), path.len()) } {
+        0 => Ok(default),
+        1 => Ok(unsafe { std::ffi::CStr::from_ptr(path.as_ptr()) }
+            .to_string_lossy()
+            .into_owned()
+            .into()),
+        _ => Err(std::io::Error::other("Vault app group unavailable")),
+    }
+}
 
 use rezics_vault_core::Vault;
 use std::sync::{Arc, Mutex};
@@ -208,6 +226,8 @@ pub fn run() {
             #[cfg(desktop)]
             device::watch(app.handle());
             let data = app.path().app_local_data_dir()?;
+            #[cfg(target_vendor = "apple")]
+            let data = provider_root(data)?;
             std::fs::create_dir_all(&data)?;
             let storage = Storage::open(&storage::active_database(&data)?)?;
             app.manage(DataRoot(data));

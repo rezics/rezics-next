@@ -178,6 +178,15 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
           )}
         </>
       )}
+      {v.kind === 'passkey' && (
+        <div className="grid gap-2">
+          {row.credential && <Value label="Relying party" value={row.credential.rpId} />}
+          <p className="text-sm text-muted-foreground">
+            Remove this passkey on the website before deleting it here. A deleted passkey cannot be restored from
+            history.
+          </p>
+        </div>
+      )}
       {v.kind === 'certificate' && <CertificateDetails value={v} groups={groups} />}
       {v.secret &&
         (v.kind === 'recovery' ? (
@@ -282,7 +291,7 @@ export function Details({
                   {m && ' · ' + date(m.recorded)}
                 </p>
               </header>
-              {writable && !row.redacted && (!row.deleted || conflict) && (
+              {writable && row.value.kind !== 'passkey' && !row.redacted && (!row.deleted || conflict) && (
                 <Button className="ui-control" onClick={() => edit(row)}>
                   <Pencil />
                   {conflict ? items.merge : items.edit}
@@ -307,31 +316,34 @@ export function Details({
               <Value label={items.revision} value={row.id} />
               {m && <Value label={text.profile} value={m.actor} />}
             </NativeDisclosure>
-            {writable && !row.redacted && (!conflict || row.deleted) && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() =>
-                    row.deleted && !conflict
-                      ? selectRestore(row.id)
-                      : run(() =>
-                          client.save(view.directory.id, [
-                            {
-                              item: row.item,
-                              parents: rows.map((e) => e.id),
-                              value: row.value,
-                              deleted: conflict || !row.deleted,
-                            },
-                          ]),
-                        )
-                  }
-                >
-                  {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
-                  {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
-                </Button>
-              </div>
-            )}
+            {writable &&
+              !(row.deleted && row.value.kind === 'passkey' && !conflict) &&
+              !row.redacted &&
+              (!conflict || row.deleted) && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() =>
+                      row.deleted && !conflict
+                        ? selectRestore(row.id)
+                        : run(() =>
+                            client.save(view.directory.id, [
+                              {
+                                item: row.item,
+                                parents: rows.map((e) => e.id),
+                                value: row.value,
+                                deleted: conflict || !row.deleted,
+                              },
+                            ]),
+                          )
+                    }
+                  >
+                    {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
+                    {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
+                  </Button>
+                </div>
+              )}
           </section>
         );
       })}

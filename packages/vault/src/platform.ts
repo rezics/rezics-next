@@ -235,6 +235,7 @@ async function native<T>(command: string, args: Record<string, unknown> = {}): P
   }
 }
 
+export type ProviderCommand = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 const selection = 'rezics-vault-selection';
 export async function selectedScope() {
   if (isTauri()) return native<string>('vault_scope');
@@ -248,23 +249,25 @@ export async function selectScope(scope: string) {
   if (isTauri()) return native<void>('vault_select', { scope });
   localStorage.setItem(selection, scope);
 }
-export async function platform(scope = ''): Promise<Platform> {
+export async function platform(scope = '', command?: ProviderCommand): Promise<Platform> {
   if (!/^[a-z0-9-]{0,80}$/.test(scope)) throw Error('Invalid Vault selection.');
-  if (!isTauri()) {
+  if (!command && !isTauri()) {
     // Argon2 runs off the UI thread. Each tab has an independent session.
     const request = workerBridge<string>(() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
     return { ...(await browserStore(scope ? '-' + scope : '')), ...custody(request) };
   }
-  const core = custody((request) => native('vault_request', { request }));
+  const transport = command ?? native;
+  const core = custody((request) => transport('vault_request', { request }));
   await core.lock();
   return {
+    openDeviceKey: command && ((id: string) => command<string>('vault_device_key', { id })),
     ...persistence((query) => {
       if (query.action === 'swap') {
         const { expected, next, remove, clearPrefixes } = query;
-        return native('vault_swap', { expected, ...next, remove, clearPrefixes });
+        return transport('vault_swap', { expected, ...next, remove, clearPrefixes });
       }
       const { action, ...args } = query;
-      return native('vault_' + action, args);
+      return transport('vault_' + action, args);
     }),
     ...core,
   };

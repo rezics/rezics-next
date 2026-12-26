@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
+import { ProviderSettings } from './provider-settings';
 import { SiteExceptions } from './site-exceptions';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
@@ -261,6 +262,7 @@ export function Settings({
       </div>
       <ProtectionSwitch state={state} />
       {state.managed && <ManagedProtection state={state} />}
+      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings />}
       {siteControls && <SiteExceptions state={state} />}
       {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
       <FormSection

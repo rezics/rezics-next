@@ -107,6 +107,9 @@ export function summary(entry: Entry): Entry {
   const { kind, title, username, url, links, account, organization, otp, localOtp } = entry.value;
   return {
     ...entry,
+    credential: entry.value.passkey
+      ? { rpId: entry.value.passkey.rpId, credentialId: entry.value.passkey.credentialId }
+      : entry.credential,
     hasSecret: !!entry.value.secret,
     hasFile: !!entry.value.file,
     value: {

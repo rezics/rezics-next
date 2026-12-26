@@ -43,6 +43,13 @@ fn desktop_icons() {
 
 fn main() {
     desktop_icons();
+    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("apple") {
+        println!("cargo:rerun-if-changed=apple-provider/group.m");
+        cc::Build::new()
+            .file("apple-provider/group.m")
+            .flag("-fobjc-arc")
+            .compile("vault_provider_group");
+    }
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("macos") => {
             println!("cargo:rerun-if-changed=src/device/keychain.m");

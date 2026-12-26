@@ -29,6 +29,12 @@ export const itemKinds = [
   'attachment',
 ] as const;
 export type Kind = (typeof itemKinds)[number];
+export type Passkey = {
+  rpId: string;
+  credentialId: string;
+  userHandle: string;
+  privateKey: string;
+};
 export const categories = [
   'all',
   'logins',
@@ -64,6 +70,7 @@ export type OrganizationChange =
 export type Content = {
   kind: Kind | 'organization';
   organization?: Organization;
+  passkey?: Passkey;
   title: string;
   // A credential keeps its own matching scope and grant even if the account
   // that groups it is hidden from this reader.
@@ -83,6 +90,7 @@ export type Content = {
   spent?: string[];
 };
 export type Entry = {
+  credential?: Pick<Passkey, 'rpId' | 'credentialId'>;
   moment?: Pick<Moment, 'actor' | 'recorded'>;
   hasSecret?: boolean;
   hasFile?: boolean;

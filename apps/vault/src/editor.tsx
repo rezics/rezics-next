@@ -439,7 +439,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                 }}
               >
                 {Object.entries(kinds)
-                  .filter(([id]) => id !== 'organization')
+                  .filter(([id]) => id !== 'organization' && id !== 'passkey')
                   .map(([id, label]) => (
                     <option key={id} value={id}>
                       {label}

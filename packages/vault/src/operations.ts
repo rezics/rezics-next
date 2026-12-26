@@ -71,6 +71,12 @@ export async function encryptEdits(
       (!parents.length && current.has(item))
     )
       throw Error('Review the item again before saving.');
+    if (
+      !edit.deleted &&
+      ((edit.value.kind === 'passkey' && (parents.length || restoredFrom)) ||
+        prior.some((e) => e?.value.kind === 'passkey'))
+    )
+      throw Error('Register a new passkey on the website.');
     const revision: Omit<import('./protocol').Revision, 'ciphertext' | 'keys'> = {
       id: crypto.randomUUID(),
       item,
