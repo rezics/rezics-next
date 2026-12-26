@@ -1,3 +1,5 @@
+import { CopyPlatform, copyPlatformPeers } from '../copy-platform';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -48,6 +50,7 @@ function ReceivedCopy({
   copy,
   position,
   selected,
+  platformPeers,
   editorOpen,
   loanFor,
   returnTo,
@@ -57,6 +60,7 @@ function ReceivedCopy({
   copy: CopyItem;
   position: number;
   selected: CopyItem[];
+  platformPeers: readonly string[] | undefined;
   editorOpen: boolean;
   loanFor?: ReturnType<typeof useInventoryLoans>['forCopy'] | undefined;
   returnTo: string | undefined;
@@ -65,6 +69,7 @@ function ReceivedCopy({
 }) {
   const heading = useId();
   const locale = getLocale();
+  const positionLabel = m.library_copy_compare_page_position({ position });
   const title = copy.subject ? displayLibraryTitle(copy.subject.label, locale) : null;
   const href = copy.subject
     ? withSubjectVisitReturn(
@@ -114,9 +119,25 @@ function ReceivedCopy({
       className="grid min-w-0 content-start border-t border-border pt-4 lg:row-span-3 lg:grid-rows-subgrid"
     >
       <header className="min-w-0 space-y-2 pb-3">
-        <p className="text-sm font-medium text-muted-foreground">
-          {m.library_copy_compare_page_position({ position })}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <p className="text-sm font-medium text-muted-foreground">{positionLabel}</p>
+          <ResourceDetails
+            label={m.library_copy_compare_identifiers()}
+            triggerLabel={m.library_copy_compare_identifiers() + ' · ' + positionLabel}
+            className="text-sm"
+          >
+            <dl className="space-y-2 pt-2">
+              <IdentifierDetail label={m.library_copy_compare_id()} value={copy.id} />
+              {copy.platformId && <IdentifierDetail label={m.library_copy_platform()} value={copy.platformId} />}
+              <div>
+                <dt className="text-muted-foreground">{m.library_copy_compare_revision()}</dt>
+                <dd>
+                  <code>{copy.revision}</code>
+                </dd>
+              </div>
+            </dl>
+          </ResourceDetails>
+        </div>
         <h3 id={heading} lang={title?.lang} className="h-auto font-semibold [overflow-wrap:anywhere]">
           {href ? (
             <a href={href} className="text-primary underline underline-offset-4">
@@ -141,10 +162,14 @@ function ReceivedCopy({
           <CopyInventoryHistory copy={copy} />
         </Fact>
         <Fact label={m.library_copy_platform()} different={different('platformId')}>
-          {copy.platformLabel ?? copy.platformId ?? null}
+          {copy.platformId ? (
+            <CopyPlatform platformId={copy.platformId} platformLabel={copy.platformLabel} peers={platformPeers} />
+          ) : null}
         </Fact>
         <Fact label={m.library_copy_item_id()} different={different('externalItemId')}>
-          {copy.externalItemId ?? null}
+          {copy.externalItemId ? (
+            <ResourceIdentifier full value={copy.externalItemId} label={m.library_copy_item_id()} />
+          ) : null}
         </Fact>
         <Fact label={m.library_copy_platform_account()} different={different('platformAccount')}>
           {copy.platformAccount ?? null}
@@ -192,27 +217,6 @@ function ReceivedCopy({
             ? copyConditionDisplayText(copy.packagingCondition)
             : null}
         </Fact>
-        <div className="min-w-0 border-t border-border py-3">
-          <dt className="sr-only">{m.library_copy_compare_identifiers()}</dt>
-          <dd>
-            <ResourceDetails label={m.library_copy_compare_identifiers()} className="text-sm">
-              <dl className="space-y-2 pt-2 text-sm">
-                <div>
-                  <dt className="font-medium">{m.library_copy_compare_id()}</dt>
-                  <dd className="break-all">
-                    <code>{copy.id}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium">{m.library_copy_compare_revision()}</dt>
-                  <dd>
-                    <code>{copy.revision}</code>
-                  </dd>
-                </div>
-              </dl>
-            </ResourceDetails>
-          </dd>
-        </div>
       </dl>
       <footer className="min-w-0 space-y-2 border-t border-border pt-3">
         <Button
@@ -251,35 +255,32 @@ function RetiredObservation({
   const current = copies.find((copy) => copy.id === observation.id);
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3">
-      <p className="font-medium">
-        {current
-          ? m.library_copy_compare_changed_position({ position: copies.indexOf(current) + 1 })
-          : m.library_copy_compare_missing_record()}
-      </p>
-      <ResourceDetails label={m.library_copy_compare_previous_identity()} className="text-sm">
-        <dl className="space-y-2 py-2">
-          <div>
-            <dt className="font-medium">{m.library_copy_compare_id()}</dt>
-            <dd className="break-all">
-              <code>{observation.id}</code>
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium">{m.library_copy_compare_previous_revision()}</dt>
-            <dd>
-              <code>{observation.revision}</code>
-            </dd>
-          </div>
-          {current ? (
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <p className="font-medium">
+          {current
+            ? m.library_copy_compare_changed_position({ position: copies.indexOf(current) + 1 })
+            : m.library_copy_compare_missing_record()}
+        </p>
+        <ResourceDetails label={m.library_copy_compare_previous_identity()} className="text-sm">
+          <dl className="space-y-2 py-2">
+            <IdentifierDetail label={m.library_copy_compare_id()} value={observation.id} />
             <div>
-              <dt className="font-medium">{m.library_copy_compare_current_revision()}</dt>
+              <dt className="font-medium">{m.library_copy_compare_previous_revision()}</dt>
               <dd>
-                <code>{current.revision}</code>
+                <code>{observation.revision}</code>
               </dd>
             </div>
-          ) : null}
-        </dl>
-      </ResourceDetails>
+            {current ? (
+              <div>
+                <dt className="font-medium">{m.library_copy_compare_current_revision()}</dt>
+                <dd>
+                  <code>{current.revision}</code>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </ResourceDetails>
+      </div>
       {current ? (
         <Button
           type="button"
@@ -321,6 +322,7 @@ export function CopyInventoryReview({
     wasOpen.current = selection.open;
   }, [selection.open]);
   const focusHeading = () => heading.current?.focus();
+  const platforms = copyPlatformPeers(selection.copies);
   const compact = !selection.open && !selection.count && !selection.retired.length;
   // Wide screens align records side by side. Narrow screens show one complete record at a time.
   const columns =
@@ -424,6 +426,7 @@ export function CopyInventoryReview({
                 copy={copy}
                 position={copies.indexOf(copy) + 1}
                 selected={selection.copies}
+                platformPeers={copy.platformId ? platforms.get(copy.platformId) : undefined}
                 editorOpen={editorOpen}
                 loanFor={loanFor}
                 returnTo={returnTo}

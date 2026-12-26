@@ -34,11 +34,11 @@ signs in with their own account. Keep your password and sign-in codes to yoursel
 
 ### Give or withdraw access
 
-1. In **Settings → Publishing access**, choose **Give access**. Enter the exact account
-   or organization handle or ID.
-2. Choose the general forum or one public Realm. To allow replies in just one discussion,
-   choose **One discussion** and paste its link. For a whole forum or Realm, choose whether
-   to allow opening discussions, posting replies, or both.
+1. In **Settings → Publishing access**, choose **Give access**. Enter the account or
+   organization handle, or paste its profile link.
+2. Choose the general forum or paste a public Realm link. For either destination choose whether
+   to allow opening discussions, posting replies, or both. To limit replies to one discussion,
+   choose **One discussion** and paste its link. A link to a reply selects its whole discussion.
 3. Set the local expiry time within the next 366 days. Choose **Review access** and check
    the account, destination and actions. For an organization, choose the role. Anyone
    holding that role can use the invitation while their membership qualifies.

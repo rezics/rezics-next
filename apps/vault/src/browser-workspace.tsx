@@ -1,3 +1,4 @@
+import { choiceLabels } from './references';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Client, Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -250,6 +251,11 @@ export function BrowserWorkspace({
     });
   }
 
+  const snapshotLabels = choiceLabels(
+    choices ?? [],
+    (candidate) => candidate.item,
+    (candidate) => candidate.title,
+  );
   return (
     <section className="mx-auto grid max-w-2xl gap-5 p-5">
       <header>
@@ -314,7 +320,7 @@ export function BrowserWorkspace({
                 <option value="">Choose a snapshot</option>
                 {choices.map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
-                    {candidate.title} · {candidate.item.slice(0, 8)}
+                    {snapshotLabels.get(candidate.item)}
                   </option>
                 ))}
               </NativeSelect>

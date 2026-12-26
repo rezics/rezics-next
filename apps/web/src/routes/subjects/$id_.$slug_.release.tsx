@@ -95,6 +95,7 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
     const alternatives =
       selected?.state === 'unavailable'
         ? selected.alternatives.map(({ ref, version }) => ({
+            id: ref.releaseId,
             href: projectReleaseHref(canonical, ref, data.search, data.hash),
             version,
           }))

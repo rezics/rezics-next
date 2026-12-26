@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, setDefaultTimeout } from 'bun:test';
 import { buffer } from 'node:stream/consumers';
 import type { Page, Request, Response } from 'playwright';
@@ -279,8 +280,14 @@ nativeTest(
     await expect(notebookRow.getByText(text.notebook, { exact: true })).toBeVisible();
     await notebookRow.getByRole('button', { name: copy.notebookDetails, exact: true }).click();
     const notebookDetails = page.getByRole('dialog', { name: copy.notebookDetails });
-    await notebookDetails.getByRole('button', { name: m.resource_id_inspect() }).click();
-    await expect(notebookDetails.getByText(sourceNotebookId, { exact: true })).toBeVisible();
+    await expect(
+      notebookDetails.getByRole('button', {
+        name: [m.resource_id_copy(), m.knowledge_private_notebook_id(), shortenIdentifier(sourceNotebookId)].join(
+          ' · ',
+        ),
+        exact: true,
+      }),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(notebookDetails).toBeHidden();
     await notebookRow.getByRole('button', { name: copy.useNotebook, exact: true }).click();
@@ -293,7 +300,7 @@ nativeTest(
     const placementReview = page.getByRole('region', { name: copy.reviewPlacement, exact: true });
     await expect(placementReview.getByText(text.parentTitle, { exact: true })).toBeVisible();
     await placementReview.getByText(copy.notebookDetails, { exact: true }).click();
-    await expect(placementReview.getByText(sourceNotebookId, { exact: true })).toBeVisible();
+    await expect(placementReview.getByText(shortenIdentifier(sourceNotebookId), { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.documentTitle, text.firstTitle);
     await fixture.fillBody(page, text.firstBody);
     await fixture.waitEnabled(page, copy.createDocument);
@@ -370,7 +377,7 @@ nativeTest(
       .toBe(true);
     await publicationReview.getByText(m.knowledge_workspace_details(), { exact: true }).click();
     const reviewedRevision = publicationReview.getByText(copy.revisionId, { exact: true }).locator('xpath=..');
-    await expect(reviewedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(reviewedRevision.getByText(shortenIdentifier(selectedHead.revisionId), { exact: true })).toBeVisible();
     await expectAbsent(page, text.parentBody, text.firstBody, text.laterBody);
     await knowledgeJourneyClick(page, copy.publishExact);
     await fixture.waitStatus(page, copy.publicationAcknowledged);
@@ -391,12 +398,14 @@ nativeTest(
     const publicReading = page.getByRole('navigation', { name: copy.publicationLinks, exact: true });
     const publicationReceipt = publicReading.locator('xpath=..').locator('details');
     await publicationReceipt.locator('summary').click();
-    await expect(publicationReceipt.getByText(publicationId, { exact: true })).toBeVisible();
+    await expect(publicationReceipt.getByText(shortenIdentifier(publicationId), { exact: true })).toBeVisible();
     const acknowledgedRevision = publicReading
       .locator('xpath=..')
       .getByText(copy.publishedRevision, { exact: true })
       .locator('xpath=..');
-    await expect(acknowledgedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(
+      acknowledgedRevision.getByText(shortenIdentifier(selectedHead.revisionId), { exact: true }),
+    ).toBeVisible();
     const nativePublication = await fixture.requirePublicDocument(
       'publication',
       firstHead.documentId,
@@ -572,7 +581,7 @@ nativeTest(
     const reopenedRevision = reopenedPublication.getByText(copy.publishedRevision, { exact: true }).locator('xpath=..');
     const exactLink = reopenedPublication.getByRole('link', { name: copy.exactPublic, exact: true });
     const exactSelectionHref = fixture.exactHref(firstHead.documentId, selectedHead.revisionId);
-    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(reopenedRevision.getByText(shortenIdentifier(selectedHead.revisionId), { exact: true })).toBeVisible();
     await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
     await fixture.fillTitle(page, copy.documentTitle, text.laterTitle);
     await fixture.fillBody(page, text.laterBody);
@@ -580,7 +589,7 @@ nativeTest(
     await knowledgeJourneyClick(page, copy.save);
     await fixture.waitStatus(page, copy.readbackConfirmed);
     await expect(reopenedPublication.getByRole('status').filter({ hasText: copy.newerPrivateDraft })).toBeVisible();
-    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(reopenedRevision.getByText(shortenIdentifier(selectedHead.revisionId), { exact: true })).toBeVisible();
     await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
     await expect(page.getByLabel(copy.documentTitle, { exact: true })).toHaveValue(text.laterTitle);
     await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
@@ -668,8 +677,10 @@ nativeTest(
     const confirmCopy = page.getByRole('button', { name: copy.confirmCopy, exact: true });
     const destinationReview = page.getByRole('region', { name: text.reuseNotebook, exact: true });
     await destinationReview.getByText(m.knowledge_workspace_notebook_details(), { exact: true }).click();
-    await expect(destinationReview.getByText(reuseNotebookId, { exact: true })).toBeVisible();
-    await expect(destinationReview.getByText(reuseRoot.structureRevisionId, { exact: true })).toBeVisible();
+    await expect(destinationReview.getByText(shortenIdentifier(reuseNotebookId), { exact: true })).toBeVisible();
+    await expect(
+      destinationReview.getByText(shortenIdentifier(reuseRoot.structureRevisionId), { exact: true }),
+    ).toBeVisible();
     await confirmCopy.click();
     await fixture.waitStatus(page, copy.copied);
     const openCopy = page.getByRole('link', { name: copy.openCopy, exact: true });

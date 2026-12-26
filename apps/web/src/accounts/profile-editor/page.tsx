@@ -335,12 +335,16 @@ export function AccountProfileView({
                   {name}
                 </h2>
               )}
-              <ResourceDetails label={m.lifecycle_account_id()}>
-                <p dir="auto" className="font-medium">
-                  {name}
-                </p>
-                <bdi className="select-all font-mono text-xs">{accountId}</bdi>
-              </ResourceDetails>
+              {handle ? (
+                <ResourceDetails label={m.lifecycle_identity_details()}>
+                  <p dir="auto" className="font-medium">
+                    {name}
+                  </p>
+                  <ResourceIdentifier value={accountId} full label={m.lifecycle_account_id()} />
+                </ResourceDetails>
+              ) : (
+                <ResourceIdentifier value={accountId} label={m.lifecycle_account_id()} />
+              )}
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               {delegated ? <span>{m.rw_identity_managed()}</span> : null}
@@ -407,7 +411,7 @@ export function AccountProfileView({
               {name}
             </bdi>
             {displayName && handle ? <bdi className="block text-sm text-muted-foreground">@{handle}</bdi> : null}
-            <ResourceIdentifier value={accountId} />
+            {!handle && <ResourceIdentifier value={accountId} label={m.lifecycle_account_id()} />}
           </div>
         </div>
         {review ? (

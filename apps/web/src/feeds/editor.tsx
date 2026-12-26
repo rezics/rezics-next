@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { feedEventsBySource, isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -33,6 +35,12 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
   const { query, items, enabled } = useCollectionOptions();
   const locale = getLocale();
   const selected = items.find((item) => item.id === value);
+  const titles = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title],
+  );
+  const fallback = value && !selected ? m.feeds_selected_collection() + ' · ' + shortenIdentifier(value) : undefined;
   return (
     <div className="grid min-w-0 gap-2">
       <NativeSelect
@@ -44,10 +52,11 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
         onChange={(event) => change(event.currentTarget.value)}
       >
         <NativeSelectOption value="">{m.feeds_choose_collection()}</NativeSelectOption>
-        {value && !selected && <NativeSelectOption value={value}>{m.feeds_selected_collection()}</NativeSelectOption>}
+        {fallback && <NativeSelectOption value={value}>{fallback}</NativeSelectOption>}
         {items.map((item) => (
           <NativeSelectOption key={item.id} value={item.id}>
             {item.title}
+            {titles.has(item.id) ? ' · ' + shortenIdentifier(item.id, titles.get(item.id)) : ''}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -86,6 +95,14 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
           <a className="underline" href={'/' + locale + '/collections/' + value} target="_blank" rel="noreferrer">
             <bdi>{selected?.title || m.feeds_selected_collection()}</bdi>
           </a>
+        )}
+        {value && (!selected || titles.has(value)) && (
+          <ResourceIdentifier
+            value={value}
+            peers={titles.get(value)}
+            locale={locale}
+            label={m.feeds_selected_collection()}
+          />
         )}
       </div>
     </div>

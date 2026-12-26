@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { metaText } from '@rezics/ui/meta-line';
 import { useId } from 'react';
@@ -17,6 +18,17 @@ const controlWrap = 'ui-control';
 export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrfToken?: string | null | undefined }) {
   const formId = useId();
   const kinds = page.subjectId ? page.profile?.kinds.filter((kind) => kind.statuses.length) : undefined;
+  const works = new Map(
+    page.copies.flatMap(({ subject }) =>
+      subject ? [[subject.id, displayLibraryTitle(subject.label, getLocale()).text] as const] : [],
+    ),
+  );
+  const choices = [...works];
+  const peers = identityPeers(
+    choices,
+    ([id]) => id,
+    ([, title]) => [title],
+  );
   const selected = page.selectedSubject;
   const title = selected && selected.id === page.subjectId ? displayLibraryTitle(selected.label, getLocale()) : null;
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -30,15 +42,37 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
   return (
     <div className="space-y-4">
       {!page.subjectId ? (
-        <form method="get">
-          <Field>
-            <FieldLabel htmlFor="fallback-copy-subject">{m.library_copy_edition()}</FieldLabel>
-            <Input id="fallback-copy-subject" name="subjectId" required />
-          </Field>
-          <Button type="submit" className={controlWrap}>
-            {m.library_copy_add()}
-          </Button>
-        </form>
+        <>
+          {choices.length ? (
+            <form method="get" className="space-y-2">
+              <Field>
+                <FieldLabel htmlFor="fallback-copy-work">{m.library_copy_edition()}</FieldLabel>
+                <NativeSelect id="fallback-copy-work" name="subjectId" required>
+                  {choices.map(([id, label]) => (
+                    <NativeSelectOption key={id} value={id}>
+                      {peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Button type="submit" className={controlWrap}>
+                {m.library_copy_add()}
+              </Button>
+            </form>
+          ) : null}
+          <details open={!choices.length}>
+            <LibraryDisclosureSummary>{m.library_copy_link()}</LibraryDisclosureSummary>
+            <form method="get" className="space-y-2">
+              <Field>
+                <FieldLabel htmlFor="fallback-copy-subject">{m.library_copy_edition()}</FieldLabel>
+                <Input id="fallback-copy-subject" name="work" required maxLength={2048} autoComplete="off" />
+              </Field>
+              <Button type="submit" className={controlWrap}>
+                {m.library_copy_add()}
+              </Button>
+            </form>
+          </details>
+        </>
       ) : null}
       {kinds?.length ? (
         <details className="space-y-4">
@@ -80,7 +114,7 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                     </NativeSelect>
                   </Field>
                   {[
-                    ['platformId', m.library_copy_platform() + ' (UUID)'],
+                    ['platformId', m.library_copy_platform()],
                     ['externalItemId', m.library_copy_item_id()],
                     ['platformAccount', m.library_copy_platform_account()],
                   ].map(([name, label]) => (
@@ -90,7 +124,8 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                         id={kindId + '-' + name}
                         name={name}
                         autoComplete="off"
-                        maxLength={name === 'platformId' ? 36 : 200}
+                        placeholder={name === 'platformId' ? m.library_copy_link() : undefined}
+                        maxLength={name === 'platformId' ? 2048 : 200}
                       />
                     </Field>
                   ))}

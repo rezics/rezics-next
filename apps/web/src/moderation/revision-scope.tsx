@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 
 /** Retained scope describes the original action, independently of current visibility. */
@@ -15,10 +16,7 @@ export function RevisionScope({
         </p>
       ) : null}
       <p className="text-muted-foreground">
-        {m.exact_revision_id()}{' '}
-        <code dir="ltr" className="select-text break-all">
-          {decision.revisionId}
-        </code>
+        {m.exact_revision_id()} <ResourceIdentifier label={m.exact_revision_id()} value={decision.revisionId} />
       </p>
     </div>
   );

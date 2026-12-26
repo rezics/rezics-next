@@ -1,6 +1,7 @@
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { m } from '../paraglide/messages.js';
+import { BenefitReference } from './benefit-details';
 import { formatMinorAmount } from './money';
 import type { OrderPageData } from './order';
 
@@ -89,9 +90,10 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
           <div>
             <dt className="text-muted-foreground">{m.order_reference()}</dt>
             <dd className="mt-1">
-              <ResourceIdentifier value={order.id} />
+              <ResourceIdentifier full label={m.order_reference()} value={order.id} />
             </dd>
           </div>
+          {order.settlement === 'paid' && order.benefit && <BenefitReference benefit={order.benefit} />}
           {money?.taxCode ? (
             <div>
               <dt className="text-muted-foreground">{m.order_tax_code()}</dt>

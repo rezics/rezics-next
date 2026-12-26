@@ -9,7 +9,8 @@ test('keeps viewer-bound public identity and native advice while preserving unav
   const page = parseMembershipPage(
     {
       organizationId,
-      viewer: { accountId: viewerId, role: 'owner', leave: 'unavailable' },
+      organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+      viewer: { handle: 'owner', accountId: viewerId, role: 'owner', leave: 'unavailable' },
       members: {
         state: 'ready',
         items: [
@@ -35,7 +36,8 @@ test('keeps viewer-bound public identity and native advice while preserving unav
     parseMembershipPage(
       {
         organizationId,
-        viewer: { accountId: viewerId, role: 'member', leave: 'unavailable' },
+        organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+        viewer: { handle: 'owner', accountId: viewerId, role: 'member', leave: 'unavailable' },
         members: { state: 'unavailable' },
       },
       organizationId,
@@ -44,7 +46,8 @@ test('keeps viewer-bound public identity and native advice while preserving unav
   ).toEqual({
     kind: 'ready',
     organizationId,
-    viewer: { accountId: viewerId, role: 'member', leave: 'unavailable' },
+    organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+    viewer: { handle: 'owner', accountId: viewerId, role: 'member', leave: 'unavailable' },
     members: { state: 'unavailable' },
   });
 });

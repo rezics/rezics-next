@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
@@ -110,6 +112,26 @@ export function WorkRatings({
   const questions = owned?.questions ?? [];
   const places = owned?.places?.filter((place) => place.id !== linkedReviewPlace) ?? [];
   const globalLabel = m.prq_global({}, options);
+  const realmPeers = identityPeers(
+    [...members, ...places, ...questions],
+    (source) => source.id,
+    (source) => [source.name],
+  );
+  const realmName = (source: Pick<WorkRatingSource, 'name' | 'id'>) =>
+    realmPeers.has(source.id)
+      ? source.name + ' · ' + shortenIdentifier(source.id, realmPeers.get(source.id))
+      : source.name;
+  const questionPeers = identityPeers(
+    questions,
+    (source) => source.question.id,
+    (source) => [
+      source.question.label,
+      source.question.meaning || source.question.label,
+      realmName(source),
+      source.question.scale.min,
+      source.question.scale.max,
+    ],
+  );
   const audience: SourceChoice = {
     key: 'audience',
     label: globalLabel,
@@ -120,7 +142,7 @@ export function WorkRatings({
     audience,
     ...members.map((group) => ({
       key: group.id,
-      label: m.work_rating_members({ name: group.name }, options),
+      label: m.work_rating_members({ name: realmName(group) }, options),
       data: group,
       count: group.figure.count,
       mean: aggregateMean(group.question, group.figure),
@@ -131,7 +153,7 @@ export function WorkRatings({
   const additionalPlaces = reviewsHref && places.length > 0 && (
     <div className="flex flex-wrap items-center gap-x-4">
       {places.map((place) => (
-        <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />
+        <WorkReviewLink key={place.id} href={reviewsHref} id={place.id} name={realmName(place)} locale={locale} />
       ))}
     </div>
   );
@@ -348,7 +370,7 @@ export function WorkRatings({
               <WorkReviewLink
                 href={reviewsHref}
                 id={chosen?.id ?? GLOBAL}
-                name={chosen?.name ?? globalLabel}
+                name={chosen ? realmName(chosen) : globalLabel}
                 locale={locale}
               />
             )}
@@ -363,12 +385,25 @@ export function WorkRatings({
             data-slot="work-rating-question"
             className="space-y-1 border-t pt-3 wrap-anywhere"
           >
-            <h3 className="font-semibold">{source.question.label}</h3>
+            <h3 className="font-semibold">
+              {source.question.label}
+              {questionPeers.has(source.question.id) && (
+                <>
+                  {' '}
+                  <ResourceIdentifier
+                    label={m.rating_population_source_question({}, options)}
+                    value={source.question.id}
+                    peers={questionPeers.get(source.question.id)}
+                    locale={locale}
+                  />
+                </>
+              )}
+            </h3>
             {source.question.meaning && source.question.meaning !== source.question.label && (
               <p className="text-sm text-muted-foreground">{source.question.meaning}</p>
             )}
             <p className="text-sm">
-              {m.work_rating_members({ name: source.name }, options)} · {number.format(min)}–{number.format(max)}
+              {m.work_rating_members({ name: realmName(source) }, options)} · {number.format(min)}–{number.format(max)}
             </p>
             {value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
               <details>
@@ -400,7 +435,7 @@ export function WorkRatings({
               </p>
             )}
             {reviewsHref && source.id !== linkedReviewPlace && !members.some(({ id }) => id === source.id) && (
-              <WorkReviewLink href={reviewsHref} id={source.id} name={source.name} locale={locale} />
+              <WorkReviewLink href={reviewsHref} id={source.id} name={realmName(source)} locale={locale} />
             )}
           </div>
         );

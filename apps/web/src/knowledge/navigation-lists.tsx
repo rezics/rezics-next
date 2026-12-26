@@ -1,3 +1,4 @@
+import { placementLabels } from './placement-labels';
 import { NotebookInformation, notebookChoices } from './notebook-identity';
 import { knowledgeControl } from './workspace';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -95,7 +96,7 @@ export function KnowledgeOwnedNotebookList({
   selectedId: string | null;
   onMore: () => void;
   onRetry: () => void;
-  onSelect: (row: KnowledgeOwnedNotebook) => void;
+  onSelect: (row: KnowledgeOwnedNotebook, detail?: string) => void;
 }) {
   const options = localeOptions(locale);
   const opened = state === 'ready' && !!page;
@@ -115,7 +116,7 @@ export function KnowledgeOwnedNotebookList({
       ) : null}
       {opened ? (
         <ul className="min-w-0 space-y-3">
-          {notebookChoices(page.notebooks, locale).map(({ row, date, reference }) => {
+          {notebookChoices(page.notebooks, locale).map(({ row, date, reference, repeated }) => {
             const selected = selectedId === row.notebookId;
             return (
               <li
@@ -123,7 +124,7 @@ export function KnowledgeOwnedNotebookList({
                 className="flex min-w-0 flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="min-w-0 space-y-1">
+                  <div id={`notebook-${row.notebookId}`} className="min-w-0 space-y-1">
                     <p className="min-w-0 wrap-anywhere font-medium" dir="auto">
                       {row.title}
                     </p>
@@ -146,7 +147,8 @@ export function KnowledgeOwnedNotebookList({
                   className={controlClass}
                   aria-pressed={selected}
                   disabled={busy}
-                  onClick={() => onSelect(row)}
+                  aria-describedby={`notebook-${row.notebookId}`}
+                  onClick={() => onSelect(row, repeated ? [date, reference].filter(Boolean).join(' · ') : undefined)}
                 >
                   {selected
                     ? m.knowledge_private_selected_notebook({}, options)
@@ -209,6 +211,7 @@ export function KnowledgeOutlineList({
   const options = localeOptions(locale);
   const opened = state === 'ready' && !!page;
   const failed = !['idle', 'preparing', 'ready'].includes(state);
+  const label = placementLabels(page?.placements ?? []);
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="knowledge-private-outline">
       <h2 id="knowledge-private-outline" className="text-lg font-semibold">
@@ -235,12 +238,15 @@ export function KnowledgeOutlineList({
               key={row.placementId}
               className="flex min-w-0 flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-start sm:justify-between"
             >
-              <p className="min-w-0 break-words font-medium">{row.title}</p>
+              <p id={`parent-${row.placementId}`} className="min-w-0 break-words font-medium">
+                {label(row)}
+              </p>
               <Button
                 type="button"
                 variant="outline"
                 className={controlClass}
                 disabled={busy}
+                aria-describedby={`parent-${row.placementId}`}
                 onClick={() => onOpenParent(row)}
               >
                 {m.knowledge_private_open_parent({}, options)}

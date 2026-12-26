@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
@@ -657,13 +658,17 @@ function MusicReleaseWindowIdentity({
   return (
     <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
       <p>
-        <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
+        <span lang={page.stream.label.lang ?? undefined}>
+          {page.stream.label.text && page.stream.label.text !== page.stream.property
+            ? page.stream.label.text
+            : m.work_parts_relation({}, o)}
+        </span>
         {' · '}
         {page.stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
       </p>
       <p>{m.work_parts_slice({}, o)}</p>
       <p>
-        {page.stream.property} ·{' '}
+        <ResourceIdentifier full label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} /> ·{' '}
         {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
       </p>
       <p>

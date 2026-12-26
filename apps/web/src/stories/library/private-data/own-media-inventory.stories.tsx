@@ -313,8 +313,9 @@ export const UnknownRemovalKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const ready = await canvas.findByRole('button', {
-      name: (name) => name.includes(shortenIdentifier(mediaIds[2]!)) && name.includes(m.own_media_state_available()),
+      name: (name) => name.includes(m.own_media_kind_post_image()) && name.includes(m.own_media_state_available()),
     });
+    await expect(ready).not.toHaveTextContent(shortenIdentifier(mediaIds[2]!));
     await userEvent.tab();
     await expect(ready).toHaveFocus();
     await userEvent.keyboard('{Enter}');

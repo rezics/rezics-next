@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { distinguishTargets, targetPeers } from './credit-fields';
+import { distinguishTargets } from './credit-fields';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -208,9 +208,7 @@ function InitialValue({
             if (change({ type: 'value', content: item?.id ?? '' }) && item) targets.remember(item);
           }}
         />
-        {content && (!selected?.title || targetPeers(selected).length > 0) && (
-          <ResourceIdentifier value={content} peers={targetPeers(selected)} locale={locale} />
-        )}
+        {content && !selected?.title && <ResourceIdentifier value={content} locale={locale} />}
       </div>
     );
   return (

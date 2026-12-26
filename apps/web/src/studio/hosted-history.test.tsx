@@ -18,6 +18,8 @@ import { getLocale, locales } from '../paraglide/runtime.js';
 import { installPostReadingDom } from '../../tests/post-reading-dom';
 
 const dom = installPostReadingDom();
+const { openResourceDetails, closeResourceDetails } = await import('../../tests/support/resource-details');
+const { fullDateTime } = await import('../threads/byline-time');
 const { createRoot } = await import('react-dom/client');
 const { setAuthoringFixtureLocale } = await import('../../tests/helpers/authoring-mount');
 const { getByRole, queryByRole } = await import('@testing-library/dom');
@@ -259,16 +261,13 @@ test('inspection reads only an admitted exact selection, preserves chapter order
   expect(html).toContain('Read-only');
   expect(html).toContain('Exact chapter order');
   expect(html.indexOf('First chapter')).toBeLessThan(html.indexOf('Second chapter'));
-  expect(html).toContain(id(9));
-  expect(html).toContain(id(10));
-  expect(html).toContain(id(13));
-  expect(html).toContain(id(14));
+  for (const value of [9, 10, 13, 14]) expect(html).not.toContain(id(value));
   expect(html).not.toContain('checkbox');
   expect(html).not.toContain('Rename');
   expect(html).not.toContain('Use saved version');
   await screen.visit.inspect(release.revisionId);
   expect(screen.html()).toContain('This release contains no chapters (withdrawn).');
-  expect(screen.html()).toContain('Source structure');
+  expect(screen.html()).not.toContain('Source structure');
   expect(draft).toEqual(frozen);
   screen.visit.closeSelection();
   expect(screen.html()).not.toContain('Read-only');
@@ -509,7 +508,7 @@ test('more than 512 native entries remain browsable while only one requested pag
     const html = screen.html();
     expect(html).toContain('Entry 539');
     expect(html).not.toContain('Entry 519');
-    expect(html.match(/Sibling position/g)).toHaveLength(20);
+    expect(html.match(/data-slot="resource-details"/g)).toHaveLength(21);
   } finally {
     screen.dispose();
   }
@@ -522,7 +521,7 @@ test.each(locales)(
     setAuthoringFixtureLocale(locale);
     const options = { locale };
     const saved = { ...release, createdAt: '2026-11-13T12:34:56.654321+08:00' };
-    const title = m.studio_book_history_release_title({ revision: saved.revisionId }, options);
+    const title = m.studio_book_history_current_release({}, options) + ' · ' + fullDateTime(saved.createdAt, locale);
     const label = '原稿 <img src=x onerror=alert(1)> & "B"';
     const historyCursors: (string | null)[] = [];
     const outlineCursors: (string | null)[] = [];
@@ -593,9 +592,12 @@ test.each(locales)(
       ).toBeTruthy();
       expect(inspector.textContent).toContain(label);
       expect(inspector.querySelector('img')).toBeNull();
-      const technical = [...inspector.querySelectorAll('details')];
-      expect(technical.some((detail) => detail.textContent?.includes('a'.repeat(64)))).toBe(true);
-      expect(technical.every((detail) => !detail.open)).toBe(true);
+      let technical = '';
+      for (const item of [inspector, ...inspector.querySelectorAll('ol > li')]) {
+        const panel = await openResourceDetails(item, m.catalogue_technical_details({}, options));
+        technical += panel.textContent;
+        await closeResourceDetails(panel);
+      }
       for (const exact of [
         catalogueId,
         saved.revisionId,
@@ -611,16 +613,17 @@ test.each(locales)(
         saved.createdAt,
         String(Number.MAX_SAFE_INTEGER),
       ]) {
-        expect(inspector.textContent).toContain(exact);
+        expect(inspector.textContent).not.toContain(exact);
+        expect(technical).toContain(exact);
       }
       for (const copy of [
-        m.studio_book_history_source({}, options),
         m.studio_book_history_chapter_unavailable({}, options),
         m.studio_book_history_part_unavailable({}, options),
-        m.studio_book_history_none({}, options),
       ]) {
         expect(inspector.textContent).toContain(copy);
       }
+      expect(technical).toContain(m.studio_book_history_source({}, options));
+      expect(technical).toContain(m.studio_book_history_none({}, options));
       expect(queryByRole(host, 'checkbox')).toBeNull();
       await click(m.studio_book_history_outline_next({}, options));
       expect(getByRole(host, 'alert').textContent).toContain(m.studio_book_history_outline_unavailable({}, options));

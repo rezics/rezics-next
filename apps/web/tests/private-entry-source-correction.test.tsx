@@ -170,8 +170,34 @@ async function renderedReader(
     restoreDomGlobals();
     allow.mockRestore();
   };
-  return { host, render, button, click, field, mode, kind, change, reply, writes, cleanup, m };
+  return { host, render, button, click, field, mode, kind, change, reply, writes, cleanup, m, allow };
 }
+
+test('a joint read and write grant opens current sources and never revives the previous correction', async () => {
+  let value = entry();
+  const reader = await renderedReader(() => value);
+  try {
+    reader.allow.mockReturnValue(false);
+    await reader.render();
+    expect(reader.host.textContent).not.toContain('private_flag_v2');
+    reader.allow.mockReturnValue(true);
+    await reader.render();
+    await reader.click(reader.m.library_rich_entry_edit_source_facts());
+    expect(reader.host.textContent).toContain('list/17');
+    reader.allow.mockReturnValue(false);
+    await reader.render();
+    expect(reader.host.textContent).not.toContain('private_flag_v2');
+    value = entry(observation({ recordId: 'list/18', privacy: { status: 'absent' } }));
+    reader.allow.mockReturnValue(true);
+    await reader.render();
+    expect(reader.host.textContent).not.toContain('list/17');
+    expect(reader.host.textContent).not.toContain(reader.m.library_rich_entry_source_correction_heading());
+    await reader.click(reader.m.library_rich_entry_edit_source_facts());
+    expect(reader.host.textContent).toContain('list/18');
+  } finally {
+    await reader.cleanup();
+  }
+});
 
 test('source corrections preserve, set, or clear each fact independently and retain timestamp precision and zone', () => {
   const before = observation();

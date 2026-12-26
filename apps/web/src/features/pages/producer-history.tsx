@@ -1,5 +1,6 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -80,6 +81,16 @@ function ProducerHistoryPageLive({
   const o = { locale: locale as never };
   const stream = read?.stream;
   const title = pickText(read?.public.subject.labels ?? {}, locale);
+  const peers = identityPeers(
+    [
+      { id, name: title.text },
+      ...(read?.rows ?? []).flatMap(({ summary }) =>
+        summary ? [{ id: summary.id, name: summary.label?.value ?? '' }] : [],
+      ),
+    ],
+    (subject) => subject.id,
+    (subject) => [subject.name],
+  );
   // The address is route intent. A failure never keeps the previous producer label or body.
   const origin = subjectHref({ id, label: title.text }, locale).href;
   const failure = slice.phase === 'failed' ? slice.failure : undefined;
@@ -322,6 +333,7 @@ function ProducerHistoryPageLive({
                   <HistoryRow
                     key={`${slice.revision}:${index}`}
                     row={row}
+                    peers={row.summary && peers.get(row.summary.id)}
                     stream={stream}
                     read={read}
                     locale={locale}

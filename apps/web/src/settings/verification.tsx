@@ -1,3 +1,4 @@
+import { ResourceIdentifier, SupportReference } from '../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ApplicationEvidence } from '../account-verification/evidence';
@@ -151,7 +152,7 @@ function CommandDetails({ failure }: { failure: VerificationFailure }) {
       <div className="space-y-2 break-words">
         <p>{m.settings_verification_read_error({ status: failure.status })}</p>
         {code ? <p>{m.settings_verification_diagnostic_code({ code })}</p> : null}
-        {requestId ? <p>{m.settings_verification_diagnostic_request({ requestId })}</p> : null}
+        {requestId ? <SupportReference value={requestId} /> : null}
       </div>
     </ResourceDetails>
   );
@@ -890,7 +891,7 @@ export function VerificationCard({
                 </details>
               ) : boundedDiagnosticId(state.attempt.requestId) ? (
                 <ResourceDetails label={m.settings_verification_withdraw_details()}>
-                  <p className="break-all">{state.attempt.requestId}</p>
+                  <ResourceIdentifier full value={state.attempt.requestId} label={m.av_application()} />
                 </ResourceDetails>
               ) : null}
               {commandWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}

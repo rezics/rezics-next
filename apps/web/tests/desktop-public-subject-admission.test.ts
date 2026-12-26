@@ -48,6 +48,7 @@ function expectResponse(response: Response, status: number, classified = false) 
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   expect(response.headers.get('x-rezics-public-subject')).toBe(classified ? id : null);
   expect(response.headers.get('x-rezics-public-locale')).toBe(classified ? locale : null);
+  if (status !== 204) expect(response.headers.get('x-rezics-public-title')).toBeNull();
   expect(response.headers.get('location')).toBeNull();
   expect(response.body).toBeNull();
 }
@@ -66,7 +67,9 @@ test('Desktop pin admission reads the exact Subject again without inheriting cal
       'if-none-match': '*',
     },
   });
-  expectResponse(await fixture.respond(request), 204, true);
+  const admitted = await fixture.respond(request);
+  expectResponse(admitted, 204, true);
+  expect(admitted.headers.get('x-rezics-public-title')).toBe(encodeURIComponent(recordedSubject.subject.labels.ja));
   status = 404;
   expectResponse(await fixture.respond(request), 404, true);
   expect(fixture.locales).toEqual([locale, locale]);

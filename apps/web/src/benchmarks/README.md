@@ -4,7 +4,9 @@
 
 Open **Browse by type → Benchmarks** or **More → Benchmarks**. The **Versions** scope in the site
 header filters the current directory page by title, version, publisher or category. Remove the scope
-to search the site. **Search · Benchmark subject / Model release** opens catalogue lookups and exact ID entry.
+to search the site. **Search · Benchmark subject / Model release** accepts a name, subject link or exact ID.
+Choose a matching entry to open it. Model release fields restrict results to releases, including
+when you paste a link. Changing the search clears the previous selection until you choose again.
 A Benchmark Subject links to `/benchmarks?subjectId=…` and a model release to
 `/benchmarks?releaseId=…`. Open a specific version at `/benchmarks?id=…`. The optional release
 filter selects the evidence stream for that release. Kernel still returns the complete ranking, so Web

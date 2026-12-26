@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ResourceDetails } from '../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -274,7 +275,7 @@ export function RelatedWorkCreate({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <bdi>{visibleHandoff.sourceLabel || visibleHandoff.workId}</bdi>
+                <bdi>{visibleHandoff.sourceLabel || m.subject_value_unlabelled({}, options)}</bdi>
               </a>
             )}
             <span>
@@ -317,9 +318,18 @@ export function RelatedWorkCreate({
                             {m.catalogue_create_open({}, options)}
                           </a>
                           <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
-                            <p className="break-all">
-                              {returnedIdentity.type} · <code>{returnedIdentity.id}</code>
-                            </p>
+                            <dl className="space-y-3">
+                              <IdentifierDetail
+                                label={m.specialist_identity_subject_id({}, options)}
+                                value={returnedIdentity.id}
+                                locale={locale}
+                              />
+                              <IdentifierDetail
+                                label={m.specialist_identity_type({}, options)}
+                                value={returnedIdentity.type}
+                                locale={locale}
+                              />
+                            </dl>
                           </ResourceDetails>
                         </div>
                       </>

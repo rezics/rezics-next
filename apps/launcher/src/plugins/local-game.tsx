@@ -23,6 +23,7 @@ type PanelProps = {
     | 'onInstalledChanged'
     | 'pickPath'
     | 'openInstanceFolder'
+    | 'searchInstallGames'
     | 'searchInstallPlatforms'
   >;
   instance: Instance;

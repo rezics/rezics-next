@@ -54,6 +54,16 @@ organization includes its current members. Grant the owning organization editor 
 to share editors across both. Grant it reader access in one to keep writes separate. Removing a member
 withdraws that grant's effect on the next request. Multiple grants give the strongest applicable role.
 
+Under **Title and access**, use **Add member** to look up an exact handle or account ID. Check the
+returned name, handle and organization status before saving. The selected account stays fixed through
+role changes and retries. Owner views read public names in one optional batch for the disclosed grants
+and owner. A missing name leaves the grant and its copyable reference available. Remove the grant
+explicitly to withdraw access.
+
+From a resource's More menu, Paths carries the selected resource into the namespace. For a new local
+name, find a Subject by title, link or ID, or look up an Account by exact handle or ID. A host-specific
+plugin identifier still comes from the host catalog.
+
 | Role | Actions |
 | --- | --- |
 | Reader | Resolve visible targets, browse names and find other names for a Resource |
@@ -68,7 +78,16 @@ can move without breaking the binding. Page resolution uses the current publishe
 including disclosure and takedown rules. To resolve an authored page route without a public Zone
 name, pass `{ namespaceKind: 'zone', namespaceId: zoneId, path: 'guides/setup' }` to the same resolver.
 A Zone page binding returns this selector. Only the Zone editor can change the authored route.
-For a direct Zone visit use the Zone ID and its ordinary home reader.
+For a direct Zone visit use the Zone ID and its ordinary home reader. The page resolver returns the
+current Zone title from the same admitted row, using its public labels and primary-language policy.
+A withheld title stays unavailable. A hidden page has no binding in either direction.
+
+In Web, a pasted public address uses the native resolver. An explicit namespace parameter identifies
+the directory itself. Only the chosen family, exact target and any required parent Zone reach a claim.
+A selected resource can have no bindings yet. In that case one bounded owner read can supply its label
+without granting any authority. The Zone page selector offers only pages still present in the visible
+navigation of the configuration returned for that viewer. Changing the resource, Zone or address
+retires the previous candidate. A retry keeps the same command key only for the identical command.
 
 ### Naming policies
 

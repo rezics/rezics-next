@@ -17,8 +17,8 @@ the same independent lifecycle resolution. Missing labels get localized unnamed 
 
 The current choice stays visible while changing Context. Keep only the search text and up to five page addresses
 across provider or status edits in this visit. Reopening the lookup reads the last visited page again. Search
-starts from the beginning. Show exact references alongside matching or unnamed labels and identify the current
-row by ID. Cancel or Escape retires the lookup and returns focus to Change Context without disturbing checked
+starts from the beginning. Show compact, copyable references for matching or unnamed labels. The chosen Context retains
+its own abbreviation when the other rows leave. Identify the current row by ID. Cancel or Escape retires the lookup and returns focus to Change Context without disturbing checked
 suggestions. Selecting a replacement, including Global, retires the queue before the lifecycle read. A refused
 current Context or a new reader discards the selection, lookup and previous results.
 
@@ -104,7 +104,10 @@ only their place and allowed outcome. A successful read alone cannot resolve an 
 
 ## Cross-provider Person comparison
 
-Decision: retain the routed default; exact provider identifiers select the two records, while an independently cited human source and explicit reviewer confirmation establish the cross-provider identity.
+Find each Person by name, link or full ID. Use **Enter exact references** to compare an original
+address that no longer appears in search. The pasted original stays distinct from any current redirect.
+The source's registered key and external record ID remain part of the comparison. Check the independent
+evidence and confirm the pair. **Change records** restores the form and clears consent and evidence.
 
 The mounted journey compares exactly two original Person records, Bangumi `person:N`/`wdt:P6298` and VNDB `sN`/`wdt:P3180`, with current names, identifiers and independent statement citations. An explicit independent-evidence URL and reviewer consent precede confirmation. Neither names nor shared credits prove equivalence. Missing coherent native evidence or merge action availability keeps the comparison readable without enabling a write. The adopted Semantic producer remains responsible for atomic current authority, revision, claim and effective identifier checks; no application preread substitutes for it.
 

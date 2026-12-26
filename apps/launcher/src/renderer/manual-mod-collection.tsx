@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type { ManualModStatus } from '@rezics/launcher-core';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
@@ -81,6 +83,14 @@ function ExportReview({
 function FileDetails({ item }: { item: FileItem }) {
   return (
     <NativeDisclosure label={hash(item) + (item.page && modSourceSite(item.page) ? ' and source' : ' checksum')}>
+      <p>
+        Mod <Identifier full value={item.id} label="Mod" />{' '}
+        {item.releaseId && (
+          <>
+            · Release <Identifier value={item.releaseId} full label="Release" />
+          </>
+        )}
+      </p>
       <code dir="ltr" className="block select-all text-xs">
         {item.digest}
       </code>
@@ -232,7 +242,6 @@ function Collection({ api, job, onAvailability, onRemoved }: CollectionProps) {
       <ul className="rows min-w-0" aria-label="Requested mod files">
         {items.slice(start, start + pageSize).map((item) => {
           const site = item.page && modSourceSite(item.page);
-          const named = item.filename === item.id + '.zip';
           const active = selected === item.id;
           const available = item.status === 'available';
           const changed = item.status === 'changed';
@@ -242,20 +251,15 @@ function Collection({ api, job, onAvailability, onRemoved }: CollectionProps) {
                 <div className="grid min-w-0 flex-[1_1_17rem] gap-1">
                   <div className="actions">
                     <strong>
-                      <bdi>{named ? item.filename : item.id}</bdi>
+                      <bdi>{item.filename || shortenIdentifier(item.id)}</bdi>
                     </strong>
                     <Badge variant={changed ? 'destructive' : 'secondary'}>
                       {available ? 'Verified' : changed ? 'Copy changed' : 'Missing'}
                     </Badge>
                   </div>
-                  {((!named && item.filename) || item.size || item.version || item.releaseId) && (
+                  {(item.size || item.version) && (
                     <p className="muted">
-                      {[
-                        !named && item.filename,
-                        item.size && bytes.format(item.size),
-                        item.version && 'Version ' + item.version,
-                        item.releaseId && 'Release ' + item.releaseId,
-                      ]
+                      {[item.size && bytes.format(item.size), item.version && 'Version ' + item.version]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
@@ -340,7 +344,7 @@ function Collection({ api, job, onAvailability, onRemoved }: CollectionProps) {
         <div className="actions">
           <ConfirmAction
             label="Remove collection"
-            title={'Remove collection ' + job.slice(0, 10) + ' and its saved files?'}
+            title={'Remove collection ' + shortenIdentifier(job) + ' and its saved files?'}
             description="Launcher will delete its private copies. Keep the collection if a profile needs them to rebuild. Downloads, exported files and installed mods stay in place."
             disabled={busy}
             destructive

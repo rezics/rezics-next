@@ -145,7 +145,7 @@ export function ModUpdates({
                   <div className="row-text">
                     <strong>{item.title}</strong>
                     <span className="muted">
-                      {item.version} → {release.version} · {release.id}
+                      {item.version} → {release.version}
                     </span>
                   </div>
                   <Button

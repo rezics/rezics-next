@@ -6,7 +6,6 @@ import type { CreateType, TypeDirectoryPage, TypeDirectoryTransport } from '../s
 const { window } = installCatalogueCreationDom();
 
 test('paged results cannot replace a current selection, and exact lookup selects only a current descriptor', async () => {
-
   const { createRoot } = await import('react-dom/client');
   const { within, waitFor } = await import('@testing-library/dom');
   const { default: userEvent } = await import('@testing-library/user-event');
@@ -18,6 +17,13 @@ test('paged results cannot replace a current selection, and exact lookup selects
 
   const movie: CreateType = { id: 'schema:Movie', label: 'Movie', labelLanguage: 'en', description: 'A film.' };
   const book: CreateType = { id: 'schema:Book', label: 'Book', labelLanguage: 'en', description: 'A book.' };
+  const offered = [
+    { ...movie, label: 'Adaptation' },
+    { ...book, label: 'Adaptation' },
+    { id: 'schema:Audio', label: '', description: 'A recording.' },
+    { id: 'schema:Series', label: '', description: '' },
+    { id: 'schema:Product', label: '', description: '' },
+  ];
   const directory = Array.from({ length: 243 }, (_, index) => ({
     id: `schema:SampleType${index + 1}`,
     label: `Sample type ${index + 1}`,
@@ -56,6 +62,7 @@ test('paged results cannot replace a current selection, and exact lookup selects
         locale: 'en',
         transport,
         selected,
+        offered,
         disabled: false,
         invalid: false,
         describedBy: '',
@@ -72,6 +79,10 @@ test('paged results cannot replace a current selection, and exact lookup selects
 
   try {
     await render();
+    for (const type of offered) {
+      const name = (type.label || m.catalogue_creation_type_unlabelled()) + ' · ' + (type.description || type.id);
+      expect(canvas().getByRole('button', { name })).toBeDefined();
+    }
     await click(m.catalogue_create_type_search_action());
     await canvas().findByRole('list', { name: m.catalogue_create_type_results() });
     await click(m.catalogue_create_type_next());
@@ -95,20 +106,21 @@ test('paged results cannot replace a current selection, and exact lookup selects
     expect(await rows()).toHaveLength(20);
     await click(m.catalogue_create_type_next());
     expect((await canvas().findByRole('alert')).textContent).toContain(m.catalogue_create_type_search_failed());
-    expect((await rows())[0]?.textContent).toContain('schema:SampleType1');
+    expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     await click(m.catalogue_create_retry());
-    expect((await rows())[0]?.textContent).toContain('schema:SampleType21');
+    expect((await rows())[0]?.textContent).toContain(directory[20]!.label);
     await click(m.catalogue_create_type_previous());
-    expect((await rows())[0]?.textContent).toContain('schema:SampleType1');
+    expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     for (let start = 20; start < directory.length; start += 20) {
       await click(m.catalogue_create_type_next());
       const current = await rows();
       expect(current).toHaveLength(Math.min(20, directory.length - start));
-      expect(current[0]?.textContent).toContain(directory[start]!.id);
+      expect(current[0]?.textContent).toContain(directory[start]!.label);
+      expect(current[0]?.textContent).not.toContain(directory[start]!.id);
     }
     expect(canvas().queryByRole('button', { name: m.catalogue_create_type_next() })).toBeNull();
     await click(m.catalogue_create_type_first());
-    expect((await rows())[0]?.textContent).toContain('schema:SampleType1');
+    expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     expect(canvas().getByTestId('selected').textContent).toBe(movie.id);
 
     await act(async () => user.click(canvas().getByRole('combobox', { name: m.catalogue_create_type_search_mode() })));

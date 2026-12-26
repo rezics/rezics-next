@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -23,7 +25,7 @@ import type { KnowledgePrivateAddress } from './private-knowledge';
 import { referenceCopy } from './reference-copy';
 import { referenceRoles, type KnowledgeReference } from './reference-model';
 import { rememberReferenceRepair, type ReferenceRepairSelection } from './reference-repair-selection';
-import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from './workspace';
+import { KnowledgeDetails, KnowledgeIdentity, knowledgeActionLink, knowledgeControl } from './workspace';
 
 export type KnowledgeHistoryBacklinks = Readonly<{
   admission: OperationAdmission;
@@ -279,6 +281,11 @@ export function KnowledgeBacklinksPanel({
         relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0);
       return { item, references, visible };
     }) ?? [];
+  const duplicates = identityPeers(
+    rows,
+    ({ item }) => item.documentId,
+    ({ item }) => [item.title],
+  );
   const first =
     operations.repairAdmission === 'available' && (rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1)
       ? rows.find((row) => row.visible && row.references.length)?.references[0]
@@ -488,13 +495,12 @@ export function KnowledgeBacklinksPanel({
                     >
                       {rows.map(({ item, references, visible }, index) => {
                         const id = `${relationshipId}-source-${index}`;
-                        const repeated = rows.some(
-                          (row) => row.item !== item && row.item.title.trim() === item.title.trim(),
-                        );
+                        const repeated = duplicates.get(item.documentId);
+                        const occurrenceIds = item.references.map((reference) => reference.referenceId);
                         // Keep each occurrence mounted so filtering does not issue a different repair token.
                         return (
                           <li key={item.documentId} hidden={!visible} className="min-w-0 space-y-1 py-2">
-                            <div id={id}>
+                            <div id={id} className="flex flex-wrap items-baseline gap-x-2">
                               <Link
                                 to="/knowledge/notebooks/$notebookId/documents/$documentId"
                                 params={{ notebookId: sourceNotebookId, documentId: item.documentId }}
@@ -505,12 +511,13 @@ export function KnowledgeBacklinksPanel({
                                 <bdi>{item.title}</bdi>
                               </Link>
                               {repeated && (
-                                <p id={`${id}-document`} className="text-sm text-muted-foreground">
-                                  {roleCopy.documentId}{' '}
-                                  <bdi dir="ltr" className="font-mono">
-                                    {item.documentId}
-                                  </bdi>
-                                </p>
+                                <bdi
+                                  id={`${id}-document`}
+                                  dir="ltr"
+                                  className="font-mono text-xs text-muted-foreground"
+                                >
+                                  {shortenIdentifier(item.documentId, repeated)}
+                                </bdi>
                               )}
                             </div>
                             {item.copiedFromTarget && (
@@ -530,7 +537,7 @@ export function KnowledgeBacklinksPanel({
                                             <>
                                               {' '}
                                               <bdi dir="ltr" className="font-mono">
-                                                {reference.referenceId}
+                                                {shortenIdentifier(reference.referenceId, occurrenceIds)}
                                               </bdi>
                                             </>
                                           )}
@@ -565,18 +572,22 @@ export function KnowledgeBacklinksPanel({
                             )}
                             <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
                               <dl className="min-w-0 space-y-2 text-sm">
-                                <div>
-                                  <dt>{m.knowledge_private_revision({}, options)}</dt>
-                                  <dd className="break-all">
-                                    <bdi dir="ltr">{item.revisionId}</bdi>
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>{m.knowledge_history_digest({}, options)}</dt>
-                                  <dd className="break-all">
-                                    <bdi dir="ltr">{item.sha256}</bdi>
-                                  </dd>
-                                </div>
+                                <KnowledgeIdentity
+                                  label={roleCopy.documentId}
+                                  value={item.documentId}
+                                  locale={locale}
+                                  peers={repeated}
+                                />
+                                <KnowledgeIdentity
+                                  label={m.knowledge_private_revision({}, options)}
+                                  value={item.revisionId}
+                                  locale={locale}
+                                />
+                                <KnowledgeIdentity
+                                  label={m.knowledge_history_digest({}, options)}
+                                  value={item.sha256}
+                                  locale={locale}
+                                />
                                 {references.some((reference) => reference.sourceBlockId !== undefined) && (
                                   <div>
                                     <dt>{roleCopy.sourceBlock}</dt>
@@ -587,10 +598,14 @@ export function KnowledgeBacklinksPanel({
                                             {roleCopy.roles[reference.role]}{' '}
                                             {item.references.length > 1 && (
                                               <bdi dir="ltr" className="me-2 font-mono">
-                                                {reference.referenceId}
+                                                {shortenIdentifier(reference.referenceId, occurrenceIds)}
                                               </bdi>
                                             )}
-                                            <bdi dir="ltr">{reference.sourceBlockId}</bdi>
+                                            <ResourceIdentifier
+                                              locale={locale}
+                                              label={roleCopy.sourceBlock}
+                                              value={reference.sourceBlockId}
+                                            />
                                           </dd>
                                         ),
                                     )}

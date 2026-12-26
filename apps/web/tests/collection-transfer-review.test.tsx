@@ -23,8 +23,8 @@ const review: CollectionTransferReview = {
   sourceHref: '/en/collections/source',
   destinationHref: '/en/collections/dest',
   occurrences: [
-    { id: 'occ-1', title: 'First occurrence' },
-    { id: 'occ-1-again', title: 'First occurrence' },
+    { id: 'occ-1', title: 'First occurrence', position: 2, note: 'First reading' },
+    { id: 'occ-1-again', title: 'First occurrence', position: 4, note: 'Second reading' },
   ],
   memberIds: ['occ-1', 'occ-1-again'],
   idempotencyKey: 'key',
@@ -51,8 +51,11 @@ test('review keeps duplicate occurrence identities and the captured destination 
           onCancel() {},
         }),
       );
-      expect(html).toContain('occ-1-again');
-      expect(html).toMatch(/<code\b[^>]*>occ-1<\/code>/);
+      expect(html).toContain('data-transfer-occurrence="occ-1"');
+      expect(html).toContain('data-transfer-occurrence="occ-1-again"');
+      expect(html).toContain(m.library_member_occurrence({ title: 'First occurrence', position: 2 }));
+      expect(html).toContain(m.library_member_occurrence({ title: 'First occurrence', position: 4 }));
+      expect(html).toContain('Second reading');
       expect(html).toContain(`href="${review.sourceHref}"`);
       expect(html).toContain(`href="${review.destinationHref}"`);
       expect(html).toContain(m.library_collection_move_review_revision({ revision: 7 }));

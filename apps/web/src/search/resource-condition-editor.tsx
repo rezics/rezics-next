@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { FilterDocument } from '@rezics/filter';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { Field } from '@rezics/ui/shadcn/field';
+import { RealmPicker, type RealmChoice } from '../community/realm-picker';
+import { CollectionPicker, type CollectionChoice } from '../library/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { localizedLabel } from './results';
@@ -28,13 +29,16 @@ function unavailableCode(code: string) {
   return ['denied', 'forbidden', 'not_found', 'not_visible', 'resource_unavailable', 'unavailable'].includes(code);
 }
 
+type EditResource = (field: string, editing: boolean) => void;
+
 function ResourceConditionFields({
   value,
   kind,
   pointer,
   issues,
   locale,
-  labels,
+  input,
+  edit,
   onChange,
 }: {
   value: FilterDocument;
@@ -42,59 +46,88 @@ function ResourceConditionFields({
   pointer: string;
   issues: readonly ConditionIssue[];
   locale: string;
-  labels: RequestResourceInput['labels'];
+  input: RequestResourceInput;
+  edit: EditResource;
   onChange(value: FilterDocument): void;
 }) {
   const options = messageOptions(locale);
   const inputId = useId();
+  // Removing an unfinished leaf or replacing its reader retires only this chooser.
+  useLayoutEffect(() => () => edit(inputId, false), [inputId, edit]);
+  const [choice, setChoice] = useState<RealmChoice | CollectionChoice | null>(null);
+  const viewer = input.viewer ?? null;
   const errorId = `${inputId}-error`;
   const fieldPointer = `${pointer}/${kind}/id`;
   const fieldIssues = conditionFieldIssues(issues, fieldPointer).filter((entry) => entry.pointer === fieldPointer);
   const id = requestResourceId(value, kind) ?? '';
-  const fieldLabel = `${resourceLabel(kind, options)} · ${m.access_identity_resource_id({}, options)}`;
-  const deliveredLabel = labels?.find((entry) => entry.kind === kind && entry.id === id);
+  const fieldLabel = resourceLabel(kind, options);
+  const deliveredLabel = input.labels?.find((entry) => entry.kind === kind && entry.id === id);
   const resolvedLabel = deliveredLabel ? localizedLabel(deliveredLabel.labels, locale).text : '';
   const unavailable = fieldIssues.some(({ code }) => unavailableCode(code));
 
+  const current = choice?.viewer === viewer && !unavailable ? choice : null;
+  const props = {
+    viewer,
+    label: fieldLabel,
+    hideLabel: true,
+    errorId: fieldIssues.length > 0 ? errorId : undefined,
+    onEditingChange: (editing: boolean) => edit(inputId, editing),
+    onValueChange: (next: RealmChoice | CollectionChoice | null) => {
+      setChoice(next);
+      onChange({
+        [kind]: { id: next ? ('realmId' in next ? next.realmId : next.id) : '' },
+      } as unknown as FilterDocument);
+    },
+  };
+  const title = unavailable ? '' : resolvedLabel;
   return (
-    <div className="space-y-2">
-      {resolvedLabel && <p className="text-sm text-muted-foreground">{resolvedLabel}</p>}
-      <Field
-        data-invalid={fieldIssues.length > 0 || undefined}
-        data-condition-field-pointer={fieldPointer}
-        data-resource-kind={kind}
-      >
-        <FieldLabel htmlFor={inputId}>{fieldLabel}</FieldLabel>
-        <Input
-          id={inputId}
-          value={id}
-          aria-invalid={fieldIssues.length > 0}
-          {...(fieldIssues.length ? { 'aria-describedby': errorId } : {})}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => onChange({ [kind]: { id: event.currentTarget.value } } as unknown as FilterDocument)}
+    <Field
+      data-invalid={fieldIssues.length > 0 || undefined}
+      data-condition-field-pointer={fieldPointer}
+      data-resource-kind={kind}
+    >
+      {kind === 'realm' ? (
+        <RealmPicker
+          {...props}
+          source={input.realms}
+          value={
+            current && 'realmId' in current && current.realmId === id
+              ? current
+              : id
+                ? { realmId: id, title, address: null, viewer }
+                : null
+          }
         />
-        {fieldIssues.length > 0 && (
-          <p id={errorId} className="text-sm text-destructive">
-            {unavailable
-              ? m.search_reader_condition_unsupported({ field: fieldLabel }, options)
-              : fieldIssues[0]!.code === 'required'
-                ? m.search_reader_condition_required({ field: fieldLabel }, options)
-                : fieldIssues[0]!.code === 'invalid_type'
-                  ? m.search_reader_condition_type({ field: fieldLabel }, options)
-                  : fieldIssues[0]!.code === 'invalid_format'
-                    ? m.search_reader_condition_format({ field: fieldLabel }, options)
-                    : m.search_reader_condition_invalid({ field: fieldLabel }, options)}
-          </p>
-        )}
-      </Field>
-    </div>
+      ) : (
+        <CollectionPicker
+          {...props}
+          source={input.collections}
+          value={
+            current && 'id' in current && current.id === id ? current : id ? { id, title, detail: null, viewer } : null
+          }
+        />
+      )}
+      {fieldIssues.length > 0 && (
+        <p id={errorId} className="text-sm text-destructive">
+          {unavailable
+            ? m.search_reader_condition_unsupported({ field: fieldLabel }, options)
+            : fieldIssues[0]!.code === 'required'
+              ? m.search_reader_condition_required({ field: fieldLabel }, options)
+              : fieldIssues[0]!.code === 'invalid_type'
+                ? m.search_reader_condition_type({ field: fieldLabel }, options)
+                : fieldIssues[0]!.code === 'invalid_format'
+                  ? m.search_reader_condition_format({ field: fieldLabel }, options)
+                  : m.search_reader_condition_invalid({ field: fieldLabel }, options)}
+        </p>
+      )}
+    </Field>
   );
 }
 
 export function createRequestResourceConditionExtension(
   input: RequestResourceInput,
   locale: string,
+  edit: EditResource,
 ): ConditionExtension {
   const options = messageOptions(locale);
   const kinds: RequestResourceKind[] = ['collection', 'realm'];
@@ -117,7 +150,9 @@ export function createRequestResourceConditionExtension(
           pointer={context.pointer}
           issues={context.issues}
           locale={context.locale}
-          labels={input.labels}
+          key={JSON.stringify([kind, input.viewer, context.locale])}
+          input={input}
+          edit={edit}
           onChange={onChange}
         />
       );

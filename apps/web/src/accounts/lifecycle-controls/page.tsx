@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { AccountReference, InterventionIdentity } from '../intervention-identity';
 import { accountStatus } from './status';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -504,7 +505,13 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
             {viewerId && (
               <>
                 <dt className="font-semibold">{m.lifecycle_acting_account()}</dt>
-                <dd className="select-all break-all font-mono text-sm">{viewerId}</dd>
+                <dd>
+                  <ResourceIdentifier
+                    value={viewerId}
+                    label={m.lifecycle_acting_account()}
+                    peers={[confirmation.intent.accountId]}
+                  />
+                </dd>
               </>
             )}
             <dt className="font-semibold">{m.lifecycle_target()}</dt>
@@ -515,7 +522,11 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
               {confirmation.identity.displayName && confirmation.identity.handle && (
                 <p className="break-words [overflow-wrap:anywhere]">@{confirmation.identity.handle}</p>
               )}
-              <p className="w-full select-all break-all font-mono text-sm">{confirmation.intent.accountId}</p>
+              <ResourceIdentifier
+                value={confirmation.intent.accountId}
+                label={m.lifecycle_target()}
+                peers={viewerId ? [viewerId] : []}
+              />
             </dd>
             <dt className="font-semibold">{m.lifecycle_action()}</dt>
             <dd className="break-words [overflow-wrap:anywhere]">{actionLabel(confirmation.intent.action)}</dd>
@@ -552,13 +563,12 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
             <div className="mt-2 flex flex-col gap-3 text-sm">
               {outcome?.status !== 'recorded' && <p>{m.lifecycle_operation_help()}</p>}
               <dl className="flex flex-col gap-1">
-                <dt>{m.lifecycle_request_key()}</dt>
-                <dd className="select-all break-all font-mono">{confirmation.intent.key}</dd>
+                <div>
+                  <dt>{m.lifecycle_request_key()}</dt>
+                  <dd className="select-all break-all font-mono">{confirmation.intent.key}</dd>
+                </div>
                 {outcome?.status === 'recorded' && (
-                  <>
-                    <dt>{m.lifecycle_receipt_id()}</dt>
-                    <dd className="select-all break-all font-mono">{outcome.receiptId}</dd>
-                  </>
+                  <IdentifierDetail label={m.lifecycle_receipt_id()} value={outcome.receiptId} />
                 )}
               </dl>
             </div>

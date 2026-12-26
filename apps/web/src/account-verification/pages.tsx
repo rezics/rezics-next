@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { ApplicationEvidence, Evidence } from './evidence';
@@ -231,7 +232,8 @@ function ReviewPageViewContent({
                     {command && operation.result?.state !== 'accepted' && (
                       <div className="space-y-2 break-words">
                         <p>
-                          {m.av_application()}: {command.targetId}
+                          {m.av_application()}{' '}
+                          <ResourceIdentifier value={command.targetId} label={m.av_application()} />
                         </p>
                         <p>
                           {m.av_decision()}: {actionLabel(command.action)}
@@ -395,13 +397,7 @@ function ReviewPageViewContent({
 }
 
 function EntryId({ id, other }: { id: string; other: string }) {
-  const offset = [...id].findIndex((character, index) => character !== other[index]);
-  return (
-    <p dir="ltr" className="font-mono text-sm text-muted-foreground">
-      {id.slice(0, offset)}
-      <strong className="text-foreground">{id.slice(offset)}</strong>
-    </p>
-  );
+  return <ResourceIdentifier value={id} peers={[other]} />;
 }
 
 function subjectKind(type?: string | null) {

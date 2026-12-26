@@ -1,3 +1,4 @@
+import { AppShell } from '../../../shell/shell';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -61,7 +62,11 @@ function loaded(value: HistoryPage) {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return <PatternStory>{children}</PatternStory>;
+  return (
+    <PatternStory visitor="Signed In" path="/moderation/reports">
+      <AppShell>{children}</AppShell>
+    </PatternStory>
+  );
 }
 
 export const Loading: Story = {

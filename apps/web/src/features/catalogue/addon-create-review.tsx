@@ -3,6 +3,7 @@ import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -75,13 +76,22 @@ export function AddonCreateReview({
           {m.addon_create_review_stale({}, o)}
         </p>
       )}
-      <NativeDisclosure label={<span>{m.addon_create_review_type({}, o)} · <bdi lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</bdi></span>}>
+      <NativeDisclosure
+        label={
+          <span>
+            {m.addon_create_review_type({}, o)} ·{' '}
+            <bdi lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</bdi>
+          </span>
+        }
+      >
         {typeMeaning.text && (
           <p className="text-sm text-muted-foreground" lang={typeMeaning.lang ?? undefined}>
             {typeMeaning.text}
           </p>
         )}
-        {typeLabel.text && typeLabel.text !== item.type && <code className="break-all">{item.type}</code>}
+        {typeLabel.text && typeLabel.text !== item.type && (
+          <ResourceIdentifier full value={item.type} label={m.addon_create_review_type({}, o)} locale={locale} />
+        )}
       </NativeDisclosure>
       <CreateTermsReview
         terms={item}
@@ -104,16 +114,20 @@ export function AddonCreateReview({
                     className="text-base font-medium"
                     lang={pageText(included.subject.labels, locale).lang ?? undefined}
                   >
-                    {pageText(included.subject.labels, locale).text || included.subject.id}
+                    {pageText(included.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
                   </p>
                 ) : undefined
               }
             />
             {included.subject && (
               <NativeDisclosure label={m.profile_work_reference_details({}, o)}>
-                <code className="break-all">
-                  {included.subject.id} · {included.subject.type}
-                </code>
+                <ResourceIdentifier
+                  full
+                  value={included.subject.id}
+                  label={m.specialist_identity_subject_id({}, o)}
+                  locale={locale}
+                />{' '}
+                · <code>{included.subject.type}</code>
               </NativeDisclosure>
             )}
             {!admitted.includes(addonBase) && (
@@ -140,12 +154,16 @@ export function AddonCreateReview({
           <div className="text-sm text-muted-foreground">
             <p>
               {m.addon_create_review_suggestion({}, o)}{' '}
-              <bdi>{pageText(suggested.subject.labels, locale).text || suggested.subject.id}</bdi>
+              <bdi>{pageText(suggested.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}</bdi>
             </p>
             <NativeDisclosure label={m.profile_work_reference_details({}, o)}>
-              <code className="break-all">
-                {suggested.subject.id} · {suggested.subject.type}
-              </code>
+              <ResourceIdentifier
+                full
+                value={suggested.subject.id}
+                label={m.specialist_identity_subject_id({}, o)}
+                locale={locale}
+              />{' '}
+              · <code>{suggested.subject.type}</code>
             </NativeDisclosure>
           </div>
         )}

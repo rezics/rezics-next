@@ -398,8 +398,8 @@ export const NewDraft: Story = {
     await expect(composer.getByRole('textbox', { name: m.studio_account_title() })).toBeVisible();
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeNull();
-    await expect(composer.queryByRole('textbox', { name: m.studio_account_board() })).toBeNull();
-    await expect(composer.getByText(m.studio_account_review_destination(), { exact: false })).toHaveTextContent(
+    await expect(composer.queryByRole('textbox', { name: m.realm_picker_input() })).toBeNull();
+    await expect(composer.getByRole('group', { name: m.studio_account_review_destination() })).toHaveTextContent(
       m.ctxw_global(),
     );
   },

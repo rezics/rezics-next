@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ArrowLeft } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FactRows } from '../pages/fact-rows';
@@ -26,6 +27,8 @@ import { ViewHeading } from '../pages/view-heading';
 import { CreateSubjectForm } from './create-subject-form';
 import type { CreatedReader, CreateResult } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
+import { useDraftTargetReading } from './draft-target-reading';
+import { StatementReadingProvider } from './statement-reading';
 import { GameCreateReview } from './game-create-review';
 import { gameAdmitCreatedReader } from './game-create-review-model';
 import { PublicationEditorEntry } from './publication-editor-entry';
@@ -147,6 +150,7 @@ function GameProfileLive({
   // Reuse the editor's retirement boundary; session observations also retire local retry intent.
   const recovery = useMemo(() => ({ pending: false, dispose: () => {} }), [lifetime.generation, id, locale, session]);
   const currentRecovery = useRef(recovery);
+  const targets = useDraftTargetReading(recovery, locale);
   currentRecovery.current = recovery;
   const [creationAttempt, setCreationAttempt] = useState<{ owner: typeof recovery; pending: boolean }>();
   const creationPending = creationAttempt?.owner === recovery && creationAttempt.pending;
@@ -406,18 +410,21 @@ function GameProfileLive({
                 (drafts[initial.type] ?? []).map((row) => row.statement),
               ),
             review: ({ item, stale, editTerm }) => (
-              <GameCreateReview
-                item={item as GameItem}
-                rows={drafts[item.type] ?? []}
-                read={read}
-                locale={locale}
-                stale={stale}
-                editTerm={editTerm}
-                onJump={jump}
-              />
+              <StatementReadingProvider port={targets.reading}>
+                <GameCreateReview
+                  item={item as GameItem}
+                  rows={drafts[item.type] ?? []}
+                  read={read}
+                  locale={locale}
+                  stale={stale}
+                  editTerm={editTerm}
+                  onJump={jump}
+                />
+              </StatementReadingProvider>
             ),
             fields: (type, disabled, editAllowed, invalidate) => (
               <GameInitialFacts
+                onPick={targets.pick}
                 key={type}
                 type={type}
                 release={read.release}
@@ -662,8 +669,12 @@ function GameCorrection({
                 {m.game_visit_return({}, o)}
               </a>
               <NativeDisclosure label={m.provider_scope_context({}, o)} className="text-muted-foreground open:w-full">
-                <p>{m.game_visit_context({ context: visit.context }, o)}</p>
-                {visit.realm && <p>{m.game_visit_realm({ realm: visit.realm }, o)}</p>}
+                <dl className="space-y-2 py-2">
+                  <IdentifierDetail label={m.context_title({}, o)} value={visit.context} locale={locale} />
+                  {visit.realm && (
+                    <IdentifierDetail label={m.realm_resource_label({}, o)} value={visit.realm} locale={locale} />
+                  )}
+                </dl>
               </NativeDisclosure>
             </div>
           )}

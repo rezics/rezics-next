@@ -35,8 +35,8 @@ const initial: PersonalEntry = {
 };
 
 // Stable illustrative receiver states; running-product/native evidence belongs to the controller walkthrough.
-function Review({ scenario }: { scenario: Scenario }) {
-  const entry = useRef(initial);
+function Review({ scenario, value = initial }: { scenario: Scenario; value?: PersonalEntry }) {
+  const entry = useRef(value);
   const [guard, setGuard] = useState({ incarnationId: subject.id, currentRevision: 3 });
   const transport = useMemo<NonNullable<ComponentProps<typeof RichPrivateEntry>['transport']>>(
     () => ({
@@ -93,6 +93,29 @@ function Review({ scenario }: { scenario: Scenario }) {
     </PatternStory>
   );
 }
+
+export const SimilarRecords: Story = {
+  render: () => {
+    const observation = initial.sourceObservations[0]!;
+    const copies = ['a', 'b'].map((letter) => ({
+      ...observation,
+      recordId: `book/2025/private-import/${letter}/first-printing-000010`,
+    }));
+    return (
+      <Review
+        scenario="preservation"
+        value={{
+          ...initial,
+          sourceObservations: [
+            ...copies,
+            { ...observation, sourceCreated: { status: 'absent' } },
+            { ...copies[0]!, provider: 'second-shelf' },
+          ],
+        }}
+      />
+    );
+  },
+};
 
 async function setRank(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);

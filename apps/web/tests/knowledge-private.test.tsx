@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { installPostReadingDom } from './post-reading-dom';
 import { harness } from './knowledge-history-harness';
@@ -105,7 +106,7 @@ test('creation retains the acknowledged notebook, then retries only the frozen r
     await view.findText(m.knowledge_private_notebook_acknowledged());
     await view.click(view.button(m.knowledge_private_create_document()));
     await view.findText(m.knowledge_private_unavailable());
-    view.expectText(notebookId);
+    view.expectText(shortenIdentifier(notebookId));
     expect(calls.filter(({ kind }) => kind === 'notebook')).toHaveLength(1);
     await view.click(view.button(m.knowledge_private_retry_exact()));
     await view.findText(m.knowledge_private_document_acknowledged());

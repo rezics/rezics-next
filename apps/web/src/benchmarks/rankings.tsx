@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   benchmarkPriceFrontier,
   cohortKey,
@@ -232,7 +233,12 @@ export function Rankings({
               }}
             >
               <strong className="underline">
-                {side} · #{index + 1} · {labels.get(item.releaseId) ?? item.releaseId}
+                {side} · #{index + 1} ·{' '}
+                {labels.get(item.releaseId) ??
+                  shortenIdentifier(
+                    item.releaseId,
+                    filtered.map((entry) => entry.releaseId),
+                  )}
               </strong>
               {' · '}
               <bdi>{item.provider}</bdi> · {originName(item.origin)} · {conditions(item)}

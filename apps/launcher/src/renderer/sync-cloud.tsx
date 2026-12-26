@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type { ApplicationDataKind, LauncherPreferences } from '@rezics/client';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -100,6 +102,16 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
   useLoadingFeedback(action.pending, 'activity');
   const pending = action.pending || queue.pending;
   const entries = queue.data?.entries;
+  const queuedPeers = identityPeers(
+    entries ?? [],
+    (row) => row.id,
+    (row) => [row.kind, row.title, row.deleted, row.status, row.revision, row.attempts],
+  );
+  const changedPeers = identityPeers(
+    changes?.items ?? [],
+    (row) => row.id,
+    (row) => [row.kind, row.revision, row.deleted],
+  );
   const settingsPending = entries?.some((entry) => entry.kind === 'settings');
   const canQueue = !!preferences && (preferences.cached || preferences.writable) && !settingsPending;
   function run(work: () => Promise<unknown>) {
@@ -138,9 +150,12 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
     <section className="grid min-w-0 gap-5" aria-label="Data and sync">
       <div className="grid gap-1">
         <h2>Data and sync</h2>
-        <p className="muted wrap-anywhere select-text">
-          {accountId} · {queue.data?.origin}
-        </p>
+        <NativeDisclosure label="Verify sync destination">
+          <p>
+            Account <Identifier value={accountId} label="Account" full />
+          </p>
+          <p className="muted wrap-anywhere select-text">{queue.data?.origin}</p>
+        </NativeDisclosure>
         <p className="muted">Only send changes you choose. Reconnecting leaves the queue on this device.</p>
       </div>
       <div className="grid min-w-0 gap-3">
@@ -253,7 +268,10 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
           <div className="grid min-w-0 gap-2 border-t border-border pt-3" key={entry.key}>
             <div className="grid min-w-0 gap-1">
               <strong className="wrap-anywhere">
-                {entry.deleted ? 'Delete' : 'Update'} {kinds[entry.kind]} {entry.id !== 'default' && entry.id}
+                {entry.deleted ? 'Delete' : 'Update'} {kinds[entry.kind]} {entry.title && <bdi>{entry.title}</bdi>}{' '}
+                {entry.id !== 'default' && (!entry.title || queuedPeers.has(entry.id)) && (
+                  <Identifier value={entry.id} peers={queuedPeers.get(entry.id)} label={kinds[entry.kind]} />
+                )}
               </strong>
               <span className="muted">
                 {states[entry.status]} · base revision {entry.revision} · {entry.attempts} of 5 attempts
@@ -389,7 +407,8 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
               </p>
               {changes.items.map(({ kind, id, revision, deleted }) => (
                 <p className="wrap-anywhere" key={kind + id + revision}>
-                  {kinds[kind]} · {id} · {deleted ? 'Deleted' : 'Updated'} · revision {revision}
+                  {kinds[kind]} · {deleted ? 'Deleted' : 'Updated'} · revision {revision}{' '}
+                  {id !== 'default' && <Identifier value={id} peers={changedPeers.get(id)} label={kinds[kind]} />}
                 </p>
               ))}
             </div>

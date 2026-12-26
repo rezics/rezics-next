@@ -18,10 +18,14 @@ import { Failure, useRemote } from './actions';
 type Mode = 'offline' | 'mock' | 'web' | 'device';
 const preference = 'rezics.launcher.mode';
 const Offline = createContext(false);
-const Device = createContext<string | undefined>(undefined);
+const Device = createContext<{ id: string; name: string } | undefined>(undefined);
 
 export function useDeviceAccount() {
-  return useContext(Device);
+  return useContext(Device)?.id;
+}
+
+export function useDeviceAccountName() {
+  return useContext(Device)?.name;
 }
 
 export function useOfflineMode() {
@@ -88,8 +92,9 @@ export function LauncherMode({
     if (!managed || (online && mode !== 'device')) return;
     void managed.setRezicsConnected(online, !online && mode === 'device').then(read.reload, read.reload);
   }, [managed, online, mode, read.reload]);
-  const accountId =
-    mode === 'device' && (online ? read.data?.connected : read.data?.localOnly) ? read.data?.account?.id : undefined;
+  const deviceAccount =
+    mode === 'device' && (online ? read.data?.connected : read.data?.localOnly) ? read.data?.account : undefined;
+  const accountId = deviceAccount?.id;
   const offline = mode === 'offline' || !online || (mode === 'device' && !accountId);
 
   function select(next: Mode, expire = false) {
@@ -214,7 +219,7 @@ export function LauncherMode({
   );
   return (
     <Offline.Provider value={offline}>
-      <Device.Provider value={accountId}>
+      <Device.Provider value={deviceAccount}>
         {children(account)}
         {management}
       </Device.Provider>

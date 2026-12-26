@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import type { GeoCluster } from '@rezics/geo-contract';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -145,7 +146,9 @@ function AreaFollow({
           {m.geo_subscription_fixed_area({}, { locale })}
         </span>{' '}
         <bdi id={nameId} className="font-semibold">
-          {label ?? resolved ?? area}
+          {label ?? resolved ?? (
+            <ResourceIdentifier value={area} label={m.geo_subscription_fixed_area({}, { locale })} />
+          )}
         </bdi>
       </div>
       <AreaSubscriptionLink area={area} locale={locale} linkRef={linkRef} describedBy={kindId + ' ' + nameId} />

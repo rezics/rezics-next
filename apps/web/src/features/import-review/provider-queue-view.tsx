@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -502,6 +503,7 @@ function ProviderQueueResults({
     }
     const label = pageText(result.context.labels, locale).text;
     const confirmed = {
+      preview: choice.preview,
       id: scope.context,
       label: scope.context === globalReviewContext ? m.prq_global() : label || m.provider_scope_unnamed(),
     };
@@ -588,7 +590,7 @@ function ProviderQueueResults({
       page: {
         scope,
         sourceLabel: providerSourceLabel(scope.source),
-        contextLabel: choice.label,
+        contextLabel: choice.preview ? choice.label + ' · ' + choice.preview.text : choice.label,
         statusLabel: scope.status === 'pending' ? m.prq_pending() : m.prq_accepted(),
         pageAddress: providerQueueCursor(historyRef.current) ?? '',
         ...(returnCandidate ? { returnCandidate } : {}),
@@ -781,7 +783,15 @@ function ProviderQueueResults({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <div className="min-w-0">
               <h2 ref={scopeHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
-                {providerSourceLabel(scope.source)} · {choice.label}
+                {providerSourceLabel(scope.source)} · {choice.label}{' '}
+                {choice.preview && (
+                  <ResourceIdentifier
+                    value={choice.id}
+                    preview={choice.preview}
+                    label={m.prq_context()}
+                    locale={locale}
+                  />
+                )}
               </h2>
               <p className="text-sm text-muted-foreground">
                 {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}

@@ -113,7 +113,11 @@ function Basis({
           <div key={label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="break-all">
-              {typeof value === 'string' ? <ResourceIdentifier value={value} /> : <code>{value}</code>}
+              {typeof value === 'string' ? (
+                <ResourceIdentifier full label={label} value={value} />
+              ) : (
+                <code>{value}</code>
+              )}
             </dd>
           </div>
         ))}

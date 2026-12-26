@@ -1,4 +1,5 @@
-import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
+import { ImportLabelReferences, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -486,6 +487,9 @@ export function BangumiLabelAdoption({
   const selectedMappings = Object.entries(current.mappings)
     .map(([index, target]) => ({ index: Number(index), target }))
     .sort((left, right) => left.index - right.index);
+  const unnamed = [...selectedMappings, ...(current.labels?.review.items ?? [])].flatMap(({ target }) =>
+    'labelId' in target && !labelName(current, target.labelId) ? [target.labelId] : [],
+  );
   const exactSelection =
     current.reviewedMappings === null
       ? selectedMappings.length === 0
@@ -580,6 +584,7 @@ export function BangumiLabelAdoption({
               <ul role="list" className="divide-y divide-border">
                 {page.tags.map((tag) => {
                   const target = current.mappings[tag.index];
+                  const chosen = target && ('labelId' in target ? labelName(current, target.labelId) : target.name);
                   const query = current.queries[tag.index] ?? tag.proposedName ?? textValue(tag.value);
                   return (
                     <li key={tag.index} className="min-w-0 space-y-3 py-3" data-bangumi-tag-index={tag.index}>
@@ -596,9 +601,18 @@ export function BangumiLabelAdoption({
                       ) : null}
                       {target ? (
                         <p className="h-auto break-words" data-bangumi-label-target={tag.index}>
-                          {m.library_bangumi_label_mapping_selected({
-                            target: 'labelId' in target ? target.labelId : target.name,
-                          })}
+                          {'labelId' in target && !chosen ? (
+                            <>
+                              {m.library_anilist_labels_native_label()}{' '}
+                              <ResourceIdentifier
+                                label={m.library_anilist_labels_native_label()}
+                                value={target.labelId}
+                                peers={unnamed}
+                              />
+                            </>
+                          ) : (
+                            m.library_bangumi_label_mapping_selected({ target: chosen ?? '' })
+                          )}
                         </p>
                       ) : null}
                       {tag.status === 'supported' ? (
@@ -697,7 +711,6 @@ export function BangumiLabelAdoption({
                                   >
                                     {m.library_bangumi_label_use_existing({
                                       name: label.name,
-                                      revision: label.revision,
                                     })}
                                   </ImportAction>
                                 </li>
@@ -737,24 +750,42 @@ export function BangumiLabelAdoption({
             <h5 id={`bangumi-label-review-${ordinal}`} className="font-medium">
               {m.library_bangumi_label_exact_review()}
             </h5>
-            <p className="break-all text-sm">
-              {m.library_bangumi_label_row_revision({ revision: current.labels.review.rowRevision })}
-            </p>
             {subjectId ? <ImportTarget target={subjectId} /> : null}
             <ImportDetails>
-              <p className="break-all text-sm">
-                {m.library_bangumi_label_review_token({ token: current.labels.review.token })}
-              </p>
-              {current.labels.review.subject ? (
-                <dl className="space-y-1 text-sm">
-                  <dt className="font-medium">{m.library_bangumi_label_subject_identity()}</dt>
-                  <dd className="break-all">
-                    {current.labels.review.subject.subjectId} · {current.labels.review.subject.acceptingType} ·{' '}
-                    {current.labels.review.subject.identityEpoch} ·{' '}
-                    {current.labels.review.subject.releaseDigest ?? m.library_bangumi_label_profile_absent()}
-                  </dd>
-                </dl>
-              ) : null}
+              <dl className="space-y-2">
+                <IdentifierDetail
+                  label={m.library_bangumi_label_row_revision()}
+                  value={current.labels.review.rowRevision}
+                />
+                <IdentifierDetail label={m.library_import_review_reference()} value={current.labels.review.token} />
+                {current.labels.review.subject ? (
+                  <>
+                    <IdentifierDetail
+                      label={m.library_import_target()}
+                      value={current.labels.review.subject.subjectId}
+                    />
+                    <div>
+                      <dt className="text-muted-foreground">{m.library_entry_history_pin_accepting_type()}</dt>
+                      <dd className="wrap-anywhere">{current.labels.review.subject.acceptingType}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">{m.library_import_identity_version()}</dt>
+                      <dd className="wrap-anywhere">{current.labels.review.subject.identityEpoch}</dd>
+                    </div>
+                    {current.labels.review.subject.releaseDigest ? (
+                      <IdentifierDetail
+                        label={m.library_entry_history_pin_release_digest()}
+                        value={current.labels.review.subject.releaseDigest}
+                      />
+                    ) : (
+                      <div>
+                        <dt className="text-muted-foreground">{m.library_entry_history_pin_release_digest()}</dt>
+                        <dd>{m.library_bangumi_label_profile_absent()}</dd>
+                      </div>
+                    )}
+                  </>
+                ) : null}
+              </dl>
             </ImportDetails>
             {!subjectId ? <p>{m.library_bangumi_label_subject_unavailable()}</p> : null}
             <ul role="list" className="divide-y divide-border">
@@ -765,10 +796,13 @@ export function BangumiLabelAdoption({
                   </p>
                   <p className="h-auto break-words">
                     {'labelId' in item.target
-                      ? m.library_bangumi_label_review_existing({
-                          id: item.target.labelId,
-                          revision: item.target.revision,
-                        })
+                      ? labelName(current, item.target.labelId) || (
+                          <ResourceIdentifier
+                            label={m.library_anilist_labels_native_label()}
+                            value={item.target.labelId}
+                            peers={unnamed}
+                          />
+                        )
                       : m.library_bangumi_label_review_new({ name: item.target.name })}
                   </p>
                   <p>{reviewItemLabel(item.status)}</p>
@@ -827,7 +861,7 @@ export function BangumiLabelAdoption({
                 <ul className="space-y-1">
                   {current.assignments.map((assignment) => (
                     <li key={assignment.id} className="break-all">
-                      {assignment.name} · {assignment.labelId} · {assignment.id} · {assignment.revision}
+                      {assignment.name}
                     </li>
                   ))}
                 </ul>
@@ -842,6 +876,15 @@ export function BangumiLabelAdoption({
   );
 }
 
+function labelName(panel: BangumiLabelPanelState, id: string) {
+  return (
+    panel.assignments?.find((row) => row.labelId === id)?.name ??
+    Object.values(panel.options)
+      .flat()
+      .find((option) => option?.id === id)?.name
+  );
+}
+
 /** Supplied acknowledgements only; mounting this summary never reads or writes native state. */
 export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState }) {
   const outcomes = outcomeSummary(panel.result, panel.labels);
@@ -849,34 +892,33 @@ export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState 
     <section className="space-y-3" aria-label={m.library_bangumi_label_results()}>
       <h5 className="font-medium">{m.library_bangumi_label_results()}</h5>
       <ul role="list" className="divide-y divide-border">
-        {outcomes.map((outcome) => (
-          <li key={outcome.index} className="min-w-0 space-y-1 py-3" data-bangumi-label-outcome={outcome.status}>
-            <p>
-              {m.library_bangumi_label_tag_index({ index: outcome.index })}: {outcomeLabel(outcome.status)}
-            </p>
-            <p>
-              {m.library_bangumi_label_created({
-                created: outcome.created ? m.library_bangumi_label_yes() : m.library_bangumi_label_no(),
-              })}
-            </p>
-            {outcome.label ? (
-              <p className="break-all">
-                {m.library_bangumi_label_identity({ id: outcome.label.id, revision: outcome.label.revision })}
+        {outcomes.map((outcome) => {
+          const source = panel.labels?.review.items.find((item) => item.index === outcome.index);
+          const name = outcome.label && labelName(panel, outcome.label.id);
+          return (
+            <li key={outcome.index} className="min-w-0 space-y-1 py-3" data-bangumi-label-outcome={outcome.status}>
+              <p>
+                {m.library_bangumi_label_tag_index({ index: outcome.index })}: {outcomeLabel(outcome.status)}
               </p>
-            ) : null}
-            {outcome.assignment ? (
-              <p className="break-all">
-                {m.library_bangumi_label_assignment_identity({
-                  id: outcome.assignment.id,
-                  revision: outcome.assignment.revision,
+              <p>
+                {m.library_bangumi_label_created({
+                  created: outcome.created ? m.library_bangumi_label_yes() : m.library_bangumi_label_no(),
                 })}
               </p>
-            ) : null}
-            {outcome.created && !outcome.assignment ? (
-              <p role="status">{m.library_bangumi_label_incomplete_adoption()}</p>
-            ) : null}
-          </li>
-        ))}
+              {name ? (
+                <p className="font-medium wrap-anywhere">{name}</p>
+              ) : source ? (
+                <p className="wrap-anywhere">
+                  {m.library_bangumi_label_source_text()} {textValue(source.source)}
+                </p>
+              ) : null}
+              <ImportLabelReferences label={outcome.label} assignment={outcome.assignment} />
+              {outcome.created && !outcome.assignment ? (
+                <p role="status">{m.library_bangumi_label_incomplete_adoption()}</p>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
       {panel.result?.remaining.length ? (
         <p>{m.library_bangumi_label_remaining({ indices: panel.result.remaining.join(', ') })}</p>

@@ -3,6 +3,9 @@ import type { Pool, PoolClient } from 'pg';
 import { lockNativeEconomyAdmission } from '../access/index.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import displayTerms from '../economy/market/display-terms.sql';
+import paymentAssets from '../economy/market/payment-assets.sql';
 import { isEconomyBookId } from '../economy/contract.ts';
 import { createEconomyLedger } from '../economy/ledger.ts';
 import type { EconomyMarketPort } from '../economy/market-routes.ts';
@@ -164,6 +167,7 @@ function tradeReceipt(trade: MarketTrade) {
   const { price } = trade.terms;
   return {
     tradeId: trade.buyer.tradeId,
+    itemId: trade.terms.item.itemId,
     listingId: trade.terms.listingId,
     status: marketTradeStatus(trade),
     assetId: price.assetId,
@@ -205,59 +209,99 @@ export function createNativeEconomyMarket(pool: Pool, config: MarketConfig & { b
     });
   }
 
+  // Decorate the admitted page in one bounded read. Asset scales and copy sources are immutable.
+  async function display<T extends { itemId: string; assetId: string }>(client: PoolClient, records: T[]) {
+    if (!records.length) return [];
+    const { rows } = await client.query<{ itemName: string; scale: number }>(
+      displayTerms.sql,
+      nativeQueryValues(displayTerms, {
+        book: bookId,
+        home: itemHomeId,
+        items: records.map((record) => record.itemId),
+        assets: records.map((record) => record.assetId),
+      }),
+    );
+    if (rows.length !== records.length) throw new ProblemError('dependency_unavailable');
+    return records.map((record, index) => ({ ...record, ...rows[index]! }));
+  }
+
   const port: EconomyMarketPort = {
     bookId,
     itemHomeId,
+    listPaymentAssets: (input) =>
+      request(input, async (client) => {
+        const { rows } = await client.query<{ assetId: string; scale: number }>(
+          paymentAssets.sql,
+          nativeQueryValues(paymentAssets, { book: bookId, after: input.after, take: input.limit + 1 }),
+        );
+        const assets = rows.slice(0, input.limit);
+        return { assets, next: rows.length > input.limit ? assets.at(-1)!.assetId : null };
+      }),
     readOwnedItem: (input) =>
-      request(input, async (_, { item, market }, accountId) => {
+      request(input, async (client, { item, market }, accountId) => {
         const { itemId } = input;
         const owned = await item.readHeldItemListingState({ itemId, holderId: accountId, bookId });
         if (!owned) throw new ProblemError('not_found');
-        const { generation, marketable, reserved, listingId } = owned;
+        const { itemName, generation, marketable, reserved, listingId } = owned;
         const listing = listingId && /^[0-9a-f]{64}$/.test(listingId) ? await market.readListing(listingId) : null;
         const bound =
           listing?.item.homeId === itemHomeId &&
           listing.item.itemId === itemId &&
           listing.item.holderId === accountId &&
           listing.item.generation === BigInt(generation);
-        return { itemId, generation, marketable, reserved, listing: bound ? listingView(listing) : null };
+        return {
+          itemId,
+          itemName,
+          generation,
+          marketable,
+          reserved,
+          listing: bound ? (await display(client, [listingView(listing)]))[0]! : null,
+        };
       }),
     readListing: (input) =>
-      request(input, async (_, { market }, accountId) => {
+      request(input, async (client, { market }, accountId) => {
         const listing = await market.readListing(input.listingId);
-        if (!listing || !visibleListing(listing, accountId)) throw new ProblemError('not_found');
-        return listingView(listing);
+        if (!listing || listing.item.homeId !== itemHomeId || !visibleListing(listing, accountId))
+          throw new ProblemError('not_found');
+        return (await display(client, [listingView(listing)]))[0]!;
       }),
     listListings: (input) =>
-      request(input, async (_, { market }) => {
+      request(input, async (client, { market }) => {
         const { listings, more } = await market.readOpenListings({
           itemHomeId,
           limit: input.limit,
           after: input.after,
         });
-        const page = listings.map(listingView);
+        const page = await display(client, listings.map(listingView));
         const last = page.at(-1);
         return { listings: page, after: more && last ? [last.expiresAt, last.listingId] : null };
       }),
     readTrade: (input) =>
-      request(input, async (_, { market }, accountId) => {
+      request(input, async (client, { market }, accountId) => {
         const trade = await market.readTrade(input.tradeId);
-        if (!trade || (trade.buyer.buyerId !== accountId && trade.terms.item.holderId !== accountId))
+        if (
+          !trade ||
+          trade.terms.item.homeId !== itemHomeId ||
+          (trade.buyer.buyerId !== accountId && trade.terms.item.holderId !== accountId)
+        )
           throw new ProblemError('not_found');
-        return tradeReceipt(trade);
+        return (await display(client, [tradeReceipt(trade)]))[0]!;
       }),
     listTrades: (input) =>
-      request(input, async (_, { market }, accountId) => {
+      request(input, async (client, { market }, accountId) => {
         const { trades, more } = await market.readParticipantTrades({
           accountId,
           itemHomeId,
           limit: input.limit,
           after: input.after,
         });
-        const receipts = trades.map((trade) => ({
-          ...tradeReceipt(trade),
-          startedAt: trade.buyer.startedAt.toString(),
-        }));
+        const receipts = await display(
+          client,
+          trades.map((trade) => ({
+            ...tradeReceipt(trade),
+            startedAt: trade.buyer.startedAt.toString(),
+          })),
+        );
         const last = receipts.at(-1);
         return { trades: receipts, after: more && last ? [last.startedAt, last.tradeId] : null };
       }),

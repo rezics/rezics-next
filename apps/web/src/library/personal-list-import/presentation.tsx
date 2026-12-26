@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ShellPathLink } from '../../shell/path-link';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -71,6 +72,56 @@ export function ImportDetails({ title, children }: { title?: string; children: R
     <NativeDisclosure label={title ?? m.library_import_evidence()}>
       <div className="space-y-3">{children}</div>
     </NativeDisclosure>
+  );
+}
+
+export function RetainedUploadDetails({
+  value,
+  label = m.library_anilist_retained_id(),
+  children,
+}: {
+  value: string;
+  label?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <ImportDetails title={m.library_import_retained()}>
+      <p>{m.library_import_reopen_help()}</p>
+      <dl>
+        <IdentifierDetail label={label} value={value} />
+      </dl>
+      {children}
+    </ImportDetails>
+  );
+}
+
+type LabelRecord = { id: string; revision?: number };
+
+function labelReference(title: string, record: LabelRecord) {
+  const label =
+    record.revision === undefined ? title : title + ' · ' + m.changes_revision({ revision: record.revision });
+  return <IdentifierDetail label={label} value={record.id} />;
+}
+
+/** Label creation and assignment may settle independently. Show only the records returned. */
+export function ImportLabelReferences({
+  label,
+  assignment,
+  children,
+}: {
+  label?: LabelRecord | null | undefined;
+  assignment?: LabelRecord | null | undefined;
+  children?: ReactNode;
+}) {
+  if (!label && !assignment) return null;
+  return (
+    <ImportDetails>
+      <dl className="space-y-2">
+        {children}
+        {label && labelReference(m.library_anilist_labels_native_label(), label)}
+        {assignment && labelReference(m.library_anilist_labels_assignment(), assignment)}
+      </dl>
+    </ImportDetails>
   );
 }
 

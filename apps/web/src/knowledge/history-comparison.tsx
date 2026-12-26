@@ -4,7 +4,9 @@ import { PrivateSourceComparison } from './public-comparison';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { knowledgeControl } from './workspace';
+import { knowledgeControl, KnowledgeIdentity, KnowledgeValue, KnowledgeSubjectIds } from './workspace';
+import { ReferenceIdentity, KnowledgeReuseProvenance } from './reference-view';
+import { referenceLabel } from './reference-model';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -38,17 +40,6 @@ function jump(event: MouseEvent<HTMLButtonElement>, id: string, reveal?: (target
   if (event.detail === 0 && document.activeElement === source) target.focus({ preventScroll: true });
   if (reveal) reveal(target);
   else target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
-}
-
-function Value({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-1">
-      <dt className="text-sm font-medium">{label}</dt>
-      <dd className="min-w-0 whitespace-pre-wrap break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {children}
-      </dd>
-    </div>
-  );
 }
 
 function RevisionMetadata({
@@ -85,16 +76,45 @@ function RevisionMetadata({
       ) : null}
       <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
         <dl className="min-w-0 space-y-3">
-          <Value label={m.knowledge_private_revision({}, options)}>{revision.revisionId}</Value>
-          <Value label={m.knowledge_private_document_title({}, options)}>{revision.title}</Value>
-          <Value label={m.knowledge_private_language({}, options)}>{revision.language ?? '—'}</Value>
-          <Value label={m.knowledge_private_licence({}, options)}>{revision.licence}</Value>
-          <Value label={m.knowledge_history_digest({}, options)}>{revision.sha256}</Value>
-          <Value label={m.knowledge_private_subject_ids({}, options)}>{revision.subjectIds.join('\n')}</Value>
-          <Value label={m.knowledge_history_provenance({}, options)}>
-            {revision.provenance ? JSON.stringify(revision.provenance, null, 2) : '—'}
-          </Value>
+          <KnowledgeIdentity
+            label={m.knowledge_private_revision({}, options)}
+            value={revision.revisionId}
+            locale={locale}
+          />
+          <KnowledgeValue label={m.knowledge_private_language({}, options)} value={revision.language ?? '—'} />
+          <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={revision.licence} />
+          <KnowledgeIdentity label={m.knowledge_history_digest({}, options)} value={revision.sha256} locale={locale} />
+          <KnowledgeSubjectIds
+            label={m.knowledge_private_subject_ids({}, options)}
+            ids={revision.subjectIds}
+            locale={locale}
+          />
         </dl>
+        {revision.provenance?.representation === 'authoring' && (
+          <section className="min-w-0 space-y-3">
+            <h4 className="font-medium">{m.knowledge_history_provenance({}, options)}</h4>
+            <dl className="min-w-0 space-y-2">
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_document_id({}, options)}
+                value={revision.provenance.documentId}
+              />
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_revision({}, options)}
+                value={revision.provenance.revisionId}
+              />
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_history_digest({}, options)}
+                value={revision.provenance.sha256}
+              />
+            </dl>
+          </section>
+        )}
+        {revision.provenance?.representation === 'public' && (
+          <KnowledgeReuseProvenance provenance={revision.provenance} locale={locale} openInNewTab />
+        )}
         {revision.provenance?.representation === 'public' && (
           <PrivateSourceComparison source={revision.provenance} locale={locale} />
         )}
@@ -104,16 +124,25 @@ function RevisionMetadata({
           {m.knowledge_history_references({}, options)}
         </NativeDisclosureSummary>
         {revision.references.length ? (
-          <dl className="min-w-0 space-y-3">
+          <ol className="min-w-0 divide-y">
             {revision.references.map((reference) => (
-              <Value key={reference.id} label={`${reference.id} · ${reference.role}`}>
-                {reference.sourceBlockId ? `${reference.sourceBlockId}\n` : ''}
-                {reference.target === null
-                  ? m.knowledge_history_reference_unavailable({}, options)
-                  : JSON.stringify(reference.target, null, 2)}
-              </Value>
+              <li key={reference.id} className="space-y-2 py-3">
+                <h4 className="font-medium">
+                  {referenceLabel(revision.body, reference.id) ||
+                    m.knowledge_history_reference_unavailable({}, options)}
+                </h4>
+                <ReferenceIdentity reference={reference} locale={locale} />
+                <dl>
+                  <KnowledgeIdentity
+                    locale={locale}
+                    label={m.rwkbfix_occurrence({}, options)}
+                    value={reference.id}
+                    peers={revision.references.map((item) => item.id)}
+                  />
+                </dl>
+              </li>
             ))}
-          </dl>
+          </ol>
         ) : (
           <p className="text-sm text-muted-foreground">{m.knowledge_history_no_references({}, options)}</p>
         )}

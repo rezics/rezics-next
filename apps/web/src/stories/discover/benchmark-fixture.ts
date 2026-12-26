@@ -234,6 +234,15 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission'
       if (scenario === 'reportRetry') return Response.json({}, { status: 503 });
       return Response.json({ id: saved.id });
     }
+    if (url.origin === window.location.origin && url.pathname === '/api/search/suggestions') {
+      const match = url.searchParams.get('q')?.toLowerCase().includes('kestrel');
+      return Response.json({
+        subjects: match
+          ? [{ id: kestrel, type: 'rezics:AIModelRelease', labels: { en: 'Kestrel 3.2' }, summary: null }]
+          : [],
+        types: { 'rezics:AIModelRelease': { en: 'Model release' } },
+      });
+    }
     if (scenario === 'submission' && url.origin === storyKernelOrigin && request.method !== 'GET') {
       if (request.method !== 'POST' || !url.pathname.endsWith('/benchmarks')) return Response.json({}, { status: 405 });
       const command = (await request.json()) as BenchmarkCommand;

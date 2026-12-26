@@ -210,7 +210,7 @@ function ReleaseRows({
                 close={() => setSelected(undefined)}
               />
             )}
-            {statement ? (
+            {inspection ? null : statement ? (
               <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
             ) : (
               <p>{m.game_reader_assertion_unavailable({}, o)}</p>

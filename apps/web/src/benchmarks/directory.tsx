@@ -23,6 +23,7 @@ import { conditions, Identity, originName, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { openBenchmark, restoreDirectoryLink, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { heading, help, href, link, modes, number, row, Text } from './shared';
 
 type Comparison = { detail: BenchmarkDetail; weight: number };
@@ -166,8 +167,13 @@ function Index({
                             </span>
                             <span className="sr-only">
                               {' '}
-                              · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
-                              {originName(model.origin)} · {conditions(model)} ·{' '}
+                              ·{' '}
+                              {labels.get(model.releaseId) ??
+                                shortenIdentifier(
+                                  model.releaseId,
+                                  visible.map((item) => item.releaseId),
+                                )}{' '}
+                              · {model.provider} · {originName(model.origin)} · {conditions(model)} ·{' '}
                             </span>
                           </span>
                           <span
@@ -520,7 +526,7 @@ export function Directory({
       {selected && (
         <div>
           <PageHeading>{query.subjectId ? m.benchmark_subject() : m.conversation_release()}</PageHeading>
-          <SubjectLink labels={labels} id={selected} fallback={selected} />
+          <SubjectLink labels={labels} id={selected} />
         </div>
       )}
       {initialComparison && comparisonView}

@@ -1,4 +1,6 @@
 import { CorrectionEntry } from './correction-entry';
+import { CorrectionContext } from './correction-context';
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -317,9 +319,11 @@ function CharacterProfileLive({
         </>
       )}
       {currentRead && character ? (
-        <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-          {globalMutation ? m.correction_global({}, o) : m.character_visit_context({ context: current.context }, o)}
-        </p>
+        globalMutation ? (
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.correction_global({}, o)}</p>
+        ) : (
+          <CorrectionContext locale={locale} context={current.context} realm={realm} />
+        )
       ) : !id ? (
         <p className="text-muted-foreground">{m.character_intro({}, o)}</p>
       ) : null}
@@ -447,9 +451,11 @@ function CharacterProfileLive({
                     <p className="max-w-prose text-sm leading-6 text-muted-foreground">
                       <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      {m.character_visit_context({ context: current.context }, o)}
-                    </p>
+                    {globalMutation && (
+                      <dl className="text-sm">
+                        <IdentifierDetail label={m.context_title({}, o)} value={current.context} locale={locale} />
+                      </dl>
+                    )}
                   </details>
                   <CharacterRelationshipsEntry
                     id={character.subject.id}
@@ -468,10 +474,11 @@ function CharacterProfileLive({
                 <p role="status">{m.character_created({}, o)}</p>
                 <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                   <dl className="min-w-0">
-                    <dt>{m.specialist_identity_subject_id({}, o)}</dt>
-                    <dd>
-                      <code className="select-all [overflow-wrap:anywhere]">{created.id}</code>
-                    </dd>
+                    <IdentifierDetail
+                      label={m.specialist_identity_subject_id({}, o)}
+                      value={created.id}
+                      locale={locale}
+                    />
                   </dl>
                 </ResourceDetails>
                 {created.reader.state === 'ready' ? (

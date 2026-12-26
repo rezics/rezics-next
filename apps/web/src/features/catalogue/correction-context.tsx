@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
@@ -21,24 +22,8 @@ export function CorrectionContext({
     <details className="min-w-0 text-sm text-muted-foreground">
       <NativeDisclosureSummary className="min-h-10">{m.setup_context_selected({}, o)}</NativeDisclosureSummary>
       <dl className="space-y-2 py-2">
-        <div>
-          <dt>{m.context_title({}, o)}</dt>
-          <dd>
-            <code dir="ltr" className="select-text wrap-anywhere text-foreground">
-              {context}
-            </code>
-          </dd>
-        </div>
-        {realm && (
-          <div>
-            <dt>{m.realm_resource_label({}, o)}</dt>
-            <dd>
-              <code dir="ltr" className="select-text wrap-anywhere text-foreground">
-                {realm}
-              </code>
-            </dd>
-          </div>
-        )}
+        <IdentifierDetail label={m.context_title({}, o)} value={context} locale={locale} />
+        {realm && <IdentifierDetail label={m.realm_resource_label({}, o)} value={realm} locale={locale} />}
       </dl>
     </details>
   );

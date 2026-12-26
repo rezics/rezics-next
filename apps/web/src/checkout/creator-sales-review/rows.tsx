@@ -1,4 +1,5 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -16,12 +17,30 @@ type Props = {
   comparable: boolean;
 };
 
+export function saleSummaries(sales: readonly CreatorSale[], locale: string) {
+  const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
+  const rows = sales.map((sale) => ({
+    sale,
+    status: creatorSaleSettlementLabel(sale.settlement),
+    time: placed.format(new Date(sale.createdAt)) + ' UTC',
+    amount:
+      formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary') ??
+      m.statements_amount_unavailable(),
+    tax: sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown(),
+  }));
+  const peers = identityPeers(
+    rows,
+    ({ sale }) => sale.orderId,
+    ({ sale, status, time, amount, tax }) => [sale.title, status, time, amount, sale.moneyUnit && sale.currency, tax],
+  );
+  return rows.map((row) => ({ ...row, matches: peers.get(row.sale.orderId) }));
+}
+
 export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: Props) {
   const full = reading.comparisonIds.length >= CREATOR_SALE_COMPARISON_LIMIT;
-  const peers = sales.map((sale) => sale.orderId);
   return (
     <ul aria-label={m.creator_review_rows()} className="divide-y divide-border">
-      {sales.map((sale) => {
+      {saleSummaries(sales, locale).map(({ sale, time, status, amount, tax, matches }) => {
         const selected = reading.comparisonIds.includes(sale.orderId);
         return (
           <ListRow
@@ -30,48 +49,38 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
             forceOverlay={reading.selectedId === sale.orderId}
             className="@container/sale min-w-0 space-y-3 py-4"
           >
-            <div className="grid min-w-0 gap-2 @min-[34rem]/sale:grid-cols-[minmax(0,1fr)_minmax(10rem,35%)] @min-[34rem]/sale:gap-6">
+            <div
+              id={`sale-summary-${sale.orderId}`}
+              className="grid min-w-0 gap-2 @min-[34rem]/sale:grid-cols-[minmax(0,1fr)_minmax(10rem,35%)] @min-[34rem]/sale:gap-6"
+            >
               <div className="min-w-0 space-y-2">
-                <h2
-                  id={`sale-title-${sale.orderId}`}
-                  className="line-clamp-3 whitespace-pre-wrap text-lg leading-snug font-semibold wrap-anywhere"
-                >
+                <h2 className="line-clamp-3 whitespace-pre-wrap text-lg leading-snug font-semibold wrap-anywhere">
                   {sale.title}
                 </h2>
                 <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                   <dt className="sr-only">{m.orders_status_label()}</dt>
-                  <dd className="font-medium">{creatorSaleSettlementLabel(sale.settlement)}</dd>
+                  <dd className="font-medium">{status}</dd>
                   <dt className="sr-only">{m.order_ordered_at()}</dt>
                   <dd className="text-muted-foreground tabular-nums">
-                    <time dateTime={sale.createdAt}>
-                      {new Intl.DateTimeFormat(locale, {
-                        dateStyle: 'medium',
-                        timeStyle: 'medium',
-                        timeZone: 'UTC',
-                      }).format(new Date(sale.createdAt))}{' '}
-                      UTC
-                    </time>
+                    <time dateTime={sale.createdAt}>{time}</time>
                   </dd>
+                  {matches && (
+                    <>
+                      <dt className="sr-only">{m.creator_sales_reference()}</dt>
+                      <dd>
+                        <ResourceIdentifier label={m.creator_sales_reference()} value={sale.orderId} peers={matches} />
+                      </dd>
+                    </>
+                  )}
                 </dl>
-                <p className="text-sm text-muted-foreground">
-                  {m.creator_sales_reference()}{' '}
-                  <code className="text-xs wrap-anywhere" dir="ltr">
-                    {shortenIdentifier(sale.orderId, peers)}
-                  </code>
-                </p>
               </div>
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 @min-[34rem]/sale:block @min-[34rem]/sale:text-end">
                 <p className="text-base font-semibold wrap-anywhere tabular-nums">
                   <span className="sr-only">{m.creator_sale_unit_price()} </span>
-                  <span>
-                    {formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary') ??
-                      m.statements_amount_unavailable()}
-                  </span>{' '}
+                  <span>{amount}</span>{' '}
                   {sale.moneyUnit && <span className="text-sm">{sale.currency.toUpperCase()}</span>}
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-                </p>
+                <p className="text-sm text-muted-foreground">{tax}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +89,7 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
                 variant="outline"
                 className="ui-control"
                 id={`inspect-sale-${sale.orderId}`}
-                aria-describedby={`sale-title-${sale.orderId}`}
+                aria-describedby={`sale-summary-${sale.orderId}`}
                 aria-expanded={reading.selectedId === sale.orderId}
                 aria-controls={reading.selectedId === sale.orderId ? 'creator-sale-inspection' : undefined}
                 onClick={(event) => reading.select(sale.orderId, event.currentTarget)}
@@ -93,12 +102,9 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
                     checked={selected}
                     disabled={!reading.sourceIsCurrent() || (!selected && full)}
                     onCheckedChange={() => reading.toggleComparison(sale.orderId)}
-                    aria-describedby={`sale-title-${sale.orderId} creator-sales-comparison-bound`}
+                    aria-describedby={`sale-summary-${sale.orderId} creator-sales-comparison-bound`}
                   />
                   <span>{m.creator_review_select()}</span>
-                  <span className="sr-only">
-                    {m.creator_sales_reference()}: {sale.orderId}
-                  </span>
                 </label>
               )}
             </div>

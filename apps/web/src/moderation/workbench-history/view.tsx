@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, type MouseEvent } from 'react';
@@ -64,8 +65,8 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
       <dl className="space-y-2">
         <div>
           <dt className="text-sm text-muted-foreground">{reportTargetKind(decision.targetKind)}</dt>
-          <dd className="select-text text-sm break-all" dir="ltr">
-            {decision.targetId}
+          <dd>
+            <ResourceIdentifier label={reportTargetKind(decision.targetKind)} value={decision.targetId} />{' '}
           </dd>
         </div>
         <div>
@@ -239,8 +240,8 @@ export function WorkbenchHistory({
                       ? m.moderation_history_board()
                       : entry.targetKind === 'thread'
                         ? m.moderation_history_thread()
-                        : m.moderation_history_post()}
-                    : <span className="break-all">{entry.targetId}</span>
+                        : m.moderation_history_post()}{' '}
+                    <ResourceIdentifier value={entry.targetId} label={reportTargetKind(entry.targetKind)} />
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {entry.history.decider === 'retired'

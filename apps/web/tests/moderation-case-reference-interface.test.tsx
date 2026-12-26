@@ -194,10 +194,7 @@ test('Moderation cases prioritize human outcomes while exact support references 
     expect(host.textContent).not.toContain(targetId);
     expect(host.innerHTML).not.toContain(targetId);
     expect(host.textContent).not.toContain('PRIVATE target body');
-    expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([
-      appealId,
-      decisionId,
-    ]);
+    expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([appealId, decisionId]);
   } finally {
     await markedWithheldAppeal.window.happyDOM.close();
   }
@@ -289,10 +286,14 @@ test('Moderation cases prioritize human outcomes while exact support references 
     expect(details?.open).toBe(false);
     expect([...details!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
       privateReport.id,
-      `post ${targetId}`,
+      targetId,
       revisionId,
     ]);
-    expect(details?.querySelector('button')?.textContent).toContain(m.reporter_status_copy());
+    expect(
+      [...details!.querySelectorAll('button')].some(
+        (button) => button.textContent?.trim() === m.reporter_status_copy(),
+      ),
+    ).toBe(true);
     const summary = details?.querySelector('summary');
     summary?.focus();
     expect(reporter.window.document.activeElement).toBe(summary);

@@ -1,3 +1,4 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import type { Instance, ThunderstoreSelection } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileUp, Plus, Undo2 } from 'lucide-react';
@@ -24,6 +25,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
   const busy = !!pending;
   const { data, error, reload } = useRemote(api.listThunderstoreProfiles);
   const profiles = data ?? [];
+  const repeated = identityPeers(profiles, profileId, (key) => [key.profile]);
   const status = useContext(Recovery);
   const selected =
     profiles.find((item) => profileId(item) === flow.selected) ??
@@ -67,9 +69,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
         const result = await api.selectThunderstoreProfile(id, play.revision);
         if (result)
           refreshed(
-            result.modProfile
-              ? 'Ready for Play · ' + profileId(result.modProfile)
-              : 'Play will start the original game.',
+            result.modProfile ? 'Ready for Play · ' + result.modProfile.profile : 'Play will start the original game.',
           );
       } catch (error) {
         patch({ play: null });
@@ -162,7 +162,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
                   draft: null,
                   review: null,
                   selected: profileId(key),
-                  message: 'Saved ' + profileId(key) + '. Review it for Play to switch.',
+                  message: 'Saved ' + key.profile + '. Review it for Play to switch.',
                 });
                 reload();
               }}
@@ -201,7 +201,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
                           disabled={busy}
                           value={profileId(selected)}
                           items={profiles.map((key) => ({
-                            label: key.profile + ' · ' + key.community,
+                            label: repeated.has(profileId(key)) ? key.profile + ' · ' + key.community : key.profile,
                             value: profileId(key),
                           }))}
                           change={(selected) => patch({ selected, message: '', error: '' })}
@@ -220,10 +220,16 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
                         >
                           <span className="grid min-w-0 gap-1 wrap-anywhere">
                             <span className="font-semibold">{key.profile}</span>
-                            <span className="muted">
-                              {key.community}
-                              {profileId(key) === current && ' · Next Play'}
-                            </span>
+                            {(repeated.has(profileId(key)) || profileId(key) === current) && (
+                              <span className="muted">
+                                {[
+                                  repeated.has(profileId(key)) && key.community,
+                                  profileId(key) === current && 'Next Play',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            )}
                           </span>
                         </Button>
                       ))}
@@ -315,7 +321,7 @@ export function LocalGameSetup({ api, instance, children }: LaunchSetupProps) {
               size="sm"
               variant="link"
               className="h-auto max-w-full gap-1 p-0"
-              title={'Next Play · ' + profileId(active)}
+              title={'Next Play · ' + active.profile}
               onClick={() => open('thunderstore', 'mod-profiles')}
             >
               {pending ? (

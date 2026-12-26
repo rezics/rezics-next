@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -23,11 +25,16 @@ function Pin({ pin, label, locale }: { pin: PublicPointPin | Chapter; label: str
         <dd>
           <bdi>{pin.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
         </dd>
-        <dt>{m.studio_root_append_revision({}, { locale })}</dt>
-        <dd>{pin.target.revisionId}</dd>
-        <dt>{m.studio_root_append_digest({}, { locale })}</dt>
-        <dd>{pin.target.sha256}</dd>
       </dl>
+      <NativeDisclosure label={m.studio_book_history_pinned({}, { locale })}>
+        <dl>
+          <IdentifierDetail label={m.studio_root_append_revision({}, { locale })} value={pin.target.revisionId} />
+          <div>
+            <dt>{m.studio_root_append_digest({}, { locale })}</dt>
+            <dd className="select-all break-all">{pin.target.sha256}</dd>
+          </div>
+        </dl>
+      </NativeDisclosure>
     </div>
   );
 }
@@ -97,7 +104,12 @@ export function HostedPublicationPointComparison({
                 : m.arc_point_compare_different({}, options)}
             </p>
             <p className="studio-help break-all">
-              {m.studio_draft_point_occurrence({}, options)}: <bdi>{chapter.occurrenceId}</bdi>
+              {m.studio_book_history_occurrence({}, options)}{' '}
+              <ResourceIdentifier
+                label={m.studio_draft_point_occurrence({}, options)}
+                value={chapter.occurrenceId}
+                locale={locale}
+              />
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Pin pin={result} label={m.studio_book_history_current_release({}, options)} locale={locale} />

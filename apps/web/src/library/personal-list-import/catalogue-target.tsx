@@ -1,3 +1,5 @@
+import type { identifierPreview } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -61,14 +63,19 @@ export function ImportTarget({
   target,
   candidate = false,
   href,
+  context,
   edition,
+  editionPreview,
 }: {
   target: string | null | undefined;
   candidate?: boolean;
   href?: string;
+  context?: string;
   edition?: string;
+  editionPreview?: ReturnType<typeof identifierPreview> | undefined;
 }) {
   const { root, id, record, previews, subject } = useCatalogueTarget(target);
+  const preview = edition && editionPreview?.value === target ? editionPreview : undefined;
   const label = candidate ? m.library_anilist_match_matched() : m.library_import_target();
   return (
     <div ref={root} className="min-w-0 [overflow-wrap:anywhere]" data-import-chosen-target>
@@ -94,11 +101,18 @@ export function ImportTarget({
                     record?.title ??
                     (record === null ? m.library_subject_unavailable() : m.library_copy_lookup_loading())}
                 </bdi>
-                {!record && !edition ? <bdi className="text-xs text-muted-foreground">{target}</bdi> : null}
-                <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+                <span className="sr-only">
+                  {context && context + ' · '}
+                  {preview && preview.text + ' · '}
+                  {m.books_catalogue_new_tab()}
+                </span>
               </span>
               <ArrowUpRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground" />
             </a>
+            {preview && <ResourceIdentifier value={target} label={m.content_edition_id()} preview={preview} />}
+            {!edition && (record === null || previews.error(id)) && (
+              <ResourceIdentifier value={target} label={context} />
+            )}
           </div>
           {!edition && previews.error(id) ? (
             <Button type="button" variant="link" className="ui-control px-0" onClick={previews.retry}>

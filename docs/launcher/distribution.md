@@ -61,6 +61,12 @@ repair commands.
 
 #### Web release handoff
 
+The package path and alternatives for an unavailable release list published versions. When versions match,
+each choice shows a short release reference and uses the same reference in its link name. Copying the
+reference gives the exact release ID. The selected release page names the game and version first. Open
+the comparison below the downloads to check or copy the full release ID and each platform and architecture’s
+SHA-256 checksum.
+
 On the existing exact Web release page, a signed-in account with the explicit Global Context grant
 `gate:launcher_release_handoff` can prepare a Launcher link and then choose **Open in Launcher**. The browser
 passes the exact Subject, package and release IDs to the installed app. A short-lived Kernel ticket binds

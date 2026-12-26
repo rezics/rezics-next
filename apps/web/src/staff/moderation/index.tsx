@@ -271,7 +271,7 @@ function TaskPage({
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {reportId ? (
-          <h2 className="font-semibold">{m.moderation_queue_details_report_id()}</h2>
+          <h2 className="font-semibold">{m.moderation_reports_tab()}</h2>
         ) : (
           !expanded && (
             <h2 className="font-semibold">

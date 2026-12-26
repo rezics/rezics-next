@@ -232,7 +232,7 @@ async function edit(node: HTMLInputElement | HTMLTextAreaElement, value: string)
   });
 }
 async function select() {
-  await edit(host.querySelector<HTMLInputElement>('input[maxlength="36"]')!, selectedId);
+  await edit(host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!, selectedId);
   await click(m.realm_bans_inspect_action());
 }
 afterAll(async () => {

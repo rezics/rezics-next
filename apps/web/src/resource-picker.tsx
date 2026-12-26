@@ -1,0 +1,364 @@
+import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { useEffect, useId, useRef, useState } from 'react';
+import { m } from './paraglide/messages.js';
+import { getLocale } from './paraglide/runtime.js';
+import { ResourceIdentifier } from './resource-identifier';
+
+type Named = { title: string };
+type WindowPage = { next: string | null };
+type Reference<T> = (row: T) => { id: string; detail: string | null };
+export type ResourceChoice<T> = T & {
+  viewer: string | null;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
+};
+export type PickerSource<T, P, Q> = {
+  page(viewer: string | null, cursor: string | undefined, signal: AbortSignal): Promise<P>;
+  find(viewer: string | null, query: Q, signal: AbortSignal): Promise<T | null>;
+};
+
+export type ResourcePickerProps<T> = {
+  label: string;
+  emptyLabel?: string | undefined;
+  viewer: string | null;
+  value: ResourceChoice<T> | null;
+  onValueChange: (value: ResourceChoice<T> | null) => void;
+  onEditingChange?: (editing: boolean) => void;
+  /** Change with the directory filter to discard its cursor, pending lookup and unconfirmed choice. */
+  directoryKey?: string | undefined;
+  disabled?: boolean;
+  errorId?: string | undefined;
+  hideLabel?: boolean;
+};
+
+type Options<T, P, Q> = {
+  source: PickerSource<T, P, Q>;
+  items: (page: P) => readonly T[];
+  reference: Reference<T>;
+  parse: (input: string, origin: string) => Q | null;
+  messages: {
+    fallback: string;
+    change: string;
+    choose: string;
+    clear: string;
+    input: string;
+    invalid: string;
+    unavailable: string;
+    loading: string;
+    failed: string;
+    retry: string;
+    directory: string;
+    emptyPage: string;
+    empty: string;
+    previous: string;
+    more: string;
+    looking: string;
+    lookup: string;
+    confirm: string;
+  };
+};
+
+export function PickedName<T extends Named>({
+  value,
+  reference,
+  fallback,
+}: {
+  value: ResourceChoice<T>;
+  reference: Reference<T>;
+  fallback: string;
+}) {
+  const { id, detail } = reference(value);
+  return (
+    <>
+      {value.title && <bdi>{value.title}</bdi>}
+      {detail && (
+        <>
+          {' '}
+          {value.title && '· '}
+          <bdi>{detail}</bdi>
+        </>
+      )}
+      {(value.preview || (!value.title && !detail)) && (
+        <>
+          {(value.title || detail) && ' '}
+          <ResourceIdentifier label={fallback} preview={value.preview} value={id} />
+        </>
+      )}
+    </>
+  );
+}
+
+type Props<T, P, Q> = ResourcePickerProps<T> & Options<T, P, Q>;
+/** A page or exact lookup belongs to one reader and locale. Only confirmation changes the parent. */
+export function ResourcePicker<T extends Named, P extends WindowPage, Q>(props: Props<T, P, Q>) {
+  return <ScopedPicker {...props} key={JSON.stringify([props.viewer, getLocale()])} />;
+}
+
+function ScopedPicker<T extends Named, P extends WindowPage, Q>({
+  label,
+  emptyLabel,
+  viewer,
+  value,
+  onValueChange,
+  onEditingChange,
+  directoryKey,
+  disabled,
+  errorId,
+  hideLabel,
+  ...options
+}: Props<T, P, Q>) {
+  const { messages, reference } = options;
+  const selected = value?.viewer === viewer ? value : null;
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, show] = useState(false);
+  function toggle(next: boolean) {
+    show(next);
+    onEditingChange?.(next);
+    if (!next) trigger.current?.focus();
+  }
+  function choose(choice: ResourceChoice<T> | null) {
+    if (disabled) return;
+    toggle(false);
+    onValueChange(choice);
+  }
+  return (
+    <div className="grid min-w-0 gap-3" role="group" aria-labelledby={id}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 grow wrap-anywhere">
+          <p id={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
+            {label}
+          </p>
+          {selected ? <PickedName value={selected} reference={reference} fallback={messages.fallback} /> : emptyLabel}
+        </div>
+        <Button
+          ref={trigger}
+          data-resource-picker-trigger=""
+          aria-invalid={!!errorId}
+          aria-describedby={errorId}
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          {open ? m.action_cancel() : selected ? messages.change : messages.choose}
+        </Button>
+        {selected && !open && (
+          <Button type="button" className="ui-control" variant="ghost" disabled={disabled} onClick={() => choose(null)}>
+            {messages.clear}
+          </Button>
+        )}
+      </div>
+      {open && !disabled && (
+        <ResourceOptions key={directoryKey} {...options} viewer={viewer} choose={choose} cancel={() => toggle(false)} />
+      )}
+    </div>
+  );
+}
+
+function ResourceOptions<T extends Named, P extends WindowPage, Q>({
+  viewer,
+  source,
+  items,
+  reference,
+  parse,
+  messages,
+  choose,
+  cancel,
+}: Options<T, P, Q> & {
+  viewer: string | null;
+  choose: (value: ResourceChoice<T>) => void;
+  cancel: () => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const [cursor, changePage] = useState<string[]>([]);
+  const [page, display] = useState<P | null>();
+  const [candidate, select] = useState<ResourceChoice<T> | null>(null);
+  const [looking, search] = useState(false);
+  const [error, report] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (page !== undefined || candidate || error) panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [page, candidate, error]);
+  useEffect(() => {
+    const request = new AbortController();
+    display(undefined);
+    void source.page(viewer, cursor.at(-1), request.signal).then(
+      (result) => {
+        if (!request.signal.aborted) display(result);
+      },
+      () => {
+        if (!request.signal.aborted) display(null);
+      },
+    );
+    return () => request.abort();
+  }, [source, viewer, cursor]);
+  useEffect(() => () => pending.current?.abort(), []);
+  function edit(input: string) {
+    pending.current?.abort();
+    search(false);
+    select(null);
+    report('');
+    setText(input);
+  }
+  async function lookup() {
+    edit(text);
+    const query = parse(text, window.location.origin);
+    if (!query) return report(messages.invalid);
+    const request = new AbortController();
+    pending.current = request;
+    search(true);
+    const result = await source.find(viewer, query, request.signal).catch(() => null);
+    if (request.signal.aborted) return;
+    search(false);
+    if (!result) return report(messages.unavailable);
+    select({ ...result, viewer });
+  }
+  const rows = page ? items(page) : [];
+  const peers = identityPeers(
+    rows,
+    (item) => reference(item).id,
+    (item) => [item.title, reference(item).detail],
+  );
+  const next = page?.next && !cursor.includes(page.next) ? page.next : null;
+  return (
+    <div
+      ref={panel}
+      className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          cancel();
+        }
+      }}
+    >
+      {page === undefined ? (
+        <p role="status">{messages.loading}</p>
+      ) : !page ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {messages.failed}
+          <Button type="button" variant="outline" onClick={() => changePage([...cursor])}>
+            {messages.retry}
+          </Button>
+        </div>
+      ) : (
+        <>
+          {rows.length > 0 ? (
+            <>
+              <label className="text-sm" htmlFor={id}>
+                {messages.directory}
+              </label>
+              <NativeSelect
+                className="w-full"
+                id={id}
+                value={text ? '' : candidate ? reference(candidate).id : ''}
+                onChange={(event) => {
+                  edit('');
+                  const row = rows.find((item) => reference(item).id === event.currentTarget.value);
+                  if (row) {
+                    const { id } = reference(row);
+                    const matches = peers.get(id);
+                    select({ ...row, viewer, preview: matches && identifierPreview(id, matches) });
+                  }
+                }}
+              >
+                <NativeSelectOption value="">{messages.choose}</NativeSelectOption>
+                {rows.map((item) => (
+                  <NativeSelectOption key={reference(item).id} value={reference(item).id}>
+                    {item.title || messages.fallback}
+                    {reference(item).detail ? ' · ' + reference(item).detail : ''}
+                    {(!item.title && !reference(item).detail) || peers.has(reference(item).id)
+                      ? ' · ' + shortenIdentifier(reference(item).id, peers.get(reference(item).id))
+                      : ''}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">{next ? messages.emptyPage : messages.empty}</p>
+          )}
+          {(cursor.length > 0 || next) && (
+            <div className="flex flex-wrap gap-2">
+              {cursor.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    edit('');
+                    display(undefined);
+                    changePage(cursor.slice(0, -1));
+                  }}
+                >
+                  {messages.previous}
+                </Button>
+              )}
+              {next && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    edit('');
+                    display(undefined);
+                    changePage([...cursor, next]);
+                  }}
+                >
+                  {messages.more}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <label className="text-sm" htmlFor={id + '-query'}>
+        {messages.input}
+      </label>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Input
+          id={id + '-query'}
+          className="ui-control min-w-0 grow basis-44"
+          autoComplete="off"
+          maxLength={2048}
+          value={text}
+          onChange={(event) => edit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (text.trim() && !looking) void lookup();
+            }
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={looking || !text.trim()}
+          onClick={() => void lookup()}
+        >
+          {looking ? messages.looking : messages.lookup}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {candidate && (
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <p role="status" className="min-w-0 grow wrap-anywhere">
+            <PickedName value={candidate} reference={reference} fallback={messages.fallback} />
+          </p>
+          <Button type="button" className="ui-control" onClick={() => choose(candidate)}>
+            {messages.confirm}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

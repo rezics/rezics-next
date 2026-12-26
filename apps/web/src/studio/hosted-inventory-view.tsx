@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -44,7 +46,11 @@ function BookRow({
   section,
   locale,
   historyNative,
+  sameTitle,
+  peers,
 }: InventoryProps & {
+  sameTitle: boolean;
+  peers: readonly string[] | undefined;
   book: HostedOwnerBook;
   cursor: string | null;
   page: HostedOwnerInventory;
@@ -78,6 +84,7 @@ function BookRow({
   const label = book.title?.trim()
     ? book.title
     : m.studio_books_open({ id: new Date(book.createdAt).toLocaleString(locale) }, options);
+  const created = new Date(book.createdAt).toLocaleString(locale);
   const history = useMemo(
     () =>
       section === 'history' && historyNative
@@ -122,6 +129,18 @@ function BookRow({
               <a {...titleLink} ref={title} onClick={preserveReturn} />
             )}
             <span id={anchor + '-status'} className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {sameTitle && section !== 'history' && book.title?.trim() && (
+                <time dateTime={book.createdAt}>{created}</time>
+              )}
+              {peers && peers.length > 1 && (
+                <ResourceIdentifier
+                  className="relative"
+                  value={book.catalogueId}
+                  label={label}
+                  locale={locale}
+                  peers={peers}
+                />
+              )}
               {section === 'history' ? (
                 <>
                   <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
@@ -132,7 +151,9 @@ function BookRow({
                   </span>
                   <span>
                     {m.rw_studio_created({}, options)}{' '}
-                    <time dateTime={book.createdAt}>{new Date(book.createdAt).toLocaleDateString(locale)}</time>
+                    <time dateTime={book.createdAt}>
+                      {sameTitle ? created : new Date(book.createdAt).toLocaleDateString(locale)}
+                    </time>
                   </span>
                 </>
               ) : (
@@ -245,6 +266,17 @@ export function HostedBookInventory(props: InventoryProps) {
   useLoadingFeedback(state.kind === 'loading', initial ? 'cover' : 'activity');
   const options = { locale };
   const overview = section === 'overview';
+  const items = (overview ? page?.items.slice(0, 3) : page?.items) ?? [];
+  const titles = identityPeers(
+    items,
+    (item) => item.catalogueId,
+    (item) => [item.title ?? ''],
+  );
+  const peers = identityPeers(
+    items,
+    (item) => item.catalogueId,
+    (item) => [item.title ?? '', new Date(item.createdAt).toLocaleString(locale)],
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(true);
   useLayoutEffect(() => {
@@ -351,13 +383,15 @@ export function HostedBookInventory(props: InventoryProps) {
             <>
               {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
               <ol className="min-w-0 divide-y border-t" inert={section === 'works' && state.kind === 'loading'}>
-                {(overview ? page.items.slice(0, 3) : page.items).map((book) => (
+                {items.map((book) => (
                   <BookRow
                     key={book.catalogueId}
                     {...props}
                     section={section}
                     cursor={state.kind === 'ready' ? state.cursor : null}
                     book={book}
+                    sameTitle={titles.has(book.catalogueId)}
+                    peers={peers.get(book.catalogueId)}
                     page={page}
                   />
                 ))}

@@ -1,6 +1,7 @@
 import type { PublishingAs, PublishingGrant, PublishingGrantInput } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { routedId } from '../identity-lookup';
+import { accountSelector, routedId } from '../identity-lookup';
+import { siteLink } from '../../threads/post-link';
 import type { Identity } from '../management/data';
 
 export type Publisher = Identity & {
@@ -55,22 +56,30 @@ export function publicationAuthor(input: object): { publishingAs?: PublishingAs 
   return { publishingAs: { accountId: value.accountId, grantId: value.grantId } };
 }
 
+/** Resolve a profile locally. Only the handle or explicit account ID goes to the authenticated reviewer. */
+export function publishingRecipient(input: string, origin: string): string | null {
+  const value = input.trim();
+  if (value.length > 2048) return null;
+  const direct = accountSelector(value);
+  if (direct) return 'ids' in direct ? direct.ids : '@' + direct.handle;
+  const profile = siteLink(value, origin);
+  const handle = profile?.parts[0];
+  if (!profile || profile.parts.length !== 1 || !handle?.startsWith('@')) return null;
+  const parsed = accountSelector(handle);
+  return parsed && 'handle' in parsed ? '@' + parsed.handle : null;
+}
+
 export function destinationId(text: string, kind: 'realm' | 'thread', origin: string): string | null {
   const value = text.trim();
   if (routedId(value)) return value;
-  if (value.length > 2048 || !/^(?:\/|https?:\/\/)/i.test(value)) return null;
-  try {
-    const url = new URL(value, origin);
-    if (url.origin !== origin || url.username || url.password) return null;
-    const route =
-      kind === 'thread'
-        ? /^\/(?:[a-zA-Z-]+\/)?threads\/([^/]+)(?:\/[^/]+)?\/?$/
-        : /^\/(?:[a-zA-Z-]+\/)?realms\/([^/]+)\/?$/;
-    const id = route.exec(url.pathname)?.[1];
-    return routedId(id) ? id : null;
-  } catch {
-    return null;
-  }
+  if (value.length > 2048) return null;
+  const link = siteLink(value, origin);
+  // Grants are scoped to this site's discussion or Realm, never an individual Post in a shared link.
+  if (!link || new URL(value, origin).origin !== origin) return null;
+  const [resource, id] = link.parts;
+  if (resource !== (kind === 'thread' ? 'threads' : 'realms')) return null;
+  if (link.parts.length > (kind === 'thread' ? 3 : 2)) return null;
+  return routedId(id) ? id : null;
 }
 
 export function forPublication(grant: PublishingGrant, placeId: string, threadId?: string) {

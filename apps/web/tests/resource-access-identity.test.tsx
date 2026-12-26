@@ -87,9 +87,10 @@ async function details(element: HTMLElement, expected: Array<string | number>) {
   expect(values.map((node) => node.textContent)).toEqual(expected.map(String));
   for (const node of values) {
     expect(node.previousElementSibling?.tagName).toBe('DT');
-    expect(node.tabIndex).toBe(0);
-    node.focus();
-    expect(window.document.activeElement).toBe(node);
+    const control = node.querySelector('button') ?? node;
+    expect(control.tabIndex).toBe(0);
+    control.focus();
+    expect(window.document.activeElement).toBe(control);
   }
   await closeResourceDetails(panel);
 }
@@ -267,7 +268,7 @@ test('unavailable retry and current grant/permission retirement remove stale ide
 });
 
 for (const state of ['missing', 'deleted'] as const)
-  test(`transfer review keeps ${state} source honest and exact callback operands visible before confirmation`, async () => {
+  test(`transfer review keeps ${state} source honest and exact callback operands inspectable before confirmation`, async () => {
     const page = realm();
     page.identities = page.identities.filter((identity) => identity.id !== managerId);
     if (state === 'deleted') page.identities.push({ id: managerId, state: 'deleted', kind: 'actor' });
@@ -285,7 +286,11 @@ for (const state of ['missing', 'deleted'] as const)
         )
         .closest('details'),
     ).toBeNull();
-    const values = [...element.querySelectorAll('dd')];
+    const disclosure = element.querySelector('details')!;
+    expect(disclosure.open).toBe(false);
+    await act(async () => user.click(dialog.getByText(m.access_identity_details())));
+    expect(disclosure.open).toBe(true);
+    const values = [...disclosure.querySelectorAll('dd')];
     expect(values.map((node) => node.textContent)).toEqual([
       'Realm',
       page.resource.id,
@@ -296,9 +301,11 @@ for (const state of ['missing', 'deleted'] as const)
       readerId,
       page.grants[0]!.valid,
     ]);
-    for (const value of values) {
-      expect(value.closest('details, [hidden]')).toBeNull();
-    }
+    expect(
+      dialog.getByRole('button', {
+        name: (label) => label.includes(m.access_identity_to_id()) && label.includes(readerId),
+      }),
+    ).toBeTruthy();
     expect(element.textContent).toContain(m.access_transfer_responsibility());
     expect(onConfirm.mock.calls).toHaveLength(0);
     await act(async () => user.click(dialog.getByRole('button', { name: m.access_transfer_owner() })));
@@ -356,9 +363,12 @@ test('actual page confirmation and uncertain retry send byte-identical original 
   const canvas = within(host);
   expect(canvas.getByRole('status').textContent).toBe(m.access_uncertain());
   expect(canvas.getByRole('status').closest('details')).toBeNull();
-  const retained = host.querySelector('pre')!;
+  const pending = canvas.getByRole('region', { name: m.access_transfer_owner() });
+  const panel = await openResourceDetails(pending, m.access_identity_details());
+  const retained = panel.querySelector('pre')!;
   expect(JSON.parse(retained.textContent!)).toEqual(commands[0]!.input);
   expect(retained.textContent).not.toContain('Bearer original');
+  await closeResourceDetails(panel);
   expect(canvas.getByRole('heading', { level: 3 }).textContent).toBe('Aki');
   expect(read.mock.calls).toHaveLength(2);
   await details(canvas.getByRole('heading', { level: 3 }).closest('li')!, [

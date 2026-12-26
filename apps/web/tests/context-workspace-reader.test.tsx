@@ -134,7 +134,7 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
       context.settings!.release,
     ]);
     for (const node of details.querySelectorAll('dd')) {
-      expect(node.getAttribute('dir')).toBe('auto');
+      expect(node.querySelector('button code')?.getAttribute('dir')).toBe('ltr');
     }
     await closeResourceDetails(details);
     await act(async () => userEvent.tab());

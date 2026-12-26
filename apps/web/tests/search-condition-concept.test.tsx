@@ -388,7 +388,7 @@ describe('Search Concept conditions', () => {
       await clickButton(host, 'Drama');
       await settle(host);
       expect(referenceReads).toBe(1);
-      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
+      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Drama');
       const [scheme, match] = [selectTrigger(host, 0), selectTrigger(host, 1)] as const;
       expect(scheme.disabled).toBe(true);
       expect(match.disabled).toBe(false);
@@ -399,7 +399,7 @@ describe('Search Concept conditions', () => {
       await settle(host);
       expect(referenceReads).toBe(2);
       expect(input.value).toBe('drama');
-      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
+      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Drama');
       await act(
         async () =>
           new Promise<void>((resolve) => host.ownerDocument.defaultView!.requestAnimationFrame(() => resolve())),
@@ -500,7 +500,7 @@ describe('Search Concept conditions', () => {
       });
       await settle(host);
       expect(pending).toHaveLength(3);
-      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
+      expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Drama');
       expect(selectValue(match)).toBe('descendants');
 
       await act(async () =>

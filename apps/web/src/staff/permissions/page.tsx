@@ -1,65 +1,20 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
-import { routedId } from '../../accounts/resource-access/data';
+import { StaffDestination } from '../destination';
 import { SessionAccessPage } from '../../accounts/resource-access/session-page';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
-
-function ResourceSelection() {
-  const router = useRouter();
-  const [input, setInput] = useState('');
-  const id = input.trim().toLowerCase();
-  const valid = routedId(id) && id !== PAGE_GLOBAL_CONTEXT;
-  return (
-    <details>
-      <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium text-primary">
-        {m.staff_permissions_local()}
-      </NativeDisclosureSummary>
-      <form
-        className="max-w-xl py-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!valid) return;
-          void router.navigate({
-            to: '/access/$resourceId',
-            params: { resourceId: id },
-            search: { from: `/${getLocale()}/platform/staff?view=permissions` },
-          });
-        }}
-      >
-        <Field>
-          <FieldLabel htmlFor="staff-resource-id">{m.access_identity_resource_id()}</FieldLabel>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              id="staff-resource-id"
-              className="min-w-36 flex-1"
-              autoComplete="off"
-              maxLength={36}
-              aria-invalid={!!id && !valid}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-            />
-            <Button type="submit" className="ui-control" disabled={!valid}>
-              {m.access_heading()}
-            </Button>
-          </div>
-        </Field>
-      </form>
-    </details>
-  );
-}
 
 export function StaffPermissionsPage({ initialQuery = '' }: { initialQuery?: string | undefined }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="max-w-prose">
         <p className="text-sm text-muted-foreground">{m.staff_permissions_scope()}</p>
-        <ResourceSelection />
+        <details>
+          <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium text-primary">
+            {m.staff_permissions_local()}
+          </NativeDisclosureSummary>
+          <StaffDestination tool="permissions" />
+        </details>
       </div>
       <SessionAccessPage
         key={initialQuery}

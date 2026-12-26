@@ -17,7 +17,14 @@ import {
   type LaunchRoute,
 } from './protocol';
 import { checkPublicBookChapter } from './public-book-chapter';
-import { checkPublicSubjectPin, pinnedSubjectUrl, sameSubjectPin, subjectPinAt } from './public-subject-pin';
+import {
+  checkPublicSubjectPin,
+  pinMenuEntries,
+  pinMenuId,
+  pinnedSubjectUrl,
+  sameSubjectPin,
+  subjectPinAt,
+} from './public-subject-pin';
 import {
   backChannel,
   cancelLinkChannel,
@@ -227,19 +234,26 @@ function start(): (route?: LaunchRoute) => void {
     else contents.navigationHistory.goForward();
   }
 
+  const pinTitles = new Map<string, string>();
+  function clearPinTitle(pin: WorkspacePin) {
+    if (pinTitles.delete(pinMenuId(pin))) setMenu();
+  }
   function setMenu() {
-    const pins: Electron.MenuItemConstructorOptions[] = (state.pins ?? []).map((pin) => ({
-      label: `${pin.locale} · ${pin.id}`,
-      submenu: [
-        { label: 'Open', click: () => void actions?.openPin(pin) },
-        {
-          label: 'Remove Pin',
-          click: () => {
-            if (!forgetPin(pin) && current) pinNotice(current, 'The pin could not be removed.');
+    const pins: Electron.MenuItemConstructorOptions[] = pinMenuEntries(state.pins ?? [], pinTitles).map(
+      ({ pin, id, label }) => ({
+        id,
+        label,
+        submenu: [
+          { label: 'Open', click: () => void actions?.openPin(pin) },
+          {
+            label: 'Remove Pin',
+            click: () => {
+              if (!forgetPin(pin) && current) pinNotice(current, 'The pin could not be removed.');
+            },
           },
-        },
-      ],
-    }));
+        ],
+      }),
+    );
     const menu: Electron.MenuItemConstructorOptions[] = [
       {
         label: 'File',
@@ -318,6 +332,7 @@ function start(): (route?: LaunchRoute) => void {
   }
 
   function forgetPin(pin: WorkspacePin, concealed = false): boolean {
+    clearPinTitle(pin);
     const pins = state.pins ?? [];
     const remaining = pins.filter((item) => !sameSubjectPin(pin, item));
     return remaining.length === pins.length || updatePins(remaining, concealed ? pin : undefined);
@@ -521,6 +536,7 @@ function start(): (route?: LaunchRoute) => void {
     };
     const verifyPin = async (pin: WorkspacePin) => {
       cancelPinCheck();
+      clearPinTitle(pin);
       const check = new AbortController();
       pinCheck = check;
       const outcome = await checkPublicSubjectPin(origins.webOrigin, pin, check.signal);
@@ -545,10 +561,17 @@ function start(): (route?: LaunchRoute) => void {
         event.isMainFrame &&
         pinnedNavigation &&
         !sameSubjectPin(pinnedNavigation.pin, subjectPinAt(event.url, origins.webOrigin))
-      )
+      ) {
+        clearPinTitle(pinnedNavigation.pin);
         event.preventDefault();
+      }
     });
     contents.on('did-navigate', (_event, url) => {
+      if (
+        pinnedNavigation &&
+        (!admittedPages.has(contents) || !sameSubjectPin(pinnedNavigation.pin, subjectPinAt(url, origins.webOrigin)))
+      )
+        clearPinTitle(pinnedNavigation.pin);
       pinnedNavigation = undefined;
       if (admittedPages.has(contents)) remember(url);
       recovery = false;
@@ -585,6 +608,7 @@ function start(): (route?: LaunchRoute) => void {
       if (!restoring) setLinkEntry(false);
       void contents.loadURL(href).catch(() => {
         if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
+          clearPinTitle(visit.pin);
           pinnedNavigation = undefined;
           if (visit.restoring) navigate(origins.webOrigin, undefined, true);
           else pinNotice(window, 'The pinned Subject could not be opened.');
@@ -618,20 +642,26 @@ function start(): (route?: LaunchRoute) => void {
       }
       const outcome = await verifyPin(pin);
       if (!outcome || !hasPin(pin)) return;
-      if (outcome === 'public') {
+      if (outcome.status === 'public') {
+        if (outcome.title) {
+          pinTitles.set(pinMenuId(pin), outcome.title);
+          setMenu();
+        }
         navigate(pinnedSubjectUrl(origins.webOrigin, pin), pin, restoring);
         return;
       }
-      if (outcome === 'concealed') forgetPin(pin, true);
+      if (outcome.status === 'concealed') forgetPin(pin, true);
       if (
         restoring ||
         !contents.getURL() ||
-        (outcome === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
+        (outcome.status === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
       )
         navigate(origins.webOrigin, undefined, restoring);
       pinNotice(
         window,
-        outcome === 'concealed' ? 'This Subject is no longer public.' : 'The pinned Subject could not be checked.',
+        outcome.status === 'concealed'
+          ? 'This Subject is no longer public.'
+          : 'The pinned Subject could not be checked.',
       );
     };
     actions = {
@@ -673,14 +703,18 @@ function start(): (route?: LaunchRoute) => void {
         }
         const outcome = await verifyPin(pin);
         if (!outcome || hasPin(pin) || !sameSubjectPin(pin, currentPin())) return;
-        if (outcome !== 'public') {
+        if (outcome.status !== 'public') {
           pinNotice(
             source,
-            outcome === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
+            outcome.status === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
           );
           return;
         }
-        if (!updatePins([...(state.pins ?? []), pin])) pinNotice(source, 'The pin could not be saved.');
+        if (outcome.title) pinTitles.set(pinMenuId(pin), outcome.title);
+        if (!updatePins([...(state.pins ?? []), pin])) {
+          pinTitles.delete(pinMenuId(pin));
+          pinNotice(source, 'The pin could not be saved.');
+        }
       },
       openPin,
       async openDownloads() {
@@ -733,6 +767,8 @@ function start(): (route?: LaunchRoute) => void {
       contents.close();
       current = undefined;
       actions = undefined;
+      pinTitles.clear();
+      setMenu();
     });
 
     fit();

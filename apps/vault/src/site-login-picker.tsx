@@ -1,3 +1,4 @@
+import { ChoiceHint, Reference } from './references';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRight } from 'lucide-react';
@@ -40,16 +41,21 @@ export function Account({
       {login.deleted && login.recorded && (
         <span className="text-xs text-muted-foreground">In trash · {date(login.recorded)}</span>
       )}
-      {(login.duplicate || showId || ((login.deleted || login.repeatedVault) && review)) && (
-        <span className="text-xs text-muted-foreground">
-          {items.id} · <bdi className="font-mono">{review ? login.item : login.shortId}</bdi>
+      {review && (login.duplicate || showId || login.deleted || login.repeatedVault) ? (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+          <span>
+            Item <Reference label={items.id} value={login.item} prefixLength={login.shortId?.length} />
+          </span>
           {login.repeatedVault && (
-            <>
-              {' '}
-              · Vault ID <bdi className="font-mono">{login.vaultId}</bdi>
-            </>
+            <span>
+              Vault <Reference label="Vault" value={login.vaultId} prefixLength={login.shortVault?.length} />
+            </span>
           )}
         </span>
+      ) : (
+        login.duplicate && (
+          <ChoiceHint item={login.shortId} vault={login.repeatedVault ? login.shortVault : undefined} />
+        )
       )}
     </span>
   );
@@ -181,7 +187,7 @@ export function SiteLoginPicker({
             )}
           </div>
           {selected.duplicate && (
-            <p>These details match another login. Check the Item ID in Vault if you are unsure.</p>
+            <p>These details match another login. Compare the references in Vault before continuing.</p>
           )}
           {!selected.readOnly && password && (
             <div className="flex flex-wrap gap-2">

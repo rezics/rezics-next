@@ -36,10 +36,14 @@ export function catalogueIntakeFixture(
   scenario: CreateScenario,
   locale: string,
   refreshUnavailable = false,
-  guard?: 'gate' | 'outage' | 'long' | 'matches',
+  guard?: 'gate' | 'outage' | 'long' | 'matches' | 'series',
 ) {
   const fixture = catalogueCreateFixture(scenario, locale);
   const directory = fixture.transport.typeDirectory!;
+  const series = [
+    { id: 'schema:BookSeries', label: 'Series', description: 'Books published under a shared title.' },
+    { id: 'schema:TVSeries', label: 'Series', description: 'Episodes of a television programme.' },
+  ];
   const viewerState = scenario === 'signed-out' ? 'signed-out' : 'signed-in';
   const authority: CreateAuthority =
     viewerState === 'signed-out'
@@ -54,6 +58,12 @@ export function catalogueIntakeFixture(
     eligibility: async () => authority,
     typeDirectory: {
       page: async (input) => {
+        if (guard === 'series') {
+          const types = series.filter((type) =>
+            input.typeId ? type.id === input.typeId : type.label.startsWith(input.query ?? ''),
+          );
+          return { ok: true, types, next: null };
+        }
         const page = await directory.page(input);
         if (!page.ok || guard !== 'long') return page;
         return {
@@ -79,7 +89,8 @@ export function catalogueIntakeFixture(
         }
         const summary = await directory.descriptor(id);
         if (!summary.ok) return summary;
-        const type = recordedCreateType(summary.type, locale);
+        const selected = guard === 'series' ? series.find((entry) => entry.id === id) : undefined;
+        const type = recordedCreateType(selected ?? summary.type, locale);
         return type ? { ok: true, type } : { ok: false, reason: 'missing' };
       },
     },
@@ -120,7 +131,35 @@ export function catalogueIntakeFixture(
               },
             },
             {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72d',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [
+                { language: 'en', value: 'Red bean paste' },
+                { language: 'ja', value: 'こしあん' },
+              ],
+              summary: null,
+            },
+            {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72e',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [{ language: 'en', value: 'Red bean paste' }],
+              summary: {
+                description: { language: 'en', value: 'A coarse paste made with whole beans.' },
+                creativeWork: false,
+                types: [input.typeId],
+              },
+            },
+            {
               id: '76ee75d2-5cd6-4203-9a46-4187230ca72b',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [{ language: 'en', value: 'Red bean paste' }],
+              summary: null,
+            },
+            {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72c',
               type: input.typeId,
               typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
               labels: [{ language: 'en', value: 'Red bean paste' }],
