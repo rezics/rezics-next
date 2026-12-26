@@ -1,4 +1,4 @@
-import { identityPeers } from '@rezics/ui/short-identifier';
+import { namedChoices } from './choice-names';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -140,6 +140,7 @@ export function IdentityIntakePanel({
   const options = { locale: locale as never };
   const panelId = useId();
   const headingId = `${panelId}-heading`;
+  const newTabId = `${panelId}-new-tab`;
   const onAuthorityRef = useRef(onAuthority);
   onAuthorityRef.current = onAuthority;
   const intentKey = identityIntentKey(intent, version, viewerKey);
@@ -231,15 +232,18 @@ export function IdentityIntakePanel({
     hit.summary?.label ??
     hit.labels[0] ?? { value: m.identity_intake_metadata_unavailable({}, options) };
 
-  const namesakes = identityPeers(
-    page?.results ?? [],
-    (hit) => hit.id,
-    (hit) => {
-      const labels = new Set(hit.labels.map((label) => label.value));
-      if (hit.summary?.label) labels.add(hit.summary.label.value);
-      return [primaryLabel(hit).value, hit.typeLabel, !!hit.summary?.creativeWork, ...[...labels].sort()];
-    },
-  );
+  const matches = namedChoices(page?.results ?? [], (hit) => {
+    const label = primaryLabel(hit).value;
+    const type = hit.typeLabel ?? m.identity_intake_metadata_unavailable({}, options);
+    const grain = hit.summary?.creativeWork ? m.identity_intake_grain_work({}, options) : '';
+    return {
+      title: [...new Set([label, type, grain].filter(Boolean))].join(' · '),
+      context: [hit.summary?.label?.value ?? '', ...hit.labels.map((entry) => entry.value)].filter(
+        (text) => text !== label,
+      ),
+      unlabelled: !hit.labels[0]?.value && !hit.summary?.label?.value,
+    };
+  });
   return (
     <section
       aria-labelledby={headingId}
@@ -316,8 +320,11 @@ export function IdentityIntakePanel({
           <h3 aria-live="polite" className="text-base font-semibold">
             {m.identity_intake_results({}, options)}
           </h3>
+          <span hidden id={newTabId}>
+            {m.guide_new_tab({}, options)}
+          </span>
           <ul className="min-w-0 divide-y divide-border">
-            {page.results.map((hit) => {
+            {matches.map(({ item: hit, name, reference, peers }) => {
               const label = primaryLabel(hit);
               const summaryLabel = hit.summary?.label;
               const alternateLabels = hit.labels.filter(
@@ -325,31 +332,23 @@ export function IdentityIntakePanel({
               );
               const typeLabel = hit.typeLabel ?? m.identity_intake_metadata_unavailable({}, options);
               const linkLabel = hit.labels[0]?.value ?? hit.summary?.label?.value ?? '';
-              const candidateId = `${panelId}-candidate-${encodeURIComponent(hit.id)}`;
-              const peers = namesakes.get(hit.id);
-              const referenceId = `${candidateId}-reference`;
-              const openActionId = `${candidateId}-open-action`;
-              const newTabId = `${candidateId}-new-tab`;
               const href = subjectHref({ id: hit.id, label: linkLabel }, locale).href;
               return (
                 <li key={hit.id} className="min-w-0 py-3 sm:py-4">
                   <article
-                    aria-labelledby={`${candidateId} ${referenceId}`}
+                    aria-label={name}
                     className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)] sm:gap-4"
                   >
                     <div className="min-w-0 space-y-1">
-                      <h4 id={candidateId} lang={label.language} dir="auto" className="font-semibold">
+                      <h4 lang={label.language} dir="auto" className="font-semibold">
                         {label.value}
                       </h4>
-                      <div
-                        id={referenceId}
-                        className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
-                      >
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                         <span>
                           {typeLabel}
                           {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}
                         </span>
-                        {(!linkLabel || peers) && (
+                        {reference && (
                           <ResourceIdentifier
                             value={hit.id}
                             label={m.specialist_identity_subject_id({}, options)}
@@ -388,15 +387,12 @@ export function IdentityIntakePanel({
                     <a
                       className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
                       href={href}
-                      aria-labelledby={`${candidateId} ${referenceId} ${openActionId} ${newTabId}`}
+                      aria-label={m.identity_intake_open({}, options) + ' · ' + name}
+                      aria-describedby={newTabId}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <span id={openActionId}>{m.identity_intake_open({}, options)}</span>
-                      <span id={newTabId} className="sr-only">
-                        {' · '}
-                        {m.guide_new_tab({}, options)}
-                      </span>
+                      {m.identity_intake_open({}, options)}
                     </a>
                   </article>
                 </li>
