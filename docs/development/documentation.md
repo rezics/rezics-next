@@ -74,8 +74,9 @@ Give workers the owning section or required facts in their brief. Store reusable
 ### Budgets
 
 File and directory caps come from [documentation budgets](../../docs/budgets.json). The baseline records over-cap
-paths or globs. Lower the baseline as files shrink. A baseline increase requires a `Budget-Raise:` commit trailer giving
-the reason.
+paths or globs. Use `bun scripts/docs-check.ts --update-baseline` to lower exceptions as files
+shrink. Once an article fits its cap or is gone, remove its exception so the ordinary budget
+applies. An increase requires a `Budget-Raise:` commit trailer explaining why.
 
 Mark generated text with standalone `<!-- generated: path -->` and `<!-- /generated -->` lines outside examples.
 The enclosed content must match its source bytes.
@@ -87,8 +88,8 @@ links, generated text and tracked `.temp/` files. It is advisory for documentati
 Owners decide which findings warrant a change. Baseline shrinkage, untracked reports and links unavailable in historical
 reports are informational. Keep original research evidence intact.
 
-Use `bun scripts/docs-check.ts --brief <file>` for a standalone brief. Keep temporary
-state, absolute checkout paths and any claim of authority derived only from research out of briefs.
+Use [brief preflight](delivery.md#brief-preflight) for assignments. Keep temporary state,
+absolute checkout paths and claims of authority derived solely from research out of briefs.
 
 ### Local operating state
 

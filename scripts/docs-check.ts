@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lstatSync as fsLstatSync } from 'node:fs';
-import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 type Budget = { path: string; kind: 'file' | 'directory'; bytes: number };
@@ -17,20 +17,6 @@ const BASELINE_PATH = 'docs/budgets-baseline.json';
 const REGISTRY_PATH = 'docs/research/registry.json';
 const CACHE_PATH = '.cache/docs-check/links';
 const RESEARCH_STATES = new Set(['open', 'adopted', 'rejected']);
-const RESEARCHER_SUFFIXES = [
-  'claude-opus-5-5',
-  'gpt-6-astra',
-  'opus-5-5',
-  'sol-xhigh',
-  'independent',
-  'current',
-  'deep',
-  'default',
-  'xhigh',
-  'high',
-  'sol',
-];
-
 function runGit(root: string, args: string[], input?: string): string {
   return execFileSync('git', args, {
     cwd: root,
@@ -90,15 +76,20 @@ function json<T>(text: string, file: string): T {
   }
 }
 
+function historicalStudy(file: string) {
+  return (
+    (file.startsWith('docs/research/') || file.startsWith('docs/development/performance/')) &&
+    !file.endsWith('/README.md')
+  );
+}
+
 function ownerDocument(file: string): boolean {
-  if (file === 'AGENTS.md' || file === 'docs/architecture.md' || file === 'docs/scope.md') return true;
-  if (file.startsWith('docs/development/') && file.endsWith('.md')) return true;
-  if (/^docs\/(areas|catalogue|library|search|architecture)\/.+\.md$/.test(file)) return true;
-  if (file.startsWith('docs/') && file.endsWith('.md') && file.split('/').length === 2) return true;
-  if (/^(apps|packages|services)\/.+\/README\.md$/.test(file)) return true;
-  if (/^(apps|packages|services)\/.+\/src\/.+-contract\.md$/.test(file)) return true;
-  if (file.startsWith('.agents/skills/') && (file.endsWith('/SKILL.md') || file.includes('/references/'))) return true;
-  return false;
+  if (!file.endsWith('.md') || historicalStudy(file)) return false;
+  if (file === 'AGENTS.md' || file === 'CONTRIBUTING.md' || file === 'README.md' || file.startsWith('docs/'))
+    return true;
+  if (/^(apps|packages|services|scripts|tools)\/(?:.*\/)?(?:README\.md|docs\/.+\.md|src\/.+-contract\.md)$/.test(file))
+    return true;
+  return file.startsWith('.agents/skills/') && (file.endsWith('/SKILL.md') || file.includes('/references/'));
 }
 
 function proseLines(text: string): string[] {
@@ -140,9 +131,10 @@ function extractOwnerViolations(text: string): { rule: string; detail: string }[
     if (/^\s{0,3}#{1,6}\s+.*\b\d{4}-\d{2}-\d{2}\b/.test(line)) {
       errors.push({ rule: 'owner-dated-heading', detail: `line ${index + 1} has a dated heading` });
     }
+    const prose = line.replace(/`+[^`]*`+/g, '').replace(/\]\([^)\n]*\)/g, ']');
     if (
-      /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(line.replace(/`+[^`]*`+/g, '')) ||
-      /\b(?:TASK|GOAL|TICKET|ISSUE)[-_][A-Z0-9]{4,}(?:-[A-Z0-9]+)*\b/.test(line)
+      /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(prose) ||
+      /\b(?:TASK|GOAL|TICKET|ISSUE)[-_][A-Z0-9]{4,}(?:-[A-Z0-9]+)*\b/.test(prose)
     ) {
       errors.push({ rule: 'owner-task-id', detail: `line ${index + 1} contains a task ID` });
     }
@@ -291,9 +283,13 @@ function linkTarget(root: string, source: string, target: string): { file: strin
   const hashAt = target.indexOf('#');
   const rawPath = (hashAt < 0 ? target : target.slice(0, hashAt)).split('?')[0];
   const anchor = hashAt < 0 ? '' : decoded(target.slice(hashAt + 1));
-  const sourceDir = path.dirname(path.join(root, source));
-  let resolved = path.resolve(sourceDir, decoded(rawPath || source.split('/').pop() || source));
-  if (!rawPath) resolved = path.join(root, source);
+  const sourcePath = path.join(root, source);
+  const siteRoot = source.match(/^(apps\/[^/]+\/public)\//)?.[1];
+  const resolved = !rawPath
+    ? sourcePath
+    : siteRoot && rawPath.startsWith('/')
+      ? path.resolve(root, siteRoot, `.${decoded(rawPath)}`)
+      : path.resolve(path.dirname(sourcePath), decoded(rawPath));
   const relative = path.relative(root, resolved);
   if (relative.startsWith('..') || path.isAbsolute(relative)) return { file: relative, anchor };
 
@@ -302,9 +298,6 @@ function linkTarget(root: string, source: string, target: string): { file: strin
   candidates.push(path.join(resolved, 'README.md'), path.join(resolved, 'index.md'));
   for (const candidate of candidates) {
     try {
-      if (candidate === resolved && (candidate.endsWith('.md') || !path.extname(candidate))) {
-        // Keep Markdown paths exact; extensionless links may use the .md candidate.
-      }
       const candidateStat = statSync(candidate);
       if (candidateStat.isFile()) return { file: path.relative(root, candidate).split(path.sep).join('/'), anchor };
       if (candidateStat.isDirectory()) continue;
@@ -319,77 +312,8 @@ function statSync(file: string): { isFile(): boolean; isDirectory(): boolean } {
   return fsLstatSync(file);
 }
 
-function currentMainCheckout(root: string): string | undefined {
-  const match = root.replaceAll('\\', '/').match(/^(.*)\/worktrees\/[^/]+$/);
-  return match ? `${match[1]}/rezics-next` : undefined;
-}
-
-async function checkBrief(root: string, file: string): Promise<RunResult> {
-  const resolved = path.resolve(root, file);
-  const relative = path.relative(root, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    return {
-      exitCode: 2,
-      lines: [`brief-path | ${file} | brief must be inside the worktree | remedy: copy it into the worktree`],
-    };
-  }
-  if (relative.startsWith(`.temp${path.sep}`) || relative === '.temp') {
-    return {
-      exitCode: 2,
-      lines: [
-        `brief-path | ${file} | temporary state files cannot be read as briefs | remedy: copy the brief into a normal worktree path`,
-      ],
-    };
-  }
-  let bytes: Buffer;
-  try {
-    const info = await lstat(resolved);
-    if (!info.isFile() || info.isSymbolicLink()) throw new Error('brief must be a regular file');
-    bytes = await readFile(resolved);
-  } catch (error) {
-    return {
-      exitCode: 2,
-      lines: [`brief-read | ${file} | ${String(error).split('\n')[0]} | remedy: provide a readable worktree file`],
-    };
-  }
-  const content = bytes.toString('utf8');
-  const lines: string[] = [];
-  if (bytes.byteLength > 12_288)
-    lines.push(`brief-size | ${file} | size ${bytes.byteLength} bytes exceeds 12288 bytes | remedy: shorten the brief`);
-  if (/\.temp\/goal\//.test(content))
-    lines.push(
-      `brief-private-state | ${file} | target .temp/goal/ is present | remedy: quote the needed state in an owner document or the brief`,
-    );
-  const main = currentMainCheckout(root);
-  const absoluteMain = main && content.includes(main);
-  const genericMain = /(?:^|[\s("'])\/[A-Za-z0-9._/-]*\/rezics-next(?:\/|(?=$|[\s)"']))/m.test(content);
-  if (absoluteMain || genericMain)
-    lines.push(
-      `brief-main-checkout | ${file} | an absolute main-checkout path is present | remedy: use a worktree-relative owner-document link`,
-    );
-  for (const [index, line] of content.split(/\r?\n/).entries()) {
-    if (
-      /docs\/research\/[^\s)\]]+/.test(line) &&
-      /\b(?:authority|authoritative|source of truth|specification)\b/i.test(line)
-    ) {
-      lines.push(
-        `brief-research-authority | ${file} | line ${index + 1} cites research as authority | remedy: cite the owner document and keep research as background`,
-      );
-    }
-  }
-  return { exitCode: lines.length ? 1 : 0, lines };
-}
-
 function baselineMap(baseline: Baseline): Map<string, number> {
   return new Map(baseline.entries.map((entry) => [entry.path, entry.bytes]));
-}
-
-function normalizeResearcher(file: string): { topic: string; researcher: string } {
-  const name = path.basename(file, '.md');
-  for (const suffix of RESEARCHER_SUFFIXES) {
-    if (name.endsWith(`-${suffix}`)) return { topic: name.slice(0, -(suffix.length + 1)), researcher: suffix };
-  }
-  return { topic: name, researcher: 'unknown' };
 }
 
 function safeLine(rule: string, file: string, detail: string, remedy: string): string {
@@ -402,14 +326,10 @@ export async function runDocsCheck(
   io: { markdownStat?: typeof lstat } = {},
 ): Promise<RunResult> {
   const mode = argv[0];
-  if (mode === '--brief')
-    return argv[1] && argv.length === 2
-      ? checkBrief(root, argv[1])
-      : { exitCode: 2, lines: ['usage | --brief | expected: --brief <file>'] };
   if (mode !== undefined && mode !== '--changed' && mode !== '--update-baseline') {
     return {
       exitCode: 2,
-      lines: ['usage | docs-check | expected --changed <base>, --brief <file> or --update-baseline'],
+      lines: ['usage | docs-check | expected --changed <base> or --update-baseline'],
     };
   }
   if (mode === '--changed' && (!argv[1] || argv.length !== 2)) {
@@ -545,7 +465,7 @@ export async function runDocsCheck(
   })();
   let headMessage = '';
   try {
-    headMessage = runGit(root, ['log', '-1', '--format=%B', changedMode ? 'HEAD' : 'HEAD']);
+    headMessage = runGit(root, ['log', '-1', '--format=%B', 'HEAD']);
   } catch {
     // Initial repository fixture.
   }
@@ -623,8 +543,10 @@ export async function runDocsCheck(
           ),
         );
       else if (size < current) {
-        if (mode === '--update-baseline') entries.set(file, size);
-        else
+        if (mode === '--update-baseline') {
+          if (size <= budget.bytes) entries.delete(file);
+          else entries.set(file, size);
+        } else
           violations.push(
             safeLine(
               'budget-shrank',
@@ -659,8 +581,10 @@ export async function runDocsCheck(
           ),
         );
       else if (size < previous) {
-        if (mode === '--update-baseline') entries.set(budget.path, size);
-        else
+        if (mode === '--update-baseline') {
+          if (size <= budget.bytes) entries.delete(budget.path);
+          else entries.set(budget.path, size);
+        } else
           violations.push(
             safeLine(
               'budget-shrank',
@@ -683,7 +607,7 @@ export async function runDocsCheck(
   }
   for (const [file, previous] of [...entries]) {
     if (file.includes('*') || sizes.has(file)) continue;
-    if (mode === '--update-baseline') entries.set(file, 0);
+    if (mode === '--update-baseline') entries.delete(file);
     else
       violations.push(
         safeLine(
@@ -695,14 +619,22 @@ export async function runDocsCheck(
       );
   }
   if (mode === '--update-baseline') {
-    const lowered = baseline.entries.filter((entry) => (entries.get(entry.path) ?? entry.bytes) < entry.bytes);
-    for (const entry of lowered) entry.bytes = entries.get(entry.path) ?? entry.bytes;
+    const lowered = baseline.entries.filter(
+      (entry) => (entries.get(entry.path) ?? 0) < entry.bytes || !entries.has(entry.path),
+    );
     if (lowered.length) {
-      baseline.entries.sort((a, b) => a.path.localeCompare(b.path));
+      baseline.entries = [...entries]
+        .map(([path, bytes]) => ({ path, bytes }))
+        .sort((a, b) => a.path.localeCompare(b.path));
       await writeFile(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
       for (const entry of lowered)
         violations.push(
-          safeLine('baseline-lowered', entry.path, `size lowered to ${entry.bytes} bytes`, 'commit the lower baseline'),
+          safeLine(
+            'baseline-lowered',
+            entry.path,
+            entries.has(entry.path) ? `size lowered to ${entries.get(entry.path)} bytes` : 'removed obsolete exception',
+            'commit the lower baseline',
+          ),
         );
     }
     violations.splice(0, violations.length, ...violations.filter((line) => !line.startsWith('budget-shrank |')));
@@ -794,22 +726,7 @@ export async function runDocsCheck(
   }
   for (const row of registryRows) {
     if (typeof row?.path !== 'string') continue;
-    let exists = researchFiles.includes(row.path);
-    if (!exists && row.path.startsWith('docs/research/') && tracked.includes(row.path)) {
-      try {
-        const target = await realpath(path.join(root, row.path));
-        const relative = path.relative(root, target).split(path.sep).join('/');
-        exists =
-          !relative.startsWith('..') &&
-          !path.isAbsolute(relative) &&
-          relative.endsWith('.md') &&
-          tracked.includes(relative) &&
-          (await lstat(target)).isFile();
-      } catch {
-        // Missing or external report aliases remain unavailable.
-      }
-    }
-    if (!exists)
+    if (!researchFiles.includes(row.path))
       violations.push(
         safeLine(
           'research-missing',
@@ -911,7 +828,7 @@ export async function runDocsCheck(
   for (const source of sourceSet) {
     const parsed = await parsedMarkdown(root, source, markdownMemory, io.markdownStat);
     const inboundOnly = changedMode && !changedMarkdown.has(source) ? linkSources.get(source) : undefined;
-    const linkRule = (rule: string) => (source.startsWith('docs/research/') ? `historical-${rule}` : rule);
+    const linkRule = (rule: string) => (historicalStudy(source) ? `historical-${rule}` : rule);
     for (const link of parsed.links) {
       if (inboundOnly && !inboundOnly.has(link.target)) continue;
       const resolved = linkTarget(root, source, link.target);
@@ -934,6 +851,12 @@ export async function runDocsCheck(
       } catch {
         // Report below with a stable missing-target rule.
       }
+      if (
+        targetStat?.isDirectory() &&
+        !resolved.anchor &&
+        tracked.some((file) => file.startsWith(`${resolved.file}/`) && sizes.has(file))
+      )
+        continue;
       if (!targetStat?.isFile() || targetStat.isSymbolicLink()) {
         violations.push(
           safeLine(

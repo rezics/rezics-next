@@ -16,7 +16,13 @@ const git = (...args: string[]) =>
     maxBuffer: 16 * 1024 * 1024,
   });
 const revision = git('rev-parse', 'HEAD').trim();
-const files = new Set(git('ls-files', '-z').split('\0').filter(Boolean));
+// Only indexed regular files are publishable. Never follow a symlink out of the checkout.
+const files = new Set(
+  git('ls-files', '--stage', '-z')
+    .split('\0')
+    .filter((entry) => entry.startsWith('100'))
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1)),
+);
 const folders = new Set<string>();
 for (const file of files) {
   for (let index = file.indexOf('/'); index >= 0; index = file.indexOf('/', index + 1)) {
@@ -35,7 +41,7 @@ function route(file: string): string | undefined {
   if (file === 'docs/README.md') return 'engineering/overview';
   if (file === 'docs/reference.md') return 'engineering';
   if (file === 'docs/architecture/README.md') return 'engineering/architecture/modules';
-  const workspace = /^(apps|services|packages)\/[^/]+\/(?:README\.md|docs\/.+\.md)$/.test(file);
+  const workspace = /^(?:(?:apps|services|packages)\/[^/]+|scripts)\/(?:README\.md|docs\/.+\.md)$/.test(file);
   if (!workspace && !file.startsWith('docs/')) return;
   const path = workspace ? file.replace('/docs/', '/') : file.slice(5);
   return 'engineering/' + path.replace(/\/README\.md$|\.md$/, '').replaceAll('.', '-');

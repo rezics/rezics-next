@@ -215,15 +215,11 @@ policy or backend switch.
 
 ## Acceptance and handoff
 
-For this source delivery, run only the foreground local kernel typecheck after committing:
-
-```sh
-env -u GOAL_TASK_ID -u KERNEL_CHECK_REMOTE REZICS_STACK_REMOTE=off bun run --cwd services/kernel typecheck
-```
-
-The foreground local command passed with exit `0`, including kernel construction. Native integration tests were
-added but were not run; there are no observed native outcomes from this delivery. Typing proves neither successful
-selected publication nor the remaining whole-query, lifecycle, cost or Zone composition outcomes.
+The recorded delivery passed a foreground Kernel typecheck including construction. Its native
+integration tests were added but have no observed results for that delivery. Typechecking alone
+cannot establish selected publication or whole-query, lifecycle, cost and Zone composition behavior.
+Use [current compiler placement](../../../../../docs/development/compiler-check-placement.md)
+for subsequent work.
 
 The literal native test titles proposed for freezing are:
 

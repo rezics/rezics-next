@@ -12,7 +12,7 @@ implementation contracts and development procedures. Both readers use the Markdo
   its public URL intact. Keep existing public paths when reorganizing a topic.
 - **Explain or implement a rule.** Start with [the owner guide](../../docs/development/documentation.md#documents).
   The site includes tracked Markdown under `docs/`, [Contributing](../../CONTRIBUTING.md) and
-  application, service and package READMEs at their workspace root and articles in their
+  the [scripts guide](../../scripts/README.md), workspace READMEs and articles in their
   `docs/` directories. Begin each engineering file with one H1.
   The reader uses it as the page title. The engineering directory groups contracts and entry pages by area.
 - **Record an investigation.** Register it with the [research owner](../../docs/research/README.md).
