@@ -87,13 +87,20 @@ export function parseSignInOptions(v: unknown, plugin = false): SignInOptions | 
     return null;
   return { rpId: 'rezics.com', challenge: v.challenge, timeout: 60000, userVerification: 'required' };
 }
-/** Native wrapper emits authentication_denied even for attempt throttling. Keep older rate_limited compatibility. */
-export function parseSignInError(v: unknown, status: number): string | null {
+export type SignInPath = '/signin' | '/signin/passkey' | '/signin/passkey/options' | '/signin/authenticator';
+
+/** The public attempt handler projects both plugin and account throttles as authentication_denied. */
+export function parseSignInError(v: unknown, status: number, path: SignInPath): string | null {
   if (!record(v)) return null;
   if (exact(v, ['error']) && v.error === 'authentication_denied' && status !== 200) return v.error;
   if (status === 403 && exact(v, ['error']) && v.error === 'platform_closed') return v.error;
-  if (status === 429 && exact(v, ['error']) && v.error === 'rate_limited') return v.error;
-  if (status === 429 && exact(v, ['code']) && v.code === 'rate_limited') return v.code;
+  if (
+    path === '/signin/authenticator' &&
+    status === 401 &&
+    exact(v, ['error']) &&
+    v.error === 'invalid_authenticator_code'
+  )
+    return v.error;
   if (
     status === 403 &&
     exact(v, ['error', 'code']) &&

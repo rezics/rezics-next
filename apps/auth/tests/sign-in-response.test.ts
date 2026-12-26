@@ -6,6 +6,7 @@ import {
   signInResponseBytes,
   type SignInProfile,
 } from '@rezics/auth-contract';
+import { signInResult } from '../src/sign-in';
 import { receiveSignInOptions, submitSignIn, submitSignInFactor } from '../src/sign-in-transport';
 
 const original = globalThis.fetch;
@@ -53,8 +54,9 @@ test('malformed and excess acknowledgements never confirm', async () => {
 test('native throttle, suspension and denial envelopes remain bounded; ambiguous errors stay unavailable', async () => {
   for (const [status, body, code] of [
     [401, { error: 'authentication_denied' }, 'authentication_denied'],
-    [429, { error: 'authentication_denied' }, 'authentication_denied'],
-    [429, { code: 'rate_limited' }, 'rate_limited'],
+    [429, { code: 'rate_limited' }, 'unavailable'],
+    [429, { error: 'rate_limited' }, 'unavailable'],
+    [401, { error: 'invalid_authenticator_code' }, 'unavailable'],
     [403, { error: 'account_suspended', code: 'ACCOUNT_SUSPENDED' }, 'ACCOUNT_SUSPENDED'],
     [401, { error: 'authentication_denied', extra: true }, 'unavailable'],
   ] as const) {
@@ -66,12 +68,19 @@ test('native throttle, suspension and denial envelopes remain bounded; ambiguous
       { error: 'authentication_denied' },
       { status: 429, headers: { 'retry-after': '37' } },
     )) as typeof fetch;
-  expect(await submitSignIn('/signin', {}, ordinary)).toMatchObject({
-    ok: false,
-    status: 429,
-    code: 'authentication_denied',
-    retryAfter: '37',
-  });
+  const challenge = { id: 'C'.repeat(43), primary: 'pwd' as const };
+  const factor = () => submitSignInFactor(challenge, 'totp', '123456', ordinary);
+  for (const response of [
+    await receiveSignInOptions(),
+    await submitSignIn('/signin', {}, ordinary),
+    await submitSignIn('/signin/passkey', {}, ordinary),
+    await factor(),
+  ]) {
+    expect(response).toMatchObject({ ok: false, status: 429, code: 'authentication_denied', retryAfter: '37' });
+    expect(signInResult(response)).toEqual({ ok: false, reason: 'rate-limited', retryAfter: '37' });
+  }
+  serve({ error: 'invalid_authenticator_code' }, 401);
+  expect(signInResult(await factor(), true)).toEqual({ ok: false, reason: 'factor-invalid' });
 });
 test('actual bytes, split UTF-8, absent and lying lengths are admitted before JSON decoding', async () => {
   const bytes = new TextEncoder().encode(JSON.stringify(proof()));

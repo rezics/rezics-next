@@ -237,8 +237,9 @@ SessionProof for the submitted fixed profile and password/passkey method acknowl
 ordinary login, account-operation step-up, management and rename review, automated-account creation, operator
 transfer and organization membership reauthentication. Each HTTP call has one five-second lifetime through fetch
 and streamed bounded body completion, including abort-ignoring transports; it preserves same-origin cookies,
-no-store and redirect rejection and performs no retry or extra read. Native 429 `authentication_denied` retains
-Retry-After; supported older `rate_limited` envelopes remain accepted. A native suspension response is a known
+no-store and redirect rejection and performs no retry or extra read. Password, passkey and authenticator
+attempts receive 429 `authentication_denied` with the native retry delay. Only factor completion recognizes
+401 `invalid_authenticator_code`. A native suspension response is a known
 refusal and uses existing credential-denied copy. Lost, malformed or excess replies remain unavailable.
 
 A password attempt still makes one `/signin` POST. Passkey authentication still makes one options POST and one

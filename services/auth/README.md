@@ -690,9 +690,10 @@ matching the submitted path. Each call has one five-second lifetime through boun
 same-origin cookies, no-store, redirect rejection and the installed one-POST password / options-plus-assertion cost.
 The four-minute browser options cache retains only admitted options and is shared by conditional mediation and an
 explicit prompt. This receiving contract adds no native authorization or currentness policy and does not restrict
-other native clients. Error receiving admits the native authentication_denied envelope,
-403 account_suspended/ACCOUNT_SUSPENDED, and supported 429 rate_limited forms; the fixed largest envelope
-provides the byte ceiling. Native 429 authentication_denied retains Retry-After independently of that ceiling.
+other native clients. The receiver admits `authentication_denied`, 403 `account_suspended` with
+`ACCOUNT_SUSPENDED`, and 403 `platform_closed`. Only factor completion admits 401 `invalid_authenticator_code`.
+The attempt handler projects both the plugin limit and the per-account factor budget as 429
+`authentication_denied`, with the wait in `Retry-After`. The largest refusal body sets the byte limit.
 Native credential acceptance and real-browser integration remain independently qualified by their existing tests.
 
 Better Auth's `@better-auth/passkey` plugin is pinned to `1.8.0-beta.3`, matching

@@ -185,7 +185,7 @@ class SuspendedSignIn extends APIError {
 }
 class AuthenticatorDenied extends Denied {
   constructor(
-    readonly error: 'platform_closed' | 'invalid_authenticator_code' | 'rate_limited',
+    readonly error: 'platform_closed' | 'invalid_authenticator_code' | 'authentication_denied',
     status: number,
   ) {
     super(status);
@@ -570,7 +570,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       .update(JSON.stringify(['authenticator-proof-v1', options.issuer, accountId]))
       .digest('hex');
     const result = await chargeAccountAttempt(database, accountId, key, 300, 5);
-    if (result.rows[0]?.allowed !== true) throw new AuthenticatorDenied('rate_limited', 429);
+    if (result.rows[0]?.allowed !== true) throw new AuthenticatorDenied('authentication_denied', 429);
   }
   async function interactiveSignIn(
     selected: Binding,
@@ -928,7 +928,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                       primary: method,
                       sessionId: attempt.previousId,
                     });
-                    if (!handle) throw new AuthenticatorDenied('rate_limited', 429);
+                    if (!handle) throw new AuthenticatorDenied('authentication_denied', 429);
                     selected.challenge = handle;
                     // The installed provider has verified the primary credential.
                     // Refuse INSERT before Better Auth can write or send a session.
@@ -3975,9 +3975,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             const denied = recoveryCommand
               ? recoveryJson(recoveryNativeError, 429)
               : json({ error: 'authentication_denied' }, 429);
-            // The pinned router emits X-Retry-After; expose the standard header
-            // without forwarding endpoint bodies or releasing session cookies.
-            denied.headers.set('retry-after', response.headers.get('x-retry-after') ?? '1');
+            // The factor budget sets Retry-After directly. The plugin uses X-Retry-After.
+            // Publish the wait without forwarding the endpoint body or releasing session cookies.
+            const retryAfter = response.headers.get('retry-after') ?? response.headers.get('x-retry-after');
+            denied.headers.set('retry-after', retryAfter && /^\d+$/.test(retryAfter) ? retryAfter : '1');
             return denied;
           }
           if (response.status >= 500)

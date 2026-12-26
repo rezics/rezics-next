@@ -56,9 +56,9 @@ test.each(['connection', 'success body', 'error body', 'approval'])(
 );
 
 test.each([200, 400, 401, 429])('completed HTTP %s retains its meaning and Retry-After', async (status) => {
-  const body = { code: status === 429 ? 'rate_limited' : status === 401 ? 'authentication_denied' : 'invalid_request' };
+  const body = status === 200 ? { success: true } : { error: 'authentication_denied' };
   globalThis.fetch = (async () => Response.json(body, { status, headers: { 'Retry-After': '17' } })) as typeof fetch;
-  expect(await authPost('/signin', {})).toEqual(
-    status === 200 ? { ok: true, body } : { ok: false, status, code: body.code, retryAfter: '17' },
+  expect(await authPost('/recovery/complete', {})).toEqual(
+    status === 200 ? { ok: true, body } : { ok: false, status, code: 'authentication_denied', retryAfter: '17' },
   );
 });
