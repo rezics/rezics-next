@@ -7,6 +7,8 @@ can change several feeds. Moving a group changes only its placement.
 
 ## Product model
 
+[Using Feeds](products/personal/feeds.md) walks through setting up a personal Home and sidebar.
+
 A **feed** is a reusable selection. A **view** presents the result. A **section** places a
 view on a page or in the sidebar. One selection can support several views.
 

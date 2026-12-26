@@ -5,7 +5,7 @@ description: "Choose whose updates to receive and manage the people, works and c
 
 Follow an author’s account to see what they post. Follow a book's Subject to find discussion
 about the book, including contributions by other people. Either choice can help you find
-something new in [Feeds](feeds.md).
+something new in [Feeds](../personal/feeds.md).
 
 ## Check your follows
 

@@ -3,6 +3,10 @@ title: "Feeds"
 description: "Organize the sidebar, choose what appears on Home and save feeds for different interests."
 ---
 
+A feed keeps a selection you can return to. You can use the same selection in two places.
+For instance, keep your favorite authors in the sidebar and read their new releases on Home.
+The next author you follow appears in both.
+
 ## Choose your sources
 
 Open **Feeds** and choose **Authors**. **Sources** lists the authors in that feed.
@@ -14,8 +18,9 @@ Hiding a group keeps your follows. **All Realms** in the Realms group opens the 
 list of Realms you follow.
 
 Before signing in, the Zones group offers a selection from the site, including the Zone
-directory, Realm directory and Books. After signing in, it shows the Zones you follow.
-Open a Zone to read its pages. **All Zones** opens your follows. Choose **Browse** there
+directory, Realm directory and Books. After signing in, **Followed Zones** shows your own list.
+Open a [Zone](../knowledge/zones.md) to read its pages. **All Zones** opens your follows.
+Choose **Browse** there
 to look for more.
 
 ## Choose a Home feed
@@ -26,7 +31,8 @@ keeps up to 30 days or 2,000 activity references per reader, whichever limit com
 
 **Edit Home tabs** lets you add, hide and reorder feeds. The first tab opens on a new visit.
 If you see a new items notice while reading, keep going or open the new items. After refreshing,
-choose **Back to my place** to return to the previous reading while it remains available.
+choose **Back to my place** to return to the previous reading. This also works after a reload
+in the same tab when the browser kept your position and the items are still available.
 
 ## Tune what you see
 
@@ -41,13 +47,27 @@ Choose **Try for this session** for a reversible change or **Save** to keep the 
 your account. **Save as new feed** creates a separate tab. Each feed can learn independently,
 share learning with other participating feeds or keep learning off.
 
+For an interest you want to keep separate, open **For You**, choose **Tune feed** and
+**Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
+recommendations will skip matches. You can still find them in Following or Search.
+Remove the phrase from Animation to release it.
+
 ## Keep a separate reading feed
 
 Try **Book updates** in **Feeds**. **Sources** shows which works supply the updates. To
 include a particular group of authors, duplicate the preset, add Authors under Sources
-and select those authors from a Collection. Edit your [follows](follows.md) to change
+and select those authors from a Collection. Edit your [follows](../community/follows.md) to change
 the underlying relationships.
 
-Save a search to read current results whenever you return. In Books, pin up to two topics
-or lists on the Zone's discovery page. One place stays available for exploration.
-Removing a Books pin leaves the saved feed and its sidebar and Home choices alone.
+## Return to a live list
+
+Choose **Save as feed** on [Search](../knowledge/search.md) results. Give the search
+a name and choose where to put it. Opening it again runs the saved search on current data.
+
+Inside a Zone, **Save list as feed** keeps the particular list and tab you selected.
+When the owner changes that list, you see the updated selection. If you lose access,
+you can still rename or remove the shortcut.
+
+In Books, pin up to two eligible selections on **Discover**. One place stays available
+for exploration. Removing a Books pin leaves the saved feed and its sidebar and Home
+choices alone. Open **Catalogue** for the directory of works, series and editions.
