@@ -1358,13 +1358,14 @@ test('walk admission is host-wide and creators set its sticky directory despite 
   expect(statSync(directory).mode & 0o7777).toBe(0o1777);
 });
 
-test('a local stack container needs a worker whose brief lists native or browser and a slot lock its launch holds', async () => {
+test('a local worker stack requires native or browser scope and a held slot lock', async () => {
   const dir = join(root, `walk-gate-${counter++}`);
   mkdirSync(dir);
   const worker = { GOAL_TASK_ID: 'walk-gate', REZICS_WALK_STACK_DIR: dir };
   // Probe a cwd that is not the check-host run; onCheckHost(repository) is true when this file itself is remote.
   const allowed = (environment: Record<string, string>) => workerLocalContainerError(environment, root);
   expect(await allowed(worker)).toBe(LOCAL_CONTAINER_REFUSAL);
+  expect(await allowed({ REZICS_NATIVE_UNIT_CONTEXT: '{}' })).toBe(LOCAL_CONTAINER_REFUSAL);
   expect(await allowed({ ...worker, GOAL_ACCEPTANCE_REQUIRES: 'root', REZICS_WALK_STACK_SLOT: '1' })).toBe(
     LOCAL_CONTAINER_REFUSAL,
   );

@@ -19,7 +19,7 @@ Inclusion means preserving observable creation, editing, publication, revocation
 | [Content validation](../../services/kernel/src/content/document.ts), [revision SQL](../../services/kernel/src/content/create-revision.sql) | Whole canonical revision bytes, current 2 MiB ceiling, hash/licence/search projection; small edits need not have small persistence cost |
 | [Authored fields](../../services/kernel/src/content/README.md#authored-field-documents), [document route](../../services/kernel/src/content/document-routes.ts) | Subject/candidate-associated content with `subject:read`; not a standalone private-note authorization contract |
 | [Fixed editions](../../services/kernel/src/content/README.md#fixed-authored-paid-editions) | Exact post-revision publication; no generic multi-document workspace |
-| [Term extensions](../../packages/definitions/README.md#term-extensions) | Namespaced immutable relation terms, up to 64 including deprecated terms; not arbitrary scalar/database fields |
+| [Term extensions](../../packages/definitions/docs/authoring.md#term-extensions) | Namespaced immutable relation terms, up to 64 including deprecated terms; not arbitrary scalar/database fields |
 | [Semantic identity](../../services/kernel/src/semantic/README.md#canonical-identity-boundary) | Permanent Subjects and canonical mappings; no identity equivalence between note and topic |
 | [Access pages](../../services/kernel/src/access/README.md#resource-pages) | Current checks for 1–100 same-route resources; no arbitrary document-tree permission inheritance |
 | [Private drafts](../../services/kernel/src/content/README.md#private-acknowledged-drafts) | Owner-local return/discovery path; resources remain native posts/reviews |

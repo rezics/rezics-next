@@ -21,7 +21,7 @@ metadata rather than this document.
 | [Page needs, API and rendering](page-needs-api-render-audit.md#ranked-interface-gaps), all ranked interface rows | The ranked interface queue belongs to Web and its named native owners. It does not authorize a second importer or replacement page projection.                                                                                                                                                                    |
 | [Component parity](web-component-parity.md#delivered-and-reserved-component-owners), all component families      | The report assigns Feed, thread, shell, UI, Library and Semantic owners; there is no Imports-owned open component row. Generic tagging remains reserved by Semantic. Source-concept imports do not implement community tag votes.                                                                                 |
 | [Platform coverage](api-first-platform-coverage.md#gaps-ranked-for-vndb-and-bangumi-users), ranks 3–6            | Source metadata portions map to the existing journeys in the following tables. Remaining definition, ballot, progress and presentation portions retain their owners.                                                                                                                                              |
-| Platform coverage, ranks 1, 2 and 7                                                                              | Private-list portability, canonical episode progress and occurrence history are Library/rating journeys, not public catalogue conversion. The [Imports Goal](../goals/imports.md#scope) explicitly separates personal-library migration from provider mapping.                                                    |
+| Platform coverage, ranks 1, 2 and 7                                                                              | Private-list portability, canonical episode progress and occurrence history are Library/rating journeys, not public catalogue conversion. The [Imports Goal](https://github.com/rezics/rezics-next/blob/7678775062e555e25b830d055374db412229102f/docs/goals/imports.md#scope) explicitly separates personal-library migration from provider mapping.                                                    |
 | Platform coverage, rank 8                                                                                        | Optional graph, quote and domain browsing is a Semantic/Web outcome. Imports' representable cross-media graph is already assigned and integrated below. A graph visualizer is not required for import completion.                                                                                                 |
 | Platform coverage, rank 9 and non-launch provider tables                                                         | Steam observations, AniDB file matching and additional provider adapters are not additions to the four-source Imports launch scope. Arbitrary Wikidata datatypes require adopted Semantic meanings before a lossless converter can be promised.                                                                   |
 
@@ -90,10 +90,10 @@ per-row private fetches or another page API.
 
 ## Owner and reference links
 
-- [Imports outcome and scope](../goals/imports.md), [capability manifest](../goals/imports.capabilities.md).
-- [Conversion source vocabulary](../../packages/conversion/README.md#registered-source-vocabulary-rows) and
-  [source mappings](../../packages/conversion/README.md#source-mappings-and-limits).
-- [Importer source vocabulary](../../services/importer/README.md#registered-source-vocabulary-mapping).
+- [Imports outcome and scope](../areas/imports.md), [capability manifest](../areas/imports.capabilities.md).
+- [Conversion source vocabulary](https://github.com/rezics/rezics-next/blob/7678775062e555e25b830d055374db412229102f/packages/conversion/README.md#registered-source-vocabulary-rows) and
+  [source mappings](https://github.com/rezics/rezics-next/blob/7678775062e555e25b830d055374db412229102f/packages/conversion/README.md#source-mappings-and-limits).
+- [Importer source vocabulary](https://github.com/rezics/rezics-next/blob/7678775062e555e25b830d055374db412229102f/services/importer/README.md#registered-source-vocabulary-mapping).
 - [VNDB source inventory](../../packages/definitions/sources/vndb.yaml) and
   [Bangumi source inventory](../../packages/definitions/sources/bangumi.yaml).
 - The three linked audit reports supply the source comparison. The read-only

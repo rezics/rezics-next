@@ -8,9 +8,9 @@ The Collection-condition wire is still being agreed with Semantic and is **not f
 
 ## Authorities and actual source inventory
 
-Read in full: [owner queries](../library-owner-queries.md), [dynamic Collections](../dynamic-collections.md),
-[Collection source](../collection-source.md), [filtered lists](../filtered-lists.md),
-[Library and Collections](../library-and-collections.md) and [deletion](../deletion.md).
+Read in full: [owner queries](../library/owner-queries.md), [dynamic Collections](../library/dynamic-collections.md),
+[Collection source](../library/collection-source.md), [filtered lists](../filtered-lists.md),
+[Library and Collections](../library/README.md) and [deletion](../deletion.md).
 The owner-index [current](library-owner-index-observation-current.md#physical-minimum-directory-plus-native-truth-indexes)
 and [deep](library-owner-index-observation-deep.md) investigations were consulted only for structural-directory constraints.
 Their historical source inventories do not establish title capability. No sibling title report was consulted.
@@ -164,7 +164,7 @@ not one synchronous transaction: retain source→consumer registrations, page ow
 An account with many title forms/support scopes also needs bounded within-account repair; one owner locator is not the whole job.
 Reduction first invalidates dependent reads at the authoritative source commit. Repair may lag; disclosure may not.
 
-Direct reads must fit [existing ceilings](../filtered-lists.md#cost): `c≤min(600,6s+3)`, at most three owner seeks,
+Direct reads must fit [existing ceilings](../search/filtered-list-cost.md#cost): `c≤min(600,6s+3)`, at most three owner seeks,
 `64+16c` examined PG rows, six shared blocks per budgeted row, `16+8c` points and three refill rounds counted inclusively.
 Request/response ceilings remain `64KiB+1KiB×c` / `16KiB+4KiB×c`, including source-title traffic and engine work.
 A one-read backend has ≤12 statements; composition has ≤`8+4R`, one connection/backend and the existing 16-read/128-slot limit.
@@ -174,7 +174,7 @@ Consequently such shapes prepare. Current prepared reads seek ordered unique row
 then perform current shared source/original/terminal/safety/summaries work within the SAME read ceilings.
 Sparse authorization/reductions exceeding those bounds repair/preparing, never an endless short/empty success chain.
 
-Preparation inherits [filtered-list budgets](../filtered-lists.md#cost) and the stronger applicable
+Preparation inherits [filtered-list budgets](../search/filtered-list-cost.md#cost) and the stronger applicable
 [Kernel job limits](../../services/kernel/README.md#bounded-job-steps): 100 RAW rows/page, 100 pages/segment,
 5,000 ms command deadline, eight-scalar/2,048-byte frontier and 4,096-byte workflow arguments/results.
 Raw title/history/provenance keys, duplicates, rejected inputs and lookahead all count; fewer candidates may fit a byte limit.

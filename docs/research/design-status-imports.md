@@ -55,13 +55,13 @@ Wikidata structured-data terms do not license linked text/images. Recipe-site in
 - The approved four-provider metadata binding is implemented against the delivered native SourceRecords operation;
   native integration proof and Web review remain pending. General metadata queues/ACK programmes, other producers
   and complete reader attribution beyond this selected-support slice remain deferred. See the
-  [changed importer contract](../../services/importer/README.md#reviewed-provider-metadata).
+  [changed importer contract](../../services/importer/README.md#sources-mapping-and-writes).
 - The strict statistics clear is owner-delivered; the approved alias producer and zero-refresh/alias consumer
   are integrated in code, with native integration proof pending. Explicit zero clears; UNKNOWN partial values never clear. Preserve
   exact claim/fence identity, one subject/provider slot and independent native votes.
 - Custom definition publication, advanced identity operations, reviewed vocabulary/seeds/classification/forms
   and measured-input expansion stay under their existing gates. No new scope is opened by a generic editor.
-- The [broader discovery matrix](../goals/imports.capabilities.md) remains open/deferred where previously declared.
+- The [broader discovery matrix](../areas/imports.capabilities.md) remains open/deferred where previously declared.
   Search owns discovery and public page composition; this work creates no Imports search or page pipeline.
 - The safe revision-detail read is bound through the generated client in Changes and Why this value. Current
   reading metadata and recorded adoption selection remain distinct. The delivered terms tag preserves each field

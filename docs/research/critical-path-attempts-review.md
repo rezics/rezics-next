@@ -137,7 +137,7 @@ asynchronous bounded reverse enrollment, original registration-local summaries, 
 and a contiguous ACK backed by actual Source and Search repair. It avoids synchronous per-definition fanout and
 putting a 4,096-home sweep in each query.
 
-That complexity addresses real requirements in [filtered lists](../filtered-lists.md#cost): exact negatives,
+That complexity addresses real requirements in [filtered lists](../search/filtered-list-cost.md#cost): exact negatives,
 current reductions, original/terminal authority, retained cuts and mixed Account/Subject currentness. An ACK that
 clears pending while erasing evidence of a change after the old cut would be incorrect. So would simply deleting
 Account validation. The baseline across all logical homes belongs in resumable preparation, not request-time scans.
@@ -170,7 +170,7 @@ or concurrency behavior; the recommendation is to finish its selected minimal me
 
 ### Creator sales: the read is small; safe foreign delivery is the real body
 
-The [Commerce owner contract](../../services/kernel/src/commerce/README.md#private-creator-sales-history) specifies
+The [Commerce owner contract](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting) specifies
 a small private own-account history: `GET /v1/commerceSales`, `commerce_sale:list`, default 20 / maximum 100,
 captured monetary terms, historical settlement, signed viewer/operation/query/home-epoch keysets and
 `projectionState:'ready'|'preparing'`. It deliberately excludes buyer identity, usage telemetry, payout availability,
@@ -290,8 +290,8 @@ mutable checkout. Private controller artifacts are operational evidence with no 
 established here; this report paraphrases them and publishes no credentials or allowance data.
 
 - [Architecture](../architecture.md), [filtered lists](../filtered-lists.md), [feeds](../feeds.md),
-  [mixed Home delivery](../goals/web.md#mixed-home-delivery), [Accounts](../accounts.md),
-  [Commerce](../../services/kernel/src/commerce/README.md#private-creator-sales-history) and
+  [mixed Home delivery](../areas/web.md#mixed-home-delivery), [Accounts](../accounts.md),
+  [Commerce](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting) and
   [delivery efficiency](../development/efficiency.md) own the durable requirements used in the judgement.
 - Source API/binding: `services/kernel/src/semantic/public-filter-source-contract.ts`,
   `public-filter-source-binding.ts`, `public-filter-source.ts`; Search's

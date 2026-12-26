@@ -1,7 +1,7 @@
 # Sharing one occurrence from a public Collection
 
 CI-RESEARCH-03 · 2026-12-03 · Open research for Library and Collections and Web.
-[Improvement queue](../development/continuous-improvement.md#active-and-ready-increments) ·
+[Improvement queue](https://github.com/rezics/rezics-next/blob/cb5ff0ac45805c54232c013f8920993312dfd8f4/docs/development/continuous-improvement.md#active-and-ready-increments) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/f4f3b8cbf3043bcf428cc9e288585d8be7d9cd64).
 
 A recipient needs the selected occurrence, its source Collection and a way to see that occurrence in context. 06B
@@ -17,7 +17,7 @@ visible on arrival.
   `/{locale}/collections/{id}/members/{memberId}`, keeps a valid list/grid layout and derives the fragment from
   `memberId`. The link omits the sender's cursor, filters and other navigation state. Same-Subject occurrences
   keep independent IDs. The detail also offers a separate Subject copy. The one-row landing suppresses an artificial
-  “position 1” and can display the occurrence's own note through Inspect. [Owner contract](../library-and-collections.md#one-collection-abstraction) ·
+  “position 1” and can display the occurrence's own note through Inspect. [Owner contract](../library/collections.md#one-collection-abstraction) ·
   [sharing control](../../apps/web/src/library/collection-member-details.tsx#L237) ·
   [address construction](../../apps/web/src/subject/collection-return.ts#L9) ·
   [one-row presentation](../../apps/web/src/library/collection-reading.tsx#L183).
@@ -44,7 +44,7 @@ The routed Storybook fixture already asserts separate duplicate IDs and notes, o
 omitted, exact Subject return, and the concealed missing/restricted views. It supplies fixture evidence about the Web
 journey. The production Web build remains under the Supermanager's separate CI-WEB-01 scope at this inspected revision.
 This study used source and the existing fixture contract for REZICS. [Exact Share stories](../../apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx) ·
-[build status](../development/continuous-improvement.md#active-and-ready-increments).
+[build status](https://github.com/rezics/rezics-next/blob/cb5ff0ac45805c54232c013f8920993312dfd8f4/docs/development/continuous-improvement.md#active-and-ready-increments).
 
 ## PeerTube · distinguish a work link from a positional list link
 
@@ -144,7 +144,7 @@ visible at the next sampled rendering opportunity before the authority result ar
 the document froze and doing one reread after restoration kept both controls hidden during that gap. No restoration
 made a new document request. The two browser controls support sampling presentation before the read finishes.
 They exercise browser behavior with synthetic data. The native Profile and Collections routes still need the distinct
-[persisted-return witness](../../apps/web/tests/native/README.md#deferred-persisted-back-observation).
+[persisted-return witness](../../apps/web/tests/native/README.md#persisted-back-observation).
 
 If the native witness confirms stale disclosure, reuse the existing scoped listing and current public read. Retire the
 listing before a persisted restore can render it, retain the exact address and independent profile identity, and restore

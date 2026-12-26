@@ -1,7 +1,7 @@
 # Posts, threads and boards: owner-contract proposal
 
 Desk research, 2026-10-31. Proposed adoption in [Content](../../services/kernel/src/content/README.md) and
-[Web](../goals/web.md): finish targeted replies and revision provenance, and make bounded board traversal
+[Web](../areas/web.md): finish targeted replies and revision provenance, and make bounded board traversal
 understandable. Reuse the existing editor, API and projections. This evidence does not establish In-row completion.
 The [earlier review](content-done-when-review.md) is context; its implementation/test repairs are not redispatched here.
 
@@ -131,5 +131,5 @@ SPDX 3.0.1 identifies Linux Foundation/contributor copyright. No source files or
 
 All opening/reply creation (including drafts) and revisions count; only the current explicit
 `moderation:takedown` capability on the selected board exempts the actual actor. The reversible setting is
-0–86400 seconds, with zero disabled. The native [Content contract](../../services/kernel/src/content/README.md#board-slow-mode)
+0–86400 seconds, with zero disabled. The native [Content contract](../../services/kernel/src/content/README.md#publication-slow-mode)
 owns the API, atomic board/actor reservation, retry metadata, service distinction and bounded costs.

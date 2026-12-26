@@ -110,7 +110,7 @@
       "topic": "realm-directory-return",
       "researcher": "gpt-6.2-astra",
       "state": "adopted",
-      "decision": "apps/web/README.md#public-realm-discovery"
+      "decision": "apps/web/docs/realm-access.md#public-realm-discovery"
     },
     {
       "path": "docs/research/reader-reflow-return-astra.md",
@@ -884,12 +884,6 @@
       "state": "open"
     },
     {
-      "path": "docs/research/delivery-tooling.md",
-      "topic": "delivery-tooling",
-      "researcher": "unknown",
-      "state": "open"
-    },
-    {
       "path": "docs/research/design-status-accounts.md",
       "topic": "design-status-accounts",
       "researcher": "unknown",
@@ -956,7 +950,7 @@
       "topic": "exact-sources-public-binding",
       "researcher": "unknown",
       "state": "adopted",
-      "decision": "docs/subject-pages.md#choose-a-supplied-work-synopsis"
+      "decision": "docs/catalogue/sources.md#choose-a-supplied-work-synopsis"
     },
     {
       "path": "docs/research/first-scope-remaining-backlog.md",
@@ -975,7 +969,7 @@
       "topic": "gpt-defensive-programming",
       "researcher": "claude-opus-5-5",
       "state": "adopted",
-      "decision": "docs/development/efficiency.md#daily-improvement"
+      "decision": "docs/development/efficiency.md#operating-discipline"
     },
     {
       "path": "docs/research/growth-bare-vacuum-sites.md",
@@ -2201,7 +2195,7 @@
       "topic": "accounts-post-seed-api-capture",
       "researcher": "codex",
       "state": "adopted",
-      "decision": "docs/goals/accounts.capabilities.md#post-seed-api-capture"
+      "decision": "docs/areas/accounts/walk-evidence.md#post-seed-api-capture"
     },
     {
       "path": "docs/research/knowledge-workspaces-model-astra.md",
@@ -2284,6 +2278,45 @@
       "researcher": "codex",
       "state": "adopted",
       "decision": "docs/development/delivery.md#before-assigning-work"
+    },
+    {
+      "path": "docs/research/book-release-cross-home-currentness.md",
+      "topic": "book-release-cross-home-currentness",
+      "researcher": "unknown",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/interactive-maps.md",
+      "topic": "interactive-maps",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "apps/web/src/threads/subject-boards/maps.md#ownership"
+    },
+    {
+      "path": "docs/research/launcher-installation-integrity.md",
+      "topic": "launcher-installation-integrity",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "docs/launcher.md#recovery-and-reconstruction"
+    },
+    {
+      "path": "docs/research/wiki-zone-capability-benchmark.md",
+      "topic": "wiki-zone-capability-benchmark",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "docs/zones.md#publish-a-thematic-fan-encyclopedia"
+    },
+    {
+      "path": "docs/research/work-encyclopedia-structure.md",
+      "topic": "work-encyclopedia-structure",
+      "researcher": "unknown",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/zone-index-views.md",
+      "topic": "zone-index-views",
+      "researcher": "unknown",
+      "state": "open"
     }
   ]
 }

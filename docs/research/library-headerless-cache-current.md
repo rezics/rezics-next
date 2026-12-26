@@ -3,7 +3,7 @@
 Research snapshot: 2026-10-28. This is implementation evidence and a proposal for adoption, not topic authority,
 readiness evidence, or a runtime-success claim. No sibling cache or whole-state-set representation report was read.
 The accepted logical-read/materialization and final DTO contract overrides the older lazy-GET wording in
-[Dynamic Collections](../dynamic-collections.md). State-set support representation and label-pin selection are outside this report.
+[Dynamic Collections](../library/dynamic-collections.md). State-set support representation and label-pin selection are outside this report.
 
 ## Recommendation
 
@@ -59,7 +59,7 @@ Additional committed revisions inspected without importing their implementations
 
 Also read: the current commerce manager brief; approved final logical identity/read DTO/lookup reconciliation;
 source ABI and native access-path briefs; storage, range, build/CAS, repair, native-provider, and worker briefs;
-[Collection source](../collection-source.md), [Library](../library-and-collections.md), and [Deletion](../deletion.md).
+[Collection source](../library/collection-source.md), [Library](../library/README.md), and [Deletion](../deletion.md).
 No absent module, stub, report, or brief is counted as a callable producer.
 
 ## Primary PostgreSQL findings

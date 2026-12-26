@@ -1,7 +1,7 @@
 # Account discovery source and Search handoff
 
 This is the adopted Accounts-owned native boundary for mixed discovery. [Universal
-search](../../../../docs/search-conditions.md) and [facets](../../../../docs/search-facets.md) remain the single
+search](../../../../docs/search/conditions.md) and [facets](../../../../docs/search/facets.md) remain the single
 Search policy. Native Account production does not grant query admission or certify a physical Search generation.
 
 ## Delivered native boundary and remaining Search connection

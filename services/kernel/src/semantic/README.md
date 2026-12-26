@@ -423,8 +423,8 @@ controls or claims a confirmed denial. Commands still reauthorize. Selection req
 and independent `context:adopt`; neither acceptance nor queue membership implies selection authority.
 Native candidate reads preserve `abstained` separately from no decision (`null`); both remain pending review,
 and statement/adoption DTOs retain `normal`, `preferred` and `deprecated` ranks without changing write admission.
-The [catalogue editing contract](../../../../docs/catalogue-editing.md) owns ordinary multilingual corrections and
-minimal current-disclosure revision explanations. `correctTerms` is the native command; the mounted PATCH exports
+Catalogue editing owns [ordinary multilingual corrections](../../../../docs/catalogue/names.md#ordinary-multilingual-correction)
+and [revision explanations](../../../../docs/catalogue/changes.md#individual-revision-explanation) under current disclosure. `correctTerms` is the native command; the mounted PATCH exports
 `TermsPatchSchema`/`TermsResultSchema` from `http/subjects.ts`. Native acceptance remains post-integration proof.
 Ordinary authored text reads the mounted `subject.propose` operation on the fixed Global Context alongside the
 separate `subject.accept_candidate`, `subject.reject_candidate` and `subject.adopt` operations on their own current
@@ -443,7 +443,7 @@ its normal native authorization again.
 
 `admitWikidataValue(input, property)` in `wikidata-value-admission.ts` is the receiving adapter for Imports. It accepts a Wikibase value snak or a DataValue wrapper and returns either an exact native value (`value`, `somevalue` or `novalue`) or `{ state: 'unsupported', reason }`. Missing input, unknown value, no-value, unsupported datatype and invalid content remain separate. Its output is still subject to the selected property's Definitions schema and `checkStatementInput`; it grants no permission and writes no parallel store. The importer supplies the real source reference and retains unsupported source data under its existing source-record owner.
 
-Time content is the closed portable shape `{ time, precision, calendarmodel, timezone?, before?, after? }`: signed 4–16 digit historical year strings, precision 9–11, Gregorian or Julian calendar IRI, safe-integer timezone minutes and safe nonnegative uncertainty counts. The timestamp stays a lexical string; no calendar conversion or day/month completion occurs. Quantity content keeps exact `amount`, optional `lowerBound`/`upperBound`, and unit strings; decimal fields retain the existing 127-character bound and disclosed unit behavior. `globe-coordinate`, lexeme values and other specialized types return typed unsupported results. See the [Definitions time value contract](../../../../packages/definitions/README.md#portable-input-validation) for the admitted schema and primary Wikibase serialization references.
+Time content is the closed portable shape `{ time, precision, calendarmodel, timezone?, before?, after? }`: signed 4–16 digit historical year strings, precision 9–11, Gregorian or Julian calendar IRI, safe-integer timezone minutes and safe nonnegative uncertainty counts. The timestamp stays a lexical string; no calendar conversion or day/month completion occurs. Quantity content keeps exact `amount`, optional `lowerBound`/`upperBound`, and unit strings; decimal fields retain the existing 127-character bound and disclosed unit behavior. `globe-coordinate`, lexeme values and other specialized types return typed unsupported results. See [portable input validation](../../../../packages/definitions/docs/authoring.md#portable-input-validation) for the admitted time schema.
 
 Decision: the released Book import-to-Search public-read assertion compares `schema:datePublished` with the complete pinned Wikidata P577 value, preserving all six time operands, including explicit zero values.
 
@@ -545,7 +545,7 @@ The optional one-sentence Summary is the `description` identity term. Subject cr
 An omitted language is unchanged and a null value removes that translation. A Subject may have a Summary,
 an authored `schema:abstract` synopsis and a longer introduction at the same time.
 
-[Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
+[Long introductions](../../../../docs/catalogue/text.md#long-introductions) use the ordinary candidate slot
 for `rezics:aboutPost`. Content owns [living review summaries](../content/README.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that
@@ -1537,7 +1537,7 @@ The [seeded reviewed Person journey](../../test/semantic/journey-identity-merge-
 currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
 the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
 already succeed, while the authorized operation remains pending and other callers lack the result.
-Successful publication still requires the [Library effects seal](../../../../docs/library-and-collections.md#native-foreign-listing-delivery).
+Successful publication still requires the [Library seal](../../../../docs/library/lifecycle.md#native-identity-expected-effects).
 
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,
@@ -1549,7 +1549,7 @@ rows. No per-fact witness/copy or required legacy canonical_source_fact write is
 Support per `(canonical target,follower)` changes totals at 0-to-1/1-to-0; derived data stays in target home and
 stored follows in source home. Legitimate first apply versus gate installation is serialized in the same native
 transaction; stale delivery rereads current source, account eligibility and mapping. Complete prior effect custody,
-crash/replay and terminal no-resurrection remain required. [Private follow counts](../../../../docs/private-follow-counts.md)
+crash/replay and terminal no-resurrection remain required. [Private follow counts](../../../../docs/library/private-follow-counts.md)
 owns that store. Missing native adapters/locators cannot supply a noData ACK.
 
 Core OP is the actual `command/operational.ts:runOperationalTransaction` and `enqueueIntent`, with native fencing
@@ -1604,7 +1604,7 @@ mutated graph after hashing different bytes.
 
 ### Validation and published-body reuse
 
-The Definitions policy in [its package contract](../../../../packages/definitions/README.md)
+The [Definitions policy](../../../../packages/definitions/docs/authoring.md#choose-a-value-form)
 still applies to every schema and pattern. Exact finite module-owned fixed-pattern
 proofs are reusable only after actual proof by that same current checker and policy,
 keyed by exact source, flags, and checker/policy identity. Unknown, failed, over-budget,
@@ -3249,7 +3249,7 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
   [runtime inventory](../zones/README.md) for callable methods and explicit ordered-owner unavailability.
 - Bound: original 16 scopes and 16 mounts; structural UUID work shares aggregate 256 raw keys including aliases,
   rejects, lookahead and final rereads. Name/count output uses the independently named direct/ready operation
-  classes in [Filtered lists](../../../../docs/filtered-lists.md#cost), not UUID post-sorting or a universal 256.
+  classes in [Filtered lists](../../../../docs/search/filtered-list-cost.md#cost), not UUID post-sorting or a universal 256.
   Common admission retains 16 reads/128 slots and native independent receipts; the shared summary cost stays in
   the Cost table above. Retained locators have bounded slots/bytes and use Accounts' unchanged encrypted profile.
 - Growth check: original native Zone source/union/current-target/cursor/finite outcomes and three-scale controller

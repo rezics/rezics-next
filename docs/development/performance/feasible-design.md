@@ -1,6 +1,6 @@
 # Deriving a feasible serving design
 
-[Capacity evidence](capacity.md) · [Acceptance and workload](../../goals/performance.md#acceptance)
+[Capacity evidence](capacity.md) · [Acceptance and workload](../../areas/performance.md#acceptance)
 
 A current-cost model can rule out a build. An inverse model instead asks how much work a correct
 design may do. It does not establish that a proposed implementation can reach those service demands.
@@ -139,7 +139,7 @@ reaching that first page within 200 ms in a near-region desktop browser with ord
 Record refusals and restarts on the original action. Time durable Create, Create-to-searchable,
 and recovery of the surviving page after withdrawal separately. Keep the existing new-Subject
 15-second scenario, healthy edit freshness and immediate current disclosure requirements.
-[Search freshness contract](../../goals/search.capabilities.md#freshness-and-recovery)
+[Search freshness contract](../../areas/search.capabilities.md#freshness-and-recovery)
 
 1. **Prepare the ordinary Book card before the request.** Use the writer's selected values under
    the current Definitions release, including target-slotted relations. Bind the exact Book and

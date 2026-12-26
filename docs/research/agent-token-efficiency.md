@@ -197,8 +197,8 @@ added another 1,623,223 uncached input tokens across 303 observations. Lower
 cache reuse at compaction is a material cost; the logs do not prove compaction
 caused the long sessions.
 
-[`launch.ts`](../../tools/goal/src/launch.ts) and
-[`defaults.json`](../../tools/goal/defaults.json) set fast service, a 4,000-token
+[`launch.ts`](https://github.com/rezics/rezics-next/blob/c3f516082184e2ed6d9f76702c110eb75d32a7a1/tools/goal/src/launch.ts) and
+[`defaults.json`](https://github.com/rezics/rezics-next/blob/c3f516082184e2ed6d9f76702c110eb75d32a7a1/tools/goal/defaults.json) set fast service, a 4,000-token
 tool-output limit, 160k auto-compaction for non-Luna models, 200k for Luna, and a
 500k context override only when the model name includes `sol`. Terra currently
 takes the non-Luna compaction branch. Observed effective context windows across
@@ -207,7 +207,7 @@ and model limits differ from today's defaults. All 2,014 observed thread-setting
 events in the primary cohort specified `priority`; this is requested client
 state, not an independently verified invoice tier.
 
-[`evidence.ts`](../../tools/goal/src/evidence.ts) already keeps session transcripts
+[`evidence.ts`](https://github.com/rezics/rezics-next/blob/c3f516082184e2ed6d9f76702c110eb75d32a7a1/tools/goal/src/evidence.ts) already keeps session transcripts
 out of bundles and passes the **directory path**, not the full patch, into a
 retry prompt. Preserve this. Of the measured cohort's attempts, 737 were retry
 ordinals; only 183 prompts contained the current literal evidence-pointer phrase.
@@ -226,7 +226,7 @@ These are archive sizes, not measured retry ingestion. Winning attempts also
 have directories. In particular, dumping every patch or re-reading every copied
 contract is not necessary. JSON `reportedApproaches` currently accepts strings
 without the length caps applied to legacy text handoffs in
-[`records.ts`](../../tools/goal/src/records.ts).
+[`records.ts`](https://github.com/rezics/rezics-next/blob/c3f516082184e2ed6d9f76702c110eb75d32a7a1/tools/goal/src/records.ts).
 
 ## What primary sources establish
 

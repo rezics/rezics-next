@@ -15,7 +15,7 @@ manager with the required inbox command, which exited `0`. No implementation or 
 
 ## Authority and evidence limits
 
-The [Commerce Goal](../goals/commerce.md#done-when) requires:
+The [Commerce Goal](../areas/commerce.md#done-when) requires:
 
 - **Clause 3:** “Fulfilment has one durable effect: buyer-home order, entitlement and named payment evidence change atomically.
   Signed events schedule fresh bound reads; redirects, history and Library presence never authorize use.”

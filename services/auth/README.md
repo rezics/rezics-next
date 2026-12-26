@@ -1,6 +1,6 @@
 # Auth account effects
 
-[Accounts](../../docs/accounts.md#8-platform-gates) owns local persona, seed and exposure composition.
+[Accounts](../../docs/accounts/access.md#platform-gates) owns local persona, seed and exposure composition.
 [Local development stack](../../docs/development/local-stack.md) owns startup and reset commands. The loopback
 transport preserves native origin checks and supplies the same complete catalogue to Auth and Access; it grants
 no production opening or resource authority.
@@ -191,7 +191,7 @@ Apply pending migrations before starting the application.
 AUTH_DATABASE_URL='postgres://…/rezics_auth' bun run --cwd services/auth db migrate
 ```
 
-Use the [shared migration version rules](../kernel/README.md#database-changes). Auth and Kernel
+Use the [shared migration version rules](../kernel/docs/database.md#database-changes). Auth and Kernel
 share a migration ledger only in the compiler database.
 Regenerate and commit [the schema dump](db/schema.sql) from a freshly migrated database with
 `AUTH_DATABASE_URL=… bun run --cwd services/auth db dump`. The pinned PostgreSQL image dumps
@@ -624,7 +624,7 @@ checks. Credential keys never join Auth's public signing JWKS.
 
 ## Installation and approval
 
-[Account protection](../../docs/accounts.md#passwordless-accounts-and-device-approval) runs in the same native
+[Account protection](../../docs/accounts/sign-in.md#passwordless-accounts-and-device-approval) runs in the same native
 issuance transaction as passkey authentication. The session hook stops protected primary authentication
 before insertion and returns HTTP 202 with an opaque challenge and optional hardware options. The issuer
 stores a digest, the account, client and scopes, presented session, Access floor and policy generation.
@@ -676,7 +676,7 @@ dedicated registered ES256 key naming its current operator relation version, and
 The normal credential stage, approval, apply and destructive-change barriers own enrollment and removal.
 Auth validates the public thumbprint on enrollment and rechecks the operator version when creating a session.
 Transfer revokes sessions. A publisher key cannot sign in to another client. The profile cannot issue a
-`requested_by` bearer. The [publishing grant](../../docs/accounts.md#shared-publishing) is evaluated
+`requested_by` bearer. The [publishing grant](../../docs/accounts/access.md#shared-publishing) is evaluated
 separately by Access for each selected command. See [deployment setup](../../packages/client/README.md#automated-publisher-setup).
 
 ## Passkeys and credential freshness
@@ -3157,7 +3157,7 @@ and drain plus three repeated-empty batches. Full/short and independent 256/1024
 remain unchanged. Full captures use the owning folded native capture, retaining complete
 rows, nested statements, buffers, wire bytes and background attribution within its telemetry
 cap. Integrated native/growth execution must record its source revision and remains open in
-[Performance acceptance](../../docs/goals/performance.capabilities.md).
+[Performance acceptance](../../docs/areas/performance.capabilities.md).
 
 ### Erasure cursors
 
@@ -4065,7 +4065,7 @@ This private feed does not provide a comprehensive audit, email delivery or fail
 
 ## Developer clients and Sign in with REZICS
 
-[Product behavior](../../docs/accounts.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·
+[Product behavior](../../docs/accounts/clients.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·
 [Reader example](../../examples/connect/README.md)
 
 The Connect issuer is the configured Auth origin followed by `/connect`. Discover it at

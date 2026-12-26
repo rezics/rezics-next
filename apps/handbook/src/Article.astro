@@ -1,0 +1,69 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import Directory from './Directory.astro';
+import { archive, documentLink, reports, repository } from './documents';
+
+const { id } = Astro.locals.starlightRoute.entry;
+const directory =
+  id === 'engineering'
+    ? 'pages'
+    : id === 'engineering/research'
+      ? 'reports'
+      : id === 'engineering/development/performance'
+        ? 'measurements'
+        : undefined;
+const kind = archive(id);
+const report = kind === 'research' ? reports.get(id) : undefined;
+const decision = report?.decision && documentLink(report.decision, repository);
+---
+
+<MarkdownContent>
+  {directory && (
+    <a href={'#' + directory} data-pagefind-ignore>
+      {directory === 'pages'
+        ? 'Browse engineering pages by area'
+        : directory === 'reports'
+          ? 'Find a report by topic or decision'
+          : 'Browse all performance studies'}
+    </a>
+  )}
+  {kind === 'research' && (
+    <aside>
+      <strong>Research{report && ' · ' + report.state}</strong>
+      <p>
+        {decision ? (
+          <a href={decision}>Read the owner decision</a>
+        ) : (
+          <a href="/engineering/">Check the current contract</a>
+        )}{' '}
+        before applying these findings. Earlier commands and local evidence may be unavailable.
+      </p>
+    </aside>
+  )}
+  {kind === 'measurements' && (
+    <aside>
+      <strong>Performance study</strong>
+      <p>
+        These measurements describe a particular workload and revision. Check the{' '}
+        <a href="/engineering/areas/performance/">current performance requirements</a>.
+      </p>
+    </aside>
+  )}
+  <div
+    class:list={[{ home: Astro.url.pathname === '/' }]}
+    data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}
+  >
+    <slot />
+  </div>
+  {directory && <Directory section={directory} />}
+</MarkdownContent>
+<style>
+  aside {
+    border-inline-start: 3px solid var(--sl-color-text-accent);
+    padding-inline-start: 1rem;
+    font-size: var(--sl-text-sm);
+  }
+  aside p {
+    margin-top: 0.2rem;
+  }
+</style>

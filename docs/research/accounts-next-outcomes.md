@@ -64,7 +64,7 @@ second assignment.
 | A5 data access and portability   | Maintainer-level; manual contact process; no product work                     | outside scope                                                                                                                                 |
 | A6 backup storage                | Maintainer-level; Performance runbook                                         | outside scope                                                                                                                                 |
 | C6 account block and mute        | Maintainer-level; default remains deferred in [scope](../scope.md)            | outside scope                                                                                                                                 |
-| S4 mixed Collection presentation | Unset `presentationKind` is mixed; drop automatic derivation                  | already delivered (`80debf17` integrated `e9b437d80b`; [collection presentation](../collection-presentation.md) already states mixed default) |
+| S4 mixed Collection presentation | Unset `presentationKind` is mixed; drop automatic derivation                  | already delivered (`80debf17` integrated `e9b437d80b`; [collection presentation](../library/collection-presentation.md) already states mixed default) |
 | X1–X6, C4                        | Standing delivery and ban-form resolutions                                    | already delivered as policy; no new Accounts product slice                                                                                    |
 
 The 2026-11-02 dev-health report assigns no Accounts

@@ -35,7 +35,7 @@ launch-profile evidence. Its historical main/promotion observations are not new 
 
 The authoritative main-checkout `.temp/goal/managers/semantic.md`, “Next Done when: catalogue”, requires
 anime work, season, episode **and release**, eight-locale presentation/Context/filter/Zone data, and
-configuration-only expansion at ten and one hundred manifests. The tracked [semantic Goal](../goals/semantic.md)
+configuration-only expansion at ten and one hundred manifests. The tracked [semantic Goal](../areas/semantic.md)
 also preserves the native statement/provenance/persona outcomes. This report discharges none of those tests.
 
 Only engineering/11 §6 and the relevant standard-vocabulary, LinkML and expansion sections of ADR-0031

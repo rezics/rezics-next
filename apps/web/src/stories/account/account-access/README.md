@@ -33,4 +33,4 @@ Ownership examples (presentation fixtures, not native recordings):
 - `pages-account-resource-access-ownership--lost-response`
 - `pages-account-resource-access-ownership--authority-lost`
 
-Web visual review and supermanager screenshot review are pending at the supported review boundary.
+Web visual review and screenshot review are pending at the supported review boundary.

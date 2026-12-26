@@ -1,6 +1,6 @@
 # Reports, moderation, appeals and retained evidence
 
-This page binds the report, decision, appeal and author-erasure jobs in [Content](../goals/content.md) to the current kernel-native acceptance and Cost checks. Test-source presence identifies a binding; only the owning check runner's result establishes reached assertions and measured values.
+This page binds the report, decision, appeal and author-erasure jobs in [Content](../areas/content.md) to the current kernel-native acceptance and Cost checks. Test-source presence identifies a binding; only the owning check runner's result establishes reached assertions and measured values.
 
 ## Native outcome bindings
 
@@ -72,5 +72,5 @@ When reporting a run, record the exact source revision and command, the reached 
 ## External conditions and ownership
 
 - Notice transport, preferences at send time and delivery retries belong to the notification clause. Report, decision and appeal tests can prove committed notice effects; they do not by themselves prove production transport. Do not edit that driver's binding here.
-- Production object storage and production moderation operations remain configured external services, as stated by [Content](../goals/content.md#external-conditions). Isolated native storage proves the repository lifecycle, not the production service configuration.
+- Production object storage and production moderation operations remain configured external services, as stated by [Content](../areas/content.md#external-conditions). Isolated native storage proves the repository lifecycle, not the production service configuration.
 - Do not expand this work into a global adjudication workbench. The Global catalogue binding lists Subject reports only and still requires current Global authority and current native target checks.

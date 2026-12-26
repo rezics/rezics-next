@@ -3,7 +3,7 @@
 Use this model to decide which native change to test. Two independent inputs serve different purposes.
 The first prices actual visits around a shared Subject. The second asks what a fixed Book control
 would cost on A. An admissible budget is a candidate for engineering. Only a measured run can establish
-[acceptance](../../goals/performance.md#acceptance).
+[acceptance](../../areas/performance.md#acceptance).
 
 Use [parallel work on shared knowledge](parallel-creation.md) to distinguish
 the critical path, physical conflicts and the held capacity of each stage.
@@ -756,7 +756,7 @@ writer. A timer cannot justify the new visibility risk.
 The current births share the facet and word-count filter with the named search but
 their generated labels differ. Price first admission and continuation separately.
 Even an unmatched label can change corpus-level BM25 statistics. The
-[published window](../../goals/performance.md#consistency-inside-a-published-window)
+[published window](../../areas/performance.md#consistency-inside-a-published-window)
 permits sharing a sealed engine order for up to five seconds only for a complete public
 window with exact current membership. All other openings keep fresh scoring. A continuation
 needs the original score order, exact cursor, and a current proof of visibility and

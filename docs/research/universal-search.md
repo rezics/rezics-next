@@ -14,8 +14,8 @@ Read the owners before choosing a search product:
 | [Scope](../scope.md), [architecture](../architecture.md)                                                                         | A new catalogue vertical is definitions data over the same graph. A universal catalogue also contains communities and personal resources; it is not just a Wikidata clone.                                                                        |
 | [Zones](../zones.md)                                                                                                             | A Zone is a routed site over saved scopes and mounts, not a Realm or an independent catalogue. Source permissions survive mounting. Public metadata, configuration and subject membership are different reads.                                    |
 | [Filtered lists](../filtered-lists.md)                                                                                           | Complete useful pages, whole-query disclosure, original and terminal eligibility, direct/prepared admission, freshness and numerical ceilings apply to the entire answer. A limit on returned hits is not a bound on examined work.               |
-| [Search facets](../search-facets.md)                                                                                             | Existing property/value discovery is count-free, ordered by native value key, with complete continuation. Kind counts need an explicit, narrow exception in this owner document.                                                                  |
-| [Owner queries](../library-owner-queries.md), [dynamic Collections](../dynamic-collections.md)                                   | Owner facts remain native PostgreSQL facts. Viewer-self predicates, historic accepting pins, canonical state winners and completed published output retain their meanings. A public Collection never lends its curator's private query authority. |
+| [Search facets](../search/facets.md)                                                                                             | Existing property/value discovery is count-free, ordered by native value key, with complete continuation. Kind counts need an explicit, narrow exception in this owner document.                                                                  |
+| [Owner queries](../library/owner-queries.md), [dynamic Collections](../library/dynamic-collections.md)                                   | Owner facts remain native PostgreSQL facts. Viewer-self predicates, historic accepting pins, canonical state winners and completed published output retain their meanings. A public Collection never lends its curator's private query authority. |
 | [Search README](../../services/kernel/src/search/README.md)                                                                      | Existing subject search supplies text, Boolean/property predicates, public index execution, native disclosure and confidential continuation. It is the first producer, not evidence of heterogeneous federation.                                  |
 | [Community README](../../services/kernel/src/community/README.md), [Content README](../../services/kernel/src/content/README.md) | Space, Realm, board, thread and post have distinct identities and native disclosure. Raw discussion projections are candidates. Current opening-post, board, place, Realm and ban checks matter.                                                  |
 | [Accounts](../accounts.md), [Access README](../../services/kernel/src/access/README.md#public-identity-read)                     | Public identity projection differs from authentication admission and attribution tombstones. Catalogue people/organisations and accounts are not interchangeable identities.                                                                      |
@@ -199,7 +199,7 @@ ranking fixture or a promised quota. No kinds need appear if they have no eligib
 
 ## Disclosure applies to membership, exclusion, order and metadata
 
-Apply [Filtered lists](../filtered-lists.md#disclosure) to the full query: sources, targets, private scopes,
+Apply [Filtered lists](../filtered-lists.md#current-disclosure-and-query-privacy) to the full query: sources, targets, private scopes,
 positive and negative predicates, excluded rows, ranking inputs, counts, suggestions, labels/images/URL inputs
 and continuation. A final check of displayed IDs cannot repair a stale NOT result, a leaked count or an ordering
 influenced by a withheld fact. An old PIT plus a live repair ACK is not a current disclosure certificate.
@@ -211,7 +211,7 @@ Realm read and ban; drafts, takedowns and erased search content cannot contribut
 or reply placeholder is not permission to search the erased text or title. Unlisted versus public discovery must
 follow each resource owner, not an assumption that direct URL readability implies global enumeration.
 
-For account identity hits/counts use [Accounts' public projection](../accounts.md#public-identity): pending never
+For account identity hits/counts use [Accounts' public projection](../accounts/identity.md#public-identity): pending never
 public; fenced from T, deleted and erased identities hidden as search hits; personal data minimised. Suspended
 identities retain ACTIVE public attribution, with no suspension disclosure in fields, counts or omissions.
 Do not hide them as a search policy. Tombstones retained by ID for attribution are not search identities.

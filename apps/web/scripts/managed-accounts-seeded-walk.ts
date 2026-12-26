@@ -425,7 +425,7 @@ async function signInWebsitePage(
 }
 
 if (!walkAcceptanceId(process.env))
-  throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
+  throw new Error('Use dev-stack.ts walk with a task ID and native or browser acceptance');
 
 const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
 const stack = origins();

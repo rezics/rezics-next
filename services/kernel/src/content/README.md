@@ -2237,7 +2237,7 @@ boards live in other partitions.
 ### Living review summaries
 
 `GET /v1/publication-places/{placeId}/review-summaries/{subjectId}` resolves the current Post for
-[Reviews](../../../../docs/subject-pages.md#editorial-review-summaries). The place and canonical Subject
+[Reviews](../../../../docs/catalogue/community.md#editorial-review-summaries). The place and canonical Subject
 identify a single selection. Omit an unreadable source just like an absent one. Fetch the exact returned
 revision for credits, body and citations, then confirm that the place still returns that revision.
 A changed source is absent until a fresh visit. No older revision substitutes for a withheld head.
@@ -3250,7 +3250,7 @@ reaction endpoint never changes a Like. A Like never changes the vote or Subject
 `audience` (`private` by default or `public`). It sets a Like or changes the existing audience, preserving a
 historical Love. `DELETE` clears only Like or Love. Both commands require `reaction:set`, the usual target
 checks and a structured `Idempotency-Key`. Both return 204. A change to the audience alone has zero net
-effect on counts and the [Liked Collection](../../../../docs/library-liked.md).
+effect on counts and the [Liked Collection](../../../../docs/library/liked.md).
 
 `GET /v1/likes` requires current owner account access. Filter by `audience` or check a single `targetId`
 when opening the Like control. Supplying `accountId` instead always requests a public profile, including
@@ -5787,7 +5787,7 @@ Subject. Notebook size is uncapped; canonical bytes use the existing 2 MiB valid
 
 ### Trash and restore lifecycle
 
-[Access and lifecycle](../../../../docs/knowledge-workspaces.md#access-and-lifecycle) owns the product contract.
+[Access and lifecycle](../../../../docs/knowledge/access.md#access-and-lifecycle) owns the product contract.
 Native `documents/{id}:trash` and `:restore` require expected structure revision and lifecycle generation. They lock
 the notebook then the keyed document and authorize current ownership/retention before receipts. Trash updates the
 selected root immediately; current ancestor eligibility conceals every descendant without walking it. Leaf restore

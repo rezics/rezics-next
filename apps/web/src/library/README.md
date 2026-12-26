@@ -4,7 +4,7 @@
 
 `/library/records` binds a kind, audience and optional state filter. An account address always selects the
 profile view. The owner can change one record or visit the same kind under All, Public or Private. Use the
-[shared product contract](../../../../docs/library-and-collections.md#public-and-private-records) for what each
+[audience rules](../../../../docs/library/visibility.md#public-and-private-records) for what each
 action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
@@ -105,7 +105,7 @@ filtered list, keep the filter, name the work and explain its new status. Keep a
 write on the row for recovery. Selection review shows the audience beside each known status. Bulk
 status changes preserve each audience.
 
-[Status history](../../../../docs/library-entry-state-history.md#web-receiving) and other actions belong here.
+[Status history](../../../../docs/library/entry-state-history.md#web-receiving) and other actions belong here.
 Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
 copies and notes have their own controls and remain unchanged by status edits.
 
@@ -422,7 +422,7 @@ authorization remains decisive when reading the inventory.
 
 ## Library navigation
 
-[Library destinations](../../../../docs/library-and-collections.md#destinations-and-actions) share one set of
+[Library destinations](../../../../docs/library/visits.md#destinations-and-actions) share one set of
 localized links. Tracked entries, Continue and My collections use the shell workspace rail on desktop and one
 current-title selector in the phone header. The rail shows Tracked entries, Continue, All Collections, returned
 Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress and History, Insights, goals,
@@ -438,7 +438,7 @@ links appear beside Browse instead. Use the same registered preview operations f
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
 its own field. Label drafts keep their navigation guard. Tracked entries use the
-[private title lookup](../../../../docs/library-and-collections.md#personal-shelf-ordering) in the
+[private title lookup](../../../../docs/library/visits.md#personal-shelf-ordering) in the
 same header. The expanded field shows the matching rule and the all-pages scope.
 After deleting a label, focus the single Undo form above the directory rows. While focused it stays below
 the shell header, keeping the current rows in place. Moving focus releases it. Keep the form available through
@@ -540,7 +540,7 @@ Keep the primary measure's exact label on the preview. Only the record gives the
 missing label never permits inferring the historical meaning from a current definition or the unit ID.
 Back from Progress to Continue restores the exact link only on a matching mounted list for the same
 reader. Never select an adjacent work when the original row disappears. The session page owns
-[editing independent units](../../../../docs/library-progress-measures.md#web-consumer). Use Progress across
+[editing independent units](../../../../docs/library/progress-measures.md#web-consumer). Use Progress across
 media. Group the exact return links before starting another session or inspecting Footprints. Keep the
 private journal entry available even on first use. Omit a redundant saved-value list only for an untouched
 revision zero with all values null and no unresolved observation. Preserve a zero score, intentionally

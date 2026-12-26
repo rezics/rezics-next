@@ -13,7 +13,7 @@ frozen acceptance **design**, not delivered tests, a passing result, or physical
 ## Source boundary
 
 All repository citations refer to revision **`82cc706583ac96d998bac2dc01967d904cd6c881`**, including
-[architecture](../architecture.md), the [Performance outcome](../goals/performance.md), the kernel
+[architecture](../architecture.md), the [Performance outcome](../areas/performance.md), the kernel
 [cost derivations](../../services/kernel/README.md#cost), and the files linked below. The architecture's
 multiversion-visibility exclusion applies: none of the findings depends on invisible versions, dead tuples, vacuum
 lag, transaction overlap or an engine maintenance failure. Fixtures use ordinary visible committed rows.

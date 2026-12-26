@@ -28,7 +28,7 @@ reuse under the existing private scope. Candidate adoption belongs to the owners
   page adoption slice when Commerce identifies the integrated native caller contract and focused check receipt.
   The audit uses the existing served purchase path and proceeds independently.
   [Offer entry](../../apps/web/src/checkout/offer-page.tsx) · [Checkout BFF](../../apps/web/src/checkout/start.ts) ·
-  [Private consumer verification](../goals/commerce.md#private-consumer-capability-verification)
+  [Private consumer verification](../areas/commerce.md#private-consumer-capability-verification)
 
 ## Reuse matrix
 
@@ -78,12 +78,12 @@ endpoints do not add standalone pages to the two served routes. [Private consume
   commands when current authority retires, including same-address viewer changes.
 - **Economy, Launcher and Accounts/Access.** The [native Wallet and Spot browser scenario](../../apps/web/tests/native/economy-wallet-spot.host.test.ts)
   covers authorized test trading and reopening exact Wallet receipts. The [CSV scenario](../../apps/web/tests/native/economy-wallet-statement-csv.host.test.ts)
-  follows the native statement, and the [Economy capability map](../goals/economy.capabilities.md) identifies the
+  follows the native statement, and the [Economy capability map](../areas/economy.capabilities.md) identifies the
   private Market, Auction and Prediction native selectors. Economy owns the transaction receipt and held, pending
   and available states. Launcher supplies independently admitted released-item custody facts. Accounts/Access owns
   the current grant, client-action and owner checks.
 - **Web Storybook and Economy.** Two Wallet references in the
-  [Economy capability map](../goals/economy.capabilities.md) still target the retired `apps/web/src/stories/economy.stories.tsx`
+  [Economy capability map](../areas/economy.capabilities.md) still target the retired `apps/web/src/stories/economy.stories.tsx`
   path. The current source is [Private Economy](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx)
   with family ID `pages-economy-private`. Update the references with the Economy owner and verify the current
   family in the built catalogue when adopting a candidate. Preserve fixture labels and evidence provenance.

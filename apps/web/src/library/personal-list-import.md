@@ -2,7 +2,7 @@
 
 Web provides signed-in visits for a person's own VNDB XML, [AniList JSON](personal-anilist-import.md),
 [MAL XML](personal-mal-import.md), [Bangumi export](personal-bangumi-import.md) and
-[Goodreads CSV](../../../../docs/library-import-goodreads.md). This guide owns shared review,
+[Goodreads CSV](../../../../docs/library/import-goodreads.md). This guide owns shared review,
 consent and retry admission; those provider guides retain their format-specific presentation and native bounds.
 Each visit binds its installed typed `libraryImports` provider methods. Native owners supply parsing, bounds,
 matching, review, apply and retention. The visits show bounded native pages, match states and private source evidence;
@@ -57,7 +57,7 @@ displayed admitted selection. Keep the visit unavailable if the generated method
 
 Web owns a signed-in visit for a person's own VNDB XML export. Commerce owns private upload admission, matching,
 row review, and application. The Kernel routes are mounted at `/v1/libraryImports/vndb`, and the native contract is
-documented in [Personal VNDB list import](../../../../docs/library-import-vndb.md). The installed `@rezics/client`
+documented in [Personal VNDB list import](../../../../docs/library/import-vndb.md). The installed `@rezics/client`
 surface exposes typed `libraryImports.vndb` methods for preview, bounded page reads, source evidence, state review,
 score review, apply, cancel, and deletion. Its released conditional score branch carries the current question, counted
 own vote, native units and explicit consent. Native admission decides each effect; an unavailable conditional native

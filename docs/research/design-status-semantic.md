@@ -5,7 +5,7 @@ Status inventory, 2026-10-30. The two systems below are Semantic's **In** rows i
 `.temp/goal/supermanager/backend-design-audit-20261030.md` (read from the read-only main checkout)
 and the current minimal execution direction: document existing design, research and missing journeys;
 do not add architecture or run a proof campaign. Current code-only minimal landings have **not proven these rows**.
-The [Goal's](../goals/semantic.md) original main/root gate remains unproven and promotion is currently paused.
+The [Goal's](../areas/semantic.md) original main/root gate remains unproven and promotion is currently paused.
 Source inspection and owner delivery statements below describe implementation, not tested or promoted completion.
 The declared local acceptance remains later proof; no checks are run for this prose-only report.
 
@@ -15,7 +15,7 @@ The declared local acceptance remains later proof; no checks are run for this pr
 revisions, identity and native disclosure; [Definitions](../../packages/definitions/README.md) owns release
 vocabulary, profiles and inert presentation hints. [Subject pages](../subject-pages.md) and
 [Presentation](../../services/kernel/src/presentation/README.md) own the common rendering handoff;
-[Collection presentation](../collection-presentation.md) owns the joint list/editor boundary and
+[Collection presentation](../library/collection-presentation.md) owns the joint list/editor boundary and
 [Deletion](../deletion.md) owns lifecycle policy. Public scope admits existing released profiles, common editors
 and ordinary contributions/readers. Custom publication, advanced identity mutation, reviewed vocabulary seeds
 and measured-input expansion remain closed behind explicit platform grants until polished.
@@ -74,8 +74,8 @@ without re-verifying another owner's delivery.
 **Design owners.** [Zones](../zones.md) owns resource/configuration, routed pages and lifecycle;
 [Zone membership](../zone-membership.md) owns source composition;
 [Filtered lists](../filtered-lists.md) owns indexed observations, current disclosure, preparation and cost.
-[Collection sources](../collection-source.md), [dynamic Collections](../dynamic-collections.md) and
-[Collection presentation](../collection-presentation.md) retain their own source/publication/editor boundaries;
+[Collection sources](../library/collection-source.md), [dynamic Collections](../library/dynamic-collections.md) and
+[Collection presentation](../library/collection-presentation.md) retain their own source/publication/editor boundaries;
 [Deletion](../deletion.md) retains erasure policy. Current public scope is configured static routed sites with
 **no source reads**. Saved-scope/mounted-Collection unions, direct catalogue targets and retained preparation
 remain closed behind `zone_sources` platform grants until polished. A Zone is a site, not source authority.

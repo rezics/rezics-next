@@ -46,14 +46,14 @@ they do not propose copying reference implementations or introducing another aut
 Inputs read:
 
 - [First public scope](../scope.md), [architecture](../architecture.md), the development workflow and the eight
-  [Goal definitions](../goals/README.md), plus the owner documents linked in the task entries.
+  [Goal definitions](../areas/README.md), plus the owner documents linked in the task entries.
 - [Web/backend synthesis](web-backend-research-synthesis.md), including its source-versus-proof qualifications.
 - The six area reports `account.md`, `catalogue-imports.md`, `community.md`, `cross-cutting.md`,
   `discovery-subjects.md` and `library-commerce.md`, and the short synthesis, under the exact retained directory
   `/home/edge/projects/rezics/rezics-next/.temp/goal/supermanager/research/web-review-2/`.
   These ignored reports are historical evidence, not tracked owner contracts or current native results.
 - [Home and list items](home-and-list-items.md), specifically implementation slices 4–10 and their limitations.
-- The adopted Home decision in [Web](../goals/web.md) and [Feeds](../feeds.md), including the actual Realm carried
+- The adopted Home decision in [Web](../areas/web.md) and [Feeds](../feeds.md), including the actual Realm carried
   by a selected Space and the independent exact rating-question selection.
 - The main checkout's `.temp/goal/goal.sqlite`, opened through SQLite `mode=ro`. No task-store write, state change,
   controller command or dependency assumption was made.
@@ -149,7 +149,7 @@ Do not split a complete task into ten copy, fixture, contract or assertion assig
    **Files:** `apps/web/src/features/pages/subject-ratings.ts`, `subject-ratings-view.tsx`, `subject-queries.ts`
    and their current rating-region consumers; the corresponding route/stories/scenarios and messages.
    `services/kernel/src/rating/routes.ts` is a dependency to consume, not a reason to rewrite aggregation.
-   **Owner documents:** [Subject pages](../subject-pages.md), [Web](../goals/web.md),
+   **Owner documents:** [Subject pages](../subject-pages.md), [Web](../areas/web.md),
    [Rating](../../services/kernel/src/rating/README.md).
    **Dependency:** Installed population/aggregate readers, current Realm disclosure and generated routes.
    **Size:** 1,800–3,200 lines, 10–18 files. **Placement:** Start now, in parallel with the other independent groups.
@@ -184,7 +184,7 @@ The relevant current bodies and their deferred visual obligations are recorded i
    **Files:** `apps/web/src/features/import-review/provider-queue*.ts*`, `provider-review-actions-view.tsx`,
    the review route and existing native current-session adapters; reusable Context-choice controls, stories,
    scenarios and messages. Change native review routes only if an actual missing consumer operand requires it.
-   **Owner documents:** [Semantic](../goals/semantic.md), [Semantic module](../../services/kernel/src/semantic/README.md),
+   **Owner documents:** [Semantic](../areas/semantic.md), [Semantic module](../../services/kernel/src/semantic/README.md),
    [Importer](../../services/importer/README.md) for provider-key meaning; current provider-review owner sections.
    **Dependency:** Installed native Context directory, exact Context reads, queue and ordinary decision APIs.
    **Size:** 1,400–2,400 lines, 10–16 files. **Placement:** Start now; independent of importer CLI and rating pages.
@@ -220,7 +220,7 @@ ways to complete this review journey.
    as actually needed; `services/kernel/src/content/feed-routes.ts`, `feed.ts`, `feed-cursor.ts` and the installed
    native lane adapters; normal generated Client receiving; `apps/web/src/features/pages/home-feed-*` only for
    real receiving corrections. Reserve the feed files with Content before the question assignment resumes.
-   **Owner documents:** [Search](../goals/search.md), [Feeds](../feeds.md), [Web](../goals/web.md),
+   **Owner documents:** [Search](../areas/search.md), [Feeds](../feeds.md), [Web](../areas/web.md),
    [Search module](../../services/kernel/src/search/README.md).
    **Dependency:** Existing native Source/scoped evaluation plus current Space/Realm readers; the absent feed
    integration belongs to this whole delivery. Preserve typed refusal if a particular underlying source lacks
@@ -261,8 +261,8 @@ authorize widening the closed search row.
    actual website registration and `WEBSITE_SCOPES`; generated Client receiving;
    `apps/web/src/checkout/creator-sales.ts`, `creator-sales-page.tsx` and existing route/current-origin consumers.
    Include owner-local scenarios, states and messages with the product delivery.
-   **Owner documents:** [Commerce Goal](../goals/commerce.md),
-   [Commerce module, private creator sales history](../../services/kernel/src/commerce/README.md#private-creator-sales-history),
+   **Owner documents:** [Commerce Goal](../areas/commerce.md),
+   [Commerce module, private creator sales history](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting),
    [Accounts](../accounts.md) for consent; existing erasure/retention owner contracts.
    **Dependency:** Installed buyer-order/evidence effects, native Access and existing work runtime. New producer
    work belongs to this task. Auth accepts the exact scope only after the operation is actually mounted; never
@@ -292,8 +292,8 @@ authorize widening the closed search row.
    query adapters and work registration; `services/kernel/src/search/scope-work-context.ts` and Semantic leaf work
    only through their owner changes; Accounts actual-copy handoff; existing `apps/web/src/library/collection-*`
    receiving. **Owner documents:** [Members preparation](../../services/kernel/src/library/members-preparation-contract.md),
-   [Dynamic Collections](../dynamic-collections.md), [owner queries](../library-owner-queries.md),
-   [filtered lists](../filtered-lists.md), [Library](../goals/library.md), [deletion](../deletion.md).
+   [Dynamic Collections](../library/dynamic-collections.md), [owner queries](../library/owner-queries.md),
+   [filtered lists](../filtered-lists.md), [Library](../areas/library.md), [deletion](../deletion.md).
    **Dependency and placement:** Conditional. The same-owner curated admission has an exact specified local API
    and can be implemented as a complete curated-filter journey. The full common-page claim additionally needs
    the actual cross-resource Access composition, logical-source admission and owner work/custody producers.
@@ -317,8 +317,8 @@ authorize widening the closed search row.
    command/work composition and target effects, generated route/Client receiving, then the existing Library/
    Collection selection/action/outcome page group. Source/identity owners must deliver their actual producers.
    **Owner documents:** [Native bulk contract](../../services/kernel/src/library/bulk-contract.md),
-   [Library and Collections](../library-and-collections.md), [Collection Source](../collection-source.md),
-   [filtered lists](../filtered-lists.md), [profile consumers](../library-profile-consumers.md).
+   [Library and Collections](../library/README.md), [Collection Source](../library/collection-source.md),
+   [filtered lists](../filtered-lists.md), [profile consumers](../library/profile-consumers.md).
    **Real dependency:** The adopted temporal requirement is not an installed ABI or proof that complete population
    capture/currentness fits its inclusive budget at the confirmation cut. Current comparison reports retain
    unresolved capture/cut/cost boundaries. Factory-local WeakMap handles, retained preview rows, a high-water,
@@ -343,7 +343,7 @@ journeys already have held owner assignments and must keep that ownership:
    selection. Estimated group: 1,200–2,200 lines, 8–14 files. Do not create a competing UUID/picker cleanup task.
 
 These are remaining product gaps, not claims that the held code is installed. Their owner documents are
-[Feeds](../feeds.md), [Web](../goals/web.md), [Content](../goals/content.md) and the existing Realm presentation
+[Feeds](../feeds.md), [Web](../areas/web.md), [Content](../areas/content.md) and the existing Realm presentation
 contracts. Resume or revise the existing assignment through its controller; this report changes no task state.
 
 Richer Home excerpts, authors/Space summaries, Collection previews and extra rating metadata are only the
@@ -364,7 +364,7 @@ returns exact native-consumer/custody blocker reasons. A later ACK or missing Au
 Keep the existing assignment titled “Retire owned Auth-dependent Access witnesses after actual closed custody.”
 It is a cross-Auth/Access physical-lifecycle group, roughly 3,000–5,000 lines and 15–25 files, dependent on actual
 owner closed-custody evidence and current deletion authority. Do not start duplicate retirement or silently
-weaken a blocker to make deletion finish. [Accounts](../goals/accounts.md), [Access](../../services/kernel/src/access/README.md),
+weaken a blocker to make deletion finish. [Accounts](../areas/accounts.md), [Access](../../services/kernel/src/access/README.md),
 [Auth](../../services/auth/README.md) and [deletion](../deletion.md) own the behavior.
 
 Data export, richer security/device histories, new credential products and unrelated profile expansion from
@@ -396,7 +396,7 @@ original delivery evidence, not another implementation assignment with the same 
 
    **Files:** `services/kernel/src/rating/{segment-job,merge-job}.ts`, `subject-resolve-target.sql` and generated
    SQL binding, the current identity consumer adapter as needed, owner-local native scenarios and cost derivation.
-   **Owner documents:** [Performance](../goals/performance.md),
+   **Owner documents:** [Performance](../areas/performance.md),
    [Rating](../../services/kernel/src/rating/README.md),
    [identity epoch contract](../../services/kernel/src/semantic/identity-epoch-contract.md).
    **Dependency:** Current Semantic identity closure and Content population semantics. These are producer
@@ -428,7 +428,7 @@ source-specific boundaries.
 
 Held native reservations already cover media/field fences, the four actual provider CLIs, native authentication
 recovery, disappearance/return, converter enrichment/review and cancellation/cleanup. Do not create duplicates
-or call those reservations an installed pass. [Imports](../goals/imports.md),
+or call those reservations an installed pass. [Imports](../areas/imports.md),
 [Conversion](../../packages/conversion/README.md) and [Importer](../../services/importer/README.md) remain the owners.
 Personal-library migration, recipe-site method-text acquisition and an unrelated web import wizard are not launch
 requirements. The provider review page gap is the Semantic journey above, not another import pipeline.

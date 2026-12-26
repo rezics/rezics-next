@@ -95,7 +95,7 @@ The implementation anchors are [Access](../../services/kernel/src/access/README.
 [gate visibility](../../services/kernel/src/access/gates/visibility.ts),
 [resource-role compilation](../../services/kernel/src/access/resource-roles.ts),
 [mounted action declarations](../../services/kernel/src/http/request.ts),
-[private-count authority](../private-follow-counts.md) and
+[private-count authority](../library/private-follow-counts.md) and
 [the Collection loader](../../apps/web/src/library/collection-load.ts).
 
 For authenticated grant-derived authority, the relevant action must lie in the actor's grants **and** the client's

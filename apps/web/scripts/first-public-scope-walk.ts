@@ -1,7 +1,7 @@
 /**
  * Current-dev first-public-scope walk for Web. Runs inside `dev-stack.ts walk`. Anonymous paths use real seeded
  * pages and kernel readback. Paths owned by isolated native/browser host suites name their exact separate
- * entrypoints and stay FAIL-unreached here. Evidence stays under `.temp/goal/web/` and never records secrets.
+ * entrypoints and stay FAIL-unreached here. Evidence stays under `.temp/web-walk/` and never records secrets.
  */
 import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import type { FeedPage } from '@rezics/client';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { developmentKeys, firstPublicWebWalk, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
-import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-goal-walk.ts';
+import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-journey-walk.ts';
 import {
   readFirstPublicCatalogueReport,
   seedCommunityWeb,
@@ -31,7 +31,7 @@ import {
 export { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-export const evidenceDir = join(root, '.temp/goal/web');
+export const evidenceDir = join(root, '.temp/web-walk');
 const launchLocales = ['en', 'zh-Hant'] as const;
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 860 };
@@ -1087,7 +1087,7 @@ async function seedCatalogue(stack: Stack, call: KernelCall): Promise<WebFixture
     join(evidenceDir, 'seed.log'),
     seedEnv,
   );
-  if (seedCode !== 0) throw new Error(`Catalogue seed exited ${seedCode}; see .temp/goal/web/seed.log`);
+  if (seedCode !== 0) throw new Error(`Catalogue seed exited ${seedCode}; see .temp/web-walk/seed.log`);
   return seedFirstPublicWeb(root, stack, call, await readFirstPublicCatalogueReport(root));
 }
 

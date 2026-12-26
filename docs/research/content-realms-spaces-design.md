@@ -47,18 +47,18 @@ Community HTTP/DTO/header authority is
    never fabricated `realm_member` rows or automatic membership in “My Realms”.
 3. **Reader/member → home and participation.** Actual pages `routes/spaces/$address.tsx`, `routes/realms/$id.tsx`
    and `routes/realms/index.tsx` use `SpacePage`, `RealmMembership` and `MyRealmsPageView` under
-   [`apps/web/src/community/`](../../apps/web/src/community/space.ts). Address pages start anonymously; a browser
+   [`apps/web/src/community/`](https://github.com/rezics/rezics-next/blob/b8f404da8a4383f59b7cbbd4a42d807922a245d6/apps/web/src/community/space.ts). Address pages start anonymously; a browser
    session read can reveal an authorized protected Realm through the Space's viewer-derived `realmId`.
    Here and below `...` means `/v1/realms/{realmId}`. `POST .../membership` accepts public self-join (`realm:join`);
    `POST .../members` admits an owner-selected account with `realm:manage`. Both return `202 {workflowId}` and
    use request keys. `community/work.ts` awaits Accounts reserve/publish before implied follow of the **Space**.
    Authoritative `realm_member` intervals live on the Realm; `access.membership_inverse` is only an account-home
-   candidate index ([Accounts](../accounts.md#5-organizations-and-memberships)). `GET .../members/me` currently
+   candidate index ([Accounts](../accounts/memberships.md#find-current-membership)). `GET .../members/me` currently
    derives member/none, and `GET .../participation` checks both read and participate. **Gap:** the UI sets local
    pending after acceptance without refreshing authoritative standing; no completion-status API is exposed here. It has no follow
    control. Existing [`GET/PUT/DELETE /v1/follows/{targetId}`](../../services/kernel/src/library/personal-routes.ts)
    use `follow:read/create/delete`, mutation keys and follower-partition `library.follow`; explicit unfollow survives
-   implied follows ([follow contract](../private-follow-counts.md)).
+   implied follows ([follow contract](../library/private-follow-counts.md)).
 4. **Author → discussion.** `SpacePage` links boards to `routes/boards/$id.tsx`, then `$id_.new.tsx`/`PostComposer`
    and `routes/threads/$id_.$slug.tsx`. Existing [`Content routes`](../../services/kernel/src/content/routes.ts)
    create a Realm board with `POST /v1/realms/{realmId}/boards` (`board:create`, readable scheme Concept,
@@ -76,7 +76,7 @@ Community HTTP/DTO/header authority is
    ([Semantic](../../services/kernel/src/semantic/README.md#request-authorization)); decisions live on the subject
    route in `acceptance_current`/`adoption`, with Global inheritance and asynchronous `semantic_links` projection
    in `semantic/links.ts`. **Gaps:** no publication controls; `SpacePage` links ordinary Global subject URLs and
-   `space.ts` reads summaries without Context. The already-owned [Realm page contract](../subject-pages.md#realm-context)
+   `space.ts` reads summaries without Context. The already-owned [Realm page contract](../catalogue/context.md#realm-context)
    specifies `POST /v1/pages:read` Realm selection, current publication/ban revalidation and truthful Global fallback;
    `presentation/reads.ts` has no Realm binding yet. Reuse that implementation work, including its frozen outcomes.
 6. **Member/moderator → leave or ban.** `DELETE .../membership` returns a leave workflow keyed by the current

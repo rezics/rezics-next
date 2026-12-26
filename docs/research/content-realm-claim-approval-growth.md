@@ -2,7 +2,7 @@
 
 The bound base source is `4de743f07ffdb50deec3f995df253cc0c4b3ca10`; the authored test and private
 fixture are committed at `999c789875a7c8b08d0245f19d4199b384100fb1`. This acceptance extends
-[Content Done-when 3 and Acceptance](../goals/content.md) and the community
+[Content Done-when 3 and Acceptance](../areas/content.md) and the community
 [Approve Realm claim source/state Cost row](../../services/kernel/src/community/README.md#cost).
 It does not establish measured growth or promotion.
 

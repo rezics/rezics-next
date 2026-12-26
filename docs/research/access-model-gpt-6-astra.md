@@ -450,7 +450,7 @@ as ad hoc checks with no abstraction. It is **modular in some service integratio
 logical package**. Moving the existing interface under `packages/` would just export Kernel's runtime.
 
 Acceptance source is evidence of intent and coverage, not evidence of a test run here. In particular,
-[accounts.capabilities.md](../goals/accounts.capabilities.md) records both the independent-operand scenarios and a
+[accounts.capabilities.md](../areas/accounts.capabilities.md) records both the independent-operand scenarios and a
 missing ban-versus-independent-read-grant scenario. The one-second preparation lifetime in the Access README also
 requires a scheduled revocation-race test before claiming immediate protection across preparation/final disclosure.
 The source inspected does not settle that schedule or every foreign-owner implementation.
@@ -1164,7 +1164,7 @@ on its types; a directory or interface name alone does not reverse that dependen
 | --- | --- |
 | Filter truth and planning | [search/current-filter-plan.ts](../../services/kernel/src/search/current-filter-plan.ts) implements pure three-valued Boolean logic but imports its match/leaf vocabulary from service files. [search/filter.ts](../../services/kernel/src/search/filter.ts) combines logical lowering with OpenSearch-specific clauses/errors. Move the neutral truth/plan contract into the existing filter package; retain engine compilers and current-disclosure readers as adapters. |
 | Page composition reads | [presentation/reads.ts](../../services/kernel/src/presentation/reads.ts) combines descriptor validation/deduplication with HTTP requests, session merging, redirect handling and response parsing. Extend the already pure [composition package](../../packages/composition/README.md) with the admitted read plan/result algebra; retain authenticated dispatch and privacy checks server-side. |
-| Command/history contracts | [command/command.ts](../../services/kernel/src/command/command.ts) mixes pure identity/key/result definitions with PostgreSQL, async-local state, retries and History. [history/contracts.ts](../../services/kernel/src/history/contracts.ts) already demonstrates a smaller data boundary. Extract reusable command identity/result and history classifications only where consumers need them; transactional execution and opaque live capabilities properly remain infrastructure. |
+| Command/history contracts | [command/command.ts](../../services/kernel/src/command/command.ts) mixes pure identity/key/result definitions with PostgreSQL, async-local state, retries and History. [history/contracts.ts](https://github.com/rezics/rezics-next/blob/8180ff57d7bf6ecaec32b4a96eb53f2f89b8d4b4/services/kernel/src/history/contracts.ts) already demonstrates a smaller data boundary. Extract reusable command identity/result and history classifications only where consumers need them; transactional execution and opaque live capabilities properly remain infrastructure. |
 
 For access, fix this at the specification boundary: define the data and algebra first, make runtimes depend on it,
 and require one complete consumer journey before broad extraction. This does not imply packaging every subsystem.

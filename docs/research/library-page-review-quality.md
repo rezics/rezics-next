@@ -20,21 +20,21 @@ The following are exact owner clauses. Later references to their keys retain the
 
 | Key | Owner and exact clause                                                                                                                                                                                                                                                       |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G7  | [Library, Done when, seventh bullet](../goals/library.md#done-when): “Real APIs and storage support subject actions, Library/Collection browsing and editing, labels, copies, progress, Following and History through reviewed pages using Web's shared shell and patterns.” |
-| GA  | [Library, Acceptance](../goals/library.md#acceptance): “Pages need real APIs, recorded-response stories, Web visual review and representative locale/theme/device states.”                                                                                                   |
-| GP  | [Library, Acceptance](../goals/library.md#acceptance): “Cover owner, another viewer, anonymous and suspended/terminal personas, Collection visibility, duplicate occurrences, CAS/replay conflicts, progress preservation, private exclusions and sparse filtered pages.”    |
-| GL  | [Library, Acceptance](../goals/library.md#acceptance): “Unsupported native surfaces throw explicit `dependency_unavailable` errors; no missing-driver pass, modeled backend, skipped case or fabricated readiness replaces them.”                                            |
+| G7  | [Library, Done when, seventh bullet](../areas/library.md#done-when): “Real APIs and storage support subject actions, Library/Collection browsing and editing, labels, copies, progress, Following and History through reviewed pages using Web's shared shell and patterns.” |
+| GA  | [Library, Acceptance](https://github.com/rezics/rezics-next/blob/3fecedd11e19f13e6aecad0ade8b78732843628b/docs/goals/library.md#acceptance): “Pages need real APIs, recorded-response stories, Web visual review and representative locale/theme/device states.”                                                                                                   |
+| GP  | [Library, Acceptance](https://github.com/rezics/rezics-next/blob/3fecedd11e19f13e6aecad0ade8b78732843628b/docs/goals/library.md#acceptance): “Cover owner, another viewer, anonymous and suspended/terminal personas, Collection visibility, duplicate occurrences, CAS/replay conflicts, progress preservation, private exclusions and sparse filtered pages.”    |
+| GL  | [Library, Acceptance](https://github.com/rezics/rezics-next/blob/3fecedd11e19f13e6aecad0ade8b78732843628b/docs/goals/library.md#acceptance): “Unsupported native surfaces throw explicit `dependency_unavailable` errors; no missing-driver pass, modeled backend, skipped case or fabricated readiness replaces them.”                                            |
 | VC  | [Capability evidence](../development/verification.md#capability-evidence): “Each Goal maintains `docs/goals/<goal>.capabilities.md`.”                                                                                                                                        |
 | VR  | [Page story map](../development/page-stories.md): “A reference is coverage only for the state the named story actually renders.”                                                                                                                                             |
-| OW  | [Collection presentation, Ownership and required proof](../collection-presentation.md#ownership-and-required-proof): “Web owns one actual Collection browse/editor, the independent renderer, screenshots and visual review.”                                                |
+| OW  | [Collection presentation, Ownership and required proof](../library/collection-presentation.md#ownership-and-required-proof): “Web owns one actual Collection browse/editor, the independent renderer, screenshots and visual review.”                                                |
 
-The [sole behavior authorities](../goals/library.md#ownership-and-sole-behavior-authorities) remain in force:
-personal facts/destinations in [Library and Collections](../library-and-collections.md#destinations-and-actions),
-common curated/dynamic behavior in [Dynamic Collections](../dynamic-collections.md#one-collection-page),
-labels in [Privacy and disclosure](../library-labels.md#privacy-and-disclosure), Continue in
-[Membership and independence](../library-continue.md#membership-and-independence), and counts in
-[Disclosure authority](../private-follow-counts.md#disclosure-authority).
-The joint [Collection presentation/editor contract](../collection-presentation.md) owns Type/cover/FULL facts,
+The [sole behavior authorities](https://github.com/rezics/rezics-next/blob/3fecedd11e19f13e6aecad0ade8b78732843628b/docs/goals/library.md#ownership-and-sole-behavior-authorities) remain in force:
+personal facts/destinations in [Library and Collections](../library/visits.md#destinations-and-actions),
+common curated/dynamic behavior in [Dynamic Collections](../library/dynamic-collections.md#one-collection-page),
+labels in [Privacy and disclosure](../library/labels.md#privacy-and-disclosure), Continue in
+[Membership and independence](../library/continue.md#membership-and-independence), and counts in
+[Disclosure authority](../library/private-follow-counts.md#disclosure-authority).
+The joint [Collection presentation/editor contract](../library/collection-presentation.md) owns Type/cover/FULL facts,
 occurrence edits and selected-publication recovery. Its delivery tables describe staged obligations; prose saying
 “missing runtime” is not independently a current-dev defect. The source inventory below is the current binding.
 

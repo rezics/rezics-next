@@ -1,7 +1,7 @@
 # Offline Studio preparation, interrupted updates, and device draft access
 
 CI-RESEARCH-08 · 2026-12-03 · Open research for Studio and Web.
-[CI-STUDIO-02](../development/continuous-improvement.md#ci-studio-02--bound-offline-preparation-transfer--p1) ·
+[CI-STUDIO-02](https://github.com/rezics/rezics-next/blob/a6abdd7d83dece787680f95c95866273c71fb9a4/docs/development/continuous-improvement.md#ci-studio-02--bound-offline-preparation-transfer--p1) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/77dc6c8555d288b08643305135a1d1e2c66d2449).
 
 Studio now displays first-time preparation, activation and a retry. The remaining case is an update that fails
@@ -18,7 +18,7 @@ That difference is worth checking on a phone with the existing Studio verifier.
   scoped worker activation, and offers **Retry offline preparation** after a rejected registration or
   redundant worker. The offline draft link additionally needs a stored entry. The current account, epoch,
   Post and controller fence the asynchronous result. Preparing assets and retrying a device save are
-  separate operations. [Owner measurement and next check](../development/continuous-improvement.md#ci-studio-02--bound-offline-preparation-transfer--p1) ·
+  separate operations. [Owner measurement and next check](https://github.com/rezics/rezics-next/blob/a6abdd7d83dece787680f95c95866273c71fb9a4/docs/development/continuous-improvement.md#ci-studio-02--bound-offline-preparation-transfer--p1) ·
   [landed owner change](https://github.com/rezics/rezics-next/commit/6b6ad1bab97bf26a80af10e204fc6c1b36522c03) ·
   [preparation observer](../../apps/web/src/studio/device-draft-offline-link.ts#L24) ·
   [visit and controls](../../apps/web/src/studio/device-draft-control.tsx#L71) ·

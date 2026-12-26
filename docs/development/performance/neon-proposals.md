@@ -9,7 +9,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Qualification and receipts](neon-qualification.md) ·
 [Required effects and alternatives](audit-side-effects.md) ·
-[Release capacity gates](../../goals/performance.md#acceptance)
+[Release capacity gates](../../areas/performance.md#acceptance)
 
 ## Phase 0
 
@@ -128,7 +128,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Replace Reader ancestor traversal with `partPath` | Adopted | `5c07b25862c29` uses the installed exact Hosted Catalogue route. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Start both Reader closing checks together | Adopted | `79e449e7ac048` preserves both native authority results and their failure order. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Compose the anonymous Global Subject subview and Book frame | Adopted | `13dfce6160353` uses one Web server function and two native page reads for the tested Global Book case. [Subview evidence](neon-qualification.md#anonymous-global-subject-subview) |
-| Allow a fixed subview TTL with client invalidation to satisfy a new visit | Excluded | A separate writer can change the current profile, withdraw data or move the canonical address before the reader receives an invalidation. The visit contract requires a fresh current read. Native version-proved cache reuse remains open in Q4. [Visit lifetime](../../subject-pages.md#views) |
+| Allow a fixed subview TTL with client invalidation to satisfy a new visit | Excluded | A separate writer can change the current profile, withdraw data or move the canonical address before the reader receives an invalidation. The visit contract requires a fresh current read. Native version-proved cache reuse remains open in Q4. [Visit lifetime](../../catalogue/reading.md#views) |
 | Cache validated Web Definitions by active release and digest | Adopted | The current Web display cache bounds the active pointer and retains validated immutable release bodies. [Web decision](neon-qualification.md#reader-and-community-round-trips) |
 | Fetch Search facets unconditionally in parallel | Excluded | The current Search result decides applicable operands and a native facet refusal can invalidate that visit. [Facet dependency](neon-qualification.md#reader-and-community-round-trips) |
 | Return applicable facets in the same Search response | Adopted | `2a8558797c988` carries the bounded preview and preserves current applicability, scope and refusal. B `mxg9he4l-ca5f1425` confirmed the current Chromium overlay renders the exact two Books with one native Search request and zero standalone facet requests. [Combined preview](neon-qualification.md#carry-applicable-facet-previews-in-the-search-response) |

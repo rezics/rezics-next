@@ -7,7 +7,7 @@ On the binding base the Content Cost row **Edition metadata** still declares no 
 This document describes executable acceptance, not measurements or Goal completion.
 
 Owner: [Content Cost](../../services/kernel/src/content/README.md#fixed-authored-paid-editions),
-[Content Done-when 1/5 and Acceptance](../goals/content.md).
+[Content Done-when 1/5 and Acceptance](../areas/content.md).
 
 Decision: grow subject, Realm and grant histories in separate sweeps so none can conceal another axis.
 

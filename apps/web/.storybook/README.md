@@ -28,7 +28,7 @@ Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the We
 any child catalogues. Ordinary local review keeps all references enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and native docgen, follow
-[Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
+[Agent access](../../../docs/development/storybook/preview.md#agent-access). The web preview supplies missing connected-story
 query context while preserving page and per-story providers. Use the installed MCP documentation tools
 to check metadata readiness and select canonical component and story IDs.
 
@@ -148,7 +148,7 @@ keeps its own example because the reader cannot change the selection's status th
 
 The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
 reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens
-the references and their trees. The [Storybook patch](../../../patches/storybook@11.0.7.patch) handles both
+the references and their trees. The [Storybook patch](../../../patches/storybook@11.1.0.patch) handles both
 commands for the menu and keyboard shortcuts.
 
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
@@ -357,7 +357,7 @@ its attached MDX and the data only this feature uses together. Web's catalogue e
 stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
 beside the renderer or plugin that owns the view and shares temporary desktop responses in
 `apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
-`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
+`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. For example,
 `browse-zones.stories.tsx` and `zone-directory.stories.tsx` exercise different entry routes in the same folder. Keep ordinary states
@@ -408,10 +408,10 @@ Paraglide output. It uses recorded or fake responses only. The accessibility pro
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
 
 Each catalogue publishes its v1 manifest and referenced service files. Follow the
-[component API ownership rules](../../../docs/development/storybook.md#component-api-ownership) when adding
+[component API ownership rules](../../../docs/development/storybook/publication.md#component-api-ownership) when adding
 a group for an existing component. Read the full manifest debugger locally
 at `/manifests/components.html` on the corresponding dev server or in that catalogue's raw build cache.
-[Publication checks](../../../docs/development/storybook.md#publication-transport) apply to cold and reused builds.
+[Publication checks](../../../docs/development/storybook/publication.md#publication-transport) apply to cold and reused builds.
 
 The deployment command prepares and validates a single static artifact before uploading it.
 
@@ -439,7 +439,7 @@ bun run --cwd apps/web storybook:deploy --dry-run
 ## Publishing after dev advances
 
 GitHub Actions publishes the review site on pushes to `dev`. See the
-[Storybook publication runbook](../../../docs/development/storybook.md#publication-transport) for CI credentials
+[Storybook publication runbook](../../../docs/development/storybook/publication.md#publication-transport) for CI credentials
 and manual deployment. Check the review site against a local checkout with:
 
 ```sh

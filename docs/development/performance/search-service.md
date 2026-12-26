@@ -1,6 +1,6 @@
 # What a reader can afford to spend turning the page
 
-Use the [single-A control](../../goals/performance.md#workloads-and-scoring). One Search
+Use the [single-A control](../../areas/performance.md#workloads-and-scoring). One Search
 original owes two complete, correctly ranked pages and a fresh linked Detail. Keep publisher
 probes outside the numerator and inside the resource totals. The estimates below describe
 one anonymous Book relevance query shape. Private activity, Realm selections and other
@@ -613,7 +613,7 @@ between reducing [rebuild work](models/rank_rebuilds.csv) and delivering
 
 ### What happens when the next publication never arrives?
 
-Repeat the [six-writer offer](creation-service.md#can-the-whole-service-meet-the-floor)
+Repeat the [six-writer offer](creation-service.md#can-the-whole-service-meet-the-floor-at-the-same-time)
 on A with the same private observers as B. On both machines the read
 controls opened and sealed 15 physical pairs per minute. On A the creation
 control already missed its floor at 66.32/s. Independent cost increases

@@ -4,9 +4,9 @@ Keep one application and one authoritative graph. Separate commit, publication a
 [disclosure](../../architecture.md#serving-a-shared-subject). Start with a page turn during a write.
 Tune a component only when it can close a measured gap on a complete visit.
 
-[Experience and freshness](../../goals/performance.md#product-experience-and-freshness) ·
-[Product mix](../../goals/performance.capabilities.md#product-mix) ·
-[Release controls](../../goals/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
+[Experience and freshness](../../areas/performance.md#product-experience-and-freshness) ·
+[Product mix](../../areas/performance.capabilities.md#product-mix) ·
+[Release controls](../../areas/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
 
 ## Can one machine sustain the product?
 
@@ -33,7 +33,7 @@ Preserve the [shared read windows](search-service.md), bounded recovery,
 durable originals and independently confirmed publications. Reopen capacity
 work when a change can plausibly cover both limits, or a product workload
 exposes a different constraint. Retain the [single-A and large-data
-requirements](../../goals/performance.md#acceptance). This is a decision
+requirements](../../areas/performance.md#acceptance). This is a decision
 to stop tuning the current deployment, with no change to the launch bar.
 
 Count an original once after an authorised, durable answer. Charge the
@@ -409,8 +409,8 @@ Holding the machine fixed can expose a loss of foreground capacity.
 
 To reproduce B's changed reservation, keep the shared CPU lists and use
 `--slots 3 --memory-gib 12`. The runner reserves 36 GiB across those
-slots compared with 32 GiB across the original four. The configured
-8 GiB [per-run limit](../../../scripts/README.md) still applies.
+slots compared with 32 GiB across the original four. Keep the
+[8 GiB run limit](../../../scripts/docs/hosts.md#compute-capacity).
 Check the effective CPU sets and parent quota in both returns.
 For C, use `--allowed-hosts c`,
 `--slots 1 --memory-gib 8` and `--reserve 0`. Compare the resulting
@@ -508,7 +508,7 @@ Use three implementation decisions across owners.
    [late-write boundary](projection-span.md#can-one-confirmation-replace-another-commit).
 3. **Share the answer between changes.** A public visit pays for its actual
    question, current disclosure and page. Reuse the published selection, ordering
-   and versioned body where proof permits. Preserve the [window](../../goals/performance.md#consistency-inside-a-published-window)
+   and versioned body where proof permits. Preserve the [window](../../areas/performance.md#consistency-inside-a-published-window)
    through page turns. A withdrawal still blocks disclosure. A newly eligible
    winner can require a new First. Count the cost of building and repairing
    reusable results against the visits they serve.
@@ -618,11 +618,11 @@ when it settles a narrower question.
 Compare the current service and its replacement on the same host under the same offered
 work, in both orders. Include every refusal, missed start, wrong answer, late acknowledgement,
 unconfirmed original and final drain. Keep the [fixed mix](models/window_service.csv),
-[product mix](../../goals/performance.capabilities.md#product-mix) and
-[interactive targets](../../goals/performance.md#product-experience-and-freshness)
+[product mix](../../areas/performance.capabilities.md#product-mix) and
+[interactive targets](../../areas/performance.md#product-experience-and-freshness)
 separate. Check complex relations, languages and conditions independently of the Book
 fixture. Use the original publication deadline and the
-[window contract](../../goals/performance.md#consistency-inside-a-published-window).
+[window contract](../../areas/performance.md#consistency-inside-a-published-window).
 
 ## Which Book visits count?
 
@@ -1061,7 +1061,7 @@ and retirement of retained membership before a mixed trial.
 ## Complex relationships and conditions
 
 Price answers across kinds, languages and platforms. Exercise the common
-[grammar](../../search-conditions.md#conditions-and-resource-meaning) before opening a surface.
+[grammar](../../search/conditions.md#conditions-and-resource-meaning) before opening a surface.
 Qualify capability, exposure and load separately.
 
 * **Credits.** Find a performer from a work and the work from a performer. Require role and character
@@ -1096,7 +1096,7 @@ alone and with discovery.
 * Prove W1/W2 peer ranges independently. Require faster Realm visits with populated lists
   and corrections before expanding reuse.
 * Keep J5/J6 receipt, publisher and guest gates through recovery. Measure backlog over time.
-* Reject over-budget one-TiB layouts. Keep [acceptance gates](../../goals/performance.md#acceptance).
+* Reject over-budget one-TiB layouts. Keep [acceptance gates](../../areas/performance.md#acceptance).
 
 ## Decision sequence
 

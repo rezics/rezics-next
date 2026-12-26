@@ -170,7 +170,7 @@ mixed-media Collection visits are owned by [Collection presentation](../../libra
 
 ## Source orientation
 
-The design follows [Web](../../../../../docs/goals/web.md), [Search](../../search/README.md),
+The design follows [Web](../../../../../docs/areas/web.md), [Search](../../search/README.md),
 [catalogue context](../../features/pages/catalogue-list-context/README.md),
 [literary reading](../../features/catalogue/literary-reader/README.md), [Library](../../library/README.md),
 [navigation](../../shell/navigation.ts), [UI](../../../../../packages/ui/README.md) and

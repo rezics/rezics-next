@@ -209,7 +209,7 @@ differ, so centralize the value contract while preserving boundary-specific deco
 | H6: inferred contracts spread implementation | **High observation; medium causal confidence** | The 402-file client declaration closure, temporary client seams and Web internal type imports propagate service structure into consumers. No evidence here quantifies compiler cost attributable specifically to that closure. |
 | H7: repairs generate new mechanisms | **High for bounded-work machinery** | Accounting introduction/repair history and the later 812-line net deletion are direct evidence. The surviving Library ledger conflicts with the architecture's static-ceiling direction. This is not a mandate to invent a shared accounting engine. |
 
-The ownership enforcement gap is particularly concrete. [Risk areas](../../tools/goal/risk-areas.json) name
+The ownership enforcement gap is particularly concrete. [Risk areas](https://github.com/rezics/rezics-next/blob/86ed5367a0107dc85d8cfc3a3675918ed5a42cf3/tools/goal/risk-areas.json) name
 `auth`, `authorization` and `permissions` path segments but omit `access`. **None of the 390 concrete Access paths
 matches any risk-area glob.** A narrow Access brief can therefore avoid even authorization risk routing, although
 the Accounts Goal owns the area in prose.

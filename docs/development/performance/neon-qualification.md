@@ -16,7 +16,7 @@ Book FINAL peer packet and paid-window settlement.
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
-[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
+[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../areas/performance.md#acceptance) ·
 [Earlier Book snapshot decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
@@ -4490,7 +4490,7 @@ same Web response. An obsolete address redirects before the named
 read. The admitted named page and continuation still have their own
 native read and must match the Subject and Context of the Overview.
 Definition release lookup for page composition remains independent.
-[Subject view contract](../../subject-pages.md#views)
+[Subject view contract](../../catalogue/reading.md#views)
 
 B `mxfc6967-0278a619` ran five affected Web files at `13dfce6160353`.
 Thirty of 36 cases passed. The first successful Global subview
@@ -11908,7 +11908,7 @@ still apply. The focused disclosure suite passed 17 cases and
 1,927 assertions. Its controls distinguished a moved epoch from a
 same-epoch advance with incomplete continuity evidence.
 [Earlier publication refusal](#work-inside-an-admitted-book-search) ·
-[Anchor and publication evidence](serving-design-derivation.md#the-discovery-refresh-boundary)
+[Anchor and publication evidence](serving-design-derivation.md#can-a-book-first-page-use-a-live-reader)
 
 `c8af1c9eeeeb0` updates the direct custody regression to exercise
 the shared postcommit notification. Its isolated PostgreSQL
@@ -12244,7 +12244,7 @@ Worker build took 84.822 seconds. It reused all 2,523 SQL analyses.
 Two SSH interruptions during preparation reattached to the same
 physical run, whose recovered output contained the complete test result.
 
-These receipts inform [placement of independent performance checks](../verification.md#placing-independent-performance-checks).
+These receipts inform [placement of independent performance checks](../checks/evidence.md#placing-independent-performance-checks).
 
 [Cold B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web.log) ·
 [Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·

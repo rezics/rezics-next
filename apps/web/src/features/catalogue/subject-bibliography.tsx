@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import type { Related } from '../../subject/types';
-import { CitationAddress, SourceValue } from './source-value';
+import { CitationAddress, SourceFactValue, SourceValue } from './source-value';
 import type { PageLink } from '../pages/shared';
 import type { SourceFact, SourceField, SourcePart } from './source-fields';
 
@@ -98,23 +98,7 @@ function Parts({ parts, reading }: { parts: SourcePart[]; reading: Reading }) {
   );
 }
 
-function ReferenceRow({
-  reference: { parts, uses, number },
-  reading,
-  onInspect,
-  initialOpen,
-  anchor,
-}: {
-  initialOpen: boolean;
-  anchor: string | undefined;
-  reference: Reference;
-  reading: Reading;
-  onInspect: Inspect | undefined;
-}) {
-  const { locale } = reading;
-  const o = { locale: isLocale(locale) ? locale : getLocale() };
-  const prefix = useId();
-  const [open, setOpen] = useState(initialOpen);
+export function referencePresentation(parts: SourcePart[], reading: Reading) {
   const work = parts.find((part) => part.snak.property.id === 'schema:citation' && part.snak.value.type === 'value');
   const title =
     work ?? parts.find((part) => part.snak.property.id === 'schema:name' && part.snak.value.type === 'value');
@@ -124,13 +108,9 @@ function ReferenceRow({
   const extra = parts.filter((part) => part !== lead && (!url || part !== address));
   const byline = extra.filter((part) => bylineProperties.has(part.snak.property.id));
   const details = extra.filter((part) => !bylineProperties.has(part.snak.property.id));
-  const labels = [...new Set(uses.map(({ field }) => field.label))];
-  return (
-    <li
-      id={anchor}
-      tabIndex={anchor ? -1 : undefined}
-      className="min-w-0 scroll-mt-32 py-1 marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-    >
+  return {
+    details,
+    heading: (
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         {lead && (
           <bdi className="min-w-0 font-medium">
@@ -149,6 +129,36 @@ function ReferenceRow({
         ))}
         {url && <CitationAddress url={url} titled={!!lead} />}
       </div>
+    ),
+  };
+}
+
+function ReferenceRow({
+  reference: { parts, uses, number },
+  reading,
+  onInspect,
+  initialOpen,
+  anchor,
+}: {
+  initialOpen: boolean;
+  anchor: string | undefined;
+  reference: Reference;
+  reading: Reading;
+  onInspect: Inspect | undefined;
+}) {
+  const { locale } = reading;
+  const o = { locale: isLocale(locale) ? locale : getLocale() };
+  const prefix = useId();
+  const [open, setOpen] = useState(initialOpen);
+  const { heading, details } = referencePresentation(parts, reading);
+  const labels = [...new Set(uses.map(({ field }) => field.label))];
+  return (
+    <li
+      id={anchor}
+      tabIndex={anchor ? -1 : undefined}
+      className="min-w-0 scroll-mt-32 py-1 marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {heading}
       <details open={open} className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           <span className="min-w-0 wrap-anywhere">
@@ -179,13 +189,7 @@ function ReferenceRow({
                           {use.field.label.text || m.subject_value_unlabelled({}, o)}
                         </bdi>{' '}
                         <bdi>
-                          {use.fact.display === 'document' ? (
-                            m.sources_authored({}, o)
-                          ) : use.fact.display === 'media' ? (
-                            m.sources_media({}, o)
-                          ) : (
-                            <SourceValue {...reading} snak={use.fact.snak} />
-                          )}
+                          <SourceFactValue fact={use.fact} {...reading} />
                         </bdi>
                       </>
                     )}

@@ -15,7 +15,7 @@ No acceptance command ran, no assertion was reached, and no check UUID, runtime 
 Research completion here means a committed review, not Library Goal completion. No workspace source changed,
 so no workspace typecheck applies; no test file was created or changed.
 
-The [Library Goal](../goals/library.md#done-when) and its linked owners supply the requirements below.
+The [Library Goal](../areas/library.md#done-when) and its linked owners supply the requirements below.
 `docs/goals/library.capabilities.md` is absent at the bound source. The coverage map below links actual test
 cases rather than inventing a capability manifest or treating wrapper discovery as proof.
 
@@ -32,7 +32,7 @@ Accounts' erasure ownership. This review does not establish the state of individ
 > rereads and noncontiguous completed units. Clearing one personal fact preserves other facts and their Library
 > presence under the existing authority. Stored subject references and accepted profile meaning remain intact.
 
-**Finding: unmeasured.** [Personal facts](../library-and-collections.md#personal-facts-and-one-collection-abstraction)
+**Finding: unmeasured.** [Personal facts](../library/collections.md#built-in-membership)
 defines Everything as the union of live state, effective labels, retained sessions/history and holdings.
 Follows, curated occurrences and published snapshots alone do not establish membership. The original
 [outcomes](../../specs/library-outcomes.test.ts) cover exclusive state/CAS (line 492), sparse units (680),
@@ -64,7 +64,7 @@ authority. Other/anonymous/suspended reads and writes must remain denied during 
 owner-private entries/sessions/units/changes/copies/follows (847), public membership exclusions (884), explicit
 published snapshots (937) and suspended credentials (979). Publication does not authorize private progress data.
 
-[Private follow counts](../private-follow-counts.md#disclosure-authority) requires native `collection:update`,
+[Private follow counts](../library/private-follow-counts.md#disclosure-authority) requires native `collection:update`,
 `space:manage`, or management of the actual account resolved from its agent, including the account-self branch.
 Outgoing follows/counts belong to the authenticated follower. Anonymous requests are `401`; the actual suspended
 bearer receives `401 invalid_credentials`; missing scope is `403`; concealed targets/management denials are `404`;
@@ -103,7 +103,7 @@ leak through those reads. Measure the unchanged suite before proposing a product
 > real participant completion and no resurrection. Ordinary exact Undo remains governed by shared deletion.
 
 **Finding: unmeasured; full completion is explicitly unavailable in current source.**
-[Lifecycle authority](../library-and-collections.md#lifecycle-and-terminal-erasure) fixes ordinary Undo strictly
+[Lifecycle authority](../library/lifecycle.md#lifecycle-and-terminal-erasure) fixes ordinary Undo strictly
 before the original 720-hour deadline and terminal fencing at T. [Shared deletion](../deletion.md#account-erasure)
 requires cleanup in every role, exact shared-copy locators, actual store-owner minimization and durable completion;
 dispatch, local exhaustion and workflow history deletion establish none of these.

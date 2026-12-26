@@ -7,10 +7,12 @@ import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { displayRating } from '../ratings/question-contract';
 import { PersonalRating, readerStateText } from '../shell/reader-facts';
-import { MatchEvidenceView, ResultRow, localizedLabel, repeatedResultTitles } from './results';
+import { ResultAnalysis } from './result-analysis';
+import { MatchEvidenceView, ResultRow, localizedLabel, repeatedResultTitles, type ResultHit } from './results';
 import {
   discoveryKey,
   isAccountHit,
+  isCatalogueHit,
   isPublicDiscoveryHit,
   type DiscoveryCreditMatch,
   type DiscoveryViewerFact,
@@ -148,7 +150,20 @@ function CreditMatchRow({
   );
 }
 
+function subjectRow(hit: Extract<DiscoveryHit, { summary: { kind: 'subject' } }>): ResultHit {
+  const summary = hit.summary.value;
+  const label = summary.label;
+  return {
+    id: hit.key.id,
+    type: hit.key.kind,
+    ...hit,
+    labels: hit.labels ?? (label ? { [label.language]: label.value } : {}),
+    summary,
+  };
+}
+
 export function DiscoveryResults({
+  analysis,
   headingLevel = 3,
   state,
   locale,
@@ -162,6 +177,7 @@ export function DiscoveryResults({
   creditRoleLabels,
   emptyAction,
 }: {
+  analysis?: boolean;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   scopeType?: string | undefined;
@@ -214,13 +230,8 @@ export function DiscoveryResults({
     );
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
-  const repeatedTitles = repeatedResultTitles(
-    state.page.hits.flatMap((hit) =>
-      isAccountHit(hit) || isPublicDiscoveryHit(hit)
-        ? []
-        : [hit.labels ? localizedLabel(hit.labels, locale).text : (hit.summary.value.label?.value ?? '')],
-    ),
-  );
+  const subjects = state.page.hits.filter(isCatalogueHit).map(subjectRow);
+  const repeatedTitles = repeatedResultTitles(subjects.map((hit) => localizedLabel(hit.labels, locale).text));
   const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
@@ -232,6 +243,16 @@ export function DiscoveryResults({
           {m.discovery_viewer_unavailable({}, messageOptions(locale))}
         </p>
       ) : null}
+      {analysis && (
+        <ResultAnalysis
+          hits={subjects}
+          hitTypes={kinds}
+          locale={locale}
+          yearProperties={yearProperties}
+          factDefinitions={factDefinitions}
+          subjectHrefFor={subjectHrefFor}
+        />
+      )}
       <ul role="list" className="space-y-1" data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
@@ -292,7 +313,6 @@ export function DiscoveryResults({
             );
           }
           const summary = hit.summary.value;
-          const label = summary.label;
           const facts = viewerRows.get(discoveryKey(hit));
           const contextLists = hit.contexts
             ? [
@@ -312,13 +332,7 @@ export function DiscoveryResults({
                 librarySignedIn={librarySignedIn}
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
-                hit={{
-                  id: hit.key.id,
-                  type: hit.key.kind,
-                  ...hit,
-                  labels: hit.labels ?? (label ? { [label.language]: label.value } : {}),
-                  summary,
-                }}
+                hit={subjectRow(hit)}
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}
@@ -350,7 +364,7 @@ export function DiscoveryResults({
               ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">
-                  {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
+                  {renderPersonal(hit, summary.label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
                 </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (

@@ -202,7 +202,7 @@ Home's selected-question filter is limited to its already admitted lane windows 
 predicate or claim population coverage. The Home cursor binds the current question revision and full viewer
 selection; no substitute Search Source or observation is introduced.
 
-The approved [public facet discovery contract](../../../../docs/search-facets.md) is the single owner of the
+The approved [public facet discovery contract](../../../../docs/search/facets.md) is the single owner of the
 count-free continuation wire, with types in `facet-discovery-contract.ts`. The public service consumes
 `facet-discovery-runtime.ts`: it admits the entire request, authenticates per-property confidential cursors,
 resolves immutable native captures and requests one atomic native sibling page. It never calls the sampled
@@ -437,7 +437,7 @@ The version-1 `search` account-erasure wakeup is registered in the existing work
 indexing-config return. It validates native envelopes, rereads the exact Access obligation, persists Search's
 account-home progress and enqueues the participant on the effects queue. Missing configuration stays pending even
 when indexing is disabled. This is not final participant closure. The
-[implementation contract](../../../../docs/search-index-erasure-plan.md#brief-actual-account-erasure-participation-and-all-copy-closure)
+[implementation contract](../../../../docs/search/proposals/index-erasure.md#brief-actual-account-erasure-participation-and-all-copy-closure)
 requires owner inventory with source-disposition and receiving receipts, plus the existing identity
 participant's durable writer guard. The delivered native Source page and terminal-proof ports are consumed
 from their canonical module paths. `SubjectSource.read/count`, Semantic local erasure and callback
@@ -754,7 +754,7 @@ store, restore an Actor, substitute generic Source locators for admission or mod
 
 One ordered owner step admits quota 1..99 and quota+1 <= budget <= 100, within the supplied candidateKeys
 reservation. Every raw key, duplicate, reject, lookahead and reread is charged; unused lookahead never advances
-coveredThrough. All [filtered-list budgets](../../../../docs/filtered-lists.md#cost) still apply: direct
+coveredThrough. All [filtered-list budgets](../../../../docs/search/filtered-list-cost.md#cost) still apply: direct
 `min(600,6s+3)` candidates and at most three refill rounds, ready `2s+2`, composed 16 reads/128 total slots, with
 their independent work axes. The returned receipt settles the actual supplied root once. Native Source
 availability and Library's missing admitted preparation fields/ports remain explicit integration dependencies.
@@ -1747,7 +1747,7 @@ document types keep the individual transport and visibility checks. See the
   partial implementation, not a privacy-safe aggregate; approximate/as_of and zero/row-length substitutes are not
   permitted. Future safe aggregates require separately admitted complete disclosure dependencies
   and query-level privacy acknowledgement. The adopted count-free discovery wire is owned by
-  [Public facet discovery](../../../../docs/search-facets.md); it does not make this preview complete.
+  [Public facet discovery](../../../../docs/search/facets.md); it does not make this preview complete.
 - Resource-language refinement reuses that wire: the page requests `schema:inLanguage` in its one aggregate facet
   page at size 10, then continues one property at a time within the existing 64-cursor window. Its option predicate
   omits only the selected resource-language facet; Search retains that selection and every authored Boolean
@@ -2138,7 +2138,7 @@ source key equality, copy completeness, late-write pruning or erasure. No name/U
   state, current source and disclosure dependencies, summaries, preparation frontier/result writes when needed.
 - Bound: derive page work for filter + source + order, then aggregate the composed page (16 distinct reads,
   128 total output slots). Each page/step supplies the internal cost object and harness evidence specified by
-  [Filtered lists](../../../../docs/filtered-lists.md#cost). Otherwise use admitted bounded preparation or reject
+  [Filtered lists](../../../../docs/search/filtered-list-cost.md#cost). Otherwise use admitted bounded preparation or reject
   before enumeration. No raw candidate256 or fixed-home sweep requirement is carried forward.
 - Decision: execute compatible installed Book TypeLists through one native page request. Share the request's
   authority and immutable publication inputs across the lists. Read each current Subject and summary key once per

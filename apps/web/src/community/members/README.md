@@ -180,7 +180,7 @@ route and `admin-api.ts`; `/home/edge/projects/rezics/rezics/apps/web/features/r
 
 Open Members from Community in Manage Realm. A ready roster supplies the Realm name and authorizes the return
 to `/realms/$id/manage?section=community`. All other states link to the public Realm by ID without preloading it.
-A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages)
+A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages-before-the-rebuild)
 found that public navigation displaced the first management input on phones. Put the Account lookup and
 roster directly below the title. Keep the section rail in Manage Realm. This destination has one roster.
 

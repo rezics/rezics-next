@@ -552,7 +552,7 @@ deduplication, freshness witness and continuation semantics belong to the indepe
 this document does not choose a query algorithm. Its implementation must provide an anchored eligibility
 probe for subject targets and bounded pages for these two routes before those paths can land. Do not
 implement scans or an unreviewed query engine to fill this dependency. Refer also to
-[dynamic Collections](dynamic-collections.md) and [library query research](research/library-query-bulk.md).
+[dynamic Collections](library/dynamic-collections.md) and [library query research](research/library-query-bulk.md).
 
 ## Configuration, publication and Access
 
@@ -1011,6 +1011,6 @@ The authoritative row remains zones.zone. resource-store.ts owns its SQL: readZo
 
 Access owns paged resource-grant minimization; Content owns committed order scope and exact reversal evidence; History owns Zone receipt/outbox/work dispositions and physical closure; Accounts supplies the committed terminal barrier, captured owner evidence and its copy minimization. Each exact receiving interface remains pending delivery. Minimize configuration/history/mount/owner/preparation copies through their owners; keep protected originals and reversal locators until their disposition commits. Replay must not restore payload or reveal old receipt responses. No retention or account completion is inferred from an empty cursor or receipt status. Backup expiry remains separate.
 
-Register Zone lifecycle events through the existing event composition with only ID, revision and needed decision metadata; never owner links or payload. Do not emit a second event on replay or enqueue destructive work on takedown. Owned-resource indexes and cursors remain keyed by Zone home/owner and current security evidence; attribution alone is not authority. Read and preparation bounds follow [Filtered lists](filtered-lists.md#cost): at most 16 shared reads and 128 output slots, with separate current probes for up to 16 scopes and 16 mounts.
+Register Zone lifecycle events through the existing event composition with only ID, revision and needed decision metadata; never owner links or payload. Do not emit a second event on replay or enqueue destructive work on takedown. Owned-resource indexes and cursors remain keyed by Zone home/owner and current security evidence; attribution alone is not authority. Read and preparation bounds follow [Filtered lists](search/filtered-list-cost.md#cost): at most 16 shared reads and 128 output slots, with separate current probes for up to 16 scopes and 16 mounts.
 
 Cleanup growth still requires native two-connection COMMIT/ROLLBACK schedules and fixed selected-work growth across 64/512/4096 unrelated Zones and independently growing histories, copies, viewers, preparation and grants. Those outcomes remain unproved by this adoption. The relevant general owner contracts are [Deletion](deletion.md), [semantic deletion](../services/kernel/src/semantic/deletion-contract.md#ordinary-owner-issued-purge-authority) and [History](../services/kernel/src/history/README.md).

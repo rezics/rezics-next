@@ -127,7 +127,7 @@ and the actual Library read before assigning a cause. Never trade away proof of 
 The [chapter comparison](../development/performance/web-visits.md#does-a-faster-part-path-help-the-reader)
 also removed 72 SQL submissions on each Next without establishing a faster stable paragraph.
 All four sessions lacked proof on the final changed-publication visit. Close that observation
-gap separately from timing. The existing [mixed workload](../goals/performance.capabilities.md#product-mix)
+gap separately from timing. The existing [mixed workload](../areas/performance.capabilities.md#product-mix)
 has no dedicated save-to-next-visit family. Keep its original denominator and add an
 independent return observation before drawing conclusions about reading.
 
@@ -137,7 +137,7 @@ Use **one retained, approved environment and two visits**. Start with the existi
 [release sequence](../scope.md#release-sequence). Reuse the [edition and reading journey](../development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
 and [author and guest checks](../development/performance/web-visits.md#j5-and-j6--author-and-guest-observations).
 Keep fixtures clearly separated from contributed inventory. These are proposed diagnostics.
-The existing [acceptance criteria](../goals/performance.md#acceptance) remain in force.
+The existing [acceptance criteria](../areas/performance.md#acceptance) remain in force.
 
 1. **Inventory before timing.** Have an editor identify same-title works, a translated
    edition, a catalogue-only title and a serial with two releases. Include an ambiguous

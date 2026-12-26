@@ -25,7 +25,7 @@ findings share work and must not be added together as independent savings.
 The owning rules are [architecture](../architecture.md), especially its one-authority and
 static-ceiling rules, [viewer actions](../viewer-actions.md), [catalogue editing](../catalogue-editing.md),
 [filtered lists](../filtered-lists.md), [subject pages](../subject-pages.md) and
-[retained entry metadata](../library-import-entry-metadata.md). Ownership follows
+[retained entry metadata](../library/import-entry-metadata.md). Ownership follows
 [scope](../scope.md): Web owns browser infrastructure, Semantic owns catalogue contracts,
 Commerce owns Library persistence and Performance owns cost verification. The package READMEs
 separate vocabulary/validation, inert composition, conversion, client declarations,

@@ -23,7 +23,7 @@ import {
   checkWorkspaceClosure,
   reusableCommand,
   sharedCheckInput,
-} from '../tools/goal/src/check-results.ts';
+} from './check-results.ts';
 import { CHECK_HOST_RUNS_ROOT, recognizeCheckHostRun } from './check-placement.ts';
 import { gitList } from './check-source.ts';
 import { repositoryBun } from './remote-check.ts';
@@ -57,9 +57,6 @@ const sharedPaths = [
   'services/auth/scripts/database.ts',
   'services/kernel/scripts/database.ts',
   'services/kernel/db/search/opensearch',
-  'tools/goal/src/test-environment.ts',
-  'tools/goal/src/native-unit-context.ts',
-  'tools/goal/defaults.json',
   '.github/workflows',
 ];
 const crossWorkspaceInputs: Record<string, string[]> = {

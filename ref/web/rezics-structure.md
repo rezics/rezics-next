@@ -66,7 +66,7 @@ inventory that includes non-member operators. Until then enter from each eligibl
 
 ### Two uses of Questions
 
-A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/subject-pages.md#subject-discussion-and-questions).
+A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/catalogue/community.md#subject-discussion-and-questions).
 The link opens the questions in that Subject's feed. The reader can still share the filtered address.
 A Realm manager who sets a scoring criterion uses Publishing and opens `/realms/$id/questions`. Returning
 to the editor after a refusal must preserve the proposed wording for the same authorized manager.
@@ -89,7 +89,7 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
 Contributors can check the history against current proposals, inspect a cited field and compare Global with
 the selection in a particular Context. From the encyclopedia an author can also review
-[withdrawn proposals](../../docs/catalogue-editing.md#prepare-and-recover-an-authored-contribution)
+[withdrawn proposals](../../docs/catalogue/text.md#prepare-and-recover-an-authored-contribution)
 and check the restore deadline for each one. The import queue is scoped to a source and a Context. Don't use its
 counts as an estimate of pending contributions across the encyclopedia.
 
@@ -121,7 +121,7 @@ posting rates need new definitions and reads. Avoid converting categories into p
 
 Start with current state. Show a disclosed member total, publication status or reaction summary where available.
 Unknown, partial, delayed and withheld values have different meanings. Use zero only for a confirmed zero.
-Keep [private follower counts](../../docs/private-follow-counts.md) separate from membership and readership.
+Keep [private follower counts](../../docs/library/private-follow-counts.md) separate from membership and readership.
 
 | Question | Available evidence and next action |
 | --- | --- |

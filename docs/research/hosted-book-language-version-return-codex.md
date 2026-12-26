@@ -1,7 +1,7 @@
 # Returning to an exact Hosted Book chapter across languages and releases
 
 CI-RESEARCH-04 · 2026-12-03 · Open research for Reader and Content.
-[Improvement queue](../development/continuous-improvement.md#active-and-ready-increments) ·
+[Improvement queue](https://github.com/rezics/rezics-next/blob/d9760319e379be5640f2569e219ce64dc14bb38d/docs/development/continuous-improvement.md#active-and-ready-increments) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/fd84eedfdee4f57028b7feca38c0122dc72a5d17).
 
 A reader can return to an exact published chapter in one language while the interface uses another. Current

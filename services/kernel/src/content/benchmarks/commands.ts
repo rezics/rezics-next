@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { BenchmarkCommand } from '@rezics/document/benchmarks';
-import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
+import { benchmarkOptions } from '../../benchmarks/availability.ts';
 import {
   preflightCommandReceipt,
   principalCommandIdentity,
@@ -26,6 +26,7 @@ import {
   choices,
   compact,
   evaluate,
+  https,
   invalid,
   pair,
   query,
@@ -40,6 +41,8 @@ import {
 } from './model.ts';
 import version from './version.sql';
 import publish from './publish.sql';
+import report from './report.sql';
+import withdrawReport from './withdraw-report.sql';
 import lock from './lock.sql';
 import withdraw from './withdraw.sql';
 import retract from './retract.sql';
@@ -48,7 +51,7 @@ import respond from './respond.sql';
 import capacity from './capacity.sql';
 import addEntry from './add-entry.sql';
 
-type Change = Exclude<BenchmarkCommand, { kind: 'publish' | 'match' }>;
+type Change = Exclude<BenchmarkCommand, { kind: 'publish' | 'match' | 'report' | 'withdrawReport' }>;
 function missing(): never {
   throw new KnowledgeNotFoundError();
 }
@@ -97,10 +100,10 @@ async function amend(tx: CommandTransaction, v: Version, author: string, c: Chan
   if (usage.rows[0]!.used >= 1024) throw new RevisionPreconditionError();
   const fields = { version: id, id: Bun.randomUUIDv7(), author, task: c.task };
   if (c.kind === 'run') {
-    if (!canRunBenchmarks(author)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(author);
+    if (!providers) throw new ContentForbiddenError();
     if (info.mode === 'reported' || (info.mode === 'arena') !== !!c.opponent) invalid();
     if (c.opponent) verifyPair(c.target, c.opponent);
-    const providers = listBenchmarkProviders();
     for (const model of [c.target, c.opponent, info.judge]) {
       if (
         model &&
@@ -163,24 +166,29 @@ export async function changeBenchmark(
     });
     if (replay) return replay;
   }
-  const selected =
-    command.kind === 'publish'
-      ? null
-      : await withReadTransaction(
-          deps.pool,
-          async (client) => (await query<Version>(client)(version, { id: command.id, viewer: account })).rows[0],
-          deadline,
-        );
-  if (command.kind !== 'publish' && !selected) missing();
+  const independent = command.kind === 'publish' || command.kind === 'report' || command.kind === 'withdrawReport';
+  const selected = independent
+    ? null
+    : await withReadTransaction(
+        deps.pool,
+        async (client) => (await query<Version>(client)(version, { id: command.id, viewer: account })).rows[0],
+        deadline,
+      );
+  if (!independent && !selected) missing();
   const owner = selected?.owner_id ?? account;
   const route = routeOf(owner) ?? missing();
-  const id = selected?.id ?? Bun.randomUUIDv7();
+  const id = command.kind === 'withdrawReport' ? command.id : (selected?.id ?? Bun.randomUUIDv7());
+  if (command.kind === 'report') {
+    if (command.source) https(command.source);
+    if (new Set(command.results.map((row) => row.releaseId)).size !== command.results.length) invalid();
+  }
   if (command.kind === 'publish') validateVersion(command);
   let match: Run | undefined;
   if (command.kind === 'match') {
-    if (!canRunBenchmarks(account)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(account);
+    if (!providers) throw new ContentForbiddenError();
     if (selected?.info.mode !== 'arena') invalid();
-    const candidates = listBenchmarkProviders().filter((p) => p.outputType === selected.info.outputType);
+    const candidates = providers.filter((p) => p.outputType === selected.info.outputType);
     const available = await visibleSet(
       deps,
       candidates.map((p) => p.releaseId),
@@ -222,7 +230,15 @@ export async function changeBenchmark(
     ...base,
     async prepare(attempt) {
       if (command.kind === 'publish') await verify(deps, command, command.tasks, [], deadline);
-      else if (command.kind !== 'withdraw' && command.kind !== 'retract')
+      else if (command.kind === 'report')
+        await verify(
+          deps,
+          command,
+          [],
+          command.results.map((row) => row.releaseId),
+          deadline,
+        );
+      else if (command.kind !== 'withdraw' && command.kind !== 'withdrawReport' && command.kind !== 'retract')
         await verify(deps, selected!.info, selected!.tasks, releases, deadline);
       return base.prepare!(attempt);
     },
@@ -254,6 +270,20 @@ export async function changeBenchmark(
             tasks: jsonParameter(tasks),
           }),
         );
+      } else if (command.kind === 'report') {
+        const { kind, subjectId, visibility, ...evidence } = command;
+        requireChange(
+          await query<{ id: string }>(tx)(report, {
+            id,
+            owner,
+            route,
+            subject: subjectId,
+            public: visibility === 'public',
+            evidence: jsonParameter(evidence),
+          }),
+        );
+      } else if (command.kind === 'withdrawReport') {
+        if (!(await query<{ id: string }>(tx)(withdrawReport, { id, owner, route })).rowCount) missing();
       } else await amend(tx, selected!, account, command.kind === 'match' ? match! : command);
       return { events: [{ type: 'com.rezics.content.benchmark.changed.v1', subject: id, data: {} }], value: { id } };
     },

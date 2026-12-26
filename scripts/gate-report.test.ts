@@ -13,20 +13,6 @@ const selected: Workspace = {
   directory: 'apps/selected',
   checkScript: 'bun test',
 };
-const controlOnly: RemoteGateGroupReport = {
-  groupIndex: 0,
-  workspaces: [],
-  controlPlane: true,
-  exitCode: 0,
-  report: decodeGateReport(
-    JSON.stringify({
-      workspaces: [],
-      controlPlane: { passed: true, durationSeconds: 0.5, host: 'check-a' },
-    }),
-  ),
-  launched: true,
-};
-
 function outcome(workspace: Workspace, host = 'check-a', passed = true): WorkspaceOutcome {
   return {
     name: workspace.name,
@@ -51,22 +37,18 @@ function unknownOutcome(workspace: Workspace): WorkspaceOutcome {
   };
 }
 
-function rawReport(workspaces: unknown[] = [outcome(selected)], controlPlane?: unknown): string {
-  return JSON.stringify({
-    workspaces,
-    ...(controlPlane === undefined ? {} : { controlPlane }),
-  });
+function rawReport(workspaces: unknown[]): string {
+  return JSON.stringify({ workspaces });
 }
 
 function group(
   workspaceList: Workspace[],
   reportText: string | null,
-  options: { controlPlane?: boolean; exitCode?: number; groupIndex?: number; launched?: boolean } = {},
+  options: { exitCode?: number; groupIndex?: number; launched?: boolean } = {},
 ): RemoteGateGroupReport {
   return {
     groupIndex: options.groupIndex ?? 0,
     workspaces: workspaceList,
-    controlPlane: options.controlPlane ?? false,
     exitCode: options.exitCode ?? 0,
     report: decodeGateReport(reportText),
     launched: options.launched ?? true,
@@ -134,31 +116,27 @@ describe('remote gate group report accounting', () => {
     expect(result.result.workspaces).toEqual([unknownOutcome(selected), outcome(other, 'check-b')]);
   });
 
-  test('a requested control-plane result is required for a zero exit', () => {
-    const result = aggregateRemoteGateReports([group([], JSON.stringify({ workspaces: [] }), { controlPlane: true })]);
-
+  test('an unexpected group result fails closed even with complete workspace outcomes', () => {
+    const report = JSON.stringify({ workspaces: [outcome(selected)], unrelated: { passed: true } });
+    const result = aggregateRemoteGateReports([group([selected], report)]);
     expect(result.exitCode).toBe(1);
-    expect(result.result.controlPlane).toEqual({ passed: false, durationSeconds: 0, host: 'unknown' });
+    expect(result.result.workspaces).toEqual([unknownOutcome(selected)]);
   });
 
-  test('valid selected-only and control-only reports retain success', () => {
-    const selectedResult = aggregateRemoteGateReports([group([selected], rawReport([outcome(selected)]))]);
-    const controlResult = aggregateRemoteGateReports([controlOnly]);
-
-    expect(selectedResult.exitCode).toBe(0);
-    expect(selectedResult.result).toEqual({ workspaces: [outcome(selected)] });
-    expect(controlResult.exitCode).toBe(0);
-    expect(controlResult.result).toEqual({
-      workspaces: [],
-      controlPlane: { passed: true, durationSeconds: 0.5, host: 'check-a' },
-    });
+  test('a complete report succeeds when the other group has no assigned work', () => {
+    const result = aggregateRemoteGateReports([
+      group([selected], rawReport([outcome(selected)])),
+      group([], null, { groupIndex: 1, launched: false }),
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(result.result).toEqual({ workspaces: [outcome(selected)] });
   });
 
-  test('an empty unlaunched group needs no report', () => {
+  test('an empty gate cannot qualify a release', () => {
     const result = aggregateRemoteGateReports([group([], null, { launched: false })]);
 
-    expect(result.exitCode).toBe(0);
-    expect(result.result).toEqual({ workspaces: [] });
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toContain('No workspace outcomes were established');
   });
 
   test('a valid failure report keeps its native outcome and exit code', () => {

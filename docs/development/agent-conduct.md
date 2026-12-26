@@ -1,6 +1,6 @@
 # Agent conduct
 
-These rules apply to Goal authors, owners, execution units and native subagents. [Direct ownership](ownership.md)
+These rules apply to managers, owners and subagents. [Direct ownership](ownership.md)
 
 ## Assigned work
 
@@ -9,8 +9,8 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 - Follow [phase ownership](delivery.md#implementation-and-acceptance) and [check selection](verification.md#check-selection-and-failures).
   Update affected assertions in the assigned acceptance phase and respect frozen files.
-- Use the open session and a long yield for foreground commands. For asynchronous wrapper checks, return the check
-  ID and let the controller wake the session.
+- Keep a foreground command in the open session. For a check running on another host, save its receipt
+  and [recover the result](../../scripts/README.md) before reporting an outcome.
 - Apply [test value](verification.md#test-value) to the cases you encounter while changing behaviour. Reuse
   existing evidence, close distinct gaps and clean up ineffective checks. Keep [review stories](storybook.md)
   at rest. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) for execution.
@@ -18,9 +18,8 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Blockers and handoff
 
-- Report blockers through Goal. Lead with both conflicting requirements, the first error after configured retries
-  or the operation missing authorization. Ask the evidence owner through the native inbox. Route tool or environment
-  incidents you did not cause only to the controller's configured receiver. Unattended sessions use Goal for questions.
+- Route blockers through the [dispatching manager](delivery.md#worker-questions). Identify conflicting
+  requirements, the first failing operation or missing authorization. Continue independent work.
 - Committed dev source can land during shared check infrastructure failure. Name unreached checks and their errors.
   Missing receipts remain pending. Report cancellation, physical cleanup and authorization separately.
 - Summarize changes, decisions and outstanding verification in the existing channel. Flag edits outside declared paths.
@@ -33,7 +32,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
   decisions and dependencies needed to act. Name a specific check when it would resolve an open question.
   [Delivery](delivery.md) · [Limits](#limits)
 - Rewrite a retry brief around the new fact. Change the approach or split the work after two attempts with the same failure.
-- Freeze files only for cross-Goal contracts. Leave tests writable when the brief changes their asserted behaviour.
+- Freeze files only for cross-area contracts. Leave tests writable when the brief changes their asserted behaviour.
 - Brief a guard only with its prevented defect, untrusted input boundary and the reason repair in place is impossible.
   Otherwise brief the repair.
 
@@ -46,7 +45,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Research
 
-- Research before designing abstractions shared by two or more Goals, security, identity, money, data integrity,
+- Research before designing abstractions shared by two or more areas, security, identity, money, data integrity,
   public contracts and formats, performance-critical structures and hard-to-reverse changes.
 - Owners inspect their references. Use one researcher from the authorized Codex pool for a named decision by default.
   Justify additional research. Native subagents share the unit worktree.
@@ -61,11 +60,17 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Owners and subagents
 
-- Give helpers the files, question and deliverable. They return findings and reuse established evidence.
-- Reactivate finished helpers with `followup_task` and verify they are running before waiting for a new deliverable.
-- Schedule periodic wakes only when each can produce a decision or landed work.
+- Keep small tasks with the parent. [Discuss open outcomes](delivery.md#before-assigning-work) and read
+  the full reply before assigning implementation. Reuse active owners and [existing decisions](delivery.md#reuse-a-decision).
+- Follow [visible dispatch and continuity](delivery.md#visible-dispatch-and-continuity). Managers and owners
+  can open a native thread when authorized and the work needs its own owner. Give each helper the files,
+  outcome and [return path](delivery.md#worker-questions). Omit standing instructions and reminders.
+- Prefer `fork_turns="none"` for independent work. Use `fork_turns="all"` if reconstructing essential
+  discussion would be costly. Use `followup_task` to resume an existing helper.
+- Use the [project model](../../.codex/config.toml) for implementation, parallel work and review.
+  Choose reasoning effort based on complexity, uncertainty and consequences. Reassess as evidence changes.
 
 ## Limits
 
-Use the configured `policy.prompt`, `policy.brief`, `policy.guidance` and `policy.manager` limits for rendered prompts,
-briefs, summaries, blocker reports, retries, handoffs and continuations. [Goal defaults](../../tools/goal/defaults.json)
+Link the relevant owner sections. Keep worker instructions short and task-specific.
+Use the [documentation budgets](../budgets.json) for tracked instructions.

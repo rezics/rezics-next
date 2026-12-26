@@ -46,7 +46,7 @@ treat labels as untrusted input.
    the bundled definition `release` and resolves each binding to a compatible draft Type. The private
    `source` gives the file and optional component pointer. A package release lists the selected files
    and their top-level AssetVersions. Its contents do not imply installation prerequisites.
-4. Check the [Catalogue rules](../definitions/README.md#creative-assets-and-packages). Review names,
+4. Check the [Catalogue rules](../definitions/docs/software.md#creative-assets-and-packages). Review names,
    language, role, version and technical measurements. Reuse existing identities when appropriate.
    Add independent evidence for creators, rights, attribution, previews and compatibility. No ownership
    or license is inferred from bytes.

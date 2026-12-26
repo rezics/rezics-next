@@ -25,8 +25,8 @@ upper two-column region until the tabs take over. At 390 px, cover, title/byline
 Library state and Collection controls. At `1165b3679a247` each control measured 366 × 44 px on the phone and
 245.75 × 44 px on the 1440 px desktop. The phone Collection drawer returned focus on Escape. Below the tabs the
 overview showed the first author, related works, ratings and community reviews. The Atlas fixture at
-`dad75d0e4d0f4` showed ten opening reviews at both widths. [Subject layout](../subject-pages.md#reading-first-overview)
-· [Mounted fixture matrix](../development/detail-page-story-acceptance.md#book)
+`dad75d0e4d0f4` showed ten opening reviews at both widths. [Subject layout](../catalogue/overview.md#reading-first-overview)
+· [Mounted fixture matrix](../development/storybook/subject-outcomes.md#book)
 
 Match the reference at first load, then activate the actual control. The first review page and the expanded review
 answer different questions. Measure the controls themselves, follow a tab through its href, return, and compare
@@ -65,7 +65,7 @@ section anchor, and let Search's existing window history identify previously vis
 - **Reader and Library.** The November 30 native Reader run followed a selected published French body, returned
   through history, and resumed that occurrence from Library Continue. A reading checkpoint identifies the exact
   publication and occurrence. Replacing it with a Search query would lose the reader's place.
-  [Reader contract](../../apps/web/src/books/reader/README.md) · [Library Continue](../library-continue.md)
+  [Reader contract](../../apps/web/src/books/reader/README.md) · [Library Continue](../library/continue.md)
 - **Community.** The publications shelf has its own node, cursor and heading. The mounted regression checks the
   host address, parsed Book query, removal of the dialog and the surviving publications heading. It uses the
   production shell and Space page with supplied data. A Search miss or an unavailable read still needs the same

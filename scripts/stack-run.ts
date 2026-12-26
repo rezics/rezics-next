@@ -54,13 +54,6 @@ import {
   recognizeCheckHostRun,
   type CheckHostRecognitionDisposition,
 } from './check-placement.ts';
-import {
-  nativeUnitContext,
-  NATIVE_UNIT_CONTEXT_VARIABLE,
-  NATIVE_UNIT_RUN_VARIABLE,
-} from '../tools/goal/src/native-unit-context.ts';
-import { observeNativeUnitContext } from '../tools/goal/src/native-units.ts';
-
 export type StackRun = {
   label: string;
   /** The workspace root; the whole checkout is copied to the host. */
@@ -106,15 +99,12 @@ export function testKeepsFiles(args: string[]): boolean {
 
 const SHARED_HOSTS = join('.temp', 'goal', 'remote-check-hosts.json');
 
-/** Managed workers carry a task id and native units carry their registered context. */
-export function isWorker(env: Environment): boolean {
-  return Boolean(nativeCheckContext(env) || env.GOAL_TASK_ID);
+function staleUnitContext(env: Environment): boolean {
+  return env.REZICS_NATIVE_UNIT_CONTEXT !== undefined || env.REZICS_NATIVE_UNIT_RUN_ID !== undefined;
 }
 
-/** The approved check transport retains the original unit context; local starts re-observe registration. */
-export function nativeCheckContext(env: Environment, cwd = process.cwd()) {
-  if (env[NATIVE_UNIT_CONTEXT_VARIABLE] === undefined) return undefined;
-  return isCheckHostRun(cwd) ? nativeUnitContext(env) : observeNativeUnitContext(env, cwd);
+export function isWorker(env: Environment): boolean {
+  return Boolean(env.GOAL_TASK_ID) || staleUnitContext(env);
 }
 
 /** The working directory is inside a check host's run directory. Environment variables do not count. */
@@ -163,20 +153,16 @@ export const LOCAL_CONTAINER_REFUSAL =
   'Hand the run to `bun run --cwd services/kernel check <files>`, ' +
   '`bun run --cwd services/auth check <files>`, or root `bun test`.';
 
-/** Whether this worker's brief lists a native or browser acceptance check, so it may run one walk stack. */
+/** Only scoped native or browser checks may run a walk stack. */
 export function walkStackRequired(env: Environment): boolean {
   return walkAcceptanceId(env) !== undefined;
 }
 
-/** Return the scoped walk owner only when its brief names the required acceptance. */
-export function walkAcceptanceId(
-  env: Environment,
-  required?: 'native' | 'browser',
-  cwd = process.cwd(),
-): string | undefined {
-  const native = nativeCheckContext(env, cwd);
-  const id = native?.unit ?? env.GOAL_TASK_ID;
-  const requires = native?.requires ?? (env.GOAL_ACCEPTANCE_REQUIRES ?? '').split(',');
+/** Return the scoped walk owner only when the requested acceptance is enabled. */
+export function walkAcceptanceId(env: Environment, required?: 'native' | 'browser'): string | undefined {
+  if (staleUnitContext(env)) return undefined;
+  const id = env.GOAL_TASK_ID;
+  const requires = (env.GOAL_ACCEPTANCE_REQUIRES ?? '').split(',');
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(id)) return undefined;
   const allowed = requires.some((item) => (required ? item === required : item === 'native' || item === 'browser'));
   return allowed ? id : undefined;
@@ -247,8 +233,7 @@ function remoteReason(run: StackRun, env: Environment): string | { hostsFile: st
 }
 
 /**
- * Runs the command on host a or b and returns its exit code. Null means the process is already in an approved remote
- * run directory; it never means an unavailable host may fall back to this machine.
+ * Runs the command on a performance-approved host. Null means the process already has physical check-host admission.
  */
 export async function runOnCheckHost(
   run: StackRun,
@@ -256,6 +241,7 @@ export async function runOnCheckHost(
   runRemote: (options: RemoteCheck, signal: AbortSignal) => Promise<number> = remoteCheck,
   recognize: (cwd: string) => CheckHostRecognitionDisposition = recognizeCheckHostRun,
 ): Promise<number | null> {
+  if (staleUnitContext(env)) throw new Error('stack-run: unsupported native unit context');
   validateEstimateMs(run.estimateMs);
   const recognition = recognize(run.cwd);
   if (recognition.outcome === 'admitted') {
@@ -337,16 +323,7 @@ export async function runOnCheckHost(
           hostsFile: reason.hostsFile,
           workspace: run.root,
           cwd: relative(resolve(run.root), resolve(run.cwd)) || '.',
-          command: [
-            ...(env[NATIVE_UNIT_CONTEXT_VARIABLE]
-              ? ['env', `${NATIVE_UNIT_CONTEXT_VARIABLE}=${JSON.stringify(nativeCheckContext(env))}`]
-              : []),
-            ...(env[NATIVE_UNIT_RUN_VARIABLE]
-              ? ['env', `${NATIVE_UNIT_RUN_VARIABLE}=${env[NATIVE_UNIT_RUN_VARIABLE]}`]
-              : []),
-            ...(profile ? ['env', `GROWTH_PROFILE=${profile}`] : []),
-            ...run.command,
-          ],
+          command: [...(profile ? ['env', `GROWTH_PROFILE=${profile}`] : []), ...run.command],
           ...(run.slots === undefined ? {} : { slots: run.slots }),
           ...(run.estimateMs === undefined ? {} : { estimateMs: run.estimateMs }),
           ...(priority === undefined ? {} : { priority }),

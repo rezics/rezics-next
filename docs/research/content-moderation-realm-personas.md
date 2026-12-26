@@ -1,6 +1,6 @@
 # Moderation disclosure across a Realm ban
 
-This operation binding extends [Content's moderation acceptance](../goals/content.md#acceptance)
+This operation binding extends [Content's moderation acceptance](../areas/content.md#acceptance)
 and the [moderation Cost map](content-quality-moderation.md#cost-and-growth-map) with
 [`moderation-realm-boundaries-http.test.ts`](../../services/kernel/test/content/moderation-realm-boundaries-http.test.ts).
 Its private [fixture](../../services/kernel/test/content/support/moderation-realm-boundaries-http-fixture.ts)

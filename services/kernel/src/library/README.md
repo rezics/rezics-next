@@ -1,6 +1,6 @@
 ## Live Library records
 
-[Record audiences](../../../../docs/library-and-collections.md#public-and-private-records) live with each producer.
+[Record audiences](../../../../docs/library/visibility.md#public-and-private-records) live with each producer.
 `GET /v1/libraryRecords` selects owner entries by state and audience. Owner Everything uses the native member index
 when other facts can support membership. `GET /v1/accounts/:accountId/libraryRecords` always selects public
 entries. Both readers bind the selector and reader to a sealed cursor, present a bounded window, then compare
@@ -8,7 +8,7 @@ a fresh source observation before returning. Membership grants no Subject access
 entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
 under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
 
-[`GET /v1/workAudience?subjectId=…`](../../../../docs/library-and-collections.md#public-statuses-on-a-work)
+[`GET /v1/workAudience?subjectId=…`](../../../../docs/library/visibility.md#public-statuses-on-a-work)
 uses the Collections read gate and returns a private, non-cacheable response even for an anonymous request.
 Omit `role` for both totals with up to three people each. Select `active` or `planned` for pages of twenty.
 A signed-in reader with personal Library access and `follow:list` can add `following=true` to a selected
@@ -25,7 +25,7 @@ the population, Subject and private Follow admission
 before returning. The two-person preview below has a separate purpose and never supplies a total.
 
 `GET /v1/followedLibraryRecords?subjectId=…` returns a private, non-cacheable preview of
-[public states on one exact Subject](../../../../docs/library-and-collections.md#public-statuses-from-people-you-follow).
+[followed readers](../../../../docs/library/visibility.md#public-statuses-from-people-you-follow).
 It requires `personal_library` with `follow:list` and `collections` with `collection:read`. Take at most twenty
 actor edges in the caller's existing Follow order. Verify exact Subject access, current account binding,
 profile visibility and public state. Probe the full Library entry primary key per person, grouped by active
@@ -191,7 +191,7 @@ commands, currentness and disclosure remain Library-owned. Semantic's disclosed 
 FULL views through Semantic's public summary schema, not a copied DTO.
 [Session operation contracts](performance-contract.md) own journal receipt identity and the native derivation boundary.
 
-Private [consumption statistics](../../../../docs/library-consumption-statistics.md) are mounted
+Private [consumption statistics](../../../../docs/library/consumption-statistics.md) are mounted
 at `GET /v1/libraryConsumptionSummary` through `progress-routes.ts`. The native session table
 maintains owner/subject counters transactionally for completion, corrections and retirement;
 the pure `consumption-statistics.ts` reader returns exact counts and explicit source coverage.
@@ -251,7 +251,7 @@ operations. Score operations are limited to `rating.vote_put` and `rating.vote_d
 meaning is current. Entry and vote command writers remain unchanged.
 The helper adds no HTTP route or generated client DTO; shared response publication remains with Content.
 
-The [owning wire and complete caller cost](../../../../docs/library-and-collections.md) preserve zero and
+The [owning wire and complete caller cost](../../../../docs/library/README.md) preserve zero and
 unavailable disclosure/meaning. Native clear and true absence retain distinct private row/fingerprint evidence;
 clear deliberately maps to an absent score on the unchanged wire. Requested/original/counting identities and
 original/counted revisions retain their native meanings in the retained preparation/read result, while present
@@ -447,15 +447,15 @@ browser, currentness and growth acceptance.
 
 ## Scope and implementation boundary
 
-[Library and Collections](../../../../docs/library-and-collections.md) owns the capability. This README adopts its
+[Library and Collections](../../../../docs/library/README.md) owns the capability. This README adopts its
 required behavior and inventories native code; requirements below do not establish shipped runtime. The shared
-[dynamic](../../../../docs/dynamic-collections.md), [Collection source](../../../../docs/collection-source.md),
-[filtered-list](../../../../docs/filtered-lists.md), [label](../../../../docs/library-labels.md) and
-[profile-consumer](../../../../docs/library-profile-consumers.md) contracts own their respective seams. Indexed
+[dynamic](../../../../docs/library/dynamic-collections.md), [Collection source](../../../../docs/library/collection-source.md),
+[filtered-list](../../../../docs/filtered-lists.md), [label](../../../../docs/library/labels.md) and
+[profile-consumer](../../../../docs/library/profile-consumers.md) contracts own their respective seams. Indexed
 observations and shared source-scoped concurrent identity currentness supersede their older per-page proof/replay,
 whole-selected-slot, universal-key-budget and identity-basis protocols. Shared owners revise their ABIs; Library
 adds no alternate mode or budget. The saved dynamic rule editor is adopted by the
-[Collection editor](../../../../docs/collection-presentation.md). [Platform references on Copies](#platform-references-on-copies)
+[Collection editor](../../../../docs/library/collection-presentation.md). [Platform references on Copies](#platform-references-on-copies)
 support the private `owner.holding.platformId` predicate. Runtime compatibility in `schema:gamePlatform` remains
 a separate catalogue fact.
 
@@ -464,7 +464,7 @@ progress sessions/units/history, follows and published logs have production comm
 listing stores public Collection pairs and counts; it is not personal membership truth.
 
 Personal AniList evidence/reviews in `list_import_anilist` are private and account-leading; the appended owned-graph
-phase erases 100 keys per page, including wrappers and all review/command operands. See [the source contract](../../../../docs/library-import-anilist.md).
+phase erases 100 keys per page, including wrappers and all review/command operands. See [the source contract](../../../../docs/library/import-anilist.md).
 
 Current implementation evidence is narrower than the capability:
 
@@ -770,7 +770,7 @@ A known unlisted Collection remains governed by ordinary known-ID Access, never 
 `NativeCollectionMetadata.outputGeneration` is the selected native generation; `authority='activated_output'`
 selects only the output driver. The native raw-page and original-probe functions are its current consumers;
 canonical factory integration still awaits the shared producers below. `outputPublication` carries the exact native
-`CollectionOutputPublication` locator described in [native capture](../../../../docs/collection-source.md#existing-owner-native-capture-and-custody).
+`CollectionOutputPublication` locator described in [native capture](../../../../docs/library/collection-source.md#existing-owner-native-capture-and-custody).
 The active saved-output identity uses the distinct `active_explicit_output` scope with selected `outputGeneration`,
 `publicationTransactionId` and positive `publicationPosition`, retaining the real curator and existing owner/
 receiving/source binding. Native output hooks stage an immutable receipt under the live Core command callback;
@@ -1085,9 +1085,9 @@ dispatch. Search does not import Library owner SQL or reimplement its native fac
 
 ### Scoped subject-search status
 
-[Owner consumer requirements](../../../../docs/library-owner-queries.md#scoped-subject-search-consumption-required-runtime-pending)
+[Owner consumer requirements](../../../../docs/library/owner-search.md#scoped-subject-search-consumption-required-runtime-pending)
 adopt existing `subject.search` with Library/Collection scope plus all owner/catalogue/text conditions.
-Search's sole `docs/subject-search-conditions.md` contract is pending adoption here; Semantic's one pure request
+The [Search conditions contract](../../../../docs/search/conditions.md) is pending adoption here; Semantic's one pure request
 grammar producer follows its freeze. Verified request/logical-owner authorization bridges, native owner text
 index/analyzer/ranking, complete Source2a/privacy/identity and runtime remain pending. The linked owner section
 owns exact one-Library-scope preparation, Everything basis reuse, Cost and future native evidence requirements.
@@ -1095,7 +1095,7 @@ owns exact one-Library-scope preparation, Everything basis reuse, Cost and futur
 ### Required built-ins and personal space
 
 Use one Collection members service/surface for curated, Everything, state and Liked. Native personal facts remain
-truth. The [native owner plan](../../../../docs/library-owner-queries.md#native-candidate-support-and-complete-observations)
+truth. The [native owner plan](../../../../docs/library/owner-observations.md#native-candidate-support-and-complete-observations)
 owns the ONE private OWNER candidate/support directory, native indexed truth and complete selective dependency/
 repair design, shared by Everything/state/Continue/Liked and admitted owner queries. No per-built-in membership
 cache or copied exact-fact-witness store. Every qualifying producer must insert discovery coverage atomically or establish
@@ -1104,12 +1104,12 @@ candidates lose membership/disclosure immediately under current native checks. L
 detail reads are pure: no repair, header/grant creation, receipt or domain event. The common members GET and the
 precisely admitted subject-search consumer above may start the SAME bounded idempotent derived preparation and
 work intent, keyed by actual viewer, Collection, validated
-filter/sort and accepted release/meaning, under [Dynamic Collections](../../../../docs/dynamic-collections.md#model-and-identity).
+filter/sort and accepted release/meaning, under [Dynamic Collections](../../../../docs/library/dynamic-collections.md#model-and-identity).
 It writes no domain state, header, grant, event or receipt. Members GET preparation returns `202 application/json`,
 exactly `{preparing:true}`, `Retry-After` and owner-private `no-store`; retry the same validated URL and cursor.
 No members, next, operation ID or partial data accompanies `202`. Genuine exhaustion stays
 `200 {members:[],next:null}`; unavailable runtime/work stays `503`. Zone POST remains unchanged.
-[Continue GET](../../../../docs/library-continue.md#http-contract) starts no work; the members exception does not apply.
+[Continue GET](../../../../docs/library/continue.md#http-contract) starts no work; the members exception does not apply.
 The Accounts operational producer uses SERIALIZABLE/current deadline/contention retry, existing command gate,
 request-mode actual Access/current-T finalization and actor-free work-step partition/up-to-two active/unfenced
 account FOR SHARE fences. Atomic intent uses pinned DBOS `enqueueInTransaction` on the SAME pg client as derived
@@ -1133,7 +1133,7 @@ currently supported accepted release digest containing that state. Discovery uni
 including empty states; each native fact retains its own accepted pin and meaning. Digest order expresses neither
 chronology nor semantic compatibility. A materialized header keeps its accepted meaning, a completed public generation
 keeps its own meaning, and an explicit owner rename wins. Public DTOs expose no private pins, predicates or digests.
-[Dynamic Collections](../../../../docs/dynamic-collections.md) owns the detailed contract. Native selection requires
+[Dynamic Collections](../../../../docs/library/dynamic-collections.md) owns the detailed contract. Native selection requires
 its own indexed support access path and later performance proof, never a scan over an owner's releases; that path
 is not implemented.
 
@@ -1208,7 +1208,7 @@ OWNER candidate/support directory and concurrent first-apply rekey custody. Its 
 transactionId AND component/job/epoch/version/scope and every prior removal/addition/fence, current terminal/
 account/source admission and stale destination rejection. Follow-only completion is insufficient; no third
 participant or independent ACK. Consume the semantic scoped concurrent closure through the
-[owner plan](../../../../docs/library-owner-queries.md#shared-operational-identity-and-disclosure-producers);
+[owner plan](../../../../docs/library/owner-observations.md#shared-operational-identity-and-disclosure-producers);
 actual native participant, whole-query Source2a and custody proofs remain required pending.
 
 ### Working Source generation replacement
@@ -1396,7 +1396,7 @@ Frozen refusal, positive reversal, and six-driver custody and growth acceptance 
 
 ### Native owner state-write sequencing
 
-[Owner state-write order](../../../../docs/library-and-collections.md#owner-state-write-order) owns the rule. Entry
+[Owner state-write order](../../../../docs/library/records.md#owner-state-write-order) owns the rule. Entry
 create/update, physical clear and Undo restore must increment one per-account counter in the owner's partition,
 using `UPDATE ... SET seq=seq+1 RETURNING seq` in the same authorized transaction as the fact, receipt, source hooks
 and outbox. Initialization is part of the first authorized write, never GET. Live entries store the result as private
@@ -1417,7 +1417,7 @@ The delivered [`allocateOwnerWriteSeq` contract](owner-write-sequence.md) owns t
 private counter/columns and integrated native set/clear/Undo callers on that same authorized command, including the
 original-keyed clear register. Null is legacy/unsequenced, with no default/backfill.
 Bounded legacy NULL migration/cutover/readiness, epoch consumer and complete terminal/shared-custody cleanup remain separate producers. Existing unsequenced values must not be ordered by dates, transaction UUIDs, source-type positions or fabricated zero.
-The [native cutover plan](../../../../docs/library-owner-queries.md#sequencing-cutover-bounded-cuts-and-native-proof)
+The [native cutover plan](../../../../docs/library/owner-observations.md#sequencing-cutover-bounded-cuts-and-native-proof)
 requires complete authoritative native state-write evidence, exact verified locators and bounded live-write cutover,
 or explicit real owner reassertion. Affected winner/NOT-state/Continue state stays unready; independent complete
 original/presence/label/session/holding paths need not all wait. Fresh supported writers must set real sequences
@@ -1430,7 +1430,7 @@ are integrated for entries, copies, sessions, label assignments and label parent
 a separate sequence stamp, pays automatic trigger work; genuine no-change updates do not. Never disable coverage or
 add a manual duplicate head increment. Multiple row changes can advance the head repeatedly while the state-write
 allocator increments once per successful state write. Complete owner indexes/plans and canonical/source/Content
-version integration remain required under [owner predicates](../../../../docs/library-owner-queries.md).
+version integration remain required under [owner predicates](../../../../docs/library/owner-queries.md).
 
 ### Required filtering, actions and cross-owner dependencies
 
@@ -1450,7 +1450,7 @@ Collection source contract. Bulk preview/execution bind the same admitted filter
 selection, prevent replay effects and retain inspectable partial failures. Existing stub factories satisfy none of these
 runtime obligations; no new bulk/export ABI is defined here.
 
-Use the [native persona contract](../../../../docs/library-continue.md#native-authorization-boundary): no valid
+Use the [native persona contract](../../../../docs/library/continue.md#native-authorization-boundary): no valid
 suspended bearer exists. Suspension advances the authentication floor/fences before Auth revokes sessions. The actual
 pre-suspension token receives `401`, JSON `invalid_credentials`, and
 `WWW-Authenticate: Bearer error="invalid_token"`. Correct-password sign-in receives `403 ACCOUNT_SUSPENDED` with no
@@ -1537,7 +1537,7 @@ A stale revision or changed identity conflicts without overwriting a newer fact.
 | Label definition / label delete in the label contract                            | The owner hides the name and every assignment-derived fact immediately by current parent liveness/revision. A permitted reference exposes only allowed tombstone identity. Undo restores the same label ID/name and only still-valid assignments within the window, with a newer CAS revision.                                                                                                                                                                                                                                                                                         | `label-store.ts` provides native metadata CAS/delete/undo with original 720-hour deadlines and live-name uniqueness. Private point and catalogue reads now hold current account and active home admission through selection. Recreation uses a new ID and can conflict with historic undo.                                                                                                                                                                                                                                                                                                          | Erase the whole private definition and its personal assignments through bounded exact-episode pages; keep no permanent named tombstone or live-cap charge.                                                                                                                                                                                           |
 | Label assignment / unassign in the label contract                                | The owner hides only this assignment immediately. A permitted reference exposes only allowed identity and deleted state. Undo restores the same assignment identity only if its definition is live and current name/capacity constraints permit; it never revives an unrelated definition.                                                                                                                                                                                                                                                                                             | Same-row IDs/slots and `label-assignment-store.ts` provide reservation admission and deleted-parent reclaim. Mounted bounded pages re-admit after enrichment against the current account and the selected home epoch. Restore must reacquire live capacity; reclaimed children never auto-revive.                                                                                                                                                                                                                                                                                                   | Erase the whole private assignment and its fact-index link; its owner/label/subject skeleton is personal.                                                                                                                                                                                                                                            |
 | `published_log` / `DELETE /v1/publishedLogs/:logId`                              | The owner retracts the public snapshot immediately using the current revision. A public reference exposes only `{id, deleted:true}`. Undo is bound to the exact deletion id and revision, preserves the original published values/times and note, and never recopies current session state. The original 720-hour deadline is fixed across retries and restores.                                                                                                                                                                                                                       | A retained in-place episode stores the deletion id, revision and deadline while keeping the original snapshot private for exact Undo. The registered Library worker discovers due episodes through the partition-leading due index and minimizes payload in place. Account terminal purge removes all remaining log rows in bounded pages.                                                                                                                                                                                                                                                          | At ordinary expiry, remove the owner, session, note, state and personal times; keep only the public log id and deleted marker. Account terminal erasure removes the row and cannot be reversed. Retraction advances fact visibility once; purge does not repeat the visibility decrement.                                                            |
-| Session, units, change history, progress head / start, record, complete, abandon | The account owner reads these through existing progress commands/pages while the account is active. Completion and abandonment are factual transitions, not deletion. Entry deletion leaves them available to the owner and a session may continue to support a subject in Everything. Unit removal is an existing progress record with history. Addressed correction and final private retirement follow [occurrence correction](../../../../docs/library-occurrence-correction.md); retired sessions are excluded by indexed live readers. There is no independent history-row Undo. | Retirement preserves private audit rows until account erasure; it does not use abandonment as deletion. Account deletion is terminal at T and must conceal the private graph; there is no account restore to reopen it. The registered account-private eraser exhausts bounded unit/history pages before each session, including retired occurrences; history remains unbounded in total.                                                                                                                                                                                                           | Under account erasure, erase private units/history before sessions and heads. A removed progress unit follows existing correction history until account erasure; do not invent a separate history-row delete API.                                                                                                                                    |
+| Session, units, change history, progress head / start, record, complete, abandon | The account owner reads these through existing progress commands/pages while the account is active. Completion and abandonment are factual transitions, not deletion. Entry deletion leaves them available to the owner and a session may continue to support a subject in Everything. Unit removal is an existing progress record with history. Addressed correction and final private retirement follow [occurrence correction](../../../../docs/library/occurrence-correction.md); retired sessions are excluded by indexed live readers. There is no independent history-row Undo. | Retirement preserves private audit rows until account erasure; it does not use abandonment as deletion. Account deletion is terminal at T and must conceal the private graph; there is no account restore to reopen it. The registered account-private eraser exhausts bounded unit/history pages before each session, including retired occurrences; history remains unbounded in total.                                                                                                                                                                                                           | Under account erasure, erase private units/history before sessions and heads. A removed progress unit follows existing correction history until account erasure; do not invent a separate history-row delete API.                                                                                                                                    |
 | Follow / follow, unfollow                                                        | The owner controls only their outgoing follow. Unfollow is a subscription state change, not deletion or a reason to remove another person's inbound preference. It has no deleted tombstone or undo operation. Account deletion is terminal and immediately ends the owner's access to outgoing state.                                                                                                                                                                                                                                                                                 | `follow-store-apply.sql` retains unfollowed rows; the account-private purge consumer for every state/reason is absent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Erase every outgoing private follow state/reason and account-to-target relation; do not remove another account's inbound follow preference.                                                                                                                                                                                                          |
 
 #### Entry deletion identity and restoration
@@ -1587,7 +1587,7 @@ header unless its owner explicitly requires and documents it. A new
 `POST /v1/libraryEntries/:subjectId:restore` has operation ID `library_entry.restore`, accepts only the closed
 body `{ deletionId, revision }`, uses its own
 `Idempotency-Key`, and returns the normal entry response. `revision` binds the deletion revision in the header.
-Register it with `customMethod` as required by the [HTTP contract](../../README.md#http-contract).
+Register it with `customMethod` as required by the [HTTP contract](../../docs/http.md#http-contract).
 Restore uses the exact stored `subject_id` and current source-read eligibility; redirects affect eligibility only and
 never rewrite `subject_id` or `requested_subject_id`. Reuse existing native scopes, gates and pin validation; add no
 profile, permission or cache authority. Use the existing `library_entry:update` owner authority and `shareAccount`
@@ -1981,7 +1981,7 @@ Fence every producer/apply at T; erase child work before parents and heads/count
 Core/DBOS intent artifacts belong to actual shared-history custody, not a Library JSON scan or extra intent store.
 Missing native producer, redrive, reclamation or store-owner ACK proof stays pending; empty Library rows do not
 establish shared payload erasure. Public complete A retains fixed membership/current disclosure; pending B cannot
-complete from private facts. The [owner plan](../../../../docs/library-owner-queries.md#shared-operational-identity-and-disclosure-producers)
+complete from private facts. The [owner plan](../../../../docs/library/owner-observations.md#shared-operational-identity-and-disclosure-producers)
 owns the design, while this inventory must gain exact native locators with each implementation cut.
 
 | Native data                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Required cleanup and current gap                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2060,7 +2060,7 @@ is used. The fixed empty probes plus one nonempty 64-key page stay below 100 raw
 erasure scope; `erasure-owned-graph.ts` calls it through its existing receipted workflow. It rechecks the exact
 current owner/head and erases independent local work without a second participant or account runtime. Its local
 result never acknowledges Access erasure. Public/previously-public source evidence stays retained in both paths.
-The native factory now exposes the closed [`retireCapture` owner operation](../../../../docs/collection-source.md#native-capture-retirement).
+The native factory now exposes the closed [`retireCapture` owner operation](../../../../docs/library/collection-source.md#native-capture-retirement).
 Ordinary never-public private/unlisted due cleanup calls it before its capture guard. The operation rereads the
 exact capture identity, current owner/incarnation/partition and current source generation under the same live
 Core command and native T. Ordinary eligibility requires the original deletion ID, revision and strict 720-hour
@@ -2396,7 +2396,7 @@ present zero, clear/absence, and row-level unavailable values. Its value-free pa
 `identity`, `currentness`, or `response_limit`. This overlay remains separate from private score ordering. The default
 shelf reader supplies Content's same-RR owner identity/currentness binding for personal-score order. The order remains
 unavailable while its index is being prepared, identity repair is active, or voter standing is ineligible; otherwise
-the owner-selected order is executable as described in [personal-score shelf ordering](../../../../docs/library-personal-score-order.md).
+the owner-selected order is executable as described in [personal-score shelf ordering](../../../../docs/library/personal-score-order.md).
 
 ## Sitemap feeds
 
@@ -2445,7 +2445,7 @@ the request carries a bearer. The account-viewer lifetime does not apply to this
 recovers the checkpoint; confidentiality protects its representation on the wire and its associated-data binding.
 Signed-only cursors and Library-local AES/HMAC wrappers do not satisfy this contract. `sitemap-position.ts` only validates and
 maps the typed checkpoint through the shared helper; it implements no cryptography. This shared helper supersedes
-the research's open token representation question. See [Opaque list cursors](../../README.md#opaque-list-cursors).
+the research's open token representation question. See [Opaque list cursors](../../docs/http.md#opaque-list-cursors).
 
 ## FULL Collection member facts
 
@@ -2571,7 +2571,7 @@ refusal behavior and preserved output. This subsection remains the owner anchor 
   work, universal candidate multiplier or universal raw-key budget. Direct page-bounded execution, prepared indexed
   results or rejection before enumeration must preserve filled/final pages or preparing.
 - Growth check: actual first/deep pages under
-  [the shared three-scale checks](../../../../docs/filtered-lists.md#three-scale-checks), with duplicate histories, stale label parents
+  [the shared three-scale checks](../../../../docs/search/filtered-list-cost.md#three-scale-checks), with duplicate histories, stale label parents
   and sparse filters are required. This increment supplies the request-owned completed-session predicate on curated,
   Everything and own-state Collections; unrelated built-in families and the native measurements remain open. Native
   receiving was not run in minimal verification.
@@ -2780,7 +2780,7 @@ COMMIT and cleanup; uncertain clients are discarded without post-expiry rollback
 candidates. Its adapter entry owns request/context/dependency/result types; the serializable card summary lives at
 the Library contract entry for Content and Client consumers. Content and Web must obtain a ready
 native card before displaying a Collection. It has no candidate-source import or dependency. See the precise
-[consumer union and omission contract](../../../../docs/dynamic-collections.md#native-public-discovery-card-hydration).
+[consumer union and omission contract](../../../../docs/library/dynamic-disclosure.md#native-public-discovery-card-hydration).
 
 The optional fourth `query` argument adds private Search operands to the same two-snapshot hydration: explicit
 presentation kind, canonical curator account ID, exact Subject membership, public follow popularity and sort
@@ -3087,7 +3087,7 @@ clear, private isolation, stale revision and replay. No separate measure-store g
 ### Independent scalar measure composition
 
 Independent scalar measures retain their existing producer in `sessions.ts`, with exact historical presentation in
-`progress-presentation.ts`. [Measure correction and recovery](../../../../docs/library-progress-measures.md)
+`progress-presentation.ts`. [Measure correction and recovery](../../../../docs/library/progress-measures.md)
 owns the composed journey and inclusive source cost. `list-import-progress-adoption.ts` sequences selected measures
 on the returned shared revision; last-write `transactionId` is not immutable occurrence identity. New effects pass
 the reviewed profile binding to the native writer. Pending acknowledgements dispatch the original key/operands to
@@ -3106,7 +3106,7 @@ Focused scenarios are in `test/library/progress-measures.test.ts`; broad accepta
 
 ### Canonical episode completion
 
-[Canonical episode progress](../../../../docs/library-episode-progress.md) owns the exact native checklist contract,
+[Canonical episode progress](../../../../docs/library/episode-progress.md) owns the exact native checklist contract,
 limits, lifecycle and Web integration. Decision: canonical episode completions are a separate per-session fact set,
 independent of scalar/manual progress; exact canonical IDs and direct `schema:isPartOf` membership admit additions,
 while correction and clear survive catalogue removal. `episode-progress.ts` and `episode-source.ts` mount through
@@ -3148,11 +3148,11 @@ The private per-session journal is stored on that same owner row. Its exact read
 effective edit locks that row and compare-and-swaps `journal_revision`, without touching progress revision, activity,
 units or progress-change history. Receipt replay retains only the session ID, resulting journal revision and changed
 flag; private fields are read through the owner-only journal GET. See
-[Private progress-session journal](../../../../docs/library-occurrence-reflections.md) for the source-derived fixed-cost
+[Private progress-session journal](../../../../docs/library/occurrence-reflections.md) for the source-derived fixed-cost
 terms and controller-owned growth acceptance that remains unmeasured.
 
 The owner detail additionally accepts `presentation=FULL`, independently of summary `view=FULL`. The
-[profile consumer contract](../../../../docs/library-profile-consumers.md#owner-session-display-and-current-recording)
+[profile consumer contract](../../../../docs/library/profile-consumers.md#owner-session-display-and-current-recording)
 owns the exact display/advisory DTO and preservation rules. `progress-presentation.ts` uses the stored pin's exact
 immutable release, resolved by digest through Library's composed identity-disclosure capability, for historic
 labels and count forms. Session discovery, owner detail, ordered shelves and FULL Continue all use
@@ -3175,7 +3175,7 @@ remain deferred. `test/library/progress-presentation.test.ts` and additional nat
 
 ### Cross-subject private diary
 
-The [diary contract](../../../../docs/library-consumption-diary.md) owns exact HTTP/client methods and recovery.
+The [diary contract](../../../../docs/library/consumption-diary.md) owns exact HTTP/client methods and recovery.
 `diary-reads.ts` mounts through `diary-routes.ts` and reads native occurrences using
 `progress_session_diary_seek (route,account_id,started_at DESC,session_id DESC)`, preserving exact microseconds.
 Two bounded page observations fence revision/retirement races around one batched current Semantic summary read.
@@ -3189,7 +3189,7 @@ accepted historical profile presentation remain readable independently. Reflecti
 Reported-year summary and filtered diary share the existing all-time source generation. Even reflection/assessment
 correction invalidates a filtered continuation while leaving year membership unchanged; original command receipt replay
 changes neither. Missing schema/coverage is unavailable. Request abort checks fence both observations, slot creation
-and final serialization. [Inclusive composed cost](../../../../docs/library-consumption-statistics.md#composed-occurrence-continuity-cost)
+and final serialization. [Inclusive composed cost](../../../../docs/library/consumption-statistics.md#composed-occurrence-continuity-cost)
 charges all native pools, repeated authority, indexed counters, receipts/retries, nine-key catalog probes, serialization,
 locks and lifecycle/cleanup work separately from population-dependent index blocks and background campaigns.
 
@@ -3279,7 +3279,7 @@ native/browser/currentness/growth integration acceptance.
 - Growth check: `test/library/growth-personal-reads.test.ts`: `Copy read has constant rows and statements as copies grow`. Whole-read rows and statements stay constant and blocks stay logarithmic at scales 1, 4 and 16 as the reading account's copies, other accounts' copies in its partition and another partition, Access accounts, receipts, outbox and write-basis rows grow by 500 rows per population times scale.
 
 Owner detail alone additionally accepts `presentation=FULL`, independent of summary `view=FULL`.
-[Profile consumers](../../../../docs/library-profile-consumers.md#owner-copy-detail-and-current-status-advice)
+[Profile consumers](../../../../docs/library/profile-consumers.md#owner-copy-detail-and-current-status-advice)
 owns the exact DTO, qualified current status advice and adopted kind/status provenance split.
 `copy-presentation.ts` reads each accepting kind/status release by exact digest. `copy-store-read.sql` reads one live
 owner row and private pins. `readPresentedCopy` renders inside before/final owner, principal/denial, partition,
@@ -3628,7 +3628,7 @@ composition. Existing Following sparse order, opaque cursors, read-loss unfollow
 assertions remain unchanged. This restructuring adds no query, fallback or policy; native/browser/growth acceptance
 runs after integration under the worker typing-only protocol.
 
-The [private-count authority](../../../../docs/private-follow-counts.md) owns disclosure, canonical totals,
+The [private-count authority](../../../../docs/library/private-follow-counts.md) owns disclosure, canonical totals,
 readiness and terminal custody. The default Library worker installs bounded source/target bootstrap, current-source
 delivery, account admission and the partition health tree. `GET /v1/followCounts/:targetType/:targetId` and
 `GET /v1/followCounts/outgoing` consume those maintained rows through native bearer, scope, platform admission and
@@ -3638,7 +3638,7 @@ Cost: source/target work touches indexed original, support, total and exact rece
 account pages examine at most 100 immutable keys. Terminal work withdraws at most 100 exact locators or source rows
 per phase and retains source evidence until receiving commit. A count reads constant root metadata at both ends and
 one indexed total (or own counter), with O(log N) index depth independent of followers/history/group size. Health
-sampling follows the [all-home idle and fallback rules](../../../../docs/private-follow-counts.md#kernel-maintenance-readiness).
+sampling follows the [all-home idle and fallback rules](../../../../docs/library/follow-count-maintenance.md#kernel-maintenance-readiness).
 The ordinary sweep samples up to 32 homes together and reduces at most 16 children on each of three levels.
 Only groups with unfinished homes need a child. Each child rechecks
 up to eight homes. A failed sample keeps every group eligible and the sweep reports failure after sibling recovery.
@@ -3895,7 +3895,7 @@ second Home writer or output engine is introduced.
 
 ### Private Collection pins
 
-[Library pins](../../../../docs/library-pins.md) owns the wire and preference rules. `pin-routes.ts` mounts
+[Library pins](../../../../docs/library/pins.md) owns the wire and preference rules. `pin-routes.ts` mounts
 `library_pin.list`, `library_pin.put` and `library_pin.delete` under `personal_library`; scopes are
 `library_pin:list` and `library_pin:update`. `pins.ts` uses the native prepared own-account runner and common
 Collection point reader. A new target's read is prepared before owner checkout; exact receipts precede fresh
@@ -4497,7 +4497,7 @@ keeps its own cancellation and expiry behavior. All four dispatch through the ex
 command owners. Bangumi metadata admission repeats the live source fence at the native write boundary; the shared
 Library runner's receipt-only mode reads an exact existing native receipt without executing a command body.
 
-The [VNDB owner contract](../../../../docs/library-import-vndb.md) binds each explicit state, metadata, label and
+The [VNDB owner contract](../../../../docs/library/import-vndb.md) binds each explicit state, metadata, label and
 occurrence-date choice to its retained source review. Refreshed metadata tokens do not follow corrected matches;
 new label operands include the observed match digest. Notes and partial-date raw spelling survive native review.
 
@@ -4516,7 +4516,7 @@ Subject, epoch, accepting pin and incarnation checks. Both supply their original
 digest, preserve confirmation/progress mutation operands and merge delayed checkpoints without replacing terminal
 results. Fresh native commands fence their retained source and entry incarnation through deferred admission with no
 new native receipt operand; already admitted receipts remain replayable. Notes, the explicit MAL priority mapping and
-provenance field meaning remain owned by [the metadata contract](../../../../docs/library-import-entry-metadata.md).
+provenance field meaning remain owned by [the metadata contract](../../../../docs/library/import-entry-metadata.md).
 
 Expired label-preview reconciliation is still unavailable. Canonical Library export retains its private inert parsed evidence contract;
 native recovery consumers still refuse it. Focused HTTP cases cover actual lost native acknowledgements, expiry,

@@ -1,0 +1,284 @@
+# Overview, Details and editions
+
+Lead with the work and its available actions. Let the reader move from a few identifying facts to a complete
+description, the exact edition or a source without losing their place.
+
+[Catalogue guide](README.md) · [View addresses](reading.md#views) · [Images and media](media.md) · [Reviews](community.md) · [Citations](sources.md)
+
+## Reading-first Overview
+
+Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
+artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
+Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
+has its own `description` term of up to 250 characters. Select it independently of the title using the same
+language preferences. Show that sentence once with the identity, in its actual language, including when a
+longer synopsis or an official About post exists. Omit a missing Summary. Keep language and version choices,
+spoiler controls and unavailable-document recovery with the longer passage.
+Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
+needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
+classification, corrections, sources, activity history and private purchase records reachable from the page.
+
+When there are several panels, Overview comes first. Follow it with the available Contents, Works or
+Appearances view, Categories for works and the admitted Relations view. Reviews has its own address,
+linked from the score and review section.
+Keep the title and actions mounted across local tab changes. Each visited panel retains its reading position
+and controls. A background refresh leaves the last successful panel visible within the same visit. Retire
+private state when its subject, reader or context changes.
+
+Only offer actions with a real destination or an admitted command. Preserve facts and unrelated controls
+during a partial failure. Keep the retry with the affected section. Never create a play, install, streaming
+or purchase destination from the type alone.
+
+Use the area immediately below the tags for the work's extent and form. Put its first publication, release
+or broadcast date on the next line, preserving the precision of the source. Use a release's own date on
+a specific edition. Show words for books, chapters for manga, runtime for films and episodes, episode
+counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
+Keep the byline and rating together and avoid repeating these facts above the synopsis.
+
+Group the [Library actions](../../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
+with the work. Show the saved audience in the status menu. Choosing a different private status saves it.
+A public choice opens the status editor and requires explicit confirmation. The visibility row opens
+that same editor to change either the status or its audience. On status, rating, Collections and Like
+buttons, a long press, the context menu key, right-click or Shift+F10 opens the corresponding choices.
+Releasing the press never submits a choice. The status menu also links directly to the reader’s private
+[management page](../../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
+history, export and removal there. Public Subject tabs describe the work.
+
+On a global work with Library states, place the two [public status counts](../library/visibility.md#public-statuses-on-a-work)
+after the publication and details links, or directly below a game's gallery. Keep them side by side.
+Show up to three overlapping account portraits per group, above the count on narrow screens. A visitor
+can open either group and page through the public profiles. Each person has a linked name, their own
+status on this exact Subject and a Follow action when the account has an available target.
+
+For signed-in visitors, show followed people first in the preview. **Following** narrows the open list
+and keeps the public total. The first filtered page also offers a separate sample of
+[other public statuses from people you follow](../library/visibility.md#public-statuses-from-people-you-follow).
+If both counts are zero, show only that sample when available. Keep the selection, identities and cursor
+out of shared page responses and addresses. Back from a profile rereads the same window and returns to
+the name when available. Closing the list returns to the group. Omit an unavailable preview.
+
+### Arrange the first screen by Type
+
+- **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
+  contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
+  column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
+  view navigation arrives. About the author presents the first admitted author in the native author order below
+  the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
+  content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
+  Place the action area below that pair, followed by the synopsis, tags and publication facts.
+  Group [reading](books.md#read-a-literary-work), the Library state selector and progress shortcut together.
+  Give Collections and personal rating separate rows at both widths. Keep edition and relation links with
+  the bibliography.
+- **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
+  media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
+- **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
+  and publication facts in the narrow left column. Pair Library state with progress above Collections.
+  Put the mixed gallery on the right, with playing and want-to-play counts in one strip directly beneath it.
+  Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
+  review in the shared community section. Below the tabs, preview the contents and show the long introduction
+  with platform, language and player facts on the right. Contents owns Play, Buy and Download.
+- **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
+  Keep the parent series and the return to an exact volume or chapter available.
+- **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its
+  own occurrence details. A venue, concert or instrument shows the relevant dates, locations and connections.
+- **People, characters and organizations.** Keep identity, biography and distinguishing facts together.
+  Put credited works, productions, appearances and relationships before discussion. Use Follow when available.
+- **Software, modifications and files.** Lead with the project or release, its genuine actions, media and
+  key version facts. Keep dependencies, rights, file integrity, supporting assertions and corrections reachable.
+  Automated accounts retain their account presentation.
+- **Reference subjects.** Use a concise title and description when there is no cover. Show dates and locations
+  for events, geography for places, taxonomy links for concepts and ingredients alongside instructions for
+  recipes. Platforms and other products reuse the shared layout with the fields their type supplies.
+
+Principal contributor groups can show multiple independently linked people or organizations, with admitted roles and
+native ordering. Keep Book bibliography, editions and series, Game platforms and releases, and Screen seasons,
+episodes and progress with their existing destination owners. Detailed relations retain canonical links when their
+previews fit. Use only supplied facts, counts, media and action availability.
+
+Dense facts use compact label and value rows with separators between rows. Keep the list flush with its section
+and omit the surrounding card frame. A row with a fuller destination has a link with a
+trailing chevron. Individual values may keep independent links. A row whose values are complete has no navigation
+indicator unless it has a destination. In-place reading expansion uses visible action text such as Read more and
+Show less, with a keyboard-accessible control and an intact rich body. Leading arrow or triangle markers do not
+serve as disclosure controls.
+
+A standalone content preview with its own heading and destination can use a separate surface color.
+A parental guide preview is one example.
+
+### Use the current reading
+
+The page projection uses already planned composition slots and preserves native reads, ids, order within a stream,
+counts, Context, historical evidence and bounded return addresses. Game and Screen link to existing secondary credit
+and relation destinations where available. Tags, names, editorial controls, Sources and Context tools stay reachable
+after primary reading. Keep currentness, permission and unknown-command-outcome warnings beside their affected actions.
+Attribution remains available with its media or evidence. Loading, absent, denied and retry states keep their existing
+section owners.
+
+Supplied display labels and language tags are preserved. A missing shelf Type label uses localized shelf guidance,
+never a compact Type identifier or an invented name; the exact Type stays in its existing destination address and
+inspectable evidence. This adds no label read or per-row hydration. Complete-page examples use contract-shaped
+synthetic responses and do not establish provider, native or published acceptance. Overview renders supported
+Gregorian dates in natural language at their supplied year, month or day precision. The shared time reader still
+owns validation, calendar, uncertainty and structured-date admission; the full native form remains inspectable.
+Unsupported calendars, uncertain times and long signed years retain that native presentation.
+
+Character, Person and Organization overviews retain their distinct native readers. Read identity and supplied
+portrait first, then the supplied short description, admitted biography and populated domain facts, bounded works
+and relationships, and discussion. The family reader alone presents its biography; the ordinary Summary projection
+does not repeat that document. Sparse profiles omit empty optional fact groups from primary reading. Follow
+sits beside the name. Where an audience choice is available, the reader confirms it before following.
+Person and Character place Names and aliases beside Details. One Details disclosure owns identifiers,
+measurements, editorial tools and the link to a populated full record. A visit from a literary byline or
+qualified Person credit keeps its validated return above the name. Directed relationships, qualifiers,
+partial dates, citations, withheld targets and native continuation/currentness rules remain unchanged.
+
+Overview previews, summaries, scores, sources, connections and People profile readers use the shared
+[`OverviewSection`](../../apps/web/src/features/pages/overview-section.tsx). Each region takes its accessible name
+from its visible heading. Counts retain native exactness or a lower bound and stay omitted when unknown.
+When the section opens a full view, link its title and directional chevron as one target. Keep the
+count beside it. Leave a complete bounded list or unavailable destination plain. Keep role filters,
+other destinations and actions such as retry separate from the title. Let long headings and actions wrap. A
+supplied heading retains its language,
+including during recovery. Each reader owns its data, destinations, retry and focus restoration.
+
+### Templates and public metadata
+
+Generic recipe and software-release templates lack a Statements node. Project released facts from
+the current anonymous page so visible copy, sharing metadata and JSON-LD agree. Game work pages
+render admitted facts from the same public read and use the existing inverse list for editions.
+SoftwareApplication pages add `schema:sameAs` and `schema:url`. Keep Person and Organization
+overviews intact. Use the current catalogue release for Home’s TypeList selectors too.
+
+## Overview
+
+The overview answers "what is this, is it for me, and what do I do next" in the first viewport. The default section
+order below supplies stable anchors. The [reading-first layouts](#reading-first-overview) arrange the admitted sections
+for Book, Screen, Game and Software. Omit sections that the type does not support.
+
+Render the composition-owned identity and primary actions once before specialist readers. Both a top-level
+`SubjectHeader` and the `header` slot supply this identity. Keep the remaining nodes in their supplied order.
+Put Atlas and secondary discovery in **Subject views and actions** after the main reading. Start the optional
+map check only when its disclosure is open and the viewer has map access. Its live permission refresh can retire an active reading
+even when the link is hidden.
+
+1. **Identity and next action.** Available artwork, title in the reader's language with the original title quietly beside it;
+   type and date; principal creators, linked; the headline score with its population and count; the reader's own
+   status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
+   beside the title. The primary action area follows that row on phones. The [Collections panel](../../apps/web/src/library/subject-collection-journey.md#like)
+   holds the Subject Like, its audience and the reader’s curated destinations. The progress shortcut
+   shares a row with status. Both progress and copies remain available in status management.
+   Follow and Contribute retain their own controls.
+   Public reaction counts include both audiences. The overflow menu carries copy link and report.
+   Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
+   page-scoped observation, stays disabled while pending and keeps public counts visible.
+2. **About.** Show the synopsis, key facts chosen by the type's template, genres, the most-used tags
+   and content warnings. A standalone About section can show the short Summary if it has no synopsis or
+   identity header.
+   Long synopses start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
+   text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
+   controls without clipping focusable content. While other sections load, the same reader keeps the selected
+   synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that
+   exact selection and expansion. A replacement response starts a new reading unless an exact return applies.
+   Keep the unavailable state when a document cannot be read. A short description may accompany it.
+   The first eight template-selected fact groups show at most three values each, with
+   up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
+   additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
+3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.
+4. **Relations.** Related subjects grouped by relation group (order, derivation, world, membership), each with
+   cover, title, relation label and date. Series order is shown as order, not as a list of links.
+5. **Characters.** Main characters first, then supporting, each with portrait, name, role and cast.
+6. **Credits.** Principal staff by role, in credit order.
+7. **Ratings.** The score distribution, count and population, the reader's Realm scores, and a link to Reviews.
+8. **Reviews and discussion.** Public Global and native Realm review/discussion windows retain Content's order,
+   bylines, canonical thread links and bounded continuation. Current cards mount only the controls admitted by
+   Content's selected-card advice on the exact thread and first-post revision. Recorded value, historical scale, question revision and original
+   target remain independent of current question, personal vote and selected population, including zero, retired
+   questions and merged targets. A citation without its own complete native provenance stays unavailable.
+9. **Lists.** Public collections and reading orders that include the subject.
+10. **[Sources](sources.md#selected-fact-sources).** Notes, references, further reading, external links and credits.
+    The full reader opens from this section. External identifiers stay with their facts in Details.
+
+See [community cards and their read limits](community.md#community-cards) for review and discussion previews.
+
+Every preview shows at most twelve items (fewer for reviews, threads and lists) and links to its full view when
+there are more. When the title is the only known fact, lead with that name, invite contributions and keep
+Discussion available.
+
+Section anchors use their stable composition node IDs. Reader headings and full-view links use familiar localized
+view names, while relation labels still qualify the rows. Subject identity and page/view headings use Manrope;
+serif remains for document Work titles and cover placeholders. These bounds reuse the native aggregate and existing
+continuation URLs; Overview performs no extra reads or per-item hydration.
+
+## Details and editions
+
+Overview gives a reader enough information to identify the Subject. Place direct links to Details and the
+admitted Editions or Releases destination by the facts they expand. Group the links in one row with each count
+beside its label and chevron. Let long labels wrap when needed. Leave the lower divider to the next section.
+Use the same destination admission, locale,
+Context, return address and count as the view directory. Preserve the family’s existing inline destinations
+when they already cover this journey. A work, an individual edition and an adaptation retain separate identities.
+
+Keep up to three qualifiers beside their fact. For longer sets, offer a count and expand them in place.
+Use the available width inside the value column to decide when the qualifier and its label need separate
+lines. Preserve each exact figure and each independently actionable source.
+
+### Read a Subject in depth
+
+The canonical `/details` page assembles a readable reference entry from the current Subject observation.
+For the standard Details templates, combine the named statements and the remaining facts once, followed by
+the template’s Sources section. Custom layouts keep their placements. Accounts keep their own profiles.
+
+Group the selected facts by topic. For example, a Book places authors next to creation background and the first
+publication date next to publication history. A Movie groups directors and production background under Production,
+cast under Cast and crew, and release dates and history together. People, games, music, recipes and other Types
+reuse the same reader with their own applicable headings. Fall back to datatype groups and finally Other details
+for new properties. Keep native order within a field, the supplied date precision, unknown and no-value states,
+and each statement’s own qualifiers. Show an explicitly unresolved field as unresolved. Keep review in the contribution tools.
+Never borrow an edition’s language, translator, ISBN or page count for its work.
+
+Show only populated sections. Two or more sections get a linked outline, sticky on wide screens and collapsible
+on narrow screens. Omit the outline for a single topic. A sparse page can still offer an admitted contribution.
+Link to other available views at the relevant section or after the entry. Keep large lists, such as all editions,
+characters, credits and gallery items, at their own destinations.
+
+Read background, history and cultural impact as independent authored fields alongside their structured facts.
+Use the page’s selected document candidate for each property and language. Keep the synopsis independent.
+For credits, use the original sequence and the same qualifier labels as Credits. Omit the position and an
+alias identical to the displayed name. Keep a distinct credited name, role, character, scope and language
+with the relevant contributor. Preserve the original qualifiers for inspection.
+
+Keep the fact rows and topic headings for reading. Omit repeated inspectors, reference counts, explanation
+links and contribution prompts. Preserve links to the named people, works and other destinations. Use the
+shared [Sources section](sources.md#selected-fact-sources) for citations, notes, reading lists, external links and credits.
+Place each source-only value once in that section. Preserve unknown and no-value states in the reader.
+
+Open the field chooser from the Subject’s Contribute menu. [Authored contributions](text.md#original-authored-catalogue-text)
+can return to the current section. Editorial actions require the Subject’s exact released Type and field.
+Mount private candidate comparison in Global Details only on an explicit review visit from Sources or
+the Subject tools. Signing in alone leaves the reading layout unchanged. CreativeAsset and AssetVersion
+retain their existing fields within the 104-property limit and use the same structured reader.
+
+Apply the [shared spoiler controls](../../packages/ui/README.md#spoilers) once per fact or tag above the
+reader’s threshold. Blur the value and qualifiers together. Keep references, actions and original media
+out of the concealed tree. A local reveal shows the value and qualifiers only. Keep its hidden citations
+out of the combined bibliography. A change of reader, statement or applicable threshold resets the reveal. Keep each separate
+occurrence independent, including repeated contributions by the same person.
+
+Grouping and the outline operate on the planned Subject read and released metadata. The existing document
+selection bound of fifteen applies to the entire observation. The reader does no additional per-fact lookup.
+
+### Find and compare editions
+
+On an inverse edition list, filter the current page by title and by distinguishing, disclosed language,
+format, platform, year or publisher values. Only the matching membership’s current release card can provide
+these values. Keep filtered and total counts scoped to this page, preserve native order and let readers clear
+the filters. A missing or stale card leaves the membership readable. A filter never scans a continuation.
+Software release history keeps its dedicated reader.
+
+On the literary list, show the editions under one visible heading. Keep page filters in a disclosure with
+the matching count, and keep original assertion inspection with the row’s sources when available.
+Select two or three distinct literary editions from the visible list to compare. Fetch exact edition facts
+only after the reader requests comparison. Keep the edition identity and available language, format, date,
+publisher, translator, ISBN and page count in each column. Changing the filter retires the comparison.
+The game work page keeps its existing release comparison. The [literary window](books.md#read-a-literary-work) still
+owns continuation and return to an individual edition.

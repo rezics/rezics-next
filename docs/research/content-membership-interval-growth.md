@@ -1,6 +1,6 @@
 # Current membership interval growth
 
-This binding supplements [Content Done-when 3](../goals/content.md#done-when) and the
+This binding supplements [Content Done-when 3](../areas/content.md#done-when) and the
 [Community Cost contract](../../services/kernel/src/community/README.md#cost), using the
 [shared observer and classifier](../../services/kernel/test/support/growth.ts).
 The existing [combined history progression](../../services/kernel/test/community/growth-membership-history.test.ts)

@@ -183,7 +183,7 @@ meaningful behavior: unavailable Save is disabled with a reason; filtering chang
 valid form yields the expected callback/payload and feedback; cancel closes the overlay and restores focus.
 Current `replyReady` stops once Send is enabled; that is valid for an editing-state screenshot, not proof that
 reply submission works. Describe such helpers accurately. Do not assert native kernel authorization from a fake.
-[Page helpers](../../apps/web/src/stories/page.tsx), [web Goal](../goals/web.md).
+[Page helpers](../../apps/web/src/stories/page.tsx), [web Goal](../areas/web.md).
 
 Use `fn()` from `storybook/test` for callback args, await `userEvent` and `expect`, and group longer flows with
 `step`. Prefer roles and accessible names. Scope normal queries to canvas; for portalled dialogs/menus use the

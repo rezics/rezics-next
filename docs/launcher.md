@@ -12,7 +12,7 @@ An unfamiliar game can gain support through the [extension marketplace](launcher
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
 
-Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
+Launcher can export completed process periods for [REZICS Footprints](library/footprint.md#local-game-capture).
 
 Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
 To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
@@ -342,7 +342,7 @@ The [GitHub Releases flow](launcher/github-releases.md) handles workbench extens
 
 ## Acceptance
 
-Use the [capability inventory](goals/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
+Use the [capability inventory](areas/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
 to reproduce current behavior. The Windows installer and real game checks have separate prerequisites.
 
 The earlier runs below document specific fixtures and releases. Use their platform, runtime and provider
@@ -357,4 +357,4 @@ boundaries when comparing them with a new build.
 See [shared installation locks](launcher/local-game.md#shared-installations-across-launcher-profiles),
 [manual file collection](launcher/manual-mods.md), [portable mod inventories](launcher/game-profiles.md#collect-missing-files-offline)
 and [the evidence for reconstruction](research/launcher-installation-integrity.md).
-The [interruption cases](goals/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.
+The [interruption cases](areas/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.

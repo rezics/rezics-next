@@ -171,7 +171,7 @@ neither a worker principal nor financial truth from its response.
 
 ## Subject purchase entry
 
-The REZICS service can have an ordinary [Platform Subject](../packages/definitions/README.md#platforms-and-distribution).
+The REZICS service can have an ordinary [Platform Subject](../packages/definitions/docs/software.md#platforms-and-distribution).
 Its catalogue identity, operating organization and client application are independent of sale authority.
 An author or imprint may run multiple storefront [Zones](zones.md#recreating-the-configured-examples)
 while using REZICS for distribution. Publishing a Zone, setting its name or adding a listing never creates
@@ -188,7 +188,7 @@ On a Subject, use **Relations and credits** to select the distribution platform 
 HTTPS purchase URL, market, language and public store item ID to that same proposal. A listing with no
 URL supports discovery alone. Source citations and game play/download links have their own purposes.
 An external link retains its visible host and leaves REZICS. It cannot charge the customer, issue
-an entitlement or add a private [Copy](library-and-collections.md) on REZICS. When native Commerce is
+an entitlement or add a private [Copy](library/README.md) on REZICS. When native Commerce is
 closed, the page can still offer disclosed external links without querying the native directory.
 
 A healthy signed-in session reads the embedded Subject offer directory without a CSRF token; commands retain their

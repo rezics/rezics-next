@@ -229,7 +229,7 @@ under current source disclosure.
 
 ## Ordered selection model
 
-Book uses the [shared versioned ordered forest](../../../../docs/knowledge-workspaces.md#shared-versioned-outline-primitive)
+Book uses the [shared versioned ordered forest](../../../../docs/knowledge/outline.md#shared-versioned-outline-primitive)
 with its own placement values, permanent occurrence identities, source authority and immutable publication selections.
 Knowledge's notebook/document schema and sharing scope do not become Book storage or permission sources. Parts
 may parent children; chapters cannot. A title, placement or exact body-revision change keeps its logical occurrence.
@@ -672,7 +672,7 @@ Required native suites include
 [`hosted-publication-activation-currentness.test.ts`](../../test/content/hosted-publication-activation-currentness.test.ts),
 [`hosted-publication-activation-http.test.ts`](../../test/content/hosted-publication-activation-http.test.ts) and
 [`hosted-chapter-languages.test.ts`](../../test/content/hosted-chapter-languages.test.ts). Mounted author/reader and
-physical-growth evidence remain separate release gates under the [Content Goal](../../../../docs/goals/content.md#acceptance).
+physical-growth evidence remain separate release gates under the [Content area](../../../../docs/areas/content.md#acceptance).
 
 | Case                          | Required native/API and mounted evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

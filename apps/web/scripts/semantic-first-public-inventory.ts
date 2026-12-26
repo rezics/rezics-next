@@ -1,4 +1,4 @@
-/** The 31 first-public Semantic catalogue and Zone journeys from docs/goals/semantic.capabilities.md. */
+/** The 31 first-public Semantic catalogue and Zone journeys from docs/areas/semantic.capabilities.md. */
 export const LAUNCH_LOCALES = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 export const PRIMARY_LOCALES = ['en', 'zh-Hant', 'ja'] as const;
 

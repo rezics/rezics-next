@@ -17,7 +17,7 @@ measurement, not an infrastructure failure, a passing check, or a reason to star
   their dynamic/shelf driver declarations, the cited Library owner documents, Content's four `liked-*` read files,
   and the two Zone tests below. This establishes source equality for that inventory, not whole-kernel dependency
   equality or execution against dev. The recorded dev hash is immutable; it is not a claim about a later dev head.
-- Earlier evidence: [Library Goal acceptance](../goals/library.md#acceptance) explicitly calls its native binding
+- Earlier evidence: [Library Goal acceptance](https://github.com/rezics/rezics-next/blob/3ef5a9ad99c9c3c5abe27f6e8ca1650c9810e7e6/docs/goals/library.md#acceptance) explicitly calls its native binding
   provisional, names unavailable dependencies and leaves native/growth/main proof pending.
   [Design status](design-status-commerce.md), especially “Curated Collections” and “Built-in dynamic membership,”
   is historical inventory, not current native output. Some missing-source descriptions are stale, as detailed below.
@@ -66,10 +66,10 @@ The exact Goal clauses under review are:
 > Filtering and owner-local plans work wherever the common Collection abstraction appears, with next-read owner-write
 > visibility, honest preparation/unavailable responses and bounded native work.
 
-[Library and Collections](../library-and-collections.md), [Dynamic Collections](../dynamic-collections.md),
-[owner queries](../library-owner-queries.md), [Continue](../library-continue.md),
-[filtered lists](../filtered-lists.md), [Collection presentation](../collection-presentation.md), and
-[Collection Source](../collection-source.md) retain sole behavior authority. This report adopts no new runtime,
+[Library and Collections](../library/README.md), [Dynamic Collections](../library/dynamic-collections.md),
+[owner queries](../library/owner-queries.md), [Continue](../library/continue.md),
+[filtered lists](../filtered-lists.md), [Collection presentation](../library/collection-presentation.md), and
+[Collection Source](../library/collection-source.md) retain sole behavior authority. This report adopts no new runtime,
 budget, public DTO or permission rule.
 
 Paths in the table are relative to `services/kernel/test/library/` unless explicitly prefixed.
@@ -106,23 +106,23 @@ The current source is more advanced than historical prose suggests:
   in [liked-read.ts](../../services/kernel/src/content/liked-read.ts): raw like/love paging, current membership and
   exact bigint source version. Do not commission a second Liked identity/reaction producer based on older README
   wording. Complete Source/current-disclosure integration and positive outcomes remain unproved.
-- [collection-source.ts](../../services/kernel/src/library/collection-source.ts:335) has a real authorization and
+- [collection-source.ts](https://github.com/rezics/rezics-next/blob/cd29239f653033662b56e8b7e553f753b7db878d/services/kernel/src/library/collection-source.ts#L335) has a real authorization and
   maintained-canonical-generation composition. Its `ready` branch accepts curated/private-built-in authority and
   rejects other authority kinds or a nonready generation with `dependency_unavailable`. It does not certify public
   or frozen output merely because native explicit-output rows exist. Raw ordinal reading is not canonical readiness.
-- [collection-source-native.ts](../../services/kernel/src/library/collection-source-native.ts:409) observes stored
+- [collection-source-native.ts](https://github.com/rezics/rezics-next/blob/cd29239f653033662b56e8b7e553f753b7db878d/services/kernel/src/library/collection-source-native.ts#L409) observes stored
   metadata; a missing header with a built-in reference is explicitly unavailable. A missing reference does not
   establish that a known logical owner's facts are empty. Native input rows, source-version counters, structural
   owner directory coverage and accepted meaning are necessary inputs, not complete identity/disclosure authority.
-- [members-preparation.ts](../../services/kernel/src/library/members-preparation.ts:754) can recover retained
+- [members-preparation.ts](https://github.com/rezics/rezics-next/blob/cd29239f653033662b56e8b7e553f753b7db878d/services/kernel/src/library/members-preparation.ts#L754) can recover retained
   immutable meaning, but `readWorkDefinition` returns `null` until the complete Source declaration/physical
   execution authority is connected. [members-preparation-work.ts](../../services/kernel/src/library/members-preparation-work.ts)
   explicitly throws `dependency_unavailable`; even an empty work input cannot complete successfully. Reservation,
   touch, ENQUEUED status and step admission are real narrower seams, not ready results.
-- [native-dynamic-driver.ts](../../services/kernel/test/library/support/native-dynamic-driver.ts:128) explicitly
+- [native-dynamic-driver.ts](https://github.com/rezics/rezics-next/blob/cd29239f653033662b56e8b7e553f753b7db878d/services/kernel/test/library/support/native-dynamic-driver.ts#L128) explicitly
   lacks mount, export, durable bulk, preparation observations, complete inspection, population growth and
   owner/Search work measurements. Private subject provisioning and state-reference repair observations are also
-  unavailable. [native-shelves-driver.ts](../../services/kernel/test/library/support/native-shelves-driver.ts:50)
+  unavailable. [native-shelves-driver.ts](https://github.com/rezics/rezics-next/blob/cd29239f653033662b56e8b7e553f753b7db878d/services/kernel/test/library/support/native-shelves-driver.ts#L50)
   lacks digest/fault latches, native primary-type change/redelivery and shaped growth seeding. These are source
   binding gaps already on the retained base, not observed transient service failures or new regressions.
 

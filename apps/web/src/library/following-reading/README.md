@@ -202,7 +202,7 @@ Only the target ID and current admission key survive the row replacement. Moving
 the reader, locale, kind or cursor, or losing admission cancels that handoff. A missing target or a reset
 cursor never transfers focus to another row. The inspection stays closed.
 
-The installed [`personalLibraryRoutes` declaration](../../../../../packages/client/src/kernel/library/personal-routes.d.ts)
+The [`personalLibraryRoutes` contract](../../../../../services/kernel/src/library/personal-routes.ts)
 carries optional `destination` and `actions` operands on FULL Realm rows. The browser preserves those exact generated
 values and does not reconstruct them from the follow reason or Realm UUID. Following exposes only supplied Realm
 membership actions whose exact Realm ID and supported `realm.join` or `realm.leave` operation remain current after the
@@ -227,7 +227,7 @@ growth and promoted-revision acceptance remain separate from illustrative source
 
 ## Admission and command custody
 
-The shared [Library visit contract](../../../../../docs/library-and-collections.md#destinations-and-actions) applies.
+The shared [Library visit contract](../../../../../docs/library/visits.md#destinations-and-actions) applies.
 A native signed-in `403` keeps the requested kind, cursor and locale as a private permission page; it replaces rows
 and inspection without supplying read or Follow authority. It remains distinct from empty, not-found, preparing,
 unsupported and dependency-unavailable results. Only an explicit current-owner refresh may replace that state.

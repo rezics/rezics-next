@@ -1,0 +1,152 @@
+# Prepare a development persona and import media
+
+[Local development stack](../local-stack.md)
+
+Use the [stack and key setup](../local-stack.md#keys-and-reset) before importing data. Keep private exports and credentials outside Git.
+
+## Persona and import permissions
+
+```sh
+task dev:persona
+task dev
+
+# In another terminal, after the stack is ready:
+task seed:dev
+```
+
+The one persona task provisions `developer@rezics.test`, prints its generated password and account ID, installs its
+importer credential through native credential authorization and writes `.temp/local-stack/seed.env` for `seed:dev`.
+Native Auth startup also provisions this persona, so first-run public reads work without a separate manual bootstrap.
+`seed:dev` repeats `dev:persona` before invoking the existing dump/seed producer, reloading the private `seed.env`
+even on its first invocation. Keep `task dev` running and wait for normal readiness before seeding. Repeating either
+task reuses the developer, account key and ordinary exposure command keys; the native local bootstrap receipt does not
+restore a grant that an operator later revokes.
+The persona owns the development platform governance role, including `gate:any`, Access grant authority and the
+cross-media importer's subject, statement, source-statistic, source-fence and media-import permissions. The importer
+client requests only its import scopes. The separate `rezics-dev-showcase` first-party client publishes a discussion
+in the Global place and uses the edition, Commerce, Collection and personal Library scopes. Local account
+provisioning grants no production authority. The same person can sign into Web using the printed password. Local database setup supplies a finite
+100,000-command/minute write budget for new and member accounts through the ordinary deployment override, so
+a fresh persona can submit the bounded dataset batches. Explicit existing overrides are preserved; all other rate
+families, authorization and operator checks retain their normal policy.
+
+`seed:dev` first finishes the existing finite import and publication. Its local showcase stage binds the selected
+VNDB `v2002` work from the returned native read identities, publishes one original `CC-BY-4.0` Global discussion
+with the work as its primary Subject, and confirms the exact discussion anonymously. The
+same thread supplies the exact authored source for native Content edition creation and separate publication. The
+Commerce step reads the current money schema and uses its minimum configured sale amount in an ordinary offer create;
+Content or the seed does not infer eligibility. The native creator edition and offer lists must both return the exact
+source binding before the outcome is complete.
+
+The local thread, edition and offer commands reuse the `showcase.sqlite` action journal, fixed command keys,
+original client and credential identities. Unknown delivery retries the frozen request; refusals and unavailable
+readback are recorded separately and stop the dependent steps. A successful result adds `developmentShowcase` to
+`.temp/cross-media-seed/result.json`, including actual work, place, thread, post, edition and offer IDs without
+credentials. Repeating `seed:dev` resumes the same native commands. `task dev:reset` retires the complete active seed
+directory first, so the new database imports and binds fresh native identities.
+
+The separate local showcase client binds the Global discussion, authored edition and eligible offer to the exact
+selected VNDB `v2002` native Subject identity.
+
+Decision: local persona setup opens mounted anonymous GET exposure groups plus the explicit M1 `search` (path 9,
+mixed Search), `search_advanced` (path 10, filters and POST `/v1/subjects:facets`), and `personal_library` for the
+protected VN source-statistic writer (path 2) and personal Library (path 20), through ordinary platform
+commands; `seed:dev` composes that same setup. Future additions must name a concrete M1 path here and in the bounded
+list in `services/auth/scripts/dev-stack.ts`; anonymous POST routes are not scanned for openings.
+Production configuration and unlisted private/write gates retain their defaults.
+A public exposure opening admits that group, while ordinary route and resource permissions still apply. Kernel and
+both app servers bind loopback. Do not expose this development database or host to a network.
+If an opening fails, setup reports the group and native error, exits unsuccessfully and tells you which task to rerun
+after resolving it. Seed does not continue after a failed persona step.
+
+### Upload the development persona's private VNDB list
+
+Decision: `REZICS_DEV_VNDB_EXPORT` names the persona's actual private VNDB version 1.0 export; missing input stays
+unavailable and prevents a complete showcase report. The seed does not synthesize personal activity from catalogue
+records. Supply an owner-only regular UTF-8 file under `.temp/` before running `task seed:dev`; the native preview
+owns XML/version admission. The separate showcase client uses `library_entry:update` and own-account authority. The local
+personal-list seed requires the operator to open `library_portability` explicitly.
+
+The mounted wrapper uses the generated authenticated Kernel client and the common `showcase.sqlite` upload journal.
+It seals the original persona, client, credential identity, destination, XML and idempotency key before sending.
+Unknown delivery reuses that exact intent after reopen. A changed identity cannot resend the private export;
+permanent refusals stay terminal. Successful replay still visits native authorization and must return the original
+upload UUID and row count. The response is journalled before disclosure. Only those actual response fields enter
+`developmentShowcase.personalList`; no export bytes or local export path enter the result or diagnostics. The seed
+directory is mode 0700 and the showcase journal and combined result are mode 0600.
+
+- Touches: one private export and one preview action plus its response in the existing journal; no review/apply,
+  status, Progress, vote or Library activity is inferred from an upload acknowledgement.
+- Bound: 2 MiB source input, the existing 2 MiB serialized request ceiling, one application preview call per run,
+  at most three HTTP attempts within 30 seconds, and the existing 1 MiB response cap; at most 5,000 reported rows.
+- Growth check: `services/importer/tests/showcase-personal-list.test.ts` covers exact process reopen, changed
+  custody, response identity, terminal refusal and private file admission; `services/importer/test/cross-media-local-seed.test.ts`
+  verifies the mounted authenticated request, actual response handoff, permissions and absence of private export
+  data from the combined result. Native private-list lifecycle and browser acceptance remain integration-owned.
+
+### Compose the development persona Collections
+
+Decision: persona fixtures use native curated occurrence order and released Type presentation; grid is a client
+layout, and mixed presentation stays `null`. Selection order is not an absolute catalogue rank or a personal state.
+The ranked fixture contains the exact selected VNDB roots, grid contains the selected Bangumi roots, and mixed
+contains both in that order. A homogeneous fixture selects its actual current Type; heterogeneous roots stay mixed.
+
+The existing development wrapper calls this component inside the cross-media CLI's open `ShowcaseJournal` lifetime,
+after source publication. Its native outcomes are retained in the existing result file and the wrapper report. Each exact source-key/native
+UUID pair is reread anonymously, including its provider identifier and Type; matching titles never join identities.
+The report preserves the supplied work-link handoffs. Collections are owned by the development persona through
+ordinary Collection commands, with the separate showcase client credential using `subject:read` and Collection create/read/update
+scopes. Ordinary importer scopes and platform grants retain their existing contracts.
+
+Prepared action bodies, keys and acknowledged UUIDs live in the common showcase journal. A lost response retains
+the original operation for exact replay; a permanent refusal stays terminal. Creator and anonymous reads verify
+current owner, kind, occurrence IDs, Subject IDs and order. Missing or changed current membership is incomplete and
+does not create replacement identities. A missing source never truncates a retained Collection.
+
+The wrapper retains Content's delivered `seedDevelopmentContentEdition` and Commerce's delivered offer helper.
+Collections report only their current native outcomes; the wrapper combines them with the actual published edition
+and eligible offer readback. Completion requires all three current Collections as well as the producer outcomes.
+Decision: Collection scopes belong to the separate showcase client; the importer client keeps its existing scopes.
+
+- Touches: three native curated Collections, ten ordered occurrences for the five selected roots, and their common
+  showcase actions; each action stores one acknowledged UUID beside its sealed body/key.
+- Bound: five source reads, at most thirteen create/member operations and twelve creator/public readbacks: thirty
+  application HTTP calls on first completion and seventeen on exact rerun. The existing transport allows at most
+  three sends per call within a 30-second deadline, 4 KiB request and 256 KiB response. Local journal work uses indexed
+  action-key lookups; SQLite counts are not PostgreSQL work measurements.
+- Growth check: `scripts/datasets/development-showcase-seed.test.ts` pins exact reopen, unknown delivery, permanent
+  refusal and unavailable current reads; `services/kernel/test/imports/showcase-persona.test.ts` binds the component to
+  source publication and native Collection commands. Collection presentation/growth and Content publication remain
+  separate producer acceptance; combined persona, offer, doctor and served-page acceptance remain with integration.
+
+## Imported covers and Character images
+
+`dev:infra` trusts the exact Bangumi media host `lain.bgm.tv` for selected cover and Character image imports. It adds
+that host to an explicit `CONTENT_SOURCE_HOSTS` list without removing the operator's entries. When no complete R2
+storage group is configured, it selects the development-only file store at
+`.temp/local-stack/content-media` and sets `NODE_ENV=development` for Kernel. The API reads the same source list as
+the shared content worker; that worker writes originals and normalized variants through the existing `MediaStorage`
+port. Each object is limited to 20 MiB and keys remain under the fixed local root. Re-running setup and restarting
+Kernel preserve the reservations and stored bytes. A complete R2 group remains selected unchanged; a partial R2
+group fails with the name of its first missing variable.
+
+Decision: local development uses the existing media port with a fixed 20 MiB-per-object file store and the exact
+Bangumi media host `lain.bgm.tv`; R2 remains the only production storage configuration.
+
+The site uses the same original and derivative files through a private loopback object transport on the native
+host. Setup writes its purpose-bound credential and origin into the ignored Web bindings. With both
+`LOCAL_MEDIA_ORIGIN` and `LOCAL_MEDIA_TOKEN` present, Worker configuration binds the origin and secret instead
+of the development R2 bucket so the site and native worker share the same objects. The existing site
+reservation, uploader-bound upload, completion and current download handlers remain the only browser media
+transport; their Auth/Access decisions run before object access. The object endpoint accepts at most 20 MiB per
+original, confines keys to the native media layout and exposes neither its credential nor storage URLs to pages.
+Upload cleanup deletes the failed original only, preserving any independently produced derivatives.
+
+Decision: local media serving adapts the existing site object port to the native file store; it adds no upload
+writer, public object URL or production endpoint. Focused transport acceptance covers unauthorized access,
+invalid keys, oversized external bytes, range reads, producer readback and exact original cleanup.
+Native mounted-scope composition acceptance runs in the Kernel check host, which supplies its migrated SQL
+analysis database; pure local binding acceptance stays in the Auth script suite.
+
+Decision: local media acceptance starts the supported `setup`/`start` composition against its owning check's
+isolated database and search node, with separate loopback application ports, before testing site media admission.

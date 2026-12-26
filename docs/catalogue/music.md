@@ -1,0 +1,325 @@
+# Albums, recordings, places and performances
+
+A track can name a composition or an exact recording. Compare the album’s list with the pressing’s actual
+order, then inspect the performer on that recording. These questions can be answered from the index before
+audio is available.
+
+[Catalogue guide](README.md) · [Source coverage](sources.md#citation-coverage) · [Correct a credit](relationships.md#add-an-artist-or-correct-a-credit) · [Screen profiles](screen.md)
+
+## Imported albums and their editions
+
+Use the [imported profile rules](imports.md#imported-music-and-screen-profiles) to distinguish
+provider evidence from a decision to accept a fact.
+
+Type3 imports identify a MusicAlbum. Free-form track notes alone cannot identify a particular release or recording.
+An album can directly list known works and recordings through ordered `schema:track` statements.
+A release can supply a different sequence. Both use the shared catalogue editor for contributions.
+MusicAlbum, MusicRelease and MusicRecording support private physical and digital Copies on the
+selected identity. Listening progress and entry states
+remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations.
+Readers can check up to three editions on the current page without leaving the album. Each check reads only the
+chosen edition. Require the same viewer, Context, definition release and visible album statement before presenting
+format, date, catalogue number, label or region. A number beside a duplicate name distinguishes options on this
+page only. The edition opens in the same tab with its Context and Realm and a return to the album.
+The edition page defaults to the admitted `schema:track` window; listing-occurrence Concepts distinguish repeated recording slots and
+medium identity stays unpublished. An ordinary Subject Recording destination
+is available when its distinct type and fields are admitted by that subject's pinned immutable definition release.
+
+An album reader can choose an edition before reading the full credits. The
+[Discogs review](../research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+The edition keeps its format and date beside its album relationship. Album contents and music releases share
+[listing rows](../../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
+in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
+offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
+to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
+and statement return. Album correction section controls move focus within the mounted editor, preserving
+drafts and review state. Opening Global from a public reading keeps the original return link mounted.
+Keyboard activation moves focus to that link before the choice disappears. Pointer activation leaves focus alone.
+
+Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
+reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
+retry never creates. A contributor list previews the credits view.
+
+Admitted public containment is independently readable through the [album contents owner](../../apps/web/src/features/catalogue/album-track-reader/README.md).
+
+## Read a music edition
+
+The ordinary Subject overview offers the [music release reader](../../apps/web/src/features/catalogue/music-release-reader/README.md)
+for a native `schema:MusicRelease` identity or descendant, independently of album contents and Recording readers.
+`MusicReleaseOverview` uses the current Subject page's id, Context, Realm, locale, reader observation and native actions.
+It names this edition's admitted album relationship, catalogue number, format, label, date, duration and ordered
+tracks. Composition and recording targets retain Context, Realm, selected stream/cursor and row focus through the
+existing Subject visit return. Track association evidence is behind one disclosure gate; withheld target summaries
+render no target labels, links or assertion identifiers. Region and medium-level disc or side identity stay unavailable
+because the current Definition does not publish the required medium grain. TBA, partial/absent dates and unsupported
+configuration stay distinct. Existing generic facts and correction remain available under current native advice.
+
+Until the current Definition publishes `rezics:MusicMedium` with its release-membership relation, keep
+medium/disc membership explicitly unavailable and read ordered `schema:track` works and recordings from the active definition release.
+Music release admission requires the exact released `schema:MusicRelease` identity or a released descendant.
+`schema:MusicRecording` is published as its own Type; `rezics:MusicMedium` stays unpublished, and listing-occurrence
+Concepts on `schema:track` distinguish repeated recordings without inventing a medium. Generic release labels and
+provider codes do not admit them. Duration and distribution format reuse the existing `schema:duration` and `wdt:P437`
+slots. Track associations use Wikidata P642 targeting Concept as slotKey so the same recording can occupy two positions.
+The composed page reuses the file-page caller `viewer` (state and `statementPropose`) and carries native Access
+`actions` as a sibling; catalogue metadata includes MusicAlbum, MusicRelease, MusicComposition and MusicRecording. Catalogue 1.0.4
+publishes sourced release status and episode-kind vocabulary while 1.0.3 music bytes stay pinned.
+
+### Music edition cost
+
+The reader repeats at most four reads for one deliberate window: Subject, active pointer, immutable Release and one
+20-row association page. It performs no target hydration or writes. The [reader Cost](../../apps/web/src/features/catalogue/music-release-reader/README.md#cost)
+defines subject/page byte bounds, bounded retention and retirement on replacement authority or observation. Existing
+release/file companion costs and release type meanings remain unchanged.
+
+## Read a Recording
+
+The ordinary Subject Recording overview reads only the current disclosed identity, duration/version, and qualified
+performer, composition and release associations admitted by that subject's pinned immutable definition release.
+Recording, musical work, album and release remain distinct identities. Each association preserves its declared
+direction, role/time qualifiers and exact target; unsupported vocabulary keeps the existing Facts and correction path.
+A Recording supports a private Copy, including its platform, independently of a Copy of an album or release.
+
+A Recording overview preserves each property's declared direction and exact target identity, and carries its
+exact statement focus in the current Subject address with at most one validated nested `via` return intent.
+
+### Recording cost
+
+The reader uses the existing Subject page read plus one read of its exact immutable definition release. It adds no
+Subject, provider, playback or per-association reads; an incomplete relation window continues through the ordinary
+bounded Relations view.
+
+## Create and correct an album
+
+The existing catalogue creation row offers **Create album** at `/{locale}/catalogue/album`. An admitted album's
+current reader and compact work frame offer **Edit album profile** through the existing Contribute menu at
+`/{locale}/subjects/{id}/{slug}/album`. A public-origin entry first retains that disclosed reading as bounded
+intent and shows its Subject and resolved Context. It stays read-only until the person chooses the named Global
+correction action. A legacy direct Album route remains a Global correction visit. The shared destination descriptor
+also preserves the menu's exact signed-out return address.
+These private, noindex pages retain the exact native subject ID and `schema:MusicAlbum` Type. Canonical slug
+corrections keep that identity; a different resolved ID is not silently edited. Realm/context addresses do not
+fall through to a Global write.
+
+This is a profile for the already emitted creative-work Type, not a recording, release or personal copy. Controls
+come from the effective active definitions release: no publication date is invented or required by the profile.
+Native dates and scalar details, artist/part relations, classifications and authored text have distinct groups.
+Definitions retain their actual metadata language and fallback attribution. Existing names, descriptions and
+aliases show their own languages and link to the [terms editor](names.md#multilingual-subject-terms). `schema:name` proposals do not
+patch the title maps. The terms editor binds the mounted native writer and reports its actual availability.
+
+### Confirm the new album
+
+Creation reuses native subject input validation and the existing session BFF's `POST /v1/subjects`. The visit
+returns current session-derived viewer state and the Global Context `subject.create` observation through the
+ordinary private BFF, independently of definitions, suggestions and edition reading. Guest, confirmed refusal and
+unavailable observation stay distinct. Fresh creation requires current applicable eligibility and a current admitted
+review of the exact MusicAlbum work; commands still reauthorize at execution. Edition disclosure does not authorize
+creating the work. A private draft survives temporary observation failure. Review is invalidated when its actual
+input changes. Late results after viewer, locale, route or editor lifetime replacement are rejected. An uncertain
+command retains its exact bytes and key; recovery does not reseal it, change Type or release, or become a second
+create. A validated acknowledgment keeps the exact returned UUID even when later reading fails; retry reads that
+identity without another write.
+
+Album creation eligibility is the current Global Context `subject.create` observation, independent of
+edition disclosure; guest is session-derived.
+
+Album creation remains editable while eligibility admission is pending. Returning to editing retires that review,
+preserves the current draft and requires a fresh review before another create command.
+
+Creation sends only
+explicitly entered terms and added assertions, qualifiers and citations; it sends no ingestion Source metadata.
+There are no default artist, date, role, part or classification assertions. Actual target search, scalar controls
+and qualified relation controls are shared with the existing editors. Artist credits use `schema:contributor`
+with admitted person/organization targets. Its emitted qualifiers supply credited-as text, a role concept,
+position and an applies-to-part target. Positions follow the native string constraint; applies-to-part currently
+accepts a story arc, not an invented track. `wdt:P361` part-of-work has no order qualifier. Series membership uses
+its separate native relation and position.
+
+### Track lists and edition links
+
+Use the [part editor](../../apps/web/src/features/catalogue/catalogue-part-editor.tsx) from the holder
+for a [catalogue placement](../../packages/definitions/docs/works.md#catalogue-parts). Verify the holder
+Type, current definition and target before proposing. Order belongs to each placement. Select an
+occurrence Concept to distinguish a repeated target. A person with a physical copy can cite the work
+and enter the exact source location they checked. A URL is optional. Save a missing identity, choose
+it explicitly on return and review the proposed relationship separately. The proposal grants no access
+and does not select the assertion publicly.
+
+From a parent, a release or version creation link supplies a suggested parent, child Type and forward
+property. Read both descriptors again, check that they share a current release and admit that target,
+and present the relationship as an editable initial fact. The contributor can review it before creation.
+
+The initial classification picker is native; correction reuses the shared item-value control for
+admitted classification fields, with independent drafts and the ordinary candidate review.
+Album classification correction keeps that private holder mounted while a current reading is missing or every
+admitted classification field is withdrawn, then recovers compatible drafts and citations under the newly
+admitted reading. Withdrawn assertions remain visible for reconciliation; sealed unknown commands keep their
+original sender, credentials, key and operands. A hidden reading does not construct a review session.
+Creation readback and this correction holder stay independent.
+
+### Review corrections on the selected album
+
+Correction reuses the scalar multi-field staging and per-field partial results, exact candidate review, qualified
+relation editor and original authored-text composer. Unchanged language maps, qualifiers and references remain
+intact. Blank values do not imply clearing. An original summary is a separate authored document with an explicit
+language and licence. Successful proposals remain awaiting review; neither a proposal nor an aggregate submit
+claims publication. Exact returned subject/candidate IDs lead to the actual native reader or review. Failed
+creation readback retains the created ID and retries the read rather than creating again.
+
+A public Album entry carries one closed origin descriptor of at most 2,048 encoded UTF-8 bytes and no
+assertion locator. It shows the source address and resolved Context without mounting correction; only a deliberate
+Global choice starts a fresh correction visit. Return reads the original public Subject/Realm again and restores
+focus only when Subject, Context, locale, reader observation and released definition still match. A general entry
+uses the current occurrence choices in the existing FactField and relation editor; labels and equal values never
+identify an assertion. Descriptor loss or unsupported origin offers an explicit current Global restart. Existing
+candidate, evidence and relation windows remain unchanged. The mounted current correction example is
+`album-current-visit.stories.tsx`; `album-current-visit.test.tsx` covers the public entry, deliberate choice,
+distinct current occurrences and return-focus cancellation.
+
+### Create a MusicAlbum work
+
+- Touches: one current Global Context `subject.create` observation, independently bounded admitted MusicAlbum
+  definitions, and existing target/suggestion readers.
+- Bound: retain existing field, statement, qualifier, serialized-command and held-retry caps; no permission request
+  per field or suggested identity, history scan or polling.
+- Growth check: hold the parent action observation, admitted Type and initial-fact set fixed while unrelated grants,
+  identities and history grow; charge native Access preparation for the create observation.
+
+Invalid, denied and conflicting creation results retain the draft and submitted command for comparison, with an
+explicit choice to review a new attempt. Uncertain delivery freezes the exact payload/key for retry. Stale metadata
+cannot prevent native receipt replay: retries use the same native POST without a new definitions preflight. Metadata
+is reloaded without discarding entered rows; withdrawn fields remain visible for deliberate removal. Correction
+reload failures retain staged scalar and relation drafts, and disable further edits until a successful reload.
+Withdrawn scalar commands retain a read-only private assertion and exact per-holder retry through the
+existing native writer; refusal preserves the sealed intent, and only deliberate current recovery moves
+focus to its result.
+Only emitted support is offered; unknown rights remain unknown and no provider prose, covers or permissions are
+inferred.
+
+The focused payload regressions live in `apps/web/tests/catalogue-album-profile.test.ts`. Connected story examples
+live in **Pages/Catalogue/Released album catalogue editor**, under the ID prefix
+`pages-catalogue-released-album-catalogue-editor--`. The state IDs are `ready`, `loading`, `empty`, `signed-out`,
+`unavailable`, `concealed`, `correction`, `denied`, `invalid`, `conflict`, `stale-metadata`, `reader-unavailable`,
+`created`, `retry`, `proposed` and `credit-correction`. They exercise existing generated request helpers against
+explicit fictional examples, using the recorded emitted definitions and genuinely empty `sourceRecords: []`.
+They are not native integration or visual evidence. Locale, phone390/desktop1280 viewport and light/dark theme
+use globals. The shared terms writer is bound through the existing editor. Native integration and visual
+acceptance remain separate; Web owns normal captures.
+
+### Album fields and draft recovery
+
+Album creation resolves rejected submitted indices to stable assertion rows and authored language controls;
+following an invalid correction explicitly reviews a new command, while conflicts still require Review and
+uncertain commands remain sealed. Unknown addresses remain inspectable without a correction link.
+Album creation freezes retained private controls and shows complete assertion snapshots while metadata is
+retired; explicit refresh restores only admitted definitions, keeps retired facts for deliberate removal,
+and leaves exact uncertain retries and created-reader recovery independent.
+Album creation confirms populated initial-field removal locally, including meaningful qualifiers or
+citations with a blank main value; Cancel or Escape restores the trigger, confirmation focuses a surviving
+control, and blank scaffolding may be removed immediately while sealed rows remain locked.
+Album qualifier removal confirms populated values locally with Cancel or Escape, retains selected summaries
+and stable private control identities, and focuses a surviving qualifier or Add qualifier after removal;
+submitted indices still resolve against the exact command, and current draft locks apply to open confirmations.
+
+Album creation protects retained terms and added initial-fact rows on router departure and browser unload;
+blank extra language scaffolding alone stays clean, Stay retains exact local and unresolved command state,
+Leave retires only local recovery, and confirmed native success releases protection before its reader opens.
+
+Album correction hides current markup as soon as a reload starts, retains private drafts and exact
+unresolved proposals, and resumes scalar and relation holders only after a fresh read matches the original
+subject and Album Type; exact review reopens against fresh authority.
+Album correction confirms removal of populated or previously edited unsent drafts locally by stable draft
+identity; Cancel or Escape preserves the full assertion and restores the trigger, confirmation returns focus
+to the retained source choice or a surviving correction control, and untouched empty additions may remove
+immediately under current reading and command locks.
+Album correction shares the existing page departure decision with relation editors: excluded changed
+assertions and unresolved commands remain protected through current-reading failure, Stay preserves the
+entire holder, and Leave permanently retires its local recovery without cancelling native work; pristine
+source copies and confirmed results permit departure, and same-page candidate review retains the holder.
+
+## Read a music place, area, event or instrument
+
+`schema:Place` and `schema:Event` are concrete generic identities; `schema:MusicVenue` and
+`schema:MusicEvent` refine them; `schema:AdministrativeArea` is a Place; and Wikidata `wd:Q34379` identifies a
+musical instrument. `wdt:P1303` qualifies the exact `schema:performer` statement that records instrument use. Shared
+`schema:startDate` and `schema:endDate` live in the core catalogue with source-precision and calendar-preserving time
+values. No Schema.org `MusicInstrument` Type is defined.
+
+The dedicated MusicContext reader binds its result to the current admitted Subject, Type, Context, session and
+definition release. It reads independently disclosed scalar facts from the public Subject and one selected native
+relation page, capped at 20 rows. If the relation component fails after the Subject read succeeds, facts and their
+sources remain visible while the selected relation window is marked unavailable and can be retried at the same
+Context, stream and cursor. A completed empty page remains distinct from unavailable, denied, missing stream and
+preparing. A failed continuation keeps only the previously admitted window for the same current Subject revision;
+the failed cursor is retried against that original reader. Hidden endpoint or qualifier summaries omit their values
+and links together. Coordinate strings remain unsupported evidence.
+
+### Music Context requests and returns
+
+Each initial visit, stream selection, continuation or retry checks the selected Context first,
+including Global. The [music reader](../../apps/web/src/features/catalogue/music-context-profile/index.ts)
+uses one native Context GET. Denial, a mismatched Context or failure stops the operation before the
+Subject and relation reads. Pass the returned session token into those reads. Cancellation stops later
+stages. Keep the same Context and locale on supported links.
+
+An ordinary visit without a Context uses Global. The reader accepts no Realm selector. Explain the
+unsupported selection and offer a separately named fresh Global reading when only Realm intent is
+available. Never present the Global result as the requested Realm reading.
+
+Music-context addresses retain only Context, the selected stream and its native cursor, plus one compatible immediate
+public return or visit. The full encoded path and query stay within 32,768 UTF-8 bytes. Stream and cursor limits remain
+128 and 8,192 characters. Native session tokens and response bodies stay in the in-memory reader lifetime. The existing
+eight-entry Previous history stores cursors only and reacquires the selected Context on every visit.
+A `returnTo` cannot point back to another music-context route; the single `via` visit carries only its immediate source.
+
+A disclosed related Subject can open this reader with the same Context only when its current released Type is admitted.
+Other targets are labeled as general Subject visits; if their destination cannot carry the selected Context, the reader
+states that exact target/return is unsupported. Realm-bearing observations do not create target links that imply Realm
+continuity. The current Global correction link stays Global-only. Each music-context operation retains one current
+Subject read and at most one selected relation read limited by `MUSIC_CONTEXT_PAGE_CAP` (20 rows). The native relation
+read uses its existing bounded related-summary batch for disclosed endpoints and item qualifiers; the reader adds no
+per-row request, recursive traversal or write. Charge the Context, Subject and selected relation
+responses at their native bounds. Retain only the accepted page and the eight cursor addresses.
+A correction return carries the selected public stream and native cursor. Keep rows and session
+tokens off the address.
+
+## Create a place, event, area or instrument
+
+`/{locale}/catalogue/music-context` creates one released place, music event, administrative area, or instrument. Generic
+catalogue creation links to this localized entry. The page reads one successful active immutable release and offers
+only actual Types admitted by the existing music-context classifier, including its emitted structural bases. An
+unavailable definition read is an error; a release with no admitted Type shows that absence without inventing a
+profile or seed.
+
+The selected Type's exact emitted properties, datatypes, qualifiers, target restrictions, and multiplicities drive
+initial fact controls. Native editors keep date precision and unknown values, exact relation-target UUIDs, quantities,
+qualifiers, and independent reference groups. Untouched scaffolds are omitted. A reference group can be deliberately
+reviewed and copied to at most 16 eligible local facts; the copy is independent evidence and grants no rights or
+acceptance. Terms and aliases remain multilingual subject terms, separate from statement evidence.
+
+The data language starts unset and must be chosen for each term row; route locale only selects interface wording.
+Private term and fact drafts remain distinct by exact Type. A withdrawn fact stays visible until removed, while a
+withdrawn Type remains available for deliberate whole-draft discard. The contributor reviews the prepared Type,
+terms, facts, targets, ranks, qualifiers, and every evidence part before confirming. A changed release requires a new
+review, and nested native feedback returns to its stable holder. The visit returns current Global Context `subject.create`
+eligibility through the private BFF, independently of definition success, and consumes that shared observation in the
+mounted controls. Guest, confirmed refusal and unavailable observation stay distinct; admitted Types remain readable when
+creation is unavailable. A stale allowed observation is not an authorization bypass: fresh submission re-reads current
+eligibility, and the native create command remains final. The BFF rechecks current admission and forwards the reviewed
+item through ordinary native subject creation with current authority. Unknown delivery retries the same bytes and key;
+after acknowledgement, recovery reads only the returned UUID. The ordinary subject reader supplies the exact public
+identity. Creating a place, event, area, or instrument proposes no album, performer, venue, occurrence, membership,
+personal ownership, Context, or account-setting relation.
+
+Use the [place and event definitions](../../packages/definitions/docs/relations.md#use-a-place-or-event) to identify the
+released Types. The place and event Types include music venues and events. An instrument is a
+`wd:Q34379` Subject. The [creator](../../apps/web/src/features/catalogue/music-context-create.ts)
+filters the actual active release, so an older or restricted release can offer fewer choices.
+This visit adds no identity suggestion search and leaves the ordinary Subject reader in place.
+
+### Prepare a music-context identity
+
+- Touches: one successful active immutable release, one current Global Context `subject.create` observation, ordinary native subject POST, and one created-identity read.
+- Bound: retain existing field, statement, qualifier, serialized-command and held-retry caps; no permission request per field or suggested identity, history scan or polling.
+- Growth check: hold one released place, event, area or instrument Type and one parent action observation fixed while unrelated Types, grants and identities grow; charge native authority preparation with Access.

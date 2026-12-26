@@ -19,7 +19,9 @@ import {
 import { RECORDED_SELECTED_SYNOPSIS_CITATION } from '../../../kernel/recorded/selected-synopsis';
 import { bookSource, editionSpecs } from '../../../kernel/fixtures/book-showcase';
 import { BookStory } from '../../support/book-showcase-story';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { musicSubjects } from '../../../kernel/fake/music-showcase';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -136,6 +138,55 @@ export const EditionEvidence: Story = {
     expect(statement.querySelector('ol a')).toHaveAttribute('href', bookSource);
     await userEvent.click(within(statement).getByRole('button', { name: m.sources_return_reference({ number: '1' }) }));
     expect(inspect).toHaveFocus();
+  },
+};
+
+export const RecordingCoverage: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByRole('region', { name: m.sources_coverage_mode() }, { timeout: 15000 });
+  },
+  render: () => {
+    const { id, labels } = musicSubjects.recording;
+    return (
+      <PageStory
+        visitor="Signed Out"
+        credentialMode="anonymous"
+        audienceFixture="music"
+        path={subjectViewHref({ id, label: labels.en! }, getLocale(), 'sources', '#coverage')}
+      />
+    );
+  },
+};
+
+export const SoleReferenceReturn: Story = {
+  ...RecordingCoverage,
+  tags: ['!dev'],
+  play: async ({ canvas, userEvent }) => {
+    const coverage = await canvas.findByRole('region', { name: m.sources_coverage_mode() }, { timeout: 15000 });
+    const booklet = within(coverage).getByRole('row', { name: /Harbour Sessions · liner notes/ });
+    const only = within(booklet).getByRole('button', { name: m.sources_coverage_only() + ' · 1' });
+    only.focus();
+    await userEvent.keyboard('{Enter}');
+    const inspect = within(coverage).getByRole('button', { name: m.sources_view_fact() });
+    expect(inspect).toHaveAccessibleDescription(/Mina Kato/);
+    // An expanded detail row must not narrow the reference columns to one third of the phone.
+    expect(booklet.getBoundingClientRect().width).toBeGreaterThanOrEqual(coverage.clientWidth - 2);
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const fact = canvas
+      .getAllByRole('heading', { name: 'Mina Kato' })
+      .find((heading) => heading === document.activeElement);
+    expect(fact).toBeDefined();
+    const citations = fact!.closest('[data-slot="source-statement"]')!.querySelectorAll('ol > li');
+    expect(citations).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: m.sources_coverage_return() }));
+    expect(inspect).toHaveFocus();
+    await userEvent.click(within(booklet).getByRole('button', { name: m.sources_coverage_values() + ' · 2' }));
+    expect(within(coverage).getAllByRole('button', { name: m.sources_view_fact() })).toHaveLength(2);
+    await userEvent.click(within(coverage).getByRole('button', { name: m.wikievidence_none() + ' · 1' }));
+    expect(within(coverage).getByRole('button', { name: m.sources_view_fact() })).toHaveAccessibleDescription(
+      /The Harbour Ensemble/,
+    );
   },
 };
 

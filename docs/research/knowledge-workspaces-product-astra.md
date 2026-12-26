@@ -39,7 +39,7 @@ Semantic Subject or every edge to be a catalogue statement.
 | --- | --- | --- |
 | [Document](../../packages/document/README.md) | Versioned text/blocks, snapshot block IDs, exact revision references. | Independent block resources, synchronization, arbitrary math or collaboration. |
 | [Subject pages](../subject-pages.md) | Shared subject hub, composition and disclosure. | Private working-document directory. |
-| [Library/Collections](../library-and-collections.md) | Independent personal facts and ordered occurrences. | General nested document ownership; existing subject membership cannot silently change. |
+| [Library/Collections](../library/README.md) | Independent personal facts and ordered occurrences. | General nested document ownership; existing subject membership cannot silently change. |
 | [Zones](../zones.md) | Routed views grant no source rights; source readiness remains explicit. | Publication of private sources. |
 | [Scope](../scope.md) | Articles/hosted works and some Search/Zone capabilities remain closed. | Delivery or public exposure of this proposal. |
 

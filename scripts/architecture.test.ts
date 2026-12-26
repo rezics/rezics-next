@@ -15,7 +15,8 @@ import {
   MAX_MODULE_MAP_CHARACTERS,
   MODULE_MAP_POINTER,
   MODULE_MAP_TRUNCATION,
-  modulesForBriefPaths,
+  modulesForPaths,
+  parseArchitectureArguments,
   validateBaseline,
   writeGraphCache,
 } from './architecture';
@@ -340,18 +341,25 @@ describe('architecture boundaries', () => {
 
   test('keeps selected rows complete and deterministic, with exact fit and overflow accounting', () => {
     const committed = loadManifest(process.cwd());
-    const searchPaths = ['services/kernel/src/search/query.ts'];
-    const searchModule = modulesForBriefPaths(committed, searchPaths).find(({ id }) => id === 'kernel-search')!;
+    const { map: searchPaths } = parseArchitectureArguments(['--map', 'services/kernel/src/search/query.ts']);
+    if (!searchPaths) throw new Error('Expected the selected source path');
+    expect(() => parseArchitectureArguments(['--map', ...searchPaths, '--changed', 'abcdef0'])).toThrow(
+      '--map and --changed are separate modes.',
+    );
+    const searchModule = modulesForPaths(committed, searchPaths).find(({ id }) => id === 'kernel-search')!;
     const selected = formatModuleMap(committed, searchPaths);
     const selectedRowIds = selected
       .split('\n')
       .slice(1, -1)
       .map((row) => row.split('|', 1)[0]!);
-    const dependencyIds = searchModule.allowedDependencies.map((id) => id.replace(/^kernel-/, 'k').replace(/^web-/, 'w'));
+    const dependencyIds = searchModule.allowedDependencies.map((id) =>
+      id.replace(/^kernel-/, 'k').replace(/^web-/, 'w'),
+    );
     const searchRow = selected.split('\n').find((row) => row.startsWith('ksearch|'))!;
     expect(searchRow).toMatch(/^ksearch\|d\|/);
     expect(searchRow).toContain('search:{');
     expect(searchRow).toContain('index.ts');
+    expect(searchRow.split('|')[4]).toBe(searchModule.owner);
     expect(selectedRowIds).toEqual(['ksearch']);
     expect(searchRow.split('|')[3]?.split(',').sort()).toEqual(dependencyIds.sort());
     expect(selected.length).toBeLessThanOrEqual(MAX_MODULE_MAP_CHARACTERS);

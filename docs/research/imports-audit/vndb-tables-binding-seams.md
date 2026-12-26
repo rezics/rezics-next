@@ -43,7 +43,7 @@ contain tab-separated headers and COPY TO STDOUT rows, not executable SQL or pre
 | `vn_titles`  | `id,lang,official,title,latin`. `v123/en/t/Sentinel Harbor/\N`; `v123/de/t/Harbor German Edition/\N`; `v124/ja/t/港の物語/Minato no Monogatari`.                                                                                                                                          |
 | `entry_meta` | `id,created,lastmod,revision,num_edits,num_users`. `v123/2020-01-01/2026-10-24/7/6/3`; `v124/2021-02-03/2026-10-25/19/18/4`.                                                                                                                                                              |
 
-Actual producer [`services/importer/src/vndb-tables.ts:399–441`](../../../services/importer/src/vndb-tables.ts)
+Actual producer [`services/importer/src/vndb-tables.ts:399–441`](https://github.com/rezics/rezics-next/blob/ba527538407241a3b896a5221503ab40b098d273/services/importer/src/vndb-tables.ts)
 validates all known VN columns, stores `{id,olang,c_votecount,c_average}`, and discards description, image, alias,
 Bayesian rating and length fields. Titles preserve native strings/null and decode the official boolean. Metadata
 preserves dates/counters and numeric revision. `page:496–515` reconstructs exactly these stored payloads.
@@ -69,7 +69,7 @@ The definition's `status: omitted` means omitted from catalogue facts/native vot
 `c_votecount` and `c_average` for the licensed source statistic. It does not authorize dropping them from input.
 
 `createSourceRegistration('vndb')` uses the actual converter and exported revision
-([`source-registry.ts:44–54,81–107,111–134`](../../../services/importer/src/source-registry.ts)). Its additional
+([`source-registry.ts:44–54,81–107,111–134`](https://github.com/rezics/rezics-next/blob/ba527538407241a3b896a5221503ab40b098d273/services/importer/src/source-registry.ts)). Its additional
 `sourceStatistic` requires count >0 and non-null average >=100, mean `average/100`, scale 1–10, pinned dump date,
 ODbL licence and VNDB attribution. Thus this fixture produces count 2/mean 7 for `v123`, no statistic for `v124`.
 `Importer` invokes `ImportTransport.writeSourceStatistic` at `importer.ts:590–608`; production transport dispatches

@@ -4,7 +4,7 @@ Researcher: Claude Opus 5.5. Written 2026-11-04 (UTC). State: open.
 
 This report answers whether GPT models' preference for defensive code is real in REZICS, what causes and amplifies
 it here, what stops it, what happens to existing defensive code, and who keeps it from growing back. The rule it
-serves is in [efficiency](../development/efficiency.md#daily-improvement): trust agents; a guard is kept only when its
+serves is in [efficiency](https://github.com/rezics/rezics-next/blob/06cbd0c3c9056bb91eec0ba0e909f4afda1e4160/docs/development/efficiency.md#daily-improvement): trust agents; a guard is kept only when its
 measured catches outweigh its cost and no agent could repair the problem in place; money movement keeps its guards.
 
 ## Summary

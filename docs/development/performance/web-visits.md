@@ -7,7 +7,7 @@ still counts as a failed search.
 
 ## Replaying the checks
 
-Use the [Web check runner](../../../apps/web/README.md) on an admitted browser host, with
+Use the [Web check runner](../../../apps/web/README.md#testing) on an admitted browser host, with
 `NATIVE_WEB_BUNDLED_CLIENT=prebuild` in the registered environment. Select the relevant production
 journeys with these flags.
 
@@ -27,7 +27,7 @@ These shared check host B observations used Chromium with 40 ms latency, 10 Mbit
 and no CPU throttling. Phone and desktop runs used separate browser contexts. A repeat opens a new
 page with the same viewer and HTTP cache. The Worker preview uses identity encoding. The separate
 loopback gzip run estimates compression savings. Neither run establishes field percentiles, production
-capacity or compliance with the [acceptance criteria](../../goals/performance.md#acceptance).
+capacity or compliance with the [acceptance criteria](../../areas/performance.md#acceptance).
 
 Keep an original slot for every planned action. Retain timeouts, terminal refusals and actions an earlier
 failure prevented. A missing response cannot satisfy an offered percentile. Successful times below are
@@ -663,7 +663,7 @@ independent preferences and the existing native decisions on admitted paths. Any
 private answer must retire on withdrawal. Reject a gain that loses a required action,
 substitutes a stale read or moves an equal cost into another observation.
 
-The [slot](../../../apps/web/README.md#subject-library-slot) already requests the label gate for the
+The [slot](../../../apps/web/docs/subjects.md#subject-library-slot) already requests the label gate for the
 same viewer. A fresh omission can avoid up to 21 further entry reads. An admitted entry may start
 later by the residual duration of the gate after the public page and credential complete. No
 additional exposure request is funded. Keep the remaining 12 Follow lookups until there is a

@@ -10,7 +10,7 @@ The brief's earlier inspection at `e21850110a75d916451a03711b9035610db998bf` is 
 At the retained base the owning Cost row still declares no growth claim; the focused edition tests have no
 three-scale creation series. Existing immutable-source and selected-association behavior is retained.
 
-Authority: [Content Done-when 1 and 5 and Acceptance](../goals/content.md), and
+Authority: [Content Done-when 1 and 5 and Acceptance](../areas/content.md), and
 [fixed authored editions](../../services/kernel/src/content/README.md#fixed-authored-paid-editions).
 The slice ends at committed draft creation. Creator candidate projection, publication, Commerce and delivery
 are outside its measurement boundary.

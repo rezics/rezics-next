@@ -96,11 +96,11 @@ Two actual records locate the positive evidence; raw-line hashes include LF:
 
 ## Actual composition boundary
 
-The [reader, line 121](../../../services/importer/src/vndb-tables.ts) distinguishes raw `\N` from zero bytes,
+The [reader, line 121](https://github.com/rezics/rezics-next/blob/fb7ffaca82ead9baaa84e18992aae8644aa9ae78/services/importer/src/vndb-tables.ts) distinguishes raw `\N` from zero bytes,
 and `columns:159` retains the trailing cell. `insert:416–422` requires a nonempty primary title but
 stores Latin strings/null unchanged. `page:496–517` returns the stored child rows and numeric metadata revision.
 [CLI framing, line 705](../../../services/importer/src/cli.ts) stringifies that revision; the
-[coordinator, line 932](../../../services/importer/src/importer.ts) passes the real payload through registration
+[coordinator, line 932](https://github.com/rezics/rezics-next/blob/fb7ffaca82ead9baaa84e18992aae8644aa9ae78/services/importer/src/importer.ts) passes the real payload through registration
 to `convertVndb`. No intervening normalization repairs an empty Latin cell.
 
 Deterministic minimal sketch, **synthetic, not an observed empty record**: retain the real fixture's three

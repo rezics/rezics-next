@@ -126,7 +126,7 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
                 ]),
               ),
             },
-            { title: m.discover_benchmarks(), icon: Gauge, href: root + '/benchmarks' },
+            { title: m.discover_benchmark_methods(), icon: Gauge, href: search('rezics:Benchmark') },
             { title: m.footprint_software(), icon: AppWindow, href: search('schema:SoftwareApplication') },
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },
@@ -136,6 +136,12 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
         <Group
           heading={m.literary_reader_explore()}
           items={[
+            {
+              title: m.discover_benchmarks(),
+              icon: Gauge,
+              href: root + '/benchmarks',
+              all: { label: m.discover_benchmark_reports(), href: root + '/benchmarks?view=reports' },
+            },
             {
               title: m.discover_zones(),
               icon: Compass,

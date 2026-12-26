@@ -19,10 +19,10 @@ and inspected before the single focused command was admitted:
   with empty proposals and media arrays for 3/6 before visiting discarded fields.
 - Durable accounting: `32d6f17768506960a88ea91c02999a9a8e5a6126`, with formatting
   in `f12b117e78b0b9a73a5dc9942f036d03163040a9`.
-  [Importer](../../../services/importer/src/importer.ts) counts ignored inputs
+  [Importer](https://github.com/rezics/rezics-next/blob/bf56a2d2201ddd0d306e28e7509418dcdcebf3d0/services/importer/src/importer.ts) counts ignored inputs
   during acquisition, seals the count, and reads it before resumed finalization.
   Its existing ignored path prevents bootstrap and acknowledges no effects.
-  [RunStore](../../../services/importer/src/run-store.ts) adds the default-zero
+  [RunStore](https://github.com/rezics/rezics-next/blob/bf56a2d2201ddd0d306e28e7509418dcdcebf3d0/services/importer/src/run-store.ts) adds the default-zero
   column and seals/reads it by exact run identity.
   [CLI](../../../services/importer/src/cli.ts) consumes `run.skipped` in summaries;
   this suite does not execute that CLI surface.
@@ -82,7 +82,7 @@ A read-only SSH observation of host a after execution confirmed `TMPDIR` unset,
 `tmpfs rw,nosuid,nodev,nr_inodes=1048576,inode64`. The unchanged
 [runtime](../../../services/kernel/test/imports/api-runtime.ts) opens actual
 `bun:sqlite` at `/tmp/import-api-*/state.sqlite`, reusing that file on restart.
-[RunStore](../../../services/importer/src/run-store.ts) configures WAL,
+[RunStore](https://github.com/rezics/rezics-next/blob/bf56a2d2201ddd0d306e28e7509418dcdcebf3d0/services/importer/src/run-store.ts) configures WAL,
 `busy_timeout=5000` and `synchronous=NORMAL`. This is tmpfs SQLite evidence,
 not disk persistence or crash/power-loss durability evidence.
 

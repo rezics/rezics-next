@@ -1,0 +1,63 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const { id, data } = Astro.locals.starlightRoute.entry;
+const engineering = id.startsWith('engineering/');
+const scope = id.startsWith('engineering/areas/') ? 'Area brief' : 'Engineering';
+const directories = {
+  'development/storybook': 'Storybook',
+  'development/stack': 'Development stack',
+  'development/design': 'Feature design',
+  'development/checks': 'Verification',
+  knowledge: 'Knowledge workspaces',
+  economy: 'Economy',
+  zones: 'Zones',
+  'development/performance': 'Performance studies',
+  'development/tasks': 'Open work',
+  research: 'Research',
+  development: 'Development',
+  areas: 'Area briefs',
+  accounts: 'Accounts',
+  catalogue: 'Catalogue',
+  architecture: 'Architecture',
+  library: 'Library',
+  search: 'Search',
+  launcher: 'Launcher',
+  scripts: 'Repository scripts',
+};
+const parent = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
+const entryPages: Record<string, string> = {
+  'development/stack': 'development/local-stack',
+  'development/design': 'development/feature-design',
+  'development/checks': 'development/verification',
+  knowledge: 'knowledge-workspaces',
+};
+const parentPage = parent && (entryPages[parent[0]] ?? parent[0]);
+---
+
+{engineering && (
+  <nav aria-label="Engineering navigation" data-pagefind-ignore>
+    <a href="/engineering/">Engineering reference</a>
+    {parent && (
+      <>
+        {' '}
+        / <a href={'/engineering/' + parentPage + '/'}>{parent[1]}</a>
+      </>
+    )}
+  </nav>
+)}
+<div
+  data-pagefind-weight={engineering ? 4 : 10}
+  data-pagefind-meta={engineering ? `title:${data.title} · ${scope}` : undefined}
+>
+  <PageTitle />
+</div>
+<style>
+  nav {
+    font-size: var(--sl-text-sm);
+  }
+  a {
+    color: var(--sl-color-text-accent);
+    text-underline-offset: 0.2em;
+  }
+</style>

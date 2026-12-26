@@ -1,6 +1,6 @@
 # Realm image derivative download growth
 
-This binds the missing native growth evidence named by [Content's Realm image cost](../../services/kernel/src/content/README.md#cost-realm-image-summary-and-download) and Content's [Done-when clauses](../goals/content.md#done-when). It adds no runtime behavior.
+This binds the missing native growth evidence named by [Content's Realm image cost](../../services/kernel/src/content/README.md#cost-realm-image-summary-and-download) and Content's [Done-when clauses](../areas/content.md#done-when). It adds no runtime behavior.
 
 ## Measured operation
 

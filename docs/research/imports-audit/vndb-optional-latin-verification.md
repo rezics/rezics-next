@@ -1,6 +1,6 @@
 # VNDB optional Latin-cell verification
 
-This verifies the adopted [optional Latin-cell contract](../../../packages/conversion/README.md#vndb-optional-latin-cell-source-contract)
+This verifies the adopted [optional Latin-cell contract](https://github.com/rezics/rezics-next/blob/3411a8aee1856d4c6e9e3dc1d93d5dc32b10d958/packages/conversion/README.md#vndb-optional-latin-cell-source-contract)
 against the evidence in [the pinned-dump audit](vndb-empty-latin.md). The audit found no exact-empty or
 whitespace-only Latin cells in the 2026-10-25 pinned dump. This implementation therefore handles a schema edge;
 it does not repair an observed pinned row or claim VNDB treats empty text as SQL NULL.

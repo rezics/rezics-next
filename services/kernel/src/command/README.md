@@ -320,7 +320,7 @@ counter mutex and native account-state share bind bounded immutable-key coverage
 the same operational client and contain locators only.
 
 The additive [operational executor](operational.ts) supports the Collection members GET exception in
-[dynamic Collections](../../../../docs/dynamic-collections.md). It is not a command. It writes only the
+[dynamic Collections](../../../../docs/library/dynamic-collections.md). It is not a command. It writes only the
 consumer module's derived preparation records and durable work intents. It writes no receipt, domain event,
 grant, resource header, outbox envelope or write basis, and never advances the partition position.
 `runCommand`, including replay, `noEffect` and its statements per attempt, is unchanged.

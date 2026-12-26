@@ -18,7 +18,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Historical review of eight fictional, source-free Zone configurations on the routed reader.',
+        component: 'Follow links across eight fictional Zones that use authored pages without live data sources.',
       },
     },
   },

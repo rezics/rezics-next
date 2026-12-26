@@ -15,9 +15,9 @@ per-Collection `canonical_source_fact` witness design. Add private selective inv
 and retained changed-input work, not another fact database. Admit direct plans only where their
 examined work is page-bounded; use the shared retained preparation for the other supported shapes.
 
-This follows [Library](../library-and-collections.md), [owner predicates](../library-owner-queries.md),
-[dynamic Collections](../dynamic-collections.md), [Collection source](../collection-source.md),
-[Continue](../library-continue.md), [filtered lists](../filtered-lists.md) and [deletion](../deletion.md).
+This follows [Library](../library/README.md), [owner predicates](../library/owner-queries.md),
+[dynamic Collections](../library/dynamic-collections.md), [Collection source](../library/collection-source.md),
+[Continue](../library/continue.md), [filtered lists](../filtered-lists.md) and [deletion](../deletion.md).
 All their relevant membership, identity, publication, lifecycle and cost sections were inspected.
 Those documents supersede older witness/replay guidance. The current parser, rather than the
 owner-query document's outdated parser inventory, establishes the delivered shared grammar.

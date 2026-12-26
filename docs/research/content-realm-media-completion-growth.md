@@ -1,6 +1,6 @@
 # Realm media completion operation binding
 
-Authority: [Content Done when and Acceptance](../goals/content.md),
+Authority: [Content Done when and Acceptance](../areas/content.md),
 [Realm asset completion Cost](../../services/kernel/src/content/README.md#cost-realm-asset-completion),
 and [physical verification](../development/verification.md#check-selection-and-failures).
 This document binds the private native growth acceptance; it does not replace those contracts.

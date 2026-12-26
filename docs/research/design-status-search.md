@@ -7,8 +7,8 @@ on its callers. This is design evidence, not a source-security audit or a comple
 
 ## Authority and existing evidence
 
-[Search Goal](../goals/search.md), [conditions](../search-conditions.md),
-[facets](../search-facets.md) and [filtered lists](../filtered-lists.md) own query meaning and budgets.
+[Search Goal](../areas/search.md), [conditions](../search/conditions.md),
+[facets](../search/facets.md) and [filtered lists](../filtered-lists.md) own query meaning and budgets.
 [Search](../../services/kernel/src/search/README.md),
 [presentation](../../services/kernel/src/presentation/README.md) and
 [composition](../../packages/composition/README.md) own their runtime boundaries;
@@ -118,17 +118,17 @@ Algolia, Discourse, OpenSearch and HTTP/accessibility/JSON-LD sources, with prov
 
 The six existing artifacts are selected proposals pending owner adoption, not six completed journeys:
 
-1. [Native runtime](../search-native-runtime-plan.md): bind the one Source/consumer/custody path to
+1. [Native runtime](../search/proposals/native-runtime.md): bind the one Source/consumer/custody path to
    default reads and workers; populate, reconcile keys, activate, repair and recover useful pages.
-2. [Index erasure](../search-index-erasure-plan.md): connect exact retained/physical copy custody,
+2. [Index erasure](../search/proposals/index-erasure.md): connect exact retained/physical copy custody,
    late-writer fencing and erasure to the existing identity participant.
-3. [Mixed kinds](../search-mixed-kind-plan.md): Accounts supplies native active/unfenced discovery;
+3. [Mixed kinds](../search/proposals/mixed-kind.md): Accounts supplies native active/unfenced discovery;
    Search evolves the same engine family and Web consumes typed mixed navigation and kind metadata.
-4. [Facet runtime](../search-facet-runtime-plan.md): complete native value sources and retained,
+4. [Facet runtime](../search/proposals/facet-runtime.md): complete native value sources and retained,
    count-free canonical pages, including values beyond the current source sample and Web continuation.
-5. [Page documents](../search-page-document-plan.md): bind selected Content body and JSON-LD,
+5. [Page documents](../search/proposals/page-document.md): bind selected Content body and JSON-LD,
    current Context/Realm authority and subject-thread/node continuation with Web and native owners.
-6. [Composed closure](../search-composed-closure-plan.md): connect catalogue, Members, Everything,
+6. [Composed closure](../search/proposals/composed-closure.md): connect catalogue, Members, Everything,
    own-state, mounted Zone and configured TypeList through the same admitted semantics and budgets.
 
 Source-present/callable, owner-reported typechecked, exposed and native-outcome-proven are distinct

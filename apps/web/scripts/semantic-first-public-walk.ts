@@ -116,7 +116,7 @@ async function prepareSeededEditorAgent(call: KernelCall, editor: string) {
 }
 
 async function recordInventory(revision: string, utc: string, results: SemanticFirstPublicResult[]): Promise<void> {
-  const path = join(root, 'docs/goals/semantic.capabilities.md');
+  const path = join(root, 'docs/areas/semantic.capabilities.md');
   const document = await readFile(path, 'utf8');
   const next = updateFirstPublicInventory(document, revision, utc, results);
   await writeFile(join(evidenceDir, 'inventory.md'), next, { mode: 0o600 });

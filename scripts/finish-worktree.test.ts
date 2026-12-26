@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
+import { acquireDirectoryLease } from './directory-lease.ts';
 import { stageCheckGit } from './check-git.ts';
 
 const script = join(import.meta.dir, 'finish-worktree.ts');
@@ -40,11 +40,10 @@ function fixture(leaseWaitMs = 50) {
   const root = join(directory, 'primary');
   const work = join(directory, 'task with spaces');
   const stateDirectory = join(root, '.temp', 'goal');
-  const trainPath = join(stateDirectory, 'train.lease');
+  const devLeasePath = join(stateDirectory, 'train.lease');
   const taskPath = join(root, '.temp', 'finish-worktree', createHash('sha256').update(ref).digest('hex') + '.lease');
   const env = {
     ...process.env,
-    GOAL_MAIN_CHECKOUT: root,
     GOAL_STATE_DIRECTORY: stateDirectory,
     GOAL_LOCAL_CONFIG: join(stateDirectory, 'local.json'),
     CLOSEOUT_TEST_PRIMARY: root,
@@ -86,7 +85,7 @@ function fixture(leaseWaitMs = 50) {
     live: git(origin, 'rev-parse', 'refs/heads/dev'),
     dev: git(root, 'rev-parse', 'refs/heads/dev'),
   });
-  return { origin, root, work, base, trainPath, taskPath, commit, finish, startFinish, refs };
+  return { origin, root, work, base, devLeasePath, taskPath, commit, finish, startFinish, refs };
 }
 
 test('requires owner integration of divergent dev and publishes the exact reviewed source', () => {
@@ -173,7 +172,7 @@ test('the pre-push guard refuses a raw dev update before local integration', () 
 test('waits for the writer and checks the new Origin dev before publishing', async () => {
   const f = fixture(4_000);
   const source = f.commit(f.work, 'task.txt', 'task source');
-  const train = acquireDirectoryLease(f.trainPath);
+  const devLease = acquireDirectoryLease(f.devLeasePath);
   const indexLock = join(f.root, '.git', 'index.lock');
   writeFileSync(indexLock, '', { flag: 'wx' });
   const finish = f.startFinish();
@@ -187,7 +186,7 @@ test('waits for the writer and checks the new Origin dev before publishing', asy
     rmSync(indexLock);
     const other = f.commit(f.root, 'other.txt', 'source from the active writer');
     git(f.root, 'push', 'origin', 'dev');
-    train.release();
+    devLease.release();
 
     const message = await new Response(finish.stderr).text();
     expect(await finish.exited, message).toBe(1);
@@ -200,15 +199,15 @@ test('waits for the writer and checks the new Origin dev before publishing', asy
       finish.kill();
       await finish.exited;
     }
-    train.release();
+    devLease.release();
   }
 });
 
-test('locally retires a published task while the train is held', () => {
+test('locally retires a published task while the dev lock is held', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');
   const noUpdatePrimary = ['--no-update-primary'];
-  const train = acquireDirectoryLease(f.trainPath);
+  const devLease = acquireDirectoryLease(f.devLeasePath);
   try {
     expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('only retires tasks already published');
     expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
@@ -226,11 +225,11 @@ test('locally retires a published task while the train is held', () => {
     const published = f.commit(peer, 'later.txt', 'later dev source');
     git(peer, 'push', 'origin', 'dev');
     const tracking = git(f.root, 'rev-parse', 'refs/remotes/origin/dev');
-    const owner = readdirSync(f.trainPath);
+    const owner = readdirSync(f.devLeasePath);
     const timeout = f.finish();
     expect(timeout.status).toBe(1);
-    expect(timeout.message).toContain('Lease held after waiting 50ms: ' + f.trainPath);
-    expect(readdirSync(f.trainPath)).toEqual(owner);
+    expect(timeout.message).toContain('Lease held after waiting 50ms: ' + f.devLeasePath);
+    expect(readdirSync(f.devLeasePath)).toEqual(owner);
     expect(f.refs()).toEqual({ dev: f.base, live: published, local: source, remote: '' });
     expect(existsSync(f.work)).toBe(true);
     expect(existsSync(f.taskPath)).toBe(false);
@@ -248,7 +247,7 @@ test('locally retires a published task while the train is held', () => {
     expect(git(f.root, 'rev-parse', 'refs/remotes/origin/dev')).toBe(tracking);
     expect(existsSync(f.work)).toBe(false);
   } finally {
-    train.release();
+    devLease.release();
   }
 });
 

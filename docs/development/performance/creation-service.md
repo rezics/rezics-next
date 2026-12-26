@@ -1,7 +1,7 @@
 # Which work keeps a new original waiting?
 
 One durable creation produces one new authorized identity. It does not buy one
-turn per reader. Charge [all first-public operations](../../goals/performance.md#workloads-and-scoring),
+turn per reader. Charge [all first-public operations](../../areas/performance.md#workloads-and-scoring),
 the private copies they actually use, and both physical Search results. A
 miss includes a refusal to start. An exhausted window, an unavailable exact
 result or a late commit cannot substitute for a successful visit.

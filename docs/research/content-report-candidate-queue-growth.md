@@ -1,6 +1,6 @@
 # Board report candidate queue growth
 
-This operation binding covers the board-selected report queue and its native cost contract in [Content](../../services/kernel/src/content/README.md) and [the Content goal](../goals/content.md). It exercises the public report and board APIs with the registered `content_report_target` effect; candidate rows are references and do not supply disclosure authority.
+This operation binding covers the board-selected report queue and its native cost contract in [Content](../../services/kernel/src/content/README.md) and [the Content goal](../areas/content.md). It exercises the public report and board APIs with the registered `content_report_target` effect; candidate rows are references and do not supply disclosure authority.
 
 ## Bound operation
 

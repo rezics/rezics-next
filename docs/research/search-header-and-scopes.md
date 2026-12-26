@@ -23,7 +23,7 @@ Public mixed discovery has another independent break: Web requests `discovery-v1
 - Old rezics-next reference: `legacy-final`, revision `1ac6ed6e0668f04e30025c41e59ceaf3bdee5061`, read with `git show`; it was not merged or copied.
 - Authority read: `.temp/goal/web/research-20261031.md`, including its backend addendum and the maintainer's supplied critique.
 - Design basis: [development workflow](../development/README.md), [feature design](../development/feature-design.md), [architecture](../architecture.md), [scope](../scope.md), and the relevant Goal definitions.
-- Topic authorities: [universal conditions](../search-conditions.md), [filtered lists](../filtered-lists.md), [Library and Collections](../library-and-collections.md), [owner queries](../library-owner-queries.md), [Collection source](../collection-source.md), [Zones](../zones.md), [Zone membership](../zone-membership.md), and the Search, Community, Content, Library, Semantic, Access, Filter and Web owner documentation.
+- Topic authorities: [universal conditions](../search/conditions.md), [filtered lists](../filtered-lists.md), [Library and Collections](../library/README.md), [owner queries](../library/owner-queries.md), [Collection source](../library/collection-source.md), [Zones](../zones.md), [Zone membership](../zone-membership.md), and the Search, Community, Content, Library, Semantic, Access, Filter and Web owner documentation.
 - Inventory/status cross-check: [system inventory](system-inventory.md) and applicable [Search](design-status-search.md), [Semantic](design-status-semantic.md), [Accounts](design-status-accounts.md), [Content](design-status-content.md), [Commerce](design-status-commerce.md) and [Web](design-status-web.md) design-status sections. Their implementation descriptions were checked against development source; they are not execution evidence.
 - No backend runtime measurements, builds, installs, stack startup, test runs, gates, promotion or deployment were performed. This report changes no product operation. No workspace compiler applies to this documentation-only change.
 
@@ -222,7 +222,7 @@ UI-specific limitations also matter: Collection defaults filter presentation to 
 
 ### Library: viewer-self facts, not any account's curated memberships
 
-[Universal conditions](../search-conditions.md) selects existing `owner.presence`, over the qualifying union owned by [owner queries](../library-owner-queries.md). A curated Collection occurrence alone must not silently redefine Everything. State/session/holding and accepted profile pins retain their independent meaning.
+[Universal conditions](../search/conditions.md) selects existing `owner.presence`, over the qualifying union owned by [owner queries](../library/owner-queries.md). A curated Collection occurrence alone must not silently redefine Everything. State/session/holding and accepted profile pins retain their independent meaning.
 
 `packages/filter/src/filter.ts` parses owner predicates. `library/owner-filter.ts` can admit and evaluate their actual native facts under viewer-self authorization. `search/discovery-filter.ts`, `compileDiscoveryFilter`, explicitly rejects `owner` and `saved` in public mixed discovery. There is no acceptable fix that sends private state or labels into the public index to make this route work.
 

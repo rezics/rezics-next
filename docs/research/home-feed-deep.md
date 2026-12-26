@@ -24,7 +24,7 @@ The smallest coherent delivery still needs backend work: current Home cannot acq
 candidates by rearranging its four subject searches.
 
 There is an explicit scope boundary. [Scope](../scope.md) defers feeds, gives them no owner and prescribes Continue
-plus catalogue rows; [the Web Goal](../goals/web.md) prohibits silently making recommendations requirements.
+plus catalogue rows; [the Web Goal](../areas/web.md) prohibits silently making recommendations requirements.
 The new direction therefore needs an owning-document amendment before implementation briefs. Removing the tagline,
 using portrait defaults and obeying the existing search decision do not depend on that amendment. This report
 recommends a minimum mixed-home amendment, rather than treating today's documented deferral as a hidden API defect.
@@ -40,7 +40,7 @@ Both REZICS repositories carry AGPL-3.0 licence text. No legacy implementation w
 
 Inputs read include the complete staged `.temp/goal/web/research-20261031.md`, including its backend addendum;
 [feature design](../development/feature-design.md), [architecture](../architecture.md), [scope](../scope.md),
-[Goal definitions](../goals/README.md), [Web ownership](../goals/web.md), the system inventory, and applicable
+[Goal definitions](../areas/README.md), [Web ownership](../areas/web.md), the system inventory, and applicable
 `design-status-web`, `design-status-search`, `design-status-semantic`, `design-status-accounts`,
 `design-status-content`, `design-status-commerce` and `design-status-performance` evidence. Relevant owner seams
 are Presentation, Composition, Search, Zones, Community, Content, Library and shared UI. Source wins over inventories.

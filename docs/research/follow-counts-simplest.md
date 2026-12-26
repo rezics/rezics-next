@@ -1,7 +1,7 @@
 # Simplifying private follower counts
 
 Research date: 2026-10-28. This report is evidence for adoption, not a replacement authority for
-[private-follow-counts.md](../private-follow-counts.md). No runtime, frozen specification or test binding is changed.
+[private-follow-counts.md](../library/private-follow-counts.md). No runtime, frozen specification or test binding is changed.
 
 ## Recommendation
 

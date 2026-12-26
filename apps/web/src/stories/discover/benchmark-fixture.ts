@@ -1,6 +1,13 @@
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { BenchmarkCommand, BenchmarkPage, BenchmarkRanking, BenchmarkRun } from '@rezics/document/benchmarks';
+import {
+  compareBenchmarkReports,
+  type BenchmarkReport,
+  type BenchmarkCommand,
+  type BenchmarkPage,
+  type BenchmarkRanking,
+  type BenchmarkRun,
+} from '@rezics/document/benchmarks';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 
 const id = (n: number) => '019db901-17dc-7b92-bde8-' + String(n).padStart(12, '0');
@@ -12,6 +19,7 @@ const labels = new Map([
   [id(2), 'Product lookup'],
   [kestrel, 'Kestrel 3.2'],
   [id(11), 'Plover Mini'],
+  [id(12), 'Meridian Long Context 3.1 · December research preview'],
 ]);
 const prompts = [
   'The 16:18 service from Ashford calls at Birch at 16:34 and reaches Carr at 17:21. When does it leave Ashford?',
@@ -63,7 +71,15 @@ const reported = {
   createdAt: '2026-05-15T09:30:00Z',
 } as const;
 export const mixedScale = encodeURIComponent(timetable + '~1,' + reported.id + '~1');
-async function fixture(query: URLSearchParams, extended: boolean, limits: boolean): Promise<BenchmarkPage | undefined> {
+type Window = <T>(rows: T[], size: number) => { items: T[]; nextCursor: string | null };
+
+async function fixture(
+  query: URLSearchParams,
+  extended: boolean,
+  limits: boolean,
+  select: Window,
+  added?: BenchmarkRun,
+): Promise<BenchmarkPage | undefined> {
   const version = query.get('id');
   const subject = query.get('subjectId');
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
@@ -146,30 +162,175 @@ async function fixture(query: URLSearchParams, extended: boolean, limits: boolea
     });
   }
   const release = query.get('releaseId');
-  const cursor = query.get('cursor');
-  const available = runs.filter((r) => (!release || r.releaseId === release) && (!cursor || r.id < cursor));
+  if (added && version === timetable) runs.unshift(added);
+  const available = select(
+    runs.filter((r) => !release || r.releaseId === release),
+    16,
+  );
   return {
     ...page,
-    detail: { ...item, tasks, rankings, runs: available.slice(0, 16), battles: [], jobs: [] },
-    nextCursor: available.length > 16 ? available[15]!.id : null,
+    detail: { ...item, tasks, rankings, runs: available.items, battles: [], jobs: [] },
+    nextCursor: available.nextCursor,
   };
 }
 
-export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission' | 'limits') {
+const original: BenchmarkReport = {
+  id: id(93),
+  subjectId: id(1),
+  visibility: 'public',
+  publisher: 'Station Lab',
+  owned: false,
+  createdAt: '2026-06-10T09:30:00Z',
+  origin: 'external',
+  method: 'Spring 2026',
+  metric: 'Accuracy',
+  unit: '%',
+  lowerIsBetter: false,
+  conditions: 'Test split · zero-shot · no tools',
+  citation: 'Reading railway timetables · Table 4',
+  source: 'https://example.org/rail-study#page=7',
+  results: [
+    { releaseId: kestrel, score: 84.5, samples: 400 },
+    { releaseId: id(11), score: 79.25, samples: 400 },
+  ],
+};
+const replication: BenchmarkReport = {
+  ...original,
+  id: id(92),
+  publisher: 'Harbour',
+  citation: 'Independent evaluation · Table 2',
+  source: 'https://example.org/timetable-evaluation',
+  createdAt: '2026-06-09T08:05:00Z',
+  results: [
+    { releaseId: kestrel, score: 86, samples: 400 },
+    { releaseId: id(12), score: 89.25 },
+  ],
+};
+const copy: BenchmarkReport = {
+  ...original,
+  id: id(91),
+  publisher: 'Reading Group',
+  source: 'https://example.org/rail-study#table4',
+  results: [original.results[0]!, { releaseId: id(11), score: 74, samples: 400 }],
+};
+const declaration: BenchmarkReport = {
+  id: id(90),
+  subjectId: id(1),
+  visibility: 'public',
+  publisher: 'Tern',
+  owned: false,
+  createdAt: '2026-06-02T11:30:00Z',
+  origin: 'declared',
+  method: 'Spring 2026',
+  metric: 'Accuracy',
+  unit: 'ratio',
+  lowerIsBetter: false,
+  results: [{ releaseId: kestrel, score: 0.85 }],
+};
+const reports = [
+  original,
+  replication,
+  copy,
+  declaration,
+  ...Array.from({ length: 9 }, (_, i): BenchmarkReport => ({
+    ...declaration,
+    id: id(89 - i),
+    publisher: ['Harbour', 'Station Lab', 'Reading Group'][i % 3]!,
+    subjectId: i === 8 ? id(1) : id(2),
+    conditions: i === 8 ? original.conditions! : i < 2 ? 'Zero-shot · test split' : i + 1 + '-shot · test split',
+    results: [{ releaseId: id(10 + (i % 3)), score: 0.72 + i * 0.01 }],
+  })),
+];
+export const reportComparison = (variant: 'comparable' | 'conflict' | 'unknown') =>
+  '/benchmarks?view=reports&id=' +
+  original.id +
+  '&against=' +
+  (variant === 'comparable' ? replication : variant === 'conflict' ? copy : declaration).id;
+export const releaseComparison = '/benchmarks?view=reports&id=' + id(89) + '&against=' + id(88);
+export const reportForm =
+  '/benchmarks?view=reports&publish=1&subjectId=' + original.subjectId + '&releaseId=' + kestrel;
+
+function reportPage(query: URLSearchParams, select: Window, saved?: BenchmarkReport): BenchmarkPage | undefined {
+  const all = saved ? [saved, ...reports] : reports;
+  const base = { items: [], providers: [], nextCursor: null };
+  const requested = query.get('id');
+  if (requested) {
+    const first = all.find((r) => r.id === requested);
+    const second = all.find((r) => r.id === query.get('against'));
+    if (!first || (query.has('against') && !second)) return;
+    if (second) return { ...base, reports: [first, second], comparison: compareBenchmarkReports(first, second) };
+    return { ...base, reports: [first] };
+  }
+  const available = all.filter(
+    (r) =>
+      (!query.has('subjectId') || r.subjectId === query.get('subjectId')) &&
+      (!query.has('releaseId') || r.results.some((o) => o.releaseId === query.get('releaseId'))),
+  );
+  const { items, nextCursor } = select(available, 12);
+  return { ...base, reports: items, nextCursor };
+}
+
+export function prepareBenchmarks(
+  scenario?:
+    | 'retry'
+    | 'extended'
+    | 'submission'
+    | 'limits'
+    | 'reports'
+    | 'reportRetry'
+    | 'staleEvidence'
+    | 'expiredReports'
+    | 'sparseReports',
+) {
   let retry = scenario === 'retry';
-  const release = scenario === 'submission' ? prepareStoryServerRequests() : undefined;
+  let expire = scenario === 'expiredReports';
+  const positions = new Map<string, { scope: string; start: number; sparse: boolean; seen?: boolean }>();
+  const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
+  const release = scenario === 'submission' || canReport ? prepareStoryServerRequests() : undefined;
+  let saved: BenchmarkReport | undefined;
+  let receipt: string | undefined;
   let added: BenchmarkRun | undefined;
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (canReport && url.origin === storyKernelOrigin && request.method !== 'GET') {
+      if (request.method !== 'POST' || !url.pathname.endsWith('/benchmarks')) return Response.json({}, { status: 405 });
+      const command = (await request.json()) as BenchmarkCommand;
+      if (command.kind === 'withdrawReport' && command.id === saved?.id) {
+        saved = undefined;
+        receipt = undefined;
+        return Response.json({ id: command.id });
+      }
+      if (command.kind !== 'report') return Response.json({}, { status: 400 });
+      const attempt = JSON.stringify([request.headers.get('idempotency-key'), command]);
+      if (saved) return receipt === attempt ? Response.json({ id: saved.id }) : Response.json({}, { status: 409 });
+      const { kind, ...evidence } = command;
+      saved = {
+        ...evidence,
+        id: id(94),
+        publisher: 'Reader',
+        createdAt: '2026-06-12T18:00:00Z',
+        origin: command.source || command.citation ? 'external' : 'declared',
+        owned: true,
+      };
+      receipt = attempt;
+      if (scenario === 'reportRetry') return Response.json({}, { status: 503 });
+      return Response.json({ id: saved.id });
+    }
     if (url.origin === window.location.origin && url.pathname === '/api/search/suggestions') {
-      const match = url.searchParams.get('q')?.toLowerCase().includes('kestrel');
+      const term = url.searchParams.get('q')?.toLowerCase();
+      const subjects = [...labels]
+        .filter(([, label]) => term && label.toLowerCase().includes(term))
+        .map(([key, label]) => ({
+          id: key,
+          type: key < kestrel ? 'rezics:Benchmark' : 'rezics:AIModelRelease',
+          labels: { en: label },
+          summary: null,
+        }));
       return Response.json({
-        subjects: match
-          ? [{ id: kestrel, type: 'rezics:AIModelRelease', labels: { en: 'Kestrel 3.2' }, summary: null }]
-          : [],
-        types: { 'rezics:AIModelRelease': { en: 'Model release' } },
+        subjects,
+        types: { 'rezics:AIModelRelease': { en: 'Model release' }, 'rezics:Benchmark': { en: 'Benchmark' } },
       });
     }
     if (scenario === 'submission' && url.origin === storyKernelOrigin && request.method !== 'GET') {
@@ -196,11 +357,37 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission'
     }
     if (url.origin === storyKernelOrigin && request.method === 'GET') {
       if (url.pathname === '/v1/benchmarks') {
+        const filters = new URLSearchParams(url.searchParams);
+        const cursor = filters.get('cursor');
+        filters.delete('cursor');
+        filters.sort();
+        const scope = filters.toString();
+        const position = cursor ? positions.get(cursor) : undefined;
+        if (cursor && position?.scope !== scope) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+        // A source change invalidates every position, including the current page's Next.
+        if (cursor && (expire || (scenario === 'staleEvidence' && position?.seen))) {
+          expire = false;
+          positions.clear();
+          return Response.json({ code: 'stale_cursor' }, { status: 409 });
+        }
+        if (position) position.seen = true;
+        const select: Window = (rows, size) => {
+          const start = position?.start ?? 0;
+          const end = position?.sparse ? start : start + size;
+          const nextCursor = rows.length > end ? 'story_' + crypto.randomUUID() : null;
+          if (nextCursor)
+            positions.set(nextCursor, { scope, start: end, sparse: !position && scenario === 'sparseReports' });
+          return { items: rows.slice(start, end), nextCursor };
+        };
+        if (url.searchParams.get('view') === 'reports') {
+          const page = reportPage(url.searchParams, select, saved);
+          return page ? Response.json(page) : Response.json({}, { status: 404 });
+        }
         if (retry && url.searchParams.get('cursor')) {
           retry = false;
           return Response.json({}, { status: 503 });
         }
-        const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits');
+        const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits', select, added);
         if (added && page?.detail?.id === timetable) {
           const detail = page.detail;
           detail.rankings.push({
@@ -215,15 +402,23 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission'
             durationMs: null,
             tokensPerSecond: null,
           });
-          if (!url.searchParams.get('cursor')) {
-            detail.runs.unshift(added);
-            if (detail.runs.length > 16) {
-              detail.runs.pop();
-              page.nextCursor = detail.runs[15]!.id;
-            }
-          }
         }
         return page ? Response.json(page) : Response.json({}, { status: 404 });
+      }
+      if (url.pathname === '/v1/subjects/previews') {
+        const previews = (url.searchParams.get('ids') ?? '').split(',').flatMap((key) => {
+          const value = labels.get(key);
+          if (!value) return [];
+          const benchmark = key < kestrel;
+          const summary = {
+            id: key,
+            label: { value, locale: 'en' },
+            types: [benchmark ? 'rezics:Benchmark' : 'rezics:AIModelRelease'],
+            cover: null,
+          };
+          return [{ original: key, summary, artwork: [], typeLabel: benchmark ? 'Benchmark' : 'Model release' }];
+        });
+        return Response.json({ previews });
       }
       const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];
       const label = subject && labels.get(subject);

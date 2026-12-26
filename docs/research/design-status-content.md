@@ -1,7 +1,7 @@
 # Content product journey design status
 
-Interface evidence reconciliation, 3 November 2026. [Content's Goal](../goals/content.md#done-when) and
-[capability acceptance](../goals/content.capabilities.md) own the outcomes; the
+Interface evidence reconciliation, 3 November 2026. [Content's Goal](../areas/content.md#done-when) and
+[capability acceptance](../areas/content.capabilities.md) own the outcomes; the
 [interface review rule](../development/verification.md#review) requires measured interface evidence.
 This document adopts the [detailed route, Page/Pattern inventory and owner bars](content-interface-quality-review.md),
 integrated at `1f524dcfc8d1400181614c622e46fb1e90df16e6` with continuation
@@ -59,7 +59,7 @@ current-dev route/state/persona measurement remain open. Static styling does not
 | Home and supplied Realm appearance regions        | Content retains Home capture and native vote/review and Realm appearance authority. When admitted, relay Home artifacts and full provenance to Web.                                  |
 | Shared patterns and final approval                | Findings affecting shared patterns return to Web. Root retains final screenshot approval.                                                                                            |
 
-The [inventory continuation](content-interface-quality-review.md#retained-source-continuation) is the detailed
+The [inventory continuation](content-interface-quality-review.md#remaining-route-state-and-persona-measurement) is the detailed
 missing-measurement ledger, including long/populated, empty, loading, unavailable and error states and applicable
 reader, author, member, moderator, owner, banned and suspended personas. Its locale, focus and keyboard gaps remain
 open. Static PNGs cannot establish disclosure, keyboard recovery or native API outcomes.
@@ -83,8 +83,8 @@ External ranking formulas, permission bypasses and retention periods do not repl
 
 ## Mixed Home
 
-Authority: [feed dimensions](../../services/kernel/src/content/feed-delivery.md#home-dimensions) and
-[Web Home](../../apps/web/README.md#home-page-locale). The inventory identifies `/` and
+Authority: [feed dimensions](../feeds.md#home-dimensions) and
+[Web Home](../../apps/web/docs/navigation.md#home-page-locale). The inventory identifies `/` and
 `home.stories.tsx` exports `SignedIn`, `SignedOut`, `PartialSources`, `Following`, `SparseContinuation` and the
 kind/Space/question choice and recovery states under `pages-discovery-home--`.
 
@@ -98,8 +98,8 @@ separate native/interaction evidence when permitted; no sectioned replacement fe
 ## Posts, threads and boards
 
 Authority: [Content](../../services/kernel/src/content/README.md), its routes/schemas and
-[thread reading](../../apps/web/README.md#thread-reading) /
-[exact revisions](../../apps/web/README.md#exact-recorded-revision-postsidrevisionsrevisionid).
+[thread reading](../../apps/web/docs/discussions.md#thread-reading) /
+[exact revisions](../../apps/web/docs/discussions.md#exact-recorded-revision-postsidrevisionsrevisionid).
 The inventory covers `/boards?purpose=discussion|reviews`, `/boards/{id}`, `/boards/{id}/new`, the thread route,
 exact revision route and author-erasure operation. Representative current exports are `ContinueHot` in
 `board-continuation-pages.stories.tsx`, `NewThreadLong` in `composer.stories.tsx`, `SelectedParent`, `WithheldPost`
@@ -117,9 +117,9 @@ publication and entitlement retain their separate owner contracts and require th
 ## Realms and Spaces
 
 Authority: [Community](../../services/kernel/src/community/README.md),
-[participation](../../services/kernel/src/community/README.md#participation-on-the-space-home),
-[Web setup](../../apps/web/README.md#guided-community-setup) and
-[Realm appearance](../../apps/web/README.md#realm-appearance-and-rules).
+[participation](../../services/kernel/src/community/README.md#realm-participation-and-following),
+[Web setup](../../apps/web/docs/realm-management.md#realm-setup) and
+[Realm appearance](../../apps/web/docs/realm-management.md#realm-appearance-and-rules).
 The inventory maps the addressed `/spaces/{address}` home and canonical `/realms/{id}` entry, `/realms/new`,
 private `/realms`, claim routes and the existing home management regions. Current review inputs include Space
 `Member` / `BoardsUnavailable`, setup `NewCommunity`, appearance `Management` / `ManagementInteractions`,
@@ -160,8 +160,8 @@ native privacy. Search retains public ordering; deferred Realm rating sorts gain
 ## Moderation, reports and appeals
 
 Authority: [Content appeals](../../services/kernel/src/content/README.md#appeals),
-[Web receipt](../../apps/web/README.md#report-receipt-moderationreportsid) and
-[board queue](../../apps/web/README.md#board-moderation-reports-boardsidmoderation).
+[Web receipt](../../apps/web/docs/moderation.md#report-receipt-moderationreportsid) and
+[board queue](../../apps/web/src/moderation/README.md#workbench-queue-and-scope).
 The inventory maps report entry, `/moderation/reports/{id}`, `/boards/{id}/moderation`, `/moderation/catalogue`
 and `/moderation/decisions/{id}`. Use receipt `IllustrativeLongReferences`, board queue `RevisionDiffers`,
 `TargetUnavailable`, `EmptyWithNext` and selected-report states, plus decision `Open`, `Expired`,
@@ -184,7 +184,7 @@ disposition. Content's board Pages and supplied catalogue region await measureme
 ## Minimal in-app notifications
 
 Authority: [Content notifications](../../services/kernel/src/content/README.md#notifications),
-[Web Inbox](../../apps/web/README.md#notifications-inbox-inbox) and Accounts preferences/lifecycle.
+[Web Inbox](../../apps/web/docs/moderation.md#notifications-inbox-inbox) and Accounts preferences/lifecycle.
 Use the inventory's `/inbox` Pages, including `Mixed`, `ReporterUnavailable`, `ViewerBecomesUnknown`,
 `SeenRetryAfterRecovery`, `SeenDenied` and continuation recovery; match historical capture IDs to their own pinned
 source manifest. The supplied `patterns-account-notice-preferences--` region at `/settings#notifications` is not a

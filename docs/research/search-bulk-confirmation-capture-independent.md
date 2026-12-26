@@ -24,7 +24,7 @@ A complete retained result is evidence, never permission; unknown or incomplete 
 
 The complete source-owner and Commerce dispositions supplied with this research govern the temporal rule, including pre-cut target expectations.
 Commerce's final authentic-creation section also selects ordinary Core outbox/effect delivery for domain commands; the earlier journey report's open delivery choice is superseded.
-Relevant tracked authorities are [filtered lists](../filtered-lists.md), [Collection Source](../collection-source.md), [Library](../library-and-collections.md), [owner queries](../library-owner-queries.md), [Search](../../services/kernel/src/search/README.md), [Library module](../../services/kernel/src/library/README.md) and [scoped identity](../../services/kernel/src/semantic/identity-epoch-contract.md).
+Relevant tracked authorities are [filtered lists](../filtered-lists.md), [Collection Source](../library/collection-source.md), [Library](../library/README.md), [owner queries](../library/owner-queries.md), [Search](../../services/kernel/src/search/README.md), [Library module](../../services/kernel/src/library/README.md) and [scoped identity](../../services/kernel/src/semantic/identity-epoch-contract.md).
 The launch has no dependency receipts establishing `sourcePresence: present` with `precondition: satisfied` for stopped producers.
 The inventory below describes actual source/DDL bodies and explicit refusals, not installed/released native readiness or a deployed database inspection.
 

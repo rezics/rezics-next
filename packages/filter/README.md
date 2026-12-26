@@ -120,7 +120,7 @@ error without throwing.
 
 ## Owner context and complete traversal
 
-The [owner predicate contract](../../docs/library-owner-queries.md) owns private fact meanings. `OwnerLeaf` is part
+The [owner predicate contract](../../docs/library/owner-queries.md) owns private fact meanings. `OwnerLeaf` is part
 of the same `FilterDocument` union and may occur anywhere a leaf is allowed, including below NOT and in saved
 expansions. Each owner object selects exactly one family. All operand objects are closed, with no account, route,
 client or accepting-pin selector. `DataId` uses the native released Library identifier rule: 1–64 ASCII characters,

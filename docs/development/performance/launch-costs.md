@@ -5,7 +5,7 @@ operations at one source revision. Its counts remain historical. The rows below 
 current operations behind the 39 Content and Commerce families selected for C3. They overlap
 with [the proposal decisions](neon-proposals.md#phase-3-and-parallel-work). A source inspection
 can establish a limit or find a missing case. It cannot supply a runtime receipt.
-Use [product scope](../../scope.md) for admission and the [growth contract](../../goals/performance.md#large-data-acceptance)
+Use [product scope](../../scope.md) for admission and the [growth contract](../../areas/performance.md#large-data-acceptance)
 for the cost of a successful, denied or unavailable visit.
 
 ## A reader encounters an image or a cited field
@@ -376,9 +376,9 @@ candidate. Selection, public readback and dependent freshness are separate.
 | --- | --- |
 | M36, O18 | [Statement validation](../../../packages/definitions/src/validate.ts) admits 16 qualifiers, 16 reference groups and 16 parts per group. The [transport](../../../services/importer/src/api/import-fetch.ts) admits 1 MiB responses, up to five attempts, at most 30 seconds per wait, 60 seconds of waits and a 120-second deadline. Acquisition, lookup and proposal use one ordinary attempt. Count a renewed authenticated send after a 401 separately, preserving the command identity. |
 | M23, O16, O19 | Provider converters, alias registration and dump acquisition have separate input limits. The [registry](../../../services/importer/src/providers/source-registry.ts) selects Bangumi, VNDB, Wikidata or Open Library. A cited edit does not execute the dump reader. Its 256 KiB default and 1 MiB maximum chunks cannot establish the cost of that edit. |
-| O14, O15, O20, O27 | The operator's comparison truncates after 4,096 parts per record. Preview and comparison stores default to configurable 256 MiB quotas. Batch manifests admit 16 jobs and 64 KiB. Progress clamps at the largest safe integer. These are operator limits. Keep [imports](../../goals/imports.md) and public request capacity separate. |
+| O14, O15, O20, O27 | The operator's comparison truncates after 4,096 parts per record. Preview and comparison stores default to configurable 256 MiB quotas. Batch manifests admit 16 jobs and 64 KiB. Progress clamps at the largest safe integer. These are operator limits. Keep [imports](../../areas/imports.md) and public request capacity separate. |
 | O17 | The development Bangumi episode planner retains a gap for each otherwise valid row above 64. This grows linearly with fixture size. It is outside the [ordinary contributor path](../../../services/importer/tests/on-demand.test.ts). |
-| O28, O29 | [Goal operator defaults](../../../tools/goal/README.md) and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
+| O28, O29 | The retired scheduler defaults and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
 
 No reviewed input bound proves constant end-to-end work. Measure externally
 rejected, renewed, proposed, approved and withdrawn edits separately with

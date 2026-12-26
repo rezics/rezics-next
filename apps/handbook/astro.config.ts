@@ -2,22 +2,33 @@ import { writeFile } from 'node:fs/promises';
 import { satteri, type SatteriResolvedOptions } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
-import { directory, groups } from './src/products';
+import { directory, documentLink, upstream } from './src/documents';
+import { products } from './src/products';
 
-const products = new URL(`${directory}/`, import.meta.url);
+// A repository title supplies Starlight's H1. Leave headings in code examples and later sections alone.
+const documentTitle: SatteriResolvedOptions['mdastPlugins'][number] = ({ source }) => {
+  if (!/^# /m.test(source)) return;
+  let first = true;
+  return {
+    name: 'document-title',
+    heading(node, context) {
+      if (!first || node.depth !== 1) return;
+      context.removeNode(node);
+      first = false;
+    },
+  };
+};
 
-// Resolve links from the Markdown file before Starlight turns each page into a directory.
-const productLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL }) => ({
-  name: 'product-links',
+const documentLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL }) => ({
+  name: 'document-links',
   element: {
     filter: ['a'],
     visit(node, context) {
       const href = node.properties.href;
-      if (!fileURL || typeof href !== 'string' || !/\.md(?:[?#]|$)/.test(href)) return;
-      const target = new URL(href, fileURL);
-      if (!target.href.startsWith(products.href)) return;
-      const path = target.pathname.slice(products.pathname.length - 1).replace(/\/index\.md$|\.md$/, '/');
-      context.setProperty(node, 'href', path + target.search + target.hash);
+      if (!fileURL || typeof href !== 'string') return;
+      const url = documentLink(href, fileURL);
+      if (url === null) context.replaceNode(node, node.children.slice());
+      else if (url) context.setProperty(node, 'href', url);
     },
   },
 });
@@ -25,7 +36,7 @@ const productLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL }
 export default defineConfig({
   site: 'https://docs.rezics.com',
   devToolbar: { enabled: false },
-  markdown: { processor: satteri({ hastPlugins: [productLinks] }) },
+  markdown: { processor: satteri({ mdastPlugins: [documentTitle], hastPlugins: [documentLinks] }) },
   integrations: [
     {
       name: 'handbook-canonical-urls',
@@ -44,16 +55,50 @@ export default defineConfig({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },
       customCss: ['./src/handbook.css'],
-      pagefind: process.env.NODE_ENV === 'production',
+      // Preserve example syntax from research that the bundled highlighter cannot tokenize.
+      expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt' } } },
+      // Keep concise guides discoverable alongside long engineering contracts.
+      pagefind: process.env.NODE_ENV === 'production' && { ranking: { pageLength: 0.65, termFrequency: 0.8 } },
       pagination: false,
       markdown: { processedDirs: [directory] },
+      social: [{ icon: 'github', label: 'REZICS on GitHub', href: upstream }],
+      components: {
+        PageTitle: './src/Title.astro',
+        MarkdownContent: './src/Article.astro',
+        EditLink: './src/Source.astro',
+      },
       sidebar: [
-        { slug: 'index', label: 'All products' },
-        ...groups.map(({ label, folder }) => ({
-          label,
+        { slug: 'index', label: 'Handbook' },
+        ...products.map((group) => ({ collapsed: true, ...group })),
+        { slug: 'engineering', label: 'Engineering reference' },
+        {
+          label: 'Design and architecture',
           collapsed: true,
-          items: [{ autogenerate: { directory: `${directory}/${folder}` } }],
-        })),
+          items: [
+            'engineering/overview',
+            'engineering/product-model',
+            'engineering/entity-analysis',
+            'engineering/scope',
+            'engineering/architecture',
+            'engineering/architecture/services',
+            'engineering/architecture/modules',
+            'engineering/areas',
+          ],
+        },
+        {
+          label: 'Development',
+          collapsed: true,
+          items: [
+            'engineering/contributing',
+            'engineering/development',
+            'engineering/development/local-stack',
+            'engineering/development/feature-design',
+            'engineering/development/verification',
+            'engineering/development/release',
+            'engineering/development/performance',
+            'engineering/research',
+          ],
+        },
       ],
     }),
   ],

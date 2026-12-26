@@ -459,7 +459,6 @@ identity remains unavailable until native recovery; it is never declared empty.
 
 The default-composition regression is `services/kernel/test/content/feed.test.ts`, using
 real server/worker, discovery, canonical owner work, native follow changes and disclosure.
-Module schema dumps are derived by the controller through the normal supported path.
 
 ## Home dimensions
 
@@ -533,9 +532,9 @@ installed seven reaction kinds, positive sparse counts, a current native target 
 `@rezics/client` exports `FeedPage` from the mounted `feedItems.get` response, `FeedItem`, and its Content-only
 `FeedContentItem` union. Consumers use these exports instead of declaring another feed DTO. The native factory exports
 `FeedReadQuery` and `FeedReads`; its `list` method returns the same closed `FeedPage`.
-The controller's `derivedFiles` rules generate the declaration closure and OpenAPI from `services/kernel/**`
-with `bun run --cwd services/kernel derived`; declaration emission can also share the Kernel compiler database
-through `bun run --cwd services/kernel typecheck --emit-client`.
+Kernel owns [client generation and OpenAPI](../../docs/client.md). Use
+`bun run --cwd services/kernel derived` when the API changes. Declaration emission can
+share the compiler database through `bun run --cwd services/kernel typecheck --emit-client`.
 
 Decision: public feed types alias the mounted response so the Kernel generator remains their transport authority.
 FeedItemSchema and FeedPageSchema stamp the Content contract page types, so GET /v1/feedItems stays a closed route.
@@ -789,12 +788,7 @@ Replacement resets disclosure and retires earlier callbacks.
 An available parent carries both the current exact post destination and an exact revision destination. Removed and
 withheld parents disclose only their respective admitted fields.
 
-Kernel generation owns declarations and OpenAPI. `tools/goal/defaults.json` already lists
-`packages/client/src/kernel/**` and `contracts/openapi.json` as promotion outputs of
-`bun run --cwd services/kernel derived`, with `services/kernel/**` as inputs. Home receives the generated response
-directly; no Web DTO is added.
-
-Home receiving now renders the current review target and citation, including question and question revision,
+Home renders the current review target and citation, including question and question revision,
 recorded units and vote revision. It renders only a disclosed immediate parent, its current author and exact post and
 revision destinations; concealed and removed parent states reveal no body or identity. Spoiler-marked excerpts require
 an explicit reveal tied to the current page origin. Reaction receiving uses the exact native target, totals,

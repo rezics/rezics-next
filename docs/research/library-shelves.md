@@ -578,7 +578,7 @@ reference.
 
 ## Personal-score ordering contract
 
-The [native personal-score contract](../library-personal-score-order.md) now owns the server ordering extension.
+The [native personal-score contract](../library/personal-score-order.md) now owns the server ordering extension.
 BookWyrm's owner-review rating annotation and server sort (`bookwyrm/views/shelf/shelf.py`, pinned reference)
 provide the closest score journey; Bangumi's owner/subject collection read (`internal/collections/infra/mysql_repo.go`)
 keeps the user's own rating distinct from public aggregates. The earlier REZICS

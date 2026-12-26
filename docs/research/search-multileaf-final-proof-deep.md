@@ -59,7 +59,7 @@ The Semantic current-leaf contract explicitly says to reuse the current `slots.t
 machinery, read at most 32 expanded selected candidates, and keep compact operations within their
 native 33-operation bound. It says range and qualifier predicates are not SQL filters, current
 selected facts are evidence only, and every positive must receive current final revalidation
-([Semantic README, current leaf evidence](../../services/kernel/src/semantic/README.md#current-leaf-evidence)).
+([Semantic README, current leaf evidence](https://github.com/rezics/rezics-next/blob/f9f1c2179be15c6342ca004f1b3c167542348966/services/kernel/src/semantic/README.md#current-leaf-evidence)).
 Those are the assumptions used below. The actual `readScopeLeafEvidence` remains a stub, so this
 report does not describe it as though its future SQL exists.
 

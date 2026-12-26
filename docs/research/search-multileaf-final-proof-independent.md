@@ -77,8 +77,8 @@ possible-witness pair path for item values; otherwise it uses bounded current se
 qualifier predicates are explicitly not native SQL filters. A witness `revalidate` argument is a previously
 discovered opaque native identity, not a property/value query, ordinal guess or supplied body.
 
-The following accounting follows [Search's contract](../../services/kernel/src/search/README.md#scope-source)
-and [Semantic's contract](../../services/kernel/src/semantic/README.md#current-leaf-evidence):
+The following accounting follows [Search's contract](https://github.com/rezics/rezics-next/blob/f9f1c2179be15c6342ca004f1b3c167542348966/services/kernel/src/search/README.md#scope-source)
+and [Semantic's contract](https://github.com/rezics/rezics-next/blob/f9f1c2179be15c6342ca004f1b3c167542348966/services/kernel/src/semantic/README.md#current-leaf-evidence):
 
 - All candidate, alias, internal driver, discarded, duplicate, lookahead and reread keys debit the same
   aggregate 256. Splitting calls or asking for fewer returned facts does not reset it.

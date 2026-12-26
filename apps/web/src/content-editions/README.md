@@ -35,7 +35,7 @@ The publication preview and published edition use the shared document image read
 only declared images referenced in the selected revision. Omitted media leave the text intact and the image
 unavailable. A resumed draft has no preview and makes no media request.
 
-For creator inventory and publication, follow the [Web contract](../../README.md). At 390 and 1280 pixels, exercise
+For creator inventory and publication, follow the [Web contract](../../docs/editions.md). At 390 and 1280 pixels, exercise
 a long published label, a withheld withdrawn row, a sparse continuation, an invalid replacement revision and
 return to the same inventory occurrence. Confirm the draft before publication and check that resume never
 reconstructs the source text.

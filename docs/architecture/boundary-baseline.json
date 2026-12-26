@@ -6963,11 +6963,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/library/copy-archive-format.ts",
-          "edge": "value import \"../http/strict-json.ts\" #1 => services/kernel/src/http/strict-json.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/library/copy-archive-routes.ts",
           "edge": "value import \"../http/body.ts\" #1 => services/kernel/src/http/body.ts"
         },
@@ -8114,11 +8109,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/owner-filter-plan.ts",
-          "edge": "value import \"../http/strict-json.ts\" #1 => services/kernel/src/http/strict-json.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/owner-filter-plan.ts",
           "edge": "value import \"../semantic/identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts"
         },
         {
@@ -8160,11 +8150,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/owner-filter.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/owner-filter.ts",
-          "edge": "value import \"../http/strict-json.ts\" #1 => services/kernel/src/http/strict-json.ts"
         },
         {
           "rule": "rule 2",

@@ -22,7 +22,7 @@ git diff --name-only 2faf5ef76228791d6d742e045170c31cac3ed87a 88a6a9c65a15ad5314
 ```
 
 Behavior belongs to [Commerce's owner contract](../../services/kernel/src/commerce/README.md), delivery to
-[Commerce's Goal](../goals/commerce.md), shared presentation/review to [Web](../goals/web.md#ownership), and controls
+[Commerce's Goal](../areas/commerce.md), shared presentation/review to [Web](../areas/web.md#ownership), and controls
 to [UI](../../packages/ui/README.md#form-fields). [Scope](../scope.md) includes offers, checkout, orders and
 entitlements; it does not adopt points, a wallet or a payout engine. Research recommendations below are proposals,
 not new financial policy. Content retains edition publication and final protected reads; Accounts retains admission.
@@ -141,7 +141,7 @@ Its listed story IDs and old source checks are historical claims, not new images
 [integrated review](commerce-integrated-done-review.md#what-the-native-evidence-actually-proves) reports an old
 23-pass/562-expectation log and a different failed verification revision; neither raw artifact was opened here
 because it is in the read-only main checkout outside the permitted reference directories.
-[Web's adopted evidence boundary](../goals/web.md#adopted-quality-round-three-requirements) also rejects reuse of
+[Web's adopted evidence boundary](../areas/web.md#adopted-quality-round-three-requirements) also rejects reuse of
 historical captures as current proof. No unknown-revision deployed Storybook was treated as current dev.
 
 ## Exact unmeasured clauses and bounded next proposals

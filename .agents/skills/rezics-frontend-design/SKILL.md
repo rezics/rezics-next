@@ -15,14 +15,14 @@ to keep the journey, evidence and next observation available to the next session
   tells you what is available. Choose what belongs here and what needs to change upstream.
 - Audit each region against [information placement](../../../docs/development/feature-design.md#information-placement).
   Trace repeated commands, counts and headings to their shared owner. Follow the
-  [identifier guidance](../../../docs/development/feature-design.md#comparing-identifiers) for long references
+  [identifier guidance](../../../docs/development/design/components.md#comparing-identifiers) for long references
   and same-name choices through confirmation. Inspect an idle composer before editing and a list across a
   real read boundary. Check how much actual content fits on the phone. Keep test-only focus targets out of the representative story.
 - Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
   the densest region at reading size. Look for an existing strong example in REZICS and a counterexample.
   Use the [reference guide](../../../docs/development/reference-audit.md) for a substantial redesign.
 - Look up the task in the [shared component guide](../../../docs/development/feature-design.md#shared-interface-components)
-  and [inventory](../../../docs/development/storybook.md#agent-access). Follow a real caller before choosing
+  and [inventory](../../../docs/development/storybook/preview.md#agent-access). Follow a real caller before choosing
   a control. For example, start at the whole review section to decide where sorting belongs. Change a shared
   behavior once and revisit a different caller. Link a newly reusable choice to a working example.
 - For a consequential layout choice, render distinct structures with identical records. Explain which task

@@ -1,6 +1,6 @@
 # Measured text assertions
 
-The [Definitions owner](../../../../packages/definitions/README.md) adopts next-version
+The [measurement contract](../../../../packages/definitions/docs/evidence.md#verify-the-next-measurement-release) adopts next-version
 multivalued word and distinct character measurements through the existing generic
 selected-candidate mechanism. Historical pinned releases retain their cardinality
 and bytes; old scalar facts remain valid. The current bundled wordCount remains
@@ -254,7 +254,7 @@ builder's measurement prerequisite with these actual native receipts. Its curren
 that builder, release producer, converter or runtime is included here.
 
 The required six execution cells, as named in the
-[capability manifest](../../../../docs/goals/semantic.capabilities.md), are
+[capability manifest](../../../../docs/areas/semantic.capabilities.md), are
 catalogue, curated Collection, Everything **without state**, own state, mounted
 Zone and configured TypeList. Run all six for each of the three predicates:
 source-scoped harem light novel; words strictly greater than 1000000; and their

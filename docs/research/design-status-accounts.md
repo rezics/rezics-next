@@ -22,7 +22,7 @@ pending/refusal states; do not import another product's policy, code or parallel
 
 **Responsibility and design.** Content owns this In system's resources, boards and publications; Accounts owns
 membership, inverse admission, grants and Access. Web owns controls; Semantic retains Context/definition authority.
-Normative design is [Accounts §5](../accounts.md#5-organizations-and-memberships),
+Normative design is [Realm membership](../accounts/memberships.md#realms-and-spaces-boundary),
 [Community](../../services/kernel/src/community/README.md), Content and Access, with lifecycle in
 [deletion](../deletion.md). Space address, carried Realm, participation, membership and resource role are distinct.
 
@@ -56,7 +56,7 @@ Those pending decisions do not block the existing slices or authorize new permis
 ## Agents and public profiles
 
 **Responsibility and design.** Accounts owns one Account identity/page, profile authority, operator relationship,
-handles and verification. [Accounts §§1–3, 7](../accounts.md), [Access](../../services/kernel/src/access/README.md)
+handles and verification. [Identity](../accounts/identity.md), [operators](../accounts/management.md#operators-and-automated-accounts), [Access](../../services/kernel/src/access/README.md)
 and [Auth](../../services/auth/README.md) are normative. Semantic owns catalogue identity and publication;
 Content owns media/activity, Library its Collections, Search discovery and Web presentation/SEO. An operated actor
 is not a third account kind; an organization has no login. Representation grants no catalogue editing rights.
@@ -93,7 +93,7 @@ and scoped owner evidence do not prove the entire page lifecycle.
 
 **Responsibility and design.** Content retains existing notification delivery/storage; Accounts owns private
 preferences and lifecycle, Web settings/inbox, Auth credentials and security delivery. The notification report's
-alternative delivery allocation is superseded. Normative design is [Accounts §6](../accounts.md#6-auth-ownership-and-registration),
+alternative delivery allocation is superseded. Normative design is [Account notification rules](../accounts/preferences.md#notification-decisions),
 [Access preferences](../../services/kernel/src/access/README.md#viewer-preferences),
 [Content notifications](../../services/kernel/src/content/README.md#notifications) and deletion. Scope is in-app
 replies, mentions and required moderation/report/appeal outcomes; no email/channel/conversation expansion.
@@ -128,8 +128,8 @@ contract alignment. Current helper/deduplication alone is not proof of the selec
 
 **Responsibility and design.** Accounts owns current actor/client/principal, Access and membership/lifecycle
 boundaries; Commerce owns Library edges, replacement/count maintenance and erasure; Web owns controls.
-Normative authorities are [Accounts §5](../accounts.md#5-organizations-and-memberships),
-[Library Follow](../../services/kernel/src/library/README.md#follow), [private counts](../private-follow-counts.md)
+Normative authorities are [Accounts and follows](../accounts/memberships.md#follows-boundary),
+[Library Follow](../../services/kernel/src/library/README.md#follow), [private counts](../library/private-follow-counts.md)
 and [viewer actions](../viewer-actions.md). Content supplies Space/Realm visibility, Semantic canonical identity.
 An Account is followed through its agent Subject. No follow grants membership or access, and no count grants
 follower identities. Counts are private manager aggregates, never a public zero fallback.

@@ -1,7 +1,7 @@
 # REZICS Vault clients
 
 [Vault behavior](../../docs/vault.md) · [Client API](../../packages/vault/src/client.ts) ·
-[Self-host sync](../../services/vault/README.md) · [Candidate acceptance](../../docs/goals/vault.capabilities.md)
+[Self-host sync](../../services/vault/README.md) · [Candidate acceptance](../../docs/areas/vault.capabilities.md)
 
 The same React manager runs in a browser, a browser extension and the Tauri shell. Each installation
 keeps local storage separate for each protection choice. The interface uses English labels and the device’s date and number formats.
@@ -275,7 +275,7 @@ data directory.
   `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
   Use a current Android System WebView. Package with `bun run tauri android build` and configure
   [Android signing](https://v2.tauri.app/distribute/sign/android/) for release installs. The
-  [emulator walk](../../docs/goals/vault.capabilities.md#android-emulator) uses the command line.
+  [emulator walk](../../docs/areas/vault.capabilities.md#android-emulator) uses the command line.
 - **iOS** needs macOS, Xcode, CocoaPods and
   `rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`.
   Set `APPLE_DEVELOPMENT_TEAM` for device signing and configure provisioning in Xcode.

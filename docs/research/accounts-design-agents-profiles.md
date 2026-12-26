@@ -13,7 +13,7 @@ read does not certify the complete native journey or completion on main.
 Accounts/authentication/preferences/deletion row supplies its identity and lifecycle dependencies. The normative
 owners are [accounts.md](../accounts.md), the [Access mechanisms](../../services/kernel/src/access/README.md),
 [Auth](../../services/auth/README.md), [Semantic account agents](../../services/kernel/src/semantic/README.md),
-[deletion](../deletion.md), and Search's [conditions](../search-conditions.md) and [facets](../search-facets.md).
+[deletion](../deletion.md), and Search's [conditions](../search/conditions.md) and [facets](../search/facets.md).
 Web owns the page/settings experience and [SEO](../seo.md); Content owns media and activity, Commerce/Library owns
 Collection reads, and Semantic owns catalogue identity and its publication coordinator. These shared owners
 remain dependencies, not authority transferred to Accounts.
@@ -143,7 +143,7 @@ Source groups (paths are implementations or owner mechanisms, not substitute API
 - **E — Identity:** [account-agent effect](../../services/kernel/src/access/account-agent-effect.ts),
   [Semantic account agents](../../services/kernel/src/semantic/account-agents.ts),
   [identity admission](../../services/kernel/src/semantic/identity-epoch-admission.ts) and
-  [epoch contract](../../services/kernel/src/semantic/identity-epoch-contract.ts).
+  [epoch contract](https://github.com/rezics/rezics-next/blob/5a3ca0eed3032973b425fd4ba43dad3efab6e137/services/kernel/src/semantic/identity-epoch-contract.ts).
 - **F — Editing/media:** [settings BFF](../../apps/web/src/settings/actions.ts),
   [profile data](../../apps/web/src/settings/profile-data.ts), [form](../../apps/web/src/settings/profile.tsx),
   [upload client](../../apps/web/src/threads/upload.ts), [media BFF](../../apps/web/src/media/upload.ts) and

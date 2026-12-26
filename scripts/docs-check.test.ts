@@ -70,14 +70,14 @@ describe('documentation budgets and registry', () => {
   });
 
   test('uses the more specific capability-file budget', async () => {
-    write('docs/goals/feature.capabilities.md', 'x'.repeat(13_000));
+    write('docs/areas/feature.capabilities.md', 'x'.repeat(13_000));
     write(
       'docs/budgets.json',
       JSON.stringify({
         version: 1,
         budgets: [
-          { path: 'docs/goals/*.md', kind: 'file', bytes: 12_000 },
-          { path: 'docs/goals/*.capabilities.*', kind: 'file', bytes: 40_000 },
+          { path: 'docs/areas/*.md', kind: 'file', bytes: 12_000 },
+          { path: 'docs/areas/*.capabilities.*', kind: 'file', bytes: 40_000 },
         ],
       }),
     );
@@ -130,7 +130,23 @@ describe('documentation budgets and registry', () => {
     );
   });
 
-  test('recognizes registered aliases only when their target is a tracked Markdown file inside the repository', async () => {
+  test('a moved decision must still link to the owner section from the research directory', async () => {
+    const report = { path: 'docs/research/study.md', topic: 'study', researcher: 'tester', state: 'adopted' };
+    write(report.path, '# A study');
+    write('docs/library.md', '# Library\n\n## Personal data');
+    write(
+      'docs/research/registry.json',
+      JSON.stringify({ reports: [{ ...report, decision: 'docs/library.md#personal-data' }] }),
+    );
+    commit();
+    expect(output(await runDocsCheck(root))).not.toContain('research-decision');
+    write('docs/library.md', '# Library');
+    expect(output(await runDocsCheck(root, ['--changed', 'HEAD']))).toContain(
+      'research-decision | docs/research/study.md',
+    );
+  });
+
+  test('requires real research articles even when a symlink points at another tracked file', async () => {
     write('tools/research/original.md', '# Original report\n');
     mkdirSync(path.join(root, 'docs/research'), { recursive: true });
     symlinkSync('../../tools/research/original.md', path.join(root, 'docs/research/alias.md'));
@@ -146,10 +162,8 @@ describe('documentation budgets and registry', () => {
     );
     commit();
     const result = output(await runDocsCheck(root));
-    expect(result).not.toContain('research-missing | docs/research/alias.md');
+    expect(result).toContain('research-missing | docs/research/alias.md');
     expect(result).toContain('research-missing | docs/research/external.md');
-    rmSync(path.join(root, 'tools/research/original.md'));
-    expect(output(await runDocsCheck(root))).toContain('research-missing | docs/research/alias.md');
   });
 
   test('reports a shrink and lowers a baseline entry without raising it', async () => {
@@ -175,8 +189,10 @@ describe('documentation budgets and registry', () => {
       'budget-shrank | docs/large.md | size 0 bytes is below baseline 5 bytes',
     );
     expect(output(await runDocsCheck(root, ['--update-baseline']))).toContain(
-      'baseline-lowered | docs/large.md | size lowered to 0 bytes',
+      'baseline-lowered | docs/large.md | removed obsolete exception',
     );
+    write('docs/large.md', '1234');
+    expect(output(await runDocsCheck(root))).not.toContain('budget-growth');
   });
 });
 
@@ -219,13 +235,21 @@ describe('documentation links and owner rules', () => {
         'Use `00000000-0000-0000-0000-000000000000` as an example nonce.',
       ].join('\n'),
     );
+    write('apps/web/public/agents/index.json', '{}');
+    write('apps/web/public/media/0193e100-0000-7000-8000-000000000010/icon', 'image');
+    write(
+      'apps/web/public/agents/README.md',
+      '[index](/agents/index.json) [image](/media/0193e100-0000-7000-8000-000000000010/icon)',
+    );
     const examples = await runDocsCheck(root);
     expect(examples.exitCode, output(examples)).toBe(0);
     write(
       'docs/development/owner.md',
       'Read `.temp/goal/private.json`.\n[authority](../../.temp/current.md)\nTask TASK-ABCD\n',
     );
+    write('apps/web/public/agents/README.md', '[missing](/agents/unknown.json)');
     const live = output(await runDocsCheck(root));
+    expect(live).toContain('link-target | apps/web/public/agents/README.md | target /agents/unknown.json');
     expect(live).toContain('owner-temp-path | docs/development/owner.md');
     expect(live).toContain('owner-task-id | docs/development/owner.md');
   });
@@ -247,12 +271,21 @@ describe('documentation links and owner rules', () => {
     expect(output(await runDocsCheck(root))).toContain('generated block markers are incomplete');
   });
   test('checks relative targets and anchors and includes inbound links to deleted files', async () => {
-    write('docs/development/source.md', '[gone](../gone.md#missing) and [anchor](./target.md#absent)\n');
+    write(
+      'docs/development/source.md',
+      '[gone](../gone.md#missing) and [anchor](./target.md#absent)\n' +
+        '[code](../../src/) [unknown](../../local/) [no heading](../../src/#unknown)\n',
+    );
+    write('src/example.ts', 'export {};\n');
     write('docs/development/target.md', '# Present\n');
     write('docs/development/inbound.md', '[removed](./deleted.md)\n');
     write('docs/development/deleted.md', '# Deleted\n');
     commit();
+    write('local/untracked.ts', 'export {};\n');
     const full = await runDocsCheck(root);
+    expect(output(full)).not.toContain('target ../../src/ does not resolve');
+    expect(output(full)).toContain('target ../../local/ does not resolve');
+    expect(output(full)).toContain('target ../../src/#unknown does not resolve');
     expect(output(full)).toContain(
       'link-target | docs/development/source.md | target ../gone.md#missing does not resolve',
     );
@@ -343,19 +376,4 @@ test('a live owner document retains its stat I/O diagnostic instead of appearing
   await expect(runDocsCheck(root, [], { markdownStat })).rejects.toThrow(
     'docs-check: cannot stat docs/development/owner.md: Error: permission denied by fixture',
   );
-});
-
-describe('brief dispatch checks', () => {
-  test('refuses oversized briefs, temporary goal reads, main-checkout paths and research authority', async () => {
-    write('oversized.md', 'x'.repeat(12_289));
-    expect(output(await runDocsCheck(root, ['--brief', 'oversized.md']))).toContain('brief-size | oversized.md');
-    write('private.md', 'Read .temp/goal/state.md\n');
-    expect(output(await runDocsCheck(root, ['--brief', 'private.md']))).toContain('brief-private-state | private.md');
-    write('main.md', 'Read /home/edge/projects/rezics/rezics-next/.temp/goal/brief.md\n');
-    expect(output(await runDocsCheck(root, ['--brief', 'main.md']))).toContain('brief-main-checkout | main.md');
-    write('research.md', 'Authority: docs/research/example.md\n');
-    expect(output(await runDocsCheck(root, ['--brief', 'research.md']))).toContain(
-      'brief-research-authority | research.md',
-    );
-  });
 });

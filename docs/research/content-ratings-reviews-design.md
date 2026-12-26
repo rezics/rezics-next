@@ -43,7 +43,7 @@ board destinations, page memberships with the existing cursor and link success t
 Known Global boards use the existing composer. Empty-Global-board discovery is absent: do not invent an endpoint
 or substitute Realm reviews for Global. Dependencies are Content's list/board APIs, Accounts membership pages and
 Semantic's canonical identity/Context metadata. Unbound Realm page producers remain closed under the
-[Context freeze](../subject-pages.md#realm-context). One focused outcome follows a known-board review through subject
+[Context freeze](../catalogue/context.md#realm-context). One focused outcome follows a known-board review through subject
 first/continuation pages to its thread, including a now-unreadable candidate and labelled Realm destination.
 
 **3. Visible citation, private current vote.** Clarify
@@ -92,7 +92,7 @@ Web paths below are relative to `apps/web/src/`; kernel paths to `services/kerne
   source/facts fences. Preserve identities, source scale/count/date/licence/attribution; never infer native votes.
 
 Each slice primarily changes runtime product code with small outcome coverage. Reuse already owned
-`review-from-vote` and `subject-rating-context` in [Content's capability contract](../goals/content.capabilities.md#ratings-and-reviews);
+`review-from-vote` and `subject-rating-context` in [Content's capability contract](../areas/content.capabilities.md#ratings-and-reviews);
 discard duplicate producer, epoch, moderation and acceptance-driver proposals. Search owns ordering, Accounts owns
 eligibility/authority, Semantic owns identity/Context; Realm rating sorts remain deferred. Wire details stay in the
 linked module contracts. This research changes only this report.

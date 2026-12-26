@@ -1,7 +1,7 @@
 # REZICS
 
 REZICS aims to bring all knowledge together across languages, fields and platforms. People
-use a [shared index](docs/README.md#the-shared-index) to discover, understand and create.
+use [Index & Analytics](docs/entity-analysis.md) to connect records, compare evidence and create.
 REZICS also provides [the works themselves](docs/README.md#providing-the-works).
 What people learn by reading, watching, listening, playing or using a tool can change what
 everyone else discovers. [Why REZICS exists](docs/README.md#why-rezics-exists)
@@ -33,8 +33,18 @@ source, open the novel, and return to the same conversation.
 REZICS is in development. The [first release](docs/scope.md) focuses on books and hosted novels.
 The index also describes software and its releases, films, games, music, people, characters and credits.
 
-**[Product guide](docs/products/index.md)** · [How REZICS works](docs/README.md) · [First release scope](docs/scope.md) ·
-[Architecture](docs/architecture.md) · [Development setup](docs/development/README.md#commands)
+**[Read the handbook](https://docs.rezics.com/)** · [Product guide](docs/products/index.md) ·
+[How REZICS works](docs/README.md) · [First release scope](docs/scope.md)
+
+## Find the right document
+
+| I want to… | Start here |
+| --- | --- |
+| Follow a complete user journey | [Books](docs/products/guides/books.md), [Benchmarks](docs/products/knowledge/benchmarks.md) or [all products](docs/products/index.md) |
+| Decide where a new capability belongs | [Product model](docs/product-model.md) and [architecture](docs/architecture.md) |
+| Find the authoritative rule or implementation | [Engineering reference](docs/reference.md) and [area briefs](docs/areas/README.md) |
+| Make a change | [Development setup](docs/development/README.md#commands) and [contributing](CONTRIBUTING.md) |
+| Check evidence for a decision | [Research registry](docs/research/registry.json) and [interface references](ref/README.md) |
 
 ## Explore the project
 

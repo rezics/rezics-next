@@ -4,7 +4,7 @@ Use an exact work count to choose an implementation, a sensitivity to reject a w
 matched observation for user latency. A successful work prediction cannot establish an interactive
 deadline. Preserve every original, including its time waiting to start, and record the resources used
 by background work and retries separately. The [journey ledger](journey-status.md) and
-[acceptance](../../goals/performance.md#workloads-and-scoring) track the wider outcomes.
+[acceptance](../../areas/performance.md#workloads-and-scoring) track the wider outcomes.
 
 ## Read a discussion
 

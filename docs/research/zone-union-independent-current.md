@@ -30,7 +30,7 @@ Search hit, snapshot service, or Zone cryptography is needed or recommended.
 
 Paths below are relative to this repository. These are the permitted owner entry points, not a survey of unrelated
 systems. The three product documents were read in full: [scope](../scope.md),
-[Library and Collections](../library-and-collections.md), and [Dynamic Collections](../dynamic-collections.md).
+[Library and Collections](../library/README.md), and [Dynamic Collections](../library/dynamic-collections.md).
 
 | Evidence                                                                                                                                                          | Implemented capability and limitation                                                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

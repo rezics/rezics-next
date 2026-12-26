@@ -1,7 +1,7 @@
 # Measuring Board moderation review delay and recoverability
 
 CI-RESEARCH-02 · 2026-12-03 · Open research for Community and Moderation.
-[Improvement queue](../development/continuous-improvement.md#active-and-ready-increments) ·
+[Improvement queue](https://github.com/rezics/rezics-next/blob/abd980fac7f0e36a12496a6684107f525eeeb6b2/docs/development/continuous-improvement.md#active-and-ready-increments) ·
 [First study](continuous-improvement-precedents.md) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/d3fa4a9f409d6309308e3b151d8cca1a0cc94efd).
 

@@ -2,7 +2,7 @@
 
 This 2026-11-20 assessment uses REZICS revision `0556afc8d696` and the current checkout's interface contracts.
 It covers Web, shared UI and Editor interactions. This report supplies candidate packages and acceptance scenarios
-for later owner decisions. The first trials follow the [UI SDK decision](../../packages/ui/README.md#interaction-foundation).
+for later owner decisions. The first trials follow the [UI SDK decision](../../packages/ui/README.md#inventory-and-local-review).
 Evidence comes from versioned source, test source, documentation and package metadata. No upstream project was
 built or run. The versions identify the research snapshot.
 

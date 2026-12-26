@@ -2,8 +2,8 @@
 
 This is the sole owning specification for concurrent identity admission, publication and native cutover.
 [Canonical lists](../../../../docs/filtered-lists.md#canonical-identity-and-personal-references) own list semantics;
-[Library owner queries](../../../../docs/library-owner-queries.md) own structural private support;
-[private follow counts](../../../../docs/private-follow-counts.md) own private contributions and counts.
+[Library owner queries](../../../../docs/library/owner-queries.md) own structural private support;
+[private follow counts](../../../../docs/library/private-follow-counts.md) own private contributions and counts.
 This document adopts scoped concurrent publication. It is **not a formatted-byte freeze, Cost confirmation,
 type delivery, runtime delivery, publication completion or root-gate completion**. Native growth and receipt evidence remain required for implementation closure.
 The initial production capacity is P=1: one admitted or PREPARING job reservation per native control partition, charged once per (home, job). Capacity is local; recovery, cancellation and reclamation require no new reservation.

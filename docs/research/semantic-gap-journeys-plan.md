@@ -12,7 +12,7 @@ continuations fill those native gaps without dispatching another copy of those c
 
 Decision: journey sizes of 2,000–3,000 lines are implementation estimates, and missing released meanings extend the
 existing bounded page composition and consumers under current grants; music personal profiles remain Commerce-owned.
-The [Semantic Goal](../goals/semantic.md#audit-gap-journeys) owns that decision. Estimates include focused tests and
+The [Semantic Goal](https://github.com/rezics/rezics-next/blob/0c86a9b0cb609640c429c288d699f69bf51ac1af/docs/goals/semantic.md#audit-gap-journeys) owns that decision. Estimates include focused tests and
 generated release/locale changes, never a requirement to pad code or write thousands of lines of instructions.
 
 ## Page-needs audit

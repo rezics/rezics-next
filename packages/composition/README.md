@@ -418,7 +418,7 @@ share one UTC calendar across the page. The server selects a daily candidate and
 The optional `filters` array admits up to 16 exact selections. Each names an active Book list by `node`, a
 `property` of `schema:keywords` or `schema:genre`, and the `scheme` and `concept` UUIDs. The list retains its
 configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
-current definition release and source access. See [Books discovery](../../docs/book-discovery.md#a-bounded-native-page).
+current definition release and source access. See [Books discovery](../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
 ### Read and output limits
 

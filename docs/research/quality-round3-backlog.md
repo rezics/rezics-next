@@ -109,7 +109,7 @@ is unavailable. Keep the amount/position display truthful. Give the standalone c
 44-pixel phone target. Preserve the index owner's reader lifetimes, admission episodes, source provenance,
 original mutation credential and uncertain finish intent.
 
-**Acceptance/tests:** [Commerce Goal](../goals/commerce.md), existing Progress index contract, and shared UI
+**Acceptance/tests:** [Commerce Goal](../areas/commerce.md), existing Progress index contract, and shared UI
 rules. Author missing historical unit, known unit, amount without total, cursor and completed-units cases;
 assert no reinterpretation or silent rescaling, accessible details, next-page geometry and native cursor
 preservation. Keep index/list changes separate from Progress detail/helper/locale ownership held by other work.
@@ -133,7 +133,7 @@ source; the old empty-column defect is not redispatched. Spotify's
 [Search documentation](https://support.spotify.com/us/article/search/) supports clearly distinguished result
 entities, not a second competing REZICS type system or expanded search admission.
 
-**Acceptance/tests:** the current Search results assignment and [Web Goal](../goals/web.md). Author missing
+**Acceptance/tests:** the current Search results assignment and [Web Goal](../areas/web.md). Author missing
 kind labels, missing facet value labels, missing range-property labels, clear-one/clear-all, keyboard and long
 translated chips; assert URL operands and one bounded native request are unchanged. Keep header local-scope
 authority, closed search rows, SSR and no-hydration-fanout behavior intact. This is an amendment to the active

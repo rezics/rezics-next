@@ -12,7 +12,7 @@ Stripe's [Entitlements API guide](https://docs.stripe.com/billing/entitlements?d
 **Inference:** these support separating facts from views, not REZICS's exact membership/privacy/pin rules. Existing decisions remain local constraints, not vendor evidence.
 
 **Commerce buyer journey.** The [Commerce README](../../services/kernel/src/commerce/README.md) owns purchases;
-[Commerce](../goals/commerce.md) owns this journey and [Library](../goals/library.md) retains the personal-space scope.
+[Commerce](../areas/commerce.md) owns this journey and [Library](../areas/library.md) retains the personal-space scope.
 The adopted [ownership/benefits](commerce-ownership-entitlements-benefits.md) and
 [payment evidence/settlement](commerce-payment-evidence-settlement.md) reports remain design evidence.
 Subject pages now receive Commerce's exact public/private region exports through the shared `AppShell` seam.
@@ -152,7 +152,7 @@ Native combined-journey proof and promoted-main completion remain separate oblig
 
 **Creator sales source and ordinary Web handoff.** The served `/creator/sales` route, signed-in BFF, minimal
 accounting decoder, exact recorded-unit rows and statement/offer navigation are implemented against the
-[selected private sales interface](../../services/kernel/src/commerce/README.md#private-creator-sales-history).
+[selected private sales interface](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting).
 The native `commerceSales` producer/generated caller is absent in this checkout; the real route deliberately
 returns unavailable through a typed port. No successful native response, complete zero, buyer information,
 permission decision, payout or current offer availability is invented. Preparing pages retain their incomplete
@@ -183,7 +183,7 @@ Local `bun run --cwd apps/web typecheck` passes with no type errors in 1,156 fil
 cases were written but not executed under the minimal verification contract. No separate build check was run;
 route/localization generation is part of the existing typecheck command.
 
-**Library / exclusive state.** Sole capability authority: [Library and Collections](../library-and-collections.md), with
+**Library / exclusive state.** Sole capability authority: [Library and Collections](../library/README.md), with
 [module implementation inventory](../../services/kernel/src/library/README.md); Commerce owns private account-partition facts,
 Commerce journey pages with Web shell/patterns/review, Semantic profiles/identity and Accounts Access. [Abstraction research](library-abstraction.md) is delivered,
 primary-source-backed but explicitly incomplete for MAL; it supports distinctions, not full runtime acceptance.
@@ -191,8 +191,8 @@ Designed subject actions and `/library` call `/v1/libraryEntries`; state set/cle
 Full fact union, canonical browsing, scoped search and terminal whole-graph/shared-payload cleanup remain incomplete.
 **Handoff task:** map subject actions → Everything/Continue across label/session/holding-only presence and state clear/Undo, using the adopted union and identity rules before briefing runtime.
 
-**Curated Collections.** Sole membership authority: [Library and Collections](../library-and-collections.md); presentation/editor
-seam: [Collection presentation](../collection-presentation.md); source seam: [Collection source](../collection-source.md).
+**Curated Collections.** Sole membership authority: [Library and Collections](../library/README.md); presentation/editor
+seam: [Collection presentation](../library/collection-presentation.md); source seam: [Collection source](../library/collection-source.md).
 Delivered abstraction research above and [shelf survey](library-shelves.md) support the broad model, not all editor semantics.
 Curator-route headers/ordered duplicate occurrences, Access visibility, `/collections/$id` and `/v1/collections/:collectionId/members`
 exist. Designed whole editor includes kind/cover/FULL facts, export and mounting; integrated kind/cover enrichment,
@@ -209,7 +209,7 @@ explicitly unavailable; no ready empty data or public live criteria is fabricate
 promoted-main and ordinary Web 390/1280 visual review remain pending. The obsolete shared scope-table deferral
 awaits Root ownership; it does not defer this adopted definition journey.
 
-**Progress / sessions.** [Library module](../../services/kernel/src/library/README.md) owns algorithms; [profile consumers](../library-profile-consumers.md)
+**Progress / sessions.** [Library module](../../services/kernel/src/library/README.md) owns algorithms; [profile consumers](../library/profile-consumers.md)
 own pin consumption. Delivered [abstraction research](library-abstraction.md) distinguishes rereads and sparse units.
 The adopted [structure/version journey](library-progress-structure-journey.md) preserves manual history: exact scalar
 values and captured totals, opaque cursor text, actual paged sparse IDs/cardinality and separate session identities.
@@ -296,21 +296,21 @@ main `.reference/INDEX.md`, `shelves/bookwyrm/bookwyrm/models/shelf.py` and Bang
 Local foreground `bun run --cwd apps/web typecheck` passed on the committed implementation with no type errors
 in 1,325 files. This is the only verification for this source slice; the new acceptance tests and story plays remain unrun.
 
-**Labels.** Sole authority: [independent labels](../library-labels.md); delivered [cap research](library-label-cap-independent-current.md)
+**Labels.** Sole authority: [independent labels](../library/labels.md); delivered [cap research](library-label-cap-independent-current.md)
 and [second investigation](library-label-cap-independent-deep.md) back same-row reservations/restore semantics.
 Owner-partition metadata/assignment DAOs exist; Access/CAS/Undo, unprofiled assignment and Everything presence are designed.
 Web `/library/labels` [awaits a generated native client](../../apps/web/src/library/labels-read.ts): `/v1/libraryLabels`,
 assignment pages/Undo, FULL batch, source cutover and complete purge are not exposed production journeys.
 **Handoff task:** map the researched parent-restore/reclaimed-reservation rules onto catalogue → subject tile → Everything → Undo before briefing missing HTTP producers.
 
-**Profiles.** Sole consumer authority: [profile consumers](../library-profile-consumers.md); Semantic owns immutable definitions
+**Profiles.** Sole consumer authority: [profile consumers](../library/profile-consumers.md); Semantic owns immutable definitions
 registry/compiler/releases, Commerce accepted fact pins, Web labels/choices. Delivered abstraction research motivates generic
 configuration; it is not dedicated evidence for every release migration. Columns/native fact adapters and Web profile helpers
 exist; complete writer validation, legacy cutover and old-pin rendering across all entry/session/copy pages remain unproven.
 **Handoff task:** complete the per-consumer UI/API/storage matrix for the adopted fresh-write and historic-read/clear/Undo rules after profile retirement.
 
-**Built-in dynamic membership (Everything, state, Liked).** Sole authority: [dynamic Collections](../dynamic-collections.md),
-with [owner queries](../library-owner-queries.md); delivered [owner-index research](library-owner-index-observation-current.md)
+**Built-in dynamic membership (Everything, state, Liked).** Sole authority: [dynamic Collections](../library/dynamic-collections.md),
+with [owner queries](../library/owner-queries.md); delivered [owner-index research](library-owner-index-observation-current.md)
 ([second investigation](library-owner-index-observation-deep.md)) supersedes older witness plans; [state-set study](library-builtin-set-support-current.md)
 is narrower historical evidence. Owner-partition native facts remain truth; one candidate/support directory is derived.
 The common members endpoint/page is designed, including private `202` preparation versus genuine empty `200`; current
@@ -348,7 +348,7 @@ Local `bun run --cwd apps/web typecheck` passes with no type errors in 1,156 fil
 were added but not executed; no unit, native, browser, database or remote checks were run for this interface slice.
 
 **Follows / private owner counts — shared Accounts ownership.** Edge authority: [Library module](../../services/kernel/src/library/README.md);
-count authority: [private follow counts](../private-follow-counts.md); delivered [simplification research](follow-counts-simplest.md).
+count authority: [private follow counts](../library/private-follow-counts.md); delivered [simplification research](follow-counts-simplest.md).
 Follower-partition edges, implied/explicit precedence, `/library/following` and `/v1/follows` exist. Counts are designed,
 not exposed: own outgoing total stays follower-local; canonical pair/support/total resides in the target partition.
 Accounts owns management evaluation, account-agent resolution/state and effects admission; Commerce owns projections/maintenance;

@@ -33,7 +33,7 @@ does not complete it.
 
 The table maps the complete reading journey, including exits and unresolved seams. Paths include a site locale;
 `S` below is `/{locale}/subjects/{id}/{slug}`. Native details are documented in the owner links above and the
-[Web read placement contract](../../apps/web/README.md#search-engines-and-sharing).
+[Web read placement contract](../../apps/web/README.md#routing).
 
 | UI step / actual page                                         | API method and endpoint                                                                                                       | Native owner / record                                                                                                 | Authorization, continuation and lifecycle boundary / gap                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ The table maps the complete reading journey, including exits and unresolved seam
 | Choose personal next action; return to page                   | `GET`/`PUT`/`DELETE /v1/libraryEntries/:subjectId`; progress endpoints in section 2                                           | Commerce-owned Library entry/session; Rating and Content retain their own actions                                     | Browser personal queries begin after sign-in; no personal state in public SSR/cache. Current Auth/Access and accepted profiles govern writes. Full personal-driver evidence remains existing work.                                                                                                                                                                                    |
 | Read a Realm-routed subject and return to Global              | Selected `POST /v1/pages:read` with `target.realm`                                                                            | Community Realm/publication head; Semantic Context and statements                                                     | **GAP:** production Realm wire and rating/review/discussion/list population bindings remain open in the subject authority. Current bans conceal; a genuine null publication after a readable Realm may permit an independently authorized Global fallback with no Realm metadata. Unavailable reads retain typed failure. Final authority must be revalidated inside existing bounds. |
 
-**Known gaps and next whole slice.** The [Presentation delivery inventory](../../services/kernel/src/presentation/README.md#release-evidence-and-scope)
+**Known gaps and next whole slice.** The [Presentation delivery inventory](../../services/kernel/src/presentation/README.md#release-scope-and-evidence)
 records real native and Workers evidence, along with an unresolved corrected Workers execution; it does not certify
 the current integrated revision. Definition templates and the existing renderer work are useful delivered pieces,
 not proof of every view. Realm population bindings and Context deletion are explicitly not all frozen. The next
@@ -57,8 +57,8 @@ population labels or claim that slice from Global evidence.
 ## 2. Library, Collections, progress and copies
 
 **Owner and authority.** Web owns browsing/editing UI; Commerce owns Library API, native facts and storage.
-[Library and Collections](../library-and-collections.md) and the joint
-[Collection presentation and editor contract](../collection-presentation.md) are authoritative. The
+[Library and Collections](../library/README.md) and the joint
+[Collection presentation and editor contract](../library/collection-presentation.md) are authoritative. The
 [Library module](../../services/kernel/src/library/README.md) inventories implementation; linked dynamic,
 filtering, labels, profile and deletion authorities retain their boundaries. Semantic owns definitions and fact
 enrichment; Content owns media/reaction authority; Accounts owns authentication and terminal coordination.
@@ -125,7 +125,7 @@ this checkout**; whole-system sharing, generated-card and route-coverage researc
 Source anchors: [subject adapter](../../apps/web/src/sitemap/feeds/subjects.ts),
 [registered adapters](../../apps/web/src/sitemap/feeds.ts),
 [subject HTTP envelope](../../services/kernel/src/semantic/http/subject-pages.ts),
-[export inventory](../../apps/web/README.md#sitemap-export),
+[export inventory](../../apps/web/docs/public-pages.md#sitemap-export),
 [artifact serving](../../apps/web/src/sitemap/serve.ts) and
 [subject head](../../apps/web/src/features/pages/subject-head.ts).
 

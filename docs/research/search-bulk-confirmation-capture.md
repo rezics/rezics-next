@@ -28,8 +28,8 @@ The launch-boundary owner inputs are the complete
 [Source boundary](/home/edge/projects/rezics/rezics-next/.temp/goal/search/library-bulk-selection-owner-boundary-20261102.md) and
 [bulk owner contract](/home/edge/projects/rezics/rezics-next/.temp/goal/commerce/bulk-bound-selection-owner-contract-20261102.md).
 The [integrated journey report](library-bulk-bound-selection.md) is prior evidence; this report supplies the missing producer/composition analysis.
-Owning semantics remain in [filtered lists](../filtered-lists.md), [Collection source](../collection-source.md),
-[Library](../library-and-collections.md), [Search](../../services/kernel/src/search/README.md) and the
+Owning semantics remain in [filtered lists](../filtered-lists.md), [Collection source](../library/collection-source.md),
+[Library](../library/README.md), [Search](../../services/kernel/src/search/README.md) and the
 [identity contract](../../services/kernel/src/semantic/identity-epoch-contract.md).
 
 ## Present bodies, stopped custody and missing producers

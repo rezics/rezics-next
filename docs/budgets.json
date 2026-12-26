@@ -17,22 +17,117 @@
       "bytes": 120000
     },
     {
-      "path": "docs/goals/*.md",
+      "path": "docs/areas/*.md",
       "kind": "file",
       "bytes": 12000
     },
     {
-      "path": "docs/goals/*.capabilities.*",
+      "path": "docs/areas/*.capabilities.*",
       "kind": "file",
       "bytes": 40000
     },
     {
-      "path": "docs/goals/**/*.capabilities.*",
+      "path": "docs/areas/**/*.capabilities.*",
       "kind": "directory",
       "bytes": 300000
     },
     {
+      "path": "docs/development/storybook/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/stack/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/design/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/checks/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/areas/*/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
       "path": "docs/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/accounts/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/architecture/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/economy/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/zones/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/knowledge/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/catalogue/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/launcher/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/products/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "apps/*/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "packages/*/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "services/*/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "scripts/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/library/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/search/**/*.md",
       "kind": "file",
       "bytes": 40000
     },
@@ -65,41 +160,6 @@
       "path": "services/**/src/**/*-contract.md",
       "kind": "file",
       "bytes": 40000
-    },
-    {
-      "path": "tools/goal/README.md",
-      "kind": "file",
-      "bytes": 80000
-    },
-    {
-      "path": "tools/goal/prompts/worker.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/unit.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/research.md",
-      "kind": "file",
-      "bytes": 2500
-    },
-    {
-      "path": "tools/goal/prompts/supermanager.md",
-      "kind": "file",
-      "bytes": 8000
-    },
-    {
-      "path": "tools/goal/prompts/goal-author.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/**/*.md",
-      "kind": "directory",
-      "bytes": 30000
     },
     {
       "path": ".agents/skills/**/SKILL.md",

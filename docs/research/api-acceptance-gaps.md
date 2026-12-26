@@ -22,7 +22,7 @@ product suite was executed for this research. “Native” below describes the i
 not its latest result. A present test that already demands the outcome is retained, even when the implementation
 appears unable to pass it. Such an outcome needs implementation, not another equivalent acceptance test.
 
-Inputs were [first-public scope](../scope.md), all eight owner [Goal definitions](../goals/README.md), development
+Inputs were [first-public scope](../scope.md), all eight owner [Goal definitions](../areas/README.md), development
 workflow on local `dev` (the same revision as the audited checkout), the manager/worker machinery, and the supplied
 `/home/edge/projects/rezics/rezics-next/.temp/goal/supermanager/research/architecture-capabilities.md`.
 That earlier report inspected `34dbc5607bf58f36722fb7e252df58fc1120d541`; its 37 groups are a checklist of leads,

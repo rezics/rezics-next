@@ -8,7 +8,7 @@ Source inspected: `d50464392475ae4a76362a7ed0bb1e9646126501`, the clean bound ba
 `test/content/edition-index.test.ts` has focused native outcomes but no `checkGrowth` series. The private paths
 named by this claim were absent. The missing-measurement premise holds; it is not an executed failure.
 
-This binding exercises [Content Done-when 1 and 5 and Acceptance](../goals/content.md). The added test calls
+This binding exercises [Content Done-when 1 and 5 and Acceptance](../areas/content.md). The added test calls
 `GET /v1/accounts/{accountId}/editions` through the real kernel. It covers only the existing native Edition
 inventory. There is no body DTO, ownership count, Commerce eligibility or historical completeness assertion.
 

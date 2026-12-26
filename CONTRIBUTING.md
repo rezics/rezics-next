@@ -11,8 +11,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    Review the combined behavior even after a clean merge. Coordinate shared conflicts with affected owners.
 3. **Commit and hand off.** Follow [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode).
    Give the manager the revision and any unresolved conflicts. Release the worktree from writers and checks.
-4. **Land on local `dev` and publish that commit.** Use the landing train for registered tasks. For other tasks,
-   run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree.
+4. **Land on local `dev` and publish that commit.** Run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree.
    The command waits for the dev lane within the configured directory lease deadline, then checks current local
    and Origin `dev`. Each `git ls-remote` lookup has a 15-second timeout and retries once on timeout.
    If the lease wait or both lookups time out, the task remains available to retry. When Origin has advanced
@@ -26,7 +25,6 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    For manual publication, push `dev` from the same repository after the local merge. Install the optional
    [local pre-push guard](scripts/check-local-dev-push.sh) in the Git hooks directory to reject other dev tips.
    If the repository already has a pre-push hook, have it run both checks on the same ref updates.
-   Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).
 5. **Record completion.** Record the published commit, outcome and whether any checks ran. Retire task-owned stashes,
    tags, snapshots and recovery refs after verifying coverage and expected old values. Preserve unfinished work
    with its owner and source.
@@ -52,7 +50,7 @@ and reuse an idle checkout for repeated runs when the required source and isolat
   Integrate outstanding product work and retain required evidence with its owner. Follow the
   [historical checkout removal procedure](#historical-check-references) for a released checkout.
 - For managed checks, record the invocation ID, any custom state directory and the preparation descriptor path.
-  Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
+  Use [snapshot maintenance](scripts/docs/snapshots.md#bounded-snapshot-maintenance)
   and the original run's settlement commands. Resolve abandoned preparations through cancellation
   and reconciliation. Preserve frozen inputs while the runner requires them for cleanup or returns.
 - At task closeout, compare the recorded paths with `git worktree list --porcelain`. Include detached
@@ -70,7 +68,7 @@ when every proposed removal is confirmed obsolete. Existing directories require 
 
 ## Historical check references
 
-Native checks use direct transfer by default. Use the [check custody protocol](scripts/README.md#trusted-check-run-settlement)
+Native checks use direct transfer by default. Use the [check custody protocol](scripts/docs/handoff.md#trusted-check-run-settlement)
 for frozen workspaces and existing publisher journals. Keep original check results in their own records.
 
 For source maintenance of a retired publisher, start with the live Origin ref advertisement.

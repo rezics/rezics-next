@@ -3,7 +3,7 @@
 This ledger freezes the site journey in [user-site.test.ts](../../test/zones/user-site.test.ts). It records native
 bindings separately from required outcomes that cannot yet be bound. It does not establish runtime readiness.
 [Zones](../../../../docs/zones.md), [membership](../../../../docs/zone-membership.md),
-[Collection sources](../../../../docs/collection-source.md) and [filtered lists](../../../../docs/filtered-lists.md)
+[Collection sources](../../../../docs/library/collection-source.md) and [filtered lists](../../../../docs/filtered-lists.md)
 remain the authorities for behavior, disclosure, transport and cost.
 
 ## Frozen entry points

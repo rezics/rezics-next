@@ -2,7 +2,7 @@
 
 People can save useful Library queries, refine and scope discovery, choose rating populations, manage busy
 discussions and resolve moderation through the existing site. [Public scope](../scope.md) admits these outcomes;
-[Web's second-scope interfaces](../goals/web.md#second-scope-interfaces) owns the interface decisions. This plan
+[Web's second-scope interfaces](../areas/web.md#second-scope-interfaces) owns the interface decisions. This plan
 assigns slices and dependencies, rather than replacing the product contracts.
 
 ## Starting point and boundaries
@@ -76,26 +76,26 @@ workspace typecheck or changed test file to execute. Each later interface brief 
 
 ## Sources consulted
 
-The plan uses [public scope](../scope.md), [Web][web], its [Search capability](../goals/web.capabilities.md#search-page),
-[Collection capability](../goals/web.capabilities.md#library-collections-progress-and-copies-interfaces) and
-[community capability](../goals/web.capabilities.md#community-and-content-surfaces), the topic sections linked above,
-[Library](../library-and-collections.md), [Search mixed-kind foundation](../../services/kernel/src/search/README.md#mixed-kind-foundation),
-[mixed-kind integration](../search-mixed-kind-plan.md#selected-boundary) and the existing interface sources cited
+The plan uses [public scope](../scope.md), [Web][web], its [Search capability](../areas/web.capabilities.md#search-page),
+[Collection capability](../areas/web.capabilities.md#library-collections-progress-and-copies-interfaces) and
+[community capability](../areas/web.capabilities.md#community-and-content-surfaces), the topic sections linked above,
+[Library](../library/README.md), [Search mixed-kind foundation](../../services/kernel/src/search/README.md#mixed-kind-foundation),
+[mixed-kind integration](../search/proposals/mixed-kind.md#selected-boundary) and the existing interface sources cited
 below. Dev history and the current Goal status were consulted to avoid parallel duplicate outcomes. The read-only
 reference `INDEX.md` was consulted; no external implementation or legacy source is needed for this interface split.
 
-[web]: ../goals/web.md#second-scope-interfaces
-[dynamic]: ../dynamic-collections.md#saved-queries-and-execution-admission
-[dynamic-disclosure]: ../dynamic-collections.md#access-and-disclosure
-[collection-editor]: ../collection-presentation.md#dynamic-editor-boundary
-[facets]: ../search-facets.md#transport-and-values
+[web]: ../areas/web.md#second-scope-interfaces
+[dynamic]: ../library/dynamic-rules.md#saved-queries-and-execution-admission
+[dynamic-disclosure]: ../library/dynamic-disclosure.md#access-and-disclosure
+[collection-editor]: ../library/collection-editor.md#dynamic-editor-boundary
+[facets]: ../search/facets.md#transport-and-values
 [filtered]: ../filtered-lists.md#meaning-and-indexed-observations
 [collection-filters]: ../../apps/web/src/library/README.md
-[conditions]: ../search-conditions.md#conditions-and-resource-meaning
+[conditions]: ../search/conditions.md#conditions-and-resource-meaning
 [search-ui]: ../../apps/web/src/search/README.md
 [rating]: ../../services/kernel/src/search/README.md#global-rating-order
-[content]: ../../services/kernel/src/content/README.md#global-boards
-[content-goal]: ../goals/content.md#done-when
+[content]: https://github.com/rezics/rezics-next/blob/66b9e2b45ba6da313f488d4ff60349ed4a73b166/services/kernel/src/content/README.md#global-boards
+[content-goal]: ../areas/content.md#done-when
 [threads]: ../../apps/web/src/threads/README.md
 [notifications]: ../../services/kernel/src/content/README.md#notifications
 [reviews]: ../../services/kernel/src/content/README.md#reviews

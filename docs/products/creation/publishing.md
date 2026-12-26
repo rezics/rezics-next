@@ -36,3 +36,5 @@ A reused [Post](../community/posts.md) keeps its original author. For a private 
 that author can grant permission for the selected version in this particular book. They
 can revoke it later, which can hide the chapter even in an earlier release. Your original
 chapters remain independent.
+
+[Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

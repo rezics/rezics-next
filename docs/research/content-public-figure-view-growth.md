@@ -1,6 +1,6 @@
 # Public figure views at a fixed selected neighbourhood
 
-This measurement binds [Content Done when 4 and Acceptance](../goals/content.md) to
+This measurement binds [Content Done when 4 and Acceptance](../areas/content.md) to
 [`readPublicFigureViews`](../../services/kernel/src/rating/public-figure-http.ts) and the owning
 [rating Cost contract](../../services/kernel/src/rating/README.md#cost): two statements per nonempty call,
 at most 256 requested figure rows, no statements for empty input, and O(N log F) index blocks.

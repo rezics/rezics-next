@@ -16,6 +16,22 @@ The same assumption applies to relationships. A film can show a book. An episode
 twice. Several editions can include the same chapter. Name each work once when the evidence identifies
 the same thing. Keep the placement, role and timing on each use. Readers can start from either end.
 
+## Index & Analytics
+
+A catalogue can tell us that two editions include the same chapter. Comparing their contents can
+reveal that one publisher moved it from the story into an appendix. Following the credit to another
+book may show that a different translator worked on that chapter. A reader with the paper editions
+can check the evidence and explain the change before either text is available online.
+
+This is a common path through REZICS. Identify something, connect evidence from different sources,
+compare what it shows and follow the result back to a record someone can correct. A research paper
+with only a table of scores is already useful. A second lab can contribute independent measurements.
+An execution service can add more later. The [same questions about evidence](entity-analysis.md)
+apply to music credits, software releases and readers’ own histories.
+
+[How products fit together](product-model.md) · [Product guide](products/index.md) ·
+[Engineering reference](reference.md) · [First public scope](scope.md)
+
 ## Why REZICS exists
 
 A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
@@ -146,9 +162,9 @@ identifies what people can expect at launch.
 
 ## Find a product
 
-Use the [product guide](products/index.md) to choose an application or follow a task across
-products. The handbook uses those same Markdown pages for [local previews](../apps/handbook/README.md#read-locally)
-and [manual publication](../apps/handbook/README.md#publish-manually).
+Open [Books](products/guides/books.md), [Benchmarks](products/knowledge/benchmarks.md) or the
+[product guide](products/index.md) for complete journeys. The [handbook](../apps/handbook/README.md)
+also publishes the engineering reference from this tree.
 [Release scope](scope.md) governs public availability.
 
 ## Where things belong
@@ -159,7 +175,7 @@ and [manual publication](../apps/handbook/README.md#publish-manually).
   directory are examples. A feed can bring a reader back to a list inside one of these Zones.
 
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
-  or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
+  or a book directly. A curator can place either one twice in a [Collection](library/README.md)
   with a different note each time. Each reader still needs permission to see the source.
 - **What name can I use?** A [Path](paths.md) names a Resource in a particular namespace.
   An editor can find a plugin by name using a configured namespace ID. A community can give a
@@ -223,7 +239,7 @@ the reader's latest choice even while the count catches up.
 
 [Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](../services/kernel/src/content/feed-delivery.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
 [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
-[Moderation](goals/content.md#done-when) · [Reactions](../services/kernel/src/content/feed-delivery.md#content-reaction-summaries)
+[Moderation](areas/content.md#done-when) · [Reactions](../services/kernel/src/content/feed-delivery.md#content-reaction-summaries)
 
 ## Encyclopedia
 
@@ -240,10 +256,10 @@ still have permission to see.
 If the club removes Mira from its catalogue, the original entry and the film group's adoption survive.
 The same model works across fields. Two recordings of one composition can credit different performers.
 
-[Characters and credits](catalogue-editing.md#browser-flow-fictional-character-identity-and-credits) ·
-[Why a value appears](catalogue-editing.md#browser-flow-why-this-value) · [Context review](subject-pages.md#context-review) ·
-[Realm views](subject-pages.md#realm-context) ·
-[Creative assets and packages](subject-pages.md#discover-and-reuse-a-creative-asset) ·
+[Characters and credits](catalogue/people.md#fictional-character-identity-and-credits) ·
+[Why a value appears](catalogue/sources.md#why-this-value) · [Context review](catalogue/context.md#context-review) ·
+[Realm views](catalogue/context.md#realm-context) ·
+[Creative assets and packages](catalogue/media.md#discover-and-reuse-a-creative-asset) ·
 [Asset preview tools](../apps/web/src/features/asset-tools/README.md)
 
 ## Reading and publishing
@@ -268,7 +284,7 @@ stays with the language they read, even when two translations contain identical 
 
 [Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
 [Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·
-[Library and Collections](library-and-collections.md) · [Continue reading](library-continue.md)
+[Library and Collections](library/README.md) · [Continue reading](library/continue.md)
 
 ## Where they meet
 
@@ -280,18 +296,18 @@ The workshop's rules determine who can read the reply. Access to the cited mater
 the source's own permissions. A link lets people move between the two without transferring ownership.
 If a source is withdrawn, a saved reference cannot restore access to it.
 
-[Subject discussions](subject-pages.md#subject-discussion-and-questions) ·
+[Subject discussions](catalogue/community.md#subject-discussion-and-questions) ·
 [Knowledge workspaces](knowledge-workspaces.md#product-decision) · [Content identity and publication](architecture.md#content-identity-publication-and-routed-presentation)
 
 ## Playing and extending games
 
-The [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) connects reusable assets
+The [Catalogue](../packages/definitions/docs/software.md#creative-assets-and-packages) connects reusable assets
 to the works that use them. A creator can find the model, effect and UI behind one game item, compare
 previews and check the exact revision's terms. A pack lists its contents and the dependencies of each
 release. The [shared package solver](../packages/distribution/README.md) selects compatible releases
 and exposes their files for review across clients. A file may have several locations, including a
 [GitHub Release](../packages/distribution/GITHUB.md).
-[Add an asset](catalogue-editing.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
+[Add an asset](catalogue/create.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
 
 Start from [local files](../packages/distribution/INTAKE.md) or a [Fab listing](../packages/distribution/FAB.md)
 to prepare Catalogue drafts. Keep the exact releases, rights and attribution in a
@@ -322,7 +338,7 @@ a reader approves for selected sites. [Write a script](../packages/browser-sdk/R
 
 ## For contributors
 
-- [First release scope](scope.md#public-systems) and [Goals](goals/README.md) explain which work is in scope and how it is verified.
+- [First release scope](scope.md#public-systems) and [Product areas](areas/README.md) explain which work is in scope and how it is verified.
 - [Architecture](architecture.md) and [module boundaries](architecture/README.md) explain how responsibilities are divided.
 - [Development workflow](development/README.md) covers setup, contributions, and verification.
 - [Page and workspace design](development/feature-design.md#information-placement) guides navigation decisions.

@@ -28,7 +28,7 @@ This decision was sent with `bun tools/goal/src/cli.ts inbox send commerce info`
 
 ## Exact outcome authorities
 
-The following are verbatim [Library Goal](../goals/library.md#done-when) clauses. Identifiers below refer to their
+The following are verbatim [Library Goal](../areas/library.md#done-when) clauses. Identifiers below refer to their
 ordinal positions, not new requirements. All remain unmeasured here.
 
 | Clause | Exact text                                                                                                                                                                                                                                                                                                                                  |
@@ -40,19 +40,19 @@ ordinal positions, not new requirements. All remain unmeasured here.
 | G5     | Following, private owner counts and History use their existing owner boundaries. Public discovery contains no private Library facts; publication is explicit, never inferred from payment, import mappings or personal edits.                                                                                                               |
 | G6     | Lifecycle cleanup covers the complete owned graph and shared payload custody, with immediate terminal fencing, real participant completion and no resurrection. Ordinary exact Undo remains governed by shared deletion.                                                                                                                    |
 
-Sole behavior authorities remain [Library and Collections](../library-and-collections.md),
-[native owner queries](../library-owner-queries.md), [Continue](../library-continue.md),
-[filtered lists](../filtered-lists.md), [dynamic Collections](../dynamic-collections.md),
-[labels](../library-labels.md), [profile consumers](../library-profile-consumers.md),
-[private follow counts](../private-follow-counts.md), [deletion](../deletion.md),
-[Collection presentation](../collection-presentation.md) and [Collection source](../collection-source.md).
+Sole behavior authorities remain [Library and Collections](../library/README.md),
+[native owner queries](../library/owner-queries.md), [Continue](../library/continue.md),
+[filtered lists](../filtered-lists.md), [dynamic Collections](../library/dynamic-collections.md),
+[labels](../library/labels.md), [profile consumers](../library/profile-consumers.md),
+[private follow counts](../library/private-follow-counts.md), [deletion](../deletion.md),
+[Collection presentation](../library/collection-presentation.md) and [Collection source](../library/collection-source.md).
 The [module inventory](../../services/kernel/src/library/README.md) describes source implementation;
 the [terminal participant boundary](../../services/kernel/src/library/erasure-participant.md) explicitly
 distinguishes implemented registration from complete cleanup. Neither inventory is execution evidence.
 
 ## Three scales, populations and physical ceilings
 
-The [filtered-list growth contract](../filtered-lists.md#three-scale-checks) says:
+The [filtered-list growth contract](../search/filtered-list-cost.md#three-scale-checks) says:
 “Use three geometric scales, **64, 512 and 4,096** (ratio 8; 4,096 is the growth harness cap).”
 It also requires: “Keep the page's own neighbourhood fixed and write one check per axis”.
 These are the owning filtering scales. Other existing Library suites have their own admitted geometric scales;
@@ -79,7 +79,7 @@ derived-state readiness, seeding writes and operation-induced history. A scale l
 
 Paths beginning `test/` in this report are relative to `services/kernel/`.
 
-The physical filtering ceilings are owned by [filtered lists, Budgets](../filtered-lists.md#budgets):
+The physical filtering ceilings are owned by [filtered lists, Budgets](../search/filtered-list-cost.md#budgets):
 
 - Whole common page: at most 16 reads and 128 total output slots. Per read, `1 <= s <= 100`, at most 32 leaves.
 - Direct candidates `c <= min(600, 6s + 3)`; at most 6 catalogue searches and 3 owner keyset seeks. Up to three
@@ -102,10 +102,10 @@ therefore insufficient to certify the current tighter candidate-derived ceiling 
 execution or impossible spec pair is claimed; retain the frozen assertions and obtain the missing owning
 measurement/derivation instead of treating the looser assertions as authority.
 
-The [follow-count bound](../private-follow-counts.md#cost-bounds-and-operational-limits) requires a constant-row
+The [follow-count bound](../library/follow-count-maintenance.md#cost-bounds-and-operational-limits) requires a constant-row
 indexed total read, one management evaluation (zero for resolved self), two constant-size health reads and O(log N)
 indexed work independent of followers, identity-group size and history. Reconciliation/cleanup pages are <=100;
-segments <=100 pages. [Library lifecycle](../library-and-collections.md#lifecycle-and-terminal-erasure) requires
+segments <=100 pages. [Library lifecycle](../library/lifecycle.md#lifecycle-and-terminal-erasure) requires
 strictly-before-720-hour Undo and immediate terminal fencing; a page's boundedness never proves whole-graph erasure.
 
 ## Owning suite inventory and case coverage
@@ -162,7 +162,7 @@ documents and existing writer; this research changes neither them nor the frozen
 
 ## Capture boundaries and failure classification
 
-The supported [kernel runner](../../services/kernel/README.md#tests) prepares real isolated PostgreSQL fixtures,
+The supported [kernel runner](../../services/kernel/README.md#check) prepares real isolated PostgreSQL fixtures,
 Auth, Access, Definitions and kernel requests. Its placement must remain intact. `outcome-driver.ts` instruments
 Library-created pools as well as the shared pool. Its `native.capture` explicitly throws:
 `Native cross-pool wire/backend attribution unavailable; refusing incomplete cost evidence` when internal SQL

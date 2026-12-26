@@ -26,13 +26,15 @@ function sameEntry(left: Location, right: Location) {
 }
 
 export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
-  if (!anchor.matches(resultLink)) return;
+  // Summary links open the same Subject. Only ranked links participate in focus restoration.
+  if (!anchor.matches(resultLink + ', a[data-analysis-entry][href]')) return;
   if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
   const url = new URL(anchor.href);
   if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
   const contribution = anchor.dataset.authorResult;
   if (contribution) return JSON.stringify(['contribution', contribution]);
-  // Match the current resource. A handle alone can change owners.
+  const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
+  if (anchor.hasAttribute('data-analysis-entry')) return match ? url.origin + match[0] : undefined;
   const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
   if (!row) return;
   const occurrence = anchor.closest<HTMLElement>('[data-collection-member-id]')?.dataset.collectionMemberId;
@@ -47,7 +49,6 @@ export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
     if (id) return JSON.stringify([kind, id]);
   }
   // The localized Subject and ID identify the link even if its display label changes the slug.
-  const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
   if (!match) return;
   const subject = anchor.dataset.resultSubject;
   const property = anchor.closest<HTMLElement>('[data-property]')?.dataset.property;

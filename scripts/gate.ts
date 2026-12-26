@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The root release gate qualifies every workspace check and runs the control plane's own gate. When a readable
+// The root release gate qualifies every workspace check. When a readable
 // KERNEL_CHECK_REMOTE hosts file is configured, the root gate splits the work between two check-host runs.
 import {
   accessSync,
@@ -20,7 +20,6 @@ import { classifyLoadInducedOutput } from './test-lanes.ts';
 import { openGateWorkspaceResults, workspaceResultReusable } from './gate-workspace-results.ts';
 
 const root = process.cwd();
-const CONTROL_GATE = 'tools/goal/scripts/gate.ts';
 export const DEFAULT_DURATIONS: Record<string, number> = {
   'apps/web': 2882,
   'services/kernel': 2821,
@@ -70,10 +69,8 @@ type WorkspaceResult = {
   loadSensitiveTests: string[];
   workspace: Workspace;
 };
-export type GateControlPlaneOutcome = { passed: boolean; durationSeconds: number; host: string };
 export type GateResultFile = {
   workspaces: WorkspaceOutcome[];
-  controlPlane?: GateControlPlaneOutcome;
 };
 
 export const MAX_GATE_REPORT_BYTES = 1024 * 1024;
@@ -86,7 +83,6 @@ export type GateReportDecode =
 export type RemoteGateGroupReport = {
   groupIndex: number;
   workspaces: Workspace[];
-  controlPlane: boolean;
   exitCode: number;
   report: GateReportDecode;
   launched: boolean;
@@ -155,20 +151,6 @@ function validateWorkspaceOutcome(value: unknown): WorkspaceOutcome | null {
   };
 }
 
-function validateControlPlaneOutcome(value: unknown): GateControlPlaneOutcome | null {
-  if (!isRecord(value)) return null;
-  if (
-    typeof value.passed !== 'boolean' ||
-    typeof value.durationSeconds !== 'number' ||
-    !Number.isFinite(value.durationSeconds) ||
-    value.durationSeconds < 0 ||
-    !validText(value.host)
-  ) {
-    return null;
-  }
-  return { passed: value.passed, durationSeconds: value.durationSeconds, host: value.host };
-}
-
 function unknownWorkspaceOutcome(workspace: Workspace): WorkspaceOutcome {
   return {
     name: workspace.name,
@@ -181,23 +163,17 @@ function unknownWorkspaceOutcome(workspace: Workspace): WorkspaceOutcome {
   };
 }
 
-function unknownControlPlaneOutcome(): GateControlPlaneOutcome {
-  return { passed: false, durationSeconds: 0, host: 'unknown' };
-}
-
 /** Reconcile each launched remote report against only the work dispatched to that group. */
 export function aggregateRemoteGateReports(groups: RemoteGateGroupReport[]): RemoteGateReportSummary {
   const outcomes: WorkspaceOutcome[] = [];
   const errors: string[] = [];
-  let controlPlane: GateControlPlaneOutcome | undefined;
 
   for (const group of groups) {
     const label = `group ${group.groupIndex + 1}`;
     if (!group.launched) {
-      if (group.workspaces.length > 0 || group.controlPlane) {
+      if (group.workspaces.length > 0) {
         errors.push(`${label}: expected work was not launched`);
         outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-        if (group.controlPlane && !controlPlane) controlPlane = unknownControlPlaneOutcome();
       }
       continue;
     }
@@ -205,13 +181,11 @@ export function aggregateRemoteGateReports(groups: RemoteGateGroupReport[]): Rem
     if (group.report.kind === 'missing') {
       errors.push(`${label}: result report is missing`);
       outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-      if (group.controlPlane) controlPlane ??= unknownControlPlaneOutcome();
       continue;
     }
     if (group.report.kind === 'invalid') {
       errors.push(`${label}: ${group.report.reason}`);
       outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-      if (group.controlPlane) controlPlane ??= unknownControlPlaneOutcome();
       continue;
     }
 
@@ -219,7 +193,6 @@ export function aggregateRemoteGateReports(groups: RemoteGateGroupReport[]): Rem
     if (!isRecord(value) || !Array.isArray(value.workspaces)) {
       errors.push(`${label}: result must contain a workspace outcomes array`);
       outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-      if (group.controlPlane) controlPlane ??= unknownControlPlaneOutcome();
       continue;
     }
 
@@ -245,32 +218,19 @@ export function aggregateRemoteGateReports(groups: RemoteGateGroupReport[]): Rem
       groupOutcomes.push(outcome);
     }
 
-    const hasControlPlane = Object.hasOwn(value, 'controlPlane');
-    let reportedControl: GateControlPlaneOutcome | undefined;
-    if (!invalidReason && group.controlPlane && hasControlPlane) {
-      reportedControl = validateControlPlaneOutcome(value.controlPlane) ?? undefined;
-      if (!reportedControl) invalidReason = 'control-plane outcome has invalid fields';
-    } else if (!invalidReason && !group.controlPlane && hasControlPlane) {
-      invalidReason = 'control-plane outcome was not requested for this group';
-    }
-
+    if (!invalidReason && Object.keys(value).some((key) => key !== 'workspaces'))
+      invalidReason = 'unexpected group result fields';
     if (invalidReason) {
       errors.push(`${label}: ${invalidReason}`);
       outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-      if (group.controlPlane) controlPlane ??= unknownControlPlaneOutcome();
       continue;
     }
 
     const missingWorkspaces = group.workspaces.filter((workspace) => !seen.has(workspace.directory));
-    const missingControlPlane = group.controlPlane && !reportedControl;
-    if (group.exitCode === 0 && (missingWorkspaces.length > 0 || missingControlPlane)) {
-      const missing = [
-        ...missingWorkspaces.map((workspace) => workspace.directory),
-        ...(missingControlPlane ? [CONTROL_GATE] : []),
-      ];
+    if (group.exitCode === 0 && missingWorkspaces.length > 0) {
+      const missing = missingWorkspaces.map((workspace) => workspace.directory);
       errors.push(`${label}: result is incomplete; missing ${missing.join(', ')}`);
       outcomes.push(...group.workspaces.map(unknownWorkspaceOutcome));
-      if (group.controlPlane) controlPlane ??= unknownControlPlaneOutcome();
       continue;
     }
 
@@ -281,27 +241,14 @@ export function aggregateRemoteGateReports(groups: RemoteGateGroupReport[]): Rem
       );
       outcomes.push(...missingWorkspaces.map(unknownWorkspaceOutcome));
     }
-    if (group.controlPlane) {
-      if (reportedControl) {
-        if (controlPlane) {
-          errors.push(`${label}: control-plane outcome was reported by more than one group`);
-          controlPlane = unknownControlPlaneOutcome();
-        } else {
-          controlPlane = reportedControl;
-        }
-      } else {
-        errors.push(`${label}: requested control-plane outcome is missing`);
-        controlPlane ??= unknownControlPlaneOutcome();
-      }
-    }
   }
 
+  if (outcomes.length === 0) errors.push('No workspace outcomes were established');
   const result: GateResultFile = {
     workspaces: outcomes.sort((left, right) => left.directory.localeCompare(right.directory)),
-    ...(controlPlane ? { controlPlane } : {}),
   };
   const nativeExitCode = groups.find((group) => group.exitCode !== 0)?.exitCode;
-  const outcomeFailed = outcomes.some((outcome) => !outcome.passed) || Boolean(controlPlane && !controlPlane.passed);
+  const outcomeFailed = outcomes.some((outcome) => !outcome.passed);
   return {
     exitCode: nativeExitCode ?? (errors.length > 0 || outcomeFailed ? 1 : 0),
     result,
@@ -378,16 +325,19 @@ async function readWorkspaces(gateRoot = root): Promise<Workspace[]> {
       checkScript: scripts[script],
     });
   }
+  if (workspaces.length === 0) throw new Error('No workspaces found for the release gate');
   return workspaces;
 }
 
-function readWorkspaceSelection(args: string[]): { directories: Set<string> | null; controlPlane: boolean } {
+function selectWorkspaces(args: string[], workspaces: Workspace[]): Workspace[] {
   const index = args.indexOf('--workspaces');
-  if (index === -1) return { directories: null, controlPlane: true };
-  const named = args.slice(index + 1);
-  if (named.length === 0) throw new Error('--workspaces needs at least one directory');
-  const directories = new Set(named.filter((entry) => entry !== CONTROL_GATE));
-  return { directories, controlPlane: named.includes(CONTROL_GATE) };
+  if (index === -1) return workspaces;
+  const directories = new Set(args.slice(index + 1));
+  if (directories.size === 0) throw new Error('--workspaces needs at least one directory');
+  const known = new Set(workspaces.map((workspace) => workspace.directory));
+  const unknown = [...directories].filter((directory) => !known.has(directory));
+  if (unknown.length > 0) throw new Error(`Unknown workspace directory: ${unknown.join(', ')}`);
+  return workspaces.filter((workspace) => directories.has(workspace.directory));
 }
 
 export function loadDurationTable(
@@ -438,17 +388,10 @@ export function splitWorkspaces(workspaces: Workspace[], durations: Map<string, 
   return groups;
 }
 
-function groupTotals(groups: [Workspace[], Workspace[]], durations: Map<string, number>): [number, number] {
-  return groups.map((group) =>
-    group.reduce((sum, workspace) => sum + (durations.get(workspace.directory) ?? 20), 0),
-  ) as [number, number];
-}
-
 /** Runs one remote group and forwards a signal so the host can clean up before this gate exits. */
 async function runRemoteAttempt(
   groupIndex: number,
   workspaces: Workspace[],
-  controlPlane: boolean,
   slots: number,
   concurrency: string | undefined,
   partPath: string,
@@ -477,7 +420,6 @@ async function runRemoteAttempt(
     'scripts/gate.ts',
     '--workspaces',
     ...workspaces.map((workspace) => workspace.directory),
-    ...(controlPlane ? [CONTROL_GATE] : []),
   ];
   const child = Bun.spawn(command, {
     cwd: root,
@@ -496,19 +438,6 @@ async function runRemoteAttempt(
   } finally {
     for (const [name, forward] of forwarders) process.off(name, forward);
   }
-}
-
-/** Retries this group's dropped remote connection once. */
-async function runRemoteGroup(
-  groupIndex: number,
-  workspaces: Workspace[],
-  controlPlane: boolean,
-  slots: number,
-  concurrency: string | undefined,
-  partPath: string,
-  hostsFile: string,
-): Promise<number> {
-  return await runRemoteAttempt(groupIndex, workspaces, controlPlane, slots, concurrency, partPath, hostsFile);
 }
 
 function hostsForGroups(hostsFile: string, slots: number): [string, string] {
@@ -533,15 +462,9 @@ function hostsForGroups(hostsFile: string, slots: number): [string, string] {
   }) as [string, string];
 }
 
-async function runRemoteGroups(
-  workspaces: Workspace[],
-  includeControlPlane: boolean,
-  hostsFile: string,
-): Promise<number> {
+async function runRemoteGroups(workspaces: Workspace[], hostsFile: string): Promise<number> {
   const durations = loadDurationTable(workspaces);
   const groups = splitWorkspaces(workspaces, durations);
-  const totals = groupTotals(groups, durations);
-  const controlGroup = includeControlPlane ? (totals[0] <= totals[1] ? 0 : 1) : -1;
   const slots = positiveInteger('GATE_REMOTE_SLOTS', process.env.GATE_REMOTE_SLOTS ?? '4');
   const concurrency = process.env.GATE_CONCURRENCY;
   const partPaths = ['.temp/gate/parts/group-1.json', '.temp/gate/parts/group-2.json'] as const;
@@ -549,9 +472,8 @@ async function runRemoteGroups(
   for (const path of partPaths) rmSync(resolve(root, path), { force: true });
   const results = await Promise.all(
     groups.map((group, index) => {
-      const controlPlane = index === controlGroup;
-      if (group.length === 0 && !controlPlane) return Promise.resolve(0);
-      return runRemoteGroup(index, group, controlPlane, slots, concurrency, partPaths[index]!, hostPaths[index]!);
+      if (group.length === 0) return Promise.resolve(0);
+      return runRemoteAttempt(index, group, slots, concurrency, partPaths[index]!, hostPaths[index]!);
     }),
   );
 
@@ -559,17 +481,14 @@ async function runRemoteGroups(
     groups.map((group, index) => ({
       groupIndex: index,
       workspaces: group,
-      controlPlane: index === controlGroup,
       exitCode: results[index]!,
       report: readResultFile(resolve(root, partPaths[index]!)),
-      launched: group.length > 0 || index === controlGroup,
+      launched: group.length > 0,
     })),
   );
   for (const error of summary.errors) writeOutput(`Invalid remote gate result: ${error}\n`, 'stderr');
   const outcomes = summary.result.workspaces;
-  const controlPlane = summary.result.controlPlane;
   const failedDirectories = outcomes.filter((outcome) => !outcome.passed).map((outcome) => outcome.directory);
-  if (controlPlane && !controlPlane.passed) failedDirectories.push(CONTROL_GATE);
   if (summary.exitCode !== 0 || failedDirectories.length > 0) {
     writeOutput(`Failed workspaces: ${failedDirectories.join(' ')}\n`);
     writeResultFile(process.env.GATE_RESULT_FILE ?? '.temp/gate/result.json', summary.result);
@@ -912,17 +831,7 @@ export async function runLocalGate(
   env: Record<string, string | undefined> = process.env,
   openResults = openGateWorkspaceResults,
 ): Promise<number> {
-  const selection = readWorkspaceSelection(args);
-  const allWorkspaces = await readWorkspaces(gateRoot);
-  const workspaces = selection.directories
-    ? allWorkspaces.filter((workspace) => selection.directories!.has(workspace.directory))
-    : allWorkspaces;
-  if (selection.directories) {
-    const known = new Set([...allWorkspaces.map((workspace) => workspace.directory), CONTROL_GATE]);
-    const unknown = [...selection.directories].filter((directory) => !known.has(directory));
-    if (unknown.length > 0) throw new Error(`Unknown workspace directory: ${unknown.join(', ')}`);
-  }
-
+  const workspaces = selectWorkspaces(args, await readWorkspaces(gateRoot));
   let code = await run(['bun', 'install', '--frozen-lockfile'], gateRoot, gateRoot, env);
   // Install supplies the exact canary; hosts and the caller may use an older Bun to bootstrap it.
   env.PATH = `${join(gateRoot, 'node_modules/.bin')}:${env.PATH ?? ''}`;
@@ -1058,25 +967,9 @@ export async function runLocalGate(
       env,
     );
 
-  let controlPlane: GateResultFile['controlPlane'];
-  if (code === 0 && remainingFailures.length === 0 && selection.controlPlane) {
-    const started = performance.now();
-    const controlCode = await run(['bun', CONTROL_GATE], gateRoot, gateRoot, env);
-    controlPlane = {
-      passed: controlCode === 0,
-      durationSeconds: Number(((performance.now() - started) / 1000).toFixed(3)),
-      host: env.REMOTE_CHECK_HOST ?? 'local',
-    };
-    if (controlCode !== 0) {
-      code = controlCode;
-      writeOutput(`Failed workspaces: ${CONTROL_GATE}\n`, 'stdout', env);
-    }
-  }
-
   const resultFile: GateResultFile = {
     workspaces: outcomes.sort((left, right) => left.directory.localeCompare(right.directory)),
   };
-  if (controlPlane) resultFile.controlPlane = controlPlane;
   writeResultFile(env.GATE_RESULT_FILE ?? '.temp/gate/result.json', resultFile, gateRoot, env);
 
   if (code !== 0) return code;
@@ -1085,21 +978,11 @@ export async function runLocalGate(
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
-  const selection = readWorkspaceSelection(args);
   const placement = gatePlacement(root, process.env);
   if (placement.kind === 'local') return await runLocalGate(args);
   if (placement.kind === 'unavailable') throw new Error(`gate: ${placement.reason}; refusing to run the gate locally`);
 
-  const allWorkspaces = await readWorkspaces();
-  const workspaces = selection.directories
-    ? allWorkspaces.filter((workspace) => selection.directories!.has(workspace.directory))
-    : allWorkspaces;
-  if (selection.directories) {
-    const known = new Set([...allWorkspaces.map((workspace) => workspace.directory), CONTROL_GATE]);
-    const unknown = [...selection.directories].filter((directory) => !known.has(directory));
-    if (unknown.length > 0) throw new Error(`Unknown workspace directory: ${unknown.join(', ')}`);
-  }
-  return await runRemoteGroups(workspaces, selection.controlPlane, placement.hostsFile);
+  return await runRemoteGroups(selectWorkspaces(args, await readWorkspaces()), placement.hostsFile);
 }
 
 if (import.meta.main) process.exitCode = await main();
