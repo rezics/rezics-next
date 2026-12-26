@@ -139,7 +139,7 @@ bodies look identical. Check keyboard focus and phone navigation without loading
 ## Executable REZICS acceptance
 
 Run these baseline files from the repo root on a frozen candidate under normal
-[check placement](../development/verification.md#fast-preflight-for-focused-kernel-checks).
+[check placement](../development/checks/evidence.md#fast-preflight-for-focused-kernel-checks).
 The proposed cases below extend existing assertions under the corresponding owner.
 
 ```sh

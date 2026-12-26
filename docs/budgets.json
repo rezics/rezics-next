@@ -32,6 +32,36 @@
       "bytes": 300000
     },
     {
+      "path": "docs/development/storybook/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/stack/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/observations/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/design/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/development/checks/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/areas/*/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
       "path": "docs/*.md",
       "kind": "file",
       "bytes": 40000

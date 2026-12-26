@@ -3,11 +3,11 @@
 Start with the [Books inventory](../../book-discovery.md#capability-inventory) and use the
 [delivery checks](../../book-discovery.md#delivery-and-acceptance) in order. Changes stay behind
 [Zone admission](../../zones.md#public-exposure-boundary). Keep the ordinary catalogue and previously saved
-configurations usable. The [private owner case](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
+configurations usable. The [private owner case](../observations/reading.md#bd--browse-and-return-in-books--p1)
 on `9907c8ea50720` matched two native lists in the browser. A shared keyword returned two Books. Adding
 the genre returned one. The owner opened that Book, returned to its focused row, reloaded and cleared the filters.
 
-On `e8357fac0881a`, an independently admitted visitor [returned to Works after withdrawal](../continuous-improvement.md#bd--browse-and-return-in-books--p1).
+On `e8357fac0881a`, an independently admitted visitor [returned to Works after withdrawal](../observations/reading.md#bd--browse-and-return-in-books--p1).
 The shared keyword stayed selected, both surviving Books remained and focus moved to the section.
 The old continuation disclosed neither the removed work nor its genre shortcut. The original link
 returned 404. Public source admission stays unchanged. The [native starter case](../../../services/kernel/test/zones/book-page.test.ts)
@@ -26,7 +26,7 @@ destination. These synthetic reads leave the independent live Editions visit ope
 | [Content](../../areas/content.md) and Web reader | Two releases of distinct chapters produce two chapter rows and one updated work. Revoke the exact chapter before opening it. Remove a review between pages and check its excerpt and destinations. |
 | Content and [Accounts](../../areas/accounts.md) | Synthetic window, correction and erasure cases passed. Keep live collection and public readership rankings off pending participation and disclosure decisions. |
 
-Use the [Books evidence record](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
+Use the [Books evidence record](../observations/reading.md#bd--browse-and-return-in-books--p1)
 for integrated revisions and the first unproved transitions. An independently passing
 producer does not establish that its results reach the mounted page. Reuse the existing
 [Book withdrawal evidence](../performance/neon-qualification.md) for ordinary HTTP discovery. Keep the configured

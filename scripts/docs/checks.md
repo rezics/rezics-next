@@ -70,7 +70,7 @@ caller’s environment. `REZICS_STACK_REMOTE=off`, `REZICS_STACK_SLOT`,
 `KERNEL_CHECK_ON_REMOTE`, `REZICS_STACK_LEASE` and worker-check’s `--local`
 cannot override heavy-check placement.
 
-A scoped [native or browser walk](../../docs/development/local-stack.md#walk-stacks)
+A scoped [native or browser walk](../../docs/development/stack/walks.md#walk-stacks)
 can run one bounded local stack through `bun services/auth/scripts/dev-stack.ts walk -- <command...>`.
 Set `GOAL_TASK_ID` and list `native`, `browser` or both comma-separated in
 `GOAL_ACCEPTANCE_REQUIRES`. With worker-check use a UUID task ID and a positive
@@ -79,7 +79,7 @@ authorize one. Other commands still follow normal placement.
 
 ## Compiler checks
 
-Run the [Kernel migration preflight](../../docs/development/verification.md#fast-preflight-for-focused-kernel-checks)
+Run the [Kernel migration preflight](../../docs/development/checks/evidence.md#fast-preflight-for-focused-kernel-checks)
 before a generic prepared command that bypasses the recognized entry points.
 The normal worker path checks the exact checkout’s Kernel `check`, `test` and
 `typecheck` commands before launch or upload.
@@ -99,7 +99,7 @@ cache. [Kernel SQL analysis](../../services/kernel/scripts/README.md) explains
 the immutable host-local cache. Image preparation, migrations, SQL analysis
 and TypeScript checks have separate phases.
 
-[Native setup](../../docs/development/local-stack.md#native-preparation-before-useful-web)
+[Native setup](../../docs/development/stack/walks.md#native-preparation-before-useful-web)
 uses [the Auth stack helper](../../services/auth/scripts/dev-stack-native.ts)
 to prepare the Kernel view before imports and share it with ordinary Auth,
 Kernel and Worker children. It reuses the mounted website projection during

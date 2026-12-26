@@ -123,7 +123,7 @@ deterministically, and aliases are explicit. A declaration describes admissible 
 
 Count application-visible SQL, authorization and native work. Invisible database-engine MVCC housekeeping is outside
 the application growth claim. A failed or unavailable native run is neither denial nor a product pass. Keep root,
-module and native evidence distinct; use [verification](../../docs/development/verification.md#native-growth-evidence)
+module and native evidence distinct; use [verification](../../docs/development/checks/native-growth.md#native-growth-evidence)
 for evidence handling and check placement.
 
 Library follow create/list/remove growth remains the existing personal-writes, personal-reads, follows,

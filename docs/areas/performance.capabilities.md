@@ -64,7 +64,7 @@ diagnose Settings, Accounts, Inbox and Library. The P01–P17 paths below
 are separate from the runtime ledger’s product and capacity decisions.
 A path can reach a page without changing the intended record.
 
-Use the [seeded stack](../development/local-stack.md#seeded-journey-walks)
+Use the [seeded stack](../development/stack/walks.md#seeded-journey-walks)
 with the required native and browser admission. Run from the repository root.
 
 ```sh
@@ -241,7 +241,7 @@ blocks, statements, request and response bytes, connections per backend
 and operation-specific [counted units](../../services/kernel/performance-contract.md#measured-native-units).
 Check every repetition against hard ceilings, including when the median
 passes. Attribute independent background work separately. A failed
-capture retains its cause and [incomplete diagnostics](../development/verification.md#native-growth-evidence).
+capture retains its cause and [incomplete diagnostics](../development/checks/native-growth.md#native-growth-evidence).
 Never enter incomplete data into a calibration series.
 
 The [core checks](../../services/kernel/test/support/growth.test.ts)

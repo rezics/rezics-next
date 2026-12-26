@@ -28,7 +28,7 @@ Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the We
 any child catalogues. Ordinary local review keeps all references enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and native docgen, follow
-[Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
+[Agent access](../../../docs/development/storybook/preview.md#agent-access). The web preview supplies missing connected-story
 query context while preserving page and per-story providers. Use the installed MCP documentation tools
 to check metadata readiness and select canonical component and story IDs.
 
@@ -408,10 +408,10 @@ Paraglide output. It uses recorded or fake responses only. The accessibility pro
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
 
 Each catalogue publishes its v1 manifest and referenced service files. Follow the
-[component API ownership rules](../../../docs/development/storybook.md#component-api-ownership) when adding
+[component API ownership rules](../../../docs/development/storybook/publication.md#component-api-ownership) when adding
 a group for an existing component. Read the full manifest debugger locally
 at `/manifests/components.html` on the corresponding dev server or in that catalogue's raw build cache.
-[Publication checks](../../../docs/development/storybook.md#publication-transport) apply to cold and reused builds.
+[Publication checks](../../../docs/development/storybook/publication.md#publication-transport) apply to cold and reused builds.
 
 The deployment command prepares and validates a single static artifact before uploading it.
 
@@ -439,7 +439,7 @@ bun run --cwd apps/web storybook:deploy --dry-run
 ## Publishing after dev advances
 
 GitHub Actions publishes the review site on pushes to `dev`. See the
-[Storybook publication runbook](../../../docs/development/storybook.md#publication-transport) for CI credentials
+[Storybook publication runbook](../../../docs/development/storybook/publication.md#publication-transport) for CI credentials
 and manual deployment. Check the review site against a local checkout with:
 
 ```sh

@@ -5,7 +5,7 @@
 
 ## First-public journeys
 
-Use [one seeded stack](../../development/local-stack.md#seeded-journey-walks) with native and browser
+Use [one seeded stack](../../development/stack/walks.md#seeded-journey-walks) with native and browser
 admission. From the repository root, start the launcher once. It starts the stack itself.
 
 ```sh
@@ -39,7 +39,7 @@ For a protected Realm, add the member with `POST /v1/realms/{id}/members` and in
 own `GET /v1/realms/{id}/members/me`. An accepted request alone cannot establish settlement.
 
 If startup fails before the driver, record the first diagnostic and that no persona was provisioned.
-Distinguish [shared admission](../../development/local-stack.md#walk-stacks) from
+Distinguish [shared admission](../../development/stack/walks.md#walk-stacks) from
 [Auth startup](../../../services/auth/README.md#cost-complete-stack-startup-coordination). If the
 website bearer receives `401 invalid_credentials` from Kernel, mark J05, J10, J11, J15, J16, J17 and J19
 unreached where they depend on that bearer. Continue Auth-only and anonymous reads. Record the ending cause for every unobserved

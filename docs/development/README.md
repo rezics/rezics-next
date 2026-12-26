@@ -27,7 +27,7 @@ identity with `cf auth whoami` and verify the token's grant on the selected Work
 | GitHub environment | Worker | Project directory | Built assets relative to project | Publication |
 | --- | --- | --- | --- | --- |
 | `handbook` | `rezics-docs` | [apps/handbook](../../apps/handbook/cloudflare.config.ts) | `dist` | [Manual](../../apps/handbook/README.md#publish-manually) |
-| `storybook` | `rezics-storybook` | [apps/web/.storybook](../../apps/web/.storybook/cloudflare.config.ts) | `../storybook-static` | [Push to dev or manual](storybook.md#publication-transport) |
+| `storybook` | `rezics-storybook` | [apps/web/.storybook](../../apps/web/.storybook/cloudflare.config.ts) | `../storybook-static` | [Push to dev or manual](storybook/publication.md#publication-transport) |
 
 Create each Worker once with an operator credential. Review the domain and the account first. Run
 `cf deploy <assets> --dry-run` and then `cf deploy <assets>` in the project directory for initial setup or

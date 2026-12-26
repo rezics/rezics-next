@@ -12244,7 +12244,7 @@ Worker build took 84.822 seconds. It reused all 2,523 SQL analyses.
 Two SSH interruptions during preparation reattached to the same
 physical run, whose recovered output contained the complete test result.
 
-These receipts inform [placement of independent performance checks](../verification.md#placing-independent-performance-checks).
+These receipts inform [placement of independent performance checks](../checks/evidence.md#placing-independent-performance-checks).
 
 [Cold B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web.log) ·
 [Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·

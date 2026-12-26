@@ -40,7 +40,7 @@ The selected recording and the role on that statement determine what the reader 
 - **Readers first.** Lead with the title, people, artwork, scores, discussion and available
   actions. Put Context, revisions, identifiers and attribution in Details or with the evidence.
 - **Names and identifiers.** Lead with a readable name or label. If two names match, a short
-  reference can help distinguish them. Offer the [exact public identifier](development/feature-design.md#comparing-identifiers)
+  reference can help distinguish them. Offer the [exact public identifier](development/design/components.md#comparing-identifiers)
   where a reader needs to compare or copy it. Keep internal media and document locators out of the
   reading. Omit an unrenderable value from the preview and keep its admitted detail accessible.
 - **Traversable lists.** A preview links to the complete view. Use an exact total or a lower bound

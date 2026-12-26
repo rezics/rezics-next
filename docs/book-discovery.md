@@ -424,7 +424,7 @@ A complete empty result is meaningful. A source-free section, an optional decora
 ordered list have different dependencies. A progressing preparation returns 202 with continuation.
 A blocked or failed required read keeps its native refusal or retry response. A successful page
 cannot silently omit that ordered read. A withheld or unknown target stays concealed. Refresh under
-unchanged authority follows the [shared pending states](development/feature-design.md#keep-loaded-content-visible-during-updates).
+unchanged authority follows the [shared pending states](development/design/lists.md#keep-loaded-content-visible-during-updates).
 Clear affected content immediately on known withdrawal or viewer change. Keep successful responses
 private and uncached.
 

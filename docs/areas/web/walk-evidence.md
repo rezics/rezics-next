@@ -9,7 +9,7 @@ The [path catalogue](../../../apps/web/scripts/first-public-scope-paths.ts) sele
 Sixteen use the [shared seeded walk](../../../apps/web/scripts/first-public-scope-walk.ts).
 Twenty use independent native hosts. The two closed financial paths are outside this set.
 
-Follow [seeded journey setup](../../development/local-stack.md#seeded-journey-walks). From the
+Follow [seeded journey setup](../../development/stack/walks.md#seeded-journey-walks). From the
 repository root, run the relevant command under native and browser admission. Add
 `--scope community` to the journey script for only the mixed discussion and Realm cases.
 

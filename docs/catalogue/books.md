@@ -77,7 +77,7 @@ Selection and search share the same native cursor scope and preserve each other.
 review update, keep the admitted title, ratings, count and rows visible until the next window arrives. Mark the
 review region busy and suspend row actions that need current advice during the update. The chart keeps its Global
 ratings population while the result window reports the admitted number of matching reviews.
-[Loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
+[Loaded-content continuity](../development/design/lists.md#keep-loaded-content-visible-during-updates)
 
 Review rows and linked reviews show exact cited standard scores out of ten, including zero and half-points.
 The linked review retains citation provenance.

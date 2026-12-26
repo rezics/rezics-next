@@ -41,7 +41,7 @@ Run `bun run --cwd apps/launcher storybook` from the workspace root. Open
 [Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
 for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
 Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/installed-games.stories.tsx)
-owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook.md#component-api-ownership)
+owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
 there when adding new renderer scenarios. The install review keeps its
 `hosts-launcher-package-install-review` ID for existing links.
 

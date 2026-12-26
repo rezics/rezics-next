@@ -141,7 +141,7 @@ Canonical Game entries for the existing publisher:
 Entries have no automatic tab/history traversal and do not pin viewport, theme or locale. Separate Game interaction
 examples are linked in their story documentation. The existing publisher owns deployment; these IDs are stable.
 See the [game work contract](../src/features/catalogue/game-reader/README.md#routed-product-visit) for fixture ownership
-and [review publication cadence](../../../docs/development/storybook.md#review-publication-cadence) for publishing.
+and [review publication cadence](../../../docs/development/storybook/publication.md#review-publication-cadence) for publishing.
 
 ## Fixture and recording workflow
 
@@ -249,7 +249,7 @@ bun run --cwd apps/web screenshots --story 'patterns-collection-editor--details'
 ```
 
 Repeat `--story`, `--locale`, `--theme` or `--width` to extend the selection. Quote story globs. Use
-`--receipt` to record dimensions and render outcomes. The separate [interactive Storybook workflow](../../../docs/development/storybook.md#agent-access)
+`--receipt` to record dimensions and render outcomes. The separate [interactive Storybook workflow](../../../docs/development/storybook/preview.md#agent-access)
 can capture an indexed story on a running loopback server. Its explicit `--operator --origin` mode
 requires at least one story and is unavailable in a worker check or test runtime.
 

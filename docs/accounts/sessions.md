@@ -31,7 +31,7 @@ JWKS. It then reads the actor’s anchored account row once for authentication a
 or below-floor identities. A request never introspects Auth or looks up consent there. Principal and command
 freshness checks supply additional authorization evidence.
 
-On a [local walk stack](../development/local-stack.md#walk-stacks), keep the JWKS URL on the issuer
+On a [local walk stack](../development/stack/walks.md#walk-stacks), keep the JWKS URL on the issuer
 origin. The native Auth port only transports that document. A second loopback port cannot serve as
 the JWKS identity. See
 [authentication][authenticate] and [command admission][command-admission].

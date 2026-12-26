@@ -46,5 +46,5 @@ callers and retained runs. No controller service is required to use the tools.
 - [Kernel scripts](../services/kernel/scripts/README.md) cover SQL and generated bindings.
   [Release tooling](../tools/release/README.md) owns build and deployment commands.
 - [Worktree lifecycle](../CONTRIBUTING.md#worktree-lifecycle) covers
-  [finishing a branch](finish-worktree.ts). [Temporary file policy](../docs/development/verification.md#temporary-files)
+  [finishing a branch](finish-worktree.ts). [Temporary file policy](../docs/development/checks/cleanup.md#temporary-files)
   covers [janitor scope](tmp-janitor.ts).

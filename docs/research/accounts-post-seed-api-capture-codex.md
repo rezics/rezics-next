@@ -37,7 +37,7 @@ client/resource/issuer/token-kind binding before independently reading with the 
   [trusted effects](../../services/auth/README.md#trusted-account-effects),
   [website endpoints](../../services/auth/README.md#endpoints),
   [source diagnostics](../../services/auth/README.md#source-diagnostic-emission) and
-  [seeded walks](../development/local-stack.md#seeded-journey-walks). Auth's documented diagnostic projection has
+  [seeded walks](../development/stack/walks.md#seeded-journey-walks). Auth's documented diagnostic projection has
   no request context. Current subject/session binding is preserved; capture adds no permission exception.
 
 ## Execution limit and confidence

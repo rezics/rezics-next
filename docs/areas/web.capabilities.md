@@ -145,7 +145,7 @@ cold Subject projection held behind its worker.
 | Terminal public list with no rows        | Explicit localized empty state                                                                                      |
 | Suspended personal request               | [401 challenge](accounts.capabilities.md#authentication), no personal content and no renewed session                |
 
-Apply [loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
+Apply [loaded-content continuity](../development/design/lists.md#keep-loaded-content-visible-during-updates)
 during same-scope reload. Keep the committed body and metadata until the current result settles.
 Show the shell's top progress indicator for foreground route and explicit query reads unless another
 visible loading state covers them. A confirmed refusal or known scope change retires the affected

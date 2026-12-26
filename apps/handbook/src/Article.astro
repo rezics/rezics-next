@@ -49,6 +49,15 @@ const decision = report?.decision && documentLink(report.decision, repository);
       </p>
     </aside>
   )}
+  {kind === 'observations' && (
+    <aside>
+      <strong>Earlier observations</strong>
+      <p>
+        These results describe the revisions and environments in each entry. See the{' '}
+        <a href="/engineering/scope/">current release scope</a>.
+      </p>
+    </aside>
+  )}
   {kind === 'proposal' && (
     <aside>
       <strong>Design proposal.</strong> Check the <a href="/engineering/search/">current Search contracts</a> before

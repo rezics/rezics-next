@@ -46,7 +46,7 @@ visible. No timing target changes access, recovery, disclosure, precision or pro
 
 Use the same production operations, policy, authentication, index and worker configuration that
 serve the journey. Pin the revision, fixture, permissions, deployment and starting state. Restore
-independent resources between comparisons. Apply [native verification](../development/verification.md#native-growth-evidence)
+independent resources between comparisons. Apply [native verification](../development/checks/native-growth.md#native-growth-evidence)
 and [check placement](../development/verification.md). Obtain approval before generating load
 against a real account or production service. An unavailable dependency leaves its outcome
 unmeasured. Report setup time and failed recovery separately.

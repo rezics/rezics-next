@@ -131,7 +131,7 @@ within the inspected revision, privacy conditions and viewport.
 Web owns Storybook publication, captures and the original live process behind each handle. If that
 process exits, the handle is dead. Use one finite build and deployment. Keep terminal failures and
 the complete artifact. Use a descriptive User-Agent for metadata clients and verify public
-`build.json` and canonical story indexes under the [publication procedure](../development/storybook.md#review-publication-cadence)
+`build.json` and canonical story indexes under the [publication procedure](../development/storybook/publication.md#review-publication-cadence)
 before reporting live links. Publishing a review records no native result or promotion.
 
 ## Acceptance
