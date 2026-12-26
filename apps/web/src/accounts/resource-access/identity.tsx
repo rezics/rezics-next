@@ -1,8 +1,10 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { useContext } from 'react';
 import { ResourceDetails } from '../../resource-details';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
+import { CollectionTitle } from './collection-title';
 import { routedId, type AccessSnapshot, type Identity, type Subject } from './data';
 export function resourceLabel(type: string) {
   if (type === 'library.collection') return m.library_following_kind_collection();
@@ -52,6 +54,7 @@ export function identityLabel(identity: Identity | undefined) {
 }
 
 export function resourceName(page: AccessSnapshot): string {
+  if (page.resource.type === 'library.collection') return m.library_following_kind_collection();
   if (page.resource.id === PAGE_GLOBAL_CONTEXT) return m.context_global();
   const identity = page.identities.find((item) => item.id === page.resource.id);
   return identity?.state === 'active' && (identity.displayName || identity.handle)
@@ -124,10 +127,43 @@ export function SubjectName({
 
 export function ResourceReference({ page }: { page: AccessSnapshot }) {
   const { id } = page.resource;
+  if (page.resource.type === 'library.collection')
+    return <ResourceIdentifier value={id} label={m.library_following_kind_collection()} />;
   const identity = page.identities.find((entry) => entry.id === id);
   return id !== PAGE_GLOBAL_CONTEXT && needsReference(identity, page) ? (
     <ResourceIdentifier value={id} label={m.access_resource()} />
   ) : null;
+}
+
+export function ResourceIdentity({ page, heading = false }: { page: AccessSnapshot; heading?: boolean }) {
+  const label = useContext(CollectionTitle);
+  const collection = page.resource.type === 'library.collection';
+  const name = label ? (heading ? label.title : label.preview) : resourceName(page);
+  const Title = heading ? 'h2' : 'span';
+  return (
+    <>
+      {!heading && label && (
+        <span className="font-normal text-muted-foreground">{m.library_following_kind_collection()} · </span>
+      )}
+      <Title className={heading ? 'text-lg font-semibold' : 'font-semibold text-foreground'}>
+        <bdi>{name}</bdi>
+      </Title>{' '}
+      <ResourceReference page={page} />
+      {collection && (!label || label.curator) && (
+        <span className="block text-sm font-normal text-muted-foreground">
+          {label ? (
+            <>
+              {m.library_destination_curator()} <bdi>{label.curator}</bdi>
+            </>
+          ) : label === undefined ? (
+            m.candidate_loading()
+          ) : (
+            m.library_archive_present_title_unavailable()
+          )}
+        </span>
+      )}
+    </>
+  );
 }
 
 export function IdentityDisclosure({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
@@ -153,6 +189,7 @@ export function GrantIdentity({
   details: ReadonlyArray<readonly [string, string]>;
 }) {
   const { accountId, principalId } = page.authority;
+  const collection = useContext(CollectionTitle);
   const actor = page.identities.find((entry) => entry.id === accountId);
   const principal = page.identities.find((entry) => entry.id === principalId);
   const peers = [accountId, ...(principalId ? [principalId] : []), ...subjectPeers(page)];
@@ -172,7 +209,7 @@ export function GrantIdentity({
         <div>
           <p className="text-muted-foreground">{m.access_resource()}</p>
           <p className="font-semibold text-base">
-            <bdi>{resourceName(page)}</bdi> <ResourceReference page={page} />
+            <ResourceIdentity page={page} />
           </p>
         </div>
         <div className="@2xl:@max-4xl:col-span-full">
@@ -195,6 +232,9 @@ export function GrantIdentity({
       <IdentityDisclosure
         entries={[
           ...(subject.kind !== 'active_accounts' ? [[m.access_identity_subject_id(), subject.id] as const] : []),
+          ...(collection && collection.preview !== collection.title
+            ? [[m.library_collection_title(), collection.title] as const]
+            : []),
           [m.access_identity_resource_id(), page.resource.id],
           [m.access_identity_acting_id(), accountId],
           ...(principalId ? [[m.access_identity_principal_id(), principalId] as const] : []),

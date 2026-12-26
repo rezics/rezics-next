@@ -3206,6 +3206,7 @@ async function readSubjectCorrectionActionsNative(
   )
     return { state: 'unavailable' };
   const correctionOperations = new Set(['subject.propose', 'subject.terms']);
+  if (input.type === 'schema:Book' || input.type === 'bf:Instance') correctionOperations.add('subject.edit_count');
   const mounted = (input.bindings.get('semantic.context') ?? []).filter(
     (binding) => binding.action === 'statement:propose' && correctionOperations.has(binding.operationId),
   );

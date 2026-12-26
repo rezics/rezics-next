@@ -25,6 +25,7 @@ import {
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
 import { PublicBookDetails } from '../book-detail-publication.ts';
+import { subjectCountRoute } from './subject-counts.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -949,7 +950,7 @@ function subjectRoutes(
   app.get('/v1/subjects/graph', { detail: { hide: true, ...{ 'x-exposure': 'public' } } }, () => {
     throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
   });
-  return app
+  return subjectCountRoute(app, { pool, access, routeKey, clock, nativeCreationEntry, candidateError })
     .post(
       '/v1/subjects',
       {

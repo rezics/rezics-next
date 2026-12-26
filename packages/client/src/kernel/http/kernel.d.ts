@@ -15964,6 +15964,27 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             error: never;
           };
+          "patch": { // subject.edit_count
+            body: { property: 'rezics:chapterCount' | 'rezics:characterCount' | 'schema:wordCount'; expectedCandidate: string | null; statement: Record<string, any> | null; };
+            headers: { "idempotency-key": string; };
+            params: { id: string; };
+            query: unknown;
+            response: {
+              200: { subject: string; property: 'rezics:chapterCount' | 'rezics:characterCount' | 'schema:wordCount'; candidate: string | null; revision: number; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'semantic_not_ready'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
         };
         "figure": {
           "get": { // rating.figure_get

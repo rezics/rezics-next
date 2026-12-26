@@ -124,6 +124,7 @@ export type ImportCliConfig = {
   auth: string;
   sourceAlias?: string;
   acquisitionMode: 'complete' | 'selected';
+  refreshWordCount?: string;
   bangumiGameGenreBindings?: string;
   bangumiPersonCareerBindings?: string;
   disappearanceThreshold?: number;
@@ -168,6 +169,7 @@ export function importCliUsage(): string {
     'Usage: rezics-import --source <bangumi|vndb|openlibrary|wikidata> --dump <path|-> --state <sqlite-path>',
     '       --api <https-origin> --account-key <path> --account <uuid> --client <client-id> --auth <https-origin>',
     '       [--source-alias <name>] [--acquisition-mode <complete|selected>] [--disappearance-threshold <0..1>] [--progress <human|jsonl>]',
+    '       [--refresh-word-count <QID>]  One Wikidata item for a bound Book. Propose only its changed P6570.',
     '       [--bangumi-game-genre-bindings-file <finite-json-path>]',
     '       [--bangumi-person-career-bindings-file <finite-json-path>]',
     '       [--compression none|gzip|zstd] [--decode-budget <bytes>] [--zstd-executable <absolute-path>]',
@@ -266,6 +268,7 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
     '--auth',
     '--source-alias',
     '--acquisition-mode',
+    '--refresh-word-count',
     '--bangumi-game-genre-bindings-file',
     '--bangumi-person-career-bindings-file',
     '--disappearance-threshold',
@@ -348,6 +351,16 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
   const resumeAcquisition = flags.has('--resume-acquisition');
   const modeCount = [checkpointStaging, resumeStaging, checkpointAcquisition, resumeAcquisition].filter(Boolean).length;
   if (modeCount > 1) throw new ImportCliInputFailure();
+  const refreshWordCount = values.get('--refresh-word-count');
+  if (
+    refreshWordCount !== undefined &&
+    (source !== 'wikidata' ||
+      !/^Q[1-9][0-9]{0,15}(?![\s\S])/.test(refreshWordCount) ||
+      modeCount !== 0 ||
+      acquisitionMode === 'complete' ||
+      values.has('--disappearance-threshold'))
+  )
+    throw new ImportCliInputFailure();
   const generation = values.get('--generation');
   const acquisition = values.get('--acquisition');
   if (resumeStaging) {
@@ -370,7 +383,8 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
     account,
     client,
     auth,
-    acquisitionMode: (acquisitionMode as 'complete' | 'selected' | undefined) ?? 'complete',
+    acquisitionMode: refreshWordCount || acquisitionMode === 'selected' ? 'selected' : 'complete',
+    ...(refreshWordCount ? { refreshWordCount } : {}),
     compression: 'none',
     mode: resumeStaging
       ? 'resume-staging'

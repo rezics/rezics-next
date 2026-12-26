@@ -82,9 +82,9 @@ function TagDetails({
     >
       <span className="min-w-0 wrap-anywhere">{label.text}</span>
       {conceptHint && (
-        <code dir="ltr" className="ms-1 text-xs font-normal text-muted-foreground">
-          {conceptHint}
-        </code>
+        <span className="ms-1 inline-flex items-baseline gap-1 text-xs font-normal text-muted-foreground">
+          {m.bd_names_concept({}, o)} <code dir="ltr">{conceptHint}</code>
+        </span>
       )}
     </a>
   );
@@ -95,9 +95,9 @@ function TagDetails({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           {link}
           {associationHint && (
-            <code dir="ltr" className="text-xs text-muted-foreground">
-              {associationHint}
-            </code>
+            <span className="inline-flex items-baseline gap-1 text-xs text-muted-foreground">
+              {m.subject_classification_association({}, o)} <code dir="ltr">{associationHint}</code>
+            </span>
           )}
           <SourceTagWeight statement={row.statement} locale={locale} />
           {row.hasSpoilerQualifier && (
@@ -286,7 +286,12 @@ export function WorkTagReadingView({
       const label = conceptLabel(row.targetId, related, definitions, locale)?.text;
       if (!label) continue;
       const peers = statementPeers.get(row.statement.id);
-      const name = [label, conceptHint(row), peers && shortenIdentifier(row.statement.id, peers)]
+      const concept = conceptHint(row);
+      const name = [
+        label,
+        concept && m.bd_names_concept({}, o) + ' ' + concept,
+        peers && m.subject_classification_association({}, o) + ' ' + shortenIdentifier(row.statement.id, peers),
+      ]
         .filter(Boolean)
         .join(' · ');
       const item = assessment.row(

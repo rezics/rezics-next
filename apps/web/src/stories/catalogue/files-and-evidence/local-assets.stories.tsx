@@ -33,7 +33,7 @@ export const CompareModels: Story = {
     docs: {
       description: {
         story:
-          'Two original local files selected through the ordinary pickers. Orbit either model, switch views or replace the second file. On a phone, use the A and B buttons to move between files.',
+          'Two original local files selected through the ordinary pickers. Orbit either model, switch views or replace the second file. On a phone, use Go to B and Go to A to switch views. Close pane B leaves the lighthouse open.',
       },
     },
   },

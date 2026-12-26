@@ -45,6 +45,7 @@ function kernel({
           id: question,
           revision: 1,
           label: question === QUESTION ? 'Overall' : 'Literature',
+          ...(question !== QUESTION && grain === 'release' ? { meaning: 'Literature' } : {}),
           grain: question === QUESTION ? 'work' : grain,
           scale: { min: 0, max: question === QUESTION ? 20 : 5, displayStep: 1 },
           ...(question !== QUESTION
@@ -55,7 +56,7 @@ function kernel({
       if (url.pathname === `/v1/subjects/${work}`)
         return Response.json({
           subject: { id: target, type },
-          summary: { id: target, type, types: [type], creativeWork: true },
+          summary: { id: target, type, types: [type], creativeWork: type !== 'rezics:SoftwareRelease' },
         });
       if (url.pathname.startsWith('/v1/realms/')) {
         const realm = url.pathname.split('/').pop();
@@ -170,19 +171,20 @@ test('the first answer needs both a disclosed question and a readable population
   }
 });
 
+const input: WorkQuestionRequest = {
+  expectedReader: id(7),
+  expectedCredential: 'test',
+  subjectId: work,
+  realmId: literature,
+  questionId: literaryQuestion,
+  meaning: 'Literature',
+  revision: 1,
+  lifecycleRevision: 1,
+  scale: { min: 0, max: 5, displayStep: 1 },
+  change: { key: id(8), units: 4, audience: 'private', expectedRevision: null },
+};
+
 test('withdrawal, stale definitions, releases and redirects stop the custom command before vote access', async () => {
-  const input: WorkQuestionRequest = {
-    expectedReader: id(7),
-    expectedCredential: 'test',
-    subjectId: work,
-    realmId: literature,
-    questionId: literaryQuestion,
-    meaning: 'Literature',
-    revision: 1,
-    lifecycleRevision: 1,
-    scale: { min: 0, max: 5, displayStep: 1 },
-    change: { key: id(8), units: 4, audience: 'private', expectedRevision: null },
-  };
   for (const flags of [
     { denied: true },
     { retired: true },
@@ -202,5 +204,45 @@ test('withdrawal, stale definitions, releases and redirects stop the custom comm
     );
     expect(result.kind).toBe(flags.denied ? 'unavailable' : 'stale');
     expect(calls.some(({ url }) => url.endsWith('/vote'))).toBe(false);
+  }
+});
+
+test('a release selection never falls back to a configured Work question or a sibling target', async () => {
+  for (const flags of [
+    { grain: 'work' },
+    { type: 'schema:Book' },
+    { type: 'rezics:SoftwareRelease' },
+    { target: other },
+    { questionRealm: other },
+    { retired: true },
+  ]) {
+    const { native, calls } = kernel({ type: 'bf:Instance', grain: 'release', ...flags });
+    const result = await resolveWorkQuestionVote(
+      native,
+      'Bearer viewer',
+      env.WORK_RATING_SOURCES,
+      { ...input, releaseType: 'bf:Instance' },
+      new AbortController().signal,
+    );
+    expect(result.kind).toBe('stale');
+    expect(calls.some(({ url }) => url.endsWith('/vote'))).toBe(false);
+  }
+});
+
+test('each exact release type opens its own native pair without Work configuration', async () => {
+  const { change: _change, ...address } = input;
+  for (const releaseType of ['bf:Instance', 'rezics:SoftwareRelease'] as const) {
+    const { native, calls } = kernel({ type: releaseType, grain: 'release' });
+    const result = await resolveWorkQuestionVote(
+      native,
+      'Bearer viewer',
+      undefined,
+      { ...address, releaseType },
+      new AbortController().signal,
+    );
+    expect(result).toEqual({ kind: 'read', answer: { kind: 'missing' } });
+    expect(
+      calls.filter(({ url }) => url.endsWith('/vote')).map((req) => [req.method, new URL(req.url).pathname]),
+    ).toEqual([['GET', `/v1/subjects/${work}/ratings/${literaryQuestion}/vote`]]);
   }
 });

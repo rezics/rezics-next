@@ -401,7 +401,7 @@ export const ReusableLantern: Story = {
     docs: {
       description: {
         story:
-          'Compare the published 1.2 and 1.1 records or open a local file. Inspect the gallery and the version’s own licence. The publisher and its external destinations are fictional.',
+          'Compare versions 1.2 and 1.1. Files and reuse links to the separate GLB record and lists the published glTF location. Preview local file starts with an empty picker. All external destinations are fictional.',
       },
     },
   },
@@ -515,11 +515,45 @@ export const IndependentArtwork: Story = {
     docs: {
       description: {
         story:
-          'Inspect an illustration with no declared reuse licence. Open the model version used in the illustration, compare the two published records and return to the artwork.',
+          'Check the illustration’s own versions first. It has no reported licence or visible versions. Follow the lantern component to find its two versions and separate terms.',
       },
     },
   },
 };
+export const ComponentVersionScope: Story = {
+  name: 'Follow a component before comparing its versions',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'artwork' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const label = (id: string) => gameSummary(id, getLocale()).label.value;
+    const wait = { timeout: 15_000 };
+    const artwork = await page.findByRole('button', { name: m.asset_versions_art() }, wait);
+    await userEvent.click(artwork);
+    const sheet = within(await body.findByRole('dialog', { name: m.asset_versions_art() }));
+    await expect(await sheet.findByText(m.asset_versions_unlisted(), {}, wait)).toBeVisible();
+    await expect(sheet.getByText(label(gameId(933)))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(artwork).toHaveFocus());
+
+    const lead = within(canvasElement.querySelector<HTMLElement>('[data-slot="asset-lead"]')!);
+    await userEvent.click(lead.getByRole('link', { name: label(lanternVersion.id) }));
+    const model = await page.findByRole('button', { name: m.asset_versions_model() }, wait);
+    await userEvent.click(model);
+    const comparison = within(await body.findByRole('dialog', { name: m.asset_versions_model() }));
+    await expect(await comparison.findByRole('link', { name: label(gameId(414)) }, wait)).toBeVisible();
+    await expect(comparison.getByText(label(lanternVersion.id))).toHaveAttribute('aria-current', 'page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(model).toHaveFocus());
+
+    await userEvent.click(page.getByRole('button', { name: m.subject_asset_reuse() }));
+    const evidence = within(page.getByRole('region', { name: m.subject_asset_reuse() }));
+    await waitFor(() => expect(evidence.getByRole('heading')).toHaveFocus());
+    await expect(evidence.getByRole('link', { name: label(gameId(415)) })).toBeVisible();
+  },
+};
+
 export const GalleryArtwork: Story = {
   args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
 };

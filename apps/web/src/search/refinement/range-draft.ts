@@ -38,8 +38,15 @@ export function rangeFromDraft(
   if (draft.lower === '' && draft.upper === '') return undefined;
   if (definition.datatype !== 'time') {
     if (!draft.unit || !definition.units.includes(draft.unit)) return undefined;
-    const gte = quantityDecimalFromInput(draft.lower);
-    const lte = quantityDecimalFromInput(draft.upper);
+    // A pasted Chinese character count such as 100 万字 is an exact magnitude in unit 1.
+    const bound = (text: string) =>
+      quantityDecimalFromInput(
+        definition.property === 'rezics:characterCount' && draft.unit === '1'
+          ? text.replace(/^([0-9]+)\s*[万萬]\s*字?$/u, '$1e4')
+          : text,
+      );
+    const gte = bound(draft.lower);
+    const lte = bound(draft.upper);
     if ((draft.lower && gte === undefined) || (draft.upper && lte === undefined)) return undefined;
     if (gte !== undefined && lte !== undefined && compareDecimals(gte, lte) === 1) return undefined;
     return quantityRange(definition.property, draft.unit, gte, lte);

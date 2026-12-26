@@ -14,7 +14,8 @@ export type {
 } from './statement-editor-contract';
 export {
   applyEditorReload,
-  chapterCountInput,
+  bookCountInput,
+  bookCountProperties,
   correctionInspectionAvailability,
   correctionProperty,
   correctionProposalAvailability,

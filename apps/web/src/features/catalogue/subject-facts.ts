@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import type { CountCommand, CountResponse } from './book-counts';
 import type { Release } from '@rezics/definitions';
 import {
   correctionProperty,
@@ -25,6 +26,7 @@ export type FactDraft = {
   baseline: StatementInput | null;
   statement: StatementInput;
   included: boolean;
+  countChange?: 'set' | 'clear';
   /** A private holder can remain visible while its current definition forbids reuse. */
   locked?: boolean;
   submission?: { statement: StatementInput; release: Release } | undefined;
@@ -37,6 +39,7 @@ export type ChangedFactView = {
   holder: string;
   property: string;
   source: string | null;
+  countChange?: FactDraft['countChange'];
   statement: StatementInput;
   baseline: StatementInput | null;
 };
@@ -44,6 +47,8 @@ export type FactOutcomeKind = 'proposed' | 'selected' | 'refused' | 'uncertain' 
 export type ChangedSetReview = { status: 'closed' } | { status: 'current' | 'stale'; fingerprint: string };
 export type FactsTransport = Pick<EditorTransport, 'readReports'> & {
   read: () => Promise<EditorRead>;
+  saveCounts?: (command: CountCommand) => Promise<CountResponse>;
+  observeCounts?: (read: EditorRead) => void;
   propose: (command: FactCommand) => Promise<FactResult>;
 };
 
@@ -94,7 +99,9 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? '';
 }
 export function factChanged(draft: FactDraft): boolean {
-  return draft.baseline === null || canonical(draft.baseline) !== canonical(draft.statement);
+  return (
+    draft.countChange === 'clear' || draft.baseline === null || canonical(draft.baseline) !== canonical(draft.statement)
+  );
 }
 export function factLocked(draft: FactDraft): boolean {
   return (
@@ -106,7 +113,7 @@ export function factHolder(draft: Pick<FactDraft, 'holder' | 'property'>): strin
 }
 /** Writable for a new local edit or evidence copy; sealed command bodies stay untouched. */
 export function factWritable(draft: FactDraft): boolean {
-  return !draft.locked && !factLocked(draft) && !draft.command && !draft.reuseBlocked;
+  return draft.countChange !== 'clear' && !draft.locked && !factLocked(draft) && !draft.command && !draft.reuseBlocked;
 }
 export function includedChanges(drafts: FactDraft[]): FactDraft[] {
   return drafts.filter((draft) => draft.included && factChanged(draft) && !draft.result?.ok);
@@ -118,6 +125,7 @@ export function changedSetFingerprint(drafts: FactDraft[]): string {
       property: draft.property,
       source: draft.source,
       included: draft.included,
+      countChange: draft.countChange,
       statement: draft.statement,
     })),
   );
@@ -129,6 +137,7 @@ export function projectChangedSet(drafts: FactDraft[]): ChangedFactView[] {
     source: draft.source,
     statement: draft.statement,
     baseline: draft.baseline,
+    countChange: draft.countChange,
   }));
 }
 export function advanceChangedSetReview(
@@ -191,7 +200,7 @@ export function sealFacts(id: string, release: Release, drafts: FactDraft[]): Fa
     if (!pending.includes(draft) || draft.command) return draft;
     const statement = structuredClone(draft.statement);
     const submission = { statement, release };
-    const errors = validateStatement(draft.statement, release);
+    const errors = draft.countChange === 'clear' ? [] : validateStatement(draft.statement, release);
     if (errors.length) return { ...draft, submission, result: { ok: false, reason: 'invalid', errors } };
     return {
       ...draft,
@@ -208,7 +217,7 @@ export async function sendFacts(
   propose: FactsTransport['propose'],
   onResult: (property: string, result: FactResult) => void,
 ): Promise<void> {
-  const pending = drafts.filter((draft) => draft.included && draft.command && !draft.result?.ok);
+  const pending = drafts.filter((draft) => !draft.countChange && draft.included && draft.command && !draft.result?.ok);
   if (pending.length > factLimit) throw new Error('Invalid changed-field set');
   await Promise.all(
     pending.map(async (draft) => {

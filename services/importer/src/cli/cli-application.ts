@@ -6,6 +6,7 @@ import {
 } from '../dev-fixtures/showcase/bangumi/bangumi-person-careers.ts';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import { type Importer, type ImporterOptions } from '../runtime/importer.ts';
+import { refreshWikidataWordCount } from './wikidata-word-refresh.ts';
 import { formatImportTransportError, ImportTransportError } from '../api/import-client.ts';
 import { createReviewedCatalogueLookup } from '../ops/review/reviewed-catalogue.ts';
 import {
@@ -407,6 +408,13 @@ async function executeOrdinaryImport(
   let vndbCapture: VndbAcquisitionIdentity | undefined;
   let tableAcquisitionId = config.acquisition;
   const clock = options.clock ?? host.clock;
+  const scopes = config.refreshWordCount
+    ? ['subject:batch_write', 'statement:propose', 'source_fence:read']
+    : config.source === 'vndb'
+      ? [...VNDB_IMPORTER_SCOPES]
+      : config.source === 'bangumi'
+        ? [...IMPORTER_SCOPES, 'subject:read']
+        : IMPORTER_SCOPES;
   const guardedFetch = (async (request: Request) => {
     const response = await (options.fetch ?? host.fetch)(request);
     lastHttpStatus = response.status;
@@ -504,7 +512,10 @@ async function executeOrdinaryImport(
       statePath: config.state,
       source: destinationSource,
       origin: config.api,
-      missingState: config.mode === 'resume-staging' || config.mode === 'resume-acquisition' ? 'error' : 'first-use',
+      missingState:
+        config.refreshWordCount || config.mode === 'resume-staging' || config.mode === 'resume-acquisition'
+          ? 'error'
+          : 'first-use',
     });
     if (destinationPreflight.status === 'mismatch')
       throw new SourceDestinationError(
@@ -515,18 +526,15 @@ async function executeOrdinaryImport(
       throw new SourceDestinationError(unboundMessage(destinationSource), 'unbound');
     if (destinationPreflight.status === 'unavailable')
       throw new SourceDestinationError(destinationPreflight.message, 'unavailable', destinationPreflight.exitCode);
+    if (config.refreshWordCount && destinationPreflight.status !== 'admitted')
+      throw new DumpInputError('Word refresh requires a previously bound Wikidata source at this destination.');
     if (config.mode !== 'checkpoint-acquisition' && config.mode !== 'resume-acquisition') {
       tokenProvider = await host.createTokenProvider({
         accountKeyPath: config.accountKey,
         account: config.account,
         client: config.client,
         authOrigin: config.auth,
-        scopes:
-          config.source === 'vndb'
-            ? [...VNDB_IMPORTER_SCOPES]
-            : config.source === 'bangumi'
-              ? [...IMPORTER_SCOPES, 'subject:read']
-              : IMPORTER_SCOPES,
+        scopes,
         fetch: guardedFetch,
         signal: AbortSignal.any([signal, credentialLifetime.signal]),
         now: () => clock.now(),
@@ -569,12 +577,7 @@ async function executeOrdinaryImport(
       account: config.account,
       client: config.client,
       authOrigin: config.auth,
-      scopes:
-        config.source === 'vndb'
-          ? [...VNDB_IMPORTER_SCOPES]
-          : config.source === 'bangumi'
-            ? [...IMPORTER_SCOPES, 'subject:read']
-            : IMPORTER_SCOPES,
+      scopes,
       fetch: guardedFetch,
       signal: AbortSignal.any([signal, credentialLifetime.signal]),
       now: () => clock.now(),
@@ -718,6 +721,7 @@ async function executeOrdinaryImport(
       processIdentity: host.processIdentity,
       ...(options.instrumentDatabase ? { instrumentDatabase: options.instrumentDatabase } : {}),
       ...(config.mode === 'resume-staging' || config.mode === 'resume-acquisition' ? { create: false } : {}),
+      ...(config.refreshWordCount ? { existing: true } : {}),
     };
     importer = (options.createImporter ?? host.createImporter)(importerOptions);
     const media = createMediaResolver({
@@ -989,17 +993,31 @@ async function executeOrdinaryImport(
           converterModule: converterModule(config.source),
           decoderModule,
         });
-        const run = await importer.runDump(registration, nativeInput, {
-          acquisitionMode: config.acquisitionMode,
-          ...(config.disappearanceThreshold === undefined
-            ? {}
-            : { disappearanceThreshold: config.disappearanceThreshold }),
-          signal,
-          ...(config.source === 'bangumi' ? { bangumiPersonDetailRows: true } : {}),
-          ...(progressHooks ? { progress: progressHooks } : {}),
-          ...(checkpointRequest(config, capture) ? { checkpoint: checkpointRequest(config, capture)! } : {}),
-        });
-        output = resultFor(run, lastHttpStatus, signal);
+        if (config.refreshWordCount) {
+          output = await refreshWikidataWordCount({
+            session: importer.session,
+            registration,
+            transport: signalTransport,
+            record: config.refreshWordCount,
+            bytes: nativeInput,
+            api: config.api,
+            actor: { account: config.account, client: config.client, auth: config.auth },
+            fetch: guardedFetch,
+            signal,
+          });
+        } else {
+          const run = await importer.runDump(registration, nativeInput, {
+            acquisitionMode: config.acquisitionMode,
+            ...(config.disappearanceThreshold === undefined
+              ? {}
+              : { disappearanceThreshold: config.disappearanceThreshold }),
+            signal,
+            ...(config.source === 'bangumi' ? { bangumiPersonDetailRows: true } : {}),
+            ...(progressHooks ? { progress: progressHooks } : {}),
+            ...(checkpointRequest(config, capture) ? { checkpoint: checkpointRequest(config, capture)! } : {}),
+          });
+          output = resultFor(run, lastHttpStatus, signal);
+        }
       } finally {
         restoreRetention();
       }

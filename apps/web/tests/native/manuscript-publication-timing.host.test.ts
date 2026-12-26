@@ -16,7 +16,7 @@ const working = 'Notebook draft';
 const title = 'At the waterline';
 const paragraph = 'The first pool was bright with anemones.';
 const correction = 'The second pool hid a kingfisher.';
-const published = 'Review opening withdrawal';
+const published = 'Hide entire book…';
 const clock = () => performance.now();
 
 async function measure<T>(step: string, body: () => Promise<T>): Promise<T> {
@@ -288,8 +288,8 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await button(page, 'Book opening').click();
   await button(form, published).click();
   await measure('withdraw-opening', async () => {
-    await button(form, 'Withdraw opening').click();
-    await form.getByText('Opening withdrawn. The draft and releases are saved.', { exact: true }).waitFor();
+    await button(form, 'Hide book and all releases').click();
+    await form.getByText('Book hidden. Your draft and releases are saved.', { exact: true }).waitFor();
   });
   await measure('old-release-closed', async () => {
     expect((await stack.kernel(exact)).status).toBe(404);

@@ -291,7 +291,7 @@ test('support, independent lie flag, oppose change, withdrawal, exact retry and 
   const concealed = renderedDocument(html);
   expect(concealed.body.textContent).toContain(m.subject_classification_assessment_denied());
   expect(concealed.querySelector('form, fieldset, [data-slot="classification-aggregate"]')).toBeNull();
-  expect(concealed.body.textContent).not.toContain(m.subject_classification_assessment_own_support());
+  expect(concealed.querySelector('[data-assessment]')).toBeNull();
 });
 
 test('stale revision, association and viewer replacement retire previous rows', () => {

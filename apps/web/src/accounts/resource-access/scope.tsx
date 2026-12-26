@@ -6,7 +6,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import type { AccessSnapshot } from './data';
 import { PermissionExpansion } from './grant-review';
-import { identityName, IdentityDetails, resourceName, ResourceReference } from './identity';
+import { identityName, IdentityDetails, ResourceIdentity } from './identity';
 import { accessDestination } from './return';
 
 export function AccessScope({
@@ -56,8 +56,7 @@ export function AccessScope({
         <section aria-label={m.access_resource()} className="min-w-0 space-y-1 wrap-anywhere">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-              <h2 className="text-lg font-semibold">{resourceName(page)}</h2>
-              <ResourceReference page={page} />
+              <ResourceIdentity page={page} heading />
             </div>
             <p className="text-sm">
               {m.access_acting_as({

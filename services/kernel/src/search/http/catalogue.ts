@@ -3,6 +3,7 @@ import { composedBookSummaries } from '../composed-book-reads.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
 import { chooseLabel } from '../../semantic/language.ts';
+import { readListPresentationFacts } from '../../semantic/copy-work-application.ts';
 import { compileKinds } from '../query.ts';
 import {
   prepareSummaryDecisions,
@@ -193,7 +194,12 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
     authorize: (resource: Resource) => Promise<AccessCheck>,
     languages: readonly string[] = [],
     active: Awaited<ReturnType<typeof activeRelease>> | undefined = undefined,
-    options: { deadline?: number; authority?: { access: Access; actor: Actor }; bookPage?: object } = {},
+    options: {
+      deadline?: number;
+      authority?: { access: Access; actor: Actor };
+      bookPage?: object;
+      bookIdentity?: boolean;
+    } = {},
   ): Promise<Omit<T, 'subjects'> & { subjects: (T['subjects'][number] & { summary: SubjectSummary | null })[] }> {
     return completeCatalogue(options.deadline, async (original) => {
       // Close metadata custody before native SubjectReading prepares authorization and owns its snapshot.
@@ -238,9 +244,41 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
             })
           : undefined;
       const summaries = await (batch ?? read(ids, original));
+      // Typed Book candidates can contain terms alone. Read display credits once for the selected
+      // originals, with the same native disclosure as mixed results, after ranking and pagination.
+      const books =
+        options.bookIdentity && options.authority
+          ? page.subjects.flatMap(({ id, type }) => {
+              const summary = summaries.get(id);
+              return type === 'schema:Book' && summary?.id === id && summary.type === type ? [id] : [];
+            })
+          : [];
+      const identities =
+        books.length && options.authority
+          ? await readListPresentationFacts(
+              { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true },
+              books,
+              languages.length ? { languages } : {},
+            ).catch((error: unknown) => {
+              // A changing optional credit must not hide an otherwise readable result.
+              if (error instanceof ProblemError && error.code === 'semantic_not_ready') return;
+              throw error;
+            })
+          : undefined;
       return {
         ...page,
-        subjects: page.subjects.map((subject) => ({ ...subject, summary: summaries.get(subject.id) ?? null })),
+        subjects: page.subjects.map((subject) => {
+          const row = { ...subject, summary: summaries.get(subject.id) ?? null };
+          const identity = identities?.get(subject.id);
+          if (identity?.id !== subject.id) return row;
+          const author = identity.facts['schema:author'];
+          const date = identity.facts['schema:datePublished'];
+          if (!author && !date) return row;
+          return {
+            ...row,
+            facts: { ...(author && { 'schema:author': author }), ...(date && { 'schema:datePublished': date }) },
+          };
+        }),
       };
     });
   }
