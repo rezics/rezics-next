@@ -175,7 +175,7 @@ function markup(controller: StudioController) {
 
 test('explicit Book withdrawal reviews the exact release, confirms current removal, preserves drafts and allows republish', async () => {
   const f = await fixture();
-  expect(markup(f.controller)).toContain('Review Book withdrawal');
+  expect(markup(f.controller)).toContain('Withdraw current chapter release');
   f.controller.toggleOccurrence(occurrenceId, true);
   await f.controller.reviewWithdrawal();
   const review = f.controller.snapshot().review!;
@@ -185,7 +185,7 @@ test('explicit Book withdrawal reviews the exact release, confirms current remov
   expect(html).toContain('removes this Book from current discovery');
   expect(html).toContain('drafts and table of contents remain');
   expect(html).toContain('existing access rules');
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Withdraw reviewed Book/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Withdraw chapter release/);
   expect(await f.controller.publish()).toBe(true);
   expect(f.commands[0]?.body).toEqual({
     expectedRevisionId: structureId,
@@ -242,7 +242,7 @@ test('ordinary empty publication cannot withdraw; never-published, withdrawn and
   ] as const) {
     const visit = await fixture(visibility, release);
     expect(visit.controller.canWithdrawBook()).toBe(false);
-    expect(markup(visit.controller)).not.toContain('Review Book withdrawal');
+    expect(markup(visit.controller)).not.toContain('Withdraw current chapter release');
     await visit.controller.reviewWithdrawal();
     expect(visit.controller.snapshot().review).toBeNull();
     expect(visit.commands).toHaveLength(0);

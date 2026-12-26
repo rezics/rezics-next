@@ -8,12 +8,13 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { memberShelfFixture } from '../../../kernel/fake/library-member-fixture';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
-import { book, bookEditions, bookSubjectMap, bookSummary } from '../../../kernel/fixtures/book-showcase';
+import { atlasEditions, book, bookEditions, bookSubjectMap, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
+import { prepareBookVisit } from '../../support/book-showcase-story';
 import { bookShelfState, visitGuestShelf } from '../../support/book-shelf';
 import { chooseSelectValue } from '../../support/select-option';
 
@@ -37,15 +38,22 @@ type Story = StoryObj<typeof meta>;
 const translation = bookEditions[3]!;
 const digital = bookEditions[12]!;
 const overview = () => subjectHref({ id: translation.id, label: book.label }, getLocale()).href;
-type Scenario = 'first' | 'existing' | 'lost' | 'unavailable' | 'withdrawn' | 'merged';
+type Scenario = 'first' | 'readable' | 'existing' | 'lost' | 'unavailable' | 'withdrawn' | 'merged';
 
 function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
-  const release = prepareBookShowcase();
+  const readable = scenario === 'readable';
+  const release = readable ? prepareBookVisit('edition-reading', signedIn) : prepareBookShowcase();
+  const selected = readable ? bookEditions.find(({ id }) => id === atlasEditions[1].id)! : translation;
   setLibraryMemberStoryState('first-use');
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-  const editions = [translation, digital].map((original) => {
-    const item = { ...original, labels: { en: book.label } };
+  const editions = [selected, digital].map((original) => {
+    const listing = readable && atlasEditions.find(({ id }) => id === original.id);
+    const item = {
+      ...original,
+      labels: { en: book.label },
+      ...(listing && { descriptions: { en: listing.description } }),
+    };
     bookSubjectMap.set(item.id, item);
     return { original, item };
   });
@@ -92,7 +100,7 @@ function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
         );
       }
     }
-    if (id && url.pathname === '/v1/libraryEntries/' + id && (id === digital.id || id === translation.id)) {
+    if (id && url.pathname === '/v1/libraryEntries/' + id && (id === digital.id || id === selected.id)) {
       if (method === 'GET') {
         if (id === translation.id && unavailable) {
           unavailable = false;
@@ -125,6 +133,10 @@ function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
 function SharedEdition({ scenario = 'first', review = false }: { scenario?: Scenario; review?: boolean }) {
   const [returned, setReturned] = useState<string | null>(review ? overview() + '?slot=save' : null);
   const signedIn = returned !== null;
+  const start =
+    scenario === 'readable'
+      ? subjectHref({ id: book.id, label: bookSummary(book.id, getLocale()).label.value }, getLocale()).href
+      : overview();
   const prepare = useCallback(() => prepareEditionVisit(scenario, signedIn), [scenario, signedIn]);
   return (
     <div
@@ -138,7 +150,7 @@ function SharedEdition({ scenario = 'first', review = false }: { scenario?: Scen
       }}
     >
       <PageStory
-        path={returned ?? overview()}
+        path={returned ?? start}
         visitor={signedIn ? 'Signed In' : 'Signed Out'}
         {...(signedIn && { accountId: accounts.accounts[0]!.id, credentialMode: 'session' as const })}
         prepareFixture={prepare}
@@ -148,6 +160,10 @@ function SharedEdition({ scenario = 'first', review = false }: { scenario?: Scen
   );
 }
 export const First: Story = { name: 'Add a shared paperback after simulated sign-in', render: () => <SharedEdition /> };
+export const ReadablePair: Story = {
+  name: 'Choose a readable Japanese edition from the work and review its shelf status',
+  render: () => <SharedEdition scenario="readable" />,
+};
 export const Review: Story = { render: () => <SharedEdition review /> };
 export const AlreadySaved: Story = { render: () => <SharedEdition scenario="existing" review /> };
 export const LostReply: Story = { render: () => <SharedEdition scenario="lost" review /> };

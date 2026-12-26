@@ -42,6 +42,7 @@ export const CATALOGUE_PROGRESS = 'com.rezics.definitions.catalogue.progress.v1'
 export const CATALOGUE_ACTIVATED = 'com.rezics.definitions.catalogue.activated.v1' as const;
 
 export const SUBJECT_MERGED = 'com.rezics.subject.merged.v1' as const;
+export const SUBJECT_ADOPTED = 'com.rezics.subject.adopted.v1' as const;
 export const SUBJECT_REVISED = 'com.rezics.subject.revised.v1' as const;
 export const RELATION_FACET_CHANGED = 'com.rezics.subject.relation_facet_changed.v1' as const;
 export const SEMANTIC_ERASURE_PROGRESS = 'com.rezics.semantic.erasure.progress.v1' as const;
@@ -412,7 +413,7 @@ export const SEMANTIC_EVENTS = {
     { candidate: UUID, context: UUID, revision, head: revision },
     { additionalProperties: false },
   ),
-  'com.rezics.subject.adopted.v1': Type.Object(
+  [SUBJECT_ADOPTED]: Type.Object(
     {
       context: UUID,
       property: Type.String({ minLength: 1 }),

@@ -4,7 +4,9 @@ import type { KernelClient } from '@rezics/client';
 import { createOwnVoteClient } from '../../ratings/own-votes/transport';
 import { readOriginalOwnVote, type OwnVoteReadback } from '../../ratings/own-votes/readback';
 import {
-  activeWorkQuestion,
+  activeRealmQuestion,
+  releaseRatingType,
+  type ReleaseRatingType,
   primaryWorkQuestion,
   workRatingAssignments,
   workRealmId,
@@ -20,6 +22,7 @@ type Change = Readonly<
 >;
 
 export type WorkQuestionRequest = ExpectedReader & {
+  releaseType?: ReleaseRatingType;
   subjectId: string;
   realmId: string;
   questionId: string;
@@ -41,6 +44,7 @@ function validate(input: WorkQuestionRequest) {
     typeof input.subjectId !== 'string' ||
     !uuid.test(input.subjectId) ||
     !workRealmId(input.realmId) ||
+    (input.releaseType !== undefined && !releaseRatingType(input.releaseType)) ||
     typeof input.questionId !== 'string' ||
     !uuid.test(input.questionId) ||
     input.questionId === QUESTION ||
@@ -76,8 +80,14 @@ export async function resolveWorkQuestionVote(
   input: WorkQuestionRequest,
   signal: AbortSignal,
 ): Promise<WorkQuestionResult> {
-  const { subjectId, realmId, questionId, scale, change } = input;
-  if (primaryWorkQuestion(workRatingAssignments(configured), realmId) !== questionId) return { kind: 'stale' };
+  const { subjectId, realmId, questionId, scale, change, releaseType } = input;
+  // A release uses an explicit Realm directory selection. Never substitute the configured work question.
+  if (
+    releaseType === undefined
+      ? primaryWorkQuestion(workRatingAssignments(configured), realmId) !== questionId
+      : !releaseRatingType(releaseType)
+  )
+    return { kind: 'stale' };
   const options = {
     headers: { authorization },
     fetch: { signal, redirect: 'manual' as const, cache: 'no-store' as const },
@@ -92,7 +102,7 @@ export async function resolveWorkQuestionVote(
   const summary = target.data?.summary;
   if (
     !isRatingQuestion(question, questionId) ||
-    !activeWorkQuestion(question, realmId) ||
+    !activeRealmQuestion(question, realmId, releaseType ? 'release' : 'work') ||
     question.revision !== input.revision ||
     (question.meaning ?? question.canonicalLabel ?? question.label) !== input.meaning ||
     question.lifecycle?.revision !== input.lifecycleRevision ||
@@ -102,9 +112,10 @@ export async function resolveWorkQuestionVote(
     target.data?.subject?.id !== subjectId ||
     summary?.id !== subjectId ||
     summary.type !== target.data.subject.type ||
-    !summary.creativeWork ||
     !Array.isArray(summary.types) ||
-    !workQuestionTarget(summary.type, summary.types)
+    (releaseType
+      ? summary.type !== releaseType || !!target.data.account
+      : !summary.creativeWork || !workQuestionTarget(summary.type, summary.types))
   )
     return { kind: 'stale' };
 

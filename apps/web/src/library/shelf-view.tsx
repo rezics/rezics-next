@@ -1,4 +1,4 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups } from './selection-identity';
 import { ResourceIdentifier } from '../resource-identifier';
 import { OperationReference } from './bulk-operation-presentation';
@@ -82,6 +82,7 @@ import { SelectionReviewView, SelectionReviewList, type SelectionReviewItem } fr
 import { OperationDetailsLink } from './bulk-operation-presentation';
 import { hasOutstandingTargets, selectionReviewSignature, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
+import { recordEdition, shelfEdition } from './received-entry-reading/edition';
 import { useReceivedEntryReading } from './received-entry-reading/use-reading';
 import { LibraryOwnScore, type LibraryScoreQuestion, type LibraryViewerFacts } from './score';
 import { ShelfSelectionControl } from './shelf-selection-control';
@@ -145,7 +146,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   readEntry: (row: ShelfRow) => ReactNode;
   readEntryMenu: ReturnType<typeof useReceivedEntryReading>['menu'];
   destination: ReturnType<typeof useShelfDestination>;
-  editionPeers: ReadonlyMap<string, readonly string[]>;
+  editionPeers: ReturnType<typeof useReceivedEntryReading>['editionPeers'];
 };
 function useEntryStatusActions(row: ShelfRow, controls: Controls) {
   const navigate = useNavigate();
@@ -617,10 +618,6 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
   );
 }
 
-function shelfEdition(entry: PersonalLibraryEntry) {
-  return entry.subject?.type === 'bf:Instance' && entry.subject.id === entry.subjectId ? entry.subject : null;
-}
-
 function ShelfEntryIdentity({
   entry,
   controls,
@@ -630,22 +627,18 @@ function ShelfEntryIdentity({
   controls: Controls;
   includeType?: boolean;
 }) {
-  const edition = shelfEdition(entry);
-  const description = edition?.description;
-  const peers = edition && controls.editionPeers.get(edition.id);
+  const edition = recordEdition(entry, controls.locale, controls.editionPeers.get(entry.subjectId));
   return (
     <span className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground empty:hidden" data-shelf-entry-identity>
       {includeType && entry.subject?.typeLabel && controls.type !== entry.subject.type ? (
         <span>{entry.subject.typeLabel}</span>
       ) : null}
-      {description && description.value !== titleOf(entry, controls.locale).text && (
-        <bdi lang={description.language} className="line-clamp-2 wrap-anywhere">
-          {description.value}
+      {edition?.description && (
+        <bdi lang={edition.description.language} className="line-clamp-2 wrap-anywhere">
+          {edition.description.value}
         </bdi>
       )}
-      {peers && (
-        <ResourceIdentifier value={entry.subjectId} peers={peers} label={titleOf(entry, controls.locale).text} />
-      )}
+      {edition?.peers && <ResourceIdentifier value={edition.id} peers={edition.peers} label={edition.title} />}
       <ShelfWorkContextView entry={entry} locale={controls.locale} isCurrent={controls.isCurrent} />
       <LibraryOwnScore
         subjectId={entry.subjectId}
@@ -1057,15 +1050,7 @@ function ShelfEntriesPage({
   const destination = useShelfDestination();
   const controls: Controls = {
     ...shelfRows,
-    editionPeers: identityPeers(
-      shelfRows.rows.filter(({ entry }) => shelfEdition(entry)),
-      ({ entry }) => entry.subjectId,
-      ({ entry }) => [
-        titleOf(entry, locale).text,
-        entry.subject?.description?.value,
-        ...(currentShelfWorkContext(entry, locale)?.facts.map((fact) => fact.text) ?? []),
-      ],
-    ),
+    editionPeers: reading.editionPeers,
     remember: back.remember,
     rememberSort: back.rememberSort,
     selecting: selecting || shelfRows.labelTargets.length > 0,

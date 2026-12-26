@@ -12,6 +12,7 @@ import {
   securityScopeLimit,
 } from '@rezics/auth-contract';
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
+import { booksPilotAuthorScopes } from './books-pilot.ts';
 import { migrate } from './database.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
 import { catalogueWebOutputEnv } from '../../../apps/web/scripts/bundled-web-startup.ts';
@@ -918,7 +919,10 @@ export async function assemble(options?: {
           });
         }
         if (developmentShowcaseWalk()) {
-          await service.internal.registerClient(localShowcaseClientRegistration());
+          const showcase = localShowcaseClientRegistration();
+          const pilot = booksPilotAuthorScopes(env);
+          if (pilot) showcase.scopes = [...new Set([...showcase.scopes, ...pilot])];
+          await service.internal.registerClient(showcase);
         }
         if (developmentShowcaseWalk() || firstPublicWebWalk()) {
           await service.internal.registerClient(semanticWalkClientRegistration());

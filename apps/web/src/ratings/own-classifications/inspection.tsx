@@ -1,10 +1,10 @@
+import { ClassificationAnswer } from '../classification-ballot';
 import { IdentifierDetail } from '../../resource-identifier';
 import { AssociationDetails } from '../association-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { ClassificationEditor, type ClassificationCommands } from './editor';
+import { ClassificationEditor, type ClassificationCommands, type ClassificationReceipts } from './editor';
 import type { OwnClassification } from './types';
 
 export const classificationControl = 'ui-control';
@@ -19,6 +19,7 @@ export function ClassificationInspection({
   isCurrent,
   refresh,
   onProtection,
+  receipts,
   onClose,
 }: {
   id: string;
@@ -29,6 +30,7 @@ export function ClassificationInspection({
   isCurrent: () => boolean;
   refresh: () => Promise<unknown>;
   onProtection: (value: boolean) => void;
+  receipts: ClassificationReceipts;
   onClose: () => void;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -46,9 +48,6 @@ export function ClassificationInspection({
         }
       }}
     >
-      <Button className={classificationControl} variant="ghost" onClick={() => isCurrent() && onClose()}>
-        {m.own_classifications_close({}, options)}
-      </Button>
       {commands ? (
         <ClassificationEditor
           row={row}
@@ -57,6 +56,7 @@ export function ClassificationInspection({
           isCurrent={isCurrent}
           refresh={refresh}
           onProtection={onProtection}
+          receipts={receipts}
         />
       ) : (
         <p role="status">{m.own_classifications_commands_unavailable({}, options)}</p>
@@ -132,18 +132,13 @@ export function ClassificationAvailability({ row, locale }: { row: OwnClassifica
   return null;
 }
 
-export function OwnState({ row, locale }: { row: OwnClassification; locale: string }) {
+export function OwnState({ row, locale, snapshot }: { row: OwnClassification; locale: string; snapshot: boolean }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
-    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
-      <p className="font-medium text-foreground">
-        {row.own.assessment === 'support'
-          ? m.subject_classification_assessment_own_support({}, options)
-          : m.subject_classification_assessment_own_oppose({}, options)}
-      </p>
-      {row.own.falsePositive ? <p>{m.subject_classification_assessment_own_lie({}, options)}</p> : null}
+    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed">
+      <ClassificationAnswer kind={snapshot ? 'loaded' : 'saved'} value={row.own} locale={options.locale} />
       {row.own.pending !== 'current' || row.state !== 'available' ? (
-        <p>
+        <p className="text-muted-foreground">
           {row.own.pending === 'current'
             ? m.own_classifications_current({}, options)
             : row.own.pending === 'pending'

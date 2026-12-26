@@ -211,6 +211,12 @@ The report confirms **2 of 3 Editions** with one still unknown. It checks **2 of
 and confirms **1 of 4 readable**. A known Subject ID lets the agent check text independently of search
 rank. A print-only run can have `catalogue.complete: true` with both chapter shares `null`.
 
+### Read a native sample
+
+[Prepare two readable Editions](../../../scripts/book-pilot.md) in an isolated local stack with
+`books:pilot prepare`. It writes a title manifest, a second lookup by ISBN and a mixed list with an
+independent author withdrawal. Use the ordinary Books entry to confirm what a visitor can reach.
+
 ### Prepare an anonymous observation
 
 Choose the list **before** looking up matches. Keep a private copy of the manifest, the approved bare

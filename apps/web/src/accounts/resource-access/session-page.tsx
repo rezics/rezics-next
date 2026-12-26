@@ -4,6 +4,8 @@ import { readResourceAccess, findAccessIdentity, saveResourceAccess, transferRes
 import { ResourceAccessPage, type StaffGrantOptions } from './page';
 import type { AccessIO, AccessState } from './data';
 import { accessRecoveryVisits } from './visits';
+import { readCollectionChoice } from '../../library/collection-choice';
+import { getLocale } from '../../paraglide/runtime.js';
 import { postCommandSessionSource } from '../../threads/post-command-lifetime';
 
 export function SessionAccessPage({
@@ -33,6 +35,10 @@ export function SessionAccessPage({
         : { status: 'denied' };
     return {
       isCurrent: current,
+      collection: async (viewer, id, signal) => {
+        if (!current() || viewer !== session?.subject || id !== resourceId) return null;
+        return readCollectionChoice({ data: { viewer, id, locale: getLocale() }, signal });
+      },
       read: async (cursor, signal): Promise<AccessState> => {
         if (!current()) return { status: 'denied' };
         const result = await readResourceAccess({

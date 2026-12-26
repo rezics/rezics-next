@@ -186,7 +186,7 @@ export function subjectOf(subject: RawSubject | null | undefined): LibrarySubjec
     type: subject.type,
     types: subject.types?.length ? [...subject.types] : [subject.type],
     label: libraryLabel(subject.label, subject.id),
-    ...(subject.type === 'bf:Instance' && subject.description?.value.trim()
+    ...((subject.type === 'bf:Instance' || subject.types?.includes('bf:Instance')) && subject.description?.value.trim()
       ? { description: subject.description }
       : {}),
     ...(typeof subject.label === 'object' && subject.label !== null ? { labelLanguage: subject.label.language } : {}),

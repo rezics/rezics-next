@@ -108,9 +108,24 @@ export async function readHomeQuestionPage(
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<QuestionPageResult> {
+  return readQuestionDirectory(client, cursor, authorization, signal);
+}
+
+/** A selected Realm uses its own native cursor. Its rows must never enter the Global selector. */
+export async function readQuestionDirectory(
+  client: KernelClient,
+  cursor: string | undefined,
+  authorization: string | undefined,
+  signal: AbortSignal | undefined,
+  realm?: string,
+): Promise<QuestionPageResult> {
   try {
     const result = await client['rating-questions'].get({
-      query: { limit: HOME_QUESTION_LIMIT, ...(cursor === undefined ? {} : { cursor }) },
+      query: {
+        limit: HOME_QUESTION_LIMIT,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(realm === undefined ? {} : { realm }),
+      },
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
@@ -125,7 +140,7 @@ export async function readHomeQuestionPage(
       new Set(parsed.output.ratingQuestions.map((question) => question.id)).size !==
         parsed.output.ratingQuestions.length ||
       parsed.output.ratingQuestions.some(
-        (question) => question.realmId !== undefined || question.lifecycle?.state === 'retired',
+        (question) => question.realmId !== realm || (realm === undefined && question.lifecycle?.state === 'retired'),
       )
     )
       return { status: 'unavailable', code: 'invalid_question_response' };

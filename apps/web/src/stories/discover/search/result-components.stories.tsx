@@ -213,6 +213,61 @@ export const Subjects: Story = {
     await expect(targetAt(explanation)).toBe(explanation);
   },
 };
+function namesake(index: number, title: string, author?: string, year?: number): ResultHit {
+  const id = fixtureId(810 + index);
+  const summary = { id, type: 'schema:Book', creativeWork: true };
+  return {
+    id,
+    type: summary.type,
+    labels: { en: title },
+    summary,
+    facts: {
+      ...(author && {
+        'schema:author': [{ kind: 'item' as const, id: fixtureId(830 + index), labels: { en: author } }],
+      }),
+      ...(year !== undefined && { 'schema:datePublished': [{ kind: 'time' as const, year }] }),
+    },
+    matchEvidence: {
+      state: 'current',
+      source: { id, revision: 1 },
+      query: '0'.repeat(64),
+      reasons: [
+        {
+          field: 'title',
+          language: 'en',
+          text: title,
+          spans: [...title.matchAll(/\S+/g)].map((match) => ({
+            start: match.index,
+            end: match.index + match[0].length,
+          })),
+        },
+      ],
+    },
+  };
+}
+
+export const Namesakes: Story = {
+  name: 'Choose a book by author, publication date or reference',
+  render: () => (
+    <ResultList
+      hits={[
+        namesake(1, 'The Lantern Ferry', 'Ada Marsh'),
+        namesake(2, 'The Lantern Ferry', 'Otis Reed'),
+        namesake(3, 'The Night Boat', undefined, 1931),
+        namesake(4, 'The Night Boat', undefined, 2025),
+        namesake(5, 'The Crossing'),
+        namesake(6, 'The Crossing'),
+      ]}
+      librarySignedIn={false}
+      scopeType="schema:Book"
+      hitTypes={{ 'schema:Book': bundledRelease.types['schema:Book']!.labels }}
+      factDefinitions={bundledRelease.properties}
+      locale={getLocale()}
+      yearProperties={['schema:datePublished']}
+    />
+  ),
+};
+
 export const SharedCredits: Story = {
   name: 'Find authors and genres shared by books',
   render: () => (
