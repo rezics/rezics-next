@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ListPlus, Star } from 'lucide-react';
@@ -7,6 +7,7 @@ import { defaultSidebar, publicDirectory, sectionTitle, subscription, toggleKey 
 import type { SidebarSettings } from './sidebar-settings';
 
 export type SidebarController = {
+  customize?: ReactNode;
   feedSession?: object | undefined;
   settings: SidebarSettings;
   enabled: boolean;

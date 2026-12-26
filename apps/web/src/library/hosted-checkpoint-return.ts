@@ -12,7 +12,7 @@ type Visit = Origin & {
   index: number;
   href: string;
   readerKey?: string;
-  preview: boolean;
+  preview: boolean | 'books';
   subjectId: string;
   retire: () => void;
 };
@@ -88,7 +88,7 @@ export function savedChapterOrigin(router: AnyRouter) {
     : undefined;
 }
 
-export type SavedChapterExit = { preview: boolean; go: () => void; saved: () => void };
+export type SavedChapterExit = { preview: Visit['preview']; go: () => void; saved: () => void };
 
 /** Only cross the uninterrupted sequence of reader entries that followed a confirmed same-tab push. */
 export function savedChapterExit(

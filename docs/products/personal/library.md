@@ -7,6 +7,10 @@ A book can matter to you before you find a copy and long after you give it away.
 Library keeps your own relationship with a work. The first release focuses on books,
 including status, progress, labels and copies.
 
+Open **Books** to find something to read. Open **My Library** to return to your own
+shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
+authors on Home.
+
 ## Record something you have
 
 1. Find the work or its particular edition in the [Catalogue](../knowledge/catalogue.md).

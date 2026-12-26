@@ -167,6 +167,18 @@ export function feedCardText(item: FeedItem) {
   if ('address' in summary) return summary.summary;
 }
 
+/** An official opening takes visual priority, but a disclosed synopsis still
+ * supplies the reader's topic phrases. No extra Subject read is necessary. */
+export function feedTuningText(item: FeedItem) {
+  const text = feedCardText(item);
+  const summary = item.summary;
+  if (text && 'label' in summary && feedSubjectAbout(item)) {
+    const synopsis = summary.description?.value.trim();
+    if (synopsis && synopsis !== text && synopsis !== summary.label?.value.trim()) return [synopsis, text].join('\n');
+  }
+  return text;
+}
+
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const { summary } = item;
   const text = feedCardText(item);

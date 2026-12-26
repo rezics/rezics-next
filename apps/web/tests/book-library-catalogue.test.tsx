@@ -56,8 +56,6 @@ const {
 } = await import('@tanstack/react-router');
 const { BookCataloguePage } = await import('../src/books/catalogue/page');
 const { bookCatalogueTypes, bookDiscoveryHref, readBookCatalogue } = await import('../src/books/catalogue/model');
-const { bookCatalogueNavigation } = await import('../src/books/catalogue/navigation');
-const { resolveNavigation } = await import('../src/shell/navigation');
 const { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const { bindPreviewNavigation } = await import('../src/stories/support/preview-navigation');
@@ -488,14 +486,14 @@ test.each(locales)(
   'localized public entry and all three exact shelf destinations preserve native defaults: %s',
   async (locale) => {
     setLocale(locale, { reload: false });
-    const nav = resolveNavigation([bookCatalogueNavigation], { locale, pathname: `/${locale}/books` });
-    expect(nav.find((entry) => entry.id === 'books.catalogue')).toMatchObject({
-      href: `/${locale}/books`,
-      current: true,
-      label: m.books_catalogue_title({}, { locale }),
-    });
     client.setQueryData(['session'], viewer('A'));
-    await render(<BookCataloguePage locale={locale} choices={readyChoices} />);
+    await render(<BookCataloguePage locale={locale} choices={readyChoices} host={{ kind: 'builtin' }} catalogue />);
+    const nav = host.querySelector('[data-slot="book-catalogue"] nav')!;
+    expect(nav.getAttribute('aria-label')).toBe(m.rw_home_books({}, { locale }));
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(m.books_discovery_catalogue({}, { locale }));
+    expect(nav.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/books`);
+    expect(nav.querySelector(`a[href="/${locale}/library"]`)?.textContent).toBe(m.nav_library({}, { locale }));
+    expect(host.querySelector('[data-slot="book-interests"]')).toBeNull();
     const personal = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="book-catalogue-personal"] a')];
     expect(personal.map((link) => link.getAttribute('href'))).toEqual([
       ...bookCatalogueTypes.map((type) => shelfHref(locale, { type })),

@@ -121,3 +121,52 @@ test('Home joins a pending continuation, leaves the window usable through failur
   await retry;
   expect(stream.snapshot()).toEqual({ input: { stream: 'following' }, result: initial, busy: false });
 });
+
+test('restoring a displaced first-page anchor retries only an expired replay and one neighbor', async () => {
+  const calls: FeedInput[] = [];
+  const selection: FeedInput = { stream: 'following', kind: 'schema:Book' };
+  const stream = createHomeFeedWindow(initial, async (input) => {
+    calls.push(input);
+    if (input.cursor === 'expired') return { state: 'cursor', code: 'stale_cursor' };
+    if (input.cursor === 'revoked') return { state: 'denied', code: 'forbidden' };
+    return {
+      state: 'ready',
+      page: {
+        feedItems: [],
+        next: input.cursor ? 'do-not-follow' : 'adjacent',
+        asOf: '2026-11-03T00:00:00Z',
+        sources: { discovery: 'not_requested', following: 'ready', continue: 'not_requested' },
+      },
+    };
+  });
+  await stream.load(selection, false, { replay: 'expired', find: 'missing' });
+  expect(calls).toEqual([{ ...selection, cursor: 'expired' }, selection, { ...selection, cursor: 'adjacent' }]);
+  expect(stream.snapshot().earlier?.[0]?.input).toEqual(selection);
+  await stream.load(selection, false, { replay: 'revoked', find: 'missing' });
+  expect(calls.slice(3)).toEqual([{ ...selection, cursor: 'revoked' }]);
+  expect(stream.snapshot().result.state).toBe('denied');
+  expect(stream.snapshot().earlier).toBeUndefined();
+});
+
+test('a reverse read reuses the first boundary and retires every batch when access is lost', async () => {
+  const calls: FeedInput[] = [];
+  const next = { stream: 'following', cursor: 'later' } satisfies FeedInput;
+  const stream = createHomeFeedWindow(initial, async (input) => {
+    calls.push(input);
+    if (input.cursor === 'boundary') return { state: 'denied', code: 'forbidden' };
+    return {
+      state: 'ready',
+      page: {
+        feedItems: [],
+        next: null,
+        asOf: '2026-11-03T00:00:00Z',
+        sources: { discovery: 'not_requested', following: 'ready', continue: 'not_requested' },
+      },
+    };
+  });
+  await stream.load(next, false, { replay: 'boundary', trail: { page: 2, prior: [undefined] } });
+  await stream.prepend();
+  expect(calls).toEqual([next, { stream: 'following', cursor: 'boundary' }]);
+  expect(stream.snapshot().result.state).toBe('denied');
+  expect(stream.snapshot().earlier).toBeUndefined();
+});

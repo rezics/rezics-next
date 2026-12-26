@@ -58581,6 +58581,15 @@
                       "additionalProperties": false,
                       "description": "Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.",
                       "properties": {
+                        "bookShelfPins": {
+                          "items": {
+                            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
                         "directories": {
                           "additionalProperties": false,
                           "properties": {
@@ -58674,6 +58683,76 @@
                           "items": {
                             "additionalProperties": false,
                             "properties": {
+                              "allOf": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "anyOf": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "caps": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "percent": {
+                                      "maximum": 95,
+                                      "minimum": 5,
+                                      "multipleOf": 5,
+                                      "type": "integer"
+                                    },
+                                    "phrase": {
+                                      "maxLength": 48,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "phrase",
+                                    "percent"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 4,
+                                "type": "array"
+                              },
+                              "exclude": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "homeOnly": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
                               "id": {
                                 "anyOf": [
                                   {
@@ -58766,6 +58845,44 @@
                               },
                               "variety": {
                                 "type": "boolean"
+                              },
+                              "weights": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "affinity": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "less": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "more": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "position": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "variety": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "position",
+                                  "more",
+                                  "less",
+                                  "affinity",
+                                  "variety"
+                                ],
+                                "type": "object"
                               }
                             },
                             "required": [
@@ -58896,6 +59013,42 @@
                           "type": "array",
                           "uniqueItems": true
                         },
+                        "hiddenBookInterests": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "concept": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "label": {
+                                "maxLength": 120,
+                                "minLength": 1,
+                                "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                "type": "string"
+                              },
+                              "property": {
+                                "enum": [
+                                  "schema:keywords",
+                                  "schema:genre"
+                                ],
+                                "type": "string"
+                              },
+                              "scheme": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "concept",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
                         "interests": {
                           "items": {
                             "additionalProperties": false,
@@ -58931,6 +59084,40 @@
                             "type": "object"
                           },
                           "maxItems": 16,
+                          "type": "array"
+                        },
+                        "searchFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "query": {
+                                "maxLength": 4096,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "query"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
                           "type": "array"
                         },
                         "sections": {
@@ -58981,7 +59168,7 @@
                             ],
                             "type": "object"
                           },
-                          "maxItems": 32,
+                          "maxItems": 72,
                           "type": "array"
                         },
                         "topicFeeds": {
@@ -59073,6 +59260,63 @@
                               "title",
                               "pinned",
                               "terms"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "zoneFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "zone": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "group": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "node": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "route": {
+                                    "maxLength": 255,
+                                    "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "route",
+                                  "node"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "zone"
                             ],
                             "type": "object"
                           },
@@ -60474,6 +60718,15 @@
                     "additionalProperties": false,
                     "description": "Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.",
                     "properties": {
+                      "bookShelfPins": {
+                        "items": {
+                          "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
                       "directories": {
                         "additionalProperties": false,
                         "properties": {
@@ -60567,6 +60820,76 @@
                         "items": {
                           "additionalProperties": false,
                           "properties": {
+                            "allOf": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "anyOf": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "caps": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "percent": {
+                                    "maximum": 95,
+                                    "minimum": 5,
+                                    "multipleOf": 5,
+                                    "type": "integer"
+                                  },
+                                  "phrase": {
+                                    "maxLength": 48,
+                                    "minLength": 1,
+                                    "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "phrase",
+                                  "percent"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 4,
+                              "type": "array"
+                            },
+                            "exclude": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "homeOnly": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
                             "id": {
                               "anyOf": [
                                 {
@@ -60659,6 +60982,44 @@
                             },
                             "variety": {
                               "type": "boolean"
+                            },
+                            "weights": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "affinity": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "less": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "more": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "position": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "variety": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "position",
+                                "more",
+                                "less",
+                                "affinity",
+                                "variety"
+                              ],
+                              "type": "object"
                             }
                           },
                           "required": [
@@ -60789,6 +61150,42 @@
                         "type": "array",
                         "uniqueItems": true
                       },
+                      "hiddenBookInterests": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "concept": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "label": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                              "type": "string"
+                            },
+                            "property": {
+                              "enum": [
+                                "schema:keywords",
+                                "schema:genre"
+                              ],
+                              "type": "string"
+                            },
+                            "scheme": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "property",
+                            "concept",
+                            "label"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 16,
+                        "type": "array"
+                      },
                       "interests": {
                         "items": {
                           "additionalProperties": false,
@@ -60824,6 +61221,40 @@
                           "type": "object"
                         },
                         "maxItems": 16,
+                        "type": "array"
+                      },
+                      "searchFeeds": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "pinned": {
+                              "type": "boolean"
+                            },
+                            "query": {
+                              "maxLength": 4096,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "pinned",
+                            "query"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 32,
                         "type": "array"
                       },
                       "sections": {
@@ -60874,7 +61305,7 @@
                           ],
                           "type": "object"
                         },
-                        "maxItems": 32,
+                        "maxItems": 72,
                         "type": "array"
                       },
                       "topicFeeds": {
@@ -60966,6 +61397,63 @@
                             "title",
                             "pinned",
                             "terms"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 32,
+                        "type": "array"
+                      },
+                      "zoneFeeds": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "pinned": {
+                              "type": "boolean"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            },
+                            "zone": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "group": {
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "node": {
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                  "type": "string"
+                                },
+                                "route": {
+                                  "maxLength": 255,
+                                  "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "route",
+                                "node"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "pinned",
+                            "zone"
                           ],
                           "type": "object"
                         },
@@ -62635,6 +63123,15 @@
                       "additionalProperties": false,
                       "description": "Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.",
                       "properties": {
+                        "bookShelfPins": {
+                          "items": {
+                            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
                         "directories": {
                           "additionalProperties": false,
                           "properties": {
@@ -62728,6 +63225,76 @@
                           "items": {
                             "additionalProperties": false,
                             "properties": {
+                              "allOf": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "anyOf": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "caps": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "percent": {
+                                      "maximum": 95,
+                                      "minimum": 5,
+                                      "multipleOf": 5,
+                                      "type": "integer"
+                                    },
+                                    "phrase": {
+                                      "maxLength": 48,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "phrase",
+                                    "percent"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 4,
+                                "type": "array"
+                              },
+                              "exclude": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "homeOnly": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
                               "id": {
                                 "anyOf": [
                                   {
@@ -62820,6 +63387,44 @@
                               },
                               "variety": {
                                 "type": "boolean"
+                              },
+                              "weights": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "affinity": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "less": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "more": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "position": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "variety": {
+                                    "maximum": 100,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "position",
+                                  "more",
+                                  "less",
+                                  "affinity",
+                                  "variety"
+                                ],
+                                "type": "object"
                               }
                             },
                             "required": [
@@ -62950,6 +63555,42 @@
                           "type": "array",
                           "uniqueItems": true
                         },
+                        "hiddenBookInterests": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "concept": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "label": {
+                                "maxLength": 120,
+                                "minLength": 1,
+                                "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u001f\\u007f-\\u009f])+$",
+                                "type": "string"
+                              },
+                              "property": {
+                                "enum": [
+                                  "schema:keywords",
+                                  "schema:genre"
+                                ],
+                                "type": "string"
+                              },
+                              "scheme": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "concept",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
                         "interests": {
                           "items": {
                             "additionalProperties": false,
@@ -62985,6 +63626,40 @@
                             "type": "object"
                           },
                           "maxItems": 16,
+                          "type": "array"
+                        },
+                        "searchFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "query": {
+                                "maxLength": 4096,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "query"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
                           "type": "array"
                         },
                         "sections": {
@@ -63035,7 +63710,7 @@
                             ],
                             "type": "object"
                           },
-                          "maxItems": 32,
+                          "maxItems": 72,
                           "type": "array"
                         },
                         "topicFeeds": {
@@ -63127,6 +63802,63 @@
                               "title",
                               "pinned",
                               "terms"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "zoneFeeds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "zone": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "group": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "node": {
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "type": "string"
+                                  },
+                                  "route": {
+                                    "maxLength": 255,
+                                    "pattern": "^(?!subjects(?:/|$))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "route",
+                                  "node"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "pinned",
+                              "zone"
                             ],
                             "type": "object"
                           },
@@ -118186,6 +118918,25 @@
           },
           {
             "in": "query",
+            "name": "mix",
+            "required": false,
+            "schema": {
+              "const": "explore",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "focus",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "realmId",
             "required": false,
             "schema": {
@@ -124950,6 +125701,11 @@
                         "object",
                         "null"
                       ]
+                    },
+                    "replay": {
+                      "maxLength": 32768,
+                      "minLength": 1,
+                      "type": "string"
                     },
                     "sources": {
                       "additionalProperties": false,

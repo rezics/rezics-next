@@ -464,7 +464,9 @@ export function ResultList({ hits, ...presentation }: ResultPresentation & { hit
   return (
     <ul role="list" className="space-y-1">
       {hits.map((hit) => (
-        <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} repeatedTitles={repeatedTitles} />
+        <li key={`${hit.type}:${hit.id}`} tabIndex={-1} data-search-hit={hit.id}>
+          <ResultRow hit={hit} {...presentation} as="div" repeatedTitles={repeatedTitles} />
+        </li>
       ))}
     </ul>
   );

@@ -40,19 +40,15 @@ visitors can reach them without an account. Search stays in the header. Create a
 or the phone tabs.
 A current workspace can replace global links and sections together.
 
-Open **Feeds** to choose or edit a [feed](../../../../docs/feeds.md). A pinned feed appears above the
-reader’s sections. Its title opens the feed. Source feeds have an arrow that reveals their sources.
-Book topic pins open the saved selection directly. The shell loads
-shortcuts only when expanded. Channels starts pinned and brings followed people and organizations
-together. Pinning and unpinning leave subscriptions intact.
-
-Zones and Realms are visible by default. Their headings link to All Zones or All Realms even before a
-subscription, during a read or after a failure. A separate arrow folds just the shortcuts and only appears
-when there are shortcuts to fold. Visitors and script-free
-navigation open the public directories. Readers with Following access open the corresponding
-[Following directory](../library/following-kind-navigation/README.md). Browse opens the default public
-directory or the reader’s chosen Zone. Each destination admits the visit independently. The account
-menu and Library still reach the complete mixed Following list.
+[Feeds owns the source groups and sidebar customization](../../../../docs/feeds.md#sidebar-source-groups).
+The shell renders the same ordered sections in the desktop rail and phone drawer. Use
+[the placement model](../feeds/sidebar.ts) to project each pin once. An unqualified
+Realm, Subject or Collection preset can use the existing Follow preview and
+[complete list](../library/following-kind-navigation/README.md). A mixed or restricted selection
+uses its own Sources view. Source groups with activity link the heading to the timeline.
+Their disclosure button reveals the shortcuts and the link to all sources. Collapse hides both.
+The Zone heading only toggles its list. Named Home feeds, saved searches and Book selections
+open directly. Private groups only appear for the current admitted reader.
 
 The [section model](sidebar-model.ts) supports Collections and Subjects as additional subscription lists.
 Each enabled kind gets one private FULL window of up to 12 rows. A partial failure leaves the
@@ -77,10 +73,11 @@ feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen
 Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
-Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. Visitors and
-readers with empty default follow windows can open these shortcuts without following them. The shell
-reads at most twelve distinct public identities anonymously, with a three-second deadline per read.
-Missing or withheld identities are omitted. An unset list still leaves both All links in place.
+The [site selection](guest-zone-navigation.ts) uses the Zone directory, Realm directory and Books
+Zone roles in order. Set `GUEST_SIDEBAR_ZONE_IDS` to append distinct public Zone UUIDs in the given
+order. The whole group has twelve places. Unbound roles use their built-in routes. Configured
+identities require anonymous public disclosure with a three-second deadline per read. A withheld
+identity contributes no shortcut. Signing in retires this list even when the reader has no follows.
 
 [Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
 when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,

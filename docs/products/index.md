@@ -30,6 +30,13 @@ others require a separate invitation. The economic products use private test acc
 - [Geo](knowledge/geo.md) and [Atlas](knowledge/atlas.md) place information on maps.
 - Use [Benchmarks](knowledge/benchmarks.md) to compare model releases and judgments.
 
+## Make REZICS your own
+
+Choose the people and communities you want to [follow](community/follows.md).
+Use [Feeds](personal/feeds.md) to give a group of authors a place in your sidebar,
+put a favorite search first on Home or keep a topic just for one reading feed.
+You can change the arrangement without changing who you follow.
+
 ## Keep a personal history
 
 - [Library](personal/library.md), [Collections](personal/collections.md) and [Saved items and pins](personal/saved.md) organize what you want to revisit.
@@ -39,7 +46,7 @@ others require a separate invitation. The economic products use private test acc
 
 ## Join a community
 
-- [Feeds](community/feeds.md), [Follows](community/follows.md) and [Notifications](community/notifications.md) help you catch up.
+- [Notifications](community/notifications.md) help you catch up on activity that involves you.
 - [Realms](community/realms.md) host communities. Join [Posts and discussions](community/posts.md), share [Tier lists and maps](community/boards.md) or write [Ratings and reviews](community/reviews.md).
 - [Messaging](community/messaging.md) keeps conversations within their membership. [Reports and appeals](community/moderation.md) explain how to raise a concern.
 

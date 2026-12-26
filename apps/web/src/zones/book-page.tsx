@@ -66,7 +66,7 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
     return;
   const nodes = new Map<string, CompositionNode>();
   // A classification read with no eligible terms is still a scoped Books page.
-  let enabled = page.classifications !== undefined || !!visit.selection || !!visit.focus;
+  let enabled = page.classifications !== undefined || !!visit.selection;
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
     if (
@@ -79,6 +79,14 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
           (node.props.types.length === 1 && node.props.types[0] === 'schema:Book' && !!node.props.statisticLabel)))
     )
       enabled = true;
+  }
+  // A direct link to an ordinary list must retain the Zone's own reading sections.
+  if (!enabled && visit.focus) {
+    const focused = nodes.get(visit.focus);
+    enabled =
+      focused?.type !== 'TypeList' ||
+      !Array.isArray(focused.props.types) ||
+      focused.props.types.some((type) => type === 'schema:Book' || type === 'bf:Instance');
   }
   return enabled ? { visit, page, nodes } : undefined;
 }
@@ -127,7 +135,15 @@ export function restoreBookFocus(
       ? !section.querySelector('[data-page-read-state]')
       : ![...root.querySelectorAll('[data-page-read-state]')].some((state) => !state.closest('[data-book-section]')));
   if (options?.move !== false) {
-    const target = link ?? section ?? root;
+    // Mixed pages can include ordinary lists outside the Book sections.
+    const heading = !section && node && !subject ? root.ownerDocument.getElementById(node + '-title') : null;
+    const list = heading?.closest('[data-slot="type-list"]');
+    const mounted =
+      list && root.contains(list) && !list.closest('[hidden], [inert]') && !list.querySelector('[data-page-read-state]')
+        ? heading
+        : null;
+    if (mounted) mounted.tabIndex = -1;
+    const target = link ?? section ?? mounted ?? root;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: link ? 'nearest' : 'start', inline: 'nearest' });
   }

@@ -5,17 +5,8 @@ import type { Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-
-export type FeedPosition = {
-  boundary: string;
-  turn: number;
-  discovery: string | null | false;
-  following: string | null | false;
-  continue: string | null | false;
-  resume: { fingerprint: string; after: string } | null;
-  ratingQuestionRevision?: number;
-};
-export const FEED_CURSOR_BYTES = 32768;
+import { FEED_CURSOR_BYTES, FEED_RECENT_PRIVATE_LIMIT, isContentUuid, type FeedPosition } from './contract/index.ts';
+export { FEED_CURSOR_BYTES, type FeedPosition } from './contract/feed.ts';
 export const fingerprint = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export function feedBinding(
@@ -35,7 +26,7 @@ export function feedBinding(
       languages: languages.join(','),
       authority: fingerprint(actor),
       ...(kind === undefined ? {} : { kind }),
-      ...(stream === 'home' && kind === undefined
+      ...(stream === 'home' && kind === undefined && !selection.global
         ? { discoveryKinds: JSON.stringify(homeDiscoverySelection(kind).kinds) }
         : {}),
       ...selection,
@@ -43,16 +34,36 @@ export function feedBinding(
   };
 }
 
+// A fixed-size exact UUID and owner tag keep 64 keys small even when the
+// request also carries a full set of UTF-8 focus phrases.
+const privateOwners = ['semantic', 'content', 'commerce'] as const;
+function packObject(object: string) {
+  const [owner, id] = object.split(':');
+  const tag = privateOwners.findIndex((name) => name === owner);
+  if (tag < 0 || !isContentUuid(id)) throw new ProblemError('dependency_unavailable');
+  return tag + Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url');
+}
+
+function unpackObject(key: string) {
+  if (typeof key !== 'string' || !/^[012][A-Za-z0-9_-]{22}$/.test(key)) throw new Error();
+  const owner = privateOwners[Number(key[0])];
+  const id = Buffer.from(key.slice(1), 'base64url').toString('hex');
+  return owner + ':' + [id.slice(0, 8), id.slice(8, 12), id.slice(12, 16), id.slice(16, 20), id.slice(20)].join('-');
+}
+
 /** Each bounded part uses the existing encrypted, authenticated native envelope. The digest and
- * part/count bindings prevent splicing. Only owner positions are retained, never hydrated data. */
+ * part/count bindings prevent splicing. Retain only owner positions and bounded object keys, never hydrated data. */
 export async function encodeFeedCursor(
   tokens: KeyRing,
   binding: ListCursorBinding,
   position: FeedPosition,
   now: Date,
 ): Promise<string> {
-  const json = JSON.stringify(position);
-  const digest = fingerprint(position);
+  const wire = position.recentPrivate
+    ? { ...position, recentPrivate: position.recentPrivate.map(packObject) }
+    : position;
+  const json = JSON.stringify(wire);
+  const digest = fingerprint(wire);
   const bytes = Buffer.from(json).toString('base64url');
   const parts: string[] = bytes.match(/.{1,1800}/g) ?? [];
   if (parts.length > 12) throw new ProblemError('dependency_unavailable');
@@ -111,11 +122,13 @@ export async function decodeFeedCursor(
       }) ||
       (value.resume !== null &&
         (typeof value.resume?.fingerprint !== 'string' || typeof value.resume.after !== 'string')) ||
+      (value.recentPrivate !== undefined &&
+        (!Array.isArray(value.recentPrivate) || value.recentPrivate.length > FEED_RECENT_PRIVATE_LIMIT)) ||
       (value.ratingQuestionRevision !== undefined &&
         (!Number.isSafeInteger(value.ratingQuestionRevision) || value.ratingQuestionRevision < 1))
     )
       throw new Error();
-    return value;
+    return value.recentPrivate ? { ...value, recentPrivate: value.recentPrivate.map(unpackObject) } : value;
   } catch {
     throw new ProblemError('invalid_cursor');
   }

@@ -1,21 +1,41 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { BookCataloguePage, loadBookCatalogue, normalizeBookIsbn, readBookIsbn } from '../books/catalogue/route';
+import { loadBooksZone } from '../zones/directory/server';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export const Route = createFileRoute('/books')({
-  staticData: { publicCache: true },
-  validateSearch: (search): { isbn?: string } => {
+  preload: false,
+  shouldReload: true,
+  validateSearch: (search): { isbn?: string; view?: 'catalogue' } => {
     const isbn = typeof search.isbn === 'string' && normalizeBookIsbn(search.isbn);
-    return isbn ? { isbn } : {};
+    return isbn ? { isbn } : search.view === 'catalogue' ? { view: 'catalogue' } : {};
   },
-  loader: () => loadBookCatalogue(),
+  loaderDeps: ({ search }) => ({ lookup: !!search.isbn }),
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async ({ deps, location }) => {
+      const host = await loadBooksZone();
+      if (host.kind === 'zone' && !deps.lookup)
+        throw redirect({
+          to: '/zones/$id',
+          params: { id: host.id },
+          hash: location.hash,
+          replace: true,
+          headers: { 'cache-control': 'private, no-store' },
+        });
+      // A direct ISBN address is an explicit identifier lookup. Never display global shelves under a Zone.
+      if (host.kind !== 'builtin') return { locale: getLocale(), choices: [], host };
+      return { ...(await loadBookCatalogue()), host };
+    },
+  },
   head: ({ loaderData }) => ({
-    meta: [{ title: m.books_catalogue_title({}, { locale: loaderData?.locale ?? getLocale() }) }],
+    meta: [{ title: m.rw_home_books({}, { locale: loaderData?.locale ?? getLocale() }) }],
   }),
   component: () => (
     <BookCataloguePage
       {...Route.useLoaderData()}
+      catalogue={Route.useSearch().view === 'catalogue'}
       readIsbn={readBookIsbn}
       initialIsbn={Route.useSearch().isbn}
       router={useRouter()}

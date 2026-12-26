@@ -21,6 +21,7 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
+import { discoveryTuple } from './discovery-query.ts';
 import {
   currentDiscoveryCandidates,
   currentDiscoveryPrimaryCandidates,
@@ -424,7 +425,7 @@ function executeDiscoverySearch(
     // Directory capability is advertised on a ready Collection adapter. An omitted producer must not
     // reach filter admission or enumeration: missing Commerce listing operands are readiness.
     if (request.collectionDirectory !== undefined && !hasCollectionDirectoryCapability(registry)) throw ready();
-    const admitted = admitDiscoveryRequest(request, registry, release);
+    const admitted = admitDiscoveryRequest(request, registry, release, context.feedWindow?.outsideFocus);
     context = {
       ...context,
       ...(admitted.text === undefined ? {} : { textQuery: admitted.text }),
@@ -598,6 +599,41 @@ function executeDiscoverySearch(
           ? { collectionQuery: collectionDirectoryQuery(admitted.collectionDirectory) }
           : {}),
       };
+      // A Feed can revisit any previously consumed window. Retained Search cursors, in
+      // contrast, advance only the latest execution. Start each live window at the
+      // original ordered index key, under fresh scope, disclosure and work admission.
+      let feedAfter: (string | number | null)[] | undefined;
+      if (context.feedWindow) {
+        if (
+          request.cursor ||
+          request.kindPage ||
+          admitted.collectionDirectory ||
+          context.publishedHomeOrder ||
+          admitted.sort === 'rating'
+        )
+          throw invalid('/cursor');
+        const budget = context.feedWindow.candidateLimit;
+        if (budget !== undefined && (!Number.isSafeInteger(budget) || budget < 2 * admitted.limit + 1))
+          throw invalid('/limit');
+        if (context.feedWindow.after) {
+          let saved: unknown;
+          try {
+            saved = JSON.parse(context.feedWindow.after);
+          } catch {
+            throw invalid('/cursor');
+          }
+          checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+          if (
+            !Array.isArray(saved) ||
+            saved.length !== 3 ||
+            saved[0] !== digest ||
+            saved[1] !== checkedRegistryDigest ||
+            !discoveryTuple(saved[2], admitted.sort)
+          )
+            throw new ProblemError('search_restart_required');
+          feedAfter = saved[2];
+        }
+      }
       const nativePlan = compileDiscoveryCapture(
         {
           representation: 'discovery-v1',
@@ -607,6 +643,8 @@ function executeDiscoverySearch(
           sort: admitted.sort,
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
+          ...(feedAfter ? { after: feedAfter } : {}),
+          ...(context.feedWindow && admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}
@@ -616,11 +654,13 @@ function executeDiscoverySearch(
         release,
       );
       const home =
-        !hitCursor || homeCursor ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now) : undefined;
+        !context.feedWindow && (!hitCursor || homeCursor)
+          ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now)
+          : undefined;
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
       let homeAfter = home?.after;
-      const bookView = isBookViewRequest(request);
+      const bookView = !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
         config.readBookRankWindow &&
@@ -640,7 +680,8 @@ function executeDiscoverySearch(
       if (context.bookStockRank?.kind === 'borrow' && !terminalBook) throw ready();
       const terminal =
         terminalBook ??
-        (!observationOpened &&
+        (!context.feedWindow &&
+        !observationOpened &&
         kindPhysical === undefined &&
         !realmPopulation &&
         !admitted.collectionDirectory &&
@@ -698,6 +739,7 @@ function executeDiscoverySearch(
       const selectedIdentity = (key: DiscoveryUnionHit['key']) =>
         JSON.stringify([key.owner, key.kind, key.route, key.id]);
       const seen = new Set<string>();
+      const prior = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
       const bookCandidateChecks: BookPageDisclosureCheck[] = [];
@@ -769,7 +811,19 @@ function executeDiscoverySearch(
           lookahead = candidates.find((candidate) => candidate.key === key);
           if (!lookahead) throw ready();
         });
+        // A prior private activity may suppress a discovery. Consult that
+        // bounded set only after ordinary current disclosure, never as authority.
+        const recent = context.feedWindow?.recentObjects;
         const selected = selectCurrentPredicatePage(candidates, current, {
+          ...(recent && {
+            identity: (_candidate: DiscoveryEngineHit, hit: DiscoveryUnionHit | undefined) => {
+              if (!hit) return;
+              const object = `${hit.key.owner}:${hit.key.id}`;
+              if (!recent.has(object)) return predicateIdentity(hit.key);
+              prior.add(object);
+              return;
+            },
+          }),
           limit: remaining,
           exhausted: observedExhausted,
           seen,
@@ -783,6 +837,8 @@ function executeDiscoverySearch(
         return { selected, current };
       };
       let last: Extract<DiscoveryConsumerQuery, { status: 'queried' }> | undefined;
+      let feedFirst: DiscoveryEngineHit['sort'] | undefined;
+      let feedNext: DiscoveryEngineHit['sort'] | undefined;
       let consumed = 0;
       let examined = 0;
       let exhausted = false;
@@ -910,8 +966,12 @@ function executeDiscoverySearch(
           };
         }
         let preparedTraversal = !terminal && !home && queried.snapshot.kind === 'prepared';
+        let feedPrefix = false;
         scan: while (!terminal && !home) {
-          const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
+          const scanBound = Math.min(
+            taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit),
+            context.feedWindow?.candidateLimit ?? Infinity,
+          );
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
             const batch = await (bookView &&
             !refill &&
@@ -981,13 +1041,28 @@ function executeDiscoverySearch(
               window.exhausted,
               selectedCandidates === result.hits ? result.bookTerms : undefined,
             );
+            if (context.feedWindow && selected.consumed) {
+              feedFirst ??= selectedCandidates[0]!.sort;
+              feedNext = selectedCandidates[selected.consumed - 1]!.sort;
+            }
+            // Realm qualification can leave gaps between the selected and raw positions.
+            const lastUsed = selectedCandidates[selected.consumed - 1];
             consumed =
-              selected.consumed === 0 || selected.consumed === result.hits.length
+              !lastUsed || selected.consumed === selectedCandidates.length
                 ? window.examined
-                : window.positions[selected.consumed - 1]! + 1;
+                : window.positions[result.hits.indexOf(lastUsed)]! + 1;
             exhausted = consumed === window.examined && window.exhausted;
-            await coverage.consume(batch.execution, consumed, exhausted || hits.length === admitted.limit);
-            if (exhausted || hits.length === admitted.limit) break;
+            // A private item already delivered is a known match, not a missing
+            // index proof. Publish the remaining authorized prefix if the native
+            // scan budget is spent and the cursor can still advance.
+            feedPrefix =
+              !!feedNext &&
+              prior.size > 0 &&
+              prior.size + hits.length >= admitted.limit &&
+              (round === 2 || examined === scanBound);
+            const complete = exhausted || hits.length === admitted.limit || feedPrefix;
+            await coverage.consume(batch.execution, consumed, complete);
+            if (complete) break;
             const remaining = scanBound - examined;
             const size = taggedWorkEngineWindow({
               prepared: preparedTraversal,
@@ -1036,7 +1111,7 @@ function executeDiscoverySearch(
           }
           break scan;
         }
-        if (!terminal && !home && (!last || (!exhausted && hits.length < admitted.limit))) {
+        if (!terminal && !home && !feedPrefix && (!last || (!exhausted && hits.length < admitted.limit))) {
           // Advance actual finite preparation, never publish an empty cursor chain.
           if (repair) {
             await prepare(repair);
@@ -1274,32 +1349,51 @@ function executeDiscoverySearch(
           });
           const bookNext = (cursor: BookRankWindowCursor) =>
             encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
+          if (context.feedWindow && !exhausted && !feedNext) throw ready();
+          // A mixed Feed may consume only a prefix. Retain native ordered keys,
+          // never a visible row count or the end of an unconsumed selection.
+          context.feedWindow?.onPositions?.(
+            projected.hits.map(({ key }) => {
+              const candidate = selectedRaw.get(selectedIdentity(key));
+              if (!candidate) throw ready();
+              return JSON.stringify([digest, registryDigest(), candidate.sort]);
+            }),
+          );
+          if (context.feedWindow?.onFirst && !feedAfter && feedFirst) {
+            // Reopen at the original first identifier, including that item. The two
+            // nonempty tie-breakers sort strictly after empty strings, even for a
+            // descending identifier. Newer arrivals cannot push this window away.
+            const start = [...feedFirst.slice(0, -2), '', ''];
+            context.feedWindow.onFirst(JSON.stringify([digest, registryDigest(), start]));
+          }
           projected.next = exhausted
             ? null
-            : home
-              ? await home.cursor(homeAfter!)
-              : bookCursor
-                ? await bookNext(bookCursor)
-                : await encodeDiscoveryCursor(
-                    config.keys,
-                    binding,
-                    admitted.collectionDirectory
-                      ? {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: directoryNextAfter!,
-                        }
-                      : {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: [],
-                          retained: { execution: execution!.execution, consumed },
-                          ...(repair ? { repair } : {}),
-                        },
-                    now,
-                  );
+            : context.feedWindow
+              ? JSON.stringify([digest, registryDigest(), feedNext])
+              : home
+                ? await home.cursor(homeAfter!)
+                : bookCursor
+                  ? await bookNext(bookCursor)
+                  : await encodeDiscoveryCursor(
+                      config.keys,
+                      binding,
+                      admitted.collectionDirectory
+                        ? {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: directoryNextAfter!,
+                          }
+                        : {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: [],
+                            retained: { execution: execution!.execution, consumed },
+                            ...(repair ? { repair } : {}),
+                          },
+                      now,
+                    );
           const kindsNext = () =>
             home || remaining.length <= selected.length
               ? null
@@ -1361,7 +1455,7 @@ function executeDiscoverySearch(
           context.bookStockRank.retained({ queried, execution });
         }
         if (page.next !== null && (stockRank || terminalBook)) context.bookDisclosure?.continued?.(page.next);
-        retained = page.next !== null && !admitted.collectionDirectory;
+        retained = page.next !== null && !admitted.collectionDirectory && !context.feedWindow;
         return page;
       } catch (error) {
         failed = true;
