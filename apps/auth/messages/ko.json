@@ -438,7 +438,7 @@
   "auth_login_departure_description": "입력한 내용은 지워집니다. 떠나도 이미 보낸 로그인은 취소할 수 없습니다.",
   "auth_login_departure_heading": "로그인 페이지를 떠나시겠어요?",
   "auth_login_email": "이메일",
-  "auth_login_exit_website": "REZICS 홈으로 돌아가기",
+  "auth_login_exit_website": "REZICS로 돌아가기",
   "auth_login_heading": "로그인",
   "auth_login_help": "로그인 도움말",
   "auth_login_invalid_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",

@@ -118,6 +118,13 @@ export async function proposeStatement(pool: Pool, options: ProposalStatementOpt
 /** Allocate and validate a proposal inside its subject's command transaction. */
 export async function writeProposal(tx: CommandTransaction, transactionId: string, options: ProposalWriteOptions) {
   const sourceSet = await beginSemanticRecordSourceSet(tx);
+  const result = await appendProposal(tx, transactionId, options);
+  await sealSemanticRecordSourceSet(tx, sourceSet);
+  return result;
+}
+
+/** The enclosing command owns the source set until all changes to this slot have been recorded. */
+export async function appendProposal(tx: CommandTransaction, transactionId: string, options: ProposalWriteOptions) {
   const route = routeOf(options.subject)!;
   const subject = listed(await readSubjectRevision.run(tx, { route, subject_id: options.subject }))[0];
   if (!subject) throw new SubjectNotFoundError();
@@ -283,7 +290,6 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
       revision,
       release: options.release.release,
     });
-  await sealSemanticRecordSourceSet(tx, sourceSet);
   return {
     value: { candidate, revision },
     events: [
