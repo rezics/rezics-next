@@ -26,6 +26,7 @@ function projection(kind: string): object | undefined {
     board_id: null,
     parent_id: null,
     author_id: null,
+    published_by_delegate: false,
     head_id: null,
     first_post_id: null,
     title: null,
@@ -50,6 +51,11 @@ function projection(kind: string): object | undefined {
     decision_id: null,
     revision_restriction: null,
     revision_restriction_decision_id: null,
+    publication_place_id: null,
+    question: null,
+    published_at: null,
+    review_tag_ids: null,
+    platform_review_tag_ids: null,
   };
   switch (kind) {
     case 'board':
@@ -63,6 +69,9 @@ function projection(kind: string): object | undefined {
         first_post_id: uuid,
         title: '\u0001'.repeat(1024),
         thread_kind: 'discussion',
+        publication_place_id: uuid,
+        question: false,
+        published_at: timestamp,
       };
     case 'post':
       return {

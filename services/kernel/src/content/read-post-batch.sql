@@ -6,7 +6,7 @@ WITH input AS NOT MATERIALIZED (
 )
 SELECT 'post'::text AS kind, p.post_id AS id, p.thread_id AS thread_id,
        NULL::uuid AS board_id, p.reply_to_post_id AS parent_id,
-       p.author_account_id AS author_id, p.head_revision_id AS head_id,
+       p.author_account_id AS author_id, p.published_by_delegate, p.head_revision_id AS head_id,
        NULL::uuid AS first_post_id, NULL::text AS title,
        p.visibility AS visibility, p.security_revision::text AS security_revision,
        CASE WHEN p.availability = 'erased' THEN 'erased' ELSE p.head_availability END AS availability,
@@ -22,7 +22,7 @@ SELECT 'post'::text AS kind, p.post_id AS id, p.thread_id AS thread_id,
        p.revision_restriction, p.revision_restriction_decision_id
 FROM input i
 CROSS JOIN LATERAL (
-  SELECT p.post_id, p.thread_id, p.reply_to_post_id, p.author_account_id, p.head_revision_id,
+  SELECT p.post_id, p.thread_id, p.reply_to_post_id, p.author_account_id, p.published_by_delegate, p.head_revision_id,
          p.visibility, p.security_revision, p.availability, p.created_at, p.recorded_transaction_id,
          p.deleted_at, p.purge_started_at, p.purge_completed,
          h.availability AS head_availability, h.recorded_transaction_id AS head_recorded_transaction_id,
