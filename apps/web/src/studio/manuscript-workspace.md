@@ -42,7 +42,10 @@ to the same editor. Outline placement controls stay in Write mode. The preview u
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
 For a Gamebook, add a [reader choice](README.md#interactive-chapter-choices) at the caret with **Reader choice**
-or `/choice`. Edit it directly in the passage. The chapter draft stores the options and their rules.
+or `/choice`. You can create a private destination while editing the choice. **Add to Book** places
+that destination at the end of the draft outline immediately. Save and place the chapter that
+contains the choice separately. **Conditional passage** lets you vary the next paragraph based on a
+remembered decision, flag or counter. The chapter draft holds the text and rules together.
 
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
@@ -159,9 +162,10 @@ in the submitted pages. A preparation keeps its original entry when resumed. To 
 a new preparation.
 
 If a choice prevents publication, check the indicated placement, destination and body language.
-Translations can change the prose and option text. They must keep the same choice and option IDs,
-order, conditions, effects and outcomes. After editing a body, use that saved version in the
-outline before preparing again. The previous release stays available.
+Open [Translate](README.md#translate-decisions-and-passages) in the target draft to bring over
+the source decisions, conditions and effects while keeping existing translated text. Fill in
+missing alternatives, save and associate that version with the chapter language before preparing
+again. The previous release stays available.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,
