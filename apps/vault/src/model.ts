@@ -35,5 +35,5 @@ export function itemAudience(view: View, profile: string, item: string) {
 }
 
 export function references(value: Content) {
-  return [...(value.folder ? [value.folder] : []), ...(value.tags ?? []), ...(value.links ?? [])];
+  return value.links ?? [];
 }

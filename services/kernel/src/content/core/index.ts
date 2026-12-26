@@ -32,6 +32,7 @@ export {
   advanceFeedFrontier,
   canonicalFeedObject,
   feedCandidateBound,
+  feedDiscoveryBudget,
   feedHasReadyFrontier,
   feedLaneWidths,
   initialFeedPosition,

@@ -22,7 +22,7 @@ export async function delegatedAccount(tx: Query, id: string, account: string, d
      JOIN vault_profiles owner ON owner.id=e.owner
      JOIN vault_profiles contact ON contact.id=e.contact
      WHERE e.id=$1 AND e.role='takeover' AND e.status='granted' AND t.completed IS NOT NULL
-       AND contact.account=$2
+       AND contact.account=$2 AND owner.domain='independent' AND contact.domain='independent'
        AND NOT EXISTS (SELECT 1 FROM vault_devices d WHERE d.profile=e.contact AND d.id=$3 AND d.revoked)
      FOR SHARE OF e,t`,
     id,

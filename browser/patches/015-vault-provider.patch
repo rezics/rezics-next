@@ -1,0 +1,28 @@
+diff --git a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_service.cc b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_service.cc
+--- a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_service.cc
++++ b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_service.cc
+@@ -26,6 +26,7 @@
+ #include "extensions/browser/extension_registry_factory.h"
+ #include "extensions/browser/extension_util.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/constants.h"
+ #include "extensions/common/permissions/permissions_data.h"
+ #include "third_party/abseil-cpp/absl/functional/overload.h"
+ #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+@@ -39,6 +40,16 @@
+ 
+ bool ProxyMayAttachToHost(const Extension& extension,
+                           const url::Origin& origin) {
++  // Keep local Vault device verification on the platform authenticator.
++  // Respect the user's per-site extension switch even for this permission,
++  // which normally works without host access.
++  if (extension.id() == extension_misc::kRezicsVaultExtensionId &&
++      (origin.opaque() || origin.scheme() != "https" ||
++       origin.host() == "auth.rezics.com" ||
++       origin.host() == "vault.rezics.com" ||
++       extension.permissions_data()->IsUrlBlockedByUser(origin.GetURL()))) {
++    return false;
++  }
+   // Prevent the proxy from being active on policy blocked hosts.
+   //
+   // We do not consider user restricted hosts here because those require host

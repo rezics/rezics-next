@@ -1,14 +1,15 @@
 import { localCodeKey, separateCode } from './local-otp';
 import { identifier } from './content';
+import { credentialVersion } from './credentials';
 import { grantMessage } from './protocol';
-import { ownerOf, readContent, signContent } from './attestation';
+import { verifyPeer, ownerOf, readContent, signContent } from './attestation';
 import type { Edit, Entry, View } from './client';
 import type { Platform } from './ports';
-import type { Batch, Directory, Grant, Member } from './protocol';
+import type { Attachment, Batch, Directory, Grant, Member, Review } from './protocol';
 import { log, type Reader, type Replica, type Rows } from './storage';
 import type { Timeline } from './projection';
 import { writeAttachment } from './objects';
-import { at, context, ownBox, safeContent, type PreviewView } from './history';
+import { context, ownBox, safeContent } from './history';
 import { recipients, writable } from './sync';
 
 function byItem(entries: Entry[]) {
@@ -21,7 +22,30 @@ function byItem(entries: Entry[]) {
   return groups;
 }
 
-type Write = Edit & { restoredFrom?: string };
+export type Write = Edit & Pick<Entry, 'restoredFrom' | 'restoredFields'>;
+
+// Never let a caller attach an arbitrary historic key by naming a public
+// checksum. The parent, its signed descriptor and its matching scope must agree.
+async function retainedFile(timeline: Timeline, file: Attachment, item: string, parents: string[], id: string) {
+  if (file.vault !== timeline.directory.id || file.item !== item || !parents.includes(file.revision)) return;
+  const parent = await timeline.entry(file.revision);
+  const saved = parent?.value.file;
+  if (
+    parent?.deleted ||
+    !saved ||
+    saved.revision !== file.revision ||
+    saved.id !== file.id ||
+    saved.version !== file.version ||
+    saved.key !== file.key ||
+    saved.size !== file.size
+  )
+    throw Error('Review the current attachment before saving.');
+  const row = await timeline.revision(file.revision);
+  if (!row?.revision.chunks || row.revision.fileVersion !== file.version)
+    throw Error('The attachment manifest is unavailable.');
+  return { file: { ...file, revision: id }, chunks: row.revision.chunks };
+}
+
 export async function encryptEdits(
   host: Platform,
   profile: string,
@@ -32,12 +56,14 @@ export async function encryptEdits(
   localCodes?: Rows,
   reader?: Reader,
   check = () => timeline?.check(),
+  review?: Review,
 ) {
-  const batch: Batch = { id: crypto.randomUUID(), created: new Date().toISOString(), revisions: [] };
+  const batch: Batch = { id: crypto.randomUUID(), created: new Date().toISOString(), revisions: [], review };
 
   const current = byItem(view?.heads ?? []);
   for (const edit of edits) {
-    const { item, parents, restoredFrom } = edit;
+    const { item, parents, restoredFrom, restoredFields } = edit;
+    if ((restoredFrom || restoredFields) && !review) throw Error('Review a restore before saving.');
     if (!identifier(item) || new Set(parents).size !== parents.length) throw Error('Invalid item reference.');
     if (!writable(d, profile, item)) throw Error('You have read-only access.');
     const prior = timeline ? await Promise.all(parents.map((p) => timeline.describe(p))) : [];
@@ -46,6 +72,12 @@ export async function encryptEdits(
       (!parents.length && current.has(item))
     )
       throw Error('Review the item again before saving.');
+    if (
+      !edit.deleted &&
+      ((edit.value.kind === 'passkey' && (parents.length || restoredFrom)) ||
+        prior.some((e) => e?.value.kind === 'passkey'))
+    )
+      throw Error('Register a new passkey on the website.');
     const revision: Omit<import('./protocol').Revision, 'ciphertext' | 'keys'> = {
       id: crypto.randomUUID(),
       item,
@@ -59,14 +91,34 @@ export async function encryptEdits(
     if (!deleted && file) {
       const source = reader ?? timeline?.reader;
       if (!source) throw Error('Attachment storage unavailable.');
-      const result = await writeAttachment(source.objects, d.id, revision, file, check);
+      const retained =
+        timeline && 'revision' in file && (!restoredFrom || (restoredFields && !restoredFields.includes('file')))
+          ? await retainedFile(timeline, file, item, parents, revision.id)
+          : undefined;
+      const result = retained ?? (await writeAttachment(source.objects, d.id, revision, file, check, value.file?.id));
       value.file = result.file;
+      revision.fileVersion = result.file.version;
       revision.chunks = result.chunks;
     }
     value = await separateCode(host, profile, d.id, revision, value, localCodes);
     value = timeline ? await timeline.withSpent(value, item) : safeContent(value, []);
     const aad = context(d.id, batch, revision);
-    const content = await signContent(host, d, profile, item, aad, JSON.stringify({ value, deleted }));
+    const previous =
+      !deleted &&
+      (!restoredFrom || (restoredFields && !restoredFields.includes('secret'))) &&
+      parents.length === 1 &&
+      (value.secret || value.otpSecret || value.localOtp)
+        ? await timeline?.entry(parents[0]!)
+        : undefined;
+    const version = credentialVersion(revision.id, value, previous);
+    const content = await signContent(
+      host,
+      d,
+      profile,
+      item,
+      aad,
+      JSON.stringify({ value, deleted, credentialVersion: version, restoredFields }),
+    );
     const sealed = await host.seal(aad, content, recipients(d, item));
     batch.revisions.push({ ...revision, ...sealed });
   }
@@ -74,42 +126,23 @@ export async function encryptEdits(
   return batch;
 }
 
-export function restorable(view: View, profile: string, item: string, target?: Entry[], current?: Entry[]) {
-  if (target?.some((e) => e.destroyed || e.invalid || e.redacted) || current?.some((e) => e.invalid)) return false;
-  // Only a reader with complete history can distinguish a later creation from hidden history.
-  return (
-    !!target?.length ||
-    view.directory.owner === profile ||
-    view.directory.members.some((m) => m.id === profile && m.history && (m.item === null || m.item === item))
-  );
-}
-
-export function restorePlan(view: PreviewView, profile: string, moment: string, expected: string[], items?: string[]) {
-  return planRestore(view, profile, at(view, moment), expected, items);
-}
-export function planRestore(view: View, profile: string, past: Entry[], expected: string[], items?: string[]) {
-  const seen = new Set(expected);
-  if (seen.size !== view.heads.length || view.heads.some((e) => !seen.has(e.id)))
-    throw Error('The preview changed. Check the differences again.');
-
-  const plan: Write[] = [];
-  const present = byItem(view.heads),
-    historical = byItem(past);
-  for (const item of new Set(items ?? [...past, ...view.heads].map((e) => e.item))) {
-    const current = present.get(item) ?? [],
-      target = historical.get(item) ?? [];
-    if (!restorable(view, profile, item, target, current)) continue;
-    const parents = current.map((e) => e.id);
-    if (target.length === current.length && target.every((t) => parents.includes(t.id))) continue;
-    if (!target.length) {
-      if (current.some((e) => !e.deleted)) plan.push({ item, parents, value: current[0]!.value, deleted: true });
-    } else for (const e of target) plan.push({ item, parents, restoredFrom: e.id, value: e.value, deleted: e.deleted });
-  }
-  return plan;
-}
-
-export async function makeGrant(host: Platform, r: Replica, member: Member, timeline: Timeline): Promise<Grant> {
+export async function makeGrant(host: Platform, member: Member, timeline: Timeline): Promise<Grant> {
+  const r = timeline.replica;
   const { head, epoch, owner, id } = r.directory;
+  // The chooser shows local heads. Reboxing the last accepted head while a
+  // password change is pending would silently share the previous password.
+  if (r.pending.length) {
+    const pending = timeline.cache.get(r.pending.key);
+    if (
+      !member.item ||
+      pending?.checkpoint.length !== r.pending.length ||
+      Array.from(pending.heads.values()).some((e) => e.item === member.item)
+    )
+      throw Error('Sync the selected changes before sharing.');
+  }
+  if (await timeline.invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
+  await verifyPeer(owner, member);
+  timeline.check();
   const boxes = [];
   // The service accepts one atomic grant. Only the envelopes, never the complete
   // history, have to coexist in the request.
@@ -137,6 +170,7 @@ export async function makeGrant(host: Platform, r: Replica, member: Member, time
   }
   timeline.check();
   const proof = await host.attest(grantMessage(id, ownerOf(r.directory), member));
+  timeline.check();
   return { member: { ...member, proof }, head, epoch, boxes };
 }
 
@@ -152,6 +186,7 @@ export async function purgeLocal(
   if (kind === 'revision' && (await timeline.isHead(target)))
     throw Error('To erase a current version, destroy its item.');
   const lost = new Map<string, string[]>();
+  const replaced = new Map<string, Awaited<ReturnType<typeof writeAttachment>>>();
   const removedCodes = [];
   const survivors = log();
   for await (const b of timeline.reader.batches(r.pending)) {
@@ -164,12 +199,13 @@ export async function purgeLocal(
         continue;
       }
       const restoredFrom = rev.restoredFrom && lost.has(rev.restoredFrom) ? undefined : rev.restoredFrom;
-      if (restoredFrom === rev.restoredFrom && rev.parents.every((id) => !lost.has(id))) {
+      const reanchor = rev.fileVersion && lost.has(rev.fileVersion);
+      if (!reanchor && restoredFrom === rev.restoredFrom && rev.parents.every((id) => !lost.has(id))) {
         batch.revisions.push(rev);
       } else {
         const plain = await host.open(context(r.directory.id, b, rev), rev.ciphertext, ownBox(rev, r.directory.owner));
         const next = { ...rev, parents, restoredFrom };
-        const payload = await readContent(
+        let payload = await readContent(
           host,
           r.directory,
           r.directory.owner,
@@ -177,6 +213,26 @@ export async function purgeLocal(
           context(r.directory.id, b, rev),
           plain,
         );
+        if (rev.restoredFrom && !restoredFrom) {
+          // A retained copy no longer has a source after a local purge.
+          const data = JSON.parse(payload);
+          delete data.restoredFields;
+          payload = JSON.stringify(data);
+        }
+        // A never-published origin can be erased before its first upload.
+        // Start a new immutable file version on each surviving branch.
+        if (reanchor) {
+          const data = JSON.parse(payload);
+          const file: Attachment = data.value.file;
+          const replacement =
+            parents.map((p) => replaced.get(p)).find(Boolean) ??
+            (await writeAttachment(timeline.reader.objects, r.directory.id, rev, file, () => timeline.check()));
+          replaced.set(rev.id, replacement);
+          data.value.file = { ...file, revision: rev.id, version: replacement.file.version, key: replacement.file.key };
+          next.fileVersion = replacement.file.version;
+          next.chunks = replacement.chunks;
+          payload = JSON.stringify(data);
+        }
         const aad = context(r.directory.id, b, next);
         const signed = await signContent(host, r.directory, r.directory.owner, rev.item, aad, payload);
         batch.revisions.push({ ...next, ...(await host.seal(aad, signed, recipients(r.directory, rev.item))) });

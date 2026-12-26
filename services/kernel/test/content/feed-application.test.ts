@@ -703,7 +703,7 @@ test('current question, kind and Realm intersect the three bounded Home lanes an
 });
 
 test('one renderer keeps page 20, candidate 160, Continue 6 and no all-candidate fallback', () => {
-  expect(feedCandidateBound(7, 7, true)).toBeLessThanOrEqual(FEED_CANDIDATE_LIMIT);
+  expect(feedCandidateBound(20, 7, true) + 3 * 7 + 11).toBe(FEED_CANDIDATE_LIMIT);
   const lanes: Record<'continue' | 'following' | 'discovery', FeedLaneCandidate[]> = {
     continue: [{ item: item('continue', 'a') }, { item: null, after: 'skip' }],
     following: [{ item: item('following', 'a') }],
@@ -749,7 +749,9 @@ test('Explore stays within the total read allowance on sparse selections and reo
         },
       },
       discovery: {
-        async page({ limit, focus, cursor, global }) {
+        async page({ limit, candidateLimit, focus, outsideFocus, cursor, global }) {
+          expect(candidateLimit).toBe(63);
+          expect(outsideFocus).toBe(focus ? undefined : 'architecture');
           expect(global).toBeTrue();
           inputs.push([focus, limit, cursor]);
           return focus
@@ -775,12 +777,12 @@ test('Explore stays within the total read allowance on sparse selections and reo
   await app.list(user, { ...query, cursor: head.next! }, 1, ['en']);
   await app.list(user, { ...query, cursor: head.replay! }, 1, ['en']);
   expect(inputs).toEqual([
-    ['architecture', 10, undefined],
-    [undefined, 10, undefined],
-    ['architecture', 10, 'topic-next'],
-    [undefined, 10, 'broad-next'],
-    ['architecture', 10, 'topic-start'],
-    [undefined, 10, 'broad-start'],
+    ['architecture', 20, undefined],
+    [undefined, 20, undefined],
+    ['architecture', 20, 'topic-next'],
+    [undefined, 20, 'broad-next'],
+    ['architecture', 20, 'topic-start'],
+    [undefined, 20, 'broad-start'],
   ]);
   await expect(app.list({ kind: 'anonymous' }, query, 1, ['en'])).rejects.toMatchObject({
     code: 'authentication_required',
@@ -788,4 +790,51 @@ test('Explore stays within the total read allowance on sparse selections and reo
   await expect(app.list(user, { ...query, stream: 'following' }, 1, ['en'])).rejects.toMatchObject({
     code: 'invalid_request',
   });
+});
+
+test('signed Home fills unused places and resumes Discovery at the exact consumed key', async () => {
+  const user = {
+    kind: 'account' as const,
+    accountId: '00000000-0000-4000-8000-000000000001',
+    scopes: ['follow:list', 'library_entry:list', 'progress_session:list'],
+  };
+  const base = ports();
+  const app = createFeedApplication(
+    ports({
+      cursor: {
+        ...base.cursor,
+        encode: async (_, __, ___, position) => JSON.stringify(position),
+        decode: async (_, __, ___, cursor) => JSON.parse(cursor),
+      },
+      continuation: { page: async () => ({ subjects: [], next: null }) },
+      following: {
+        page: async () => ({
+          candidates: ['a', 'b', 'c', 'd'].map((id) => ({ item: item('following', id) })),
+          next: false,
+        }),
+      },
+      discovery: {
+        async page({ limit, candidateLimit, cursor }) {
+          expect(limit).toBe(20);
+          expect(candidateLimit).toBe(82);
+          const start = Number(cursor ?? 0);
+          return {
+            candidates: Array.from({ length: limit }, (_, index) => ({
+              item: item('discovery', 'd' + (start + index)),
+              after: String(start + index + 1),
+            })),
+            next: String(start + limit),
+          };
+        },
+      },
+    }),
+  );
+  const head = await app.list(user, {}, 1, ['en']);
+  expect(head.feedItems).toHaveLength(20);
+  expect(head.feedItems.filter((row) => row.source === 'following')).toHaveLength(4);
+  expect(JSON.parse(head.next!).recentPrivate).toEqual(['semantic:a', 'semantic:b', 'semantic:c', 'semantic:d']);
+  const next = await app.list(user, { cursor: head.next! }, 1, ['en']);
+  expect(next.feedItems.map((row) => row.id)).toEqual(
+    Array.from({ length: 20 }, (_, index) => 'discovery:d' + (16 + index)),
+  );
 });

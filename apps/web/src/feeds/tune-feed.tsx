@@ -50,6 +50,7 @@ export function TuneFeed({
   elsewhere,
   selected,
   interests,
+  hasLearning,
   clearLearning,
   home,
   busy,
@@ -65,6 +66,7 @@ export function TuneFeed({
   elsewhere: { id: string; phrases: string[] }[];
   selected: Candidate | undefined;
   interests: (draft: Tuning) => Interests | undefined;
+  hasLearning: (draft: Tuning) => boolean;
   clearLearning: (draft: Tuning) => void;
   home: { stream: 'home' | 'following'; select: (id: string, created?: NewMix) => void } | undefined;
   busy: boolean;
@@ -398,7 +400,7 @@ export function TuneFeed({
                       <NativeSelectOption value="shared">{m.feeds_tune_shared()}</NativeSelectOption>
                     </NativeSelect>
                   </label>
-                  {!!interests(draft)?.size && learning !== 'off' && (
+                  {learning !== 'off' && hasLearning(draft) && (
                     <Button
                       variant="outline"
                       size="sm"

@@ -5,19 +5,53 @@ Vault is available under [AGPL-3.0-only](../LICENSE). The [clients](../apps/vaul
 are in the same public repository. There are no subscription tiers or per-device, item or history
 quotas. A self-hosted installation depends on the resources and request limits of its host.
 
-A person can use Vault offline without an account. Sync is optional. Self-hosted sync can use an
-independent OpenID Connect provider. [REZICS-hosted sync](../services/vault/identity.md#rezics-account)
-is a closed beta. Each participant needs an active account and a direct Vault grant, including an
-emergency contact using a delegated profile. The owner also needs current access for a takeover.
-An invitation to share a vault cannot provide beta access. When access ends, the service rejects
-existing approvals and sessions. A later grant requires new pairing. The device keeps local copies,
-unpublished edits and offline backup and recovery.
+## Protection and sign-in
+
+An eligible user signs in to REZICS Account and starts in **Personal**. Create that vault once
+per account profile. A first save requires no Vault passkey, password, recovery kit or device
+enrollment. Honor Account's own security policy. The hosted manager and bundled browser can
+approve their installation through a matching signed-in session. Other hosts display a device
+code for approval. Keep setup for additional protection outside the first-save path.
+
+| Profile | Access on a replacement device | Who can recover the key |
+| --- | --- | --- |
+| Account | Sign in to the same eligible account | Hosted Sync has custody of separate content and signing secrets |
+| Independent | Pair the same account, then use a local protection method, an enrolled approver or the saved RV1 code | The user and explicitly authorized recovery devices or contacts |
+| Local | Import a protected copy or pair with the chosen self-hosted server | The same independent protection rules apply, even without an account |
+
+Use one profile and key identity per protection domain. Each can own several vaults. Bind a
+profile's address to its domain and both public keys. Check that binding on every recipient,
+directory and backup. Keep grants, devices, organization, recovery, exports and sync sessions in
+their original domain. A profile switch locks the old installation. It never moves old ciphertext,
+history or readers into a new trust relationship. A backup password on an account profile
+leaves hosted recovery enabled. Choose independent protection before saving material that must
+stay outside hosted custody. Removing a copy cannot retract secrets already disclosed elsewhere.
+
+**Trust boundary.** With its database and custody keys the hosted service can read account
+vaults and sign for their owners. Separate the two keys and keep both outside database backups.
+For independent vaults, generate key material on the client. Account recovery and both custody
+keys together provide no decryption path. This guarantee assumes trustworthy client software,
+verified recipient keys, protected devices and strong independent recovery material. An operator
+who can replace a Web client could capture secrets as the user enters them. For independence
+from the Web delivery channel, use a separately verified installed client. A compromised
+endpoint, authorized recipient or old export can retain plaintext. Sync can observe delivery
+metadata and delay or withhold updates.
+
+[Hosted sync](../services/vault/identity.md#rezics-account) is a closed beta. Each participant
+needs an active account and direct Vault grant, including an emergency contact. An invitation
+cannot provide beta access. The owner also needs current access for a takeover. Loss of access
+invalidates approvals and sessions. A later grant requires new pairing. Encrypted local copies
+and unpublished edits remain. Without a previously prepared offline method an account profile
+needs renewed access to open them. Local use is available without sign-in. Self-hosted sync
+uses independent protection and its own OpenID Connect provider.
+
+## Storage and delivery
 
 A device commits an encrypted operation locally before reporting success. An interrupted upload
 retries the same operation identity.
 Each vault orders accepted batches independently. A delayed edit joins the timeline when accepted.
 Keep every conflicting head until an explicit merge names the parents it replaces. A page of changes
-ends at a whole commit. A locked client can receive ciphertext. Unlocking never depends on the network.
+ends at a whole commit. A locked client can receive ciphertext. A local unlock method works offline.
 
 Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch. Each
 transaction checks the prior manifest before updating the changed records and cursor together.
@@ -46,10 +80,16 @@ views and invalidates outstanding reads.
 
 ### Local profile identity
 
-Each installation has one local Vault profile. Show its nickname or short ID and any paired account when
+Hosted Web and the bundled component isolate browser accounts and protection choices in
+separate stores. Standalone installations keep a separate account, independent and local slot.
+An occupied account slot stays bound to its original identity until explicitly cleared.
+Show its nickname or short ID and any paired account when
 reviewing a login or choosing where to save. Provide the full ID in the unlocked profile menu.
 An optional nickname identifies this local copy only. Seal it under the local index key with its
-own context bound to the profile and device. Compare the prior value and manifest on writes.
+own context bound to the profile and local copy. The copy ID stays on that installation.
+Revoking a sync device rotates its delivery identity while preserving local names, site
+exceptions and custody of separately saved destruction codes. Import creates a new copy ID.
+Compare the prior value and manifest on writes.
 Exclude it from sync, portable backups, tab titles and the locked interface. An unreadable
 nickname falls back to the short ID and can be replaced or removed after unlocking.
 
@@ -61,22 +101,30 @@ Disconnect clears the pairing session and locks Vault while preserving the local
 
 ### Login library
 
-The bundled Browser manager opens **Logins** on its plain address. Standalone Vault keeps its
-per-vault **All items** landing page. Both expose **Logins** above that scope. Search current
-Login, Password and Website summaries across readable vaults. Use the parsed host and port for
-website matches. Exclude URL credentials, paths and queries from this index. Keep searches and
-selections in the unlocked manager only. Selecting a result opens the source vault and item
-together. A conflict opens the item’s version review. This library grants no website access.
+A **Login** is an account. Keep its title, address, username, notes, files and links together.
+Create each password, passkey, authenticator and recovery-code set as a separately versioned
+item. Other keys and certificates can also link to a login. A form that creates a login with
+a password and authenticator writes all three in one operation. Keep the minimal account
+context on each method so a password-only reader can use it. No link conveys authority.
+A passwordless login is valid. Multiple methods of the same type remain separate choices.
 
-Use the same field requirements for **Incomplete logins**, manual editor guidance and
-website matching. Check only the saved HTTPS origin, a nonblank username and the
-password presence flag on a single current Login summary. Never infer HTTPS from a
-bare host. Keep manual saves available. Keep conflicts, deleted items, other item types
-and site policy separate. Completing the fields does not establish that the credential
-works, authorize a website or fill a form.
+Only one current matching password may appear inline with the login. Changing the account
+address or username never retargets a credential. Check the credential's own username and
+HTTPS origin against a visible account before filling. Suppress ambiguous, deleted or mismatched
+accounts. When an item-only grant omits the account, match the granted credential itself.
+Require review for every website action. See [website providers](../apps/vault/PROVIDERS.md)
+for supported platforms and platform-specific registration, verification and cancellation.
+
+The bundled Browser manager opens **Logins** on its plain address. Standalone Vault opens
+**All items** in the selected vault. Search readable summaries across vaults by title, account,
+vault, folder and host with port. Exclude URL credentials, paths and queries from this index.
+Keep searches and selections in the unlocked manager. Open a result in its source vault. Route
+conflicting versions to review. **Incomplete logins** and manual guidance use the saved HTTPS
+origin, username and credential presence. Never infer HTTPS from a bare host or contact the
+site to check a saved login. Manual-only items can stay incomplete.
 
 Browser Logins and Settings share the installation’s encrypted site exceptions. Only a
-single current Login with an explicit HTTPS origin can offer an exception change from
+single current account or linked password with an explicit HTTPS origin can offer an exception change from
 its details. This is a profile preference across all matching accounts, independent of
 write access to an item. Exclude delegation. Show the origin and local profile for review.
 A matching active website request owns its own controls. Confirm both blocking and
@@ -105,7 +153,7 @@ before writing. After saving, check the original request again. If it ended, con
 save for the original site separately from any newer request, even on the same origin.
 Never transfer a shortcut or consent to the new page.
 
-Keep unresolved versions out of site filling. Match only readable, live Login summaries
+Keep unresolved versions out of site filling. Match only readable, live linked passwords
 for the exact origin with current item or vault access. Count a conflict once per item,
 even if several branches match. For site creation, include matching conflict usernames
 in the separate-login decision and recheck profile, vault, epoch, audience, access and
@@ -126,7 +174,8 @@ other readers and standby contacts. Restoring into a shared vault could expose a
 to newer members without history. A restored login can only offer a separate review
 of that exact active child revision within the current request. Apply ordinary fill checks.
 
-A password-only update starts with an empty field on a single writable HTTPS Login. Bind
+A password-only update starts with an empty field on a single writable HTTPS
+password method. Bind
 the selection to its profile, vault, item, revision, origin, username, folder, access epoch
 and audience. Check the current selection again after reads. Append a revision using the
 current full item with only the password replaced. Saving never fills the site.
@@ -141,21 +190,17 @@ to distinguish choices. Keep the same reference in review, reveal its full value
 focus and copy the full value on activation. Allow search by prefix or full ID.
 
 Keep password results and undo attached to the selected item while its revision reloads.
-Immediate undo selects only the direct parent of the saved change. **Recover password**
-in unlocked login details or the empty password editor offers dated choices from the
-latest 50 history batches for that item. Use the same eligibility checks for both paths.
-A site request can open recovery for the selected login. Keep the choice local to that
-account if the page request ends. Recovery grants no site action. Follow only a continuous single-parent chain written by the owning profile with
-the same item, exact username and HTTPS origin. Stop at a merge, deletion, invalid, destroyed
-or unreadable revision. Dates describe item versions. Never compare or display historical
-passwords in this flow.
+Use the encrypted summary index to follow distinct credential versions, 25 at a time.
+An edit that keeps the same password and matching scope retains the opaque version ID. A rotation
+or explicit restore starts a new version. The index links directly to the previous visible version,
+even after hundreds of note edits. A hidden or erased parent, deletion, account change, different
+origin, author change or merge stops the shortcut. Discard derived pointers and rebuild them on a
+new visibility generation.
 
-Use summaries for selection. On explicit confirmation recheck the selected revision, date
-and distance, then read only the selected and current entries. Keep the current fields and
-append a password-only edit. Grant no website action. Require a writable personal login
-without other readers, standby access or delegation. Keep shared, older and conflicting
-versions in full History review. A member added without historical access could otherwise
-receive an old password through an ordinary update.
+**Recover password** offers dates for the selected account, without displaying old values. Resolve
+the exact current and earlier records only after confirmation. Update just the password, retain all
+other fields and offer no website action. Site shortcuts require a writable personal login with no
+other readers, standby access or delegation. Inspect other changes in History.
 
 Keep sign-up and returning-login consent separate. A new site login can offer sign-up for
 its initial saved revision during the same live document request. A rejected sign-up may
@@ -170,19 +215,30 @@ email and new-password hints, and can repeat the password in a second new-passwo
 Reject incompatible roles or nonempty inputs before writing any field. Check emptiness with
 native constraint validation on detached controls. Never read input values or submit a form.
 
-### Folders and Authenticator
+### Organization and Authenticator
 
-Folders are ordinary versioned items. Keep parent links inside a vault, reject moves into descendants
-and require users to move children before deleting a folder. Retain access to visible items when a
-share omits its parent or concurrent moves create a cycle. Browse the folder library or open a
-folder to see its immediate children. A folder’s code count also includes its descendants.
+Item type describes the content. Categories and saved filters are views over currently
+readable items. A missing passkey in a view means only that none is visible. Use one optional
+folder and any number of tags per scope. Keep a favorite and saved searches private. A personal
+folder, tag or favorite works even on a read-only share. Store these records in a separate
+owner-only encrypted log identified by the active profile. Include it in sync and backups,
+outside the list of user vaults. Forbid grants on this log. A shared folder or tag belongs to
+the team's log and needs vault-wide write authority. Neither grants access to its contents.
+
+Version labels, placements and individual tag memberships independently. A label edit never
+revises a password or file. A new item and its initial personal placement commit locally
+together. Keep unseen concurrent tag additions when removing observed memberships. Surface
+incompatible moves and cycles for repair without hiding the affected items. Reject a move
+into a descendant and require an empty folder before deletion. Removing a tag preserves the
+items. A filter that required the removed tag must not start returning unrelated items.
 
 Open Authenticator directly with `#authenticator`. The address carries no item, account or folder
 identifiers. When setup requires a first vault, return to Authenticator after the destruction code
-is acknowledged. Use the new vault as the default destination for the first code. Show current standalone TOTP records and codes attached to other items across every
-readable vault. Exclude trash, erased values and unverified revisions. Distinguish conflicts,
-same-name accounts and same-name folders by version and path. Search and filter offline. Keep a
-code with its source item when moving, editing or sharing it. Only the visible page needs setup
+is acknowledged. Use the new vault as the default destination for the first code. Show current
+standalone and linked TOTP records and codes attached to other items across every readable vault.
+Exclude trash, erased values and unverified revisions. Distinguish conflicts, same-name accounts
+and same-name folders by version and path. Search and filter offline. A linked authenticator has
+its own placement and readers. An embedded code follows its item. Only the visible page needs setup
 keys. Hiding the codes drops them. Opening a login from the grid also requires its full details.
 
 ### History and attachments
@@ -191,18 +247,43 @@ History covers complete item contents, relationships, folders and trash. List 50
 Use local delivery positions to index the set of live branches between successive edits to an item.
 Resolve each selected point against the accepted prefix and any applicable pending edits. Invalid
 edges cannot hide a verified parent. Erased markers keep their edges. A commit selection keeps its
-identity across sync. A time selection keeps its cutoff. Pending edits use their local creation time
-until the server assigns a recorded time. Review changes and restore by adding a new batch.
+identity across sync. A time selection keeps its cutoff. A date in a synced vault selects the latest
+accepted commit recorded at or before that instant. Show pending edits in a separate list and
+preserve their creation times after acceptance. An offline-only vault uses durable local order
+and the device's creation time. Each timeline covers one vault.
+
+Undo targets one operation. Restore its immediate parents or move its new items to trash.
+Preserve later edits, unresolved branches and unavailable items. In a historical view use the
+relationships and shared locations from that point. The final review identifies each resulting
+branch by its saved title and account, including a change of website. Keep private URL paths
+out of the recipient list. A field restore can bring back a title,
+notes, custom fields, links or an attachment while keeping the other current values. A password
+rotation has its own history. Restore a password separately. A whole-vault preview keeps later
+creations unless explicitly included. Restoring appends a commit and preserves prior versions.
+
+When moving an account to Trash, review which related items will move with it. Only methods
+deleted in that same operation qualify for grouped return. Never recreate a removed passkey
+through Trash, Undo or time travel. Preserve live passkeys and spent recovery codes. Removing a
+credential locally cannot invalidate a registration at its website.
+
+Show each destination and its current readers and standby recipients before publishing restored
+material. Anyone who might gain an old value requires explicit confirmation. Bind the decision to
+the source, scope, parent revisions, profile, owner, protection boundary and recipient keys. Include
+the accepted prefix for whole-vault decisions. Recheck after preview, before queue delivery and in
+the commit transaction. Stop a stale restore and retain its encrypted draft for private review.
 Current authorization, revocation, spent recovery codes, external validity and destruction always
 prevail. A new member gets current and future contents
 by default. Sharing history is a separate choice. No credential, title, URL or relationship is needed
 in server plaintext. Item identities, recipient keys, timing and traffic sizes are observable metadata.
 
-Keep attached files available offline as separate encrypted 256 KiB chunks. Each file revision gets
-a fresh key. Authenticate the vault, item, revision, file ID, length and chunk position. Bind the
-ordered ciphertext digests to the signed revision. Verify downloaded ciphertext even while locked.
-Resume missing parts independently and publish the complete object with its commit. Access follows
-the revision envelope. Re-encrypt a restored file so erasing the earlier version leaves it readable.
+Keep attached files available offline as separate encrypted 256 KiB chunks. An attachment has a
+stable ID and immutable versions. Replacing the bytes, restoring a file or copying across protection
+boundaries creates a fresh version and key. Authenticate the vault, item, file version, attachment ID,
+length and chunk position. Bind the ordered ciphertext digests and file version to each signed revision.
+An edit that retains its direct parent's file can reuse the encrypted chunks within the same item.
+Verify downloaded ciphertext even while locked. Resume missing parts independently and publish
+the complete object with its commit. Each read needs a live envelope for the requested revision.
+Erase the bytes with their last reference, even when the original upload was erased first.
 
 The owner's separate destruction authorization binds the exact operation. Normal editing or account
 recovery cannot grant it. A restored service must reconcile destruction before admission. Copies already
@@ -210,8 +291,10 @@ decrypted or exported by another person cannot be recalled. Keep a separately pr
 
 ## Roles and visibility
 
-A device key, optional local password or recovery code opens the profile on a trusted client. The account session can
-retrieve ciphertext, ask an enrolled device for help and cancel its own request. Vault and access
+A fresh authorized account session can release only its account-managed keys. In the independent
+domain a session can retrieve ciphertext, ask an enrolled device for help and cancel its own
+request. Local verification, an authorized device or independent recovery must supply the key.
+Vault and access
 mutations additionally require the profile's signature over the device, request
 method, target and body digest. Device revocation stops delivery, including streams, independently of
 profile access on other devices. A signed, encrypted device name binds to its profile and device ID.
@@ -232,15 +315,22 @@ decrypt an item can also copy it. This release does not offer non-exportable del
 
 ## Device unlock
 
-Offer **Use my device lock** first on supported hosted installations and **Use a separate master
-password** as an explicit choice. Keep standalone offline creation and independent OIDC sync.
-After [Account sign-in](accounts.md#passwordless-accounts-and-device-approval), a previously enrolled
-installation opens its matching profile within the platform's unlocked window. Avoid another REZICS
-prompt. Honor local verification when the system requires it. Explicit lock, device lock, idle timeout,
-sign-out and account switch close views, clear in-memory secrets and stop autofill. A refreshed session
-cannot undo a lock. Explicit device unlock remains available offline.
+After [Account sign-in](accounts.md#passwordless-accounts-and-device-approval), prepare a
+screen-lock binding on supported signed-in native installations without interrupting first use.
+Use it for local verification, including system credential requests. A missing or unsupported
+hardware store leaves account sign-in available. On disconnect or observed ticket invalidation,
+remove the temporary binding. Keeping device unlock after disconnecting requires explicit
+enrollment. An offline installation cannot learn of remote revocation until it reconnects.
 
-Generate a random profile key on the client. Store a separate locally protected wrapping on each
+Explicit lock, device lock, idle timeout, sign-out and account switch close views, clear
+in-memory secrets and stop autofill. A refreshed session cannot undo an explicit lock. A
+provider request requires fresh verification even if the manager is open. Keep registration
+and assertion inside the authenticated provider. Never return private passkey material through
+ordinary entry reads, preview or history APIs. A registration needs local persistence before
+the provider answers and publication before another device can use it.
+
+For independent protection offer **Use my device lock** on supported installations or
+**Use a separate master password**. Generate a random profile key on the client. Store a separate locally protected wrapping on each
 installation. Device-only profiles have no password wrapping. Never synchronize local wrapping keys,
 approval secrets or sessions in a backup. Prefer device-only Keychain and Secure Enclave, hardware-backed
 Android Keystore or TPM protection. Web may use a dedicated Vault credential with WebAuthn PRF plus
@@ -248,7 +338,7 @@ an installation-local key. Keep PRF output local even during WebAuthn response s
 accept a synced login passkey as the only decryption key. On unsupported installations offer temporary
 approved access or a separate master password. Do not silently fall back to unprotected disk storage.
 
-Confirm the independent RV1 recovery copy outside Vault. Verify local reopen and recovery before
+Confirm the full saved RV1 recovery code before publishing a new independent profile. Verify local reopen and recovery before
 removing password protection. Conditionally replace the synchronized protection state and preserve
 unpublished edits, history and independent grants. Stale offline writes cannot silently reinstate an old
 wrapper. Previously exported archives and offline devices retain their old unlocking paths.
@@ -274,15 +364,18 @@ until the provider rotates that key. Never use a code inside Vault as its own in
 
 ## Recovery authority
 
-Account controls pairing, the local device or optional master password unlocks the profile, and
-a vault's destruction code authorizes erasure. Saving the independent
-profile recovery code requires confirming the last four characters. Account recovery restores
-the original account's pairing ability. It cannot supply a profile key. On a replacement device,
-pair to the original account and server before using that code. Offline recovery instead requires
-a local profile or a portable backup. Restoring with a code verifies the archive before saving
-a new device or password wrapper. Without any decryption path, explain that the old data cannot be recovered. Keep the original archive and the code in separate places.
+Account recovery can reopen managed vaults. A managed export needs the separately configured
+backup password to open offline. Its password never replaces the server's recovery method.
+Save the automatically created Personal vault's destruction code from its creating installation.
+It stays outside Sync and portable exports. Other vaults and the private organization log have
+their own destruction codes. A recovered account cannot regenerate any of them.
 
-A device can opt in to [trusted recovery](../apps/vault/README.md#trusted-devices).
+In the independent domain Account recovery restores pairing only. On a replacement device pair
+to the original account and server before using an RV1 code. Offline recovery requires a local
+profile or portable backup. Verify the archive before saving a new device or password wrapper.
+Keep the archive and code separately. Without a surviving decryption path the data is lost.
+
+An independent device can opt in to [trusted recovery](../apps/vault/README.md#trusted-devices).
 In separate password mode, enrollment requires a master password check and a different approval passphrase. The installation
 keeps two random keys protected by that passphrase. One signs approvals, the other opens a separate
 server-held encrypted copy of the profile key after fresh account pairing on that installation.
@@ -301,7 +394,7 @@ protection state, invalidates pending requests and leaves the original recovery 
 
 [Emergency access](../apps/vault/EMERGENCY.md) is optional. Invitation, acceptance, owner confirmation
 and a timed claim are distinct steps. Server time governs the waiting period. The owner can deny
-until the claim commits. A read grant covers current and future versions of one vault. Full takeover
+until the claim commits. A read grant covers current and future versions of one vault. Full takeover in the independent domain
 can replace the synced profile protection, then authorize a separate installation through the contact's
 own account. The service checks that delegation on every request. It grants no REZICS Account session
 for the owner. The service must enforce withholding of sealed keys before release. An administrator
@@ -310,11 +403,9 @@ released key. No tier or subscription controls these paths.
 
 ## Sync, conflict and recovery
 
-The first device creates a local profile, saves the recovery code and separately stores a destruction
-code for each vault. Connecting publishes that profile's vaults to the chosen server. Another device
-pairs through the browser and unlocks the profile locally. The device can resume profile setup after
-an interrupted connection using the session from that approval. The client seals the device session
-to the profile and omits it from portable backups. While running, listen for change hints, poll every minute,
+Pair each device in its selected domain. An approved session can resume interrupted setup.
+The client seals the device session to the profile and omits it from portable backups.
+While running, listen for change hints, poll every minute,
 and catch up on unlock, foreground, reconnect, local edits or Sync now. The displayed timestamp is the
 last successful round trip. One request checks the profile, available vaults and paired devices.
 The server sends an immediate hint when the event stream opens. After five seconds without data
@@ -370,8 +461,8 @@ revision through a parent or restore source stay with it. Unrelated batches cont
 Recover them into a new private vault. Each retained edit becomes an independent item for review.
 References to inaccessible source items can remain unresolved.
 
-Export a protected copy outside the app. The v2 JSON archive streams batches and encrypted chunks
-one record at a time. Import on an empty device authenticates the full archive before staging records,
+Export a protected copy outside the app. The v3 JSON archive streams batches and encrypted chunks
+one record at a time, including each file version once. Import on an empty device authenticates the full archive before staging records,
 then verifies each revision and attachment before promoting the copy in one transaction. The archive includes encrypted content, version history, unsent work
 and visible sharing metadata. A restore assigns a fresh device identity. The Android
 [backup rules](https://developer.android.com/identity/data/autobackup) disable automatic backup and
@@ -403,7 +494,7 @@ requires the [separate database and journal procedure](../services/vault/README.
 
 ## Master passwords across devices
 
-Changing the master password works offline. Use the new password on this device immediately.
+Changing an independent master password works offline. Use the new password on this device immediately.
 Save the last synchronized protection version with the change. Leave the old
 wrapper out of local retry metadata and new exports. When the server still has that version, an
 unlocked device publishes the new wrapper with a conditional write. A matching wrapper on the

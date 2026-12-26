@@ -1,0 +1,159 @@
+diff --git a/chrome/common/extensions/api/web_authentication_proxy.webidl b/chrome/common/extensions/api/web_authentication_proxy.webidl
+--- a/chrome/common/extensions/api/web_authentication_proxy.webidl
++++ b/chrome/common/extensions/api/web_authentication_proxy.webidl
+@@ -125,6 +125,9 @@
+ // software running on a remote host intercept Web Authentication API
+ // (WebAuthn) requests in order to handle them on a local client.
+ interface WebAuthenticationProxy {
++  // Reserved for the bundled Vault provider. Require a fresh OS prompt.
++  static Promise<boolean> verifyDevice();
++
+   // Reports the result of a <code>navigator.credentials.create()</code>
+   // call. The extension must call this for every
+   // <code>onCreateRequest</code> event it has received, unless the request
+diff --git a/chrome/browser/extensions/api/web_authentication_proxy/BUILD.gn b/chrome/browser/extensions/api/web_authentication_proxy/BUILD.gn
+--- a/chrome/browser/extensions/api/web_authentication_proxy/BUILD.gn
++++ b/chrome/browser/extensions/api/web_authentication_proxy/BUILD.gn
+@@ -30,6 +30,8 @@
+ 
+   deps = [
+     "//chrome/common:constants",
++    "//chrome/browser/device_reauth",
++    "//components/device_reauth",
+     "//components/webauthn/json",
+     "//device/fido",
+     "//url",
+diff --git a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.h b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.h
+--- a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.h
++++ b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.h
+@@ -4,6 +4,8 @@
+ 
+ #ifndef CHROME_BROWSER_EXTENSIONS_API_WEB_AUTHENTICATION_PROXY_WEB_AUTHENTICATION_PROXY_API_H_
+ #define CHROME_BROWSER_EXTENSIONS_API_WEB_AUTHENTICATION_PROXY_WEB_AUTHENTICATION_PROXY_API_H_
++
++#include <memory>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "build/build_config.h"
+@@ -16,6 +18,10 @@
+ 
+ // This API is limited to Win/Mac/Linux.
+ static_assert(BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX));
++
++namespace device_reauth {
++class DeviceAuthenticator;
++}
+ 
+ namespace extensions {
+ 
+@@ -56,6 +62,23 @@
+         ExtensionsBrowserClient::Get()->GetExtensionSystemFactory());
+     factory->DependsOn(EventRouterFactory::GetInstance());
+   }
++};
++
++class WebAuthenticationProxyVerifyDeviceFunction : public ExtensionFunction {
++ public:
++  WebAuthenticationProxyVerifyDeviceFunction();
++
++ protected:
++  ~WebAuthenticationProxyVerifyDeviceFunction() override;
++  ResponseAction Run() override;
++  DECLARE_EXTENSION_FUNCTION("webAuthenticationProxy.verifyDevice",
++                             WEB_AUTHENTICATION_PROXY_VERIFY_DEVICE)
++
++ private:
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++  void DidVerify(bool verified);
++  std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator_;
++#endif
+ };
+ 
+ class WebAuthenticationProxyAttachFunction : public ExtensionFunction {
+diff --git a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.cc b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.cc
+--- a/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.cc
++++ b/chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_api.cc
+@@ -10,6 +10,12 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/common/extensions/api/web_authentication_proxy.h"
+ #include "content/public/browser/browser_context.h"
++#include "extensions/common/constants.h"
++
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#include "chrome/browser/device_reauth/chrome_device_authenticator_factory.h"
++#include "components/device_reauth/device_authenticator.h"
++#endif
+ 
+ namespace extensions {
+ 
+@@ -64,6 +70,48 @@
+   session_state_change_notifiers_.erase(it);
+ }
+ 
++WebAuthenticationProxyVerifyDeviceFunction::
++    WebAuthenticationProxyVerifyDeviceFunction() = default;
++WebAuthenticationProxyVerifyDeviceFunction::
++    ~WebAuthenticationProxyVerifyDeviceFunction() = default;
++
++ExtensionFunction::ResponseAction
++WebAuthenticationProxyVerifyDeviceFunction::Run() {
++  auto* proxy = WebAuthenticationProxyService::GetIfProxyAttached(
++      browser_context());
++  auto* profile = Profile::FromBrowserContext(browser_context());
++  if (!extension() ||
++      extension_id() != extension_misc::kRezicsVaultExtensionId ||
++      !profile->IsRegularProfile() || !proxy ||
++      proxy->GetActiveRequestProxy() != extension() ||
++      !GetSenderWebContents() || !user_gesture()) {
++    return RespondNow(Error("Invalid Vault verification request"));
++  }
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++  // No password-manager grace period. Each website operation has its own
++  // confirmation and a new user verification.
++  authenticator_ = ChromeDeviceAuthenticatorFactory::GetForProfile(
++      profile, device_reauth::DeviceAuthParams(
++                   base::TimeDelta(),
++                   device_reauth::DeviceAuthSource::kPasswordManager));
++  if (authenticator_ &&
++      authenticator_->CanAuthenticateWithBiometricOrScreenLock()) {
++    authenticator_->AuthenticateWithMessage(
++        u"Verify your identity to use a passkey in REZICS Vault",
++        base::BindOnce(&WebAuthenticationProxyVerifyDeviceFunction::DidVerify,
++                       this));
++    return did_respond() ? AlreadyResponded() : RespondLater();
++  }
++#endif
++  return RespondNow(WithArguments(false));
++}
++
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++void WebAuthenticationProxyVerifyDeviceFunction::DidVerify(bool verified) {
++  Respond(WithArguments(verified));
++}
++#endif
++
+ WebAuthenticationProxyAttachFunction::WebAuthenticationProxyAttachFunction() =
+     default;
+ WebAuthenticationProxyAttachFunction::~WebAuthenticationProxyAttachFunction() =
+diff --git a/extensions/browser/extension_function_histogram_value.h b/extensions/browser/extension_function_histogram_value.h
+--- a/extensions/browser/extension_function_histogram_value.h
++++ b/extensions/browser/extension_function_histogram_value.h
+@@ -2057,6 +2057,7 @@
+   EXPERIMENTALAIDATA_GETAPCSNAPSHOT = 1992,
+   EXPERIMENTALAIDATA_GETTEXTSURROUNDINGSELECTION = 1993,
+   CONTEXTUALTASKSPRIVATE_REGISTERAIMTHREADFORPROMO = 1994,
++  WEB_AUTHENTICATION_PROXY_VERIFY_DEVICE = 1995,
+   // Last entry: Add new entries above, then run:
+   // tools/metrics/histograms/update_extension_histograms.py
+   ENUM_BOUNDARY
+diff --git a/tools/metrics/histograms/metadata/extensions/enums.xml b/tools/metrics/histograms/metadata/extensions/enums.xml
+--- a/tools/metrics/histograms/metadata/extensions/enums.xml
++++ b/tools/metrics/histograms/metadata/extensions/enums.xml
+@@ -2947,6 +2947,7 @@
+   <int value="1992" label="EXPERIMENTALAIDATA_GETAPCSNAPSHOT"/>
+   <int value="1993" label="EXPERIMENTALAIDATA_GETTEXTSURROUNDINGSELECTION"/>
+   <int value="1994" label="CONTEXTUALTASKSPRIVATE_REGISTERAIMTHREADFORPROMO"/>
++  <int value="1995" label="WEB_AUTHENTICATION_PROXY_VERIFY_DEVICE"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->

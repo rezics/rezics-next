@@ -10,6 +10,9 @@ import {
   Folder,
   FolderOpen,
   GitMerge,
+  Star,
+  Tags,
+  ListFilter,
   History as Timeline,
   KeyRound,
   KeySquare,
@@ -37,13 +40,12 @@ import { EditorActivity, LockSoon, type EditorKind } from './editor-activity';
 import type { LoginSelection } from './site-login-conflict';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
-import { liveFolder } from './folders';
+import { library, location as libraryLocation, pageFor } from './folders';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
 import { WaitingForDevice, ContinueApproval } from './trusted';
 import { recovery as words } from './messages';
 import { EmergencyNotice } from './emergency';
-import { group } from './model';
 import { access, automatic, items, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
@@ -161,33 +163,37 @@ function Manager({
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
   const profile = state.profileId!;
-  const heads = useMemo(() => group(view?.heads ?? []), [view?.heads]);
-  const folder = page.startsWith('folder:') ? liveFolder(heads.get(page.slice(7))) : undefined;
-  const roots = [...heads.values()]
-    .map(liveFolder)
-    .filter((row) => row && !row.value.folder)
-    .sort((a, b) => a!.value.title.localeCompare(b!.value.title))
-    .slice(0, 6);
-  const conflicts = [...heads.values()].filter((rows) => rows.length > 1).length;
+  const lib = useMemo(() => view && library(view), [view]);
+  const address = lib && libraryLocation(lib, page);
+  const label = address?.label;
+  const roots = lib
+    ? [...lib.personal.labels.values()]
+        .filter((row) => row.type === 'folder' && !lib.personal.places.get(row.item)?.folder)
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .slice(0, 6)
+    : [];
+  const conflicts = lib ? lib.conflicts.size + lib.repairs.length : 0;
   const owner = !!view && view.directory.owner === profile;
   const nav: { id: Page; title: string; icon: typeof KeyRound }[] = [
     { id: 'all', title: items.all, icon: KeyRound },
+    { id: 'favorites', title: 'Favorites', icon: Star },
     { id: 'folders', title: items.folders, icon: FolderOpen },
+    { id: 'tags', title: items.tags, icon: Tags },
+    { id: 'filters', title: 'Saved filters', icon: ListFilter },
     { id: 'conflicts', title: items.conflicts + (conflicts ? ' · ' + conflicts : ''), icon: GitMerge },
     { id: 'trash', title: items.trash, icon: Trash2 },
     { id: 'history', title: timeline.history, icon: Timeline },
   ];
   if (owner) nav.push({ id: 'access', title: access.manage, icon: Users });
   if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
-  const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
-  const active: Page = page === 'logins' || page === 'settings' || page === 'totp' || folder ? page : current.id;
+  const section = address?.kind ? pageFor(address.kind, 'personal') : page;
+  const current = nav.find((entry) => entry.id === section) ?? nav[0]!;
+  const active: Page =
+    page === 'logins' || page === 'settings' || page === 'totp' || label || address?.index ? page : current.id;
   const [selectedLogin, selectLogin] = useState<LoginSelection>();
   useLayoutEffect(() => {
     if (active !== 'logins') selectLogin(undefined);
   }, [active]);
-  function openFolder(item?: string) {
-    setPage(item ? `folder:${item}` : 'folders');
-  }
   function switchVault(id: string) {
     setVault(id);
     if (active !== 'workspace') setPage('all');
@@ -351,7 +357,7 @@ function Manager({
             <NativeSelect
               className="min-w-0 flex-1 lg:hidden"
               aria-label={text.section}
-              value={folder ? 'folders' : active}
+              value={section === page ? active : section}
               onChange={(event) => setPage(event.target.value as Page)}
             >
               <option value="logins">Logins</option>
@@ -410,8 +416,8 @@ function Manager({
                 {nav.map(({ id, title, icon: Icon }) => (
                   <Button
                     key={id}
-                    variant={active === id ? 'secondary' : 'ghost'}
-                    aria-current={active === id ? 'page' : undefined}
+                    variant={section === id && !label ? 'secondary' : 'ghost'}
+                    aria-current={section === id && !label ? 'page' : undefined}
                     className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
                     onClick={() => setPage(id)}
                   >
@@ -426,13 +432,20 @@ function Manager({
                         entry && (
                           <Button
                             key={entry.item}
-                            variant={entry.item === folder?.item ? 'secondary' : 'ghost'}
-                            className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
-                            aria-current={entry.item === folder?.item ? 'page' : undefined}
-                            onClick={() => openFolder(entry.item)}
+                            variant={entry.item === label?.item ? 'secondary' : 'ghost'}
+                            className="ui-control h-auto min-w-0 justify-start gap-3 rounded-lg text-left"
+                            aria-current={entry.item === label?.item ? 'page' : undefined}
+                            onClick={() => setPage(`folder:${entry.item}`)}
                           >
                             <Folder className="text-muted-foreground" />
-                            <span className="truncate">{entry.value.title}</span>
+                            <span className="grid min-w-0">
+                              <span className="truncate">{entry.title}</span>
+                              {lib?.labels.personal.has(entry.item) && (
+                                <bdi className="font-mono text-xs text-muted-foreground">
+                                  {lib.labels.personal.get(entry.item)}
+                                </bdi>
+                              )}
+                            </span>
                           </Button>
                         ),
                     )}
@@ -522,10 +535,11 @@ function Manager({
               filter={active}
               view={view}
               profile={profile}
-              title={folder?.value.title ?? current.title}
-              openFolder={openFolder}
-              showCodes={(folder) => {
-                setCodeFolder(view.directory.id + '/' + folder);
+              title={label?.title ?? current.title}
+              lib={lib!}
+              navigate={setPage}
+              showCodes={(folder, scope) => {
+                setCodeFolder(view.directory.id + '/' + scope + '/' + folder);
                 setPage('totp');
               }}
             />
@@ -701,7 +715,7 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={gate + '/' + state.profileLocks}
+        key={gate + '/' + state.selection + '/' + state.profileLocks}
         profileId={state.profileId}
         trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}

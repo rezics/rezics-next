@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useContext, useId, useState, useEffect, 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, ListChecks, Rss, BookOpen } from 'lucide-react';
+import { BookOpen, ChevronDown, LayoutGrid, ListChecks, Rss, UsersRound } from 'lucide-react';
 import { feedPath, homeFeedTabLink, type FeedDefinition } from '../feeds/model';
 import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
 import { getLocale } from '../paraglide/runtime.js';
@@ -160,14 +160,29 @@ function sidebarResourceKind(kind: ShellCommunity['kind']) {
   }
 }
 
+const siteZoneIcons = new Map([
+  ['/zones', LayoutGrid],
+  ['/realms/directory', UsersRound],
+  ['/books', BookOpen],
+]);
+
+function matchesSidebarResource(context: NavigationVisit, item: ShellCommunity) {
+  const exact = item.kind === 'link' || item.path === '/zones' || item.path === '/realms/directory';
+  return navigationPathMatches(context, item.path, exact ? 'exact' : 'prefix');
+}
+
 function SidebarResourceLink({ item, context }: { item: ShellCommunity; context: NavigationVisit }) {
   const subtitle = sidebarResourceKind(item.kind);
-  const portrait = (size: 'sm' | 'lg') => (
-    <Avatar size={size} aria-hidden>
-      {item.avatar && <AvatarImage src={item.avatar} alt="" />}
-      <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
-    </Avatar>
-  );
+  const Icon = item.kind === 'zone' && siteZoneIcons.get(item.path);
+  const portrait = (size: 'sm' | 'lg') =>
+    Icon ? (
+      <Icon aria-hidden className={size === 'sm' ? 'size-5 shrink-0' : 'size-8 shrink-0'} />
+    ) : (
+      <Avatar size={size} aria-hidden>
+        {item.avatar && <AvatarImage src={item.avatar} alt="" />}
+        <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
+      </Avatar>
+    );
   return (
     <ShellPathLink
       path={/[?#]/.test(item.path) ? undefined : item.path}
@@ -176,12 +191,10 @@ function SidebarResourceLink({ item, context }: { item: ShellCommunity; context:
       linkPreview={
         subtitle ? { title: item.title, lang: item.titleLanguage, subtitle, visual: portrait('lg') } : undefined
       }
-      aria-current={
-        navigationPathMatches(context, item.path, item.kind === 'link' ? 'exact' : 'prefix') ? 'page' : undefined
-      }
+      aria-current={matchesSidebarResource(context, item) ? 'page' : undefined}
       className={`${shellNavigationLinkClass} flex-1`}
     >
-      {item.path === '/books' ? <BookOpen aria-hidden className="size-5" /> : portrait('sm')}
+      {portrait('sm')}
       <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
         {item.title}
       </span>
@@ -552,9 +565,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
 /** Keep only session-local references. A withdrawn shortcut immediately loses its label and destination. */
 function useRecentItems(reader: string, pathname: string, items: ShellCommunity[]) {
   const [history, setHistory] = useState({ reader, keys: [] as string[] });
-  const current = items.find((item) =>
-    navigationPathMatches({ locale: getLocale(), pathname }, item.path, item.kind === 'link' ? 'exact' : 'prefix'),
-  );
+  const current = items.find((item) => matchesSidebarResource({ locale: getLocale(), pathname }, item));
   const key = current && itemKey(current);
   useEffect(() => {
     setHistory((previous) => {

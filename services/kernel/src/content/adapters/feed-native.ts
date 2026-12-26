@@ -366,29 +366,39 @@ export function createNativeFeedPorts(
             const actor = asPlatformActor(input.actor, liveActor());
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
             const { kinds, filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const signed = actor.kind === 'account';
+            const focus = input.focus ?? input.outsideFocus;
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
               languages: [...input.languages],
               ...(!input.global && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
-              ...(input.explore && { descriptions: true }),
-              ...(input.focus ? { text: readFeedFocus(input.focus) } : input.explore ? { sort: 'id' as const } : {}),
-              ...(!input.explore && input.cursor ? { cursor: input.cursor } : {}),
+              ...(signed && { descriptions: true, sort: 'id' as const }),
+              ...(focus && { text: readFeedFocus(focus) }),
+              ...(!signed && input.cursor ? { cursor: input.cursor } : {}),
             };
             let replay: string | undefined;
+            let positions: readonly string[] | undefined;
             const context = {
               access: deps.access,
               actor,
               deadline: input.deadline,
-              ...(input.explore && {
-                feedWindow: input.cursor
-                  ? { after: input.cursor }
-                  : {
-                      onFirst: (address: string) => {
-                        replay = address;
-                      },
-                    },
+              ...(signed && {
+                feedWindow: {
+                  candidateLimit: input.candidateLimit,
+                  ...(input.recentPrivate && {
+                    recentObjects: new Set(input.recentPrivate.map((id) => id.replace(/^commerce:/, 'library:'))),
+                  }),
+                  ...(input.outsideFocus && { outsideFocus: true as const }),
+                  ...(input.cursor && { after: input.cursor }),
+                  onFirst(address: string) {
+                    replay = address;
+                  },
+                  onPositions(addresses: readonly string[]) {
+                    positions = addresses;
+                  },
+                },
               }),
               ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
               ...(realmPopulation ? { realmPopulation } : {}),
@@ -408,9 +418,14 @@ export function createNativeFeedPorts(
               };
               // Templates have their own catalogue and no Home card. Consume their native
               // positions without fetching replacements or shifting an item's authority.
-              const admitted = input.global ? page.hits.filter((hit) => hit.summary.kind !== 'template') : page.hits;
-              const candidates = admitted.map(candidate);
-              const keys = new Map(candidates.map(({ item }, index) => [item.id, admitted[index]!.key]));
+              const keys = new Map<string, (typeof page.hits)[number]['key']>();
+              const candidates = page.hits.flatMap((hit, index) => {
+                if (input.global && hit.summary.kind === 'template') return [];
+                const row = candidate(hit);
+                keys.set(row.item.id, hit.key);
+                const after = positions?.[index];
+                return [{ ...row, ...(after && { after }) }];
+              });
               return {
                 candidates,
                 next: page.next ?? false,

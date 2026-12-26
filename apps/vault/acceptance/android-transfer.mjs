@@ -60,6 +60,8 @@ await fixture(
       for (const phone of [first, second]) phone.adb('shell', 'test', '!', '-e', path);
       const source = await first.open();
       const target = await second.open();
+      await click(source, 'Use local profile');
+      await click(target, 'Use local profile');
       await field(target, 'New master password').waitFor();
       await onboard(source);
       await save(source, 'Original title');
@@ -134,7 +136,7 @@ await fixture(
       for (const version of copies) {
         assert.match(version, /^rezics-vault-[a-zA-Z0-9-]+\.json$/);
         const data = second.adb('exec-out', 'cat', folder + '/' + version);
-        assert.equal(JSON.parse(data).format, 'rezics-vault-v2');
+        assert.equal(JSON.parse(data).format, 'rezics-vault-v3');
         assert.ok(![secret, title, pass].some((value) => data.includes(value)));
       }
       await click(phone, 'Turn off automatic backups');

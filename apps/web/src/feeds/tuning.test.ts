@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { forgetLearning, learningKey, readingInterests, rememberLearning, type LearningHistory } from './learning';
 import {
   defaults,
   learn,
@@ -21,6 +22,25 @@ const items = ['动漫新番', '电影幕后与动漫幕后', '古代建筑', '�
   label: '讨论',
 }));
 const describe = (item: Candidate) => item;
+
+test('a return rechecks the page without applying the open to the page it came from', () => {
+  const current = new Map<string, number>();
+  const history: LearningHistory = new Map();
+  const page = learningKey('reader', 'home', items);
+  rememberLearning(history, 'home', new Map([[page, readingInterests(history, page, 'home', current)]]));
+  learn(current, items[2]!);
+  const returned = learningKey(
+    'reader',
+    'home',
+    items.map(({ id }) => ({ id })),
+  );
+  expect(readingInterests(history, returned, 'home', current).size).toBe(0);
+  const next = learningKey('reader', 'home', items.slice(1));
+  expect(readingInterests(history, next, 'home', current).get('建筑')).toBe(1);
+  expect(readingInterests(history, returned, 'shared', current).get('建筑')).toBe(1);
+  forgetLearning(history, 'home');
+  expect(readingInterests(history, returned, 'home', current).get('建筑')).toBe(1);
+});
 
 test('less keeps an exception, even when earlier clicks would favor a demoted topic', () => {
   const phrases = parseDirection('多看建筑，少看动漫，保留幕后');
@@ -149,4 +169,17 @@ test('a hard limit survives partial windows and an exact model order, including 
       ['0', '1', '2', '3'],
     ).map((row) => row.id),
   ).toEqual(['1', '3']);
+});
+
+test('opt-in learning distinguishes the synopses of books with the same title and group', () => {
+  const books = ['二次元 Anime', '建筑 Architecture'].map((detail, i) => ({
+    ...items[i]!,
+    group: 'discovery:schema:Book',
+    title: 'Book',
+    detail,
+  }));
+  const interests = new Map<string, number>();
+  for (let i = 0; i < 3; i++) learn(interests, books[1]!);
+  expect(rank(books, describe, { ...defaults('home'), learning: 'off' }, interests)).toEqual(books);
+  expect(rank(books, describe, { ...defaults('home'), learning: 'private' }, interests)).toEqual(books.toReversed());
 });

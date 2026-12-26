@@ -1,5 +1,5 @@
 import { canApprove } from './store.ts';
-import type { Emergency, EmergencyEvent } from '@rezics/vault/protocol';
+import { domainOf, type Emergency, type EmergencyEvent } from '@rezics/vault/protocol';
 import type { input } from './input.ts';
 import { membership } from './history.ts';
 import { queueAlerts } from './alerts.ts';
@@ -67,6 +67,10 @@ export async function clearEmergency(tx: Query, destruction?: Session & { vault:
 async function invite(s: Session, cmd: Extract<Command, { action: 'invite' }>) {
   const { id, vault, role, contact, delay } = cmd;
   requireThat((role === 'read') === !!vault && contact.id !== s.actor);
+  requireThat(
+    domainOf(contact.id) === domainOf(s.actor) && (role !== 'takeover' || domainOf(s.actor) === 'independent'),
+    403,
+  );
   if (vault) requireThat((await lockVault(s, vault)).owner === s.actor, 403);
   const peer = await person(s.tx, contact.id);
   requireThat(peer.publicKey === contact.publicKey && peer.signingKey === contact.signingKey, 409);

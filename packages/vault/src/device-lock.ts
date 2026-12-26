@@ -6,7 +6,7 @@ import type { Disk } from './storage';
 // This identity stays local, including when sync revocation rotates disk.device.
 // The sealed profile key is never placed in Profile or the portable archive.
 type Binding = { id: string; installation: string; credential?: string };
-export type DeviceLock = Binding & { sealed: string };
+export type DeviceLock = Binding & { sealed: string; session?: true };
 const unavailable = () =>
   Error('Device unlock is unavailable. Use another device, your recovery code or a separate master password.');
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -139,6 +139,21 @@ export async function discardDevice(binding: Binding) {
   else await installationKey(binding.id, null);
 }
 
+// Native account sessions can prepare a protected key at sign-in. The next
+// use still requires the OS. This binding expires with the stored ticket.
+export async function prepareAccountLock(host: Platform, device: string): Promise<DeviceLock | undefined> {
+  if (!isTauri()) return;
+  const id = crypto.randomUUID();
+  try {
+    const key = await invoke<string>('vault_device_key', { id, scope: 'account', create: true });
+    return { id, installation: device, session: true, sealed: await host.wrapLocal(device, key) };
+  } catch {
+    // An unavailable screen lock or hardware store must not block sign-in.
+    await discardDevice({ id, installation: device }).catch(() => {});
+    return;
+  }
+}
+
 export async function protectDevice(host: Platform, profile: Profile, device: string): Promise<DeviceLock> {
   const binding: Binding = { id: crypto.randomUUID(), installation: device };
   try {
@@ -160,7 +175,12 @@ export function withDeviceKey<T>(disk: Disk, use: (key: string) => Promise<T>) {
 
 function open(host: Platform, disk: Disk, confirm: boolean) {
   const binding = disk.deviceLock;
-  if (!binding || !disk.profile) throw unavailable();
+  if (!binding || !disk.profile || (binding.session && (!disk.ticket || binding.installation !== disk.device)))
+    throw unavailable();
+  if (host.openDeviceKey)
+    return host
+      .openDeviceKey(binding.id)
+      .then((key) => host.openLocal(disk.profile!, binding.installation, key, binding.sealed, confirm));
   return useKey(binding, 'profile', false, (key) =>
     host.openLocal(disk.profile!, binding.installation, key, binding.sealed, confirm),
   );

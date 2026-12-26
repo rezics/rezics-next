@@ -1,5 +1,6 @@
 // Run in a disposable Bun process after building Vault Web. No network or development credentials.
 import assert from 'node:assert/strict';
+import { vaultId } from '@rezics/browser-contract/workspace';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 const issuer = 'https://auth.example.org';
 const origin = 'https://vault.example.org';
@@ -139,6 +140,33 @@ assert.equal((await visit('/auth/' + font[1])).status, 200);
 assert.equal((await visit('/auth/missing.woff2')).status, 404);
 assert.equal((await login()).status, 403);
 grant = secret();
+// A live issuer login can outlast Vault Web. A silent OIDC round trip
+// verifies the exact subject and cannot approve a device or undo sign-out.
+const resume = (subject: string, cookie = '', id = vaultId) =>
+  handle(
+    new Request(origin + '/auth/session', {
+      method: 'POST',
+      body: new URLSearchParams({ account: subject }),
+      headers: { cookie, origin: 'chrome-extension://' + id },
+    }),
+  );
+assert.equal((await resume(account, '', 'other')).status, 403);
+assert.equal((await resume(account, '__Host-vault-signed-out=1')).status, 403);
+for (const subject of [randomUUID(), account]) {
+  const start = await resume(subject);
+  const url = new URL(start.headers.get('location')!);
+  assert.equal(url.origin, issuer);
+  assert.equal(url.searchParams.get('prompt'), 'none');
+  nonce = url.searchParams.get('nonce')!;
+  const result = await visit('/auth/callback?code=granted&state=' + url.searchParams.get('state'), cookie(start));
+  if (subject !== account) assert.equal(result.status, 403);
+  else {
+    assert.equal(result.headers.get('location'), '/auth/session');
+    assert.equal((await resume(randomUUID(), cookie(result))).status, 403);
+    assert.equal((await resume(account, cookie(result))).headers.get('location'), '/auth/session');
+  }
+}
+assert.equal(approvals, 0);
 const signed = await login();
 assert.equal(signed.headers.get('location'), '/auth/vault');
 const session = cookie(signed);
@@ -164,13 +192,24 @@ const approved = await handle(
 );
 assert.deepEqual(await approved.json(), { approved: true });
 assert.equal(approvals, 2);
+const bundled = (id: string, subject: string) =>
+  handle(
+    new Request(origin + '/auth/vault', {
+      method: 'POST',
+      body: new URLSearchParams([...body.entries(), ['account', subject]]),
+      headers: { cookie: session, origin: 'chrome-extension://' + id, accept: 'application/json' },
+    }),
+  );
+assert.equal((await bundled(vaultId, 'another')).status, 403);
+assert.equal((await bundled('untrusted', account)).status, 403);
+assert.equal((await bundled(vaultId, account)).status, 200);
 assert.equal((await visit('/', session)).status, 200);
 // A stale grant invalidates the whole session. Check both entry points independently.
 const otherSession = cookie(await login());
 grant = secret();
 assert.equal((await visit('/auth/session', otherSession)).status, 403);
 assert.equal((await visit('/auth/vault', session, body)).status, 403);
-assert.equal(approvals, 2);
+assert.equal(approvals, 3);
 
 // A protected session cannot approve a code before the exact issuer review or replay the callback.
 protectedLogin = true;
@@ -183,10 +222,10 @@ const decision = await visit(
 );
 assert.equal(decision.headers.get('location'), issuer + '/vault-pair#' + review);
 assert.equal((await visit('/auth/vault/confirmed?review=' + crypto.randomUUID(), protectedBrowser)).status, 403);
-assert.equal(approvals, 2);
+assert.equal(approvals, 3);
 assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 200);
 assert.equal((await visit('/auth/vault/confirmed?review=' + review, protectedBrowser)).status, 403);
-assert.equal(approvals, 3);
+assert.equal(approvals, 4);
 assert.equal(
   (await visit('/auth/continue?review=' + handoff, protectedBrowser)).headers.get('location'),
   '/#handoff=' + handoff,
@@ -222,4 +261,4 @@ const expired = cookie(await login());
 live = false;
 assert.equal((await visit('/auth/session', expired)).status, 400);
 assert.equal((await login()).status, 400);
-assert.equal(approvals, 3);
+assert.equal(approvals, 4);

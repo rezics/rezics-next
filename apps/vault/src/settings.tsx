@@ -2,6 +2,7 @@ import { choiceLabels } from './references';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
+import { ProviderSettings } from './provider-settings';
 import { SiteExceptions } from './site-exceptions';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
@@ -13,11 +14,12 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { DeviceIdentity, Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
-import { browserClient, browserSync, syncEntry } from './browser';
+import { browserClient, syncEntry } from './browser';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
+import { ManagedProtection, ProtectionSwitch } from './protection';
 import { PortableBackup } from './portable-backup';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
@@ -206,6 +208,35 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
   );
 }
 
+function OrganizationCode() {
+  const client = useClient();
+  const [code, setCode] = useState('');
+  const { pending, error, run } = useTask();
+  const title = 'Personal organization destruction code';
+  return (
+    <div className="grid gap-2">
+      <Button
+        className="ui-control justify-self-start"
+        variant="outline"
+        disabled={pending}
+        onClick={() => run(async () => setCode(await client.organizationDestruction()))}
+      >
+        {title}
+      </Button>
+      <Failure message={error} />
+      {code && (
+        <Prompt
+          title={title}
+          description="Save a separate copy before removing this installation. This code permanently erases private folder, tag and filter names and their earlier versions. Account recovery and backups cannot retrieve the code."
+          close={() => setCode('')}
+        >
+          <Value label={text.destructionCode} value={code} secret />
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
 export function Settings({
   siteControls,
   state,
@@ -218,7 +249,7 @@ export function Settings({
   backupStatus?: BackupStatus | null;
 }) {
   const client = useClient();
-  const [connect, setConnect] = useState(syncEntry && !state.signedIn);
+  const [connect, setConnect] = useState(syncEntry && !state.signedIn && !state.managed);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
   const deviceLabels = choiceLabels(
@@ -243,8 +274,15 @@ export function Settings({
           Backups
         </Button>
       </div>
+      <ProtectionSwitch state={state} />
+      {state.managed && <ManagedProtection state={state} />}
+      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings state={state} />}
       {siteControls && <SiteExceptions state={state} />}
-      <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
+      {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
+      <FormSection
+        title={browserClient ? text.browserAccount : text.syncSettings}
+        description={state.managed ? undefined : text.syncCodes}
+      >
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">
             {text.hostedAccount}
@@ -297,7 +335,7 @@ export function Settings({
                         try {
                           await client.disconnect();
                         } finally {
-                          if (!client.snapshot().signedIn) forgetWorkspaceLinks();
+                          if (!client.snapshot().signedIn) forgetWorkspaceLinks(state.device);
                         }
                       })
                     }
@@ -305,6 +343,8 @@ export function Settings({
                     {text.disconnect}
                   </Button>
                 </>
+              ) : state.managed ? (
+                <Button onClick={() => void client.lock()}>Lock and reconnect account</Button>
               ) : (
                 <Button onClick={() => setConnect(true)}>
                   {hostedSync || browserClient ? text.connectAccount : text.connect}
@@ -341,10 +381,18 @@ export function Settings({
           ))}
         </FormSection>
       )}
-      {state.signedIn && !state.delegation && <TrustedDevices state={state} />}
+      {state.signedIn && !state.delegation && !state.managed && <TrustedDevices state={state} />}
       {!state.delegation && <EmergencySection state={state} openVault={openVault} />}
-      <PortableBackup state={state} />
-      <AutomaticBackups status={backupStatus} />
+      {state.managed && !state.archivePassword ? (
+        <FormSection title={text.backup} id="portable-backup" tabIndex={-1}>
+          <p>Set a backup password under Protection on this device to export an offline copy.</p>
+        </FormSection>
+      ) : (
+        <>
+          <PortableBackup state={state} />
+          <AutomaticBackups status={backupStatus} />
+        </>
+      )}
       <Security state={state} forgetBackups={backupStatus?.forget} />
       {!browserClient && isTauri() && (
         <FormSection title="About & updates">
@@ -501,7 +549,16 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
   const [changed, setChanged] = useState(false);
   const { pending, error, run } = useTask();
   return (
-    <FormSection title={text.protection} description={state.passwordProtected ? security.detail : text.deviceOnly}>
+    <FormSection
+      title={text.protection}
+      description={
+        state.managed
+          ? 'Forgetting this profile also removes any destruction code kept on this installation. Save it first.'
+          : state.passwordProtected
+            ? security.detail
+            : text.deviceOnly
+      }
+    >
       {changed && !state.passwordChange && (
         <p role="status">{state.passwordProtected ? security.changed : text.protectionChanged}</p>
       )}
@@ -511,9 +568,11 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
             {text.convert}
           </Button>
         )}
-        <Button variant="outline" onClick={() => setMode('change')}>
-          {titles.change}
-        </Button>
+        {!state.managed && (
+          <Button variant="outline" onClick={() => setMode('change')}>
+            {titles.change}
+          </Button>
+        )}
         <Button variant="destructive" onClick={() => setMode('forget')}>
           {security.forget}
         </Button>
@@ -533,7 +592,7 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
                   setChanged(true);
                 } else if (mode === 'forget') {
                   await client.forget(password);
-                  forgetWorkspaceLinks();
+                  forgetWorkspaceLinks(state.device);
                   await forgetBackups?.();
                 } else {
                   const next = String(data.get('next'));
@@ -545,10 +604,16 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
               });
             }}
           >
-            {state.passwordProtected ? (
+            {state.managed && !state.signedIn && state.archivePassword && !state.deviceLock ? (
+              <Field type="password" name="password" label="Backup password" required />
+            ) : state.passwordProtected ? (
               <Field type="password" name="password" label={text.password} required />
             ) : (
-              <p>{text.verifyDevice}</p>
+              <p>
+                {state.managed && !state.deviceLock
+                  ? 'Keep your account connected to confirm removal.'
+                  : text.verifyDevice}
+              </p>
             )}
             {mode === 'convert' ? (
               <Field type="password" name="code" label={text.recovery} required />

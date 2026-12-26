@@ -425,7 +425,7 @@ function executeDiscoverySearch(
     // Directory capability is advertised on a ready Collection adapter. An omitted producer must not
     // reach filter admission or enumeration: missing Commerce listing operands are readiness.
     if (request.collectionDirectory !== undefined && !hasCollectionDirectoryCapability(registry)) throw ready();
-    const admitted = admitDiscoveryRequest(request, registry, release);
+    const admitted = admitDiscoveryRequest(request, registry, release, context.feedWindow?.outsideFocus);
     context = {
       ...context,
       ...(admitted.text === undefined ? {} : { textQuery: admitted.text }),
@@ -612,6 +612,9 @@ function executeDiscoverySearch(
           admitted.sort === 'rating'
         )
           throw invalid('/cursor');
+        const budget = context.feedWindow.candidateLimit;
+        if (budget !== undefined && (!Number.isSafeInteger(budget) || budget < 2 * admitted.limit + 1))
+          throw invalid('/limit');
         if (context.feedWindow.after) {
           let saved: unknown;
           try {
@@ -736,6 +739,7 @@ function executeDiscoverySearch(
       const selectedIdentity = (key: DiscoveryUnionHit['key']) =>
         JSON.stringify([key.owner, key.kind, key.route, key.id]);
       const seen = new Set<string>();
+      const prior = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
       const bookCandidateChecks: BookPageDisclosureCheck[] = [];
@@ -807,7 +811,19 @@ function executeDiscoverySearch(
           lookahead = candidates.find((candidate) => candidate.key === key);
           if (!lookahead) throw ready();
         });
+        // A prior private activity may suppress a discovery. Consult that
+        // bounded set only after ordinary current disclosure, never as authority.
+        const recent = context.feedWindow?.recentObjects;
         const selected = selectCurrentPredicatePage(candidates, current, {
+          ...(recent && {
+            identity: (_candidate: DiscoveryEngineHit, hit: DiscoveryUnionHit | undefined) => {
+              if (!hit) return;
+              const object = `${hit.key.owner}:${hit.key.id}`;
+              if (!recent.has(object)) return predicateIdentity(hit.key);
+              prior.add(object);
+              return;
+            },
+          }),
           limit: remaining,
           exhausted: observedExhausted,
           seen,
@@ -950,8 +966,12 @@ function executeDiscoverySearch(
           };
         }
         let preparedTraversal = !terminal && !home && queried.snapshot.kind === 'prepared';
+        let feedPrefix = false;
         scan: while (!terminal && !home) {
-          const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
+          const scanBound = Math.min(
+            taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit),
+            context.feedWindow?.candidateLimit ?? Infinity,
+          );
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
             const batch = await (bookView &&
             !refill &&
@@ -1025,13 +1045,24 @@ function executeDiscoverySearch(
               feedFirst ??= selectedCandidates[0]!.sort;
               feedNext = selectedCandidates[selected.consumed - 1]!.sort;
             }
+            // Realm qualification can leave gaps between the selected and raw positions.
+            const lastUsed = selectedCandidates[selected.consumed - 1];
             consumed =
-              selected.consumed === 0 || selected.consumed === result.hits.length
+              !lastUsed || selected.consumed === selectedCandidates.length
                 ? window.examined
-                : window.positions[selected.consumed - 1]! + 1;
+                : window.positions[result.hits.indexOf(lastUsed)]! + 1;
             exhausted = consumed === window.examined && window.exhausted;
-            await coverage.consume(batch.execution, consumed, exhausted || hits.length === admitted.limit);
-            if (exhausted || hits.length === admitted.limit) break;
+            // A private item already delivered is a known match, not a missing
+            // index proof. Publish the remaining authorized prefix if the native
+            // scan budget is spent and the cursor can still advance.
+            feedPrefix =
+              !!feedNext &&
+              prior.size > 0 &&
+              prior.size + hits.length >= admitted.limit &&
+              (round === 2 || examined === scanBound);
+            const complete = exhausted || hits.length === admitted.limit || feedPrefix;
+            await coverage.consume(batch.execution, consumed, complete);
+            if (complete) break;
             const remaining = scanBound - examined;
             const size = taggedWorkEngineWindow({
               prepared: preparedTraversal,
@@ -1080,7 +1111,7 @@ function executeDiscoverySearch(
           }
           break scan;
         }
-        if (!terminal && !home && (!last || (!exhausted && hits.length < admitted.limit))) {
+        if (!terminal && !home && !feedPrefix && (!last || (!exhausted && hits.length < admitted.limit))) {
           // Advance actual finite preparation, never publish an empty cursor chain.
           if (repair) {
             await prepare(repair);
@@ -1319,6 +1350,15 @@ function executeDiscoverySearch(
           const bookNext = (cursor: BookRankWindowCursor) =>
             encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
           if (context.feedWindow && !exhausted && !feedNext) throw ready();
+          // A mixed Feed may consume only a prefix. Retain native ordered keys,
+          // never a visible row count or the end of an unconsumed selection.
+          context.feedWindow?.onPositions?.(
+            projected.hits.map(({ key }) => {
+              const candidate = selectedRaw.get(selectedIdentity(key));
+              if (!candidate) throw ready();
+              return JSON.stringify([digest, registryDigest(), candidate.sort]);
+            }),
+          );
           if (context.feedWindow?.onFirst && !feedAfter && feedFirst) {
             // Reopen at the original first identifier, including that item. The two
             // nonempty tie-breakers sort strictly after empty strings, even for a

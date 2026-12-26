@@ -20,8 +20,7 @@ list of Realms you follow.
 Before signing in, the Zones group offers a selection from the site, including the Zone
 directory, Realm directory and Books. After signing in, **Followed Zones** shows your own list.
 Open a [Zone](../knowledge/zones.md) to read its pages. **All Zones** opens your follows.
-Choose **Browse** there
-to look for more.
+Choose **Browse** there to look for more.
 
 ## Choose a Home feed
 

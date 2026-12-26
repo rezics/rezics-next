@@ -16,6 +16,7 @@ import {
   type Tuning,
 } from './tuning';
 import { capCheckpoint, capHistory, rememberCaps } from './cap-history';
+import { forgetLearning, learningKey, readingInterests, rememberLearning, type LearningHistory } from './learning';
 import { TuneFeed } from './tune-feed';
 import type { NewMix } from './navigation';
 
@@ -25,7 +26,7 @@ type Session = {
   key: symbol;
   temporary: Map<string, Tuning>;
   learned: Map<string, Interests>;
-  observed: Map<string, WeakMap<object, Interests>>;
+  observed: LearningHistory;
   orders: Map<string, WeakMap<object, string[]>>;
 };
 const sessions = new WeakMap<object, Session>();
@@ -104,7 +105,18 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   let tail = limits && input[0] ? capHistory(limits, position(input[0]).cursor) : [];
   const checkpoints: ReturnType<typeof capCheckpoint>[] = [];
   const preceding = new Map<G, number[]>();
-  const learned = new Map<object, Interests>();
+  const learning = active && rule.learning !== 'off' ? bucket(rule) : undefined;
+  const keys = useMemo(
+    () => new Map(learning ? groups.map((group) => [group, learningKey(scope, id, group.items)] as const) : []),
+    [learning, groups, scope, id],
+  );
+  function interestsFor(draft: Tuning, key?: string) {
+    if (!session || draft.learning === 'off') return;
+    const source = bucket(draft);
+    const current = session.learned.get(source);
+    return key ? readingInterests(session.observed, key, source, current) : current;
+  }
+  const learned = new Map<string, Interests>();
   let hidden = 0;
   const ranked = !active
     ? input
@@ -115,12 +127,9 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
         preceding.set(base, tail);
         if (limits && cursor) checkpoints.push(capCheckpoint(limits, cursor, tail));
         // An open can affect later batches. Keep the score inputs for an already visible batch stable.
-        let interests: Interests | undefined;
-        if (rule.learning !== 'off') {
-          const key = bucket(rule);
-          interests = session.observed.get(key)?.get(batch) ?? new Map(session.learned.get(key));
-          learned.set(batch, interests);
-        }
+        const key = keys.get(base);
+        const interests = interestsFor(rule, key);
+        if (key && interests) learned.set(key, interests);
         const page = rankPage(group.items, describe, rule, interests, orders?.get(batch), {
           previous: tail,
           reserved,
@@ -132,12 +141,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
         return { ...group, items: page.items };
       });
   useLayoutEffect(() => {
-    if (session && learned.size) {
-      const key = bucket(rule);
-      const seen = session.observed.get(key) ?? new WeakMap<object, Interests>();
-      for (const [batch, snapshot] of learned) seen.set(batch, snapshot);
-      session.observed.set(key, seen);
-    }
+    if (session && learning) rememberLearning(session.observed, learning, learned);
     rememberCaps(checkpoints);
   });
   const opened = available && edit?.key === session.key && edit.id === id;
@@ -166,7 +170,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     visibleIds(items: T[]) {
       return (
         active
-          ? rankPage(items, describe, rule, session.learned.get(bucket(rule)), undefined, {
+          ? rankPage(items, describe, rule, interestsFor(rule, learning && learningKey(scope, id, items)), undefined, {
               manual: !!manual,
               reserved,
             }).items
@@ -208,13 +212,11 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
             home={home}
             busy={busy}
             close={() => setEdit(undefined)}
-            interests={(draft) =>
-              (target && session.observed.get(bucket(draft))?.get(response(target))) ??
-              session.learned.get(bucket(draft))
-            }
+            interests={(draft) => interestsFor(draft, target && keys.get(target))}
+            hasLearning={(draft) => !!session.learned.get(bucket(draft))?.size}
             clearLearning={(draft) => {
               session.learned.delete(bucket(draft));
-              session.observed.delete(bucket(draft));
+              forgetLearning(session.observed, bucket(draft));
               invalidate((n) => n + 1);
             }}
             apply={(once, order, nextId, committed) => {

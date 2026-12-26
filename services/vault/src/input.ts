@@ -59,6 +59,7 @@ const revision = T.Object(
     id: uuid,
     item: uuid,
     parents: T.Array(uuid),
+    fileVersion: T.Optional(uuid),
     chunks: T.Optional(T.Array(bytes(32), { minItems: 1 })),
     restoredFrom: T.Optional(uuid),
     ciphertext: T.String({ minLength: 56, pattern: '^[A-Za-z0-9+/]+=*$' }),
@@ -70,6 +71,7 @@ const batch = T.Object(
   {
     id: uuid,
     created: T.String(),
+    review: T.Optional(T.Object({ epoch: counter, audience: key, through: T.Optional(counter) }, closed)),
     revisions: T.Array(revision, { minItems: 1 }),
   },
   closed,
@@ -93,11 +95,13 @@ function validate<S extends TSchema>(schema: S) {
   };
 }
 
-function validateBatch({ created, revisions }: Batch) {
+function validateBatch({ created, revisions, review }: Batch) {
   // The exact timestamp is part of the authenticated message.
   const timestamp = new Date(created);
   requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === created);
-  for (const { ciphertext, chunks } of revisions) {
+  requireThat(!!review || revisions.every((row) => !row.restoredFrom));
+  for (const { ciphertext, chunks, fileVersion } of revisions) {
+    requireThat(!!fileVersion === !!chunks);
     if (chunks) requireThat(chunks.every((digest) => Buffer.from(digest, 'base64').toString('base64') === digest));
     const buffer = Buffer.from(ciphertext, 'base64');
     requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);
@@ -124,6 +128,12 @@ export const input = {
     requireThat(typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)));
     return Number(value);
   },
+  managed: validate(
+    T.Union([
+      T.Object({ recipient: bytes(294), destroyKey: key, temporary: T.Literal(false) }, closed),
+      T.Object({ recipient: bytes(294), expected: uuid, temporary: T.Boolean() }, closed),
+    ]),
+  ),
   profile: validate(
     T.Object(
       {

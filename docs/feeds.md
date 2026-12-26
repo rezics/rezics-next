@@ -115,9 +115,11 @@ two tabs, both exclude it. The reader can still look it up directly.
 
 ### How ranking works today
 
-1. Signed-in Home can use up to eight explicit positive phrases for a focused selection
-   alongside other discoveries. Following and source feeds keep their selected sources.
-   A saved Search or Zone query keeps its own predicates and order.
+1. Signed-in Home can use up to eight positive phrases. It alternates items matching any of
+   those phrases with discoveries outside them. Either group can fill the available space
+   when the other runs short. Recent updates from follows can appear alongside them.
+   Following and source feeds keep their selected sources. A saved Search or Zone query
+   keeps its own predicates and order.
 2. On a tunable feed, match normalized, case-insensitive phrases against the disclosed title,
    byline, kind and excerpt. Personal activity also includes the source title. Apply the required
    and excluded phrases before scoring.
@@ -132,9 +134,12 @@ two tabs, both exclude it. The reader can still look it up directly.
    the next available page or a change of rules.
 
 Learning starts off. **Only this feed** keeps separate counts. **Across feeds that opt in**
-shares counts among those feeds. Opening a primary link contributes title terms and source
-groups. Each history has at most 96 counters. Clear it in the panel. Reloading or changing
-reader ends the session. Learned signals stay in the browser.
+shares counts among those feeds. Opening a primary link contributes terms from the title and
+excerpt, plus the source group. Each history has at most 96 counters. New signals affect later
+batches. For up to 32 recent batches the browser remembers the counts used to order them.
+Returning from a detail page rechecks access and uses those counts only for the same
+selection and sequence. Clear them in the panel. Reloading or changing reader ends the
+session. Learned signals stay in the browser.
 
 Use [your own AI](../apps/web/src/feeds/model-assist.md) for requests that depend on
 meaning. A browser model or a model in another app can review up to 20 chosen summaries.
