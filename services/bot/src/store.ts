@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { DAY, type Deployment, type Destination, type Room, type Schedule, type Source, type Target } from './model.ts';
 
 type Param = string | number | null;
-export type Settings = { placeId: string; follow: number; merge: number };
+export type Settings = { placeId: string; follow: number; merge: number; relay: number };
 export type Binding = {
   accountId: string;
   grantId: string;
@@ -12,7 +12,7 @@ export type Binding = {
   actions: string;
 };
 export type Anchor = Target & { card: number };
-export type Mode = 'command' | 'topic' | 'card';
+export type Mode = 'command' | 'topic' | 'card' | 'relay';
 export type Draft = Room & {
   user: number;
   mode: Mode;
@@ -26,7 +26,7 @@ export type Job = Room & {
   user: number;
   placeId: string;
   accountId: string;
-  grantId: string;
+  grantId: string | null;
   mode: Mode;
   destination: string;
   text: string | null;
@@ -65,7 +65,7 @@ const schema = `
   CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS limits (name TEXT PRIMARY KEY, until INTEGER NOT NULL, hits INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS groups (
-    chat INTEGER PRIMARY KEY, placeId TEXT NOT NULL, follow INTEGER DEFAULT 1, merge INTEGER DEFAULT 1
+    chat INTEGER PRIMARY KEY, placeId TEXT NOT NULL, follow INTEGER DEFAULT 1, merge INTEGER DEFAULT 1, relay INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS pairing (
     user INTEGER PRIMARY KEY, topic INTEGER NOT NULL, nonce TEXT NOT NULL, key TEXT NOT NULL, expires INTEGER NOT NULL
@@ -89,10 +89,11 @@ const schema = `
   CREATE INDEX IF NOT EXISTS post_message ON anchors (chat, topic, postId, card DESC, message DESC);
   CREATE TABLE IF NOT EXISTS jobs (
     key TEXT PRIMARY KEY, chat INTEGER, topic INTEGER, user INTEGER, mode TEXT,
-    accountId TEXT NOT NULL, grantId TEXT NOT NULL, placeId TEXT NOT NULL,
+    accountId TEXT NOT NULL, grantId TEXT, placeId TEXT NOT NULL,
     destination TEXT NOT NULL, text TEXT, body TEXT, first INTEGER, last INTEGER,
     firstDate INTEGER, lastDate INTEGER, created INTEGER, due INTEGER, failures INTEGER DEFAULT 0,
-    FOREIGN KEY (user) REFERENCES bindings(user) ON DELETE CASCADE
+    CHECK ((mode='relay') = (grantId IS NULL)),
+    FOREIGN KEY (grantId) REFERENCES bindings(grantId) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS due_jobs ON jobs (due);
   CREATE INDEX IF NOT EXISTS by_user ON jobs (user, chat, topic);
@@ -132,6 +133,9 @@ export class Store {
     if (this.get('deployment') && this.get('deployment') !== identity)
       throw new Error('State belongs to another deployment');
     this.set('deployment', identity);
+    // Dropping the deployment allowlist also withdraws the group's consent.
+    this.run("DELETE FROM jobs WHERE mode='relay' AND chat<>?", deployment.relayChat ?? 0);
+    this.run('UPDATE groups SET relay=0 WHERE relay=1 AND chat<>?', deployment.relayChat ?? 0);
   }
 
   close() {

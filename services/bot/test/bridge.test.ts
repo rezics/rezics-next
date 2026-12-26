@@ -25,11 +25,12 @@ const dm: Chat = { id: member.id, type: 'private' };
 const target = { chat: group.id, topic: 0 };
 const code = `/connect ${as.accountId}.${as.grantId}`;
 
-function fixture(file = ':memory:') {
+function fixture(file = ':memory:', relay = false) {
+  const deployment = relay ? { ...bot, relayChat: group.id } : bot;
   const now = Date.now();
   let clock = now;
   let offset = 0;
-  let state = new Store(file, bot, api);
+  let state = new Store(file, deployment, api);
   const sent: { room: Room; message: number; reply: number | null; text: string }[] = [];
   const claims: string[] = [];
   const writes: { body: string; key: string | null; path: string }[] = [];
@@ -91,11 +92,23 @@ function fixture(file = ':memory:') {
         policy.loseResponse = false;
         throw new Error('Response lost after commit');
       }
-      return Response.json({ post: post(id(7)) }, { status: 201 });
+      const reply = post(id(7));
+      if (!JSON.parse(String(options.body)).publishingAs) {
+        reply.authorId = bot.account;
+        reply.publishedByDelegate = false;
+      }
+      return Response.json({ post: reply }, { status: 201 });
     }
     if (path.endsWith('/threads') && options?.method === 'POST') {
       writes.push({ path, body: String(options.body), key: headers.get('idempotency-key') });
-      return Response.json({ thread }, { status: 201 });
+      const opening = JSON.parse(String(options.body)).publishingAs
+        ? thread
+        : {
+            ...thread,
+            authorId: bot.account,
+            firstPost: { ...thread.firstPost, authorId: bot.account, publishedByDelegate: false },
+          };
+      return Response.json({ thread: opening }, { status: 201 });
     }
     if (path.endsWith('/reading-page'))
       return Response.json({ viewer: { kind: 'anonymous' }, thread, replies: { items: recent.map(post), next: null } });
@@ -121,10 +134,10 @@ function fixture(file = ':memory:') {
         ...overrides,
       },
     };
-    await new Commands(state, kernel, tg, bot).accept(update, clock);
+    await new Commands(state, kernel, tg, deployment).accept(update, clock);
     return update;
   };
-  const deliver = () => new Delivery(state, kernel, tg, bot).next((clock += 4_000));
+  const deliver = () => new Delivery(state, kernel, tg, deployment).next((clock += 4_000));
   return {
     get state() {
       return state;
@@ -140,13 +153,14 @@ function fixture(file = ':memory:') {
     deliver,
     restart() {
       state.close();
-      state = new Store(file, bot, api);
+      state = new Store(file, deployment, api);
     },
     close() {
       state.close();
     },
-    replay: (event: Awaited<ReturnType<typeof send>>) => new Commands(state, kernel, tg, bot).accept(event, clock),
-    publish: () => new Publisher(state, kernel, tg, bot).next((clock += 12_000)),
+    replay: (event: Awaited<ReturnType<typeof send>>) =>
+      new Commands(state, kernel, tg, deployment).accept(event, clock),
+    publish: () => new Publisher(state, kernel, tg, deployment).next((clock += 12_000)),
     scan: () => scan(state, kernel, (clock += 50_000)),
     async pair() {
       await send('/connect', { chat: dm });
@@ -261,6 +275,8 @@ test('automatic text is scoped to one consenting member, a dedicated public topi
     await f.send('Before confirmation', topic);
     expect(await f.publish()).toBe(false);
     await f.send('/join@reading_bot public', topic);
+    await f.send(link(bot.web, shared), topic);
+    expect(await f.publish()).toBe(false);
     await f.send('Other room');
     await f.send('Forwarded', { ...topic, forward_origin: {} });
     await f.send('Via another bot', { ...topic, via_bot: {} });
@@ -307,6 +323,72 @@ test('a digest rechecks guest access at dispatch and cannot turn a group reply i
     await f.send('/unwatch 1');
     expect(f.state.one('SELECT id FROM watches')).toBeNull();
   } finally {
+    f.close();
+  }
+});
+
+test('a bare first-party link maps both the shared message and the bot card without publishing', async () => {
+  const f = fixture();
+  try {
+    const url = link(bot.web, shared);
+    await f.send(url);
+    expect(await f.deliver()).toBe(false);
+    await f.pair();
+    const before = f.auth.length;
+    await f.send(url.replace(bot.web, 'https://outside.example'));
+    await f.send(url, { has_protected_content: true });
+    await f.send(url, { entities: [{ type: 'text_link' }] });
+    expect(f.auth).toHaveLength(before);
+    const update = await f.send(url);
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain(url);
+    expect(f.state.anchor(target, update.message.message_id)).toMatchObject({ ...shared, card: 0 });
+    expect(f.state.anchor(target, f.sent.at(-1)!.message)).toMatchObject({ ...shared, card: 1 });
+    expect(f.writes).toHaveLength(0);
+    await f.send('/reply Here', {}, update.message.message_id);
+    await f.publish();
+    expect(JSON.parse(f.writes[0]!.body)).toMatchObject({ publishingAs: as, parentId: shared.postId });
+  } finally {
+    f.close();
+  }
+});
+
+test('explicit group relay needs both approvals and never replaces a failed personal publication', async () => {
+  const off = fixture();
+  const f = fixture(':memory:', true);
+  try {
+    off.policy.admin = true;
+    await off.send('/settings on global');
+    await off.send('/settings relay on');
+    expect(off.state.settings(group.id)?.relay).toBe(0);
+    f.policy.admin = true;
+    await f.send('/settings on global');
+    f.policy.admin = false;
+    await f.send('/settings relay on');
+    expect(f.state.settings(group.id)?.relay).toBe(0);
+    f.policy.admin = true;
+    await f.send('/settings relay on');
+    f.policy.admin = false;
+    await f.send('/thread Wrong | Never substitute the bot');
+    expect(await f.publish()).toBe(false);
+    await f.send('/relay Reading | Public review');
+    await f.publish();
+    const opening = JSON.parse(f.writes[0]!.body);
+    expect(opening).not.toHaveProperty('publishingAs');
+    expect(documentText(opening.body)).toContain('Shared from Telegram');
+    expect(f.writes[0]!.body).not.toContain(String(member.id));
+    expect(f.auth.some(({ path }) => path.includes('publishing-grants'))).toBe(false);
+    f.state.remember(target, 1987, shared, 'marked', Date.now());
+    await f.send('/relay Review reply', {}, 1987);
+    await f.publish();
+    expect(JSON.parse(f.writes[1]!.body)).toMatchObject({ parentId: shared.postId });
+    await f.send('/relay Withdraw | Pending');
+    f.policy.admin = true;
+    await f.send('/settings relay off');
+    expect(await f.publish()).toBe(false);
+    expect(f.writes).toHaveLength(2);
+  } finally {
+    off.close();
     f.close();
   }
 });

@@ -29,11 +29,10 @@ export type Page = { items: Candidate[]; next: string | null };
 export type Destination = { title: string } | Target;
 export type Publication = {
   key: string;
-  publishingAs: PublishingAs;
   placeId: string;
   destination: Destination;
   body: DocumentSnapshot;
-};
+} & ({ publishingAs: PublishingAs; relayAccountId?: never } | { relayAccountId: string; publishingAs?: never });
 
 export type Kernel = {
   claim(as: PublishingAs, pairing: string, key: string): Promise<PublishingGrant>;
@@ -81,7 +80,7 @@ export type Telegram = {
   send(room: Room, text: string, reply: number | null): Promise<number>;
 };
 export type Profile = { id: number; username: string; can_read_all_group_messages?: boolean };
-export type Deployment = { account: string; web: string; profile: Profile };
+export type Deployment = { account: string; web: string; profile: Profile; relayChat?: number };
 
 // Never copy arbitrary provider text, identifiers or request URLs into a log or chat.
 export class RemoteError extends Error {

@@ -121,8 +121,15 @@ export class KernelApi implements Kernel {
   }
 
   // This allowlist is the only path for chat content into a public command.
-  async publish({ key, publishingAs, body, placeId, destination }: Publication): Promise<Target> {
-    const fields = { publishingAs, body, visibility: 'published' as const, licence: 'LicenseRef-rezics-terms' };
+  async publish({ key, publishingAs, relayAccountId, body, placeId, destination }: Publication): Promise<Target> {
+    const author = publishingAs?.accountId ?? relayAccountId;
+    if (!resourceId(author)) throw new RemoteError('REZICS', 400);
+    const fields = {
+      ...(publishingAs ? { publishingAs } : {}),
+      body,
+      visibility: 'published' as const,
+      licence: 'LicenseRef-rezics-terms',
+    };
     let post: Entry;
     if ('title' in destination) {
       const { thread } = await this.call<{ thread: Thread }>('/threads', true, {
@@ -133,7 +140,7 @@ export class KernelApi implements Kernel {
         !publicThread(thread) ||
         thread.placeId !== placeId ||
         thread.kind !== 'discussion' ||
-        thread.authorId !== publishingAs.accountId
+        thread.authorId !== author
       )
         throw new RemoteError('REZICS', 502);
       post = thread.firstPost;
@@ -149,9 +156,8 @@ export class KernelApi implements Kernel {
     if (
       !available(post) ||
       !('authorId' in post) ||
-      post.authorId !== publishingAs.accountId ||
-      !('publishedByDelegate' in post) ||
-      post.publishedByDelegate !== true
+      post.authorId !== author ||
+      ('publishedByDelegate' in post && post.publishedByDelegate === true) !== !!publishingAs
     )
       throw new RemoteError('REZICS', 502);
     return { threadId: post.threadId, postId: post.id };

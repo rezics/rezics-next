@@ -15,14 +15,14 @@ docker build --file services/bot/Dockerfile --tag rezics-telegram .
 ```
 
 1. Create a dedicated bot with [@BotFather](https://t.me/BotFather) and save its token as the only line in `$BOT_HOME/secrets/telegram-token`. Allow groups. Keep [privacy mode](https://core.telegram.org/bots/features#privacy-mode) on for explicit commands and card replies. Use one long-poll consumer per token. Remove any existing webhook for this bot before starting. [Telegram update delivery](https://core.telegram.org/bots/api#getupdates)
-2. Generate a new key **once** with the command below. Register only its public output on the automated Actor following [automated publisher setup](../../packages/client/README.md#automated-publisher-setup). Use a dedicated account and key for each deployment. An existing installation should reuse its enrolled key. The key reader requires a regular file with owner-only permissions such as `0600`.
+2. Sign in to Auth as the automated Actor’s operator. Open **Publishing keys** on the creation receipt or the operator’s account review. Set `OPERATOR_VERSION` to the last argument of the displayed command. Generate a new key **once** with the command below. Register only its public output on the automated Actor following [automated publisher setup](../../packages/client/README.md#automated-publisher-setup). Use a dedicated account and key for each deployment. An existing installation should reuse its enrolled key. The key reader requires a regular file with owner-only permissions such as `0600`.
 3. Edit `$BOT_HOME/bot.env`. Set `REZICS_ACCOUNT_ID` to the automated Actor’s UUID. Confirm that the Auth, Kernel and Web origins point at the same REZICS installation with publishing grants enabled. The example names the main site. Local loopback HTTP is supported. A container’s loopback points inside that container.
 4. Start the service with the two secret files mounted read-only and a writable state directory. The process needs outbound HTTPS. It installs the Telegram command menu and starts polling. Opening a port or configuring an AI provider is unnecessary.
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" \
   --mount "type=bind,src=$BOT_HOME/secrets,dst=/run/secrets" \
-  rezics-telegram bun /srv/publisher-key.js /run/secrets/account-key
+  rezics-telegram bun /srv/publisher-key.js /run/secrets/account-key "${OPERATOR_VERSION:?read the version in Publishing keys}"
 ```
 
 After enrolling the public key and configuring the account, run the service.
@@ -36,7 +36,9 @@ docker run --detach --name rezics-telegram --restart unless-stopped \
   rezics-telegram
 ```
 
-For a native installation use the repository’s Bun version. Run `bun install --frozen-lockfile --filter @rezics/bot`. The equivalent key generator is `bun packages/client/src/publisher-key.ts "$BOT_HOME/secrets/account-key"`. In the environment file set `REZICS_ACCOUNT_KEY_FILE`, `TELEGRAM_BOT_TOKEN_FILE` and `BOT_DATABASE` to absolute host paths. Start with `bun --env-file="$BOT_HOME/bot.env" services/bot/src/main.ts`. A secret manager can supply `TELEGRAM_BOT_TOKEN` directly when `TELEGRAM_BOT_TOKEN_FILE` is unset.
+For a native installation use the repository’s Bun version. Run `bun install --frozen-lockfile --filter @rezics/bot`. The equivalent key generator is `bun packages/client/src/publisher-key.ts "$BOT_HOME/secrets/account-key" "$OPERATOR_VERSION"`. In the environment file set `REZICS_ACCOUNT_KEY_FILE`, `TELEGRAM_BOT_TOKEN_FILE` and `BOT_DATABASE` to absolute host paths. Start with `bun --env-file="$BOT_HOME/bot.env" services/bot/src/main.ts`. A secret manager can supply `TELEGRAM_BOT_TOKEN` directly when `TELEGRAM_BOT_TOKEN_FILE` is unset.
+
+The automated Actor is the accountable operator of this installation. Anyone controlling its key can publish within **all** grants issued to it, including outside Telegram. Give a group that needs its own publishing identity a dedicated deployment. A deployment can serve many groups with independent subscriptions. Telegram membership never grants access to private REZICS material.
 
 ## First discussion
 
@@ -61,9 +63,20 @@ In groups, use the bot’s actual username, for example `/settings@MyReadingBot 
 | `/watch place:global daily`                      | Follow new discussions in the general forum. `place:UUID` selects a Realm and `subject:UUID` selects a Subject.                                                               |
 | `/subscriptions`, `/digest` or `/unwatch NUMBER` | List this chat or topic’s subscriptions, request a digest of pending updates, or remove one subscription.                                                                     |
 
+In private or in a group with publishing enabled, a single plain REZICS link also works as `/share`. A bot with [privacy mode](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get) may only receive explicit commands or replies to its messages. Reply with `/reply Text` to the original share or to its card. Only marked bot cards qualify for automatic card replies.
+
 Use links from this deployment’s website. A Thread UUID, `thread:UUID` and `post:UUID` also work. An explicit Post must belong to the Thread in the link. The bot never fetches a user-supplied URL. Private chats accept publishing commands explicitly. Plain private messages do not publish.
 
 Only current Telegram admins can use group subscription and settings commands. Members can trigger automatic follows where an admin enabled them. A group may follow public sources independently of its publishing place. `/settings follow off` prevents new automatic follows from shares and publications. Existing subscriptions continue. `/settings merge off` keeps short messages separate. Use `on` to reverse either setting. `/settings off` removes group settings, subscriptions, local mappings, consent and pending work before changing place.
+
+## Publish as a group
+
+For a group that wants to let members post as its own automated Actor without a personal grant, use a dedicated bot and review the moderation responsibility with its operator. Relay is off by default. The operator can designate **one** group for this Actor.
+
+1. A current Telegram admin sends `/settings id` in the group. The bot writes the numeric ID in that chat.
+2. The operator sets `BOT_RELAY_CHAT` to that exact negative number and restarts the deployment. An admin enables a place with `/settings on global` or `/settings on PLACE_ID`, then sends `/settings relay on`.
+3. Any member may now send `/relay Title | Text` or reply to a marked card with `/relay Text`. Each is one public post under the bot’s own identity, labeled “Shared from Telegram”. The group and sender are omitted. The bot never uses relay for `/thread`, `/reply`, plain messages or a failed personal grant.
+4. An admin can use `/settings relay off` to cancel queued relay writes. Removing `BOT_RELAY_CHAT` and restarting withdraws the operator’s approval. Neither step removes already published Posts.
 
 ## Optional automatic publishing
 
@@ -78,7 +91,7 @@ The bot ignores forwarded messages, bots, anonymous senders, edited updates, att
 
 - One SQLite writer owns `BOT_DATABASE`. The file is bound to the Telegram bot identity, automated Actor, Web origin and Kernel origin. Stop the service before copying its private state directory, including any SQLite side files. Protect it like a credential. It contains private chat and account mappings, short-lived pairing challenges, queued publication text, settings and subscription checkpoints. Removing the database loses consent and replay protection.
 - The bot commits each Telegram offset with the local change. Consecutive replies of at most 280 characters may combine for eight seconds, up to six messages and 1,400 characters. The author, grant, chat, topic, intent and exact parent must match. Newlines preserve the original order. `/cancel` drops your pending, unattempted messages here. Telegram edits and deletions do not modify REZICS.
-- Publication retries reuse the exact saved Document and idempotency key. The bot checks the current grant, scope and guest-readable destination on every attempt. Losing a grant never substitutes the bot’s identity. After a prolonged failure, check REZICS before manually resending.
+- Publication retries reuse the exact saved Document and idempotency key. The bot rechecks the applicable personal grant or group relay approval and the guest-readable destination on every attempt. Losing a grant never substitutes the bot’s identity. After a prolonged failure, check REZICS before manually resending.
 - Live polling targets 45 seconds per source. Digests collect candidate IDs about every 15 minutes. The bot pages through busy discussions and rechecks anonymous visibility before sending any excerpt. One digest message contains up to five items. Under load, later batches wait for Telegram’s [delivery limits](https://core.telegram.org/bots/faq#how-do-i-avoid-hitting-limits). A room can follow 12 sources, a chat up to 64.
 - Every successful Telegram card records its exact Post. Message mappings and duplicate suppression expire after 90 days. An expired mapping can be restored with `/share LINK`. Posted Telegram copies may survive later website withdrawal. Telegram’s [sendMessage](https://core.telegram.org/bots/api#sendmessage) has no client idempotency key. A lost delivery acknowledgement may repeat a notification.
 - Startup failures report a provider and status without message contents or tokens. For Telegram 409, check the webhook and other consumers. For a grant refusal, compare the configured Actor, place and action with the writer’s private `/settings`. For missing plain messages, check privacy mode, public topic status and that writer’s local consent.

@@ -74,7 +74,15 @@ function parse(state: Store, bot: Deployment, msg: Message): Input | null {
     !msg.has_protected_content &&
     !chat.has_protected_content &&
     !msg.entities?.some((entity) => entity.type === 'spoiler' || entity.type === 'text_link');
-  if (!command && !pair && (!plain || chat.type === 'private')) return null;
+  // Only a sole link to this installation is a share. Never treat it as
+  // authored text in a topic, even when its sender opted into automatic sync.
+  const share =
+    !command &&
+    plain &&
+    text.trim().startsWith(bot.web + '/') &&
+    (chat.type === 'private' || !!state.settings(chat.id)) &&
+    !!address(bot.web, text.trim());
+  if (!command && !pair && !share && (!plain || chat.type === 'private')) return null;
   const replying = !!reply && !(topic && reply.message_id === topic && reply.forum_topic_created);
   const anchor = replying && reply ? state.anchor(room, reply.message_id) : null;
   if (anchor?.card && reply?.from?.id !== bot.profile.id) return null;
@@ -84,8 +92,8 @@ function parse(state: Store, bot: Deployment, msg: Message): Input | null {
     message: msg.message_id,
     date: msg.date,
     language: locale(from.language_code),
-    command: pair ? 'connect' : (command?.[1]?.toLowerCase() ?? ''),
-    args: command ? (command[3]?.trim() ?? '') : text,
+    command: pair ? 'connect' : share ? 'share' : (command?.[1]?.toLowerCase() ?? ''),
+    args: command ? (command[3]?.trim() ?? '') : share ? text.trim() : text,
     plain,
     anchor,
     replying,
@@ -97,7 +105,7 @@ function help(name: string) {
   return [
     'REZICS · Public discussions',
     `Start privately at https://t.me/${name}?start=connect to publish under your REZICS account. Never paste a pairing code in a group.`,
-    '/share link brings a public discussion here. Reply to a card with /read or /parent.',
+    'Paste a REZICS link by itself, or use /share link when privacy mode is on. Reply to a card with /read or /parent.',
     '/thread Title | Text starts a public discussion. Reply to a card with /reply Text to publish under that exact Post. Short replies may combine for eight seconds. /cancel stops pending messages here.',
     'Ordinary chat stays here unless you opt in. /replies on publishes plain replies to marked cards. /join reviews automatic publishing in a linked public topic. /leave stops both here.',
     '/watch link daily follows replies. Use /subscriptions, /digest and /unwatch number to manage delivery. See /settings for group controls.',
@@ -161,7 +169,7 @@ export class Commands {
       () => {
         if (!input.plain)
           return this.notice(input, 'Send unprotected plain text without spoilers or hidden links.', now);
-        const error = stage(state, { ...input, destination, text, mode }, now);
+        const error = stage(state, { ...input, destination, text, mode }, now, this.bot);
         if (error && (mode === 'command' || !state.limited(`warn:${user}`, now, 60_000, 1)))
           this.notice(input, error, now);
       };
@@ -214,7 +222,8 @@ export class Commands {
         );
       };
     // A busy group cannot rate-limit an admin out of withdrawing consent.
-    const withdrawing = args === 'off' && (command === 'topic' || command === 'settings');
+    const withdrawing =
+      (command === 'topic' && args === 'off') || (command === 'settings' && (args === 'off' || args === 'relay off'));
     if (
       !withdrawing &&
       (state.limited(`commands:${user}`, now, 60_000, 24) || state.limited(`commands-in:${chat}`, now, 60_000, 35))
@@ -251,6 +260,13 @@ export class Commands {
               ? `Public publishing is on here for ${group.placeId === GLOBAL ? 'Global' : group.placeId}. Automatic follows ${group.follow ? 'on' : 'off'}. Short merges ${group.merge ? 'on' : 'off'}.`
               : 'Publishing is off. Guests can still read public Posts.',
             'Admins can use /settings on global or /settings on PLACE_ID. This enables publishing and follows shared discussions. /settings follow off stops new automatic subscriptions. /settings merge off keeps short posts separate. /settings off removes this group’s settings, subscriptions and queue.',
+            ...(this.bot.relayChat === chat
+              ? [
+                  group?.relay
+                    ? 'Group relay is on. /relay Title | Text starts a public Thread as this group’s bot. Reply to a REZICS card with /relay Text to publish as the bot. /settings relay off stops it.'
+                    : 'Group relay is off. An admin can use /settings relay on to let any group member explicitly publish publicly as the bot.',
+                ]
+              : []),
             'Use /topic LINK inside a public forum topic to enable opt-in sync. /topic off clears the topic. Each member chooses /join or /leave.',
           ].join('\n\n'),
         );
@@ -260,6 +276,25 @@ export class Commands {
           state.reset(chat);
           this.notice(input, 'Publishing, subscriptions and automatic sync are off for this group.', now);
         };
+      if (args === 'id') return notice(`Telegram group ID ${chat}. Share it only with your deployment operator.`);
+      if (args === 'relay on' || args === 'relay off') {
+        if (!group || this.bot.relayChat !== chat)
+          return notice(
+            'Relay requires group publishing and a dedicated bot configured for this group by its operator.',
+          );
+        const enable = args === 'relay on';
+        return () => {
+          state.run('UPDATE groups SET relay=? WHERE chat=?', enable ? 1 : 0, chat);
+          if (!enable) state.run("DELETE FROM jobs WHERE chat=? AND mode='relay'", chat);
+          this.notice(
+            input,
+            enable
+              ? 'Group relay enabled. /relay Title | Text starts a public discussion as the bot. Reply with /relay Text to a REZICS card. Any member can use it. /thread and /reply still require personal grants.'
+              : 'Group relay disabled. Its pending publications were canceled.',
+            now,
+          );
+        };
+      }
       const setting = args.match(/^(follow|merge) (on|off)$/);
       if (setting && group)
         return () => {
@@ -349,13 +384,23 @@ export class Commands {
       };
     }
 
-    if (command === 'thread') {
+    if (command === 'relay') {
+      if (!group?.relay || this.bot.relayChat !== chat)
+        return notice('Public posting as the group bot is off. Use /settings to review available options.');
+      if (input.replying) {
+        if (anchor?.card !== 1 || !args)
+          return notice('Reply to a marked REZICS card with /relay Text to publish as the bot.');
+        return write({ threadId: anchor.threadId, postId: anchor.postId }, args, 'relay');
+      }
+    }
+    if (command === 'thread' || command === 'relay') {
       const split = args.search(/[|\n]/);
+      if (command === 'relay' && split < 0) return notice('Use /relay Title | Text to publish publicly as the bot.');
       const title = split < 0 ? args : args.slice(0, split).trim();
       const body = split < 0 ? args : args.slice(split + 1).trim();
       if (!title || title.length > 1024 || !body)
-        return notice('Use /thread Title | Text. The title can have at most 1,024 characters.');
-      return write({ title }, body);
+        return notice(`Use /${command} Title | Text. The title can have at most 1,024 characters.`);
+      return write({ title }, body, command === 'relay' ? 'relay' : 'command');
     }
     if (command === 'post') {
       const topicTarget = state.topic(input);
@@ -381,6 +426,7 @@ export class Commands {
       if (command === 'parent' && !card.parentId) return notice('This Post has no direct parent.');
       const selected: Target = { threadId: card.threadId, postId: command === 'parent' ? card.parentId! : card.postId };
       return () => {
+        if (command === 'share') state.remember(input, input.message, selected, 'source', now);
         const following =
           command === 'share' &&
           (chat > 0 || (group?.follow && card.placeId === group.placeId)) &&

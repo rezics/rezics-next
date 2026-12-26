@@ -61,9 +61,12 @@ export class TelegramApi implements Telegram {
     return profile;
   }
 
-  async installMenu() {
+  async installMenu(relay: boolean) {
     await this.call('setMyCommands', {
-      commands: Object.entries(commands).map(([command, description]) => ({ command, description })),
+      commands: [
+        ...Object.entries(commands).map(([command, description]) => ({ command, description })),
+        ...(relay ? [{ command: 'relay', description: 'Publish publicly as this group’s bot where enabled' }] : []),
+      ],
     });
   }
 

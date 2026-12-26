@@ -60,7 +60,10 @@ async function main() {
   const api = new KernelApi(kernel, getToken);
   const tg = new TelegramApi(token);
   const profile = await tg.identify();
-  const deployment = { account, web, profile };
+  const relay = process.env.BOT_RELAY_CHAT?.trim();
+  if (relay && (!/^-[1-9]\d*$/.test(relay) || !Number.isSafeInteger(Number(relay))))
+    throw new ConfigurationError('BOT_RELAY_CHAT must be the numeric ID of one Telegram group.');
+  const deployment = { account, web, profile, ...(relay ? { relayChat: Number(relay) } : {}) };
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const state = new Store(file, deployment, kernel);
   let running = true;
@@ -71,7 +74,7 @@ async function main() {
     running = false;
   });
   try {
-    await tg.installMenu();
+    await tg.installMenu(!!relay);
     const commands = new Commands(state, api, tg, deployment);
     const publisher = new Publisher(state, api, tg, deployment);
     const delivery = new Delivery(state, api, tg, deployment);
