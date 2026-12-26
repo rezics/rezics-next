@@ -20,7 +20,7 @@ import {
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
 import { readDocumentMediaPresentations } from '../media-presentation.ts';
-import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
+import { feedAuthor, projectFeedPostProse, readFeedProse } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
@@ -265,13 +265,15 @@ export function createNativeFeedPorts(
         postAt = post.createdAt;
         entry = post;
       }
-      const excerpt = feedExcerpt(entry);
+      // Keep the exact revision in the source witness. Project prose only for the selected page.
+      const revision = { postId: entry.id, revisionId: entry.revisionId };
       authors.set(activity.id, entry.authorId);
       const summary = {
-        ...(excerpt === undefined ? {} : { excerpt }),
+        revision,
         ...(thread.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
         id: thread.id,
         kind: thread.kind,
+        ...(thread.question ? { question: true as const } : {}),
         title: thread.title,
         createdAt: thread.createdAt,
       };
@@ -291,7 +293,7 @@ export function createNativeFeedPorts(
               key: { owner: 'content', kind: 'post', route: object.route, id: object.id },
               occurredAt: activity.occurredAt,
               summary: {
-                ...(excerpt === undefined ? {} : { excerpt }),
+                revision,
                 ...(entry.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
                 id: object.id,
                 threadId: thread.id,
@@ -782,6 +784,7 @@ export function createNativeFeedPorts(
             ? await publicSummary.read(actor, [...new Set(discussionSubjects.values())], languages, deadline)
             : null;
           const concealed = new Set<string>();
+          const selectedPosts: Parameters<typeof projectFeedPostProse>[] = [];
           for (const reference of contextReferences) {
             const item = items.find((candidate) => candidate.id === reference.key);
             const context = composed.contexts.get(reference.key);
@@ -805,15 +808,13 @@ export function createNativeFeedPorts(
               concealed.add(reference.key);
               continue;
             }
-            const excerpt = feedExcerpt(thread.firstPost);
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
               summary.title = thread.title;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor)
                 summary.author = {
                   displayName: context.threadAuthor.displayName,
@@ -836,12 +837,13 @@ export function createNativeFeedPorts(
               else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
+              if (thread.question) summary.question = true;
+              else delete summary.question;
               summary.title = thread.title;
               summary.createdAt = thread.createdAt;
               if (thread.publishedByDelegate) summary.publishedByDelegate = true;
               else delete summary.publishedByDelegate;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor) summary.author = context.threadAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -854,7 +856,6 @@ export function createNativeFeedPorts(
                 concealed.add(reference.key);
                 continue;
               }
-              const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
@@ -863,8 +864,7 @@ export function createNativeFeedPorts(
               summary.createdAt = post.createdAt;
               if (post.publishedByDelegate) summary.publishedByDelegate = true;
               else delete summary.publishedByDelegate;
-              if (postExcerpt) summary.excerpt = postExcerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, post]);
               if (context.postAuthor) summary.author = context.postAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -875,9 +875,19 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             }
           }
-          return {
-            items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items,
-          };
+          const prose = await readFeedProse(
+            selectedPosts.map(([, post]) => post.body),
+            async (ids) => {
+              try {
+                return await publicSummary.read(actor, ids, languages, deadline);
+              } catch (error) {
+                // A failed optional reference must not hide the post. Propagate request-wide refusals.
+                sourceState(error, capabilities);
+              }
+            },
+          );
+          for (const [summary, post] of selectedPosts) projectFeedPostProse(summary, post, prose.get(post.body));
+          return { items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items };
         } catch (error) {
           return {
             items,

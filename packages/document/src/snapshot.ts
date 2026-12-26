@@ -433,6 +433,64 @@ export function documentTextWithoutSpoilers(snapshot: DocumentSnapshot): string 
     .join('\n');
 }
 
+export type DocumentProseRun = { text: string; spoiler: boolean; subjectId?: string };
+
+/** Authored paragraphs in reading order. A reader must gate spoiler runs and resolve embedded identities. */
+export function documentProse(snapshot: DocumentSnapshot, mentionText?: (accountId: string) => string) {
+  parseDocument(snapshot);
+  const runs: DocumentProseRun[] = [];
+  let separator = '';
+  function append(source: string, spoiler: boolean, subjectId?: string) {
+    const text = source.trim();
+    if (separator !== '\n' && /^\s/u.test(source)) separator = ' ';
+    if (!text && !subjectId) return;
+    const previous = runs.at(-1);
+    if (previous && separator) {
+      if (previous.subjectId || (previous.spoiler && (!spoiler || separator === '\n')))
+        runs.push({ text: separator, spoiler: false });
+      else previous.text += separator;
+    }
+    const last = runs.at(-1);
+    if (!subjectId && !last?.subjectId && last?.spoiler === spoiler) last.text += text;
+    else runs.push({ text, spoiler, ...(subjectId ? { subjectId } : {}) });
+    separator = /\s$/u.test(source) ? ' ' : '';
+  }
+  function visit(node: DocumentNode, hidden: boolean) {
+    const spoiler = hidden || concealedForPreview(node);
+    switch (node.type) {
+      case 'paragraph':
+        separator = '\n';
+        break;
+      case 'doc':
+      case 'bulletList':
+      case 'orderedList':
+      case 'listItem':
+      case 'taskList':
+      case 'taskItem':
+      case 'ruby':
+        break;
+      case 'text':
+      case 'mention':
+        return append(inlineText(node, mentionText), spoiler);
+      case 'hardBreak':
+        separator = '\n';
+        return;
+      case 'extensionInline': {
+        const preview = subjectExtension(node);
+        if (preview && 'subjectId' in preview) return append(preview.label ?? '', spoiler, preview.subjectId);
+        if (!separator) separator = ' ';
+        return;
+      }
+      default:
+        // Captions, headings, quotations, notes and embedded previews belong to the original document.
+        return;
+    }
+    for (const child of node.content ?? []) visit(child, spoiler);
+  }
+  visit(snapshot.doc, false);
+  return runs;
+}
+
 export function hasDocumentContent(snapshot: DocumentSnapshot): boolean {
   parseDocument(snapshot);
   const visit = (node: DocumentNode): boolean =>

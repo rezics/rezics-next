@@ -10,6 +10,7 @@ import { browserSessionOwner, cachedBrowserSession } from '../reader/lifetime/in
 export type SubjectPreviewRecord = {
   id: string;
   title: string;
+  unlabelled?: true;
   types: readonly string[];
   cover: CoverSummary | null;
   artwork: readonly {
@@ -83,6 +84,7 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
       record: {
         id: summary.id,
         title: summary.label?.value || m.subject_value_unlabelled({}, { locale: data.locale as never }),
+        ...(!summary.label?.value.trim() ? { unlabelled: true as const } : {}),
         types: summary.types,
         cover: summary.cover,
         artwork,
