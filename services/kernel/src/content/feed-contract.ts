@@ -29,6 +29,7 @@ import {
   type FeedContentSummary,
   type FeedFollowingCollectionSummary,
   type FeedItem,
+  type PublishedFeedItem,
   type FeedPage,
 } from './contract/index.ts';
 
@@ -433,7 +434,7 @@ const semanticKey = t.Object(
 );
 export function FeedItemSchema() {
   return memoizedValue(FeedItemSchema, () =>
-    t.Unsafe<FeedItem>(
+    t.Unsafe<PublishedFeedItem>(
       t.Union([
         t.Object(
           {

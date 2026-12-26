@@ -169,7 +169,19 @@ export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: stri
   const about = feedSubjectAbout(item);
   const revision = feedPostRevision(item);
   const truncated = about?.truncated ?? ('truncated' in summary && summary.truncated);
-  if (!text && !(truncated && revision)) return null;
+  if (!text && !(truncated && revision)) {
+    // A placement can contain just a table, a quotation or a photo that is no longer available.
+    if (!about || about.photos?.length) return null;
+    return (
+      <a
+        href={exactRevisionHref(about.revision, locale)}
+        className={feedCardLinkClassName}
+        data-slot="feed-open-introduction"
+      >
+        {m.subject_review_summary_post({}, { locale: locale as Locale })}
+      </a>
+    );
+  }
   return (
     <TextContentPreview
       text={text ?? ''}

@@ -311,6 +311,7 @@ A [Subject introduction](../../../../../services/kernel/src/content/feed-deliver
 starts with one compact identity line when available. A small image, name and credits share that line.
 Prioritize the name on narrow screens. Without an identity start with the Post and put the Subject link and
 overflow in the action row. The original and credits command always uses the supplied Post revision.
+When an introduction has no presentable text or photos, show this link in the reading area.
 Catalogue descriptions can inform tuning. They never replace the selected opening.
 
 Leave generic type and source labels out of the card. The controls already name the selected feed.

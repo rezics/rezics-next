@@ -274,8 +274,8 @@ type FeedRow<
   destination: Destination;
 };
 
-export type FeedItem =
-  | FeedRow<'discovery', FeedKey<'semantic', string>, FeedPublicSummary, FeedSubjectDestination>
+type FeedItemWithDiscovery<Subject extends FeedPublicSummary> =
+  | FeedRow<'discovery', FeedKey<'semantic', string>, Subject, FeedSubjectDestination>
   | FeedRow<
       'discovery',
       FeedKey<'accounts', 'account'>,
@@ -338,6 +338,10 @@ export type FeedItem =
     >
   | FeedRow<'following', FeedKey<'library', 'collection'>, FeedFollowingCollectionSummary, FeedCollectionDestination>;
 
+/** Search and enrichment can hold provisional Subjects. Only the published row crosses the API boundary. */
+export type FeedItem = FeedItemWithDiscovery<FeedPublicSummary>;
+export type PublishedFeedItem = FeedItemWithDiscovery<FeedPublicSummary & { about: FeedSubjectIntroduction }>;
+
 export type FeedLaneCandidate = Readonly<{
   item: FeedItem | null;
   after?: string;
@@ -373,7 +377,7 @@ export type FeedViewerFollows =
     }>;
 
 export type FeedPage = Readonly<{
-  feedItems: readonly FeedItem[];
+  feedItems: readonly PublishedFeedItem[];
   viewerPersonalActions?: ViewerPersonalActionsPage;
   viewerFollows?: FeedViewerFollows;
   next: string | null;

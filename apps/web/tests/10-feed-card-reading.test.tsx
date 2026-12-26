@@ -257,6 +257,14 @@ test('an unnamed non-work opens with its introduction and keeps prose out of the
   expect(row.querySelector('[data-feed-card-preview]')?.textContent).toBe(summary.about.text);
   expect(row.querySelector('[data-slot="feed-open-subject"]')?.getAttribute('href')).toBe(destination);
   expect(row.querySelector('[data-feed-work-authors], [data-content-item-slot="visual"]')).toBeNull();
+  const { revision, language } = summary.about;
+  summary.about = { revision, language };
+  const withoutPreview = render([subject]);
+  expect(withoutPreview.document.querySelector('[data-slot="feed-open-introduction"]')?.getAttribute('href')).toContain(
+    `/posts/${revision.postId}/revisions/${revision.revisionId}`,
+  );
+  expect(homeFeedDestination(subject, 'en')).toBe(destination);
+  withoutPreview.happyDOM.abort();
   window.happyDOM.abort();
 });
 

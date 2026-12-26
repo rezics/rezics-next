@@ -8,6 +8,7 @@ import {
   type FeedApplicationPorts,
   type FeedContinuationSubject,
   type FeedItem,
+  type PublishedFeedItem,
   type FeedLane,
   type FeedLaneCandidate,
   type FeedLaneLoad,
@@ -33,6 +34,14 @@ import {
   rejectFeedKindMismatches,
   rewindFeedLanes,
 } from '../core/index.ts';
+
+function publishedItem(item: FeedItem): item is PublishedFeedItem {
+  return (
+    item.source !== 'discovery' ||
+    item.destination.kind !== 'subject' ||
+    ('about' in item.summary && !!item.summary.about?.revision)
+  );
+}
 
 function asAccount(actor: FeedActor) {
   return actor.kind === 'account' ? actor : undefined;
@@ -451,6 +460,8 @@ export function createFeedApplication(
         if (advice.finish) feedItems = await advice.finish(feedItems);
         await question?.finish();
         await publishDiscovery();
+        // A producer returning a provisional Subject after publication has violated the page contract.
+        if (!feedItems.every(publishedItem)) throw new FeedRefusedError('dependency_unavailable');
         const viewerFollows = account ? await ports.finish.viewerFollows?.(feedItems, account, deadline) : undefined;
 
         // Only published private objects affect later Discovery pages. A new

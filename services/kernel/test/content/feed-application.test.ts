@@ -23,6 +23,13 @@ import { canonicalFeedObject, feedCandidateBound, mergeFeedLanes } from '../../s
 type CollectionFeedItem = Extract<FeedItem, { key: { owner: 'commerce'; kind: 'collection' } }>;
 expectTypeOf<CollectionFeedItem['summary']['card']>().toEqualTypeOf<CollectionCard>();
 expectTypeOf<CollectionFeedItem['summary']>().toEqualTypeOf<CollectionSummary>();
+type PublishedSubject = Extract<
+  FeedPage['feedItems'][number],
+  { source: 'discovery'; destination: { kind: 'subject' } }
+>;
+expectTypeOf<PublishedSubject['summary']['about']['revision']>().toEqualTypeOf<
+  Readonly<{ postId: string; revisionId: string }>
+>();
 expectTypeOf<FeedPage['viewerPersonalActions']>().toEqualTypeOf<ViewerPersonalActionsPage | undefined>();
 type PreparedPersonalActions = Awaited<ReturnType<FeedApplicationPorts['finish']['preparePersonalActions']>>;
 expectTypeOf<PreparedPersonalActions>().toEqualTypeOf<
@@ -51,7 +58,12 @@ function item(source: 'discovery' | 'continue' | 'following', id: string, kind =
   const destination = { kind: 'subject' as const, id, title: id };
   const row = { id: `${source}:${id}`, key, occurredAt: null, summary: summary(id, kind), destination };
   if (source === 'continue') return { ...row, source, continue: continueRow(id, '2026-01-01T00:00:00.000Z') };
-  if (source === 'discovery') return { ...row, source };
+  if (source === 'discovery')
+    return {
+      ...row,
+      source,
+      summary: { ...row.summary, about: { language: 'en', revision: { postId: id, revisionId: id } } },
+    };
   return { ...row, source };
 }
 
