@@ -8,19 +8,20 @@ export const searchHistoryAccount = '019f0000-0000-7000-8000-734100000010';
 export const historyQuery = bookSearch.query;
 export const otherHistoryQuery = 'Mira';
 const historyId = '019f0000-0000-7000-8000-734100000011';
-const otherId = '019f0000-0000-7000-8000-734100000012';
+export const secondHistoryId = '019f0000-0000-7000-8000-734100000012';
 
 type Change = { id: string | null; revision: number; lastUsed: string };
 type HistoryFixture = { rows: RecentNativeItem[]; revision: number; reads: number; receipts: Map<string, Change> };
 let active: HistoryFixture | undefined;
 
-function item(id: string, text: string, lastUsed: string): RecentNativeItem {
+function item(id: string, text: string, lastUsed: string, languages?: string[]): RecentNativeItem {
+  const entry = { kind: 'query' as const, text, ...(languages ? { languages } : {}) };
   return {
     id,
     lastUsed,
     revision: 1,
-    entry: { kind: 'query', text },
-    display: { name: text, href: `/search?q=${encodeURIComponent(text)}`, avatar: null },
+    entry,
+    display: { name: text, href: recentReplayDestination(entry)!, avatar: null },
   };
 }
 
@@ -41,25 +42,27 @@ function resource(
   };
 }
 
-export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' = 'queries') {
+export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' | 'languages' = 'queries') {
   return () => {
     const key = recentHistoryKey(`account:${searchHistoryAccount}`);
     window.localStorage.removeItem(key);
     const now = Date.now();
+    const first = new Date(now).toISOString();
+    const second = new Date(now - 60_000).toISOString();
     const fixture: HistoryFixture = {
       rows:
         mode === 'empty'
           ? []
           : mode === 'scopes'
             ? [
-                resource(historyId, 'Winter reading', new Date(now).toISOString(), {
+                resource(historyId, 'Winter reading', first, {
                   kind: 'collection',
                   id: '438cb7b1-e7a2-4a40-831e-a90b1b143264',
                 }),
                 resource(
-                  otherId,
+                  secondHistoryId,
                   'Readers Across Languages',
-                  new Date(now - 60_000).toISOString(),
+                  second,
                   {
                     kind: 'realm',
                     id: '5a522c45-d94f-4d36-8b2a-3af80d988cff',
@@ -67,10 +70,12 @@ export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' = 'que
                   otherHistoryQuery,
                 ),
               ]
-            : [
-                item(historyId, historyQuery, new Date(now).toISOString()),
-                item(otherId, otherHistoryQuery, new Date(now - 60_000).toISOString()),
-              ],
+            : mode === 'languages'
+              ? [
+                  item(historyId, otherHistoryQuery, first, ['en', 'ja']),
+                  item(secondHistoryId, otherHistoryQuery, second, ['ja', 'en']),
+                ]
+              : [item(historyId, historyQuery, first), item(secondHistoryId, otherHistoryQuery, second)],
       revision: 1,
       reads: 0,
       receipts: new Map(),
@@ -89,8 +94,8 @@ export function searchHistoryReads() {
   return active?.reads;
 }
 
-export function committedHistoryRemovals() {
-  return active?.receipts.size;
+export function committedHistoryIds() {
+  return active && Array.from(active.receipts.values(), ({ id }) => id);
 }
 
 function historyFor(request: Request) {

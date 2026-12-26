@@ -356,6 +356,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             presentationEvidence={snapshot.occurrencesPage?.collection ?? null}
             review={snapshot.review}
             busy={snapshot.busy || locked}
+            onEdit={() => journey.prepareReview()}
             onTarget={(sourceId, target) => journey.setTarget(sourceId, target)}
             onPresentationKind={(kind) => journey.setPresentationKind(kind)}
             onSubmit={() => touch(journey.reviewSelection())}
