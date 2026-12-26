@@ -1,6 +1,7 @@
 import { createKernelClient } from '@rezics/client';
 import { revisedDesk } from './narrata-author-fixture';
 import { signalDesk, trialChapters } from './narrata-trial-fixture';
+import { manuscriptPreparations } from './studio-manuscript-preparation';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { choiceBlock, compileChapter, decision, InvalidStoryBlock, start, storyMismatch } from '@rezics/narrata';
 import type { GamebookProblem } from '../../../studio/gamebook-release';
@@ -10,6 +11,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
+  hostedBindLanguage,
   hostedDraftPointUpdate,
   hostedPublish,
   hostedRootAppend,
@@ -18,6 +20,7 @@ import {
   type HostedOwnerBook,
   type HostedOwnerBinding,
 } from '../../../studio/hosted-contract';
+import { sealedStageLocator } from '../../../studio/hosted-release-preparation-locator';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import {
   manuscriptInput,
@@ -29,6 +32,13 @@ import { createManuscriptNative } from '../../../studio/manuscript-native';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 export const author = { accountId: ownDraftStoryIds.accountId, authnEpoch: 7 };
+export const manuscriptPreview = {
+  visitor: 'Signed In',
+  accountId: author.accountId,
+  credentialMode: 'session',
+  // Source links need access to the exact versions held by this visit's fixture.
+  previewNewTabs: true,
+} as const;
 const binding: HostedOwnerBinding = {
   viewer: author,
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -343,13 +353,16 @@ async function manuscriptResponses(scenario: Scenario) {
     }
   }
 
-  const structures = new Map<string, typeof items>([[headRevisionId, [...items]]]);
+  let translation = bilingual ? versions.get(id(80))?.[0] : undefined;
+  const structures = new Map<string, { items: typeof items; translation: ManuscriptView | undefined }>();
+  const rememberStructure = () => structures.set(headRevisionId, { items: [...items], translation });
+  rememberStructure();
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
   const entries = new Map<string, string>();
   const alternate = scenario === 'translation' ? 'en' : 'fr';
-  const translationFor = (occurrenceId: string) =>
-    bilingual && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
+  const translationFor = (occurrenceId: string, revisionId = headRevisionId) =>
+    occurrenceId === id(74) ? structures.get(revisionId)?.translation : undefined;
 
   // A writer can start with an empty Book and create new placements in the preview.
   // Read the reviewed versions, including when a newer draft has the same title.
@@ -468,8 +481,10 @@ async function manuscriptResponses(scenario: Scenario) {
     }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
-  structures.set(headRevisionId, [...items]);
+  rememberStructure();
   let lostReceipt: { key: string; revisionId: string } | undefined;
+  const prepare = manuscriptPreparations(items, inspectRelease, () => id(++sequence));
+  let firstOwnerRead = true;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
     return Response.json({
@@ -527,11 +542,11 @@ async function manuscriptResponses(scenario: Scenario) {
     ) {
       const [occurrenceId, endpoint] = resource;
       const revisionId = searchParams.get('revisionId') ?? headRevisionId;
-      const row = structures.get(revisionId)?.find((item) => item.occurrenceId === occurrenceId);
+      const row = structures.get(revisionId)?.items.find((item) => item.occurrenceId === occurrenceId);
       if (row?.availability !== 'available' || row.kind !== 'chapter' || !('documentId' in row.target))
         return missing();
       const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
-      const translations = translationFor(row.occurrenceId);
+      const translations = translationFor(row.occurrenceId, revisionId);
       const language = searchParams.get('language');
       const occurrence =
         translations && language === alternate
@@ -591,8 +606,17 @@ async function manuscriptResponses(scenario: Scenario) {
     if (method === 'POST' && pathname === manuscripts && !first)
       return save(catalogueId, v.parse(manuscriptInput, await request.json()));
     if (!book || !first) return missing();
-    if (method === 'GET' && pathname === `${inventory}/${catalogueId}`)
-      return Response.json({ ...binding, item: book });
+    if (method === 'GET' && pathname === `${inventory}/${catalogueId}`) {
+      const owner = { ...binding, item: book };
+      if (firstOwnerRead) {
+        // A fresh fixture has no stages from a previous visit to this synthetic Book.
+        firstOwnerRead = false;
+        const locator = sealedStageLocator(owner);
+        const previous = locator.read();
+        if (previous) locator.forget(previous);
+      }
+      return Response.json(owner);
+    }
     if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
       const selected = searchParams.get('revisionId');
       if (searchParams.get('kind') === 'publication') {
@@ -613,9 +637,16 @@ async function manuscriptResponses(scenario: Scenario) {
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
-    if (method === 'POST' && pathname === `${catalogue}:publish`) {
+    if (
+      method === 'POST' &&
+      (pathname === `${catalogue}:prepareRelease` || pathname.startsWith(`${catalogue}/publicationPreparations/`))
+    )
+      return prepare(request, pathname.slice(catalogue.length), book);
+    const preflight = pathname === `${catalogue}:reviewGamebook`;
+    if (method === 'POST' && (preflight || pathname === `${catalogue}:publish`)) {
       const body = v.parse(hostedPublish, await request.json());
-      const key = headers.get('idempotency-key');
+      if (preflight && !body.gamebookEntryId) return Response.json({}, { status: 400 });
+      const key = preflight ? null : headers.get('idempotency-key');
       if (lostReceipt && key === lostReceipt.key)
         return Response.json({ catalogueId, revisionId: lostReceipt.revisionId });
       if (
@@ -629,6 +660,7 @@ async function manuscriptResponses(scenario: Scenario) {
         const error = inspectRelease(body.occurrenceIds, body.gamebookEntryId);
         if (error) return error;
       }
+      if (preflight) return Response.json({ catalogueId, revisionId: headRevisionId });
       const result = release(body.occurrenceIds, body.gamebookEntryId);
       if (correction && scenario !== 'repeated-entry' && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
@@ -637,6 +669,21 @@ async function manuscriptResponses(scenario: Scenario) {
         return Response.json({}, { status: 503 });
       }
       return result;
+    }
+    if (method === 'POST' && bilingual && pathname === `${catalogue}/occurrences/${id(74)}:bindLanguage`) {
+      const body = v.parse(hostedBindLanguage, await request.json());
+      if (body.expectedRevisionId !== headRevisionId || body.language !== alternate || body.makeDefault)
+        return stale();
+      const pinned = body.target;
+      if (pinned) {
+        if (!('documentId' in pinned)) return missing();
+        const saved = versions.get(pinned.documentId)?.find((view) => sameHostedTarget(view, pinned));
+        if (!saved) return missing();
+        translation = { ...saved, title: body.title };
+      } else translation = undefined;
+      headRevisionId = id(++sequence);
+      rememberStructure();
+      return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
       const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());
@@ -656,7 +703,7 @@ async function manuscriptResponses(scenario: Scenario) {
         return stale();
       items[index] = { ...item, target, title };
       headRevisionId = id(++sequence);
-      structures.set(headRevisionId, [...items]);
+      rememberStructure();
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
@@ -683,7 +730,7 @@ async function manuscriptResponses(scenario: Scenario) {
         target: pinned,
       });
       headRevisionId = id(++sequence);
-      structures.set(headRevisionId, [...items]);
+      rememberStructure();
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (pathname === documents) {

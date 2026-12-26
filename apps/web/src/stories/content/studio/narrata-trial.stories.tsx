@@ -8,7 +8,7 @@ import { trialMenuCopy } from '../../../studio/narrata-trial-menu';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { sourceHash } from '../../../studio/narrata-source-address';
 import { PageStory } from '../../page';
-import { author, bookPath, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
+import { bookPath, manuscriptPreview, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const ready = { timeout: 20_000 };
 const meta = {
@@ -26,15 +26,7 @@ const review = prepareManuscript('trial-review');
 
 export const Draft: StoryObj<typeof meta> = {
   name: 'The signal desk, quay and rail junction',
-  render: () => (
-    <PageStory
-      path={placedChapterPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={prepareTrial}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
 };
 
 const opening = prepareManuscript('trial-opening');
@@ -50,15 +42,7 @@ export const DelayedOpening: StoryObj<typeof meta> = {
     await userEvent.click(retry);
     await page.findByRole('button', { name: 'Wait for another whistle' }, ready);
   },
-  render: () => (
-    <PageStory
-      path={placedChapterPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={opening}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={opening} />,
 };
 
 export const TranslationJump: StoryObj<typeof meta> = {
@@ -84,9 +68,7 @@ export const TranslationJump: StoryObj<typeof meta> = {
           rulePart: 'value',
         })
       }
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
+      {...manuscriptPreview}
       prepareFixture={review}
     />
   ),
@@ -115,9 +97,7 @@ export const VariantJump: StoryObj<typeof meta> = {
           rulePart: 'value',
         })
       }
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
+      {...manuscriptPreview}
       prepareFixture={review}
     />
   ),
@@ -128,27 +108,11 @@ export const PublicationIssues: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('button', { name: workbenchCopy[getLocale()].publication }, ready);
   },
-  render: () => (
-    <PageStory
-      path={bookPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={review}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={bookPath} prepareFixture={review} />,
 };
 
 const problems = prepareManuscript('trial-problems');
 export const Warnings: StoryObj<typeof meta> = {
   name: 'An interrupted read, blocked return, missing chapter and loop',
-  render: () => (
-    <PageStory
-      path={placedChapterPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={problems}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={problems} />,
 };

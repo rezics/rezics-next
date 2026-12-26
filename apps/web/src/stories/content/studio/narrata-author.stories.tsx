@@ -3,7 +3,7 @@ import { within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
-import { author, bookPath, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
+import { bookPath, manuscriptPreview, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const meta = {
   title: 'Content/Studio/Write a Gamebook',
@@ -24,26 +24,10 @@ const newChapter = prepareManuscript('saved');
 
 export const Translation: StoryObj<typeof meta> = {
   name: 'Update the French desk from revised English rules',
-  render: () => (
-    <PageStory
-      path={placedChapterPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={translation}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={translation} />,
 };
 
 export const NewChapter: StoryObj<typeof meta> = {
   name: 'Write the first choice in an empty outline',
-  render: () => (
-    <PageStory
-      path={bookPath + '&chapter=new'}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={newChapter}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={bookPath + '&chapter=new'} prepareFixture={newChapter} />,
 };

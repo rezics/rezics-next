@@ -7,7 +7,16 @@ import { workbenchCopy } from '../../../studio/workbench-copy';
 import { bookReleaseCopy } from '../../../studio/book-release-copy';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
-import { author, bookPath, chapter, correctionAddress, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
+import {
+  author,
+  bookPath,
+  chapter,
+  correctionAddress,
+  manuscriptPreview,
+  opening,
+  placedChapterPath,
+  prepareManuscript,
+} from './studio-manuscript-fixture';
 
 const fixtures = {
   conflict: prepareManuscript('conflict'),
@@ -38,9 +47,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
           : scenario === 'returning' ? placedChapterPath.replace(`ownerEpoch=${author.authnEpoch}`, 'ownerEpoch=1')
           : bookPath
       }
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
+      {...manuscriptPreview}
       prepareFixture={fixtures[scenario]}
     />
   );
@@ -54,7 +61,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The signed-in Studio route with one synthetic author. Write a private book, place a saved chapter in its outline or change the opening’s visibility. A visit holds one book and up to 20 drafts per page. Media uploads and release preparation require a native visit.',
+          'The signed-in Studio route with one synthetic author. Write a private book, place a saved chapter in its outline or change the opening’s visibility. A visit holds one book and up to 20 drafts per page. Prepare a private candidate here. Media uploads and candidate activation require a native visit.',
       },
     },
   },
