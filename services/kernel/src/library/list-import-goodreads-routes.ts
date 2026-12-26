@@ -13,30 +13,6 @@ import { createGoodreadsImport, GOODREADS_CANDIDATE_LIMIT, GOODREADS_PAGE_SIZE }
 
 const closed = { additionalProperties: false } as const;
 const uuid = t.String({ format: 'uuid' });
-const ordinal = t.Integer({ minimum: 0, maximum: GOODREADS_CSV_MAX_ROWS - 1 });
-const after = t.Integer({ minimum: -1, maximum: GOODREADS_CSV_MAX_ROWS - 1 });
-const state = t.String({ pattern: '^[a-z][a-z0-9_.-]{0,63}$' });
-const token = t.String({ minLength: 1, maxLength: MAX_TOKEN_LENGTH });
-const sourceField = t.Nullable(t.String({ maxLength: 1024 }));
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  413: problemSchema('content_too_large'),
-  503: problemSchema(
-    'semantic_not_ready',
-    'index_not_ready',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-    'deadline_exceeded',
-  ),
-};
-
-const review = t.Object({ ordinal, targetId: uuid, state, reviewToken: token }, closed);
-
 const detail = (operation: string, write = false) => ({
   operationId: `library_import_goodreads.${operation}`,
   'x-action': write ? 'library_entry:update' : 'library_entry:read',
@@ -74,6 +50,29 @@ export function goodreadsImportRoutes(
     match: (access: Access) => Parameters<typeof createGoodreadsImport>[0]['match'];
   },
 ) {
+  const ordinal = t.Integer({ minimum: 0, maximum: GOODREADS_CSV_MAX_ROWS - 1 });
+  const after = t.Integer({ minimum: -1, maximum: GOODREADS_CSV_MAX_ROWS - 1 });
+  const state = t.String({ pattern: '^[a-z][a-z0-9_.-]{0,63}$' });
+  const token = t.String({ minLength: 1, maxLength: MAX_TOKEN_LENGTH });
+  const sourceField = t.Nullable(t.String({ maxLength: 1024 }));
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    413: problemSchema('content_too_large'),
+    503: problemSchema(
+      'semantic_not_ready',
+      'index_not_ready',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+      'deadline_exceeded',
+    ),
+  };
+
+  const review = t.Object({ ordinal, targetId: uuid, state, reviewToken: token }, closed);
   const preview = t.Object(
     {
       after,

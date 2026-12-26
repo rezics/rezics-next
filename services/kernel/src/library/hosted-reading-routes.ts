@@ -38,81 +38,86 @@ import { createPassageBookmarks, PASSAGE_BOOKMARK_LIMIT, PASSAGE_BOOKMARK_NAME_L
 const closed = { additionalProperties: false } as const;
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
-const position = t.Object(
-  {
-    blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
-    offset: t.Integer({ minimum: 0, maximum: HOSTED_READING_POSITION_OFFSET_MAX }),
-  },
-  closed,
-);
-const address = hostedChapterAddressSchema({ documentPosition: t.Union([position, t.Null()]) });
-const passageEdition = { catalogueId: id, publicationRevisionId: id };
-const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
-const target = t.Union([
-  t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed),
-  t.Object({ catalogueId: id, documentId: id, revisionId: id, sha256: digest }, closed),
-]);
-const document = t.Object(
-  {
-    encoding: t.Literal('base64'),
-    canonicalBytes: t.String(),
-    sha256: digest,
-    authorId: id,
-    licence: t.String({ minLength: 1, maxLength: 128 }),
-  },
-  closed,
-);
-const resume = t.Union([
-  t.Object(
-    {
-      availability: t.Literal('available'),
-      occurrenceId: id,
-      parentId: t.Union([id, t.Null()]),
-      position: readPosition,
-      kind: t.Literal('chapter'),
-      title: t.String({ minLength: 1, maxLength: 256 }),
-      bodyLanguage: t.Optional(bodyLanguage),
-      target,
-      document,
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      availability: t.Literal('unavailable'),
-      occurrenceId: id,
-      kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
-    },
-    closed,
-  ),
-]);
-const metadata = t.Union([
-  t.Object(
-    {
-      availability: t.Literal('available'),
-      occurrenceId: id,
-      parentId: t.Union([id, t.Null()]),
-      position: readPosition,
-      kind: t.Literal('chapter'),
-      title: t.String({ minLength: 1, maxLength: 256 }),
-      bodyLanguage: t.Optional(bodyLanguage),
-      target,
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      availability: t.Literal('unavailable'),
-      occurrenceId: id,
-      kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
-    },
-    closed,
-  ),
-]);
+function hostedReadingSchemas() {
+  return memoizedValue(hostedReadingSchemas, () => {
+    const position = t.Object(
+      {
+        blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
+        offset: t.Integer({ minimum: 0, maximum: HOSTED_READING_POSITION_OFFSET_MAX }),
+      },
+      closed,
+    );
+    const address = hostedChapterAddressSchema({ documentPosition: t.Union([position, t.Null()]) });
+    const target = t.Union([
+      t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed),
+      t.Object({ catalogueId: id, documentId: id, revisionId: id, sha256: digest }, closed),
+    ]);
+    const document = t.Object(
+      {
+        encoding: t.Literal('base64'),
+        canonicalBytes: t.String(),
+        sha256: digest,
+        authorId: id,
+        licence: t.String({ minLength: 1, maxLength: 128 }),
+      },
+      closed,
+    );
+    const resume = t.Union([
+      t.Object(
+        {
+          availability: t.Literal('available'),
+          occurrenceId: id,
+          parentId: t.Union([id, t.Null()]),
+          position: readPosition,
+          kind: t.Literal('chapter'),
+          title: t.String({ minLength: 1, maxLength: 256 }),
+          bodyLanguage: t.Optional(bodyLanguage),
+          target,
+          document,
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          availability: t.Literal('unavailable'),
+          occurrenceId: id,
+          kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
+        },
+        closed,
+      ),
+    ]);
+    const metadata = t.Union([
+      t.Object(
+        {
+          availability: t.Literal('available'),
+          occurrenceId: id,
+          parentId: t.Union([id, t.Null()]),
+          position: readPosition,
+          kind: t.Literal('chapter'),
+          title: t.String({ minLength: 1, maxLength: 256 }),
+          bodyLanguage: t.Optional(bodyLanguage),
+          target,
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          availability: t.Literal('unavailable'),
+          occurrenceId: id,
+          kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
+        },
+        closed,
+      ),
+    ]);
+
+    return { position, address, resume, metadata };
+  });
+}
 
 function getResponse() {
-  return memoizedValue(getResponse, () =>
-    t.Union([
+  return memoizedValue(getResponse, () => {
+    const { address, resume } = hostedReadingSchemas();
+    return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
         {
@@ -124,13 +129,14 @@ function getResponse() {
         },
         closed,
       ),
-    ]),
-  );
+    ]);
+  });
 }
 
 function metadataResponse() {
-  return memoizedValue(metadataResponse, () =>
-    t.Union([
+  return memoizedValue(metadataResponse, () => {
+    const { address, metadata } = hostedReadingSchemas();
+    return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
         {
@@ -142,13 +148,14 @@ function metadataResponse() {
         },
         closed,
       ),
-    ]),
-  );
+    ]);
+  });
 }
 
 function listResponse() {
-  return memoizedValue(listResponse, () =>
-    t.Object(
+  return memoizedValue(listResponse, () => {
+    const { address, metadata } = hostedReadingSchemas();
+    return t.Object(
       {
         items: t.Array(
           t.Object(
@@ -166,21 +173,22 @@ function listResponse() {
         nextCursor: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 
 function saveResponse() {
-  return memoizedValue(saveResponse, () =>
-    t.Object(
+  return memoizedValue(saveResponse, () => {
+    const { address } = hostedReadingSchemas();
+    return t.Object(
       {
         subjectId: id,
         revision,
         address,
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 
 function clearResponse() {
@@ -250,6 +258,8 @@ export type HostedReadingRouteDependencies = {
 };
 
 export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
+  const passageEdition = { catalogueId: id, publicationRevisionId: id };
+  const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
   const content = () => dependencies.content ?? requireHostedReadingPort();
   const reads = () =>
     createHostedReadingReads({
@@ -466,7 +476,7 @@ export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependenc
         body: strict(
           hostedChapterAddressSchema({
             subjectId: id,
-            documentPosition: t.Optional(t.Union([position, t.Null()])),
+            documentPosition: t.Optional(t.Union([hostedReadingSchemas().position, t.Null()])),
             expectedRevision: t.Union([revision, t.Null()]),
           }),
         ),
