@@ -86,7 +86,7 @@ async function create(path: string, title: string) {
   return { ...value, body };
 }
 
-test('an author without forum scopes saves exact revisions, retries a stale receipt and explicitly withdraws before editing', async () => {
+test('an author without forum scopes can save privately and withdraw without losing a pending update', async () => {
   expect(system.actions.get('manuscript:create')).toMatchObject({ anonymous: false, authority: 'own-account' });
   expect(system.actions.get('manuscript:revise')?.anonymous).toBe(false);
   const book = await create(books, 'First opening');
@@ -170,19 +170,35 @@ test('an author without forum scopes saves exact revisions, retries a stale rece
   expect(published.sha256).toBe(book.sha256);
   await problem(visibility, 412, 'precondition_failed', { ...publish, body: { visibility: 'draft' } });
   const edit = { method: 'PUT', body: input('New opening'), match: JSON.stringify(published.revisionId) } as const;
+  const pending = (await request<HostedDocumentTarget>(opening, 200, edit)).value;
+  expect((await request<ManuscriptView>(opening, 200)).value).toEqual({
+    ...edit.body,
+    ...pending,
+    authorId,
+    visibility: 'published',
+    headRevisionId: pending.revisionId,
+    publishedRevisionId: published.revisionId,
+    openingChanged: true,
+  });
   await problem(opening, 412, 'precondition_failed', edit);
+  await problem(visibility, 412, 'precondition_failed', { ...publish, match: edit.match });
   await problem(opening, 404, 'not_found', { bearer: system.actors.other.bearer });
   await problem(path, 401, 'authentication_required', { bearer: null });
   const withdrawn = (
     await request<HostedDocumentTarget>(visibility, 200, {
       ...publish,
-      match: edit.match,
+      match: JSON.stringify(pending.revisionId),
       body: { visibility: 'draft' },
     })
   ).value;
-  expect(withdrawn.revisionId).not.toBe(published.revisionId);
-  await request(opening, 200, { ...edit, match: JSON.stringify(withdrawn.revisionId) });
-  expect((await request<ManuscriptView>(opening, 200)).value.visibility).toBe('draft');
+  expect(withdrawn.revisionId).not.toBe(pending.revisionId);
+  expect((await request<ManuscriptView>(opening, 200)).value).toEqual({
+    ...edit.body,
+    ...withdrawn,
+    authorId,
+    visibility: 'draft',
+    headRevisionId: withdrawn.revisionId,
+  });
 });
 
 test('closed writer requests reject unknown fields, missing keys, invalid validators and unauthorized access', async () => {

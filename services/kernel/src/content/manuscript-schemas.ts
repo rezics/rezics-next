@@ -31,6 +31,8 @@ export const ManuscriptViewSchema = t.Object(
     ...HostedDocumentTargetSchema.properties,
     authorId: HostedIdSchema,
     headRevisionId: HostedIdSchema,
+    publishedRevisionId: t.Optional(HostedIdSchema),
+    openingChanged: t.Optional(t.Boolean()),
     visibility,
   },
   closed,

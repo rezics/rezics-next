@@ -2,7 +2,9 @@
 
 [Studio](README.md)
 
-For an original opening, use the [manuscript workspace](manuscript-workspace.md).
+For an original opening, use the [manuscript workspace](manuscript-workspace.md). The list shows your saved
+title. **Private opening update** means the draft differs from the published opening. The reader link still
+opens the public version.
 A Post-backed opening keeps the identity and permissions of the discussion.
 Identify the exact Book and source before editing the [outline](book-structure.md).
 
