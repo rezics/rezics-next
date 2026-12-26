@@ -363,53 +363,18 @@ test('malformed, automated, following, incomplete and overflow evidence fail clo
     newId(0x7600),
   ]);
   await expect(commands.reserve({ accountId, principal, key: key() })).rejects.toBeInstanceOf(LifecycleDeniedError);
-  const legacy = await person();
+  const incomplete = await person();
   await reader.query('UPDATE access.account SET membership_inverse_complete=false WHERE route=$1 AND account_id=$2', [
-    routeOf(legacy),
-    legacy,
+    routeOf(incomplete),
+    incomplete,
   ]);
-  await expect(inverse(legacy)).rejects.toBeInstanceOf(MembershipInverseIncompleteError());
+  await expect(inverse(incomplete)).rejects.toBeInstanceOf(MembershipInverseIncompleteError());
+  await expect(commands.reserve({ accountId: incomplete, principal, key: key() })).rejects.toBeInstanceOf(
+    MembershipInverseIncompleteError(),
+  );
   const overflow = await person();
   await seed(overflow, 1001);
   await expect(inverse(overflow)).rejects.toBeInstanceOf(LifecycleDeniedError);
-});
-
-test('bootstrap verifies one actual authoritative change cursor and remains behind the deployment barrier', async () => {
-  const { createMembershipInverseCommands, MembershipInverseIncompleteError } = await api();
-  const commands = createMembershipInverseCommands({ pool });
-  const owner = await person();
-  const organizationId = await organization(owner);
-  const accountId = await person();
-  const transactionId = key();
-  await reader.query(
-    `INSERT INTO access.organization_member(route,organization_id,member_account_id,role,valid,transaction_id) VALUES($1,$2,$3,'member','(,)'::tstzrange,$4)`,
-    [routeOf(organizationId), organizationId, accountId, transactionId],
-  );
-  await reader.query('UPDATE access.account SET membership_inverse_complete=false WHERE route=$1 AND account_id=$2', [
-    routeOf(accountId),
-    accountId,
-  ]);
-  const input = {
-    accountId,
-    principal: { kind: 'organization' as const, id: organizationId },
-    sourceTransactionId: transactionId,
-    key: key(),
-  };
-  await expect(commands.bootstrapStep({ ...input, sourceTransactionId: key() })).rejects.toBeInstanceOf(
-    LifecycleDeniedError,
-  );
-  const first = await commands.bootstrapStep(input);
-  expect(first.value.sourceTransactionId).toBe(transactionId);
-  expect(await commands.bootstrapStep(input)).toEqual({ ...first, replayed: true });
-  await expect(inverse(accountId)).rejects.toBeInstanceOf(MembershipInverseIncompleteError());
-  expect(
-    (
-      await reader.query('SELECT count(*)::int AS n FROM access.membership_inverse WHERE route=$1 AND account_id=$2', [
-        routeOf(accountId),
-        accountId,
-      ])
-    ).rows[0].n,
-  ).toBe(1);
 });
 
 test('inverse anchor probe has bounded rows and buffers across unrelated same-route growth', async () => {

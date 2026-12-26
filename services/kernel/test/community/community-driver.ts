@@ -49,12 +49,6 @@ import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 import { startConsentServer } from './membership-fixture.ts';
-import {
-  REALM_MEMBERSHIP_RECONCILIATION_WORKFLOW_NAME,
-  type RealmMembershipReconciliationInput,
-  type RealmMembershipReconciliationResult,
-} from '../../src/access/realm-membership-transition-legacy.ts';
-
 const AUDIENCE = 'https://content.test';
 
 type JsonObject = Record<string, unknown>;
@@ -228,26 +222,6 @@ let shared: SharedCommunity | undefined;
 export async function waitCommunityWorkflow(workflowId: string): Promise<unknown> {
   if (!shared) throw new Error('Community driver is not open');
   return shared.work.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
-}
-
-/** Deployment coordinator entry through the normally registered Accounts host. */
-export async function reconcileCommunityMembership(
-  input: RealmMembershipReconciliationInput,
-): Promise<RealmMembershipReconciliationResult> {
-  if (!shared) throw new Error('Community driver is not open');
-  const handle = await shared.work.enqueue<
-    (input: RealmMembershipReconciliationInput) => Promise<RealmMembershipReconciliationResult>
-  >(
-    {
-      queueName: 'workflows',
-      workflowName: REALM_MEMBERSHIP_RECONCILIATION_WORKFLOW_NAME,
-      workflowID: crypto.randomUUID(),
-    },
-    input,
-  );
-  const result = await handle.getResult({ pollingIntervalMs: 10 });
-  if (!result) throw new Error('Native reconciliation result is missing');
-  return result;
 }
 
 /** Pause this file's worker without changing its HTTP application or database. */
@@ -1119,7 +1093,6 @@ function bindDriver(
                       group_id: realmId,
                       reservation_id: reservationId,
                       transaction_id: transactionId,
-                      source_transaction_id: transactionId,
                     },
                   ],
                   'access.resource_role_grant': [

@@ -316,21 +316,10 @@ const sites: Record<string, (fail: Fail) => Promise<unknown>> = {
     return realm.run(realm.actor, realm.permissions({ realmRoleReader: fail }));
   },
   async 'realm terminal evidence'(fail) {
-    await createMembershipInverseCommands({ pool, realmAuthority: { readTerminal: fail, readChange: fail } }).release({
+    await createMembershipInverseCommands({ pool, realmAuthority: { readTerminal: fail } }).release({
       accountId: f.actorId,
       principal: { kind: 'realm', id: realmId },
       reservationId: newId(0x789a),
-      key: crypto.randomUUID(),
-    });
-  },
-  async 'realm change evidence'(fail) {
-    await createMembershipInverseCommands({
-      pool,
-      realmAuthority: { readTerminal: fail, readChange: fail },
-    }).bootstrapStep({
-      accountId: f.actorId,
-      principal: { kind: 'realm', id: realmId },
-      sourceTransactionId: newId(0x789a),
       key: crypto.randomUUID(),
     });
   },
@@ -440,7 +429,7 @@ for (const [site, invoke] of Object.entries(sites)) {
             ? DurableInitiatorUnavailableError
             : site.startsWith('workflow')
               ? WorkflowApprovalDeniedError
-              : site.startsWith('realm terminal') || site.startsWith('realm change')
+              : site.startsWith('realm terminal')
                 ? LifecycleDeniedError
                 : GrantDeniedError,
         );

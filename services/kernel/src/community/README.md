@@ -903,7 +903,7 @@ membership (or confirms the same live reservation), its native receipt response 
 stable reservation, outcome and publication transaction. Publication, cancellation and terminalization name the exact
 receipt storage key selected by the command executor. `authority.readTransition(client, transition)` returns
 `RealmMembershipProof | null` only for this exact committed source. A closed or unrelated generation cannot publish;
-a queued old writer encounters the already committed proof slot and refuses. Raw native receipt replay retains its
+a delayed writer encounters the already committed proof slot and refuses. Raw native receipt replay retains its
 original digest and result.
 
 `cancel(transition, key)` is an exact mechanical compensation command. It serializes against publication and returns
@@ -914,14 +914,10 @@ ordinary absence-only terminalization before terminal release. When supplied its
 terminalization also records its cancellation proof in that same transaction. The shared Accounts workflow releases
 the source checkout before consuming proof on the account anchor. Publication retains the membership and inverse.
 
-The deployment-only `certifyLegacy(transition, key)` requires adopted stable provenance under the stopped-old-writer
-barrier. It certifies an exact native live or terminal source receipt, not a missing source. The normal Accounts host
-registers its bounded, persisted coordinator; see [Access's transition protocol](../access/README.md#realm-transition-coordination-and-deletion-entry).
-Both migrations are required before new writers start. New-generation source proofs name the full native receipt
-primary key. Legacy certification instead has only its old source transaction identity; Core currently lacks a
-bounded lookup for that identity. Legacy reconciliation must not be deployed until the Core owner supplies that
-lookup. Transition migrations do not alter Core receipt machinery. Source proofs remain physical-custody obligations
-pending real erasure producers; this protocol supplies deletion entry, not participant completion.
+[Access consumes the transition proof](../access/README.md#realm-transition-coordination-and-deletion-entry)
+only after verifying the full native receipt key, transaction and committed response. Missing or conflicting
+evidence leaves the account hold in place. Source proofs remain physical custody obligations until erasure
+producers settle them.
 
 Cost: one active Realm lock, current membership/ban/authorization probes, one generation proof and exact receipt
 binding per publication/cancellation; constant rows/statements/output with logarithmic index blocks. The native
@@ -962,8 +958,7 @@ Realm-home confirmation succeeds. Selection snapshots release before native Real
 no account transaction covers another home's calls. The final observation compares the exact
 reservation, membership publication transaction and interval, Realm revision/lifecycle and partition epoch.
 A changed selected source returns `transaction_retry_exhausted`; the client retries the same cursor.
-Registration and legacy-cut completeness use Accounts' `requireMembershipInverseReady`, including
-empty pages, rather than treating an empty inverse as readiness.
+Accounts checks inverse coverage with `requireMembershipInverseReady` on every page, including empty pages.
 
 Decision: omit concealed memberships after bounded selection, consistent with the ordinary own-membership
 read; never refill the disclosed page or retain its previously readable name or presentation.

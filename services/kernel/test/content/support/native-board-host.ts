@@ -182,8 +182,8 @@ export async function installRealmMember(
   );
   await pool.query(
     `INSERT INTO access.membership_inverse
-       (route,account_id,kind,group_id,reservation_id,transaction_id,source_transaction_id)
-     VALUES ($1,$2,'realm',$3,$4,$5,$5)
+       (route,account_id,kind,group_id,reservation_id,transaction_id)
+     VALUES ($1,$2,'realm',$3,$4,$5)
      ON CONFLICT (route,account_id,kind,group_id) DO NOTHING`,
     [accountRoute, accountId, realmId, reservationId, transactionId],
   );

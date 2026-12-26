@@ -656,7 +656,7 @@ or outbox event. Failed creation validation poisons its transaction even if the 
 The boundary covers eligibility `prepare` and `facts.verify`; shared resource/page/parent anchor `validate`;
 creation-entry `validate` (individual and manifest) and the delegated parent `authorize`; durable-operation
 `readOperation` and restored-step anchor `validate`; workflow-resolution anchor `validate`; Realm role
-`realmRoleReader`; Realm membership `readTerminal` and `readChange`; and standing-parent setup `validate`.
+`realmRoleReader`; Realm membership `readTerminal`; and standing-parent setup `validate`.
 Enclosing Access catches preserve unavailability and module denials. Unexpected callback failures in boolean
 checks instead leave no usable permission evidence or return a denied decision.
 
@@ -1565,7 +1565,7 @@ Terminal inverse release remains a separate command requiring authoritative term
 cannot be terminalized to finalize its join.
 
 In-flight and uncertain outcomes retain coordination and block tombstone before any fence, erasure obligation or
-tombstone event. Deletion may commit only after exact transition closure; a queued old writer must then be unable to
+tombstone event. Deletion may commit only after exact transition closure; a delayed writer must then be unable to
 publish positively. Keep the account state, fence, authentication floor, current principal/delegation/client scopes,
 Realm read/participation and ban checks at native command time under the original fixed request deadline.
 Organization ownership and operator responsibility barriers retain their existing meaning.
@@ -1573,10 +1573,8 @@ Organization ownership and operator responsibility barriers retain their existin
 Recovery after foreign commit completes the same exact durable proof consumption under narrow committed mechanical
 authority, without repeating publication or needing a lost bearer. Failed proof reads remain pending. Compensation
 commits actual no-publication or terminal evidence before inverse/hold release; age or an absent source row never
-proves cancellation. Under the existing inverse writer/deployment barrier, old stable Realm holds require bounded,
-resumable reconciliation through opaque native keyset pages over at most the admitted 1,000 membership neighborhood,
-exact old reservations and source-proof points, with persisted progress. Historical live, unpublished and uncertain
-cases remain distinct and redrivable. No migration alone certifies completion.
+proves cancellation. An unresolved hold on a stable reservation prevents a fresh generation. The account
+remains protected against deletion even when no matching publication or cancellation evidence exists.
 
 `membership-inverse.reserve` returns `{ accountId, principal, reservationId, transition: { generationId,
 operationId } }` for a positive Realm transition. `createRealmMembershipTransitions({ pool, authority })` exposes
@@ -1594,30 +1592,18 @@ work. Consuming cancellation closes only its generation; it preserves a live mem
 then uses the existing registered `terminalize` and `release` steps, with their original receipt keys, to remove
 an unpublished reservation only after actual authoritative absence. Organization workflow ordering is unchanged.
 
-Deployment first stops old membership writers and drains or explicitly resolves their in-flight operations, applies
-both Realm transition migrations, then installs the new writers and normal Accounts host. Configure
-`KERNEL_REALM_MEMBERSHIP_BARRIER` with that deployment's barrier identity before dispatching the internal
-`accounts.realm-membership.reconcile` workflow with `{ accountId, cursor?, redrive? }`. It returns at most 32 items
-and a sealed cursor bound to account, barrier and mode. Resume that cursor until complete; persisted unresolved
-items require explicit redrive. The exact old stable hold must match inverse provenance; live and terminal source
-points require their committed native receipts. Missing publication stays pending; disagreement stays uncertain.
-The cap probe refuses an overflowing neighborhood. Page completion records traversal, never source completeness.
-No migration clears holds or certifies old memberships. Re-enabling an old writer after this barrier is unsupported.
+### Work per transition
 
-Cost:
+One account lock protects the inverse, generation and coordination keys. The Realm proof lookup uses the full
+native receipt key. Source checkouts finish before the next owner command. Proof retention continues after
+consumption. Rows, statements, connections and output are constant for one transition. Index blocks grow
+logarithmically in unrelated holds, proofs, receipts and historical generations. Measure temporal interval
+rows and blocks independently of SQL-call counts.
 
-- Touches: one account lock, exact inverse/generation/coordination keys, an exact Realm proof and native receipt;
-  legacy work adds a 33-key page and at most 32 exact source/adoption/consumption/progress commands. Source checkouts
-  finish before the next owner command. Proof and reconciliation evidence remain owned retention obligations.
-- Bound: constant rows, statements, connections and output for one transition; logarithmic index blocks in unrelated
-  holds, proofs, receipts and historical generations. Legacy rows/output are linear in its fixed page and its
-  admission probe is capped at 1,001. Its old source-transaction receipt lookup still requires a bounded Core-owned
-  access path before deployment; a page limit does not bound that lookup. Temporal interval index work is measured
-  in rows and blocks independently of SQL-call counts.
-- Growth check: `test/access/growth-realm-membership-transition.test.ts` grows same-home holds, proofs, receipts and
-  historical generations at 64/512/4096 around a real public join/leave and one selected unresolved legacy item.
-  The shared harness includes nested Access, proof, DBOS and transaction-control work and measured backend counts.
-  Plan assertions use its measured-layout helper.
+`test/access/growth-realm-membership-transition.test.ts` grows same-home holds, proofs, receipts and historical
+generations at 64/512/4096 around a public join and leave.
+The shared harness includes nested Access, proof, DBOS and transaction-control work and measured backend counts.
+Plan assertions use its measured-layout helper.
 
 Native acceptance remains pending: the default Semantic startup schedules work across all 4,096 homes, and the
 Community fixture requires complete projection and work settlement. An enqueue checkpoint or a single workflow

@@ -914,7 +914,6 @@ function coordinationAndFencePopulation(name: string, hotPartition: number): Pop
             group_id: groupId,
             reservation_id: reservationId,
             transaction_id: holdTransactionId,
-            source_transaction_id: null,
           },
         ],
         'access.lifecycle_coordination': [

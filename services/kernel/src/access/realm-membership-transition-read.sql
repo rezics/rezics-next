@@ -1,5 +1,5 @@
 SELECT t.proof_transaction_id::text AS "proofTransactionId", t.outcome,
-       t.hold_transaction_id::text AS "holdTransactionId", t.legacy,
+       t.hold_transaction_id::text AS "holdTransactionId",
        EXISTS (SELECT 1 FROM access.lifecycle_coordination h
          WHERE h.route=t.route AND h.account_id=t.account_id AND h.reservation_id=t.generation_id
            AND h.related_account_id=t.realm_id AND h.purpose='membership'

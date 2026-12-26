@@ -19,7 +19,6 @@ const { createDelegationCommands } = await import('../../src/access/delegation-c
 const { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } =
   await import('../../src/access/lifecycle.ts');
 const { createMembershipInverseCommands } = await import('../../src/access/membership-inverse.ts');
-const { createRealmMembershipReconciler } = await import('../../src/access/realm-membership-transition-legacy.ts');
 const { advancePendingContextRoleProvenance, readContextRoleProvenance } =
   await import('../../src/access/shared-history-context.ts');
 const { withErasureOperationalClient } = await import('../../src/access/erasure-operational-client.ts');
@@ -465,19 +464,6 @@ test('real access commands cover every registered event and the log reader accep
       key: key(),
     }),
   );
-  const source = await pool.query<{ id: string }>(
-    `SELECT transaction_id::text AS id FROM access.organization_member
-     WHERE organization_id = $1 AND member_account_id = $2 ORDER BY lower(valid) DESC LIMIT 1`,
-    [organizationId, victim.accountId],
-  );
-  await step('bootstrap inverse', () =>
-    createMembershipInverseCommands({ pool }).bootstrapStep({
-      accountId: victim.accountId,
-      principal: { kind: 'organization', id: organizationId },
-      key: key(),
-      sourceTransactionId: source.rows[0]!.id,
-    }),
-  );
   await step('remove member', async () =>
     f.bindings.lifecycle.setMembership(await governorRequest(), {
       organizationId,
@@ -886,7 +872,7 @@ test('real access commands cover every registered event and the log reader accep
   const { context } = await step('create Context', () =>
     postKernel<{ context: { id: string } }>('/v1/contexts', { labels: { en: 'Catalogue Context' } }),
   );
-  await step('publish and reconcile Realm membership', async () => {
+  await step('publish and finalize Realm membership', async () => {
     const { realm } = await postKernel<{ realm: { realmId: string } }>('/v1/realms', {
       contextId: context.id,
       title: 'Catalogue Realm',
@@ -912,25 +898,6 @@ test('real access commands cover every registered event and the log reader accep
     const { value: reservation } = await ports.reserve({ accountId, principal, key: key() });
     await ports.publish(request, input, reservation, key());
     await ports.finalize!(reservation, key());
-    // Recreate the old writer's stable hold from the committed inverse, as in the legacy growth fixture.
-    const held = await pool.query(
-      `INSERT INTO access.lifecycle_coordination (route,account_id,reservation_id,related_account_id,purpose,transaction_id)
-       SELECT route,account_id,reservation_id,group_id,'membership',transaction_id FROM access.membership_inverse
-       WHERE route=$1 AND account_id=$2 AND kind='realm' AND group_id=$3`,
-      [routeOf(accountId), accountId, realm.realmId],
-    );
-    expect(held.rowCount).toBe(1);
-    const reconciler = createRealmMembershipReconciler({
-      pool,
-      keys: f.referenceKeys,
-      barrierId: 'catalogue-stopped-old-writers',
-      authority: membership.authority,
-      certify: membership.certifyLegacy,
-    });
-    expect(await reconciler.page({ accountId })).toMatchObject({
-      completed: true,
-      items: [{ realmId: realm.realmId, state: 'published' }],
-    });
   });
 
   await step('advance website floor on logout', async () => {
