@@ -9,6 +9,7 @@ import { createJourneyPost, nativeKernelClient } from './hosted-book-journey-fix
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { checkPublicLink, resumeChapter } from './manuscript-journey-reader.ts';
 import { bundledWebFixtureTimeoutMs } from './stack.ts';
+import { repairPrivateChoice } from './gamebook-author.ts';
 import { reviewPilot, writePilot } from './gamebook-pilot.ts';
 import { readAcrossDevices } from './gamebook-devices.ts';
 import { compareEditions } from './gamebook-scale.ts';
@@ -298,6 +299,44 @@ nativeTest(
       };
       await checkPublicLink(fixture, href, chapter, newer);
       await resumeChapter(fixture, chapter);
+    } finally {
+      await author.context.close();
+    }
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'Gamebook V1 follows an unsaved choice into a new private chapter and repairs a failed replay at its source',
+  240_000,
+  async () => {
+    const { stack, auth } = fixture;
+    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+    const page = author.continueOnPage();
+    try {
+      const { opening } = await createBook(page, 'The bell after dark');
+      const id = opening.catalogueId;
+      const title = 'One minute to curfew';
+      const first = 'The square empties as the first bell rings.';
+      await newChapter(page, title, [first]);
+      await append(page, title);
+      const outline = () => read<Outline>(catalogue(id) + '/children?kind=structure');
+      const pinned = (await outline()).items[0]!;
+      await editor(page).getByRole('link', { name: 'Edit at outline anchors', exact: true }).click();
+      await button(page, 'Edit chapter “' + title + '”').click();
+      const text = chapterText(page);
+      await text.getByText(first, { exact: true }).waitFor();
+      let playRequests = 0;
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname.startsWith('/api/narrata/')) playRequests++;
+      });
+      await repairPrivateChoice(page, text);
+      const { items } = await outline();
+      expect(items.map((row) => row.title)).toEqual([title, 'The tower']);
+      expect(items[0]).toEqual(pinned);
+      expect(playRequests).toBe(0);
+      expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status).toBe(404);
+      console.info('Gamebook journey', 'Private draft reached both endings and replayed the repaired route');
     } finally {
       await author.context.close();
     }

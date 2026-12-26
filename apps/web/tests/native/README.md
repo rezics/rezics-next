@@ -317,6 +317,10 @@ Web host lane.
 NATIVE_WEB_BUNDLED_CLIENT=prebuild bun scripts/check.ts --host --test-name-pattern '^Gamebook V1 ' tests/native/manuscript-journey.host.test.ts
 ```
 
+In the [private trial](gamebook-author.ts) the writer creates a destination from a choice, follows
+both paths, breaks a condition and jumps from the failed replay to the exact control. The opening
+placement keeps its original version and the trial makes no public reading or progress request.
+
 The [bilingual pilot](gamebook-pilot.ts) starts with a new Studio Book. Author commands place thirty
 manuscripts, including two placements of the same register in each language. Studio reviews and
 publishes the first edition. [Two devices](gamebook-devices.ts) exercise a trial, real login, an
