@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
-import { websiteAccountSwitchHref, websiteSignInHref } from '../../session/return-target';
+import { websiteAccountSwitchHref, websiteSignInHref, websiteSignUpHref } from '../../session/return-target';
 import { readMenuIdentity } from '../../shell/account-menu-identity';
 import { PageHeading } from '../../shell/page-heading';
 import { RouteState } from '../../shell/route-state';
@@ -115,9 +115,19 @@ export function SubjectSaveReview({
         </p>
       ) : null}
       {session.state === 'signed-out' ? (
-        <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(review)}>
-          {m.account_sign_in()}
-        </a>
+        <div className="grid gap-3">
+          <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(review)}>
+            {m.account_sign_in()}
+          </a>
+          {edition && (
+            <a
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+              href={websiteSignUpHref(review)}
+            >
+              {m.account_action_create_account()}
+            </a>
+          )}
+        </div>
       ) : loading ? (
         <p role="status">{m.save_to_rezics_loading()}</p>
       ) : available ? (
