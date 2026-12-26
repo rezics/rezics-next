@@ -294,9 +294,25 @@ export function Rules<R extends Rule>({
       ))}
       {picker ? (
         <div className="grid min-w-0 gap-1 border-y py-2">
-          <p tabIndex={-1} ref={pickerTitle} className="font-medium">
-            {picker.kind === 'prior' ? words.prior : words.find}
-          </p>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+            <p tabIndex={-1} ref={pickerTitle} className="font-medium">
+              {picker.kind === 'prior' ? words.prior : words.find}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm shrink-0"
+              onClick={() => {
+                pick(undefined);
+                if (picker.index !== undefined) focusRule(picker.index);
+                else
+                  requestAnimationFrame(() => section.current?.querySelector<HTMLElement>('[data-add-rule]')?.focus());
+              }}
+            >
+              {m.editor_cancel({}, { locale })}
+            </Button>
+          </div>
           <OptionPicker
             source={picker.source}
             locale={locale}
@@ -312,19 +328,6 @@ export function Rules<R extends Rule>({
               pick(undefined);
             }}
           />
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="ui-control-sm justify-self-start"
-            onClick={() => {
-              pick(undefined);
-              if (picker.index !== undefined) focusRule(picker.index);
-              else requestAnimationFrame(() => section.current?.querySelector<HTMLElement>('[data-add-rule]')?.focus());
-            }}
-          >
-            {m.editor_cancel({}, { locale })}
-          </Button>
         </div>
       ) : (
         <Menu

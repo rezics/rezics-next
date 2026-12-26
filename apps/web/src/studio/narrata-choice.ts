@@ -60,7 +60,14 @@ export function choiceAnchors(body: DocumentSnapshot, markerId: string) {
         readChoice(node)
           ?.options.map((o) => o.label)
           .join(' / ') ?? documentText({ ...body, doc: { type: 'doc', content: [node] } });
-      return [{ id, position: position + 1, text: passageLabel(text.trim().replace(/\s+/g, ' ')) }];
+      return [
+        {
+          id,
+          position: position + 1,
+          blank: node.type === 'paragraph' && !node.content?.length,
+          text: passageLabel(text.trim().replace(/\s+/g, ' ')),
+        },
+      ];
     }),
   };
 }

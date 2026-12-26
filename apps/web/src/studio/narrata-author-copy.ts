@@ -1,6 +1,8 @@
 import type { Locale } from '../paraglide/runtime.js';
 const en = {
   variant: 'Conditional passage',
+  blankParagraph: 'Blank paragraph',
+  noText: 'Block without text',
   edit: 'Edit passage',
   remove: 'Remove passage',
   prose: 'Place the cursor in the chapter or select plain paragraphs outside lists, quotes and tables.',
@@ -80,6 +82,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   en,
   'zh-Hans': {
     variant: '条件段落',
+    blankParagraph: '空段落',
+    noText: '无文字的内容块',
     edit: '编辑段落',
     remove: '移除段落',
     prose: '将光标放在章节正文中，或选中普通段落。请避开列表、引文和表格。',
@@ -154,6 +158,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   'zh-Hant': {
     variant: '條件段落',
+    blankParagraph: '空白段落',
+    noText: '沒有文字的區塊',
     edit: '編輯段落',
     remove: '移除段落',
     prose: '將游標放在章節內文中，或選取一般段落。請避開清單、引文和表格。',
@@ -228,6 +234,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   ja: {
     variant: '条件付きの文章',
+    blankParagraph: '空の段落',
+    noText: 'テキストのないブロック',
     edit: '文章を編集',
     remove: '文章を削除',
     prose: '章の本文にカーソルを置くか、書式のない段落を選択してください。リスト、引用、表は対象外です。',
@@ -302,6 +310,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   ko: {
     variant: '조건부 문단',
+    blankParagraph: '빈 문단',
+    noText: '텍스트가 없는 블록',
     edit: '문단 편집',
     remove: '문단 삭제',
     prose: '장 본문에 커서를 놓거나 서식이 없는 문단을 선택하세요. 목록, 인용문, 표는 제외해 주세요.',
@@ -376,6 +386,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   de: {
     variant: 'Bedingter Abschnitt',
+    blankParagraph: 'Leerer Absatz',
+    noText: 'Block ohne Text',
     edit: 'Abschnitt bearbeiten',
     remove: 'Abschnitt entfernen',
     prose:
@@ -457,6 +469,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   fr: {
     variant: 'Passage conditionnel',
+    blankParagraph: 'Paragraphe vide',
+    noText: 'Bloc sans texte',
     edit: 'Modifier le passage',
     remove: 'Supprimer le passage',
     prose:
@@ -538,6 +552,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
   },
   es: {
     variant: 'Pasaje condicional',
+    blankParagraph: 'Párrafo vacío',
+    noText: 'Bloque sin texto',
     edit: 'Editar pasaje',
     remove: 'Eliminar pasaje',
     prose: 'Coloca el cursor en el capítulo o selecciona párrafos sin formato fuera de listas, citas y tablas.',

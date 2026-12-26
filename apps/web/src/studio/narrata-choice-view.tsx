@@ -77,7 +77,10 @@ export function StoryPlacement({
         { value: '', label: copy.start },
         ...placement.anchors.map((anchor) => ({
           value: anchor.id,
-          label: anchor.position + '. ' + anchor.text,
+          label:
+            anchor.position.toLocaleString(locale) +
+            '. ' +
+            (anchor.text || (anchor.blank ? authorCopy[locale].blankParagraph : authorCopy[locale].noText)),
         })),
       ]}
     />
