@@ -1,3 +1,4 @@
+import { fallbackFieldName } from './field-name';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
@@ -53,6 +54,7 @@ function ContributionLifecycleLive({
   landmarkLabel,
   restoreOnly = false,
   subjectLabel,
+  candidatePeers,
   recoveryLinks,
   onClose,
 }: {
@@ -64,6 +66,7 @@ function ContributionLifecycleLive({
   landmarkLabel?: string;
   restoreOnly?: boolean;
   subjectLabel?: string | null;
+  candidatePeers?: readonly string[];
   recoveryLinks?: ReactNode;
   onClose?: () => void;
 }) {
@@ -434,9 +437,14 @@ function ContributionLifecycleLive({
                       />
                     )}
                     <span>
-                      {m.candidate_field({}, o)} <bdi>{address.property}</bdi>
+                      {m.candidate_field({}, o)} <bdi>{fallbackFieldName(address.property, locale)}</bdi>
                     </span>
-                    <ResourceIdentifier value={address.candidate} label={m.rwproposalback_id({}, o)} locale={locale} />
+                    <ResourceIdentifier
+                      value={address.candidate}
+                      peers={candidatePeers}
+                      label={m.rwproposalback_id({}, o)}
+                      locale={locale}
+                    />
                   </span>
                 )}
                 {confirmation?.operation === 'delete'

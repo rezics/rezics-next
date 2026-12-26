@@ -1,3 +1,4 @@
+import { fallbackFieldName } from './field-name';
 import { useDraftTargetReading } from './draft-target-reading';
 import { distinguishTargets } from './credit-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -17,7 +18,7 @@ import { classificationCandidateSlot } from './character-classification-review';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import { controlId, type StatementFeedback } from './statement-validation-presentation';
 import { gameFields, gameGroups, gameTarget, type GameRead } from './game-profile';
-import { InitialFieldChoice, initialFieldName } from './initial-field-choice';
+import { InitialFieldChoice } from './initial-field-choice';
 import {
   StatementFields,
   EditorFailure,
@@ -501,7 +502,7 @@ export function GameInitialFacts({
                 className="min-w-0 max-w-full whitespace-normal break-words font-sans text-lg font-semibold"
                 lang={label.lang ?? undefined}
               >
-                {label.text || initialFieldName(row.statement.property.id, locale)}
+                {label.text || fallbackFieldName(row.statement.property.id, locale)}
               </ContentItemHeading>
               {supported ? (
                 <GameStatementFields

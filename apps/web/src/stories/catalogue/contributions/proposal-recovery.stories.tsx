@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -65,7 +66,10 @@ async function recoveryRegion(canvasElement: HTMLElement) {
   await expect(await main.findByRole('heading', { level: 1, name })).toBeVisible();
   const region = await main.findByRole('region', { name });
   await expect(main.getAllByRole('heading', { name })).toHaveLength(1);
-  await expect(main.getByRole('link', { name: m.rwmyrecovery_back() })).toHaveAttribute('href', localizeHref(catalogue));
+  await expect(main.getByRole('link', { name: m.rwmyrecovery_back() })).toHaveAttribute(
+    'href',
+    localizeHref(catalogue),
+  );
   await expect(main.getByRole('link', { name: m.settings_account_heading() })).toHaveAttribute(
     'href',
     localizeHref(account),
@@ -94,8 +98,8 @@ async function confirmRestoration(canvasElement: HTMLElement, fixture: Fixture) 
   });
   await expect(fixture.restoreAttempts).toHaveLength(0);
   await expect(dialog).toHaveTextContent(withdrawnProposal.subjectLabel);
-  await expect(dialog).toHaveTextContent(withdrawnProposal.property);
-  await expect(dialog).toHaveTextContent(withdrawnProposal.candidate);
+  await expect(dialog).toHaveTextContent(m.changes_description());
+  await expect(dialog).toHaveTextContent(shortenIdentifier(withdrawnProposal.candidate));
   await userEvent.click(within(dialog).getByRole('button', { name: m.contribution_confirm() }));
   return recovery;
 }
@@ -104,9 +108,9 @@ export const Ready: Story = {
   name: 'Withdrawn proposals',
   play: async ({ canvasElement, loaded }) => {
     const recovery = await firstWindow(canvasElement, loaded.fixture as Fixture);
-    await expect(recovery.getByText(withdrawnProposal.subject)).toBeVisible();
-    await expect(recovery.getByText(withdrawnProposal.property)).toBeVisible();
-    await expect(recovery.getByText(withdrawnProposal.candidate)).toBeVisible();
+    await expect(recovery.queryByText(withdrawnProposal.subject)).toBeNull();
+    await expect(recovery.getByText(m.changes_description())).toBeVisible();
+    await expect(recovery.getByText(shortenIdentifier(withdrawnProposal.candidate))).toBeVisible();
     await expect(recovery.getByRole('button', { name: m.proposal_recovery_review() })).toBeEnabled();
     const main = within(canvasElement).getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
@@ -134,7 +138,7 @@ export const FromSettings: Story = {
     const main = within(canvas.getByRole('main'));
     await userEvent.click(main.getByRole('link', { name: m.settings_account_heading() }));
     await expect(await accountEntry()).toBeVisible();
-    await expect(canvas.queryByText(withdrawnProposal.candidate)).toBeNull();
+    await expect(canvas.queryByText(shortenIdentifier(withdrawnProposal.candidate))).toBeNull();
     await expect(fixture.listSessions).toEqual([null]);
     await expect(fixture.restoreAttempts).toHaveLength(0);
   },
@@ -155,7 +159,7 @@ export const FromEncyclopedia: Story = {
     await firstWindow(canvasElement, fixture);
     await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name: m.rwmyrecovery_back() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: m.wikidesk_title() })).toBeVisible();
-    await expect(canvas.queryByText(withdrawnProposal.candidate)).toBeNull();
+    await expect(canvas.queryByText(shortenIdentifier(withdrawnProposal.candidate))).toBeNull();
     await expect(fixture.listSessions).toEqual([null]);
     await expect(fixture.restoreAttempts).toHaveLength(0);
   },
@@ -170,7 +174,7 @@ export const Denied: Story = {
     await expect(recovery.queryByRole('button', { name: m.proposal_recovery_review() })).toBeNull();
     await expect(recovery.queryByRole('button', { name: m.contribution_restore() })).toBeNull();
     await expect(within(canvasElement).queryByText(withdrawnProposal.subjectLabel)).toBeNull();
-    await expect(within(canvasElement).queryByText(withdrawnProposal.candidate)).toBeNull();
+    await expect(within(canvasElement).queryByText(shortenIdentifier(withdrawnProposal.candidate))).toBeNull();
     await expect(fixture.listSessions).toEqual([null]);
     await expect(fixture.restoreAttempts).toHaveLength(0);
   },
@@ -193,7 +197,10 @@ export const Restore: Story = {
       'href',
       `${subject.href}/edit?${query}`,
     );
-    await expect(recovery.getByRole('link', { name: m.rwproposalback_subject() })).toHaveAttribute('href', subject.href);
+    await expect(recovery.getByRole('link', { name: m.rwproposalback_subject() })).toHaveAttribute(
+      'href',
+      subject.href,
+    );
     await expect(recovery.queryByText(m.proposal_recovery_deadline())).toBeNull();
     await expect(fixture.restoreAttempts).toHaveLength(1);
     await userEvent.click(recovery.getByRole('button', { name: m.proposal_recovery_close() }));
