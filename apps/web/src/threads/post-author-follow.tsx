@@ -1,6 +1,5 @@
 import { FollowSignIn } from '../library/follow-sign-in';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
-import { UserRoundPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
@@ -28,7 +27,7 @@ const FollowTargetControl = lazy(async () => {
 const operations = ['follow.get', 'follow.put', 'follow.delete'] as const;
 type Presentation = {
   returnFocus?: (() => HTMLElement | null) | undefined;
-  render?: ((button: ReactNode, following: boolean) => ReactNode) | undefined;
+  render: (button: ReactNode, following: boolean) => ReactNode;
 };
 type Props = Presentation & { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
 
@@ -52,7 +51,7 @@ export function PostAuthorFollow({
   const admission = useMemo(() => workspaceAdmission(client, operations), [client]);
   const gates = useSyncExternalStore(admission.subscribe, admission.read, admission.server);
   if (!reader && authorId && handle && source.read()?.state === 'signed-out')
-    return render ? render(<FollowSignIn author={handle} full />, false) : <FollowSignIn author={handle} />;
+    return render(<FollowSignIn author={handle} full />, false);
   // Public review bodies carry no viewer. The independent Follow still requires the live signed-in owner.
   const viewerId = reader ?? gates.subject;
   const personal = () => {
@@ -70,7 +69,7 @@ export function PostAuthorFollow({
     !gates.allowed[0] ||
     (!gates.allowed[1] && !gates.allowed[2])
   )
-    return render?.(null, false) ?? null;
+    return render(null, false);
 
   return (
     <AuthorControl
@@ -146,26 +145,20 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent, render, returnFo
         if (open) void resolve();
       }}
     >
-      {render ? (
-        render(
-          <DialogTrigger
-            render={
-              <Button
-                type="button"
-                variant={following ? 'outline' : 'default'}
-                className="min-w-20 rounded-full px-4 pointer-coarse:min-h-11"
-                aria-label={label}
-              />
-            }
-          >
-            {text}
-          </DialogTrigger>,
-          following,
-        )
-      ) : (
-        <DialogTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={label} title={label} />}>
-          <UserRoundPlus aria-hidden />
-        </DialogTrigger>
+      {render(
+        <DialogTrigger
+          render={
+            <Button
+              type="button"
+              variant={following ? 'outline' : 'default'}
+              className="min-w-20 rounded-full px-4 pointer-coarse:min-h-11"
+              aria-label={label}
+            />
+          }
+        >
+          {text}
+        </DialogTrigger>,
+        following,
       )}
       <DialogContent finalFocus={returnFocus ?? true} className="max-h-[90dvh] gap-3 overflow-y-auto">
         <DialogTitle className="pe-8 wrap-anywhere">{label}</DialogTitle>

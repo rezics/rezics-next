@@ -41,6 +41,7 @@ export const SHELF_SORT_FIELDS = [
   'progress',
 ] as const;
 export const SHELF_SORT_DIRECTIONS = ['asc', 'desc'] as const;
+export const SHELF_BOOK_ACTIONS = ['read', 'details', 'contents'] as const;
 export const SHELF_GRID_SIZES = ['small', 'medium', 'large'] as const;
 export const SHELF_TABLE_COLUMNS = [
   'cover',
@@ -72,6 +73,7 @@ export type Shelf = {
   layouts?: Record<string, ShelfLayout>;
   sorts?: Partial<Record<ShelfTab, ShelfSort>>;
   gridSize?: (typeof SHELF_GRID_SIZES)[number];
+  bookAction?: (typeof SHELF_BOOK_ACTIONS)[number];
   tableColumns?: (typeof SHELF_TABLE_COLUMNS)[number][];
 };
 /** A JSON Merge Patch (RFC 7396) over {@link Shelf}: `null` removes, an array replaces. */
@@ -82,6 +84,7 @@ export type ShelfPatch = {
     Record<ShelfTab, { field?: ShelfSort['field'] | null; direction?: ShelfSort['direction'] | null } | null>
   > | null;
   gridSize?: Shelf['gridSize'] | null;
+  bookAction?: Shelf['bookAction'] | null;
   tableColumns?: Shelf['tableColumns'] | null;
 };
 export type PreferencePageKind = {
@@ -143,6 +146,7 @@ export type PreferenceShelfAdvice = {
     sortFields: Array<(typeof SHELF_SORT_FIELDS)[number]>;
     sortDirections: Array<(typeof SHELF_SORT_DIRECTIONS)[number]>;
     gridSizes: Array<(typeof SHELF_GRID_SIZES)[number]>;
+    bookActions: Array<(typeof SHELF_BOOK_ACTIONS)[number]>;
     tableColumns: Array<(typeof SHELF_TABLE_COLUMNS)[number]>;
   };
   limits: {
@@ -161,6 +165,7 @@ function copyShelf(shelf: Shelf): Shelf {
     ...(shelf.layouts !== undefined ? { layouts: { ...shelf.layouts } } : {}),
     ...(shelf.sorts !== undefined ? { sorts: structuredClone(shelf.sorts) } : {}),
     ...(shelf.gridSize !== undefined ? { gridSize: shelf.gridSize } : {}),
+    ...(shelf.bookAction !== undefined ? { bookAction: shelf.bookAction } : {}),
     ...(shelf.tableColumns !== undefined ? { tableColumns: [...shelf.tableColumns] } : {}),
   };
 }
@@ -193,6 +198,7 @@ export function projectShelfAdvice(shelf: Shelf): PreferenceShelfAdvice {
       sortFields: [...SHELF_SORT_FIELDS],
       sortDirections: [...SHELF_SORT_DIRECTIONS],
       gridSizes: [...SHELF_GRID_SIZES],
+      bookActions: [...SHELF_BOOK_ACTIONS],
       tableColumns: [...SHELF_TABLE_COLUMNS],
     },
     limits: {
@@ -319,10 +325,13 @@ function validRecordAudiences(value: unknown) {
 
 /** Shape of a patch: every known part may be `null`; unknown keys are refused at every level. */
 export function validShelfPatch(patch: unknown): boolean {
-  if (!isObject(patch) || !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+  if (
+    !isObject(patch) ||
+    !onlyKeys(patch, ['layouts', 'sorts', 'gridSize', 'bookAction', 'tableColumns', 'recordAudiences'])
+  )
     return false;
   if (!validRecordAudiences(patch.recordAudiences)) return false;
-  const { layouts, sorts, gridSize, tableColumns } = patch;
+  const { layouts, sorts, gridSize, bookAction, tableColumns } = patch;
   if (layouts !== undefined && layouts !== null) {
     if (!isObject(layouts)) return false;
     for (const [key, value] of Object.entries(layouts))
@@ -338,15 +347,19 @@ export function validShelfPatch(patch: unknown): boolean {
     }
   }
   if (gridSize != null && !member(SHELF_GRID_SIZES, gridSize)) return false;
+  if (bookAction != null && !member(SHELF_BOOK_ACTIONS, bookAction)) return false;
   return tableColumns == null || Array.isArray(tableColumns);
 }
 
 /** Rules for a stored shelf: complete sort entries, bounded maps, distinct ordered columns. */
 function validShelf(shelf: unknown): shelf is Shelf {
-  if (!isObject(shelf) || !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+  if (
+    !isObject(shelf) ||
+    !onlyKeys(shelf, ['layouts', 'sorts', 'gridSize', 'bookAction', 'tableColumns', 'recordAudiences'])
+  )
     return false;
   if (!validRecordAudiences(shelf.recordAudiences)) return false;
-  const { layouts, sorts, gridSize, tableColumns } = shelf;
+  const { layouts, sorts, gridSize, bookAction, tableColumns } = shelf;
   if (layouts !== undefined) {
     if (!isObject(layouts) || Object.keys(layouts).length > SHELF_MAX_LAYOUTS) return false;
     for (const [key, value] of Object.entries(layouts))
@@ -364,6 +377,7 @@ function validShelf(shelf: unknown): shelf is Shelf {
         return false;
   }
   if (gridSize !== undefined && !member(SHELF_GRID_SIZES, gridSize)) return false;
+  if (bookAction !== undefined && !member(SHELF_BOOK_ACTIONS, bookAction)) return false;
   if (tableColumns !== undefined)
     if (
       !Array.isArray(tableColumns) ||

@@ -499,7 +499,7 @@ async function runBookCatalogueJourney(): Promise<void> {
   });
 
   await bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` }).click();
-  await bookShelf.getByRole('menuitem', { name: 'Open subject page', exact: true }).click();
+  await bookShelf.getByRole('menuitem', { name: 'Work details', exact: true }).click();
   await bookShelf.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subjects.book.id)), {
     waitUntil: 'domcontentloaded',
   });

@@ -216,11 +216,14 @@ test('each post keeps its byline and actions while revision details stay in the 
     expect(item).not.toContain(m.conversation_post_details());
     for (const text of documentText(post.body).split('\n').filter(Boolean)) expect(item).toContain(text);
     expect(item).not.toContain(`href="/en/posts/${post.id}/revisions/${post.revisionId}"`);
-    expect(item).toContain(m.thread_reading_share());
     if (post.id === first.id) {
+      expect(item).toContain(m.thread_reading_share());
       expect(item).toContain('data-slot="community-activity"');
       expect(item).not.toContain(m.thread_reply_to_post());
-    } else expect(item).toContain(m.thread_reply_to_post());
+    } else {
+      expect(item).not.toContain(m.thread_reading_share());
+      expect(item).toContain(m.thread_reply_to_post());
+    }
     expect(item).not.toContain(`${m.thread_history_licence()}: ${post.licence}`);
     expect(item).not.toContain(m.thread_history_show());
     expect(item).not.toContain(m.exact_revision_heading());

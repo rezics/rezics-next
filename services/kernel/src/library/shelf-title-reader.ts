@@ -4,7 +4,7 @@ import { routeOf } from '../route/route.ts';
 import type { ShelfDateReader, ShelfEntry, ShelfSeek } from './shelf-contract.ts';
 import { isShelfEntryState, MAX_SHELF_PAGE_SIZE } from './contract/index.ts';
 import { shelfTitlePolicy, titleLanguages } from './shelf-title-source.ts';
-import { SHELF_TITLE_KEY_POLICY } from './shelf-title-key.ts';
+import { SHELF_TITLE_KEY_POLICY, shelfTitleFragments } from './shelf-title-key.ts';
 import { ShelfReadUnavailableError } from './shelf-reader-unavailable.ts';
 
 type Client = Pick<PoolClient, 'query'>;
@@ -68,7 +68,14 @@ export function createShelfTitleReader(): ShelfDateReader {
       const predicate = and(conditions);
       let labelled = pg`${predicate} AND NOT missing`;
       let missing = pg`${predicate} AND missing`;
-      if (query.titlePrefix) {
+      if (query.titleContains) {
+        // Short CJK terms and punctuation need the same literal semantics as longer fragments.
+        // The posting lists narrow candidates. Only the complete, ordered substring proves a match.
+        const fragments = JSON.stringify(shelfTitleFragments(query.titleGeneration, query.titleContains, true));
+        labelled = pg`${labelled} AND fragments @> ARRAY(SELECT jsonb_array_elements_text(${fragments}::jsonb))
+          AND strpos(normalized_title, ${query.titleContains}::text) > 0`;
+        missing = pg`FALSE`;
+      } else if (query.titlePrefix) {
         const lower = Buffer.from(query.titlePrefix, 'utf8');
         const upper = Buffer.from(lower);
         // UTF-8 never ends in 0xff. The successor is a byte bound, not necessarily text.
@@ -90,10 +97,10 @@ export function createShelfTitleReader(): ShelfDateReader {
       type Row = Omit<ShelfEntry, 'activeProgressSession'> & { key: Buffer; missing: boolean; current: boolean };
       const statement = pg`WITH selected AS MATERIALIZED (
            SELECT * FROM (
-             (SELECT * FROM library.shelf_title_key WHERE ${labelled}
+             (SELECT route,account_id,subject_id,incarnation_id,transaction_id,state,type_id,key,missing FROM library.shelf_title_key WHERE ${labelled}
                ORDER BY key ${order},subject_id ${order} LIMIT ${count})
              UNION ALL
-             (SELECT * FROM library.shelf_title_key WHERE ${missing}
+             (SELECT route,account_id,subject_id,incarnation_id,transaction_id,state,type_id,key,missing FROM library.shelf_title_key WHERE ${missing}
                ORDER BY key ${order},subject_id ${order} LIMIT ${count})
            ) candidates ORDER BY missing,key ${order},subject_id ${order} LIMIT ${count}
          ) SELECT s.subject_id AS "subjectId",e.incarnation_id AS "incarnationId",e.state,e.audience,e.revision,

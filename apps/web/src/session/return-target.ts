@@ -14,6 +14,7 @@ export const settingsReturnSections: readonly string[] = [
   '#publishing',
   '#reading',
   '#search',
+  '#shelf',
   '#verification',
   '#watches',
 ];
@@ -23,7 +24,10 @@ export const websiteRecoverySignInPath = '/auth/sign-in?resume_recovery=1';
 // A sign-in or account switch can land in another Library. Keep the private lookup in this visit.
 export function sessionDestination(target: string) {
   const url = new URL(target, 'https://rezics.invalid');
-  return /(?:^|\/)library\/?$/.test(url.pathname) && url.searchParams.has('titlePrefix') ? url.pathname : target;
+  return /(?:^|\/)library\/?$/.test(url.pathname) &&
+    (url.searchParams.has('titleContains') || url.searchParams.has('titlePrefix'))
+    ? url.pathname
+    : target;
 }
 
 /** The header can reopen a particular reply. Other fragments can include private handoff data. */

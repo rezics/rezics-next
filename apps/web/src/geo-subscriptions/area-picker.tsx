@@ -1,5 +1,6 @@
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { pollSubjectLookup } from '../threads/community-poll-subject';
 import {
   geoQueryLimit,
   pointForDirections,
@@ -10,12 +11,34 @@ import {
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 
+export type AreaLookup = (id: string, signal: AbortSignal) => Promise<AreaMatch | undefined>;
 export type AreaQuery = GeoReaderPort['query'];
 
 export type AreaMatch = { id: string; title: string; boundary: boolean; center: GeoPoint | undefined };
 type AreaOption = EntityPickerSubject & AreaMatch;
 
-async function findAreas(query: AreaQuery, text: string, signal: AbortSignal): Promise<AreaOption[]> {
+function areaOption(match: AreaMatch): AreaOption {
+  return {
+    ...match,
+    title: match.title || shortenIdentifier(match.id),
+    types: [],
+    typeLabel: match.boundary ? m.geography_areas() : m.geo_subscription_fixed_radius(),
+    cover: null,
+  };
+}
+
+async function findAreas(
+  query: AreaQuery,
+  lookup: AreaLookup,
+  text: string,
+  signal: AbortSignal,
+): Promise<AreaOption[]> {
+  const address = pollSubjectLookup(text, location.origin);
+  if (address.kind === 'invalid') return [];
+  if (address.kind === 'exact') {
+    const area = await lookup(address.subjectId, signal);
+    return area && (area.boundary || area.center) ? [areaOption(area)] : [];
+  }
   // A general search page can be filled entirely by venues. Ask for both administrative layers directly.
   if (text.length > geoQueryLimit) return [];
   const pages = await Promise.all(
@@ -27,37 +50,34 @@ async function findAreas(query: AreaQuery, text: string, signal: AbortSignal): P
       (row) => (row.kind === 'cities' || row.kind === 'areas') && (row.areaBoundary || row.geometry.type === 'Point'),
     );
   });
-  const ids = rows.map((row) => row.subjectId);
-  return rows.map(({ subjectId, label, areaBoundary, geometry }) => ({
-    boundary: !!areaBoundary,
-    center: pointForDirections(geometry),
-    id: subjectId,
-    title: label,
-    types: [],
-    typeLabel: [
-      areaBoundary ? m.geography_areas() : m.geo_subscription_fixed_radius(),
-      shortenIdentifier(subjectId, ids),
-    ].join(' · '),
-    cover: null,
-  }));
+  return rows.map(({ subjectId, label, areaBoundary, geometry }) =>
+    areaOption({
+      boundary: !!areaBoundary,
+      center: pointForDirections(geometry),
+      id: subjectId,
+      title: label,
+    }),
+  );
 }
 
 export function AreaPicker({
   query,
+  lookup,
   disabled,
   onSelect,
 }: {
   query: AreaQuery;
+  lookup: AreaLookup;
   disabled: boolean;
   onSelect: (area: AreaMatch) => void;
 }) {
   return (
     <EntityPicker
       label={m.geography_areas()}
-      placeholder={m.geography_search_label()}
+      placeholder={m.geo_subscription_area_search()}
       src={coverSrc}
       disabled={disabled}
-      search={(text, signal) => findAreas(query, text, signal)}
+      search={(text, signal) => findAreas(query, lookup, text, signal)}
       onValueChange={([area]) => {
         if (area && 'boundary' in area) onSelect(area as AreaOption);
       }}

@@ -165,7 +165,7 @@ test('disclosed Subject navigation survives read-only active and completed rows;
       expect(host.querySelector('a[href*="/library/progress/"]')).toBeNull();
       expect(menu()).not.toBeNull();
       await open();
-      const destination = within(document.body).getByRole('menuitem', { name: m.library_progress_open_subject() });
+      const destination = within(document.body).getByRole('menuitem', { name: m.library_menu_open() });
       expect(destination.getAttribute('href')).toBe(subjectHref({ id: subject.id, label: subject.label }, 'en').href);
       expect(
         within(document.body).queryByRole('menuitem', { name: m.library_progress_complete(), exact: true }),

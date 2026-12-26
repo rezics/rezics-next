@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Instance } from '@rezics/launcher-contract';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -137,13 +138,13 @@ test('an expired code can be retried and metadata or local failures never imply 
     expect(text()).toContain('code expired');
     expect(text()).not.toContain(offer.userCode);
     await click('Request access');
-    expect(text()).toContain(subjectId);
-    expect(text()).toContain('Titles are temporarily unavailable');
+    expect(text()).toContain(shortenIdentifier(subjectId));
+    expect(text()).toContain('Some catalogue titles are temporarily unavailable');
     expect(text()).toContain('Could not check local installations');
     expect(text()).not.toContain('No linked installation');
     expect(button('Installed only')).toBeUndefined();
     await click('Visual novels');
-    expect(text()).not.toContain(subjectId);
+    expect(text()).not.toContain(shortenIdentifier(subjectId));
   }));
 
 test('Launcher sign-out and going offline both cancel consent without automatically reading on reconnect', () =>

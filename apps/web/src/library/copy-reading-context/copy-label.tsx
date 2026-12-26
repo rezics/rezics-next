@@ -1,3 +1,5 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -27,12 +29,14 @@ function downloadCopyLabel(copyId: string, identifier: string, title?: string) {
 
 export function CopyLabel({
   copyId,
+  externalItemId,
   title,
   canDownload,
   showId = true,
   disabled = false,
 }: {
   copyId: string;
+  externalItemId?: string | null | undefined;
   title?: string | undefined;
   canDownload?: () => boolean;
   disabled?: boolean;
@@ -42,9 +46,25 @@ export function CopyLabel({
   return (
     <div className="grid min-w-0 justify-items-start gap-2 text-sm [overflow-wrap:anywhere]" data-slot="copy-label">
       {showId ? (
-        <p className="text-muted-foreground">
-          {idLabel}: <bdi className="font-mono">{copyId}</bdi>
-        </p>
+        <details className="min-w-0 max-w-full text-muted-foreground">
+          <LibraryDisclosureSummary className="py-1">{m.library_copy_compare_identifiers()}</LibraryDisclosureSummary>
+          <dl className="space-y-1">
+            <div>
+              <dt>{idLabel}</dt>
+              <dd>
+                <ResourceIdentifier full label={idLabel} value={copyId} />
+              </dd>
+            </div>
+            {externalItemId && (
+              <div>
+                <dt>{m.library_copy_item_id()}</dt>
+                <dd>
+                  <ResourceIdentifier full label={m.library_copy_item_id()} value={externalItemId} />
+                </dd>
+              </div>
+            )}
+          </dl>
+        </details>
       ) : null}
       {canDownload ? (
         <Button

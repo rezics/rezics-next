@@ -1,3 +1,4 @@
+import { draftChoices } from './draft-choices';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -141,7 +142,7 @@ function RichDraftCreateIllustration({ scenario }: { scenario: Scenario }) {
           ) : null}
         </div>
       ) : null}
-      <StudioWorkspace input={prepared.input} port={prepared.port} />
+      <StudioWorkspace draftChoices={draftChoices} input={prepared.input} port={prepared.port} />
     </div>
   );
 }
@@ -169,8 +170,13 @@ async function compose(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = await canvas.findByRole('form', { name: m.studio_account_create() });
   const fields = within(form);
-  await userEvent.click(fields.getByText(m.studio_account_review_destination(), { exact: false }));
-  await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_board() }), id(7));
+  await userEvent.click(fields.getByRole('button', { name: m.realm_picker_choose() }));
+  await userEvent.type(
+    fields.getByRole('textbox', { name: m.realm_picker_input() }),
+    '/en/realms/by-address/harbour{Enter}',
+  );
+  await userEvent.click(await fields.findByRole('button', { name: m.home_realm_select() }));
+  await expect(fields.getByText('Harbour letters')).toBeVisible();
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_title() }), title);
   const editor = await fields.findByRole('textbox', { name: m.studio_account_body() });
   await userEvent.click(editor);
@@ -262,8 +268,8 @@ export const VisitReplacement: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Finish old response' }));
     await expect(editor).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
-    await userEvent.click(await canvas.findByText(m.studio_account_review_destination(), { exact: false }));
-    const destination = canvas.getByRole('textbox', { name: m.studio_account_board() });
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
+    const destination = canvas.getByRole('textbox', { name: m.realm_picker_input() });
     await userEvent.click(destination);
     await expect(destination).toHaveValue('');
     await expect(destination).toHaveFocus();

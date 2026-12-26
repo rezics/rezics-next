@@ -1,8 +1,9 @@
+import { placementLabels } from './placement-labels';
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { notebookChoices } from './notebook-identity';
 import { m } from '../paraglide/messages.js';
-import { KnowledgeDetails, KnowledgeValue } from './workspace';
+import { KnowledgeDetails, KnowledgeIdentity } from './workspace';
 import type { KnowledgePublicReusePreview } from './public-read';
 import { KnowledgeReuseProvenance } from './reference-view';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
@@ -95,6 +96,7 @@ export function KnowledgeTransferEntry({
       ? page
       : null;
   const visiblePage = page && !locked && !snapshot.receipt && snapshot.copyState === 'choosing' ? page : null;
+  const placementTitle = placementLabels(visiblePage?.kind === 'outline' ? visiblePage.placements : []);
   const canReview = visiblePage?.kind === 'outline' && snapshot.navigationState === 'ready';
   useEffect(() => visit.connect(), [visit]);
   useEffect(() => {
@@ -189,9 +191,17 @@ export function KnowledgeTransferEntry({
       {canCopy || canExport ? (
         <KnowledgeDetails label={m.knowledge_reference_details({}, options)}>
           <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <KnowledgeValue label={m.knowledge_private_revision({}, options)} value={source.revisionId} exact />
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_private_revision({}, options)}
+              value={source.revisionId}
+            />
             {source.representation === 'authoring' ? (
-              <KnowledgeValue label={m.knowledge_private_document_id({}, options)} value={source.documentId} exact />
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_document_id({}, options)}
+                value={source.documentId}
+              />
             ) : null}
           </dl>
           {showExport ? (
@@ -241,6 +251,9 @@ export function KnowledgeTransferEntry({
                     <time dateTime={snapshot.notebook.createdAt}>
                       {dates.format(new Date(snapshot.notebook.createdAt))}
                     </time>
+                    {snapshot.notebook.reference && (
+                      <bdi className="ms-2 font-mono text-xs">{snapshot.notebook.reference}</bdi>
+                    )}
                   </p>
                   <dl className="min-w-0 text-sm">
                     <dt className="text-muted-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
@@ -250,23 +263,23 @@ export function KnowledgeTransferEntry({
                   </dl>
                   <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-                      <KnowledgeValue
+                      <KnowledgeIdentity
+                        locale={locale}
                         label={m.knowledge_private_notebook_id({}, options)}
                         value={snapshot.notebook.notebookId}
-                        exact
                       />
                       {scopePage ? (
-                        <KnowledgeValue
+                        <KnowledgeIdentity
+                          locale={locale}
                           label={m.knowledge_private_structure_revision({}, options)}
                           value={scopePage.structureRevisionId}
-                          exact
                         />
                       ) : null}
                       {parent ? (
-                        <KnowledgeValue
+                        <KnowledgeIdentity
+                          locale={locale}
                           label={m.knowledge_private_destination_parent({}, options)}
                           value={parent.placementId}
-                          exact
                         />
                       ) : null}
                     </dl>
@@ -365,7 +378,7 @@ export function KnowledgeTransferEntry({
                             type="button"
                             variant="ghost"
                             className={`${control} h-auto min-w-0 max-w-full flex-col items-start gap-1 whitespace-normal`}
-                            onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row))}
+                            onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row, reference))}
                           >
                             {row.title}
                             {repeated ? (
@@ -389,9 +402,9 @@ export function KnowledgeTransferEntry({
                             type="button"
                             variant="ghost"
                             className={control}
-                            onClick={(event) => destinationAction(event, () => visit.descend(row))}
+                            onClick={(event) => destinationAction(event, () => visit.descend(row, placementTitle(row)))}
                           >
-                            {row.title}
+                            {placementTitle(row)}
                           </Button>
                         </li>
                       ))}

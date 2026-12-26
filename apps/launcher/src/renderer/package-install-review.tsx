@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -34,8 +36,7 @@ const packageInstallAction: Record<PackageReviewChange['action'], string> = {
 };
 
 function instanceTarget(id: string, label?: string) {
-  if (!label || label === id) return id;
-  return label.endsWith(' · ' + id) ? label : label + ' · ' + id;
+  return label && label !== id ? label : 'Installation ' + shortenIdentifier(id);
 }
 
 export function CatalogInstallReview({
@@ -206,30 +207,40 @@ function InstallProgress({ progress }: { progress: PackageInstallProgress | unde
 function PackageDetails({ change }: { change: PackageReviewChange }) {
   return (
     <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
-      <div>
-        <code className="select-text">
-          {change.key} · {change.releaseId}
-        </code>
-        {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
-      </div>
+      {change.size !== undefined && <div>{number.format(change.size)} bytes</div>}
       {!!change.requires?.length && (
         <p>
-          Requires {change.requires.map((dependency) => dependency.packageId + ' · ' + dependency.releaseId).join(', ')}
+          {change.requires.length} required {change.requires.length === 1 ? 'release' : 'releases'}
         </p>
       )}
       {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
-      {change.sha256 && (
-        <NativeDisclosure label="SHA-256">
-          <code className="select-text text-xs">{change.sha256}</code>
-        </NativeDisclosure>
-      )}
+      <NativeDisclosure label={change.sha256 ? 'Verify release and SHA-256' : 'Verify release'}>
+        <div className="grid min-w-0 gap-1 text-xs">
+          <p>
+            Package <Identifier full value={change.key} label="Package" /> · Release{' '}
+            <Identifier full value={change.releaseId} label="Release" />
+          </p>
+          {change.requires?.map((dependency) => (
+            <p key={dependency.packageId}>
+              Requires <Identifier full value={dependency.packageId} label="Required package" /> ·{' '}
+              <Identifier full value={dependency.releaseId} label="Required release" />
+            </p>
+          ))}
+          {change.sha256 && (
+            <p>
+              SHA-256 <Identifier full value={change.sha256} label="SHA-256" />
+            </p>
+          )}
+        </div>
+      </NativeDisclosure>
     </div>
   );
 }
 
 function PanelChange({ change, required }: { change: PackageReviewChange; required: boolean }) {
   const { action, installedVersion, version, releaseId, enables } = change;
-  const next = version === installedVersion && action === 'replace' ? `release ${releaseId}` : version;
+  const next =
+    version === installedVersion && action === 'replace' ? `release ${shortenIdentifier(releaseId)}` : version;
   const effect = {
     install: `Install ${next}`,
     replace: `Replace ${installedVersion ?? 'the installed copy'} with ${next}${enables ? ' and enable it' : ''}`,
@@ -306,7 +317,7 @@ function PackageInstallReview({
               const version =
                 change.action === 'replace' && change.installedVersion
                   ? change.installedVersion === change.version
-                    ? `${change.version} · ${change.releaseId}`
+                    ? `${change.version} · ${shortenIdentifier(change.releaseId)}`
                     : `${change.installedVersion} → ${change.version}`
                   : change.title.endsWith(change.version)
                     ? null

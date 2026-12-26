@@ -1,4 +1,5 @@
 import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
+import { TermIdentity } from '../zones/term-identity';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -131,8 +132,7 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
                       </>
                     }
                   >
-                    <p>{m.bd_names_scheme({ id: item.scheme })}</p>
-                    <p>{m.bd_names_concept({ id: item.concept })}</p>
+                    <TermIdentity item={item} peers={peers} />
                   </NativeDisclosure>
                 )}
               </div>

@@ -57,6 +57,10 @@ test('the complete page preserves scopes, pins, remainder, decimal values and fo
   expect(page.textContent).toContain(m.library_insights_remaining_groups({ count: '1' }));
   const profiles = page.querySelectorAll('[aria-labelledby="insights-profiles"] tbody th');
   expect(profiles[0]!.textContent).not.toEqual(profiles[1]!.textContent);
+  const units = page.querySelectorAll('[aria-labelledby="insights-progress"] h4');
+  expect(units[0]!.textContent).not.toEqual(units[2]!.textContent);
+  expect(units[1]!.querySelector('button')).toBeNull();
+  expect(page.textContent).not.toContain('sha256:');
   for (const label of [
     m.library_insights_absent(),
     m.library_insights_explicit_null(),

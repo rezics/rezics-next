@@ -182,7 +182,7 @@ export function CurrentViewerOwnVotesPage({
             candidate.dataset.ownVoteTarget === outcome.pair.targetId &&
             candidate.dataset.ownVoteQuestion === outcome.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -280,7 +280,6 @@ export function OwnVotesWorkspace({
   const intentRef = useRef<OwnVoteIntent | null>(null);
   const [feedback, setFeedback] = useState<OwnVoteFeedback | null>(null);
   const [busy, setBusy] = useState(false);
-  const [awaitingCommand, setAwaitingCommand] = useState(false);
   const [retired, setRetired] = useState(false);
   const attempt = useRef(0);
   const selection = useRef<{ entry: OwnVoteEntry; active: boolean } | null>(null);
@@ -339,11 +338,7 @@ export function OwnVotesWorkspace({
     clearIntent();
   }
   const observation = selection.current;
-  const unresolved =
-    feedback?.kind === 'uncertain' ||
-    feedback?.kind === 'review-pending' ||
-    feedback?.kind === 'review-failed' ||
-    (awaitingCommand && feedback?.kind === 'review-missing');
+  const unresolved = feedback?.kind === 'uncertain';
   const draftUnits =
     activeEntry && draft !== '' ? voteDisplayScale(activeEntry.question).units(Number(draft)) : Number.NaN;
   const dirty =
@@ -362,7 +357,6 @@ export function OwnVotesWorkspace({
     attempt.current += 1;
     intentRef.current = null;
     setIntent(null);
-    setAwaitingCommand(false);
     setBusy(false);
   }
 
@@ -378,7 +372,6 @@ export function OwnVotesWorkspace({
     setDraft('');
     setIntent(null);
     setFeedback(null);
-    setAwaitingCommand(false);
     setBusy(false);
   }
 
@@ -464,7 +457,7 @@ export function OwnVotesWorkspace({
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
     setBusy(true);
-    setFeedback({ kind: active.method === 'PUT' ? 'saving' : 'clearing' });
+    if (!unresolved) setFeedback({ kind: active.method === 'PUT' ? 'saving' : 'clearing' });
     try {
       const result = await execute({ data: active });
       if (!ownsResult()) return;
@@ -505,7 +498,6 @@ export function OwnVotesWorkspace({
           removeAfterAcknowledgement(active, beforeRemoval);
           return;
         }
-        setAwaitingCommand(false);
         setFeedback({ kind: 'readback-unavailable' });
         return;
       }
@@ -515,13 +507,11 @@ export function OwnVotesWorkspace({
         setFeedback({ kind: 'rejected' });
         return;
       }
-      setAwaitingCommand(true);
-      setFeedback({ kind: 'uncertain' });
+      setFeedback({ kind: 'uncertain', body: active.body, reading: { kind: 'idle' } });
     } catch {
       if (!ownsResult()) return;
       setBusy(false);
-      setAwaitingCommand(true);
-      setFeedback({ kind: 'uncertain' });
+      setFeedback({ kind: 'uncertain', body: active.body, reading: { kind: 'idle' } });
     }
   }
 
@@ -531,7 +521,6 @@ export function OwnVotesWorkspace({
       const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units, undefined, draftAudience);
       intentRef.current = next;
       setIntent(next);
-      setAwaitingCommand(true);
       void send(next, selectedFocus(clearTrigger));
     } catch {
       setFeedback({ kind: 'rejected' });
@@ -554,10 +543,9 @@ export function OwnVotesWorkspace({
       return;
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
-    const wasUncertain = awaitingCommand;
     const beforeRemoval = selectedFocus();
     setBusy(true);
-    setFeedback({ kind: 'reviewing' });
+    setFeedback(unresolved ? { ...feedback, reading: { kind: 'loading' } } : { kind: 'reviewing' });
     try {
       const result = await review({ data: { intent: active, after: 'REVIEW' } });
       if (!ownsResult()) return;
@@ -565,7 +553,7 @@ export function OwnVotesWorkspace({
       if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
         // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
         if (audience && result.audience !== audience) {
-          if (!wasUncertain) {
+          if (!unresolved) {
             removeAfterAcknowledgement(active, beforeRemoval, {
               kind: 'review-current',
               value: voteDisplayScale(activeEntry.question).value(result.units),
@@ -573,24 +561,24 @@ export function OwnVotesWorkspace({
             return;
           }
         } else replaceFromReadback(result, active);
-        if (!wasUncertain) {
+        if (!unresolved) {
           setFeedback({ kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(result.units) });
           clearIntent();
         } else {
-          setFeedback({ kind: 'review-pending', value: voteDisplayScale(activeEntry.question).value(result.units) });
+          setFeedback({ ...feedback, reading: { kind: 'ready', units: result.units, audience: result.audience } });
         }
         return;
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
-        if (wasUncertain) setFeedback({ kind: 'review-missing' });
+        if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
         else removeAfterAcknowledgement(active, beforeRemoval);
         return;
       }
-      setFeedback({ kind: wasUncertain ? 'review-failed' : 'readback-unavailable' });
+      setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
     } catch {
       if (!ownsResult()) return;
       setBusy(false);
-      setFeedback({ kind: awaitingCommand ? 'review-failed' : 'readback-unavailable' });
+      setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
     }
   }
 
@@ -601,7 +589,7 @@ export function OwnVotesWorkspace({
         ? m.library_my_ratings_review_current({ value: new Intl.NumberFormat(locale).format(feedback.value) })
         : feedback?.kind === 'cleared'
           ? m.library_my_ratings_cleared()
-          : feedback?.kind === 'review-missing' && !awaitingCommand
+          : feedback?.kind === 'review-missing'
             ? m.library_my_ratings_review_missing()
             : null;
   const message = (() => {
@@ -712,11 +700,12 @@ export function OwnVotesWorkspace({
               disabled={locked}
               onSelect={select}
               onVisit={(entry) => onDeparturePair?.(entry)}
-              selectedEditor={
+              selectedEditor={(references) =>
                 activeEntry && selectedCurrent() ? (
                   <OwnVoteEditor
                     key={votePairKey(activeEntry)}
                     entry={activeEntry}
+                    references={references}
                     locale={locale}
                     editing={editing}
                     dirty={dirty}
@@ -727,9 +716,7 @@ export function OwnVotesWorkspace({
                     busy={busy}
                     feedback={feedback}
                     canRetry={
-                      awaitingCommand &&
-                      !!intent &&
-                      isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
+                      unresolved && !!intent && isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
                     }
                     onEdit={() => {
                       setDraft(String(voteDisplayScale(activeEntry.question).value(activeEntry.own.units)));
@@ -747,7 +734,7 @@ export function OwnVotesWorkspace({
                     onClear={(trigger) => startIntent('DELETE', undefined, trigger)}
                     onRetry={() => {
                       const active = intentRef.current;
-                      if (active && awaitingCommand) void send(active, selectedFocus());
+                      if (active && unresolved) void send(active, selectedFocus());
                     }}
                     onReview={() => void reviewOriginal()}
                   />

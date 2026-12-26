@@ -5,7 +5,7 @@ import type { CheckpointReturnPage } from './hosted-checkpoint-window';
 
 type Origin = {
   key: string;
-  page: CheckpointReturnPage;
+  page: CheckpointReturnPage | null;
   current: (client: QueryClient, locale: Locale, viewer: string | null) => boolean;
 };
 type Visit = Origin & {
@@ -31,13 +31,34 @@ export function rememberSavedChapter(
   const index = state.__TSR_index;
   if (!Number.isSafeInteger(index) || state.__TSR_key !== origin.key) return;
   let book: string | undefined;
+  // An entry opens the work's private read intent. Only its immediate replacement with
+  // the same subject's reader may acquire a return. Details and choosers are ordinary visits.
+  let resolving = origin.page === null;
   const stop = history.subscribe(({ action, location }) => {
     const { __TSR_key: key, __TSR_index: step } = location.state;
     if (!key || !Number.isSafeInteger(step)) return retire();
     if (book === undefined) {
-      if (action.type !== 'PUSH' || location.href !== expected || step !== index + 1) return retire();
+      if (
+        action.type !== 'PUSH' ||
+        step !== index + 1 ||
+        new URL(location.href, 'https://rezics.invalid').href !== new URL(expected, 'https://rezics.invalid').href
+      )
+        return retire();
       book = location.pathname;
       expected = '';
+      if (resolving) return;
+    } else if (resolving) {
+      const url = new URL(location.href, 'https://rezics.invalid');
+      if (
+        action.type !== 'REPLACE' ||
+        step !== index + 1 ||
+        !/^\/[^/]+\/books\/[^/]+\/read$/.test(url.pathname) ||
+        url.searchParams.get('subject') !== origin.subjectId ||
+        url.searchParams.get('catalogueReturn') !== '1'
+      )
+        return retire();
+      resolving = false;
+      book = location.pathname;
     } else if (key === origin.key && location.href === href && step === index) {
       // Forward may revisit the same chapter. A fresh push from the shelf needs a fresh opener.
       delete visit.readerKey;
@@ -62,7 +83,7 @@ export function rememberSavedChapter(
 export function savedChapterOrigin(router: AnyRouter) {
   const visit = visits.get(router);
   const { href, state } = router.history.location;
-  return visit && visit.key === state.__TSR_key && visit.href === href && visit.index === state.__TSR_index
+  return visit?.page && visit.key === state.__TSR_key && visit.href === href && visit.index === state.__TSR_index
     ? visit
     : undefined;
 }
@@ -96,7 +117,7 @@ export function savedChapterExit(
     preview: visit.preview,
     saved() {
       // A confirmed save moves this work above the boundary of every later page.
-      if (active()) visit.page = { cursor: null, path: [] };
+      if (visit.page && active()) visit.page = { cursor: null, path: [] };
     },
     go() {
       if (active()) history.go(visit.index - current.__TSR_index);

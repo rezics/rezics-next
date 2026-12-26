@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@rezics/ui/utils';
@@ -141,6 +142,15 @@ export function CreditInspection({
       </li>
     );
   }
+  const qualifiers = new Set(statement.qualifiers.map((part) => part.property.id));
+  const citations = new Set(statement.references.flatMap((ref) => ref.parts.map((part) => part.property.id)));
+  const fields = [
+    { label: m.credit_qualifiers({}, o), ids: [...qualifiers].filter((id) => id !== statement.property.id) },
+    {
+      label: m.credit_citations({}, o),
+      ids: [...citations].filter((id) => id !== statement.property.id && !qualifiers.has(id)),
+    },
+  ];
   const failedDetail = detail && detail.kind !== 'ready';
   return (
     <Dialog
@@ -197,18 +207,46 @@ export function CreditInspection({
           <section aria-label={m.credit_revision({}, o)} className="space-y-2">
             <h3 className="font-medium">{m.credit_revision({}, o)}</h3>
             <ResourceDetails label={m.credit_technical({}, o)} locale={locale}>
-              <p>{statement.property.id}</p>
-              <p>
-                {[...statement.qualifiers, ...statement.references.flatMap((reference) => reference.parts)]
-                  .map((part) => part.property.id)
-                  .join(' · ')}
-              </p>
-              <p>
-                {m.credit_identity(
-                  { statement: statement.id, revision: statement.rezics.revision, release: statement.rezics.release },
-                  o,
+              <dl className="space-y-3">
+                <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
+                <IdentifierDetail
+                  label={
+                    propertyLabel && propertyLabel !== statement.property.id
+                      ? propertyLabel
+                      : m.identifiers_inspect_property({}, o)
+                  }
+                  value={statement.property.id}
+                  locale={locale}
+                />
+                {fields.map(
+                  ({ label, ids }) =>
+                    ids.length > 0 && (
+                      <div key={label}>
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="flex min-w-0 flex-wrap items-baseline gap-x-4">
+                          {ids.map((id) => (
+                            <ResourceIdentifier
+                              key={id}
+                              full
+                              label={visit.labels?.[id] || label}
+                              value={id}
+                              locale={locale}
+                            />
+                          ))}
+                        </dd>
+                      </div>
+                    ),
                 )}
-              </p>
+                <div>
+                  <dt className="text-muted-foreground">{m.value_proposal_revision({}, o)}</dt>
+                  <dd>{statement.rezics.revision}</dd>
+                </div>
+                <IdentifierDetail
+                  label={m.value_proposal_release({}, o)}
+                  value={statement.rezics.release}
+                  locale={locale}
+                />
+              </dl>
             </ResourceDetails>
             <p className="text-muted-foreground">{m.credit_metadata_meaning({}, o)}</p>
             <Button

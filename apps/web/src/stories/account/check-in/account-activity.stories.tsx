@@ -61,9 +61,10 @@ export const RecordedAfterInterruption: Story = {
     await userEvent.click(global.getByRole('button', { name: m.checkin_history() }));
     await expect(await global.findAllByRole('listitem')).toHaveLength(3);
     await userEvent.click(global.getByRole('button', { name: m.checkin_action() }));
-    const subject = await global.findByRole('textbox', { name: m.checkin_subject() });
+    const subject = await global.findByRole('combobox', { name: m.checkin_subject() });
     await waitFor(() => expect(subject).toBeEnabled());
     await userEvent.type(subject, '/subjects/' + checkInSubject);
+    await userEvent.click(await within(subject.ownerDocument.body).findByRole('option', { name: /The Little Prince/ }));
     await userEvent.click(global.getByRole('button', { name: m.checkin_claim() }));
     await expect(await global.findByText(m.checkin_task_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 2, xp: 100 }))).toBeVisible();

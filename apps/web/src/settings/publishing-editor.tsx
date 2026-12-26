@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import type { PublishingGrantInput } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -5,7 +6,12 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { destinationId, type Destination, type GrantReview } from '../accounts/publishing/contract';
+import {
+  destinationId,
+  publishingRecipient,
+  type Destination,
+  type GrantReview,
+} from '../accounts/publishing/contract';
 import { requestPublishing } from '../accounts/publishing/browser';
 import type { Pairing } from '../accounts/publishing/pairing';
 import { GrantScope, RecipientReview } from '../accounts/publishing/summary';
@@ -70,6 +76,8 @@ export function PublishingEditor({
     const token = owner.credential();
     if (!token || !current() || controller.current || locked || !owner.subject) return;
     if (!valid()) return setError(m.publishing_limit());
+    const recipient = publishingRecipient(target, window.location.origin);
+    if (!recipient) return setError(m.access_lookup_failed());
     let destination: Destination = { kind: 'global' };
     if (kind !== 'global') {
       const destinationKey = destinationId(address, kind, window.location.origin);
@@ -80,7 +88,12 @@ export function PublishingEditor({
     setError('');
     const active = new AbortController();
     controller.current = active;
-    const result = await requestPublishing(owner.subject, token, { op: 'review', target, destination }, active.signal);
+    const result = await requestPublishing(
+      owner.subject,
+      token,
+      { op: 'review', target: recipient, destination },
+      active.signal,
+    );
     if (!current() || active.signal.aborted) return;
     controller.current = null;
     setBusy(false);
@@ -194,25 +207,24 @@ export function PublishingEditor({
       </h3>
       {pairing && <p className="text-sm">{m.publishing_bot_check()}</p>}
       <fieldset disabled={busy || locked} className="grid min-w-0 gap-4">
-        <Field>
-          <FieldLabel htmlFor={id + '-target'}>
-            {pairing ? m.lifecycle_account_id() : m.publishing_recipient()}
-          </FieldLabel>
-          {pairing ? (
-            <output id={id + '-target'} className="select-all font-mono text-sm">
-              {target}
-            </output>
-          ) : (
+        {pairing ? (
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            {m.publishing_bot_account()}
+            <ResourceIdentifier value={pairing.bot} label={m.publishing_bot_account()} />
+          </p>
+        ) : (
+          <Field>
+            <FieldLabel htmlFor={id + '-target'}>{m.publishing_recipient()}</FieldLabel>
             <Input
               id={id + '-target'}
               autoComplete="off"
-              maxLength={65}
+              maxLength={2048}
               required
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             />
-          )}
-        </Field>
+          </Field>
+        )}
         <Field>
           <FieldLabel htmlFor={id + '-place'}>{m.composition_destination_heading()}</FieldLabel>
           <Select

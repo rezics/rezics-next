@@ -447,6 +447,7 @@ function largeThreadReply(index: number): AvailablePost {
       previous === null ? largeConversationThread.firstPost.id : id(1000 + replyIndexStart + previous),
     ),
     boardId: largeConversationBoardId,
+    ...(index === 7 ? { publishedByDelegate: true as const } : {}),
     authorId: [discussionAuthors.mira, discussionAuthors.jonas, discussionAuthors.mira, discussionAuthors.ana][
       index % 4
     ]!.id,
@@ -571,6 +572,12 @@ function publicQuestionReplies(value: Thread): AvailablePost[] {
       reply.visibility === 'published' &&
       !(concealed && reply.id === concealed.postId && reply.revisionId === concealed.revisionId),
   );
+}
+
+export function publicAcceptedAnswer(threadId: string) {
+  const thread = questionThreads.find((thread) => thread.id === threadId);
+  const reply = thread && selectedQuestionReply(thread);
+  return reply && answerReference(reply);
 }
 
 function selectedQuestionReply(value: Thread): AvailablePost | undefined {

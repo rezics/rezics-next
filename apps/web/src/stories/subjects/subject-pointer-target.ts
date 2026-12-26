@@ -1,10 +1,29 @@
 import { expect } from 'storybook/test';
 
-/** Visual box stays the official Mira size. Pointer reach is the painted hit extension. */
+/** Shared controls size the element itself. Older compact actions can still have an extended hit area. */
 export async function expectSubjectPointerTarget(control: HTMLElement) {
   control.scrollIntoView({ block: 'center', inline: 'nearest' });
   const view = control.ownerDocument.defaultView!;
   const rect = control.getBoundingClientRect();
+  const touch = view.matchMedia('(width < 48rem), (pointer: coarse)').matches;
+  const minimum = !touch && control.classList.contains('ui-control') ? 36 : 44;
+  if (rect.width >= minimum && rect.height >= minimum) {
+    // A rounded action has no painted corners. Check its center and the middle of each edge.
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    for (const [left, top] of [
+      [x, y],
+      [x, rect.top + 1],
+      [x, rect.bottom - 1],
+      [rect.left + 1, y],
+      [rect.right - 1, y],
+    ] as const) {
+      await expect(control.contains(control.ownerDocument.elementFromPoint(left, top)), control.textContent ?? '').toBe(
+        true,
+      );
+    }
+    return;
+  }
   const hit = view.getComputedStyle(control, '::before');
   const after = view.getComputedStyle(control, '::after');
   const beforeWidth = Number.parseFloat(hit.width);

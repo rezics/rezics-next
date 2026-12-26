@@ -1,3 +1,5 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { AssociationDetails } from '../association-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -68,25 +70,47 @@ export function ClassificationInspection({
             </NativeDisclosureSummary>
             <div className="min-w-0 space-y-3 pt-3">
               {row.own.pending === 'current' ? <p>{m.own_classifications_current({}, options)}</p> : null}
-              <dl className="space-y-2 break-all text-sm">
+              <dl className="grid min-w-0 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <IdentifierDetail
+                  label={m.own_classifications_subject({}, options)}
+                  value={row.subjectId}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_concept({}, options)}
+                  value={row.association.targetId}
+                  locale={locale}
+                />
                 <div>
-                  <dt>{m.own_classifications_original({}, options)}</dt>
-                  <dd>
-                    {row.subjectId} · {row.associationId}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.own_classifications_revision({}, options)}</dt>
+                  <dt className="text-muted-foreground">{m.own_classifications_revision({}, options)}</dt>
                   <dd>{row.own.revision}</dd>
                 </div>
-                {Object.entries(row.association)
-                  .filter(([key]) => key !== 'subjectId' && key !== 'associationId')
-                  .map(([name, value]) => (
-                    <div key={name}>
-                      <dt>{name}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
+                <IdentifierDetail
+                  label={m.own_classifications_context({}, options)}
+                  value={row.association.contextId}
+                  locale={locale}
+                />
+                <AssociationDetails association={row.association} locale={locale} />
+                <IdentifierDetail
+                  label={m.own_classifications_statement_slot({}, options)}
+                  value={row.association.slotId}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_binding_hash({}, options)}
+                  value={row.association.bindingHash}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_statement_digest({}, options)}
+                  value={row.association.statementDigest}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_qualifiers_digest({}, options)}
+                  value={row.association.qualifiersDigest}
+                  locale={locale}
+                />
               </dl>
               {row.aggregate?.state === 'published' ? (
                 <p>{m.library_publication_published_generation({ generation: row.aggregate.generation }, options)}</p>

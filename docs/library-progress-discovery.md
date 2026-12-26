@@ -20,6 +20,11 @@ not turn free text into a private Subject scan. The only progress filters are na
 `completed`, `abandoned`), native mode (`scalar_amount`, `cursor_position`, `completed_units`), and the exact retained
 profile ID. At most one of state, mode, or profile may be supplied; any may be combined with `subjectId`.
 
+Web groups current profiles by the localized work types that accept them. A shared profile gives one choice
+with the associated type names. Earlier profile identifiers remain available from the profile lookup.
+Searching by title, pasting a Subject link or entering an exact Subject identifier requires choosing an admitted
+preview. Repairing a bad link changes only the rejected field and keeps the other valid history positions.
+
 The default limit is 20 and the maximum is 50. The seek query fetches at most one lookahead row, returns at most 50
 sessions, and keeps repeats as separate session IDs. Its order is stable across pages. A readable retired session is
 omitted, matching the existing ordinary session reader; no retired count is inferred or disclosed. Empty owner results

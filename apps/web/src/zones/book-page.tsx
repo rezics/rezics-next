@@ -1,3 +1,4 @@
+import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
   MAX_BOOK_FILTERS,
@@ -363,8 +364,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
                         </>
                       }
                     >
-                      <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
-                      <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
+                      <TermIdentity item={term} peers={peers} locale={locale} />
                     </NativeDisclosure>
                   </div>
                 );

@@ -22,6 +22,7 @@ import {
 } from '../fixtures/book-showcase';
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
+import { classicBook, classicSummary } from '../fixtures/classic-books';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
 import { cardReadingItems } from './feed-card-reading';
@@ -43,6 +44,7 @@ export type HomeFeedStory =
   | 'continuous'
   | 'arrivals'
   | 'reading'
+  | 'reading-saved'
   | 'portrait-reading'
   | 'illustrated-reading'
   | 'long-reading'
@@ -96,6 +98,7 @@ function readingFixture(story: HomeFeedStory) {
     story === 'continuous' ||
     story === 'arrivals' ||
     story === 'reading' ||
+    story === 'reading-saved' ||
     story === 'portrait-reading' ||
     story === 'illustrated-reading' ||
     story === 'long-reading' ||
@@ -489,10 +492,13 @@ export function homeFeedStoryPage(
   const { subject: sessionSubject, ...session } = sessions.progressSessions[0]!;
   const cards = state === 'cards' || state === 'long-cards';
   const reading = readingFixture(state) || state === 'public-owners';
-  const prince = reading ? littlePrinceSummary([locale]) : undefined;
-  const continuedSummary = prince
-    ? { ...prince, cover: { ...prince.cover, credit: v.parse(credit, prince.cover.credit) } }
-    : { ...sessionSubject, label };
+  const prince = reading && state !== 'reading-saved' ? littlePrinceSummary([locale]) : undefined;
+  const continuedSummary =
+    state === 'reading-saved'
+      ? classicSummary(classicBook('dream-of-the-red-chamber').id, locale)
+      : prince
+        ? { ...prince, cover: { ...prince.cover, credit: v.parse(credit, prince.cover.credit) } }
+        : { ...sessionSubject, label };
   const subjectId = continuedSummary.id;
   const discovery: FeedItem = {
     id: `semantic:${first.id}`,

@@ -419,7 +419,16 @@ export function ReporterStatusView({
   const StatusIcon = status.icon;
   const targetKind = reportTargetKind(report.target.kind);
   return (
-    <article className="space-y-6 wrap-anywhere" aria-labelledby="reporter-status-heading">
+    <article
+      className="space-y-6 wrap-anywhere"
+      aria-labelledby="reporter-status-heading"
+      onClickCapture={(event) => {
+        if (isCurrent && !isCurrent()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
       <header className="grid min-w-0 items-start gap-4 border-b pb-6 md:grid-cols-[minmax(0,1fr)_fit-content(40%)]">
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -572,10 +581,12 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
   useEffect(() => () => cancelManualFocus(), [report, isCurrent]);
   const reference = [
     { label: m.reporter_status_report_id(), value: report.id },
-    { label: m.reporter_status_target(), value: `${report.target.kind} ${report.target.id}` },
+    { label: m.reporter_status_target(), value: report.target.id, context: report.target.kind },
     ...(report.revisionId ? [{ label: m.reporter_status_revision(), value: report.revisionId }] : []),
   ];
-  const referenceText = reference.map(({ label, value }) => `${label}: ${value}`).join('\n');
+  const referenceText = reference
+    .map(({ label, value, context }) => `${label}: ${context ? context + ' ' : ''}${value}`)
+    .join('\n');
   useEffect(() => {
     const activation = manualFocus.current;
     if (copyState !== 'failed' || !activation) return;

@@ -15,7 +15,7 @@ import { useAniListImportPort } from './port';
 import { AniListResultPage } from './results';
 import { AniListReviewPage } from './review';
 import type { RowDraft } from './row';
-import { ImportDetails, ImportReturn, ReviewedChoices } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportReturn, ReviewedChoices } from '../personal-list-import/presentation';
 import { AniListApplying, AniListCancelledNotice, AniListRemovedNotice, AniListSignedOut } from './states';
 import { AniListUploadForm } from './upload';
 import { useAniListVisit, type AniListVisit } from './visit';
@@ -331,12 +331,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
       {snap.stage === 'cancelled' ? <AniListCancelledNotice onReturn={() => setInspectCancelled(true)} /> : null}
       {snap.stage === 'removed' ? <AniListRemovedNotice /> : null}
       {snap.importId && snap.stage !== 'upload' && !snap.cleanupPending ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">
-            {m.library_anilist_retained_id()}: {snap.importId}
-          </p>
-        </ImportDetails>
+        <RetainedUploadDetails value={snap.importId} />
       ) : null}
       <ImportDeparture
         title={m.library_anilist_leave_title()}

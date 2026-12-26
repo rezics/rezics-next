@@ -26,6 +26,7 @@ export function shelfListQuerySchema() {
         ...shelfPageQuery,
         page: t.Optional(t.Integer({ minimum: 1, maximum: 2_147_483_647 })),
         state: t.Optional(text),
+        titleContains: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
         titlePrefix: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
         orderBy: t.Enum(SHELF_ORDERS),
         direction: t.Optional(t.Enum(SHELF_DIRECTIONS)),

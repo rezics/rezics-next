@@ -123,13 +123,16 @@ test('table renders visible columns, sticky sortable header and caller supplied 
   for (const label of ['Reading', 'Ep 3/6', 'Rate']) expect(html).toContain(`<button>${label}</button>`);
 });
 
-test('relative time uses localized calendar days and an exact tooltip', () => {
+test('shelf timestamps use elapsed time across midnight and preserve a comparable older date', () => {
   const now = new Date('2026-10-27T12:00:00Z');
   const render = (value: string) =>
     renderToStaticMarkup(createElement(RelativeTime, { value, now, locale: 'en-US', timeZone: 'UTC' }));
-  expect(render('2026-10-27T00:00:00Z')).toContain('>today</time>');
-  expect(render('2026-10-26T00:00:00Z')).toContain('>yesterday</time>');
-  expect(render('2026-10-21T00:00:00Z')).toContain('>6 days ago</time>');
+  expect(render('2026-10-27T00:00:00Z')).toContain('>12h</time>');
+  expect(render('2026-10-26T00:00:00Z')).toContain('>1d</time>');
+  expect(render('2026-10-21T00:00:00Z')).toContain('>6d</time>');
+  expect(render('2026-10-26T23:55:00Z')).toContain('>12h</time>');
+  expect(render('2026-10-27T13:00:00Z')).toContain('10/27/26');
+  expect(render('invalid')).toBe('');
   const older = render('2026-10-20T00:00:00Z');
   expect(older).toContain('10/20/26');
   expect(older).toContain('dateTime="2026-10-20T00:00:00.000Z"');

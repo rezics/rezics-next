@@ -233,6 +233,14 @@ export const DeliberateRecovery: Story = {
   play: async ({ canvasElement }) => {
     const preview = within(within(canvasElement).getByRole('region', { name: m.presentation_preview_title() }));
     await expect(preview.getByRole('alert')).toHaveTextContent(m.presentation_preview_unavailable());
+    await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_exact() }));
+    const inspect = preview.getByRole('button', { name: m.presentation_preview_inspect() });
+    await userEvent.type(preview.getByLabelText(m.draft_preview_subject_id()), 'https://private.test/draft');
+    await userEvent.click(inspect);
+    await expect(await preview.findByRole('alert')).toHaveTextContent(m.presentation_preview_invalid());
+    await userEvent.click(preview.getByRole('button', { name: m.classification_search() }));
+    await expect(inspect).toBeDisabled();
+    await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(preview.getByLabelText(m.draft_preview_subject_id()), subject);
     await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_inspect() }));
     await expect(await preview.findByRole('heading', { name: m.presentation_editor_preview_current() })).toBeVisible();
@@ -246,7 +254,9 @@ export const IndependentForms: Story = {
     const [subjectPanel, routePanel] = canvas.getAllByRole('region', { name: m.presentation_preview_title() });
     const first = within(subjectPanel!);
     const second = within(routePanel!);
-    await expect(first.getByLabelText(m.presentation_preview_realm())).not.toHaveValue('');
+    await expect(first.getByRole('group', { name: m.presentation_preview_realm() })).toHaveTextContent(
+      'Published Realm',
+    );
     await expect(second.queryByLabelText(m.presentation_preview_realm())).toBeNull();
     const secondAddress = second.getByLabelText(m.presentation_preview_route());
     const retainedAddress = (secondAddress as HTMLInputElement).value;

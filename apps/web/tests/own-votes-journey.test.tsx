@@ -135,7 +135,7 @@ function RatingsScreen() {
             candidate.dataset.ownVoteTarget === next.pair.targetId &&
             candidate.dataset.ownVoteQuestion === next.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -362,7 +362,9 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
     expect(view.host.querySelector('[data-own-vote-return-status]')).not.toBeNull();
     expect(view.host.textContent).toContain(m.library_my_ratings_return_found());
     expect(view.window.document.activeElement).toBe(
-      view.host.querySelector(`[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button`),
+      view.host.querySelector(
+        `[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button[aria-pressed]`,
+      ),
     );
     expect(view.calls).toHaveLength(1);
     await click(view, button(view, m.library_my_ratings_inspect()));
@@ -673,7 +675,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
       await click(view, button(view, m.library_my_ratings_edit()));
       await changeDraft(view, view.host.querySelector('input')!, '8');
       if (delayed !== 'draft') await click(view, button(view, m.library_my_ratings_save()));
-      if (delayed === 'review') await click(view, button(view, m.library_my_ratings_review_original()));
+      if (delayed === 'review') await click(view, button(view, m.subject_rating_control_read_current()));
       await view.replace(pageOf(readOnly()));
       expect(view.host.querySelector('input')).toBeNull();
       await click(view, button(view, m.library_my_ratings_inspect()));
@@ -702,15 +704,15 @@ test('a matching newer exact read leaves an uncertain original intent available 
     await click(view, button(view, m.library_my_ratings_edit()));
     await changeDraft(view, view.host.querySelector('input')!, '2');
     await click(view, button(view, m.library_my_ratings_save()));
-    await click(view, button(view, m.library_my_ratings_review_original()));
+    await click(view, button(view, m.subject_rating_control_read_current()));
     expect(inspectAt(view, 1).disabled).toBe(true);
     await click(view, inspectAt(view, 1));
     expect(view.host.querySelector('[data-selected]')?.getAttribute('data-own-vote-target')).toBe(target);
     expect(view.calls).toHaveLength(1);
-    expect(view.host.textContent).toContain(m.library_my_ratings_uncertain_text());
+    expect(view.host.textContent).toContain(m.subject_rating_control_uncertain());
     expect(view.host.textContent).not.toContain(m.library_my_ratings_saved());
-    expect(button(view, m.library_my_ratings_retry_original()).closest('[data-slot="own-vote-editor"]')).not.toBeNull();
-    await click(view, button(view, m.library_my_ratings_retry_original()));
+    expect(button(view, m.subject_rating_control_retry_save()).closest('[data-slot="own-vote-editor"]')).not.toBeNull();
+    await click(view, button(view, m.subject_rating_control_retry_save()));
     expect(view.calls).toHaveLength(2);
     expect(view.calls[1]).toBe(view.calls[0]);
     expect(view.reviewCalls[0]).toBe(view.calls[0]);

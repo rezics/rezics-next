@@ -1,3 +1,6 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { AssociationDetails } from '../../ratings/association-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -181,9 +184,17 @@ function ClassificationSourceReports({
               item.sourceAlias && item.sourceAlias !== item.source
                 ? m.subject_classification_source_alias({ alias: item.sourceAlias }, options)
                 : null,
-              item.observation
-                ? m.subject_classification_source_unversioned({ digest: item.observation.digest.slice(0, 12) }, options)
-                : null,
+              item.observation ? (
+                <span>
+                  {m.subject_classification_source_unversioned({}, options)}{' '}
+                  <ResourceIdentifier
+                    value={item.observation.digest}
+                    label={m.subject_classification_source_unversioned({}, options)}
+                    peers={rows.flatMap((source) => (source.observation ? [source.observation.digest] : []))}
+                    locale={locale}
+                  />
+                </span>
+              ) : null,
               item.licence ? m.rating_import_licence({ licence: item.licence }, options) : null,
               item.attribution ? m.rating_import_attribution({ attribution: item.attribution }, options) : null,
             ]}
@@ -369,6 +380,11 @@ export function ClassificationAssessmentView({
       )
     : undefined;
   const realm = snapshot.identity && snapshot.identity.contextId !== PAGE_GLOBAL_CONTEXT;
+  const peers = identityPeers(
+    associations,
+    (item) => item.associationId,
+    (item) => [item.propertyLabel, item.targetLabel],
+  );
 
   return (
     <section
@@ -394,10 +410,20 @@ export function ClassificationAssessmentView({
                   type="button"
                   variant={active ? 'default' : 'outline'}
                   aria-pressed={active}
-                  className={actionClass}
+                  className={`${actionClass} h-auto min-w-0 max-w-full whitespace-normal`}
                   onClick={() => onSelect(active ? null : item)}
                 >
-                  {item.propertyLabel}: {item.targetLabel}
+                  <span className="min-w-0 wrap-anywhere">
+                    {item.propertyLabel}: {item.targetLabel}
+                    {peers.has(item.associationId) && (
+                      <>
+                        {' '}
+                        <code dir="ltr" className="inline-block max-w-full text-xs font-normal wrap-anywhere">
+                          {shortenIdentifier(item.associationId, peers.get(item.associationId))}
+                        </code>
+                      </>
+                    )}
+                  </span>
                 </Button>
               </li>
             );
@@ -410,16 +436,28 @@ export function ClassificationAssessmentView({
           <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg">
             {selected.propertyLabel}
           </ContentItemHeading>
-          <p className="text-sm">{selected.targetLabel}</p>
+          <p className="text-sm">
+            {selected.targetLabel}
+            {peers.has(selected.associationId) && (
+              <>
+                {' '}
+                <ResourceIdentifier
+                  value={selected.associationId}
+                  label={m.subject_classification_association({}, options)}
+                  peers={peers.get(selected.associationId)}
+                  locale={locale}
+                />
+              </>
+            )}
+          </p>
           <details data-slot="classification-assessment-provenance" className="text-sm">
             <DisclosureSummary className={summaryClass}>
               {m.subject_classification_assessment_provenance({}, options)}
             </DisclosureSummary>
             <div className="mt-3 space-y-2 text-muted-foreground">
-              <p>{selected.property}</p>
-              <p>{selected.associationId}</p>
-              {selected.release && <p>{selected.release}</p>}
-              {selected.revision !== undefined && <p>{String(selected.revision)}</p>}
+              <dl className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">
+                <AssociationDetails association={selected} locale={locale} />
+              </dl>
               <div className="flex flex-wrap gap-5">
                 <a
                   className={`inline-flex items-center text-primary underline underline-offset-4 ${actionClass}`}

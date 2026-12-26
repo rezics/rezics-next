@@ -26,7 +26,7 @@ type FavoriteResponse =
 type FavoriteWriteResponse =
   | FavoriteFailure
   | { kind: 'rejected' }
-  | { kind: 'conflict' | 'saved'; readerOrigin: PrivateReaderOrigin };
+  | { kind: 'conflict' | 'saved'; readerOrigin: PrivateReaderOrigin; savedId?: string };
 
 async function prepareReader(subject: string) {
   setResponseHeader('Cache-Control', 'private, no-store');
@@ -149,7 +149,8 @@ export const writeFavorite = createServerFn({ method: 'POST' })
             ? typeof receipt.id === 'string' &&
               /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(receipt.id)
             : receipt.id === data.id;
-      return confirmed ? { kind: 'saved', readerOrigin } : { kind: 'unavailable' };
+      if (!confirmed) return { kind: 'unavailable' };
+      return { kind: 'saved', readerOrigin, ...(data.kind === 'save' ? { savedId: receipt.id } : {}) };
     } catch (error) {
       return transportFailure(error);
     }

@@ -29,6 +29,7 @@ export type StatementReadingValueProps = WorkReadingValueProps;
  */
 export type StatementReadingPort = {
   renderValue(props: StatementReadingValueProps): ReactNode;
+  hasChosenTarget?(id: string): boolean;
 };
 
 export const StatementReadingContext = createContext<StatementReadingPort | null>(null);
@@ -38,7 +39,8 @@ export function StatementReadingProvider({ port, children }: { port: StatementRe
 }
 
 export function useStatementReading(override?: StatementReadingPort): StatementReadingPort {
-  return override ?? useContext(StatementReadingContext) ?? isolatedStatementReading;
+  const context = useContext(StatementReadingContext);
+  return override ?? context ?? isolatedStatementReading;
 }
 
 export function StatementReadingLink({

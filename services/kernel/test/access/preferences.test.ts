@@ -563,6 +563,7 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
       layouts: { all: 'grid', [book]: 'table' },
       sorts: { all: { field: 'title', direction: 'asc' } },
       gridSize: 'large',
+      bookAction: 'contents',
       tableColumns: ['title', 'cover'],
     },
   });
@@ -573,6 +574,7 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
         layouts: { all: 'grid', [book]: 'table' },
         sorts: { all: { field: 'title', direction: 'asc' } },
         gridSize: 'large',
+        bookAction: 'contents',
         tableColumns: ['title', 'cover'],
       },
       version: 1,
@@ -590,12 +592,13 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
     layouts: { [book]: 'table', 'https://rezics.com/vocab/Film': 'list' },
     sorts: { planned: { field: 'added', direction: 'desc' }, all: { field: 'title', direction: 'desc' } },
     gridSize: 'large',
+    bookAction: 'contents',
     tableColumns: ['status'],
   });
   expect(second.value.version).toBe(2);
   const removed = await call(person.accountId, person.bearer, {
     expectedVersion: 2,
-    shelf: { gridSize: null, sorts: null, layouts: { [book]: null } },
+    shelf: { gridSize: null, bookAction: null, sorts: null, layouts: { [book]: null } },
   });
   expect(removed.value.shelf).toEqual({
     layouts: { 'https://rezics.com/vocab/Film': 'list' },
@@ -652,6 +655,7 @@ test('shelf values outside the allowed shape or bounds are refused and change no
     { sorts: { planned: { field: 'title', direction: 'up' } } },
     { sorts: { planned: { field: 'title', direction: 'asc', extra: 1 } } },
     { sorts: { all: { field: null } } },
+    { bookAction: 'invalid' },
     { gridSize: 'huge' },
     { gridSize: 1 },
     { tableColumns: [] },

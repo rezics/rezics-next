@@ -27,9 +27,9 @@ export function PageChoice({
   return (
     <PaginationItem>
       <label className="relative inline-flex items-center">
-        <ChevronDownIcon className="pointer-events-none absolute end-3 size-4" aria-hidden />
+        <ChevronDownIcon className="pointer-events-none absolute end-1.5 size-4" aria-hidden />
         <select
-          className="ui-control-sm cursor-pointer appearance-none rounded-full bg-transparent ps-3 pe-9 text-center text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-control-sm cursor-pointer appearance-none rounded-full bg-transparent ps-1.5 pe-6 text-center text-sm font-medium max-[23rem]:text-[13px] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           value={current}
           aria-label={m.library_shelf_address_cursor()}
           disabled={disabled}
@@ -186,7 +186,7 @@ export function ShelfPagination({
   return (
     <Pagination
       data-shelf-pages={top ? 'top' : 'bottom'}
-      className={top ? 'xl:mx-0 xl:w-auto' : ''}
+      className={top ? 'mx-0 w-auto' : ''}
       aria-label={labels.navigation}
     >
       <PaginationContent className="flex-wrap justify-center">
@@ -196,7 +196,7 @@ export function ShelfPagination({
           <PageChoice
             current={navigation.page}
             pages={Array.from({ length: navigation.through }, (_, i) => i + 1)}
-            label={(page) => m.library_window_of({ page, pages: navigation.pages })}
+            label={(page) => `${page} / ${navigation.pages}`}
             disabled={!!controls?.busy}
             choose={(page) => move(page, 'page')}
           />

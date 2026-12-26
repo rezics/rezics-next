@@ -181,11 +181,14 @@ async function walkHierarchy() {
   expect(opened?.status()).toBe(200);
   await hydrate(page);
   await ui(page.getByRole('status').filter({ hasText: m.concept_explore_pin_unsupported() })).toBeVisible();
-  const identity = page.getByLabel(m.concept_explore_identity(), { exact: true });
+  const identity = page.getByRole('button', {
+    name: [m.resource_id_copy(), m.concept_explore_identity(), source].join(' · '),
+    exact: true,
+  });
   await ui(identity).toBeHidden();
   await page.getByText(m.concept_visit_identity(), { exact: true }).click();
   await ui(identity).toBeVisible();
-  await ui(identity).toHaveValue(source);
+  expect(await identity.innerText()).toBe(source);
   await ui(page.getByRole('link', { name: 'Correct this fact', exact: true })).toBeVisible();
   const broader = page.locator('section[aria-labelledby="concept-broader-heading"]');
   await broader.getByText('Citations', { exact: true }).click();

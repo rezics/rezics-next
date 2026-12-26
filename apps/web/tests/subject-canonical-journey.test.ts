@@ -90,6 +90,10 @@ test('the complete assigned visible journey uses actual current native data and 
   expect(keepSearch('/ja/subjects/id/%E6%9C%AC/works', '?q=a%20b', '#roles')).toBe(
     '/ja/subjects/id/%E6%9C%AC/works?q=a%20b#roles',
   );
+  const contents = keepSearch('', '', 'book-contents');
+  expect(canonicalRedirect('/zh-Hans/subjects/id/红楼梦/contents', contents).href).toBe(
+    `/zh-Hans/subjects/id/${encodeURIComponent('红楼梦')}/contents#book-contents`,
+  );
   expect(canonicalRedirect(accountHref('en', 'Current_Name', 'works'), '', '', 308).statusCode).toBe(308);
 });
 

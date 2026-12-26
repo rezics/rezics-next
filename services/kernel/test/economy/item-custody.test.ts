@@ -306,6 +306,7 @@ test('a managed reservation keeps the generation across the offer deadline and a
   };
   expect(await item.reserveListing(competing)).toEqual({ kind: 'item_reserved' });
   expect(await item.readHeldItemListingState(managedReservation)).toEqual({
+    itemName: f.registration.itemId,
     generation: '1',
     marketable: true,
     reserved: true,

@@ -1,11 +1,13 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
-import type { Days, RealmActivity } from './activity';
+import type { BookSummary, Days, RealmActivity } from './activity';
 import { Comparison } from './comparison';
 import type { Inventory, Result, Scope, Version } from './contract';
 import { count, dayLabel, timestamp } from './format';
@@ -17,8 +19,11 @@ const control = 'ui-control text-start';
 const link = buttonVariants({ variant: 'outline', className: control });
 const subtle = 'text-sm text-muted-foreground';
 const heading = 'text-lg font-semibold';
-const bookTitle = (item: { id: string; title: string | null }) =>
-  item.title?.trim() || m.studio_books_open({ id: item.id });
+function bookTitle(book: BookSummary, dated = false) {
+  const title = book.title?.trim();
+  if (title && !dated) return title;
+  return [title || m.rw_insights_untitled(), timestamp(book.createdAt)].join(' · ');
+}
 
 function Queue({ activity }: { activity: RealmActivity }) {
   const { id, pending } = activity;
@@ -64,18 +69,31 @@ function Queue({ activity }: { activity: RealmActivity }) {
 
 function Books({ page, days, later }: { page: Inventory; days: Days; later: boolean }) {
   const coverage = page.binding.scope.crossHome;
+  const titles = identityPeers(
+    page.books,
+    (book) => book.id,
+    (book) => [book.title],
+  );
+  const books = page.books.map((book) => ({ id: book.id, title: bookTitle(book, titles.has(book.id)) }));
+  const peers = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.title],
+  );
   return (
     <section className="space-y-3">
       <h2 className={heading}>{m.rw_insights_choose()}</h2>
       {coverage !== 'complete' && (
         <p className={subtle}>{coverage === 'partial' ? m.studio_books_partial() : m.studio_books_same_home()}</p>
       )}
-      {page.books.length ? (
+      {books.length ? (
         <ul className="px-1">
-          {page.books.map((book) => (
+          {books.map((book) => (
             <ContentItem
               key={book.id}
-              title={bookTitle(book)}
+              title={
+                peers.has(book.id) ? book.title + ' · ' + shortenIdentifier(book.id, peers.get(book.id)) : book.title
+              }
               href={localizeHref(bookInsightsHref(days, book.id))}
               headingLevel={3}
               trailing={<ChevronRightIcon aria-hidden className="size-4" />}
@@ -93,7 +111,10 @@ function Outline({ page, later }: { page: Version; later: boolean }) {
   return (
     <section className="space-y-3">
       <h2 className={heading}>{bookTitle(page)}</h2>
-      <p className={subtle}>{m.studio_book_history_version_value({ revision: page.revisionId })}</p>
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {m.rw_insights_version()}
+        <ResourceIdentifier label={m.rw_insights_version()} value={page.revisionId} />
+      </p>
       {page.withdrawn ? (
         <p>{m.studio_book_history_release_empty()}</p>
       ) : (

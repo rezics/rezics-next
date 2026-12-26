@@ -21,10 +21,9 @@ export type RealmActivity = {
   more: boolean;
   pending: { count: number; more: boolean; oldest: Pick<Filing, 'id' | 'createdAt'> | null };
 };
-export type BookActivity = {
+export type BookSummary = { id: string; title: string | null; createdAt: string };
+export type BookActivity = BookSummary & {
   kind: 'book';
-  id: string;
-  title: string | null;
   observedAt: string;
   changes: Publication[];
   more: boolean;

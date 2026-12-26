@@ -80,6 +80,7 @@ export function SubjectMoreActions({
         <ResourceMoreActions
           {...resource}
           shareTitle={openShare ? undefined : bookActions?.title}
+          favoriteSource={bookActions?.title}
           extraEntries={entries}
           triggerRef={opener}
         />

@@ -46,7 +46,7 @@ export type KnowledgeTransferSnapshot = Readonly<{
     | 'unavailable';
   navigationState: 'idle' | 'preparing' | 'ready' | 'changed' | 'unavailable';
   page: KnowledgeNavigationPage | null;
-  notebook: KnowledgeNotebookRow | null;
+  notebook: (KnowledgeNotebookRow & { reference?: string | undefined }) | null;
   parents: readonly { placementId: string; title: string }[];
   reviewed: boolean;
   receipt: KnowledgeDocumentReceipt | null;
@@ -244,9 +244,9 @@ export class KnowledgeTransferVisit {
     }
     this.publish({ page: result.page, navigationState: 'ready' });
   }
-  chooseNotebook(row: KnowledgeNotebookRow) {
+  chooseNotebook(row: KnowledgeNotebookRow, reference?: string) {
     if (!this.current() || this.locked() || this.value.navigationState === 'preparing') return;
-    this.publish({ notebook: row, parents: [], copyState: 'choosing' });
+    this.publish({ notebook: reference ? { ...row, reference } : row, parents: [], copyState: 'choosing' });
     void this.readDestination({ kind: 'outline', notebookId: row.notebookId, parentPlacementId: null });
   }
   cancelCopy() {
@@ -261,11 +261,11 @@ export class KnowledgeTransferVisit {
     this.publish({ notebook: null, parents: [], copyState: 'choosing' });
     void this.readDestination({ kind: 'owned' });
   }
-  descend(row: KnowledgePlacementRow) {
+  descend(row: KnowledgePlacementRow, label = row.title) {
     const notebook = this.value.notebook;
     if (!this.current() || !notebook || this.locked() || this.value.navigationState === 'preparing') return;
     this.publish({
-      parents: [...this.value.parents, { placementId: row.placementId, title: row.title }],
+      parents: [...this.value.parents, { placementId: row.placementId, title: label }],
       copyState: 'choosing',
     });
     void this.readDestination({ kind: 'outline', notebookId: notebook.notebookId, parentPlacementId: row.placementId });

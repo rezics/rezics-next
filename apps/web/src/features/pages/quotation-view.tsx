@@ -1,10 +1,11 @@
+import { AssertionIdentifiers } from './assertion-identifiers';
 import { AddQuote } from '../catalogue/quotation/add-quote';
 import { CopyQuoteCitation } from '../catalogue/quotation/copy-citation';
 import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ArrowUp, ExternalLink } from 'lucide-react';
-import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { pageLanguageName } from './locale-presentation';
 import { correctionProposalAvailability } from '../catalogue/statement-edit-application';
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
@@ -272,26 +273,14 @@ function Inspection({
         returnTo={returnTo}
       />
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-        <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 py-3 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
-          <dt>{m.concept_visit_holder({}, o)}</dt>
-          <dd>{assertion.holder}</dd>
-          <dt>{m.concept_visit_property({}, o)}</dt>
-          <dd>{assertion.statement.property.id}</dd>
-          <dt>{m.settings_verification_statement({}, o)}</dt>
-          <dd>{assertion.statement.id}</dd>
-          {assertion.statement.references.map(({ hash }) => (
-            <Fragment key={hash}>
-              <dt>{m.quotation_source({}, o)}</dt>
-              <dd>{m.quotation_source_reference({ hash }, o)}</dd>
-            </Fragment>
-          ))}
-          <dt>{m.own_drafts_revision({}, o)}</dt>
-          <dd>{assertion.revision}</dd>
-          <dt>{m.prq_context({}, o)}</dt>
-          <dd>{assertion.context}</dd>
-          <dt>{m.concept_explore_source_release({}, o)}</dt>
-          <dd>{assertion.release}</dd>
-        </dl>
+        <AssertionIdentifiers
+          holder={assertion.holder}
+          statement={assertion.statement}
+          revision={assertion.revision}
+          context={assertion.context}
+          release={assertion.release}
+          locale={locale}
+        />
       </ResourceDetails>
     </>
   );

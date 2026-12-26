@@ -752,6 +752,13 @@ active definitions release and mounted Collection choices come from the current 
 including pagination. Existing unavailable selections remain identifiable and removable. Saving selects the
 server's active compatible release. The editor does not submit a release pin.
 
+For a book feature, search by title and choose a Work. Choose or change the optional Collection
+from the public book directory, or paste its public link. Filter by the selected Work to narrow the
+directory. Switching that filter starts at the first page and clears a pending choice. Cancelling leaves
+the existing Collection in place. The public directory and title lookup use no private owner access.
+The saved configuration keeps exact references. Expand **Identifiers** for manual correction. An
+incomplete chapter pair or a repeated featured Work opens those fields for repair.
+
 In **Edit page composition**, select a TypeList and open **List conditions**. Choose an item property
 from the selected types’ released facets, then choose an exact Subject. For example, filter Games
 by a distribution platform, Book works by the Light Novel form Concept, or editions by a publisher

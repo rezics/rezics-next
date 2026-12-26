@@ -8,7 +8,6 @@ import {
 } from './realm-publication-preparation';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
-import { distinguishTargets } from '../features/catalogue/credit-fields';
 import { hitCalendarDate } from '../search/release-search-date';
 import { coverOf, coverSubject } from '../media/summary';
 import {
@@ -26,19 +25,17 @@ export function publicationSubjectSearch(
 ): EntityPickerSearch {
   return async (query, signal) => {
     const result = await readHeaderSuggestions(load, query, locale, signal);
-    return distinguishTargets(
-      result.subjects.map((subject) => {
-        const title = pickText(subject.labels, locale).text;
-        return {
-          id: subject.id,
-          title,
-          types: coverSubject(subject.id, title, subject.summary, subject.type).types,
-          typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
-          cover: coverOf(subject.summary),
-          year: hitCalendarDate(subject.facts)?.year ?? null,
-        };
-      }),
-    );
+    return result.subjects.map((subject) => {
+      const title = pickText(subject.labels, locale).text;
+      return {
+        id: subject.id,
+        title,
+        types: coverSubject(subject.id, title, subject.summary, subject.type).types,
+        typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
+        cover: coverOf(subject.summary),
+        year: hitCalendarDate(subject.facts)?.year ?? null,
+      };
+    });
   };
 }
 

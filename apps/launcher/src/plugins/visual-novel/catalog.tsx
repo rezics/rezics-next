@@ -1,3 +1,6 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from '../../renderer/identifier';
 import type {
   Instance,
   VisualNovelCatalogDesktopApi,
@@ -44,9 +47,7 @@ function Review({
   );
   return (
     <div className="grid gap-3">
-      <h3>
-        Review {match.title} · {match.vndbId}
-      </h3>
+      <h3>Review {match.title}</h3>
       <p className="muted">Choose which fields to copy into the draft. Existing values are unchecked.</p>
       {fields.map(
         ([key, label]) =>
@@ -109,6 +110,16 @@ function Lookup({
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Details[]>();
   const [match, setMatch] = useState<Details>();
+  const titles = identityPeers(
+    matches ?? [],
+    (row) => row.vndbId,
+    (row) => [row.title],
+  );
+  const peers = identityPeers(
+    matches ?? [],
+    (row) => row.vndbId,
+    (row) => [row.title, row.originalTitle !== row.title && row.originalTitle, row.developer, row.released],
+  );
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const request = useRef<string | null>(null);
@@ -206,7 +217,10 @@ function Lookup({
           <div key={item.vndbId} className="row-content">
             <div className="row-text">
               <strong>
-                {item.title} · {item.vndbId}
+                {item.title}{' '}
+                {peers.has(item.vndbId) && (
+                  <Identifier value={item.vndbId} peers={peers.get(item.vndbId)} label="VNDB title" />
+                )}
               </strong>
               <span className="muted">
                 {[item.originalTitle !== item.title && item.originalTitle, item.developer, item.released]
@@ -218,7 +232,15 @@ function Lookup({
               type="button"
               size="sm"
               variant="outline"
-              aria-label={'Review ' + item.vndbId}
+              aria-label={
+                'Review ' +
+                (titles.has(item.vndbId)
+                  ? [item.title, item.originalTitle !== item.title && item.originalTitle, item.developer, item.released]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : item.title) +
+                (peers.has(item.vndbId) ? ' ' + shortenIdentifier(item.vndbId, peers.get(item.vndbId)) : '')
+              }
               onClick={() => setMatch(item)}
             >
               Review
@@ -251,6 +273,29 @@ function Editor({
     setMessage('');
     setDraft(next);
   }
+  function catalogFields(references: boolean) {
+    return (
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+        {fields
+          .filter(([key]) => (key === 'vndbId' || key === 'developerIds') === references)
+          .map(([key, label, length, placeholder]) => (
+            <Field key={key} className="min-w-0 gap-1">
+              <FieldLabel htmlFor={id + key}>{label}</FieldLabel>
+              <Input
+                id={id + key}
+                name={key}
+                value={draft[key]}
+                required={key === 'title'}
+                maxLength={length}
+                placeholder={placeholder}
+                disabled={action.pending}
+                onChange={(event) => edit({ ...draft, [key]: event.target.value })}
+              />
+            </Field>
+          ))}
+      </div>
+    );
+  }
   async function save(value: Details | null) {
     const saved = await api.saveVisualNovelCatalog(instance.id, value, entry.revision);
     accept(saved);
@@ -279,23 +324,13 @@ function Editor({
           if (dirty && draft.title.trim()) void action.run(() => save(draft));
         }}
       >
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
-          {fields.map(([key, label, length, placeholder]) => (
-            <Field key={key} className="min-w-0 gap-1">
-              <FieldLabel htmlFor={id + key}>{label}</FieldLabel>
-              <Input
-                id={id + key}
-                name={key}
-                value={draft[key]}
-                required={key === 'title'}
-                maxLength={length}
-                placeholder={placeholder}
-                disabled={action.pending}
-                onChange={(event) => edit({ ...draft, [key]: event.target.value })}
-              />
-            </Field>
-          ))}
-        </div>
+        {catalogFields(false)}
+        <NativeDisclosure label="VNDB references">
+          <p className="muted mb-3">
+            A VNDB search can fill these from the title and its developer. You can also edit exact references offline.
+          </p>
+          {catalogFields(true)}
+        </NativeDisclosure>
         <div className="actions">
           <Button type="submit" disabled={!dirty || !draft.title.trim() || action.pending}>
             Save catalog details

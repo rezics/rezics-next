@@ -75,6 +75,11 @@ export const SameTitle: Story = {
     return () => setCreatorOffersStory();
   },
   render: () => render('same-title'),
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    await expect(await view.findByText(m.benefit_post_heading())).toBeVisible();
+    await expect(view.queryByRole('button', { name: (name) => name.startsWith(m.resource_id_copy()) })).toBeNull();
+  },
 };
 export const History: Story = {
   name: 'Active and Delisted Offers',

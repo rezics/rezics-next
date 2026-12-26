@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail } from '../../resource-identifier';
 import { languageName } from '../../subject/language';
 import { ResourceDetails } from '../../resource-details';
 import type { InitialSubject } from './create-subject';
@@ -53,20 +53,8 @@ export function CorrectionIdentityDetails({ subject, locale }: { subject: Editab
         ))}
       </dl>
       <dl className="grid min-w-0 gap-3 border-t border-border pt-4 sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="text-sm text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
-          <dd className="min-w-0">
-            <ResourceIdentifier value={subject.id} locale={locale} />
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-sm text-muted-foreground">{m.specialist_identity_type({}, o)}</dt>
-          <dd className="min-w-0">
-            <code dir="ltr" className="select-text whitespace-normal break-words [overflow-wrap:anywhere]">
-              {subject.type}
-            </code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={subject.id} locale={locale} />
+        <IdentifierDetail label={m.specialist_identity_type({}, o)} value={subject.type} locale={locale} />
       </dl>
     </ResourceDetails>
   );

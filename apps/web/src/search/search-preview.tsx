@@ -6,7 +6,7 @@ import { ResultEmptyState } from './result-empty-state';
 import { DiscoveryResults } from './discovery-results';
 import { ResultList } from './results';
 import { searchRequiresCurrentReader } from './scoped-search-lifetime';
-import { searchApplication, searchQueryOptions } from './search-query-options';
+import { searchPreviewOptions } from './search-query-options';
 import { discoverySearchHref, type SearchLoaderDeps } from './search-params';
 
 /** Mount only for an explicit, valid draft. A new draft unmounts the observer and cancels the read. */
@@ -22,15 +22,8 @@ export function SearchPreview({
   const scoped = searchRequiresCurrentReader(request);
   const reader = scoped ? (session ?? undefined) : undefined;
   const preview = useQuery({
-    ...searchQueryOptions(
-      locale,
-      request,
-      reader,
-      [...searchApplication.queryKey(locale, request, reader), 'preview'],
-      { panel: 'preview' },
-    ),
+    ...searchPreviewOptions(locale, request, reader),
     enabled: !scoped || session !== null,
-    gcTime: 0,
   });
   const page = preview.data;
   const href = discoverySearchHref(locale, request);

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { fromMarkdown, fromPlainText, withDocumentIds } from '@rezics/document';
@@ -275,7 +276,7 @@ test('browser writing stays separate until the person names it as the editor sou
     );
     if (!subjectLink) throw new Error('Missing localized Subject reference');
     expect(subjectLink.textContent).toContain(m.own_drafts_inspect_subject({}, { locale }));
-    expect(subjectLink.textContent).toContain(unknownSubjectId);
+    expect(subjectLink.parentElement?.textContent).toContain(shortenIdentifier(unknownSubjectId));
     expect(subjectLink.target).toBe('_blank');
     expect(subjectLink.rel).toBe('noreferrer');
     subjectLink.click();

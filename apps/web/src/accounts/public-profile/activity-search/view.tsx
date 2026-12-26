@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQuery } from '@tanstack/react-query';
@@ -280,13 +281,11 @@ function ProfileActivityRows({
   locale: Locale;
 }) {
   const router = useRouter();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <ul className="divide-y border-y">
       {state.hits.map((hit) => {
         const href = profileActivityDestination(hit, locale);
         const occurrence = JSON.stringify([hit.placeId, hit.kind, hit.threadId, hit.postId, hit.revisionId]);
-        const created = new Date(hit.createdAt);
         return (
           <li key={hit.id} className="grid min-w-0 gap-y-1 py-3">
             <ContributionLink
@@ -304,11 +303,7 @@ function ProfileActivityRows({
             >
               {hit.title || m.threads_untitled({}, { locale })}
             </ContributionLink>
-            {Number.isFinite(created.getTime()) && (
-              <time dateTime={hit.createdAt} className="text-sm text-muted-foreground">
-                {date.format(created)}
-              </time>
-            )}
+            <ActivityTime value={hit.createdAt} locale={locale} className="text-sm text-muted-foreground" inspect />
           </li>
         );
       })}

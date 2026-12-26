@@ -216,12 +216,14 @@ instead of the full address. Include every applied query field in that key and o
 The public [Encyclopedia](../features/catalogue/README.md#encyclopedia) and [Save to REZICS](../../save-to-rezics.md)
 use the [same public lookup](header-search/subject-lookup.ts) through `list.subjects`. The header wraps titles
 so a format or year at the end can distinguish editions. A new draft retires the previous destination
-without replacing the text being typed. Pasted publisher URLs stay in the generator’s separate field.
+without replacing the text being typed. In the generator, pasted page URLs stay in the separate address field.
+When an address or exact ID lands in the title search instead, `list.subjects.localAction` names the local
+destination check and suppresses public suggestions. Submitting sends that draft to the same address check.
 
 Supply the public loader and an exact selection callback together. Header Search
 owns the combobox, phone sheet, request bounds, cancellation and session checks. Selecting an option
 commits its display label and passes the Subject and type labels to the owner. Enter without a selection
-and **Search REZICS** with text call the owner's submit handler with the literal query. Removing this
+and **Search REZICS** with title text call the owner's submit handler with the literal query. Removing this
 scope still starts blank. Never opt a private list or an exact workspace lookup into public suggestions.
 
 A workspace with additional exact lookups can pass them to `ShellSearch` as `lookups`. Give each
@@ -336,6 +338,11 @@ renders the same form in the header while the advanced editor is open. Opening o
 transition to a still-connected captured owner. Reopen, a new committed search, unmount, and a reader who has
 moved retire the request. The header retains the scoped filter through Search submission. Scoped suggestions
 require an admitted loader that enforces the full scope. A missing loader leaves the scoped action intact.
+
+A pasted address in a subject chooser stays local. A recognized site link contributes only its subject
+identity. Scoped choices must come from the field's filtered suggestions and match that identity.
+For unscoped conditions with a current definitions release, the exact reader checks visibility and the
+released target types. A label alone cannot establish membership of a Realm or collection.
 
 Decision: condition entity label reads settle independently per exact UUID. Transient unavailable and preparing
 outcomes, withheld values and invalid values stay attached to their operand; credentials or release restart retire all
@@ -477,6 +484,9 @@ search routes retain their own addresses. Keep the release and character editors
 The summary follows the applied address while edits are pending. Invalid criteria open the editor, as do
 character work or role selections that need label resolution before a read. Realm and Collection scope use the existing `filter` tree as one
 request-only native leaf, `{realm:{id:UUID}}` or `{collection:{id:UUID}}`.
+When replacing a Realm or collection, retain the current choice until confirmation. While any chooser
+is open, pause preview and submission. Cancel restores the original filter and confirmation replaces
+only that chooser’s operand.
 Search addresses use the existing filter grammar's
 single resource leaf for scope; display labels never enter native authority. The ID is the only operand sent to
 `POST /v1/subjects:search` with `representation: "discovery-v1"`. Result, kind and facet reads keep the same filter;

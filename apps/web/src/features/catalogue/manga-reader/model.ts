@@ -21,8 +21,7 @@ export const MANGA_REFERENCE_CAP = 16;
 export const MANGA_REFERENCE_PART_CAP = 16;
 export const MANGA_RELATED_CAP = 256;
 
-export const mangaReaderTypes = ['schema:ComicSeries', 'schema:PublicationVolume'] as const;
-export type MangaReaderType = (typeof mangaReaderTypes)[number];
+export { isMangaReaderType, mangaReaderTypes, type MangaReaderType } from './types';
 export type MangaWindowStatus =
   | 'unsupported'
   | 'withheld'
@@ -71,10 +70,6 @@ export type MangaReaderObservation = {
   admission?: string | undefined;
   address?: string | undefined;
 };
-
-export function isMangaReaderType(type: string): type is MangaReaderType {
-  return (mangaReaderTypes as readonly string[]).includes(type);
-}
 
 /** The default object is the route's unresolved sentinel; equal-valued actual preferences still bind. */
 export function mangaReaderPreferences(reader: Reader): string | undefined {

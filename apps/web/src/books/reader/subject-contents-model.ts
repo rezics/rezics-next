@@ -147,6 +147,7 @@ export async function resolveSubjectBookAction(
   const checkpoint = authorization
     ? await readHostedCheckpoint(client, authorization, subjectId, signal).catch(() => null)
     : null;
+  signal.throwIfAborted();
   const saved = checkpoint?.state === 'ready' && checkpoint.value.state === 'saved' ? checkpoint.value : null;
   if (saved?.resume.availability === 'available') {
     return { chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref), resume: true };
@@ -156,7 +157,8 @@ export async function resolveSubjectBookAction(
   const { items, nextCursor } = found.value;
   const choose = { chapter: null, resume: false };
   if (!items.some((item) => item.sourceRevisionId)) return nextCursor ? choose : null;
-  if (saved) return choose;
+  // Only a confirmed empty checkpoint permits starting a different chapter automatically.
+  if (saved || (authorization && checkpoint?.state !== 'ready')) return choose;
   const catalogue = solePublication(found.value);
   if (!catalogue) return choose;
   const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal);

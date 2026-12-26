@@ -1,7 +1,9 @@
+import { useThreadFavorite } from '../favorites/entry';
+import { AccountActionDialog } from '../session/account-action-dialog';
 import { FavoriteMenu } from '../favorites/menu';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceDetailsDialog } from '../resource-details';
-import { InfoIcon, Settings2Icon } from 'lucide-react';
+import { Bookmark, InfoIcon, Settings2Icon } from 'lucide-react';
 import { ConversationMenu } from './conversation-tool';
 import { useContext, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -18,6 +20,7 @@ export function PostInspection({
   details,
   readerTools,
   placement,
+  guestSave,
   extraEntries,
   children,
 }: {
@@ -27,10 +30,13 @@ export function PostInspection({
   detailsLabel?: string;
   details: ReactNode;
   readerTools?: ReactNode;
-  placement?: { source: string; current: () => boolean } | undefined;
+  placement?: { source: string; current: () => boolean; reply?: boolean } | undefined;
+  guestSave?: { source: string; href: string } | undefined;
   extraEntries?: (MenuEntry | undefined)[] | undefined;
   children: (entries: MenuEntry[], triggerRef: RefObject<HTMLButtonElement | null>) => ReactNode;
 }) {
+  const favorite = useThreadFavorite(postId);
+  const [pendingSave, setPendingSave] = useState<string>();
   const localTrigger = useRef<HTMLButtonElement>(null);
   const triggerRef = externalTrigger ?? localTrigger;
   const intent = search ? parseHistoryReturnIntent(search) : undefined;
@@ -53,6 +59,13 @@ export function PostInspection({
   const entries = panels.flatMap<MenuEntry>(({ id, label, icon, content }) =>
     content ? [{ type: 'item', label, icon, onSelect: () => setVisit({ ...visit, open: id, [id]: true }) }] : [],
   );
+  if (guestSave)
+    entries.unshift({
+      type: 'item',
+      label: m.favorites_save(),
+      icon: <Bookmark />,
+      onSelect: () => setPendingSave(guestSave.href),
+    });
   const conversation = useContext(ConversationMenu);
   if (conversation) entries.push(conversation);
   for (const entry of extraEntries ?? []) if (entry) entries.push(entry);
@@ -61,17 +74,32 @@ export function PostInspection({
       {placement && postId ? (
         <FavoriteMenu
           target={{ kind: 'post', id: postId }}
-          mode="collection"
+          key={placement.reply ? favorite?.key : undefined}
+          mode={placement.reply && favorite ? undefined : 'collection'}
+          bookmarkState={
+            placement.reply && favorite ? { batch: favorite.batch, refreshing: favorite.refreshing } : undefined
+          }
           href={undefined}
           source={placement.source}
           session="signed-in"
-          current={placement.current}
+          current={() => placement.current() && (!placement.reply || !favorite || favorite.current())}
           triggerRef={triggerRef}
         >
           {(add = []) => children([...add, ...entries], triggerRef)}
         </FavoriteMenu>
       ) : (
         children(entries, triggerRef)
+      )}
+      {guestSave && pendingSave === guestSave.href && (
+        <AccountActionDialog
+          open
+          action={{ label: m.favorites_save(), target: guestSave.source }}
+          returnTo={guestSave.href}
+          onOpenChange={(open) => {
+            if (!open) setPendingSave(undefined);
+          }}
+          finalFocus={() => triggerRef.current}
+        />
       )}
       {panels.map(({ id, label, content }) =>
         content && visit[id] ? (

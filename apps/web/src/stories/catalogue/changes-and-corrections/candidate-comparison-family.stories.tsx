@@ -294,8 +294,12 @@ async function inspectLong(canvasElement: HTMLElement) {
   await expect(within(proposed).getByText(rights)).toBeVisible();
   const summary = within(proposed).getByText(m.candidate_provenance());
   await userEvent.click(summary);
-  for (const value of [exactRecord, exactRevision, exactConverter])
-    await expect(within(proposed).getByText(value)).toBeVisible();
+  for (const value of [exactRecord, exactRevision, exactConverter]) {
+    const code = within(proposed).getByText(value);
+    await expect(code).toBeVisible();
+    await userEvent.tab();
+    await expect(code.closest('button')).toHaveFocus();
+  }
   await expect(proposed.querySelector('a a, a button, a summary, a input')).toBeNull();
   await userEvent.tab();
   await expect(within(proposed).getByRole('link', { name: sourceUrl })).toHaveFocus();

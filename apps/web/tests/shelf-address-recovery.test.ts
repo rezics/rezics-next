@@ -35,6 +35,18 @@ test('invalid selectors need an explicit field correction while valid address ch
     'label',
   ]);
   expect(validateShelfSearch({ label, state: 'planned' }).label).toBe(label);
+  const conflict = {
+    ...search,
+    label: undefined,
+    orderBy: 'title',
+    titleContains: 'Cat',
+    titlePrefix: 'I',
+    cursor: 'old',
+  };
+  expect(shelfAddressIssues(conflict)).toEqual(['titleContains', 'titlePrefix']);
+  const correctedTitle = new URL(shelfAddressCorrectionHref('en', conflict, 'titlePrefix'), 'https://site.test');
+  expect(correctedTitle.searchParams.get('titleContains')).toBe('Cat');
+  expect(correctedTitle.searchParams.has('cursor')).toBeFalse();
   const correction = renderToStaticMarkup(
     performanceAmbientTree(createElement(ShelfAddressRecovery, { locale: 'en', search, issues: ['label'] })),
   );
@@ -95,6 +107,18 @@ test('opaque cursors are bounded and stale recovery removes only the page cursor
   ).rejects.toBeInstanceOf(InvalidShelfAddressError);
   await expect(
     readEntryPage(client, 'Bearer owner', undefined, undefined, undefined, undefined, 'schema:Book\n'),
+  ).rejects.toBeInstanceOf(InvalidShelfAddressError);
+  await expect(
+    readEntryPage(
+      client,
+      'Bearer owner',
+      undefined,
+      undefined,
+      20,
+      { orderBy: 'createdAt', direction: 'asc' },
+      undefined,
+      { titleContains: 'Cat' },
+    ),
   ).rejects.toBeInstanceOf(InvalidShelfAddressError);
   expect(get).not.toHaveBeenCalled();
 });

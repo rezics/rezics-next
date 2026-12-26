@@ -1,4 +1,4 @@
-import { openLibraryMenu, phoneLibrary } from '../navigation';
+import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { userEvent, within, waitFor } from 'storybook/test';
@@ -183,8 +183,10 @@ export const StateFilterCleared: Story = {
     await waitFor(() => expect(mountedShelfRows(context.canvasElement)).toHaveLength(3));
     await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
-    const layout = within(await canvas.findByRole('group', { name: m.library_layout() }));
-    await expect(layout.getByRole('button', { name: m.library_layout_list() })).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
+      'data-shelf-view',
+      'list',
+    );
   },
 };
 
@@ -287,7 +289,10 @@ export const ChosenColumns: Story = {
     const canvas = within(context.canvasElement);
     const title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
+      'data-shelf-view',
+      'table',
+    );
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
@@ -676,14 +681,14 @@ export const MemberExtended: Story = {
 };
 
 export const MemberTitlePages: Story = {
-  name: 'Owner, browsing by title',
+  name: 'Owner, title fragment across pages',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
-      path="/library?layout=grid&orderBy=title&direction=asc&titlePrefix=Atlas"
+      path="/library?layout=grid&orderBy=title&direction=asc&titleContains=Water"
     />
   ),
 };
@@ -723,11 +728,7 @@ export const MemberSelected: Story = {
         m.library_selection_count({ count: 8 }),
       ),
     ).toBeVisible();
-    const grid = within(canvas.getByRole('group', { name: m.library_layout() })).getByRole('button', {
-      name: m.library_layout_grid(),
-    });
-    await userEvent.click(grid);
-    await waitFor(() => expect(grid).toHaveAttribute('aria-pressed', 'true'));
+    await chooseShelfView(canvasElement, m.library_layout_grid());
     await expect(within(selection()).getByText(m.library_selection_count({ count: 8 }))).toBeVisible();
     await expect(await canvas.findByRole('checkbox', { name: 'Kokoro' })).toBeChecked();
     const review = within(selection()).getByRole('button', { name: m.library_selection_review() });
@@ -759,7 +760,7 @@ export const RestartTitleLookup: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titlePrefix=the&cursor=expired&layout=list"
+      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titleContains=Prince&cursor=expired&layout=list"
     />
   ),
 };
@@ -791,4 +792,8 @@ export const ReadingShelf: Story = {
       prepareFixture={prepareReadingShelf}
     />
   ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('link', { name: /After the Last Tram/ });
+    await canvas.findByRole('link', { name: 'Kokoro' });
+  },
 };

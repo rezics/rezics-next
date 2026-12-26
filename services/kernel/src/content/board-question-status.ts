@@ -12,6 +12,7 @@ import {
 } from './reads.ts';
 
 export type BoardQuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered';
+export type BoardAnswer = Readonly<{ postId: string; revisionId: string }>;
 
 type QuestionSource = {
   openingPostId: string;
@@ -84,7 +85,7 @@ export async function readBoardQuestionStatus(
   boardId: string,
   threadId: string,
   deadline: number,
-): Promise<{ status: BoardQuestionStatus | undefined; anchor?: AnchoredPosition }> {
+): Promise<{ status: BoardQuestionStatus | undefined; answer?: BoardAnswer; anchor?: AnchoredPosition }> {
   const route = routeOf(threadId);
   if (route === null) return { status: undefined };
   const context: ReadContext = { actor: { kind: 'anonymous' }, deadline };
@@ -119,6 +120,14 @@ export async function readBoardQuestionStatus(
       requireSameSourcePosition(source.anchor, finalReply.anchor);
       if (!publishedPost(finalReply.value, 'reply'))
         throw new ProblemError('dependency_unavailable', { detail: 'The reply changed during status disclosure' });
+      const { id: postId, revisionId } = finalReply.value;
+      if (status === 'answered') {
+        if (postId !== answerPostId || revisionId !== answerRevisionId)
+          throw new ProblemError('dependency_unavailable', {
+            detail: 'The accepted version changed during disclosure',
+          });
+        return { status, answer: { postId, revisionId }, anchor: finalReply.anchor };
+      }
       return { status, anchor: finalReply.anchor };
     }
     return { status, anchor: finalOpening.anchor };

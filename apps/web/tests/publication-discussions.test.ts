@@ -114,7 +114,7 @@ test('Global entry and reply continuation keep only the admitted sort and opaque
 test('question status belongs only to this window and ranking time only to the hot order', async () => {
   const rankRefreshedAt = '2026-12-01T15:00:00Z';
   const firstPost = { ...row(2).firstPost, revisionId: id(10) };
-  const questions = [{ threadId: id(2), status: 'answered' }];
+  const questions: { threadId: string; status: string; answer?: unknown }[] = [{ threadId: id(2), status: 'answered' }];
   const payload = {
     placeId: PAGE_GLOBAL_CONTEXT,
     pinnedThreads: [row(1)],
@@ -136,6 +136,14 @@ test('question status belongs only to this window and ranking time only to the h
     rankRefreshedAt,
   });
   expect(await readGlobalDiscussions(client, {})).toMatchObject({ state: 'ready', rankRefreshedAt: null });
+  const answer = { postId: id(11), revisionId: id(12) };
+  payload.pinnedThreads = [];
+  payload.questions = [{ ...questions[0]!, answer: { ...answer, excerpt: 'Spoiler' } }];
+  const selected = await readGlobalDiscussions(client, { questionStatus: 'answered' });
+  expect(selected.state === 'ready' && selected.questions).toEqual([{ ...questions[0], answer }]);
+  payload.questions = [{ ...questions[0]!, answer: { postId: id(11), revisionId: 'head' } }];
+  const missing = await readGlobalDiscussions(client, { questionStatus: 'answered' });
+  expect(missing.state === 'ready' && missing.questions).toEqual(questions);
   payload.questions = [{ threadId: id(9), status: 'answered' }];
   expect(await readGlobalDiscussions(client, { sort: 'hot' })).toEqual({ state: 'unavailable' });
   payload.questions = [];

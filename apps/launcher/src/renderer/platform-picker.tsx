@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useState } from 'react';
@@ -19,6 +21,11 @@ export function PlatformPicker({
   choose(platform: PlatformChoice): void;
   action(platform: PlatformChoice): string;
 }) {
+  const peers = identityPeers(
+    results ?? [],
+    (item) => item.id,
+    (item) => [item.title],
+  );
   const [term, setTerm] = useState('');
   function submit() {
     if (!disabled && term.trim()) search(term.trim());
@@ -31,9 +38,9 @@ export function PlatformPicker({
           type="search"
           name="platform"
           aria-label="Platform name"
-          placeholder="Enter a platform name"
+          placeholder="Platform name, REZICS link or ID"
           autoComplete="off"
-          maxLength={120}
+          maxLength={2048}
           value={term}
           disabled={disabled}
           onChange={(event) => {
@@ -63,7 +70,9 @@ export function PlatformPicker({
             <strong className="wrap-anywhere">
               <bdi>{platform.title}</bdi>
             </strong>
-            <span className="muted wrap-anywhere">{platform.id}</span>
+            {peers.has(platform.id) && (
+              <Identifier value={platform.id} peers={peers.get(platform.id)} label="Platform" />
+            )}
           </div>
           <Button
             type="button"
@@ -71,6 +80,11 @@ export function PlatformPicker({
             variant="outline"
             className="ui-control-sm"
             disabled={disabled}
+            aria-label={
+              peers.has(platform.id)
+                ? action(platform) + ' ' + shortenIdentifier(platform.id, peers.get(platform.id))
+                : undefined
+            }
             onClick={() => choose(platform)}
           >
             {action(platform)}

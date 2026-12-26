@@ -1,8 +1,13 @@
+import type { identifierPreview } from '@rezics/ui/short-identifier';
 import { pickText } from '@rezics/composition';
 import type { ContextChoices, ContextChoiceFailure, ContextChoiceRead } from '../contexts/choice-native';
 import { globalReviewContext } from './provider-queue';
 
-export type ProviderContextChoice = { id: string; label: string; showReference?: boolean };
+export type ProviderContextChoice = {
+  id: string;
+  label: string;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
+};
 /** Only the query and page addresses survive form edits. Directory entries must be read again. */
 export type ProviderContextLookup = { query: string; pages: (string | undefined)[] };
 export type ProviderContextSource = {

@@ -131,12 +131,13 @@ export const WithdrawAndRestore: Story = {
     const guidance = m.rwlifecyclepath_match();
     await expect(region.getByText(guidance, { normalizer: (text) => text })).toBeVisible();
     await expect(recovery).toHaveAccessibleDescription(guidance);
-    const reference = region.getByText(m.catalogue_statement_id());
-    await userEvent.click(reference);
-    const statementId = region.getByRole('code');
-    await expect(statementId).toBeVisible();
-    statementId.focus();
-    await expect(statementId).toHaveFocus();
+    await waitFor(() => expect(canvasElement.ownerDocument.querySelector('[role="alertdialog"]')).toBeNull());
+    const reference = region.getByRole('button', {
+      name: (name) => name.startsWith(m.resource_id_copy()) && name.includes(m.catalogue_statement_id()),
+    });
+    await expect(reference).toBeVisible();
+    reference.focus();
+    await expect(reference).toHaveFocus();
     await userEvent.tab();
     await expect(recovery).toHaveFocus();
     await restore(canvasElement, region);

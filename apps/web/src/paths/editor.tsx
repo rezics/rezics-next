@@ -13,6 +13,7 @@ import {
   type PathPolicy,
   type PathTarget,
 } from '@rezics/operations/paths';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,10 +21,15 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Plus, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { AccountChoiceLabel, AccountPicker, type AccountChoice } from '../accounts/account-picker';
+import { coverSrc } from '../media/cover-src';
+import { ResourceIdentifier } from '../resource-identifier';
+import { searchSubjectChoices } from '../subject/choice-search';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { familyName, TargetIdentity } from './shared';
-import { pathHref, routedIdPattern } from './address';
+import { pathHref } from './address';
+import { OtherTarget, policyName } from './target-fields';
 import type { PathCommand } from './server';
 
 type Edit =
@@ -38,10 +44,6 @@ type Edit =
     };
 export type OpenEditor = (edit: Edit, opener: HTMLButtonElement | null) => void;
 export type Editing = { edit: Edit; opener: HTMLButtonElement | null };
-
-export function policyName(policy: PathPolicy) {
-  return policy === 'exact' ? m.paths_exact() : policy === 'folded' ? m.paths_folded() : m.paths_npm();
-}
 
 export function accessName(role: PathNamespace['role']) {
   return role === 'owner'
@@ -78,9 +80,14 @@ export function pathFailure(status: number) {
 const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
 const helpClass = 'text-sm font-normal text-muted-foreground';
 
-function NamespaceFields({ namespace }: { namespace?: PathNamespace }) {
-  const [grants, setGrants] = useState(() => namespace?.grants.map((grant, i) => ({ ...grant, key: i })) ?? []);
+type AccountContext = { viewer: string; accounts: Record<string, AccountChoice> };
+
+function NamespaceFields({ namespace, viewer, accounts }: AccountContext & { namespace?: PathNamespace }) {
+  const [grants, setGrants] = useState<
+    (PathGrant & { key: number; existing: boolean; selected?: AccountChoice | null })[]
+  >(() => namespace?.grants.map((grant, i) => ({ ...grant, key: i, existing: true })) ?? []);
   const next = useRef(grants.length);
+  const ids = grants.map(({ accountId }) => accountId).filter(Boolean);
   return (
     <>
       <label className={labelClass}>
@@ -117,47 +124,71 @@ function NamespaceFields({ namespace }: { namespace?: PathNamespace }) {
       </label>
       {namespace && (
         <FormSection title={m.orders_entitlement_label()} description={m.paths_grants_hint()} headingLevel={3}>
-          {grants.map(({ key, accountId, role }, i) => (
-            <div key={key} className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-2">
-              <label className={labelClass + ' col-span-2'}>
-                {m.lifecycle_account_id()} {i + 1}
-                <Input
-                  name="accountId"
+          {grants.map(({ key, accountId, role, existing, selected }, i) => {
+            const account = selected ?? accounts[accountId];
+            const name = account?.handle ? '@' + account.handle : account?.displayName || accountId || i + 1;
+            return (
+              <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                <div className="col-span-2 min-w-0">
+                  {existing ? (
+                    <>
+                      <input name="accountId" type="hidden" value={accountId} />
+                      {account ? (
+                        <AccountChoiceLabel account={account} peers={ids} />
+                      ) : (
+                        <span className="flex flex-wrap items-center gap-2 text-sm">
+                          {m.access_unknown_account()}{' '}
+                          <ResourceIdentifier value={accountId} peers={ids} label={m.access_account()} />
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <AccountPicker
+                      autoFocus
+                      name="accountId"
+                      label={m.access_account()}
+                      viewer={viewer}
+                      exclude={grants.filter((row) => row.key !== key).map((row) => row.accountId)}
+                      onChange={(selected) =>
+                        setGrants((rows) =>
+                          rows.map((row) =>
+                            row.key === key ? { ...row, accountId: selected?.id ?? '', selected } : row,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                </div>
+                <NativeSelect
+                  name="role"
+                  className="w-full"
+                  defaultValue={role}
+                  aria-label={m.orders_entitlement_label() + ' ' + name}
+                >
+                  <NativeSelectOption value="reader">{accessName('reader')}</NativeSelectOption>
+                  <NativeSelectOption value="editor">{accessName('editor')}</NativeSelectOption>
+                </NativeSelect>
+                <Button
+                  type="button"
+                  variant="ghost"
                   className="ui-control"
-                  autoComplete="off"
-                  required
-                  dir="ltr"
-                  pattern={routedIdPattern}
-                  defaultValue={accountId}
-                />
-              </label>
-              <NativeSelect
-                name="role"
-                className="w-full"
-                defaultValue={role}
-                aria-label={m.orders_entitlement_label() + ' ' + (i + 1)}
-              >
-                <NativeSelectOption value="reader">{accessName('reader')}</NativeSelectOption>
-                <NativeSelectOption value="editor">{accessName('editor')}</NativeSelectOption>
-              </NativeSelect>
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control"
-                onClick={() => setGrants(grants.filter((item) => item.key !== key))}
-                aria-label={m.library_remove() + ' ' + (accountId || i + 1)}
-              >
-                <Trash2 aria-hidden />
-                {m.library_remove()}
-              </Button>
-            </div>
-          ))}
-          {grants.length < PATH_GRANT_LIMIT && (
+                  onClick={() => setGrants(grants.filter((item) => item.key !== key))}
+                  aria-label={m.library_remove() + ' ' + name}
+                >
+                  <Trash2 aria-hidden />
+                  {m.library_remove()}
+                </Button>
+              </div>
+            );
+          })}
+          {grants.length < PATH_GRANT_LIMIT && ids.length === grants.length && (
             <Button
               type="button"
               variant="outline"
               className="ui-control w-fit"
-              onClick={() => setGrants([...grants, { key: next.current++, accountId: '', role: 'reader' }])}
+              onClick={() =>
+                setGrants([...grants, { key: next.current++, accountId: '', role: 'reader', existing: false }])
+              }
             >
               <Plus aria-hidden />
               {m.realm_members_add_member()}
@@ -169,7 +200,25 @@ function NamespaceFields({ namespace }: { namespace?: PathNamespace }) {
   );
 }
 
-function TargetFields() {
+function SubjectTarget() {
+  const [selected, choose] = useState<EntityPickerSubject[]>([]);
+  return (
+    <div className={labelClass}>
+      {m.search_label()}
+      <EntityPicker
+        src={coverSrc}
+        search={searchSubjectChoices}
+        label={m.search_label()}
+        placeholder={m.board_preview_search()}
+        value={selected}
+        onValueChange={choose}
+      />
+      <input name="targetId" type="hidden" value={selected[0]?.id ?? ''} />
+    </div>
+  );
+}
+
+function TargetFields({ viewer }: { viewer: string }) {
   const [family, setFamily] = useState<PathFamily>('subject');
   return (
     <>
@@ -188,25 +237,13 @@ function TargetFields() {
           ))}
         </NativeSelect>
       </label>
-      {family === 'zone-page' && (
-        <label className={labelClass}>
-          {m.paths_zone_id()}
-          <Input name="zoneId" className="ui-control" autoComplete="off" dir="ltr" pattern={routedIdPattern} required />
-        </label>
+      {family === 'account' ? (
+        <AccountPicker name="targetId" label={m.access_account()} viewer={viewer} />
+      ) : family === 'subject' ? (
+        <SubjectTarget />
+      ) : (
+        <OtherTarget key={family + ':' + viewer} family={family} viewer={viewer} />
       )}
-      <label className={labelClass}>
-        {m.library_follow_count_context_id_label()}
-        <Input
-          key={family}
-          className="ui-control"
-          dir="ltr"
-          name="targetId"
-          autoComplete="off"
-          maxLength={256}
-          required
-        />
-        <span className={helpClass}>{m.paths_target_hint()}</span>
-      </label>
     </>
   );
 }
@@ -219,7 +256,7 @@ function acceptedName(edit: NameEdit, raw: string) {
   return rootPathFamily(value) === family ? value : null;
 }
 
-function AddressFields({ edit }: { edit: NameEdit }) {
+function AddressFields({ edit, viewer }: { edit: NameEdit; viewer: string }) {
   const binding = 'binding' in edit ? edit.binding : null;
   const target = 'target' in edit ? edit.target : edit.binding.target;
   const [name, setName] = useState(binding?.path ?? (!edit.namespace && target?.family === 'zone' ? 'z/' : ''));
@@ -232,7 +269,7 @@ function AddressFields({ edit }: { edit: NameEdit }) {
   const display = edit.root ? edit.root + '/' + value : value;
   return (
     <>
-      {target ? <TargetIdentity target={target} /> : <TargetFields />}
+      {target ? <TargetIdentity target={target} /> : <TargetFields viewer={viewer} />}
       {(edit.action === 'claim' || edit.action === 'rename') && (
         <label className={labelClass}>
           {m.library_label_name()}
@@ -276,7 +313,8 @@ function commandFor(edit: Edit, form: FormData): PathCommand | undefined {
         .getAll('accountId')
         .map((id, i) => ({ accountId: String(id).trim(), role: roles[i] === 'editor' ? 'editor' : 'reader' }));
       // An organization can grant its members access using its own account ID.
-      if (new Set(grants.map((grant) => grant.accountId)).size !== grants.length) return;
+      if (roles.length !== grants.length || new Set(grants.map((grant) => grant.accountId)).size !== grants.length)
+        return;
       return { action: 'update', id: edit.namespace.id, version: edit.namespace.version, title, visibility, grants };
     }
     case 'claim': {
@@ -285,7 +323,7 @@ function commandFor(edit: Edit, form: FormData): PathCommand | undefined {
       const family = edit.target?.family ?? (text('family') as PathFamily);
       const id = edit.target?.id ?? text('targetId');
       const zoneId = edit.target?.zoneId ?? text('zoneId');
-      if (!id) return;
+      if (!id || (family === 'zone-page') !== Boolean(zoneId)) return;
       const target = { family, id, ...(zoneId ? { zoneId } : {}) };
       return { action: 'claim', namespaceId: edit.namespace?.id ?? ROOT_NAMESPACE_ID, path, target };
     }
@@ -303,9 +341,11 @@ function commandFor(edit: Edit, form: FormData): PathCommand | undefined {
 
 export function PathEditor({
   editing,
+  viewer,
+  accounts,
   close,
   save,
-}: {
+}: AccountContext & {
   editing: Editing;
   close: () => void;
   save: (command: PathCommand, key: string) => Promise<number>;
@@ -338,7 +378,7 @@ export function PathEditor({
     setFailure(status);
   }
   const title = editTitle(edit);
-  const context = 'binding' in edit ? edit.binding.path : 'namespace' in edit ? edit.namespace?.title : edit.ownerId;
+  const context = 'binding' in edit ? edit.binding.path : 'namespace' in edit ? edit.namespace?.title : undefined;
   return (
     <ResponsiveDialog
       open={open}
@@ -352,7 +392,13 @@ export function PathEditor({
       finalFocus={() => (opener?.isConnected ? opener : (document.getElementById('path-names') ?? false))}
       title={title}
       description={
-        context ? (
+        edit.action === 'create' && edit.ownerId ? (
+          accounts[edit.ownerId] ? (
+            <AccountChoiceLabel account={accounts[edit.ownerId]!} />
+          ) : (
+            <ResourceIdentifier value={edit.ownerId} />
+          )
+        ) : context ? (
           <bdi className="wrap-anywhere">{context}</bdi>
         ) : edit.action === 'create' ? (
           m.paths_intro()
@@ -364,11 +410,11 @@ export function PathEditor({
       <form className="grid min-w-0 gap-4" onSubmit={submit} onChange={() => setFailure(undefined)}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {edit.action === 'create' ? (
-            <NamespaceFields />
+            <NamespaceFields accounts={accounts} viewer={viewer} />
           ) : edit.action === 'update' ? (
-            <NamespaceFields namespace={edit.namespace} />
+            <NamespaceFields namespace={edit.namespace} accounts={accounts} viewer={viewer} />
           ) : (
-            <AddressFields edit={edit} />
+            <AddressFields edit={edit} viewer={viewer} />
           )}
         </fieldset>
         {failure && (

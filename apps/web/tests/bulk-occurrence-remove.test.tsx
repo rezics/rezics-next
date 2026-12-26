@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -99,10 +100,11 @@ test('captures two selected occurrences of one Subject, retaining source and sel
     { memberId: first.id, target: first.target },
   ]);
   const review = renderToStaticMarkup(<BulkOccurrenceRemoveReview capture={capture} />);
-  expect(review).toContain(first.id);
-  expect(review).toContain(second.id);
-  expect(review).toContain(source.id);
-  expect(review).not.toContain('<button');
+  const peers = [first.id, second.id];
+  expect(review).toContain(shortenIdentifier(first.id, peers));
+  expect(review).toContain(shortenIdentifier(second.id, peers));
+  expect(review).toContain(source.title);
+  expect(review).not.toContain(source.id);
   source.id = 'later-source';
   source.title = 'Later title';
   loaded.reverse();

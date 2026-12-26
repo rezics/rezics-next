@@ -1,3 +1,5 @@
+import { usePreviews } from '../threads/subject-boards/preview-scope';
+import { IdentifierDetail } from '../resource-identifier';
 import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import type { LibraryBulkOutcome } from './bulk-operation-recovery';
@@ -53,6 +55,27 @@ export function itemLabel(ordinal: string) {
   return m.library_archive_present_item({ number });
 }
 
+/** Names are current authorized previews, independent of the operation's persisted identity and state. */
+export function OutcomeTitle({
+  outcome,
+}: {
+  outcome: { ordinal: string | number; subjectId?: string | null | undefined; state: string };
+}) {
+  const id = outcome.state === 'denied' ? undefined : outcome.subjectId;
+  const preview = usePreviews(id ? [id] : []);
+  const name = id && preview.get(id)?.title;
+  return (
+    <>
+      {name && (
+        <>
+          <bdi className="font-medium wrap-anywhere">{name}</bdi> ·{' '}
+        </>
+      )}
+      {itemLabel(String(outcome.ordinal))}
+    </>
+  );
+}
+
 export function OperationItem({
   outcome,
   labelId,
@@ -69,10 +92,8 @@ export function OperationItem({
     <details className="min-w-0 text-sm">
       <summary className="ui-control cursor-pointer py-3" id={labelId}>
         <span className="inline-flex w-[calc(100%-1.5rem)] items-baseline gap-3 align-top">
-          <span
-            className={title ? 'w-2/5 shrink-0 font-medium wrap-anywhere' : 'w-1/4 shrink-0 font-medium tabular-nums'}
-          >
-            {title ?? itemLabel(outcome.ordinal)}
+          <span className={'w-2/5 shrink-0 font-medium tabular-nums wrap-anywhere'}>
+            {title ?? <OutcomeTitle outcome={outcome} />}
           </span>
           <span className="flex min-w-0 flex-col items-baseline gap-x-3 sm:flex-row sm:flex-wrap">
             <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
@@ -83,11 +104,13 @@ export function OperationItem({
         </span>
       </summary>
       <div className="space-y-1 pb-3 pl-4 text-muted-foreground">
-        <p>
-          {outcome.subjectId ? m.draft_preview_subject_id() : resourceKindLabel(outcome.target)}{' '}
-          <code>{outcome.target.id}</code>
-        </p>
-        {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
+        <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <IdentifierDetail
+            label={outcome.subjectId ? m.draft_preview_subject_id() : resourceKindLabel(outcome.target)}
+            value={outcome.target.id}
+          />
+          {outcome.memberId && <IdentifierDetail label={m.bulk_operation_member()} value={outcome.memberId} />}
+        </dl>
         <p>
           <code>ordinal={outcome.ordinal}</code> · <code>{outcome.state}</code>
           {outcome.reason && (

@@ -11,6 +11,34 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const owner = { canRead: () => true, canWrite: () => true, version: () => 1, onVersionChange() {} };
 
+test('resetting a shelf with audience choices accepts removed keys and restores direct reading', async () => {
+  const { ShelfPreferenceDraftRecovery } = await import('../src/settings/shelf-preferences');
+  const recordAudiences = { rating: 'private' } as const;
+  const current = withShelfAdvice({
+    spoilerLevel: 0,
+    suitability: 'blur',
+    version: 1,
+    shelf: { bookAction: 'contents', gridSize: 'small', recordAudiences },
+  });
+  const draft = new ShelfPreferenceDraftRecovery(
+    current,
+    {
+      read: async () => ({ signedIn: true, preferences: current, securityHref: null }),
+      save: async ({ shelf }) => {
+        expect(shelf).toEqual({ layouts: null, sorts: null, gridSize: null, tableColumns: null, bookAction: null });
+        return { ok: true, preferences: withShelfAdvice({ ...current, version: 2, shelf: { recordAudiences } }) };
+      },
+    },
+    owner,
+    settingsAmbient,
+  );
+  expect(draft.snapshot().draft.bookAction).toBe('contents');
+  await draft.submit(true);
+  expect(draft.snapshot().phase).toBe('saved');
+  expect(draft.snapshot().draft.bookAction).toBe('read');
+  expect(draft.snapshot().known.shelf).toEqual({ recordAudiences });
+});
+
 test('missing or denied shelf advice cannot edit, while an original uncertain command stays put', async () => {
   const { ShelfPreferenceDraftRecovery } = await import('../src/settings/shelf-preferences');
   const { ownerMayChangeShelf } = await import('../src/settings/preferences');

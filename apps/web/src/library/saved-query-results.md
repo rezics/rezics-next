@@ -64,6 +64,10 @@ Decision: previously published membership is inspectable only from a verified co
 the current owner lifetime, or from an exact complete `publication` object on the Collection DTO when Commerce adds
 it. Absence is unavailable, never an empty public set.
 
+The owner’s Manage saved query action opens the metadata controls and focuses the title when focus is still
+on the opener. Deletion and uncertain command review show the Collection title and the actual saved version.
+A single technical disclosure offers exact copy of the same Collection identity used in that command.
+
 ## Recovery and rule return
 
 Decision: returning without a rule save keeps the originating cursor; an acknowledged rule update returns to the

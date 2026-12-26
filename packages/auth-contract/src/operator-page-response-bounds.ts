@@ -99,3 +99,12 @@ export function operatorOpeningSelection(hash: string) {
   const operator = selection.get('operator');
   return subject && operator && operatorOpeningFragment(subject, operator) === hash ? { subject, operator } : null;
 }
+
+/** Only a public account selector. Auth checks the selected operator against its own current caller. */
+export function operatorCreationFragment(operator: string): string | null {
+  return isOperatorPageId(operator) ? `#operator=${operator}` : null;
+}
+export function operatorCreationSelection(hash: string): string | null {
+  const operator = hash.slice('#operator='.length);
+  return operatorCreationFragment(operator) === hash ? operator : null;
+}

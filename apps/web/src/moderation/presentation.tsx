@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../resource-identifier';
+import { ResourceIdentifier, IdentifierDetail } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type MouseEventHandler, type ReactNode } from 'react';
@@ -74,14 +74,18 @@ export function ModerationReference({
   return (
     <ModerationDisclosure label={label}>
       <dl className={cn('grid min-w-0 gap-4 py-3 text-sm', stacked ? 'relative z-20' : 'sm:grid-cols-2')}>
-        {fields.map((field) => (
-          <div key={field.label} className="min-w-0 space-y-1">
-            <dt className="text-muted-foreground">{field.label}</dt>
-            <dd dir="ltr" className="select-text break-all font-mono leading-6">
-              {field.value}
-            </dd>
-          </div>
-        ))}
+        {fields.map((field) =>
+          typeof field.value === 'string' ? (
+            <IdentifierDetail key={field.label} label={field.label} value={field.value} />
+          ) : (
+            <div key={field.label} className="min-w-0 space-y-1">
+              <dt className="text-muted-foreground">{field.label}</dt>
+              <dd dir="ltr" className="select-text break-all font-mono leading-6">
+                {field.value}
+              </dd>
+            </div>
+          ),
+        )}
       </dl>
       {children}
     </ModerationDisclosure>
@@ -133,32 +137,15 @@ export function ModerationActionRegion({ title, children }: { title: string; chi
   );
 }
 
-/** Keep dangerous operands visible even when the current target cannot be opened. */
-export function ModerationActionTarget({
-  kind,
-  id,
-  reference,
-}: {
-  kind: string;
-  id: string;
-  reference?: { label: string; value: string };
-}) {
+export function ModerationActionTarget({ kind, id, title }: { kind: string; id: string; title?: ReactNode }) {
   return (
-    <div className="min-w-0 space-y-2 border-l-2 border-border pl-3 text-sm">
+    <div className="min-w-0 space-y-1 border-l-2 border-border pl-3 text-sm">
       <p className="font-medium">{m.moderation_action_target()}</p>
-      <p className="min-w-0 [overflow-wrap:anywhere]">
-        {kind}{' '}
-        <code dir="ltr" className="select-text break-all">
-          {id}
-        </code>
-      </p>
-      {reference ? (
-        <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          <code dir="ltr" className="select-text break-all">
-            {reference.label}: {reference.value}
-          </code>
-        </p>
-      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 wrap-anywhere">
+        {kind}
+        {title}
+        <ResourceIdentifier label={kind} value={id} />
+      </div>
     </div>
   );
 }

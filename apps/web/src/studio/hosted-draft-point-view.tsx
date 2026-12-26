@@ -1,8 +1,11 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
+import { RevisionReference } from './version-reference';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { HostedPointOccurrence, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
+import { OutlineParent, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HostedDraftPickerView } from './hosted-draft-picker-view';
@@ -16,22 +19,29 @@ function Anchor({ anchor, fallback, locale }: { anchor: DraftRemovalAnchor | nul
   const options = { locale };
   return anchor ? (
     <div className="studio-stack gap-1">
-      {anchor.item.availability === 'unavailable' ? (
-        <>
-          <span>{m.studio_book_history_chapter_unavailable({}, options)}</span>
-          <span>{m.studio_draft_point_position({ position: anchor.item.position.toLocaleString(locale) }, options)}</span>
-        </>
-      ) : (
-        <>
-          <span>{anchor.item.title}</span>
-          {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : null}
-        </>
-      )}
-      <span className="studio-help break-all">{anchor.item.occurrenceId}</span>
-      <span className="studio-help break-all">
-        {m.studio_draft_point_observed({ revisionId: anchor.revisionId }, options)}
+      <span>
+        {anchor.item.availability === 'unavailable' ? (
+          m.studio_book_history_chapter_unavailable({}, options)
+        ) : (
+          <bdi>{anchor.item.title}</bdi>
+        )}
       </span>
-      {!anchor.confirmed ? <span>{m.studio_draft_point_reobserve({}, options)}</span> : null}
+      {(anchor.item.availability === 'unavailable' || anchor.sameTitle) && (
+        <span className="studio-help">
+          {m.studio_draft_point_position({ position: anchor.item.position.toLocaleString(locale) }, options)}{' '}
+          <ResourceIdentifier
+            value={anchor.item.occurrenceId}
+            label={m.studio_draft_point_occurrence({}, options)}
+            locale={locale}
+          />
+        </span>
+      )}
+      {!anchor.confirmed ? (
+        <p className="studio-help">
+          <RevisionReference message={m.studio_draft_point_observed} value={anchor.revisionId} locale={locale} />{' '}
+          {m.studio_draft_point_reobserve({}, options)}
+        </p>
+      ) : null}
     </div>
   ) : (
     <span>{fallback}</span>
@@ -99,11 +109,16 @@ function Outline({
                 {item.availability === 'available' && item.kind === 'chapter' ? (
                   <HostedPointPin item={item} locale={locale} />
                 ) : null}
-                <p className="studio-help break-all" id={`${outlineId}-id-${item.occurrenceId}`}>
-                  {item.occurrenceId}
-                </p>
-                <p className="studio-help break-all">
-                  {m.studio_draft_point_parent({}, options)}: {item.parentId ?? m.studio_draft_point_root({}, options)}
+                <p className="studio-help wrap-anywhere" id={`${outlineId}-id-${item.occurrenceId}`}>
+                  {m.studio_draft_point_parent({}, options)}:{' '}
+                  <OutlineParent page={state.page} parentId={item.parentId} locale={locale} />
+                  {' · '}
+                  <ResourceIdentifier
+                    value={item.occurrenceId}
+                    peers={state.page.items.map((entry) => entry.occurrenceId)}
+                    label={m.studio_draft_point_occurrence({}, options)}
+                    locale={locale}
+                  />
                 </p>
                 {item.availability === 'available' ? (
                   <div className="studio-action-row">
@@ -305,9 +320,14 @@ export function HostedDraftPointView({
   const { choice, selection, intent } = state;
   const manuscript = choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target;
   const body = intent?.request.body;
+  const showEditor = !body || phase === 'rejected';
   const update = choice.update?.item;
   const withheld = choice.removal?.item.availability === 'unavailable' ? choice.removal : null;
   const version = choice.manuscript?.view ?? selection?.revision;
+  const selected = choice.move ?? choice.update ?? choice.removal;
+  const selectedChapter =
+    selected?.item.availability === 'available' && selected.item.kind === 'chapter' ? selected.item : null;
+
   const feedbackTitle =
     phase === 'acknowledged'
       ? m.studio_draft_point_acknowledged({}, options)
@@ -323,7 +343,7 @@ export function HostedDraftPointView({
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl px-4 py-8 [overflow-wrap:anywhere]">
       <header className="studio-header">
-        <h1>{m.studio_draft_point_heading({}, options)}</h1>
+        <h1>{visit.bookTitle || m.studio_draft_point_heading({}, options)}</h1>
         <p className="studio-help max-w-prose">{m.studio_draft_point_help({}, options)}</p>
         <div className="studio-action-row">
           {onPublication ? (
@@ -346,126 +366,140 @@ export function HostedDraftPointView({
         </div>
       </header>
       <div className="studio-stack gap-8">
-        {phase !== 'next-edit' ? (
-          <p className="studio-help break-all">{m.studio_draft_point_head({ revisionId: state.head }, options)}</p>
+        {showEditor && phase !== 'next-edit' ? (
+          <p className="studio-help">
+            <RevisionReference message={m.studio_draft_point_head} value={state.head} locale={locale} />
+          </p>
         ) : null}
-        <section className="studio-stack" aria-label={m.studio_draft_point_operation({}, options)}>
-          <h2 ref={operation} tabIndex={-1}>
-            {m.studio_draft_point_operation({}, options)}
-          </h2>
-          <div className="studio-action-row">
-            {(['part', 'chapter', 'move', 'update', 'remove'] as const).map((kind) => (
-              <Button
-                className="ui-control-sm"
-                size="sm"
-                key={kind}
-                type="button"
-                variant="outline"
-                aria-pressed={choice.kind === kind}
-                disabled={locked}
-                onClick={() => visit.setKind(kind)}
-              >
-                {kind === 'part'
-                  ? m.studio_draft_point_part({}, options)
-                  : kind === 'move'
-                    ? m.studio_draft_point_move({}, options)
-                    : kind === 'update'
-                      ? m.studio_point_update({}, options)
-                      : kind === 'chapter'
-                        ? m.studio_draft_point_chapter({}, options)
-                        : m.studio_draft_point_remove({}, options)}
-              </Button>
-            ))}
-          </div>
-          {choice.kind === 'remove' ? (
-            <>
-              <p>{withheld ? m.arc_point_remove_unavailable({}, options) : m.studio_draft_point_subtree({}, options)}</p>
-              <Anchor
-                anchor={choice.removal}
-                fallback={m.studio_draft_point_choose_remove({}, options)}
-                locale={locale}
-              />
-            </>
-          ) : (
-            <>
-              {choice.kind === 'move' ? (
-                <>
-                  <h3>{m.studio_draft_point_source({}, options)}</h3>
-                  <Anchor
-                    anchor={choice.move}
-                    fallback={m.studio_draft_point_choose_move({}, options)}
-                    locale={locale}
-                  />
-                  <p className="studio-help">{m.studio_draft_point_move_help({}, options)}</p>
-                </>
-              ) : null}
-              {choice.kind === 'update' ? (
-                <>
-                  <Anchor anchor={choice.update} fallback={m.studio_point_choose_update({}, options)} locale={locale} />
-                  <p>
-                    {manuscript
-                      ? m.studio_point_manuscript_update({}, options)
-                      : choice.update?.item.kind === 'chapter'
-                        ? m.studio_point_update_help({}, options)
-                        : m.studio_draft_point_review_help({}, options)}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-                    <dt>{m.studio_draft_point_parent({}, options)}</dt>
-                    <dd>
-                      <Anchor
-                        anchor={choice.parent}
-                        fallback={m.studio_draft_point_root({}, options)}
-                        locale={locale}
-                      />
-                    </dd>
-                    <dt>{m.studio_draft_point_destination_before({}, options)}</dt>
-                    <dd>
-                      <Anchor anchor={choice.before} fallback={m.studio_draft_point_end({}, options)} locale={locale} />
-                    </dd>
-                  </dl>
-                  <div className="studio-action-row">
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
+        {showEditor && (
+          <section className="studio-stack" aria-label={m.studio_draft_point_operation({}, options)}>
+            <h2 ref={operation} tabIndex={-1}>
+              {m.studio_draft_point_operation({}, options)}
+            </h2>
+            <div className="studio-action-row">
+              {(['part', 'chapter', 'move', 'update', 'remove'] as const).map((kind) => (
+                <Button
+                  className="ui-control-sm"
+                  size="sm"
+                  key={kind}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={choice.kind === kind}
+                  disabled={locked}
+                  onClick={() => visit.setKind(kind)}
+                >
+                  {kind === 'part'
+                    ? m.studio_draft_point_part({}, options)
+                    : kind === 'move'
+                      ? m.studio_draft_point_move({}, options)
+                      : kind === 'update'
+                        ? m.studio_point_update({}, options)
+                        : kind === 'chapter'
+                          ? m.studio_draft_point_chapter({}, options)
+                          : m.studio_draft_point_remove({}, options)}
+                </Button>
+              ))}
+            </div>
+            {choice.kind === 'remove' ? (
+              <>
+                <p>
+                  {withheld ? m.arc_point_remove_unavailable({}, options) : m.studio_draft_point_subtree({}, options)}
+                </p>
+                <Anchor
+                  anchor={choice.removal}
+                  fallback={m.studio_draft_point_choose_remove({}, options)}
+                  locale={locale}
+                />
+              </>
+            ) : (
+              <>
+                {choice.kind === 'move' ? (
+                  <>
+                    <h3>{m.studio_draft_point_source({}, options)}</h3>
+                    <Anchor
+                      anchor={choice.move}
+                      fallback={m.studio_draft_point_choose_move({}, options)}
+                      locale={locale}
+                    />
+                    <p className="studio-help">{m.studio_draft_point_move_help({}, options)}</p>
+                  </>
+                ) : null}
+                {choice.kind === 'update' ? (
+                  <>
+                    <Anchor
+                      anchor={choice.update}
+                      fallback={m.studio_point_choose_update({}, options)}
+                      locale={locale}
+                    />
+                    <p>
+                      {manuscript
+                        ? m.studio_point_manuscript_update({}, options)
+                        : choice.update?.item.kind === 'chapter'
+                          ? m.studio_point_update_help({}, options)
+                          : m.studio_draft_point_review_help({}, options)}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <dl className="grid min-w-0 gap-2 wrap-anywhere sm:grid-cols-[auto_minmax(0,1fr)]">
+                      <dt>{m.studio_draft_point_parent({}, options)}</dt>
+                      <dd>
+                        <Anchor
+                          anchor={choice.parent}
+                          fallback={m.studio_draft_point_root({}, options)}
+                          locale={locale}
+                        />
+                      </dd>
+                      <dt>{m.studio_draft_point_destination_before({}, options)}</dt>
+                      <dd>
+                        <Anchor
+                          anchor={choice.before}
+                          fallback={m.studio_draft_point_end({}, options)}
+                          locale={locale}
+                        />
+                      </dd>
+                    </dl>
+                    <div className="studio-action-row">
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={locked}
+                        aria-pressed={choice.parent === null}
+                        onClick={visit.root}
+                      >
+                        {m.studio_draft_point_root({}, options)}
+                      </Button>
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={locked}
+                        aria-pressed={choice.before === null}
+                        onClick={visit.end}
+                      >
+                        {m.studio_draft_point_end({}, options)}
+                      </Button>
+                    </div>
+                  </>
+                )}
+                {choice.kind !== 'move' ? (
+                  <>
+                    <Label htmlFor={titleId}>{m.studio_draft_point_title({}, options)}</Label>
+                    <Input
+                      ref={titleInput}
+                      id={titleId}
+                      value={state.title}
                       disabled={locked}
-                      aria-pressed={choice.parent === null}
-                      onClick={visit.root}
-                    >
-                      {m.studio_draft_point_root({}, options)}
-                    </Button>
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
-                      disabled={locked}
-                      aria-pressed={choice.before === null}
-                      onClick={visit.end}
-                    >
-                      {m.studio_draft_point_end({}, options)}
-                    </Button>
-                  </div>
-                </>
-              )}
-              {choice.kind !== 'move' ? (
-                <>
-                  <Label htmlFor={titleId}>{m.studio_draft_point_title({}, options)}</Label>
-                  <Input
-                    ref={titleInput}
-                    id={titleId}
-                    value={state.title}
-                    disabled={locked}
-                    onChange={(event) => visit.setTitle(event.target.value)}
-                  />
-                  <p className="studio-help">{m.studio_draft_point_title_help({}, options)}</p>
-                </>
-              ) : null}
-            </>
-          )}
-        </section>
+                      onChange={(event) => visit.setTitle(event.target.value)}
+                    />
+                    <p className="studio-help">{m.studio_draft_point_title_help({}, options)}</p>
+                  </>
+                ) : null}
+              </>
+            )}
+          </section>
+        )}
         {choice.kind === 'chapter' || (choice.kind === 'update' && choice.update?.item.kind === 'chapter') ? (
           <section
             className="studio-stack"
@@ -473,7 +507,7 @@ export function HostedDraftPointView({
             aria-busy={phase === 'selecting' || phase === 'preparing'}
           >
             <h2>{m.studio_draft_point_version({}, options)}</h2>
-            {choice.kind === 'update' ? (
+            {showEditor && choice.kind === 'update' ? (
               <div className="studio-action-row">
                 {visit.canReadDraft() ? (
                   <Button
@@ -501,13 +535,13 @@ export function HostedDraftPointView({
               choice.manuscript ? (
                 <HostedPointVersion current={visit.isCurrent} version={choice.manuscript} locale={locale} />
               ) : null
-            ) : (
+            ) : showEditor ? (
               <HostedDraftPickerView
                 picker={visit.picker}
                 disabled={locked}
                 onSelect={(postId) => void visit.select(postId)}
               />
-            )}
+            ) : null}
             {!manuscript && selection ? (
               <>
                 <h3>{selection.revision.title}</h3>
@@ -539,73 +573,128 @@ export function HostedDraftPointView({
           <h2 ref={feedback} tabIndex={-1}>
             {feedbackTitle}
           </h2>
-          {body ? (
-            <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-              <dt>{m.studio_draft_point_catalogue({}, options)}</dt>
-              <dd>{intent!.request.catalogueId}</dd>
-              <dt>{m.studio_draft_point_head_label({}, options)}</dt>
-              <dd>{body.expectedRevisionId}</dd>
-              {'target' in body && body.target && update?.kind === 'chapter' ? (
-                <>
-                  <HostedPointOccurrence item={update} locale={locale} />
-                  <dt>{m.studio_book_history_pinned({}, options)}</dt>
-                  <dd>{update.target.revisionId}</dd>
-                  <dt>{m.studio_book_language_source({}, options)}</dt>
-                  <dd>{body.target.revisionId}</dd>
-                  <dt>{m.studio_workspace_title({}, options)}</dt>
-                  <dd>{version?.title}</dd>
-                </>
-              ) : (
-                <>
-                  <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-                  <dd>
-                    {withheld ? <Anchor anchor={withheld} fallback="" locale={locale} /> : body.occurrenceId}
-                  </dd>
-                </>
+          {!showEditor && body && intent ? (
+            <>
+              <dl className="grid min-w-0 gap-x-6 gap-y-3 wrap-anywhere sm:grid-cols-[auto_minmax(0,1fr)]">
+                {selected ? (
+                  <>
+                    <dt className="text-muted-foreground">
+                      {choice.kind === 'move'
+                        ? m.studio_draft_point_source({}, options)
+                        : choice.kind === 'remove'
+                          ? m.studio_draft_point_remove({}, options)
+                          : m.studio_point_update({}, options)}
+                    </dt>
+                    <dd>
+                      <Anchor anchor={selected} fallback="" locale={locale} />
+                      {selectedChapter && <HostedPointPin item={selectedChapter} locale={locale} />}
+                    </dd>
+                  </>
+                ) : null}
+                {'title' in body ? (
+                  <>
+                    <dt className="text-muted-foreground">{m.studio_draft_point_title({}, options)}</dt>
+                    <dd>
+                      <bdi>{body.title}</bdi>
+                    </dd>
+                  </>
+                ) : null}
+                {'target' in body && body.target && update?.kind === 'chapter' ? (
+                  <>
+                    <dt className="text-muted-foreground">{m.studio_book_language_source({}, options)}</dt>
+                    <dd>
+                      <bdi>{version?.title}</bdi>{' '}
+                      <ResourceIdentifier
+                        value={body.target.revisionId}
+                        label={m.studio_book_language_source({}, options)}
+                        locale={locale}
+                        peers={[update.target.revisionId]}
+                      />
+                    </dd>
+                  </>
+                ) : null}
+                {'parentId' in body ? (
+                  <>
+                    <dt className="text-muted-foreground">{m.studio_draft_point_parent({}, options)}</dt>
+                    <dd>
+                      <Anchor
+                        anchor={choice.parent}
+                        fallback={m.studio_draft_point_root({}, options)}
+                        locale={locale}
+                      />
+                    </dd>
+                    <dt className="text-muted-foreground">{m.studio_draft_point_destination_before({}, options)}</dt>
+                    <dd>
+                      <Anchor anchor={choice.before} fallback={m.studio_draft_point_end({}, options)} locale={locale} />
+                    </dd>
+                  </>
+                ) : null}
+              </dl>
+              {choice.kind === 'move' && <p>{m.studio_draft_point_move_help({}, options)}</p>}
+              {choice.kind === 'remove' && (
+                <p>
+                  {withheld ? m.arc_point_remove_unavailable({}, options) : m.studio_draft_point_subtree({}, options)}
+                </p>
               )}
-              {intent!.request.kind === 'move' ? (
-                <>
-                  <dt>{m.studio_draft_point_source({}, options)}</dt>
-                  <dd>
-                    <Anchor
-                      anchor={choice.move}
-                      fallback={m.studio_draft_point_choose_move({}, options)}
-                      locale={locale}
+              {choice.kind === 'update' && selectedChapter && (
+                <p>
+                  {manuscript ? m.studio_point_manuscript_update({}, options) : m.studio_point_update_help({}, options)}
+                </p>
+              )}
+              <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+                <dl className="grid min-w-0 gap-3 py-2 text-sm">
+                  <IdentifierDetail
+                    label={m.studio_draft_point_catalogue({}, options)}
+                    value={intent.request.catalogueId}
+                  />
+                  <IdentifierDetail
+                    label={m.studio_draft_point_head_label({}, options)}
+                    value={body.expectedRevisionId}
+                  />
+                  <IdentifierDetail label={m.studio_draft_point_occurrence({}, options)} value={body.occurrenceId} />
+                  {selectedChapter && (
+                    <IdentifierDetail
+                      label={m.studio_book_history_pinned({}, options)}
+                      value={selectedChapter.target.revisionId}
                     />
-                  </dd>
-                </>
-              ) : null}
-              {'title' in body ? (
-                <>
-                  <dt>{m.studio_draft_point_title({}, options)}</dt>
-                  <dd>{body.title}</dd>
-                </>
-              ) : null}
-              {'parentId' in body ? (
-                <>
-                  <dt>{m.studio_draft_point_parent({}, options)}</dt>
-                  <dd>
-                    <Anchor anchor={choice.parent} fallback={m.studio_draft_point_root({}, options)} locale={locale} />
-                  </dd>
-                  <dt>{m.studio_draft_point_destination_before({}, options)}</dt>
-                  <dd>
-                    <Anchor anchor={choice.before} fallback={m.studio_draft_point_end({}, options)} locale={locale} />
-                  </dd>
-                </>
-              ) : null}
-            </dl>
+                  )}
+                  {'target' in body && body.target && (
+                    <IdentifierDetail
+                      label={m.studio_book_language_source({}, options)}
+                      value={body.target.revisionId}
+                    />
+                  )}
+                  {'parentId' in body && body.parentId && (
+                    <IdentifierDetail label={m.studio_draft_point_parent({}, options)} value={body.parentId} />
+                  )}
+                  {'beforeOccurrenceId' in body && body.beforeOccurrenceId && (
+                    <IdentifierDetail
+                      label={m.studio_draft_point_destination_before({}, options)}
+                      value={body.beforeOccurrenceId}
+                    />
+                  )}
+                </dl>
+              </NativeDisclosure>
+            </>
           ) : null}
-          {body && withheld ? <p>{m.arc_point_remove_unavailable({}, options)}</p> : null}
           {phase === 'uncertain' ? <p role="alert">{m.studio_draft_point_replay_help({}, options)}</p> : null}
           {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
           {phase === 'acknowledged' ? (
-            <p role="status" className="break-all">
-              {m.studio_draft_point_receipt({ revisionId: state.receipt!.revisionId }, options)}
+            <p role="status" className="wrap-anywhere">
+              <RevisionReference
+                message={m.studio_draft_point_receipt}
+                value={state.receipt!.revisionId}
+                locale={options.locale}
+              />
             </p>
           ) : null}
           {state.receipt && phase !== 'acknowledged' ? (
-            <p className="studio-help break-all">
-              {m.studio_draft_command_history({ revisionId: state.receipt.revisionId }, options)}
+            <p className="studio-help wrap-anywhere">
+              <RevisionReference
+                message={m.studio_draft_command_history}
+                value={state.receipt.revisionId}
+                locale={options.locale}
+              />
             </p>
           ) : null}
           {phase === 'acknowledged' || phase === 'next-edit' ? (
@@ -669,14 +758,16 @@ export function HostedDraftPointView({
             ) : null}
           </div>
         </section>
-        <Outline
-          visit={visit}
-          window={state.outline}
-          locale={locale}
-          locked={locked}
-          {...(onOpenChapter ? { onOpenChapter } : {})}
-          {...(onOpenPermission ? { onOpenPermission } : {})}
-        />
+        {(showEditor || phase === 'acknowledged' || phase === 'next-edit') && (
+          <Outline
+            visit={visit}
+            window={state.outline}
+            locale={locale}
+            locked={locked}
+            {...(onOpenChapter ? { onOpenChapter } : {})}
+            {...(onOpenPermission ? { onOpenPermission } : {})}
+          />
+        )}
         {history ? <HostedHistoryDisclosure binding={history} /> : null}
       </div>
     </div>

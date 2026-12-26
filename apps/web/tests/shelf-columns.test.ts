@@ -202,12 +202,12 @@ test('a reader chooses personal Library table columns on the actual page and ret
     await act(async () => node.click());
   };
   const openPicker = async () => {
-    await click(button(m.library_columns()));
-    return window.document.querySelector('[role="dialog"][aria-label="' + m.library_columns() + '"]')!;
+    await click(button(m.library_shelf_tools()));
+    return document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_shelf_tools() + '"]')!;
   };
   const toggle = async (column: string) => {
     const picker =
-      window.document.querySelector('[role="dialog"][aria-label="' + m.library_columns() + '"]') ??
+      document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_shelf_tools() + '"]') ??
       (await openPicker());
     const label = Array.from(picker.querySelectorAll('label')).find(
       (node) => node.textContent === shelfColumnLabel(column as never),
@@ -271,7 +271,13 @@ test('a reader chooses personal Library table columns on the actual page and ret
     const menu = document.querySelector('[role="menu"]')!;
     expect(menu.textContent).toContain(m.library_menu_status());
     expect(menu.textContent).toContain(m.library_remove_from_library());
-    const manage = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    expect(menu.textContent).not.toContain(m.library_entry_management_reading());
+    await click(
+      Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((item) =>
+        item.textContent?.includes(m.library_menu_status()),
+      )!,
+    );
+    const manage = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
       (item) => item.textContent === m.library_entry_management_reading(),
     )!;
     await click(manage);
@@ -293,13 +299,14 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(reads()).toHaveLength(2);
     expect(new URL(reads()[1]!.url).search).toBe(initialQuery);
     const reloadedRequests = requests.length;
-    await click(button(m.library_layout_list()));
+    const views = await openPicker();
+    await click(button(m.library_layout_list(), views));
     expect(host.querySelector('table')).toBeNull();
-    expect(button(m.library_columns())).toBeUndefined();
-    await click(button(m.library_layout_grid()));
-    await click(host.querySelector<HTMLElement>('[data-shelf-size] summary')!);
-    await click(button(m.library_size_small()));
-    await click(button(m.library_layout_table()));
+    expect(views.querySelector('legend')).toBeNull();
+    await click(button(m.library_layout_grid(), views));
+    await click(button(m.library_size_small(), views));
+    await click(button(m.library_layout_table(), views));
+    await close();
     expect(search().get('columns')).toBe('title,status');
     expect(search().get('cursor')).toBe('native-current');
     expect(headers()).toEqual([m.library_column_title(), m.library_column_status(), m.library_column_actions()]);

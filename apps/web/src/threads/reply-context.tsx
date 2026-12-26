@@ -230,7 +230,7 @@ export function ReplyContext({
         <span aria-hidden className="shrink-0">
           <BylinePortrait size="sm" author={author} />
         </span>
-        <bdi id={targetAuthor} className="truncate font-semibold">
+        <bdi id={targetAuthor} className="min-w-0 wrap-anywhere font-semibold">
           <ParentAuthor author={author} peers={authors} link={false} />
           {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
         </bdi>
@@ -244,11 +244,11 @@ export function ReplyContext({
         <a
           href={`#post-${parent.id}`}
           title={excerpt || label}
-          className="ui-touch-target inline-flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-touch-target inline-flex min-h-6 min-w-0 max-w-full flex-wrap items-center gap-x-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">{label}</span>
-          <span className="max-w-[50%] shrink-0 truncate font-medium text-primary">
+          <span className="min-w-0 max-w-full shrink-0 wrap-anywhere font-medium text-primary">
             <ParentAuthor author={author} peers={authors} link={false} />
             {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
           </span>

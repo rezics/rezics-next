@@ -23,12 +23,16 @@ const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
 
 const { Window } = await import('happy-dom');
-function render(items: FeedItem[], locale = 'en') {
+function render(items: FeedItem[], locale = 'en', now?: string) {
   const window = new Window({ url: `https://rezics.example/${locale}` });
   window.document.body.innerHTML = renderToStaticMarkup(
     <ol>
       {items.map((item) => {
-        const props = homeFeedItemPresentation(item, locale);
+        const props = homeFeedItemPresentation(item, locale, undefined, {
+          leadWork: false,
+          mixed: true,
+          ...(now ? { now } : {}),
+        });
         return (
           <ContentItem
             key={item.id}
@@ -202,12 +206,13 @@ test('only the creation date appears beside the author, with no feed or missing 
   const discussion = items[1]!;
   if ('author' in discussion.summary)
     discussion.summary.author = { displayName: '@mira', handle: 'mira', avatar: null };
-  const window = render([{ ...discussion, occurredAt: null }]);
+  const now = new Date(Date.parse(conversationDiscussion.createdAt) + 8 * 3_600_000).toISOString();
+  const window = render([{ ...discussion, occurredAt: null }], 'en', now);
   expect(window.document.querySelector('[data-feed-card-author] a[href="/en/@mira"]')?.textContent).toBe('@mira');
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
   expect(times).toHaveLength(1);
   expect(times[0]!.getAttribute('datetime')).toBe(conversationDiscussion.createdAt);
-  expect(times[0]!.textContent).toBe(feedCardTime(conversationDiscussion.createdAt, 'en')?.text);
+  expect(times[0]!.textContent).toBe('8h');
   expect(window.document.body.textContent).not.toContain('Feed occurrence');
   expect(feedCardTime('not-a-date', 'en')).toBeNull();
   expect(feedCardTime('', 'en')).toBeNull();

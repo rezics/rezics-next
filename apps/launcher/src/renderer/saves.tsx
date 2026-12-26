@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   minecraftLoaderNames,
@@ -399,7 +401,7 @@ export function Saves({
             <ul className="mt-2 divide-y divide-border text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {issues.map(({ id, reason }) => (
                 <li className="grid py-1.5" key={id}>
-                  <code>{id}</code>
+                  <Identifier value={id} full label="Unreadable backup" />
                   <span>{reason === 'invalid-metadata' ? 'Invalid metadata' : 'Metadata unavailable'}</span>
                 </li>
               ))}
@@ -570,6 +572,15 @@ export function RestoreReview({
   const minecraft = instance.kind === 'minecraft';
   const versionRisk = preview.minecraftVersionRisk;
   const shared = preview.targets.some((target) => target.sharedWith?.length);
+  const peers = identityPeers(
+    [instance, ...preview.targets.flatMap((target) => target.sharedWith ?? [])],
+    (row) => row.id,
+    (row) => [
+      row.name,
+      row.installSource && installSourceLabel(row.installSource),
+      'archived' in row && row.archived === true,
+    ],
+  );
   const moved = preview.visualNovel?.sources.some((source) => source.changedLocation);
   const [confirmed, setConfirmed] = useState<RestorePreview>();
   const confirmId = useId();
@@ -601,7 +612,12 @@ export function RestoreReview({
                 · <bdi>{installSourceLabel(instance.installSource)}</bdi>
               </>
             )}
-            <code className="block text-xs text-muted-foreground">{instanceId}</code>
+            {peers.has(instanceId) && (
+              <>
+                {' '}
+                <Identifier value={instanceId} peers={peers.get(instanceId)} label="Installation" />
+              </>
+            )}
           </>
         )}
       </p>
@@ -651,9 +667,11 @@ export function RestoreReview({
                               · <bdi>{installSourceLabel(other.installSource)}</bdi>
                             </>
                           )}
-                          {other.archived && ' · Archived'}
+                          {other.archived && ' · Archived'}{' '}
+                          {peers.has(other.id) && (
+                            <Identifier value={other.id} peers={peers.get(other.id)} label="Installation" />
+                          )}
                         </span>
-                        <code className="text-xs text-muted-foreground">{other.id}</code>
                         {other.path !== path && (
                           <span>
                             Overlapping folder · <bdi>{other.path}</bdi>
@@ -762,7 +780,7 @@ export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
         <MetaLine
           className="muted"
           items={[
-            snapshot.selection ? `World: ${snapshot.selection.id}` : 'All worlds',
+            snapshot.selection ? `World · ${snapshot.selection.id}` : 'All worlds',
             `Minecraft ${snapshot.minecraft.version}`,
             [minecraftLoaderNames[snapshot.minecraft.loader], snapshot.minecraft.loaderVersion]
               .filter(Boolean)

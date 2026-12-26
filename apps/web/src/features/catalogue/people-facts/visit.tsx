@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../../../session';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { ReadingOverviewContext, SubjectDetailContext } from '../../pages/reading-overview';
@@ -261,7 +262,7 @@ export function FactInspectionEntry({ statement, reading }: { statement: PersonS
         {m.value_why({}, o)}
       </a>
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={reading.locale}>
-        <code className="block break-all">{statement.id}</code>
+        <ResourceIdentifier full value={statement.id} label={m.catalogue_statement_id({}, o)} locale={reading.locale} />
       </ResourceDetails>
     </>
   );

@@ -245,7 +245,7 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
     expect(row.querySelector('a')).toBeNull();
     expect(trigger.closest('[data-slot="list-row-control"]')).not.toBeNull();
     await open();
-    expect(h.body.getByRole('menuitem', { name: m.library_progress_open_subject() }).getAttribute('href')).toBe(
+    expect(h.body.getByRole('menuitem', { name: m.library_menu_open() }).getAttribute('href')).toBe(
       subjectHref({ id: subject.id, label: subject.label.value }, 'en').href,
     );
     await choose(m.library_progress_complete());
@@ -274,9 +274,7 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
       data: { sessionId: item.id, revision: 7, idempotencyKey: expect.any(String), action: 'abandon' },
       headers: { 'x-csrf-token': 'csrf' },
     });
-    expect(within(row as unknown as HTMLElement).getByRole('alert').textContent).toBe(
-      m.library_progress_unavailable(),
-    );
+    expect(within(row as unknown as HTMLElement).getByRole('alert').textContent).toBe(m.library_progress_unavailable());
     expect(h.rows()[0]!.querySelector('[role="alert"]')).toBeNull();
     admitted.delete('progress_session.abandon');
     await h.show();
@@ -293,7 +291,7 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
     admitted.delete('progress_session.complete');
     await h.show();
     await open();
-    expect(h.body.getByRole('menuitem', { name: m.library_progress_open_subject() })).toBeDefined();
+    expect(h.body.getByRole('menuitem', { name: m.library_menu_open() })).toBeDefined();
     expect(h.body.queryByRole('menuitem', { name: m.library_progress_complete() })).toBeNull();
     expect(h.body.queryByRole('menuitem', { name: m.library_progress_abandon() })).toBeNull();
     expect(redirects).not.toHaveBeenCalled();

@@ -1,21 +1,24 @@
 # Developer console
 
 On [Account](README.md#account-home), open **Developer console** or visit `/developers` for **Personal apps**.
-Check the technical account ID before registering a client. The [developer guide](src/developer-guide.tsx) at
+Open **Account details** to check the signed-in account before registering a client.
+The [developer guide](src/developer-guide.tsx) at
 `/developers#guide` stays available while signed out. Open **Try a local sign-in** to download the standalone
 `server.ts` example, with the callback and Bun commands beside it. The build packages the example as
 public text. No session data, application identifier or deployment secret is embedded in that file.
 
 ## Choose a publisher
 
-Personal apps belong to the signed-in account. To register apps for an organization, choose **Manage accounts**
-and open **Manage organization apps** on the website. You can also expand **Organization apps** in the console,
-enter the organization’s lowercase, hyphenated UUID and choose **Open organization**. The organization URL is
+Personal apps belong to the signed-in account. On the organization’s membership page, owners can open
+**Organization apps** directly from the named organization. In the developer console, **Manage accounts**
+opens the website, where you can choose **Manage organization apps** for an organization you own.
+If you already have its ID, expand **Organization apps** in the console, enter the organization’s lowercase,
+hyphenated UUID and choose **Open organization**. The organization URL is
 `/developers?organization_id=<uuid>`. It selects one organization without granting access. An invalid or
 ambiguous selection shows the ID form and loads no apps. **Personal apps** returns to your own registrations.
 
 Management requires a current organization owner signed in recently with `account:manage`. If prompted, verify
-your identity and review the organization again. Check its handle and ID and expand **Signed-in account** to see
+your identity and review the organization again. Check its handle and expand **Account details** to see
 which person will make the change. Each registration stays with its original publisher. Organization apps remain
 with the organization when the person who registered them leaves. Current members can test the organization’s
 clients before publication. The sign-in review and public directory identify the publishing organization.
@@ -23,8 +26,12 @@ clients before publication. The sign-in review and public directory identify the
 ## Register a client
 
 **New app** registers the first public client. **Add client** keeps the app ID and name and registers another
-web, desktop or mobile client with its own redirect URI. Group by app ID even when names coincide. Repeated
-platforms are allowed. Each active app needs its own name. Only apps with active clients accept additions.
+web, desktop or mobile client with its own redirect URI. Repeated platforms are allowed. Each active app needs
+its own name. Only apps with active clients accept additions.
+
+An active app can have the same name as a retired one. Use the short code beside each app name to tell them
+apart. Select the code to copy the complete app ID. For sign-in configuration, copy the full **Client identifier**
+shown beside the registered redirect URI. If copying fails, the exact value stays available to select manually.
 
 The redirect URI must be unique among active clients within its app. Use canonical HTTPS or loopback HTTP,
 at most 512 characters, without credentials, a query or a fragment. A bare origin receives its trailing slash.
@@ -131,6 +138,6 @@ requesting service when needed.
   access loss and conflicting updates require fresh review.
 - Page departure clears private display and draft fields and retires pending callbacks. Returning never restores
   an earlier form or confirmation. Changing interface language preserves the active form and sends no request.
-- At phone and desktop widths, check that long names, IDs and URLs wrap and are selectable. A keyboard
+- At phone and desktop widths, check that long names and URLs wrap and IDs copy exactly. A keyboard
   user can create a second client under the intended app, cancel retirement or confirm the exact client and
   find the resulting status without losing the surrounding list.

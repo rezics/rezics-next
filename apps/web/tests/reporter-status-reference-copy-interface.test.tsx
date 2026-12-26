@@ -50,6 +50,10 @@ Object.defineProperty(window.navigator, 'clipboard', {
     },
   },
 });
+const copyReference = () =>
+  [...host.querySelectorAll('details button')].find(
+    (button) => button.textContent?.trim() === m.reporter_status_copy(),
+  )!;
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 test('clipboard denial selects the exact current reference and retirement hides and disables recovery', async () => {
@@ -64,7 +68,7 @@ test('clipboard denial selects the exact current reference and retirement hides 
     const details = host.querySelector('details')!;
     expect(details.open).toBe(false);
     details.open = true;
-    const copy = host.querySelector('button')!;
+    const copy = copyReference();
     await act(async () => {
       copy.focus();
       copy.click();
@@ -94,7 +98,7 @@ test('clipboard denial selects the exact current reference and retirement hides 
   await act(async () => root.render(createElement(ReporterStatusPage, { report: retiredReport, isCurrent })));
   host.querySelector('details')!.open = true;
   await act(async () => {
-    host.querySelector('button')!.click();
+    copyReference().click();
     await tick();
   });
   expect(host.querySelector('textarea')).not.toBeNull();
@@ -102,7 +106,7 @@ test('clipboard denial selects the exact current reference and retirement hides 
   await act(() => root.render(createElement(ReporterStatusPage, { report: retiredReport, isCurrent })));
   expect(host.querySelector('textarea')).toBeNull();
   const writeCount = writes.length;
-  await act(() => host.querySelector('button')!.click());
+  await act(() => copyReference().click());
   expect(writes).toHaveLength(writeCount);
 
   admitted = true;
@@ -123,7 +127,7 @@ test('clipboard denial selects the exact current reference and retirement hides 
   const elsewhere = window.document.createElement('button');
   window.document.body.append(elsewhere);
   const keyboardCopy = async () => {
-    const button = host.querySelector('button')!;
+    const button = copyReference();
     await act(() => {
       button.focus();
       button.click();

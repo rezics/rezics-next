@@ -1,3 +1,6 @@
+import type { QuestionLabel } from '@rezics/client';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUp, ChevronRight, List, Plus } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -137,11 +140,20 @@ function ScoreChoices({ scale }: { scale: QuestionDefinitionInput['scale'] }) {
   );
 }
 
+function captionAuthor(author: NonNullable<QuestionLabel['author']>) {
+  if (author.state === 'deleted') return m.realm_question_author_deleted();
+  const name = author.displayName?.trim();
+  const handle = author.handle ? '@' + author.handle : null;
+  return name && handle && name !== handle ? name + ' ' + handle : name || handle || m.realm_question_author();
+}
+
 export function QuestionManagementInspection({
   question,
+  peers,
   onHeading,
 }: {
   question: ManagementQuestion;
+  peers?: readonly string[] | undefined;
   onHeading?: (node: HTMLHeadingElement | null) => void;
 }) {
   return (
@@ -169,6 +181,12 @@ export function QuestionManagementInspection({
           className="w-fit max-w-full scroll-mt-24 text-xl font-semibold leading-snug tracking-tight sm:text-2xl"
         >
           <bdi>{question.label}</bdi>
+          {peers && (
+            <>
+              {' '}
+              <ResourceIdentifier value={question.id} label={m.rating_population_source_question()} peers={peers} />
+            </>
+          )}
         </h2>
       </div>
       <dl className="space-y-4">
@@ -201,9 +219,7 @@ export function QuestionManagementInspection({
           ) : null}
           <p>{m.realm_question_management_caption_revision({ revision: String(question.labelRevision) })}</p>
           <p>{m.realm_question_management_lifecycle_revision({ revision: String(question.lifecycle.revision) })}</p>
-          <p className="select-all font-mono text-xs" dir="ltr">
-            {question.id}
-          </p>
+          <ResourceIdentifier full value={question.id} label={m.rating_population_source_question()} />
         </div>
       </details>
     </section>
@@ -462,6 +478,19 @@ export function QuestionManagementContent({
   const history = observedHistory?.questionId === selectedId ? observedHistory : undefined;
   const historyLoading = historyPending || history?.state === 'loading';
   const historyBusy = historyLoading || navigationBusy || actionBusy;
+  const authors =
+    history?.state === 'ready' ? history.page.labels.flatMap((item) => (item.author ? [item.author] : [])) : [];
+  const authorPeers = identityPeers(
+    authors,
+    (author) => author.id,
+    (author) => [captionAuthor(author)],
+  );
+  const questionPeers = identityPeers(
+    page.directory.ratingQuestions,
+    (question) => question.id,
+    (question) => [question.label, question.grain, question.scale.min, question.scale.max, question.scale.displayStep],
+  );
+  const selectedPeers = selectedId ? questionPeers.get(selectedId) : undefined;
   const backToDefinition = page.selected ? (
     <Button
       className="ui-control"
@@ -483,7 +512,7 @@ export function QuestionManagementContent({
             <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
               {m.realm_review_realm()}
             </NativeDisclosureSummary>
-            <bdi className="block select-all font-mono">{page.realmId}</bdi>
+            <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
           </details>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -754,6 +783,7 @@ export function QuestionManagementContent({
           <div className="min-w-0 space-y-5">
             <QuestionManagementInspection
               question={page.selected.question}
+              peers={selectedPeers}
               onHeading={(node) => {
                 definitionHeading.current = node;
                 onSelectedHeading?.(node);
@@ -805,6 +835,16 @@ export function QuestionManagementContent({
                             <dt className="text-sm text-muted-foreground">{m.collection_review_before()}</dt>
                             <dd>
                               <bdi>{page.selected.question.label}</bdi>
+                              {selectedPeers && (
+                                <>
+                                  {' '}
+                                  <ResourceIdentifier
+                                    value={page.selected.question.id}
+                                    label={m.rating_population_source_question()}
+                                    peers={selectedPeers}
+                                  />
+                                </>
+                              )}
                             </dd>
                           </div>
                           <div>
@@ -897,6 +937,16 @@ export function QuestionManagementContent({
                       >
                         {lifecycleConfirm === 'retire' ? m.realm_question_retire() : m.realm_question_restore()} ·{' '}
                         <bdi>{page.selected.question.label}</bdi>
+                        {selectedPeers && (
+                          <>
+                            {' '}
+                            <ResourceIdentifier
+                              value={page.selected.question.id}
+                              label={m.rating_population_source_question()}
+                              peers={selectedPeers}
+                            />
+                          </>
+                        )}
                       </h2>
                       <p>
                         {lifecycleConfirm === 'retire'
@@ -999,13 +1049,23 @@ export function QuestionManagementContent({
                                 m.realm_question_time_unrecorded()
                               )}
                               {' · '}
-                              {item.author
-                                ? item.author.state === 'deleted'
-                                  ? m.realm_question_author_deleted()
-                                  : m.realm_question_author()
-                                : m.realm_question_author_unavailable()}
                               {item.author ? (
-                                <bdi className="ms-1 select-all font-mono text-xs">{item.author.id}</bdi>
+                                <bdi>{captionAuthor(item.author)}</bdi>
+                              ) : (
+                                m.realm_question_author_unavailable()
+                              )}
+                              {item.author &&
+                              (item.author.state === 'deleted' ||
+                                (!item.author.handle && !item.author.displayName?.trim()) ||
+                                authorPeers.has(item.author.id)) ? (
+                                <>
+                                  {' '}
+                                  <ResourceIdentifier
+                                    label={m.realm_question_author()}
+                                    value={item.author.id}
+                                    peers={authorPeers.get(item.author.id)}
+                                  />
+                                </>
                               ) : null}
                             </p>
                           </li>
@@ -1098,9 +1158,16 @@ export function QuestionManagementContent({
                   >
                     <span className="min-w-0 space-y-1">
                       <bdi className="block text-base font-medium">{question.label}</bdi>
-                      <span className="block text-sm font-normal text-muted-foreground tabular-nums">
-                        {grainLabel(question.grain)} · {question.scale.min}–{question.scale.max} ·{' '}
-                        {m.realm_question_management_display_step({ step: String(question.scale.displayStep) })}
+                      <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-normal text-muted-foreground tabular-nums">
+                        <span>
+                          {grainLabel(question.grain)} · {question.scale.min}–{question.scale.max} ·{' '}
+                          {m.realm_question_management_display_step({ step: String(question.scale.displayStep) })}
+                        </span>
+                        {questionPeers.has(question.id) && (
+                          <code dir="ltr" className="min-w-0 text-xs wrap-anywhere">
+                            {shortenIdentifier(question.id, questionPeers.get(question.id))}
+                          </code>
+                        )}
                       </span>
                     </span>
                     <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />

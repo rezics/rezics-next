@@ -1,3 +1,6 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Identifier } from './identifier';
 import type { InstalledOpenSourceRelease, Instance, OpenSourceArtifactIdentity } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -42,6 +45,11 @@ export function InstalledReleaseCatalogue({
   const result = read.error ? undefined : read.data;
   const installed = read.data?.installed;
   const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
+  const peers = identityPeers(
+    replacements?.items ?? [],
+    (item) => item.id,
+    (item) => [item.version, item.publisher, describeBuild(item.artifact)],
+  );
   const nextCursor = replacements?.nextCursor;
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
@@ -64,13 +72,23 @@ export function InstalledReleaseCatalogue({
           <div className="wrap-anywhere">
             <dt className="muted">Installed version</dt>
             <dd>
-              {installed.version} · {installed.packageId} ({installed.releaseId})
+              {installed.version} · {describeBuild(installed.artifact)}
             </dd>
           </div>
           <div className="wrap-anywhere">
-            <dt className="muted">Installed build and SHA-256</dt>
+            <dt className="sr-only">Installed release</dt>
             <dd>
-              {describeBuild(installed.artifact)} · <code>{installed.artifact.sha256}</code>
+              <NativeDisclosure label="Verify installed release and SHA-256">
+                <p>
+                  Package <Identifier full value={installed.packageId} label="Package" />
+                </p>
+                <p>
+                  Release <Identifier full value={installed.releaseId} label="Release" />
+                </p>
+                <p>
+                  SHA-256 <Identifier full value={installed.artifact.sha256} label="SHA-256" />
+                </p>
+              </NativeDisclosure>
             </dd>
           </div>
         </dl>
@@ -103,7 +121,7 @@ export function InstalledReleaseCatalogue({
                 <div className="row-content">
                   <div className="row-text">
                     <strong>{version}</strong>
-                    {id !== version && <span className="muted">{id}</span>}
+                    {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Release" />}
                     <span className="muted">
                       {publisher} · {describeBuild(artifact)}
                     </span>
@@ -111,7 +129,11 @@ export function InstalledReleaseCatalogue({
                   <Button
                     ref={selected === id ? returnFocus : undefined}
                     variant="outline"
-                    aria-label={`Review replacement ${version}`}
+                    aria-label={
+                      'Review replacement ' +
+                      version +
+                      (peers.has(id) ? ' ' + shortenIdentifier(id, peers.get(id)) : '')
+                    }
                     aria-expanded={selected === id}
                     aria-disabled={selected === id || undefined}
                     disabled={read.pending || (selected !== undefined && selected !== id)}
@@ -129,11 +151,17 @@ export function InstalledReleaseCatalogue({
                     done={onInstall}
                   />
                 ) : (
-                  <p className="muted mb-2 wrap-anywhere">
-                    {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
-                    {' · SHA-256 '}
-                    <code>{artifact.sha256}</code>
-                  </p>
+                  <NativeDisclosure label="Verify source and SHA-256" className="muted mb-2 wrap-anywhere">
+                    <p>
+                      {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
+                    </p>
+                    <p>
+                      Release <Identifier value={id} full label="Release" />
+                    </p>
+                    <p>
+                      SHA-256 <Identifier full value={artifact.sha256} label="SHA-256" />
+                    </p>
+                  </NativeDisclosure>
                 )}
               </li>
             ))}

@@ -3,8 +3,7 @@ import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode }
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext } from '../../session/query';
-import { bookWorkReturn } from './address';
-import { withBookCatalogueReturn } from './catalogue-navigation';
+import { readingHref } from './reading-destination';
 import { readSubjectBookAction } from './subject-contents-read';
 import { BookReadActionContext, type ReadAction } from './book-read-action-context';
 
@@ -68,13 +67,14 @@ export function BookReadActionProvider({
   let action: ReadAction | null = null;
   if (resolved?.scope === scope) {
     if (resolved.chapter) {
-      const origin = bookWorkReturn(workReturn, locale as Locale);
-      const href = withBookCatalogueReturn(resolved.chapter, { subjectId, cursor: null });
-      action = { href: origin ? `${href}&workReturn=${encodeURIComponent(origin)}` : href, resume: resolved.resume };
+      action = {
+        kind: resolved.resume ? 'resume' : 'read',
+        href: readingHref(resolved.chapter, subjectId, locale as Locale, workReturn),
+      };
     } else {
       action = {
         href: contents,
-        resume: false,
+        kind: 'contents',
         onClick(event) {
           if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();

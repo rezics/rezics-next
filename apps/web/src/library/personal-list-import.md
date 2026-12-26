@@ -122,6 +122,13 @@ which never rolls back Library or score effects. Recovery actions wrap and own f
 Name the provider on the removal step. A missing upload is not an acknowledgement or an invitation to start
 a new preview. Library browsing failures describe the independent page read and preserve its last visible page.
 
+VNDB receipts identify a change by the file’s one-based row, Library state or vote and its outcome. Only the
+same ordinal, action and original review can supply the destination of a Subject link. Include the result
+context in the link name and distinguish identical outcomes with a compact review reference. Keep other
+references together after the results, with exact copy. A withdrawn review or removed upload never uses
+source titles or requests catalogue previews for receipts. Withdrawal keeps the Library return link. Removal
+keeps only the acknowledged changes with their direct links. Neither changes the exact command or download.
+
 Design sources: this owner; each provider's controller preview/discard/retry paths, contract, port, native lifecycle
 adapter, upload/page components, cost ledger and focused tests. Source-only delivery leaves runtime acceptance to
 the verifier.

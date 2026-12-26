@@ -171,7 +171,10 @@ The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
 level-two stream heading and level-three item titles. The first displayed Discovery work receives the larger title. Let titles wrap through the distinguishing
 words in both the stream and the index. Give covers a narrow column. At 32rem of row width, keep
-actions under the text beside the cover. Below that, use the whole row for touch controls. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
+actions under the text beside the cover. Below that, use the whole row for touch controls. Continue
+shows disclosed progress below the title. A personal book opens through the
+[reader destination](../../books/reader/README.md#chapter-contents-and-publication-selection).
+Keep the public work address for sharing and item actions. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.

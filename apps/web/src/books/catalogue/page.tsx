@@ -12,6 +12,7 @@ import { m } from '../../paraglide/messages.js';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
+import { BookSample, useCatalogueLinks } from './book-sample';
 import { useBookLookup, type BookLookup } from './isbn-intake-view';
 import { catalogueIsbn } from './isbn-intake';
 import { bookDiscoveryHref, type BookCatalogueChoice } from './model';
@@ -34,8 +35,9 @@ function BookSearch({
   locale,
   choices,
   guest,
+  sample,
   ...lookup
-}: { locale: Locale; choices: readonly NamedChoice[]; guest: boolean } & BookLookup) {
+}: { locale: Locale; choices: readonly NamedChoice[]; guest: boolean; sample: boolean } & BookLookup) {
   const queryId = useId();
   const typeId = useId();
   const options = { locale };
@@ -106,7 +108,7 @@ function BookSearch({
         className={
           inHeader
             ? undefined
-            : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
+            : 'col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
         }
       >
         {inHeader ? (
@@ -168,6 +170,9 @@ function BookSearch({
         )}
       </form>
       {results}
+      {sample && kind === 'schema:Book' && !query.trim() && !results && !exact && (
+        <BookSample locale={locale} label={selectedLabel!} />
+      )}
     </>
   );
 }
@@ -223,14 +228,17 @@ export function BookCataloguePage({
   locale,
   choices,
   host,
+  catalogue = false,
   ...lookup
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
   host?: BooksZone;
+  catalogue?: boolean;
 } & BookLookup) {
   const options = { locale: locale as never };
   const session = useSession();
+  const navigation = useCatalogueLinks('browse-by-type');
   const named = choices.map((choice): NamedChoice =>
     choice.label && choice.label !== choice.type
       ? { ...choice, label: choice.label }
@@ -238,9 +246,10 @@ export function BookCataloguePage({
   );
   const ready = named.filter((choice) => choice.state === 'ready');
   const searchLocale = locales.find((candidate) => candidate === locale);
-  const discover = host?.kind === 'builtin' && ready.some(({ type }) => type === 'schema:Book');
+  const builtin = host?.kind === 'builtin' && ready.some(({ type }) => type === 'schema:Book');
+  const discover = builtin && !catalogue && !lookup.initialIsbn;
   return (
-    <section className="mx-auto min-w-0 max-w-5xl space-y-3" data-slot="book-catalogue">
+    <section className="@container/catalogue mx-auto min-w-0 max-w-5xl space-y-3" data-slot="book-catalogue">
       <PageHeading className="text-2xl sm:text-3xl">{m.rw_home_books({}, options)}</PageHeading>
       {host?.kind === 'unavailable' && (
         <div role="status" className="space-y-2">
@@ -255,39 +264,39 @@ export function BookCataloguePage({
           {m.books_discovery_return({}, options)}
         </a>
       )}
-      {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
-        <BookSearch
-          key={ready.map(({ type }) => type).join('|')}
-          locale={searchLocale}
-          choices={ready}
-          guest={session.state === 'signed-out'}
-          {...lookup}
-        />
-      )}
-      {discover && (
-        <>
-          <BooksZoneBar builtin />
-          <BookInterests />
-        </>
-      )}
-      {named.length > 0 && (
-        <ul
-          id="book-catalogue-types"
-          className="min-w-0 scroll-mt-20 divide-y border-y"
-          data-slot="book-catalogue-types"
-          aria-label={m.books_catalogue_title({}, options)}
-        >
-          {named.map((choice) => (
-            <TypeRow key={choice.type} locale={locale} choice={choice} />
-          ))}
-        </ul>
-      )}
+      {builtin && <BooksZoneBar builtin catalogue={!discover} />}
+      <div className="grid min-w-0 items-start gap-3 @min-[42rem]/catalogue:has-[[data-slot=book-catalogue-sample]]:grid-cols-[minmax(0,1.7fr)_minmax(16rem,1fr)] @min-[42rem]/catalogue:gap-x-8">
+        {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
+          <BookSearch
+            key={JSON.stringify([ready.map(({ type }) => type), lookup.initialIsbn])}
+            locale={searchLocale}
+            choices={ready}
+            sample={!discover}
+            guest={session.state === 'signed-out'}
+            {...lookup}
+          />
+        )}
+        {discover && <BookInterests />}
+        {named.length > 0 && (!discover || ready.length !== named.length) && (
+          <ul
+            {...navigation}
+            id="book-catalogue-types"
+            className="min-w-0 scroll-mt-20 divide-y border-y"
+            data-slot="book-catalogue-types"
+            aria-label={m.books_catalogue_title({}, options)}
+          >
+            {named.map((choice) => (
+              <TypeRow key={choice.type} locale={locale} choice={choice} />
+            ))}
+          </ul>
+        )}
+      </div>
       {choices.some((choice) => choice.state === 'unavailable') && (
         <a className={bookLinkClass} href={`/${locale}/books`}>
           {m.books_catalogue_retry({}, options)}
         </a>
       )}
-      {named.length > 0 && (!discover || session.state === 'signed-in') && (
+      {named.length > 0 && !discover && (!builtin || session.state === 'signed-in') && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-1" data-slot="book-catalogue-personal">
           {session.state !== 'signed-in' ? (
             <a

@@ -5,10 +5,11 @@ import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { creditLabel, targetPeers } from './credit-fields';
+import { creditLabel } from './credit-fields';
 import { m } from '../../paraglide/messages.js';
 import { screenName, screenTarget, type ScreenItem } from './screen-profile';
-import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
+import { reviewedTargetReading } from './draft-target-reading';
+import { StatementReadingProvider, useStatementReading } from './statement-reading';
 import { StatementSummary, StatementTechnicalDetails } from './statement-summary';
 
 const rowClass =
@@ -43,29 +44,9 @@ export function ScreenCreateReview({
       label: screenName(release, property, locale),
     })),
   );
-  const reading = useStatementReading();
-  // Resolve each prepared part independently, including role qualifiers and copied sources.
-  const draftReading: StatementReadingPort = {
-    renderValue(props) {
-      const { property, value } = props.snak;
-      if (property.data_type !== 'wikibase-item' || value.type !== 'value' || typeof value.content !== 'string')
-        return reading.renderValue(props);
-      const id = value.content;
-      const target = picked[id];
-      const type = target?.types.find((type) => screenTarget(release, property.id, type));
-      const named = !!target?.title && !!type;
-      const related = named ? { [id]: { labels: { [locale]: target.title }, type } } : {};
-      const content = reading.renderValue({ ...props, related });
-      const peers = targetPeers(target);
-      if (named && !peers.length) return content;
-      return (
-        <span className="flex flex-wrap items-center gap-x-2">
-          {content}
-          <ResourceIdentifier value={id} peers={peers} locale={locale} />
-        </span>
-      );
-    },
-  };
+  const draftReading = reviewedTargetReading(useStatementReading(), picked, locale, (property, type) =>
+    screenTarget(release, property, type),
+  );
   const title = m.screen_profile_review_title({}, o);
   const typeTitle = m.screen_profile_review_type({}, o);
   const open = m.screen_profile_review_open({}, o);
@@ -148,8 +129,8 @@ export function ScreenCreateReview({
       )}
       <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)}>
         <p>
-          {typeTitle} · <code>{item.type}</code> · {m.screen_profile_review_type_language({}, o)} ·{' '}
-          {typeLabel.lang || locale}
+          {typeTitle} · <ResourceIdentifier value={item.type} label={typeTitle} locale={locale} full /> ·{' '}
+          {m.screen_profile_review_type_language({}, o)} · {typeLabel.lang || locale}
         </p>
         {facts.map(({ statement, id }) => (
           <StatementTechnicalDetails key={id} statement={statement} release={release} locale={locale} />

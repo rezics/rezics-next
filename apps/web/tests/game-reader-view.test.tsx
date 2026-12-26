@@ -520,6 +520,10 @@ test('inspection keeps each native association and its rank, qualifier and refer
     ])
       expect(panel.textContent).toContain(value);
     expect(panel.textContent).toContain(m.release_fidelity_historical());
+    const row = panel.closest('[data-slot="game-release-membership"]')!;
+    const addresses = [...row.querySelectorAll('button code')].map((code) => code.textContent);
+    expect(addresses.filter((value) => value === first.statement)).toHaveLength(1);
+    expect(addresses.filter((value) => value === first.assertion!.rezics.release)).toHaveLength(1);
     expect(readingText(panel)).not.toContain('Trial 0.8');
     await mounted.disclose(m.game_reader_evidence(), panel);
     expect(readingText(panel)).toContain('Trial 0.8');

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { readBookSubjects, bookSubjectPageSize } from '../books/book-subjects-read';
 import { getLocale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
+import { m } from '../paraglide/messages.js';
 import { subjectHref } from './subject-href';
 
 export type Labels = ReadonlyMap<string, string>;
@@ -29,16 +31,20 @@ export function useSubjectLabels(ids: string[]): Labels {
   return labels?.signature === signature ? labels.values : new Map();
 }
 
-export function SubjectLink({ id, labels, fallback }: { id: string; labels: Labels; fallback: string }) {
-  const label = labels.get(id);
+export function SubjectLink({ id, labels, fallback }: { id: string; labels: Labels; fallback?: string }) {
+  const named = labels.get(id)?.trim();
+  const label = named && named !== id ? named : undefined;
   const locale = getLocale();
   const href = label ? subjectHref({ id, label }, locale).href : '/' + locale + '/subjects/' + encodeURIComponent(id);
   return (
-    <a
-      href={href}
-      className="ui-touch-target inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-    >
-      {label ?? fallback}
-    </a>
+    <>
+      <a
+        href={href}
+        className="ui-touch-target inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        {label ?? fallback ?? m.subject_value_unlabelled()}
+      </a>
+      {!label && !fallback && <ResourceIdentifier value={id} label={m.subject_value_unlabelled()} />}
+    </>
   );
 }

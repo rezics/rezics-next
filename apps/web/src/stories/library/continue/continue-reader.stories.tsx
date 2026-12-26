@@ -190,7 +190,9 @@ export const RegionNavigation: Story = {
     await canvas.findByRole('link', { name: m.home_continue_label({ title: longTitle }) });
     const more = canvas.getByRole('link', { name: m.library_more() }) as HTMLAnchorElement;
     const bounds = await target(more);
-    const heading = canvas.getByRole('heading', { level: 2, name: m.home_continue_heading() }).getBoundingClientRect();
+    const heading = canvas
+      .getByRole('heading', { level: 2, name: m.library_progress_index_list_heading() })
+      .getBoundingClientRect();
     expect(bounds.left >= heading.right || bounds.top >= heading.bottom || heading.top >= bounds.bottom).toBe(true);
     await follow(more, `/${getLocale()}/library/continue`);
     await rowControls(canvasElement);

@@ -621,7 +621,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const rows = activeBookList === 'empty' ? [] : [...searchEntries(input)];
     if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
       return { status: 409, code: 'search_restart_required' };
-    const split = activeBookList === 'sparse' ? 1 : 6;
+    const split = activeBookList === 'sparse' ? 1 : Math.min(input.limit ?? 6, 6);
     selected = input.cursor ? rows.slice(split) : rows.slice(0, split);
     next = !input.cursor && rows.length > selected.length ? bookReviewCursor : null;
   }

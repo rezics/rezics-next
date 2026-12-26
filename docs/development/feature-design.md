@@ -201,11 +201,30 @@ Use the underlying identity for the action even when a label changes.
 
 ### Comparing identifiers
 
-Use the [shared identifier](../../packages/ui/README.md#identifiers) where a reader must distinguish or
-copy disclosed records. Keep names and recognizable slugs readable. Show enough of an opaque identifier
-to distinguish nearby records even when they share a prefix. Let readers inspect the exact value and copy
-it independently. Show the full value upfront when a decision depends on verifying it. An abbreviated
-label is only for display. Use the original value for navigation, selection and writes.
+Decide separately whether someone needs a reference here, how much of it they need to see and how
+prominent it should be. A resource can have a permanent address without displaying its internal ID.
+This applies to management and authoring tools as well as reading.
+
+- Lead with the name, the current state and the decision. Distinguish similar records with facts people
+  recognize, such as an edition, date, handle or shelf location. Leave out an ID that changes no choice.
+  Compare a full list on a phone. A dedicated ID row, column or copy button repeated on every item can
+  displace the facts someone came for, even when each code is short.
+- If someone still needs to distinguish instances or regularly copies the reference, place the
+  [shared identifier](../../packages/ui/README.md#identifiers) beside its subject. Use the shortest
+  unambiguous context. Omit a repeated “Item ID” label when the item is clear. Name the references
+  when several compete, such as an order and a refund.
+- Put occasional references in existing details, receipts or resource actions. Keep the full value in
+  view when someone needs to verify it before acting. Preserve meaningful names, handles, currency codes
+  and published identifiers such as ISBNs. An abbreviated display never grants access or redacts a secret.
+- Carry a selected object through a task and show what was chosen. Offer an authorized picker or search
+  when a choice is open. Support pasting a link or an exact ID where useful. Recheck the target before
+  committing. A failed lookup must leave a way to retry or change the choice without acting on stale data.
+  Do not ask the person to move foreign keys between screens.
+
+Apply the same judgment to revisions, enum values and storage units. A wallet entry leads with the
+movement and amount. A seller selects the item, asset and price in the asset's display units. Keep
+precision, permission checks, history, recovery and the original values for navigation, copying, exports
+and writes. Explain unavailable data and uncertain outcomes where they affect the next action.
 
 ### Resource link previews
 
@@ -353,6 +372,15 @@ For each visible element, ask what a person would miss if it disappeared here. K
 choose, act or avoid a consequential mistake. Weigh the cost of repetition across a full list and the space it
 takes from primary content on a phone. Review the populated page alongside the destination. Available data,
 component slots and existing assertions carry no display requirement of their own.
+
+Check the action against its destination. An explicit **Continue reading** opens the saved text.
+A preferred default applies to an unlabelled book open. Describe an alternative honestly when a
+choice remains. Keep the return tied to the originating item. When a choice removes that item from
+the view, explain what changed without resetting the reader's filters.
+
+Keep a date with the event it describes. A reply belongs to its parent even in a time-ordered list.
+For elapsed activity use a compact age and make the exact time available. Preserve precise dates
+where the time determines a decision, such as a deadline or a publication schedule.
 
 Before adding a visible element, identify the decision it supports, what disappears if it is removed,
 the installed component that owns that decision and when the reader needs it. Compare the resting view

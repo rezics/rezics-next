@@ -154,6 +154,11 @@ export function KnowledgeRestorePanel({
             tabIndex={-1}
             className="min-w-0 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
+            {'title' in restore && (
+              <p className="font-medium [overflow-wrap:anywhere]">
+                <bdi>{restore.title}</bdi>
+              </p>
+            )}
             {busy ? <p role="status">{m.knowledge_restore_preparing({}, options)}</p> : null}
             {restore.phase === 'error' ? <p role="alert">{failureMessage(restore.reason, locale, bytes)}</p> : null}
             {restore.phase === 'review' ? (
@@ -163,7 +168,9 @@ export function KnowledgeRestorePanel({
                     ? m.knowledge_restore_document_preview({}, options)
                     : m.knowledge_restore_notebook_preview({}, options)}
                 </h3>
-                <p className="font-medium">{restore.preview.title}</p>
+                <p className="font-medium [overflow-wrap:anywhere]">
+                  <bdi>{restore.preview.title}</bdi>
+                </p>
                 {restore.preview.kind === 'document' ? (
                   <>
                     <dl className="flex flex-wrap gap-x-6 gap-y-2">

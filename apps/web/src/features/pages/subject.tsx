@@ -143,7 +143,7 @@ import { BookContentsFormats } from './book-contents-formats';
 import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
-import { bookContentsChaptersFragment } from './subject-visit-return';
+import { bookContentsChaptersFragment, bookContentsFragment } from '../../books/reader/book-link';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -2465,6 +2465,10 @@ export function SubjectPage({
             spoiler={publicationReader.spoilerLevel}
             workReturn={bookContentsReturn}
             onlineFirst={returningToBookChapters}
+            locate={
+              !chapterFocus(currentAddress) &&
+              (returningToBookChapters || currentAddress.endsWith(bookContentsFragment))
+            }
             onlineOnly={
               ['schema:Book', 'schema:PublicationVolume', 'bf:Instance'].includes(bookRead.subject.type) &&
               profileRelationWindows(page).every(

@@ -1,3 +1,4 @@
+import { audienceLabel } from './record-audience';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
@@ -106,8 +107,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Folders,
   History,
-  Library,
   LockKeyhole,
   Plus,
   Settings2,
@@ -1903,9 +1904,6 @@ function SubjectLibrarySlotView({
 
   const canChooseState =
     data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted;
-  const continuing = entry
-    ? stateOptions.some(({ id, role }) => id === entry.state && role === 'active')
-    : reading?.resume;
   const readAction = reading && (
     <a
       data-book-action="read"
@@ -1917,7 +1915,11 @@ function SubjectLibrarySlotView({
       )}
     >
       <BookOpen aria-hidden className="size-4" />
-      {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
+      {reading.kind === 'resume'
+        ? m.book_reader_checkpoint_resume()
+        : reading.kind === 'contents'
+          ? m.book_reader_contents()
+          : m.book_subject_read()}
     </a>
   );
   const showChooser =
@@ -2035,7 +2037,7 @@ function SubjectLibrarySlotView({
         'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
       )}
     >
-      <Library aria-hidden className="size-4" />
+      <Folders aria-hidden className="size-4" />
       <span className="min-w-0 wrap-anywhere">{collectionsTitle}</span>
     </Button>
   );
@@ -2307,7 +2309,8 @@ function SubjectLibrarySlotView({
           className="flex flex-wrap items-center justify-center gap-x-2 text-sm"
         >
           <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
-            {m.library_subject_state_saved({ state: savedState.label.text })}
+            <span>{m.library_subject_state_saved({ state: savedState.label.text })}</span>
+            {savedEntry?.audience && <span className="whitespace-nowrap"> · {audienceLabel(savedEntry.audience)}</span>}
           </p>
           {quick && (
             <Exposure operation="library_entry.list">

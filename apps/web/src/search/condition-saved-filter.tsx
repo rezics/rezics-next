@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ConditionPresetInspection, ConditionPresetName } from './condition-preset';
-import { presetText, type ConditionPresetCatalogue } from './condition-preset-model';
+import type { ConditionPresetCatalogue } from './condition-preset-model';
 import type { FilterDocument } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -110,10 +110,9 @@ function SavedFilterPicker({ catalogue, value, locale, canSelect, onSelect }: Pi
                     {m.condition_saved_filter_unavailable_reference({ id: selected }, options)}
                   </SelectItem>
                 )}
-                {choices.map(({ id, text, lang }) => (
+                {choices.map(({ id, lang }) => (
                   <SelectItem key={id} value={id} lang={lang}>
-                    {presetText(text)}
-                    {text !== id ? ` (${id})` : ''}
+                    {catalogue.display(id)}
                   </SelectItem>
                 ))}
               </SelectGroup>

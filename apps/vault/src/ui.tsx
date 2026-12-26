@@ -124,9 +124,9 @@ export function Prompt({
   );
 }
 
-export function DeviceIdentity({ device, label }: { device: string; label?: string }) {
+export function DeviceIdentity({ device, label }: { device: string; label: string }) {
   return (
-    <NativeDisclosure label={label || text.deviceId}>
+    <NativeDisclosure label={label}>
       <Value label={text.deviceId} value={device} />
     </NativeDisclosure>
   );

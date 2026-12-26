@@ -1,6 +1,7 @@
 import { useSearchLibraryActionHost } from './library-action-port';
 import { SaveSearchFeed } from '../feeds/search-editor';
 import { websiteSignInHref } from '../session/return-target';
+import { ResourceIdentifier } from '../resource-identifier';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
@@ -105,6 +106,7 @@ import type { BookSearchPresentation, SearchPageData } from './search-query-cont
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
 import { searchStateWithoutScope } from './search-scope-restart';
+import { namedKinds } from './kind-choice';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
@@ -128,7 +130,7 @@ import {
 } from './language-refinement';
 import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
 import { sessionCsrfToken, useSession } from '../session/query';
-import { searchSessionOwner } from './search-session-owner';
+import { searchSessionOwner, searchSessionSubject } from './search-session-owner';
 import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
@@ -576,6 +578,7 @@ export function SearchPage({
   const [revertedKey, setRevertedKey] = useState<string>();
   const [revertVersion, setRevertVersion] = useState(0);
   const conditionDraftState = useRef<ConditionEditorDraftState | undefined>(undefined);
+  const [editingResource, setEditingResource] = useState(false);
   const conditionDraftOwner = JSON.stringify([stateKey, session, data?.conditionMetadata?.digest]);
   const retainedConditionOwner = useRef(conditionDraftOwner);
   if (retainedConditionOwner.current !== conditionDraftOwner) {
@@ -695,22 +698,22 @@ export function SearchPage({
       },
       { geo: committedState.geo },
     );
+  const kindLabels = namedKinds(
+    discovery?.status === 'ready' ? discovery.page.kinds : undefined,
+    committedState.kinds ?? [],
+    locale,
+  );
   for (const kind of committedState.kinds ?? []) {
-    const choice =
-      discovery?.status === 'ready' ? discovery.page.kinds.values.find((entry) => entry.id === kind) : undefined;
-    const kindLabel = choice ? localizedLabel(choice.labels, locale) : undefined;
+    const kindLabel = kindLabels.get(kind)!;
     const description = pickText(bundledTypeDescriptions(kind) ?? {}, locale);
     add(
       `kind:${kind}`,
-      kind === type && committedState.kinds?.length === 1 && kindLabel?.lang === locale && kindLabel.text.trim()
-        ? m.search_kind_navigation_only({ type: kindLabel.text }, options)
-        : `${m.search_result_kind({}, options)}: ${label(
-            choice?.labels,
-            m.search_constraint_identity_kind_unavailable({}, options),
-          )}`,
+      kind === type && committedState.kinds?.length === 1 && kindLabel.lang === locale && !kindLabel.unnamed
+        ? m.search_kind_navigation_only({ type: kindLabel.name }, options)
+        : m.search_result_kind({}, options) + ': ' + (kindLabel.unnamed ? kindLabel.text : kindLabel.name),
       { ...committedState, kinds: committedState.kinds?.filter((value) => value !== kind) },
       { kind },
-      kindLabel?.lang,
+      kindLabel.lang,
       description.text,
       description.lang ?? undefined,
     );
@@ -957,9 +960,10 @@ export function SearchPage({
   // Do not revive an earlier preview after undoing an edit or dismissing the editor.
   useLayoutEffect(() => {
     setPreview(undefined);
-  }, [previewKey, rangeDraftState, draft]);
+  }, [previewKey, rangeDraftState, draft, editingResource]);
   const canPreview =
     !!editor &&
+    !editingResource &&
     data?.recovery?.status !== 'loading' &&
     hasResultSearchIntent(pendingRequest) &&
     !invalidRanges.length &&
@@ -1144,7 +1148,7 @@ export function SearchPage({
       event.preventDefault();
       return;
     }
-    if (composition.isComposing() || (editor && !editor.validate())) {
+    if (editingResource || composition.isComposing() || (editor && !editor.validate())) {
       event.preventDefault();
       return;
     }
@@ -1284,8 +1288,9 @@ export function SearchPage({
               {showScope && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {showScope.kind === 'realm'
-                    ? m.search_context_scope_realm({ id: showScope.id }, options)
-                    : m.search_context_scope_collection({ id: showScope.id }, options)}
+                    ? m.realm_resource_label({}, options)
+                    : m.library_following_kind_collection({}, options)}{' '}
+                  <ResourceIdentifier value={showScope.id} locale={locale} />
                 </p>
               )}
             </div>
@@ -1542,13 +1547,20 @@ export function SearchPage({
       ))}
       {(!kindDirectory || !data?.queryState) && (
         <RetainedKindSelections
-          selected={draft.kinds ?? []}
-          loaded={[]}
-          known={[
-            ...(kindDirectory?.initial.values ?? []),
-            ...(kindDirectory?.initial.omitted ?? []),
-            ...(result?.kinds?.values ?? []),
-            ...(result?.kinds?.omitted ?? []),
+          rows={[
+            ...namedKinds(
+              {
+                values: [],
+                omitted: [
+                  ...(kindDirectory?.initial.values ?? []),
+                  ...(kindDirectory?.initial.omitted ?? []),
+                  ...(result?.kinds?.values ?? []),
+                  ...(result?.kinds?.omitted ?? []),
+                ],
+              },
+              draft.kinds ?? [],
+              locale,
+            ).values(),
           ]}
           locale={locale}
           hydrated={hydrated}
@@ -1759,8 +1771,10 @@ export function SearchPage({
             <ConditionEditor
               key={`${stateKey}-${revertVersion}`}
               draftState={conditionDraftState}
+              onResourceEditing={setEditingResource}
               onDraftInput={() => setDraft((previous) => ({ ...previous }))}
               requestIdentity={JSON.stringify([stateKey, session])}
+              requestResources={{ viewer: searchSessionSubject(session) }}
               value={draft.condition}
               onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
               metadata={data?.conditionMetadata}
@@ -1818,7 +1832,12 @@ export function SearchPage({
           !standalone && !editor && 'lg:static',
         )}
       >
-        <Button type="submit" className="ui-touch-target" aria-describedby={`${applyDescriptionId}-${surface}`}>
+        <Button
+          type="submit"
+          disabled={editingResource}
+          className="ui-touch-target"
+          aria-describedby={`${applyDescriptionId}-${surface}`}
+        >
           {editor ? m.search_submit({}, options) : filterCopy.apply}
         </Button>
         {editor && (

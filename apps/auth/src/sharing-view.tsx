@@ -1,5 +1,5 @@
+import { AccountDisclosure } from './private-account';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { ArrowLeft, BookOpen, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -10,7 +10,7 @@ import { useInterfaceLocale } from './locale-observation';
 import { m } from './paraglide/messages.js';
 import { sharingMessages } from './sharing-messages';
 import { AppMark } from './connected-app-row';
-import { PermissionAccount, type PermissionActor } from './permission-identity';
+import { ClientIdentifier, PermissionAccount, type PermissionActor } from './permission-identity';
 import type { SharingGrant, SharingTransport } from './sharing-request';
 import type { ConsentReviewOperation } from './security-inventory';
 import { useSharing } from './sharing-session';
@@ -93,14 +93,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
               <p role="status">{m.auth_inventory_loading()}</p>
             ) : view.kind === 'ready' ? (
               <>
-                <details key={view.account_id} className="text-sm">
-                  <NativeDisclosureSummary className="auth-disclosure">
-                    {m.auth_home_account_id()}
-                  </NativeDisclosureSummary>
-                  <code dir="ltr" className="select-all">
-                    {view.account_id}
-                  </code>
-                </details>
+                <AccountDisclosure accountId={view.account_id} />
                 {view.grants.length ? (
                   <ItemGroup aria-label={t.heading}>
                     {view.grants.map((grant) => (
@@ -242,9 +235,7 @@ function SharingOutcome({
           <AppMark id={client_id} />
           <div className="grid min-w-0">
             <bdi>{name}</bdi>
-            <code className="select-all text-xs" dir="ltr">
-              {client_id}
-            </code>
+            <ClientIdentifier id={client_id} peers={view.grants.map((row) => row.client_id)} />
           </div>
         </div>
       ) : null}
@@ -286,20 +277,22 @@ function Grant({
     <Item className="border-border p-4 sm:p-5" role="listitem" aria-labelledby={title}>
       <ItemContent className="min-w-0 gap-3">
         <div className="grid gap-1">
-          <Title
-            id={title}
-            ref={summary}
-            tabIndex={-1}
-            className={authFocusClass + ' flex items-center gap-3 scroll-mt-8 font-semibold text-lg'}
-          >
-            <AppMark id={grant.client_id} />
-            <bdi dir="auto">{grant.name}</bdi>
-          </Title>
-          <div id={title + '-client'} className="text-sm text-muted-foreground">
-            {m.auth_owned_identifier()}{' '}
-            <code dir="ltr" className="block select-all text-xs text-foreground sm:inline">
-              {grant.client_id}
-            </code>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <Title
+              id={title}
+              ref={summary}
+              tabIndex={-1}
+              className={authFocusClass + ' flex items-center gap-3 scroll-mt-8 font-semibold text-lg'}
+            >
+              <AppMark id={grant.client_id} />
+              <bdi dir="auto">{grant.name}</bdi>
+            </Title>
+            <span id={title + '-client'}>
+              <ClientIdentifier
+                id={grant.client_id}
+                peers={session.view.kind === 'ready' ? session.view.grants.map((row) => row.client_id) : undefined}
+              />
+            </span>
           </div>
           <p className="text-sm">
             {t.until} <time dateTime={grant.expires_at}>{time.format(new Date(grant.expires_at))}</time>

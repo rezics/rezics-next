@@ -32,6 +32,9 @@ retain their authority over facts, privacy, activation and budgets.
 ## Visiting the Books Zone
 
 With no `BOOKS_ZONE_ID` binding the built-in Books Zone uses the public catalogue.
+**Discover** opens the reader's shelves. **Catalogue** opens the separate directory of
+works, series and editions with a public preview. Both views keep title and ISBN lookup
+available. [Built-in navigation](../apps/web/src/books/catalogue/README.md#discovery-and-reading)
 A deployment can instead bind the shortcut to a single native Zone UUID. Its anonymous
 record must match the ID, be public, disclose a home route and have a unique role. The shortcut
 replaces the current history entry with that canonical Zone address. The composed page owns Search,

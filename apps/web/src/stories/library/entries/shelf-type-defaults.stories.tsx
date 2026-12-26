@@ -7,6 +7,7 @@ import { withShelfAdvice, type ShelfPreferences } from '../../../settings/prefer
 import { SettingsSessionContext, SettingsSessionOwner } from '../../../settings/settings-session-owner';
 import { sessionQuery } from '../../../session/query';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { chooseSelectValue } from '../../support/select-option';
 import { m } from '../../../paraglide/messages.js';
 
 const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000701';
@@ -90,8 +91,9 @@ function Editor() {
 
 const inspect = async (canvasElement: HTMLElement, type: string) => {
   const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByText(m.settings_shelf_types_heading(), { selector: 'summary' }));
   await userEvent.click(canvas.getByRole('button', { name: m.settings_shelf_types_load() }));
-  await userEvent.selectOptions(await canvas.findByRole('combobox', { name: m.settings_shelf_type() }), type);
+  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.settings_shelf_type() }), type);
   return canvas;
 };
 export const Inherited: Story = {

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { Website } from './website';
+import { realms } from './fixtures';
 
 const meta = {
   title: 'Website integration/Web clipper',
@@ -59,6 +60,25 @@ export const PublicDiscussion: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Read public discussions' }));
     const passage = await canvas.findByRole('button', { name: 'Find quoted passage' });
     passage.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const ChooseRealm: Story = {
+  name: 'Choose between same-name Realms',
+  args: { visit: 'discussion' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText(/^Linked Subject/));
+    await userEvent.click(canvas.getByText('Discuss this Subject'));
+    const composer = () => canvas.queryByRole('link', { name: 'Open composer' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Choose a Realm' }));
+    await expect(composer()).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Browse public Realms' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'More public Realms' }));
+    const choices = await canvas.findAllByRole('button', { name: /Choose Tide tables/ });
+    await expect(choices).toHaveLength(2);
+    await expect(choices[1]).not.toHaveAccessibleName(choices[0]!.getAttribute('aria-label')!);
+    await userEvent.click(choices[1]!);
+    await expect(composer()?.getAttribute('href')).toContain('/publish/' + realms[2]!.id + '/discussion');
   },
 };
 

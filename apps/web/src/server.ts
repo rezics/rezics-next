@@ -36,6 +36,7 @@ import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { scriptRelease, scriptReleasePath } from './features/pages/script-release.server';
+import { connectChoices, connectChoicesPath } from './features/pages/connect-choices.server';
 import { connectDiscussions, connectDiscussionsPath } from './features/pages/connect-discussions.server';
 import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
 import {
@@ -460,13 +461,22 @@ async function fetchRequest(request: Request): Promise<Response> {
       )
     );
   }
-  if (url.pathname === connectDiscussionsPath || url.pathname === scriptReleasePath) {
+  if (
+    url.pathname === connectDiscussionsPath ||
+    url.pathname === connectChoicesPath ||
+    url.pathname === scriptReleasePath
+  ) {
     const refused = await limitRead(
       request,
       env as typeof env & ReadRateLimitEnv,
       'connect:' + (request.headers.get('CF-Connecting-IP') ?? ''),
     );
-    const read = url.pathname === connectDiscussionsPath ? connectDiscussions : scriptRelease;
+    const read =
+      url.pathname === connectDiscussionsPath
+        ? connectDiscussions
+        : url.pathname === connectChoicesPath
+          ? connectChoices
+          : scriptRelease;
     return refused ?? read(request, () => kernelClient('en'));
   }
   if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {

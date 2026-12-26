@@ -1,4 +1,5 @@
-import { ChevronDownIcon } from 'lucide-react';
+import { ActivityTime } from '@rezics/ui/relative-time';
+import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
   useCallback,
@@ -65,10 +66,12 @@ function CurrentHostedCheckpointBooks(props: Props) {
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);
+  const origin = preview ? savedChapterOrigin(router) : undefined;
+  const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
   useLayoutEffect(() => {
     const previous = savedChapterOrigin(router);
     const page = previous && previous.current(client, locale, observer.read().subject) ? previous.page : undefined;
-    return controller.start(page);
+    return controller.start(page ?? undefined);
   }, [controller, router, client, locale, observer]);
   useLayoutEffect(() => {
     if (snapshot.busy) return;
@@ -109,6 +112,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
     <HostedCheckpointBooksView
       {...props}
       checkChapter={checkChapter}
+      returningTo={returningTo}
       listRef={list}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
@@ -188,6 +192,7 @@ export function HostedCheckpointBooksView({
   openChapter,
   checkChapter,
   listRef,
+  returningTo,
 }: Props & {
   snapshot: HostedCheckpointWindowSnapshot;
   actions?: Actions;
@@ -195,6 +200,7 @@ export function HostedCheckpointBooksView({
   openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
   checkChapter?: CheckChapter;
   listRef?: Ref<HTMLUListElement>;
+  returningTo?: string | undefined;
 }) {
   const options = { locale };
   const { result } = snapshot;
@@ -273,9 +279,15 @@ export function HostedCheckpointBooksView({
   if (preview && empty && !continuation && !requested) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
+  // A narrow shelf leads with one readable save. A live return can point at another row
+  // after a save, reordering, or a change from a wide to a narrow window.
+  const latest = items.find((item) => item.availability === 'available') ?? items[0];
+  const featured =
+    (returningTo && items.find((item) => item.availability === 'available' && item.subjectId === returningTo)) ||
+    latest;
   if (preview === 'books') {
-    const item = items.find((entry) => entry.availability === 'available');
-    if (!item) return null;
+    const item = featured;
+    if (!item || item.availability !== 'available') return null;
     const language = item.bodyLanguage ?? item.resolvedLanguage;
     return (
       <ul ref={listRef} className="min-w-0 border-b">
@@ -318,7 +330,7 @@ export function HostedCheckpointBooksView({
         )
           focusIntent.current = null;
       }}
-      className={`min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
+      className={`@container/checkpoints min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
     >
       <div className={compactNotice ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-x-4'}>
         {preview && result.state === 'loaded' && (items.length > 1 || continuation) ? (
@@ -350,7 +362,7 @@ export function HostedCheckpointBooksView({
           ref={listRef}
           className={
             preview
-              ? 'grid min-w-0 gap-x-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]'
+              ? 'grid min-w-0 gap-x-5 @min-[48rem]/checkpoints:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]'
               : 'grid min-w-0 gap-x-8 lg:grid-cols-2'
           }
         >
@@ -366,7 +378,13 @@ export function HostedCheckpointBooksView({
                     ? `${item.subjectId}:${item.revision}:${index}`
                     : `withheld:${index}`
                 }
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 border-b last:border-0 lg:last:border-b"
+                className={`min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 ${
+                  preview
+                    ? item === featured || open
+                      ? 'grid'
+                      : 'hidden focus-within:grid @min-[48rem]/checkpoints:grid'
+                    : 'grid border-b last:border-0 lg:last:border-b'
+                }`}
               >
                 {item.availability === 'available' ? (
                   <>
@@ -379,7 +397,7 @@ export function HostedCheckpointBooksView({
                     >
                       <span className="min-w-0 flex-1">
                         <bdi
-                          className="block font-medium leading-snug text-destination group-hover:underline"
+                          className="block font-semibold leading-snug text-foreground group-hover:underline"
                           lang={item.work?.language ?? language}
                         >
                           {item.work?.value ?? item.title}
@@ -393,20 +411,21 @@ export function HostedCheckpointBooksView({
                             </>
                           ) : null}
                         </span>
-                        {(!item.work || !preview || item.hasSavedPosition) &&
-                        Number.isFinite(Date.parse(item.activityAt)) ? (
-                          <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <span className="inline-flex items-center gap-1 font-medium text-destination">
+                            <BookOpenIcon aria-hidden className="size-4" />
                             {item.hasSavedPosition
-                              ? m.book_reader_checkpoint_details({}, options)
-                              : m.library_hosted_chapter_start({}, options)}{' '}
-                            ·{' '}
-                            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                              Date.parse(item.activityAt),
-                            )}
-                          </time>
-                        ) : null}
-
-                        <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
+                              ? m.book_reader_checkpoint_resume({}, options)
+                              : m.library_hosted_chapter_start({}, options)}
+                          </span>
+                          {(!preview || !item.work) && (
+                            <ActivityTime
+                              value={item.activityAt}
+                              locale={locale}
+                              className="text-xs text-muted-foreground"
+                            />
+                          )}
+                        </span>
                       </span>
                     </a>
                     {checkChapter && actions ? (

@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { ResourceDetails } from '../../resource-details';
@@ -222,17 +223,7 @@ function AddonProfileLive({
                 <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
               </div>
               <dl className="grid min-w-0 gap-3 py-2">
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>
-                  <dd>
-                    <code
-                      tabIndex={0}
-                      className="block max-w-full select-text whitespace-normal [overflow-wrap:anywhere]"
-                    >
-                      {addonType}
-                    </code>
-                  </dd>
-                </div>
+                <IdentifierDetail label={m.profile_work_reference_type({}, o)} value={addonType} locale={locale} />
               </dl>
             </ResourceDetails>
           </div>
@@ -346,9 +337,13 @@ function AddonProfileLive({
                     )}
                     {read.work && (
                       <ResourceDetails label={m.profile_work_reference_details({}, o)} locale={locale}>
-                        <code tabIndex={0} className="block select-text wrap-anywhere">
-                          {read.work.subject.id}
-                        </code>
+                        <dl>
+                          <IdentifierDetail
+                            label={m.profile_work_reference_subject({}, o)}
+                            value={read.work.subject.id}
+                            locale={locale}
+                          />
+                        </dl>
                       </ResourceDetails>
                     )}
                   </ContentItemFrame>

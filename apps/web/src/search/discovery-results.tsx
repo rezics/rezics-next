@@ -158,11 +158,13 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   librarySignedIn,
+  scopeType,
   creditRoleLabels,
   emptyAction,
 }: {
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
+  scopeType?: string | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
   locale: string;
@@ -308,6 +310,7 @@ export function DiscoveryResults({
                 as="div"
                 repeatedTitles={repeatedTitles}
                 librarySignedIn={librarySignedIn}
+                scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={{
                   id: hit.key.id,

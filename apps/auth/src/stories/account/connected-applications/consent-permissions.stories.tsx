@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useMemo } from 'react';
 import { SecurityInventory, type InventorySource } from '../../../security-inventory-view';
 import type { GrantedConsent, InventoryPage } from '../../../security-inventory';
@@ -306,6 +307,7 @@ export const Restricted = {
     if (canvasElement.querySelector('[data-review-client]')) throw new Error('Restricted grants are read-only');
   },
 };
+const relatedClients = [bookClub, { ...bookClub, client_id: 'app-322d80a7-e56a-4090-a018-f9376eb1983f' }];
 export const DeletionPreflight = {
   render: () => (
     <AuthStory>
@@ -313,6 +315,7 @@ export const DeletionPreflight = {
         <SecurityInventory
           preflight
           source={inventory(() => [
+            ...relatedClients,
             {
               ...consent,
               granted: ['openid', '<unknown:permission>', `subject:read:${'unfamiliar_'.repeat(10)}`],
@@ -328,6 +331,14 @@ export const DeletionPreflight = {
       [...canvasElement.querySelectorAll('code')].some((code) => code.textContent === '<unknown:permission>'),
     );
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_unrecognized_detail()));
+    const ids = relatedClients.map((app) => app.client_id);
+    const rows = [...canvasElement.querySelectorAll('li')].filter(
+      (item) => item.querySelector('h3')?.textContent === bookClub.display_name,
+    );
+    const section = rows[0]?.closest('details');
+    if (section && !section.open) section.querySelector('summary')?.click();
+    if (!ids.every((id, index) => rows[index]?.querySelector('code')?.textContent === shortenIdentifier(id, ids)))
+      throw new Error('Same-name clients with identical grants must be distinguishable before deletion.');
     if (canvasElement.querySelector('unknown\\:permission')) throw new Error('Unknown tokens must render as text');
     if (
       button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })) ||

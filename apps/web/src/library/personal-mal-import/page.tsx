@@ -1,7 +1,7 @@
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
-import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -365,7 +365,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           prior && sameReview
             ? prior
             : {
-                ...draftFromRow(row),
+                ...draftFromRow(row, prior),
                 ...(row.selectedFields ? { fields: [...row.selectedFields] } : {}),
                 ...(preserveFields && prior ? { fields: prior.fields } : {}),
               };
@@ -812,6 +812,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
                     replace: false,
                     score: undefined,
                     labels: [],
+                    pickedLabels: [],
                     fields: draft.fields.filter((field) => field !== 'tags'),
                   },
                 }));
@@ -919,13 +920,9 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         </ImportAction>
       ) : null}
       {page ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">
-            {m.library_mal_label_upload_id()}: {page.id}
-          </p>
+        <RetainedUploadDetails value={page.id} label={m.library_mal_label_upload_id()}>
           <MalRetainedSource key={page.id} id={page.id} />
-        </ImportDetails>
+        </RetainedUploadDetails>
       ) : null}
       {uploadId.current ? (
         <ImportAction

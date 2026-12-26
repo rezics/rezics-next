@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { AccountPreview } from '../accounts/preview/account-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -82,7 +83,7 @@ export function Byline({
   size = 'default',
   className,
   children,
-  action,
+  historical = false,
   locale = getLocale(),
 }: {
   author: BylineAuthor | undefined;
@@ -101,21 +102,21 @@ export function Byline({
   locale?: string;
   /** Further facts that follow the time, such as when a post was edited. */
   children?: ReactNode;
-  action?: ReactNode;
+  historical?: boolean;
 }) {
   const options = { locale: locale as never };
-  // A longer attribution can move below the name without truncating a short identity.
-  const identityWidth = publishedByDelegate ? 'max-w-full min-w-0' : 'max-w-max grow basis-16';
+  const identityWidth = 'max-w-full min-w-0';
   // A deleted account is known by `state` and `kind` alone; whatever else the read carries is not shown.
   const deleted = author?.state === 'deleted';
   const person = showAuthor ? bylineIdentity(author, peers) : undefined;
   const profile = person?.handle ? accountHref(locale, person.handle) : null;
+  const edited = showTime && revisedAt && Date.parse(revisedAt) > Date.parse(createdAt) ? revisedAt : undefined;
   const portrait = (size: 'default' | 'sm' | 'lg') => <BylinePortrait author={author} size={size} />;
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
       {showAuthor && !profile ? portrait(size) : null}
-      <p className={cn('flex min-w-0 max-w-full flex-wrap items-center gap-x-2 leading-snug', review && 'w-full')}>
+      <p className={cn('flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 leading-snug', review && 'w-full')}>
         {showAuthor &&
           (!person ? (
             <span>
@@ -128,6 +129,7 @@ export function Byline({
           ) : profile ? (
             <AccountPreview
               beside={!!review}
+              previewOnTouch={!review && !!previewAction}
               id={author!.id}
               name={person.name}
               handle={person.handle!}
@@ -155,13 +157,14 @@ export function Byline({
                   <bdi
                     className={cn(
                       'block group-hover/author:underline group-focus-visible/author:underline',
-                      review ? 'line-clamp-2 text-[15px] font-semibold wrap-anywhere' : 'truncate',
+                      'wrap-anywhere',
+                      review && 'line-clamp-2 text-[15px] font-semibold',
                     )}
                   >
                     {person.name}
                   </bdi>
                   {person.sharedName && (
-                    <bdi dir="ltr" className="block truncate text-xs font-normal text-muted-foreground">
+                    <bdi dir="ltr" className="block wrap-anywhere text-xs font-normal text-muted-foreground">
                       {person.secondaryHandle}
                     </bdi>
                   )}
@@ -190,24 +193,33 @@ export function Byline({
               </a>
             </AccountPreview>
           ) : (
-            <bdi className={cn(identityWidth, 'truncate font-medium text-foreground')} title={person.name}>
+            <bdi className={cn(identityWidth, 'wrap-anywhere font-medium text-foreground')} title={person.name}>
               {person.name}
             </bdi>
           ))}
         {person && author && 'automated' in author && author.automated && (
           <span>{m.home_card_automated({}, options)}</span>
         )}
-        {(showTime || publishedByDelegate || children) && (
+        {showTime &&
+          (historical ? (
+            <time className="text-xs" dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
+              {timeText(createdAt, now, locale)}
+            </time>
+          ) : (
+            <ActivityTime
+              className="inline-block max-w-full text-xs"
+              value={createdAt}
+              now={Date.parse(createdAt) > Date.parse(now) ? undefined : now}
+              locale={locale}
+              inspect
+            />
+          ))}
+        {(edited || publishedByDelegate || children) && (
           <MetaLine
             className="max-w-full text-xs"
             items={[
-              showTime && (
-                <time className="inline-block max-w-full" dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
-                  {timeText(createdAt, now, locale)}
-                </time>
-              ),
-              showTime && revisedAt && new Date(revisedAt).getTime() > new Date(createdAt).getTime() ? (
-                <time dateTime={revisedAt} title={fullDateTime(revisedAt, locale)}>
+              edited ? (
+                <time dateTime={edited} title={fullDateTime(edited, locale)}>
                   {m.thread_post_edited({}, options)}
                 </time>
               ) : null,
@@ -217,7 +229,6 @@ export function Byline({
           />
         )}
       </p>
-      {action}
     </div>
   );
 }

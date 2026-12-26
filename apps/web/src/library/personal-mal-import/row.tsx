@@ -22,9 +22,9 @@ import {
   malOriginalScoreLabel,
   malValueLabel,
 } from './meaning';
-import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { ImportTargetPicker } from '../personal-list-import/target-picker';
 import { SUBJECT_ID } from './contract';
-import { MalLabelsReview } from './labels';
+import { MalLabelsReview, retainedLabelNames, type PickedLabel } from './labels';
 
 type DraftScore =
   | (Omit<Extract<MalScoreReviewInput, { action: 'adopt' }>, 'units' | 'replaceCurrent'> & {
@@ -40,10 +40,11 @@ export type RowDraft = {
   replace: boolean;
   score?: DraftScore | undefined;
   labels?: MalLabelSelection[];
+  pickedLabels?: PickedLabel[];
   fields: string[];
 };
 
-export function draftFromRow(row: MalPreviewRow): RowDraft {
+export function draftFromRow(row: MalPreviewRow, prior?: RowDraft): RowDraft {
   const review = row.review;
   const score = review?.score;
   const standard = score ? standardMalQuestion(score.question) : null;
@@ -60,18 +61,18 @@ export function draftFromRow(row: MalPreviewRow): RowDraft {
           ? { action: 'clear', ...standard }
           : undefined
       : undefined;
+  const target = review?.target ?? row.target;
+  const labels = review?.labels?.selections.flatMap((selection) =>
+    selection.target ? [{ value: selection.value, target: selection.target }] : [],
+  );
   return {
     row: row.index,
-    target: review?.target ?? row.target,
+    target,
     skip: review?.skip ?? false,
     replace: review?.replace ?? false,
     score: selection,
-    ...(review?.labels
-      ? {
-          labels: review.labels.selections.flatMap((selection) =>
-            selection.target ? [{ value: selection.value, target: selection.target }] : [],
-          ),
-        }
+    ...(labels
+      ? { labels, pickedLabels: retainedLabelNames(labels, prior?.target === target ? (prior.pickedLabels ?? []) : []) }
       : {}),
     fields: review ? (review.skip ? [] : admittedFields({ ...row, review })) : admittedFields(row),
   };
@@ -310,9 +311,9 @@ export function MalRowReview({
           />
         ) : null}
         {canTarget && !draft.skip ? (
-          <ImportTargetById
+          <ImportTargetPicker
             help={m.library_mal_target_help()}
-            label={m.library_mal_target_id()}
+            label={m.library_copy_edition()}
             validId={SUBJECT_ID}
             inputMarker="data-mal-target"
             disabled={busy}
@@ -466,10 +467,15 @@ export function MalRowReview({
         row={row}
         disabled={busy || draft.skip}
         labels={draft.labels}
-        onChange={(labels) =>
+        picked={draft.pickedLabels}
+        onChange={(labels, chosen) =>
           onChange({
             ...draft,
             labels,
+            pickedLabels: retainedLabelNames(
+              labels,
+              chosen ? [chosen, ...(draft.pickedLabels ?? [])] : (draft.pickedLabels ?? []),
+            ),
             fields: [...draft.fields.filter((field) => field !== 'tags'), ...(labels.length ? ['tags'] : [])],
           })
         }

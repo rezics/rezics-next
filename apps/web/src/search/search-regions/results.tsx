@@ -3,7 +3,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { ResultList } from '../results.tsx';
+import { localizedLabel, ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
 import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort } from '../sort.tsx';
@@ -119,6 +119,13 @@ export function SearchResultsRegion({
   const executedState = retryState ?? data?.queryState;
   const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
   const observation = discoveryPage ?? result;
+  let scopeType: string | undefined;
+  if (standalone && !invalid && executedState && data) {
+    const selected = executedState.facets.type;
+    const single = selected?.length === 1 ? selected[0] : undefined;
+    if (type && type === executedState.type && localizedLabel(data.typeLabels ?? {}, locale).text) scopeType = type;
+    else if (single && data.selectedFacetLabels.type?.[single]?.text) scopeType = single;
+  }
   const coverage =
     data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
       ? { state: retryState ?? data.queryState, data, observation }
@@ -390,6 +397,7 @@ export function SearchResultsRegion({
                   yearProperties={data.yearProperties}
                   factDefinitions={data.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                   restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
                   emptyAction={bookRecoveryAction}
@@ -404,6 +412,7 @@ export function SearchResultsRegion({
                   yearProperties={data?.yearProperties ?? []}
                   factDefinitions={data?.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                 />
               ))}

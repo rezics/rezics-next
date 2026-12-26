@@ -66,7 +66,9 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     });
   }
   async function choose(type: string) {
-    const choice = await canvas().findByRole('radio', { name: type === 'schema:BookSeries' ? m.work_franchise_kind_book_series() : m.work_franchise_kind_book() });
+    const choice = await canvas().findByRole('radio', {
+      name: type === 'schema:BookSeries' ? m.work_franchise_kind_book_series() : m.work_franchise_kind_book(),
+    });
     await act(async () => user.click(choice));
   }
   async function add(property: string) {
@@ -116,9 +118,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     const fixture = literaryFixture();
     await render(profile(fixture));
     await choose('schema:Book');
-    await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Reviewed book'),
-    );
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Reviewed book'));
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_aliases() }), 'Volume'));
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_add_language() })));
     await act(async () => user.type(host.querySelector<HTMLInputElement>('#create-language-1')!, 'ja'));
@@ -165,11 +165,8 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
-    const inspect = canvas().getByRole('button', { name: new RegExp(m.resource_id_inspect()) });
-    const exact = canvas().getByText(literaryWorkId, { selector: 'code' });
-    expect(exact.hidden).toBe(true);
-    await act(async () => user.click(inspect));
-    expect(exact.hidden).toBe(false);
+    const copy = canvas().getByRole('button', { name: (name) => name.startsWith(m.resource_id_copy()) });
+    expect(copy.textContent).not.toContain(literaryWorkId);
     expect(canvas().getByRole('link', { name: m.publication_add() }).getAttribute('href')).toBe(
       `/en/catalogue/publication?work=${literaryWorkId}`,
     );
@@ -192,9 +189,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Kept book'));
     await fillUrl(await add('schema:url'), 'https://example.org/book-draft', 'https://example.org/book-cite');
     await choose('schema:BookSeries');
-    await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Kept series'),
-    );
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Kept series'));
     await fillUrl(await add('schema:url'), 'https://example.org/series-draft', 'https://example.org/series-cite');
     await confirm();
     await waitFor(() => expect(switched.calls.filter((call) => call.method === 'POST')).toHaveLength(1));
@@ -230,9 +225,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
       />,
     );
     await choose('schema:Book');
-    await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Repair nested'),
-    );
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Repair nested'));
     const repairUrl = await add('schema:url');
     const repairLanguage = await add('schema:inLanguage');
     await fillUrl(repairUrl, 'https://example.org/url', 'https://example.org/bad');
@@ -287,9 +280,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await render(null);
     await render(profile(lost));
     await choose('schema:Book');
-    await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Uncertain book'),
-    );
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Uncertain book'));
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_uncertain()));
     const first = lost.calls.filter((call) => call.method === 'POST');
@@ -320,9 +311,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
       />,
     );
     await choose('schema:Book');
-    await act(async () =>
-      user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Unread book'),
-    );
+    await act(async () => user.type(canvas().getByRole('textbox', { name: m.work_names_label() }), 'Unread book'));
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
