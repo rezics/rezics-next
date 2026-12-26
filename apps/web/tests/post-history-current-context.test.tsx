@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { currentHistoryEnvelope, mount, m, selected } from './support/post-history-current';
 
@@ -17,7 +18,7 @@ test('failed Subject presentation keeps recorded target IDs; only an empty recor
       expect(recorded.textContent).toContain(
         subjectIds.length ? m.post_history_targets_failed() : m.post_history_targets_absent(),
       );
-      for (const id of subjectIds) expect(recorded.textContent).toContain(m.post_history_original_target({ id }));
+      for (const id of subjectIds) expect(recorded.textContent).toContain(shortenIdentifier(id, subjectIds));
       if (subjectIds.length) expect(recorded.textContent).not.toContain(m.post_history_targets_absent());
     } finally {
       await view.dispose();

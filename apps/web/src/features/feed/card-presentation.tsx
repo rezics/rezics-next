@@ -1,3 +1,4 @@
+import { RecordedVote } from '../../threads/recorded-vote';
 import type { ReactNode } from 'react';
 import {
   BookOpenIcon,
@@ -216,14 +217,12 @@ export function feedReviewDetails(item: FeedItem, locale: string) {
       <p className="mb-2 font-medium">
         <bdi>{citation.question.label}</bdi>
       </p>
-      {m.thread_provenance_vote(
-        {
-          units: number.format(citation.units),
-          questionId: citation.question.id,
-          revision: number.format(citation.voteRevision),
-        },
-        options,
-      )}
+      <RecordedVote
+        units={number.format(citation.units)}
+        questionId={citation.question.id}
+        revision={number.format(citation.voteRevision)}
+        locale={locale}
+      />
       <span> · </span>
       {m.rating_question_revision({ revision: number.format(citation.question.revision) }, options)}
       <span> · </span>

@@ -27,8 +27,10 @@ export const SelectedRevision: Story = {
     await expect(canvas.getByText(selected.licence, { exact: true })).toBeVisible();
     await expect(canvas.getByText('The original edition leaves room for the reader to pause.')).toBeVisible();
     const link = canvas.getByRole('link', { name: m.exact_revision_back() });
-    for (let step = 0; step < 40 && canvasElement.ownerDocument.activeElement !== link; step += 1)
-      await userEvent.tab();
+    link.focus();
+    await userEvent.tab();
+    await expect(link).not.toHaveFocus();
+    await userEvent.tab({ shift: true });
     await expect(link).toHaveFocus();
     await expect(link).toHaveAttribute('href', threadLocation(getLocale(), ready.thread, undefined, selected.id));
   },
