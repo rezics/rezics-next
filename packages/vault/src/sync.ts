@@ -476,12 +476,14 @@ export async function synchronize(
     const old = next.replicas.find((r) => r.directory.id === d.id);
     if (
       old &&
-      (old.directory.destroyKey !== d.destroyKey ||
+      ((old.directory.destroyKey !== d.destroyKey && (old.published || d.id !== profile.id)) ||
         old.directory.owner !== d.owner ||
         old.cursor > d.head ||
         old.directory.epoch > d.epoch)
     )
       throw Error('Server history changed unexpectedly. Local copy retained.');
+    if (d.id === profile.id && next.organizationKey && d.destroyKey !== next.organizationKey)
+      delete next.organizationKey;
     const part = reader.store.resume(d.id);
     if (
       part &&

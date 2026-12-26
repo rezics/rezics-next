@@ -378,7 +378,7 @@ export const items = {
   folderInvalid: 'Choose another folder. This location is unavailable or inside the folder you are moving.',
   folderEmpty: 'This folder is empty',
   noFolders: 'No folders yet',
-  organize: 'Create a folder here or choose a folder when editing an item.',
+  organize: 'Choose Organize on an item to move it into a folder.',
   searchFolders: 'Search folders',
   count: (n: number) => n.toLocaleString() + (n === 1 ? ' item' : ' items'),
   loading: 'Opening item…',
@@ -557,12 +557,9 @@ export const kinds = {
   database: 'Database',
   website: 'Website',
   note: 'Secure note',
-  folder: 'Folder',
-  tag: 'Tag',
-  collection: 'Collection',
-  binding: 'Binding',
+  organization: 'Shared organization',
   attachment: 'Attachment',
-} satisfies Record<Kind, string>;
+} satisfies Record<Kind | 'organization', string>;
 
 const statuses = {
   local: 'Local only',

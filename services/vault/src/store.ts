@@ -248,6 +248,9 @@ export async function events(s: Session, id: string, after: number) {
 }
 
 export async function create(s: Session, id: string, key: string) {
+  // The profile's own UUID reserves an owner-only log, including when the
+  // first private changes are queued independently by two offline devices.
+  if (id !== s.actor) requireThat(!(await s.tx.first('SELECT id FROM vault_profiles WHERE id=$1', id)), 409);
   const tombstones = await s.tx.rows<{ kind: string; owner: string; destroy_key: string }>(
     'SELECT kind,owner,destroy_key FROM vault_erasures WHERE vault=$1',
     id,
@@ -271,6 +274,6 @@ export async function create(s: Session, id: string, key: string) {
     await audit(s, id, 'create');
   }
   const v = await lockVault(s, id);
-  requireThat(v.owner === s.actor && v.destroyKey === key, 409);
+  requireThat(v.owner === s.actor && (id === s.actor || v.destroyKey === key), 409);
   return { ok: true };
 }

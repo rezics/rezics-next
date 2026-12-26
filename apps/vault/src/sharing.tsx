@@ -9,20 +9,20 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { CancelPrompt, Failure, Field, Prompt, useClient, useFieldError, useTask, Value } from './ui';
 import { access, emergency, items, kinds, security, text } from './messages';
-import { folderPath } from './folders';
+import { folderPath, organization, type OrganizationView } from '@rezics/vault/view';
 import { group, type Groups } from './model';
 
-function context(row: Entry, groups: Groups) {
-  const { username, url, folder, kind } = row.value;
-  const path = folderPath(groups, folder)
-    .map((part) => part.value.title)
+function context(row: Entry, org: OrganizationView) {
+  const { username, url, kind } = row.value;
+  const path = folderPath(org, org.places.get(row.item)?.folder)
+    .map((part) => part.title)
     .join(' / ');
   return [url, username, path, !url && !username && kinds[kind], row.deleted && items.deleted]
     .filter(Boolean)
     .join(' · ');
 }
 
-function shareOptions(groups: Groups) {
+function shareOptions(groups: Groups, org: OrganizationView) {
   const candidates = [...groups.values()]
     .map((versions) => versions.find((row) => !row.deleted && !row.redacted && !row.destroyed))
     .filter((row): row is Entry => !!row);
@@ -35,7 +35,7 @@ function shareOptions(groups: Groups) {
   const labels = candidates
     .map((row) => {
       const title = row.value.title;
-      const label = duplicates.has(title) ? title + ' · ' + context(row, groups) : title;
+      const label = duplicates.has(title) ? title + ' · ' + context(row, org) : title;
       return [row.item, label] as const;
     })
     .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
@@ -54,7 +54,17 @@ function shareOptions(groups: Groups) {
   return { options, ambiguous };
 }
 
-function Target({ groups, item, ambiguous }: { groups: Groups; item: string | null; ambiguous: Map<string, number> }) {
+function Target({
+  groups,
+  item,
+  ambiguous,
+  org,
+}: {
+  org: OrganizationView;
+  groups: Groups;
+  item: string | null;
+  ambiguous: Map<string, number>;
+}) {
   if (item === null) return <strong>{access.whole}</strong>;
   const versions = groups.get(item);
   const match = ambiguous.get(item);
@@ -68,7 +78,7 @@ function Target({ groups, item, ambiguous }: { groups: Groups; item: string | nu
             {versions.length > 1 && items.version(index + 1) + ' · '}
             <bdi>{row.value.title}</bdi>
           </strong>
-          <bdi className="block text-sm text-muted-foreground">{context(row, groups)}</bdi>
+          <bdi className="block text-sm text-muted-foreground">{context(row, org)}</bdi>
         </div>
       ))}
       {match && (
@@ -153,8 +163,9 @@ function Consequences({ review, members }: { review: Review; members: Member[] }
 
 export function Sharing({ view, connected }: { view: View; connected: boolean }) {
   const client = useClient();
-  const groups = useMemo(() => group(view.heads), [view.heads]);
-  const { options, ambiguous } = useMemo(() => shareOptions(groups), [groups]);
+  const groups = useMemo(() => group(view.heads.filter((e) => !e.value.organization)), [view.heads]);
+  const org = useMemo(() => organization(view), [view]);
+  const { options, ambiguous } = useMemo(() => shareOptions(groups, org), [groups, org]);
   const { directory } = view;
   const others = directory.members.filter((member) => member.id !== directory.owner);
   const [review, setReview] = useState<Review>();
@@ -334,7 +345,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
                 ) : item === null ? (
                   access.wholeHelp
                 ) : (
-                  <Target groups={groups} ambiguous={ambiguous} item={item} />
+                  <Target org={org} groups={groups} ambiguous={ambiguous} item={item} />
                 )}
               </div>
             )}
@@ -371,7 +382,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               className="flex flex-col justify-between gap-2 border-b pb-4 last:border-b-0"
             >
               <div className="grid min-w-0 flex-1 gap-1">
-                <Target groups={groups} ambiguous={ambiguous} item={member.item} />
+                <Target org={org} groups={groups} ambiguous={ambiguous} item={member.item} />
                 <p>{rights(member)}</p>
               </div>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -418,7 +429,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
         >
           <div className="grid min-w-0 gap-4">
             <div className="grid gap-2">
-              <Target groups={groups} ambiguous={ambiguous} item={review.member.item} />
+              <Target org={org} groups={groups} ambiguous={ambiguous} item={review.member.item} />
               <Consequences review={review} members={others} />
               <Value label={access.recipient} value={review.member.id} />
             </div>

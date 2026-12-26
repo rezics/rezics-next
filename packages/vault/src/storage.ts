@@ -21,6 +21,8 @@ export type Disk = {
   profile?: Profile;
   device: string;
   profileName?: string;
+  // Public key pinned on the creating installation. Never restored from a server directory.
+  organizationKey?: string;
   siteExceptions?: string;
   siteBlock?: import('./client').State['siteBlock'];
   deviceLock?: import('./device-lock').DeviceLock;
@@ -324,7 +326,7 @@ export class Store {
       remove.push(key);
     }
   }
-  put(previous: Disk, next: Disk, synced = false, append?: Append, codes?: LocalCodes) {
+  put(previous: Disk, next: Disk, synced = false, append?: Append | Append[], codes?: LocalCodes) {
     return this.serial(async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (this.state !== previous) throw new ExternalChange();
@@ -356,17 +358,19 @@ export class Store {
         const keep = new Map(logs(header).map((l) => [l.key, l]));
         const clear: string[] = [],
           remove: string[] = [];
-        const rows = append ? records(append.log, append.batches) : [];
+        const appends = append ? [append].flat() : [];
+        const rows = appends.flatMap((a) => records(a.log, a.batches));
         // These are canonical installation records, outside both log namespaces.
         if (codes?.rows) rows.push(...codes.rows);
         if (codes?.remove) remove.push(...codes.remove);
         const retained = new Set([...next.replicas, ...(next.unsent ?? [])].map((r) => r.directory.id));
         for (const { directory } of [...previous.replicas, ...(previous.unsent ?? [])])
           if (!retained.has(directory.id)) clear.push('c/t/' + directory.id + '/');
-        if (append?.index) {
-          rows.push(...append.index.rows);
-          remove.push(...append.index.remove);
-        }
+        for (const a of appends)
+          if (a.index) {
+            rows.push(...a.index.rows);
+            remove.push(...a.index.remove);
+          }
         if (!next.profile && previous.profile) {
           clear.push('');
           header.chunks = 0;

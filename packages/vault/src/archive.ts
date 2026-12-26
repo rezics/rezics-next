@@ -163,7 +163,7 @@ export async function checkCopy(
         const { profile } = data as { profile: Profile };
         if (profile.id !== profileId) throw new ProfileMismatch();
         result.passwordProtected = !!profile.wrappedKey;
-      } else if (tag === 'replica') result.vaults++;
+      } else if (tag === 'replica' && (data as Replica).directory.id !== profileId) result.vaults++;
       else if (tag === 'isolated') result.isolatedEdits = true;
     }
     if (!current()) throw Error();

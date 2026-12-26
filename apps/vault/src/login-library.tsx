@@ -10,7 +10,7 @@ import { SiteControl, exceptionsUnavailable } from './site-exceptions';
 import { loginFields, missingFields } from './site-origin';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderPath } from './folders';
+import { folderPath, organization } from '@rezics/vault/view';
 import { itemAddress, useItemList } from './item-list';
 import { access, items, kinds } from './messages';
 import { group, itemAudience, writable } from './model';
@@ -39,6 +39,7 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
   const rows = vaults.flatMap((view) => {
     sources.set(view.name, (sources.get(view.name) ?? 0) + 1);
     const groups = group(view.heads);
+    const org = organization(view);
     return [...groups.values()].flatMap((versions) => {
       const visible = versions.filter(account);
       if (!visible.length) return [];
@@ -51,8 +52,8 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
       const missing = login?.missing;
       const labels = visible.map(({ value }) => {
         const site = itemAddress(value);
-        const path = folderPath(groups, value.folder)
-          .map((row) => row.value.title)
+        const path = folderPath(org, org.places.get(item)?.folder)
+          .map((row) => row.title)
           .join(' / ');
         const identity = [value.title, value.username, site, view.name, path, readOnly, audience.readers];
         const key = JSON.stringify(identity);
@@ -64,6 +65,7 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           view.name,
           path,
           kinds[value.kind],
+          ...[...(org.places.get(item)?.tags ?? [])].map((id) => org.labels.get(id)?.title),
           readOnly ? 'read-only' : '',
           denied ? 'site blocked' : '',
           missing,

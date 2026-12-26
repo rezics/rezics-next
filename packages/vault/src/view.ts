@@ -4,3 +4,4 @@ export { restorable, prepareRestore, previewSource, restoreWrites, discloses, ty
 export { credentialVersion, indexVersion, passwordPage } from './credentials';
 export { Refused } from './sync';
 export { accountRoot, credentialsFor, passwordItem, credentialOrigin } from './credentials';
+export * from './organization';

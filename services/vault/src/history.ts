@@ -204,7 +204,7 @@ export async function membership(
 ) {
   const v = await lockVault(s, id);
   requireThat(v.owner === s.actor && recipient !== v.owner, 403);
-  requireThat(item !== id, 403);
+  requireThat(item !== id && id !== v.owner, 403);
   requireThat(epoch === v.epoch, 409);
   const removed =
     !emergency &&

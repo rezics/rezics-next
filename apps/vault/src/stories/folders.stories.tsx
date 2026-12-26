@@ -12,3 +12,16 @@ export default {
 export const StudioLibrary: Story = { name: 'Studio library' };
 export const NestedFolders: Story = { name: 'Studio tools and subfolders', args: { page: `folder:${studioFolder}` } };
 export const FirstFolder: Story = { name: 'No folders yet', args: { scenario: 'noCodes' } };
+export const LocationConflict: Story = {
+  name: 'Two devices moved folders into each other',
+  args: { page: 'conflicts', scenario: 'folderCycle' },
+};
+export const SharedLogin: Story = { name: 'Organize a read-only item', args: { page: 'all', scenario: 'reader' } };
+export const SavedFilters: Story = {
+  name: 'Work logins without visible passkeys',
+  args: { page: 'filters', scenario: 'studio' },
+};
+export const LargeLibrary: Story = {
+  name: 'Shared accounts and two pages of notes',
+  args: { page: 'all', scenario: 'largeLibrary' },
+};

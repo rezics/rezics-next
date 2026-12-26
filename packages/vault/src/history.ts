@@ -75,6 +75,13 @@ export async function decrypt(
       await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
     );
     content(value);
+    const org = value.organization;
+    if (
+      directory.id === directory.owner
+        ? !org
+        : org && (org.vault !== directory.id || org.type === 'filter' || org.type === 'favorite')
+    )
+      throw Error('Incorrect organization scope.');
     checkAttachment(value, directory.id, r);
     if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
     if (credentialVersion !== undefined && !identifier(credentialVersion)) throw Error('Invalid credential version.');
@@ -97,7 +104,7 @@ export async function decrypt(
 }
 
 export function summary(entry: Entry): Entry {
-  const { kind, title, account, username, url, links, tags, folder, otp, localOtp } = entry.value;
+  const { kind, title, username, url, links, account, organization, otp, localOtp } = entry.value;
   return {
     ...entry,
     hasSecret: !!entry.value.secret,
@@ -109,8 +116,7 @@ export function summary(entry: Entry): Entry {
       username,
       url,
       links,
-      tags,
-      folder,
+      organization,
       localOtp: localOtp && { id: localOtp.id },
       otp: otp && { algorithm: otp.algorithm, digits: otp.digits, period: otp.period },
     },

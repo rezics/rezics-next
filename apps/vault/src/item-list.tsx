@@ -4,7 +4,7 @@ import type { Entry } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
-import { folderPath } from './folders';
+import { folderPath, type OrganizationView } from '@rezics/vault/view';
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
 
@@ -23,10 +23,10 @@ export function itemAddress({ kind, url: address }: Entry['value']) {
 }
 
 // Index only summary fields. Rebuild when this vault's visible heads change.
-export function searchIndex(groups: Groups) {
+export function searchIndex(groups: Groups, org: OrganizationView, shared: OrganizationView) {
   const index = new Map<string, string>();
   for (const versions of groups.values())
-    for (const { id, value } of versions) {
+    for (const { id, item, value } of versions) {
       index.set(
         id,
         [
@@ -34,7 +34,13 @@ export function searchIndex(groups: Groups) {
           value.username,
           itemAddress(value),
           kinds[value.kind],
-          ...folderPath(groups, value.folder).map((row) => row.value.title),
+          ...[org, shared].flatMap((index) => {
+            const place = index.places.get(item);
+            return [
+              ...folderPath(index, place?.folder).map((row) => row.title),
+              ...[...(place?.tags ?? [])].map((tag) => index.labels.get(tag)?.title),
+            ];
+          }),
           ...references(value).flatMap((id) => groups.get(id)?.map((row) => row.value.title) ?? []),
         ]
           .filter(Boolean)

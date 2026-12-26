@@ -212,10 +212,10 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   )
     labels.push(items.secret);
   if (a.notes !== b.notes) labels.push(items.notes);
-  if (a.folder !== b.folder) labels.push(items.folder);
+  if (JSON.stringify(a.organization) !== JSON.stringify(b.organization)) labels.push(kinds.organization);
   if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.version !== b.file?.version)
     labels.push(kinds.attachment);
-  for (const key of ['fields', 'tags', 'links', 'spent', 'otp'] as const) {
+  for (const key of ['fields', 'links', 'spent', 'otp'] as const) {
     if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) labels.push(items[key]);
   }
   return labels;

@@ -1,3 +1,4 @@
+import { createDestruction, readDestruction, forgetDestruction } from './destruction';
 import { changeException, siteExceptions } from './site-exceptions';
 import { readProfileName, sealProfileName } from './profile-name';
 import { labelDevice, readDevices } from './devices';
@@ -21,6 +22,7 @@ import { prepareRestore, restoreWrites } from './restore';
 import { passwordPage, validateLinks } from './credentials';
 import type { Review } from './protocol';
 import { identifier } from './content';
+import { organizationEdits } from './organization';
 import {
   askDevice,
   approveDevice,
@@ -180,6 +182,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       signingKey: profile?.signingKey,
       device,
       vaults: views,
+      hasOrganizationCode: unlocked && !store.state.delegation && !!store.state.organizationKey,
       siteBlock: unlocked ? store.state.siteBlock : undefined,
       siteExceptions:
         unlocked && store.state.siteExceptions !== undefined
@@ -277,7 +280,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         exceptions = { sealed: d.siteExceptions, sites };
       } else if (d.siteExceptions === undefined) exceptions = undefined;
       if (checkLock()) return;
-      views = next;
+      const personal = new Map<string, import('./client').Entry[]>();
+      for (const entry of next.find((v) => v.directory.id === d.profile!.id)?.heads ?? []) {
+        const id = entry.value.organization?.vault;
+        if (!id) continue;
+        const rows = personal.get(id) ?? [];
+        rows.push(entry);
+        personal.set(id, rows);
+      }
+      views = next
+        .filter((v) => v.directory.id !== d.profile!.id)
+        .map((v) => ({ ...v, personal: personal.get(v.directory.id) }));
     }
     emit();
   }
@@ -314,7 +327,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     }
     await render();
   }
-  async function write(before: Disk, next: Disk, synced = false, append?: Append, codes?: LocalCodes) {
+  async function write(before: Disk, next: Disk, synced = false, append?: Append | Append[], codes?: LocalCodes) {
     try {
       await store.put(before, next, synced, append, codes);
     } catch (e) {
@@ -454,6 +467,10 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
       if (result.dirty || store.resuming) {
         await write(source, result.next, true);
+        // A different installation may have created the same private log first.
+        // Never discard a local code before committing the server's chosen key.
+        if (source.organizationKey && !result.next.organizationKey)
+          await forgetDestruction(source.organizationKey, source.device).catch(() => {});
         await render();
         if (connection !== server) return;
       }
@@ -521,45 +538,110 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     working = run();
     return working;
   }
-  async function mutate(id: string, changes: Parameters<typeof encryptEdits>[3], review?: Review) {
+  // The owner-only directory is an internal profile log. Its ID is stable
+  // even if two installations first organize items while disconnected.
+  async function privateChanges(source: Disk, changes: import('./client').Edit[]) {
+    const profile = active(),
+      started = generation;
+    const { id, publicKey, signingKey } = profile;
+    if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
+    const existing = source.replicas.find((r) => r.directory.id === id);
+    const replica = existing ?? {
+      directory: {
+        id,
+        owner: id,
+        epoch: 1,
+        head: 0,
+        destroyKey: await createDestruction(host, source.device),
+        members: [{ id, publicKey, signingKey, item: null, write: true, history: true }],
+      },
+      published: false,
+      cursor: 0,
+      commits: log(),
+      pending: log(),
+    };
+    try {
+      await verifyDirectory(host, profile, replica.directory);
+      const history = new Timeline(
+        store.reader(source),
+        host,
+        replica,
+        () => unlocked && generation === started && source === store.state,
+        cache,
+      );
+      history.check();
+      const current = await history.project();
+      const batch = await encryptEdits(host, id, replica.directory, changes, current, history);
+      const { pending, append, next } = await history.prepare(cache, batch);
+      return { replica: { ...replica, pending }, append, next };
+    } catch (error) {
+      if (!existing) await forgetDestruction(replica.directory.destroyKey, source.device).catch(() => {});
+      throw error;
+    }
+  }
+  async function mutate(
+    id: string,
+    changes: Parameters<typeof encryptEdits>[3],
+    personal: import('./client').Edit[] = [],
+    review?: Review,
+  ) {
     const current = view(id);
     const source = store.state;
     if (!source.replicas.some((r) => r.directory === current.directory)) throw Error('Vault changed. Try again.');
     await verifyDirectory(host, active(), current.directory);
     if (view(id) !== current || store.state !== source) throw Error('The preview changed. Review your edit again.');
     if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
-    const history = timeline(id);
     validateLinks(current, changes);
-    const removed = new Set(changes.filter((edit) => edit.deleted).map((edit) => edit.item));
-    if (removed.size) {
-      const replaced = new Set(changes.flatMap((edit) => edit.parents));
-      const occupied = (e: { deleted?: boolean; value: { folder?: string } }) =>
-        !e.deleted && e.value.folder && removed.has(e.value.folder);
-      if (current.heads.some((e) => !replaced.has(e.id) && occupied(e)) || changes.some(occupied)) {
-        throw Error('Move the items and subfolders out of this folder before deleting it.');
-      }
-    }
     const rows: Rows = [];
-    const batch = await encryptEdits(
-      host,
-      active().id,
-      current.directory,
-      changes,
-      current,
-      history,
-      rows,
-      undefined,
-      undefined,
-      review,
-    );
-    const { pending, append, next: projection } = await history.prepare(cache, batch);
-    const next = {
-      ...source,
-      replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r, pending } : r)),
-    };
+    const updates = [];
+    const history = timeline(id);
+    if (changes.length) {
+      const batch = await encryptEdits(
+        host,
+        active().id,
+        current.directory,
+        changes,
+        current,
+        history,
+        rows,
+        undefined,
+        undefined,
+        review,
+      );
+      const { pending, append, next } = await history.prepare(cache, batch);
+      updates.push({ replica: { ...history.replica, pending }, append, next });
+    }
+    if (personal.length) updates.push(await privateChanges(source, personal));
+    if (!updates.length) throw Error('Select at least one change.');
+    history.check();
+    const replicas = [...source.replicas];
+    for (const { replica } of updates) {
+      const index = replicas.findIndex((r) => r.directory.id === replica.directory.id);
+      if (index < 0) replicas.push(replica);
+      else replicas[index] = replica;
+    }
+    const next = { ...source, replicas };
+    const created =
+      personal.length && !source.replicas.some((r) => r.directory.id === source.profile!.id)
+        ? updates.at(-1)!.replica.directory.destroyKey
+        : undefined;
+    if (created) next.organizationKey = created;
     if (connection) status = 'pending';
-    await write(source, next, false, append, { rows });
-    if (unlocked && store.state === next) cache.set(pending.key, projection);
+    // A new item and its optional personal location become visible in one
+    // local transaction. Only the ordinary item can go to vault readers.
+    try {
+      await write(
+        source,
+        next,
+        false,
+        updates.map((u) => u.append),
+        { rows },
+      );
+    } catch (error) {
+      if (created) await forgetDestruction(created, source.device).catch(() => {});
+      throw error;
+    }
+    if (unlocked && store.state === next) for (const u of updates) cache.set(u.replica.pending.key, u.next);
     await render();
     schedule(0);
   }
@@ -933,6 +1015,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       stop();
       await client.lock();
       await persist(source, fresh());
+      if (source.organizationKey) await forgetDestruction(source.organizationKey, source.device).catch(() => {});
       if (source.deviceLock) await discardDevice(source.deviceLock).catch(() => {});
       observedSync = undefined;
       status = 'local';
@@ -1192,7 +1275,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
             const entry = await decrypt(host, p.id, group.directory, batch, row, true);
             const value = entry.deleted
               ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
-              : await openCode(host, reader, group.directory.id, entry.item, entry.value);
+              : entry.value.organization
+                ? { kind: 'note' as const, title: entry.value.title, notes: JSON.stringify(entry.value.organization) }
+                : await openCode(host, reader, group.directory.id, entry.item, entry.value);
             if (entry.value.localOtp?.id === entry.id)
               remove.push(localCodeKey(group.directory.id, entry.item, entry.id));
             await reader.append(pending, [
@@ -1289,15 +1374,53 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const siteBlock = blocked ? { id: crypto.randomUUID(), previous: source.siteBlock?.id } : source.siteBlock;
       await persist(source, { ...source, siteExceptions: sealed, siteBlock });
     },
-    async save(id, changes) {
-      const deleted = new Set(
-        view(id)
-          .heads.filter((row) => row.deleted)
-          .map((row) => row.id),
-      );
-      if (changes.some((change) => !change.deleted && change.parents.length === 1 && deleted.has(change.parents[0]!)))
+    async save(id, edits) {
+      const current = view(id);
+      const deleted = new Set(current.heads.filter((row) => row.deleted).map((row) => row.id));
+      if (edits.some((change) => !change.deleted && change.parents.length === 1 && deleted.has(change.parents[0]!)))
         throw Error('Review the readers before restoring a trashed item.');
-      await mutate(id, changes);
+      const shared = [...edits],
+        personal: import('./client').Edit[] = [];
+      for (const edit of edits) {
+        if (edit.value.organization || current.heads.some((e) => e.item === edit.item && e.value.organization))
+          throw Error('Use Organize to change a folder or tag.');
+        const folder = edit.initialFolder;
+        if (!folder) continue;
+        if (edit.parents.length || edit.deleted) throw Error('Choose a new item for this folder.');
+        const draft: import('./client').Entry = { ...edit, id: edit.item, deleted: false };
+        const placement = organizationEdits({ ...current, heads: [...current.heads, draft] }, folder.scope, [
+          { type: 'location', target: edit.item, folder: folder.id },
+        ]);
+        (folder.scope === 'personal' ? personal : shared).push(...placement);
+      }
+      await mutate(id, shared, personal);
+    },
+    async organizationDestruction() {
+      const profile = active(),
+        source = store.state,
+        started = generation;
+      const replica = source.replicas.find((r) => r.directory.id === profile.id);
+      if (
+        !replica ||
+        !source.organizationKey ||
+        source.delegation ||
+        source.organizationKey !== replica.directory.destroyKey
+      )
+        throw Error('Use the installation that created your personal organization.');
+      if (source.server && !replica.published)
+        throw Error('Sync personal organization before saving its destruction code.');
+      const code = await readDestruction(source.organizationKey, source.device);
+      if (started !== generation || source !== store.state) throw Error('Vault changed. Try again.');
+      return code;
+    },
+    async organize(current, scope, changes) {
+      const { id, members } = current.directory;
+      const profile = active().id;
+      if (view(id) !== current) throw Error('Vault changed. Review your changes again.');
+      if (scope === 'shared' && !members.some((m) => m.id === profile && m.item === null && m.write))
+        throw Error('Only a vault-wide writer can change shared organization.');
+      const edits = organizationEdits(current, scope, changes);
+      await mutate(id, scope === 'shared' ? edits : [], scope === 'personal' ? edits : []);
     },
     async entries(id, ids) {
       return timeline(id).entries(ids);
@@ -1327,7 +1450,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const history = timeline(id);
       const { plan, review } = await restoreWrites(history, view(id), active().id, preview, publishToReaders);
       history.check();
-      await mutate(id, plan, review);
+      await mutate(id, plan, [], review);
     },
     async person(id) {
       active();
@@ -1379,6 +1502,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async grant(id, member) {
       const r = owned(id);
       if (!r.published) throw Error('Sync this vault first.');
+      if (member.item && view(id).heads.some((e) => e.item === member.item && e.value.organization))
+        throw Error('Shared organization belongs to the whole vault.');
       if (await timeline(id).invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
       const grant = await makeGrant(host, r, member, timeline(id));
       await remote().request(path(id) + '/grants', 'POST', grant);
@@ -1393,9 +1518,21 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     async destroy(id, kind, target, code) {
       const source = store.state;
-      const { directory, published } = owned(id);
-      if (kind === 'item' && view(id).heads.some((e) => !e.deleted && e.value.folder === target))
-        throw Error('Move the items and subfolders out of this folder before deleting it.');
+      const privateLog = id === active().id;
+      const replica = privateLog ? source.replicas.find((r) => r.directory.id === id) : owned(id);
+      if (
+        !replica ||
+        (privateLog &&
+          (kind !== 'item' ||
+            source.delegation ||
+            !views.some((v) =>
+              v.personal?.some((e) => e.item === target && e.value.organization && !('target' in e.value.organization)),
+            )))
+      )
+        throw Error('Choose a current personal label.');
+      if (replica.publishing || (replica.published && replica.pending.length))
+        throw Error('Sync pending changes first.');
+      const { directory, published } = replica;
       const request: Destruction = { id: crypto.randomUUID(), vault: id, head: directory.head, kind, target };
       if (kind === 'vault' ? target !== id : target === id) throw Error('Invalid destruction target.');
       const signature = await host.sign(code, authorization(request), directory.destroyKey);
