@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "Comparar informes",
   "benchmark_conditions": "Condiciones",
   "benchmark_conflicting": "Valores contradictorios",
-  "benchmark_difference_help": "B − A usa las unidades indicadas. Una raya indica que falta el valor o la comparación.",
+  "benchmark_difference_help": "B − A usa la unidad indicada o puntos porcentuales (pp) para los porcentajes. Una raya indica que falta el valor o la comparación.",
   "benchmark_duplicate": "Resultado repetido",
   "benchmark_incompatible": "Faltan datos o son distintos. No se muestra la diferencia.",
   "benchmark_points": "pp",

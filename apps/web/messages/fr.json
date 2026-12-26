@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "Comparer les rapports",
   "benchmark_conditions": "Conditions",
   "benchmark_conflicting": "Valeurs contradictoires",
-  "benchmark_difference_help": "B − A conserve les unités indiquées. Un tiret indique une valeur ou une comparaison indisponible.",
+  "benchmark_difference_help": "B − A conserve l’unité indiquée ou utilise des points de pourcentage pour les taux en %. Un tiret signale une valeur ou une comparaison indisponible.",
   "benchmark_duplicate": "Résultat répété",
   "benchmark_incompatible": "Certaines informations diffèrent ou manquent. Aucun écart n’est calculé.",
   "benchmark_points": "points",

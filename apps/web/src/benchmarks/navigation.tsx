@@ -3,11 +3,21 @@ import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserSessionOwner } from '../session/browser-state';
-import { rememberHistoryReturnFocus, rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../shell/history-return-focus';
 import type { Selection } from './selection';
 import { href, link } from './shared';
 
-type Choices = { firstReport?: string | undefined; history: string[]; query: string; selected: Selection[]; indexAnchor: string | undefined };
+type Choices = {
+  firstReport?: string | undefined;
+  history: string[];
+  query: string;
+  selected: Selection[];
+  indexAnchor: string | undefined;
+};
 type Visit = {
   revision: number;
   accountId: string | null;
@@ -36,19 +46,24 @@ export function returnedChoices(router: AnyRouter, accountId: string | null) {
     return { ...visit.choices, opener: visit.opener };
 }
 
-export function restoreDirectoryLink(router: AnyRouter, accountId: string | null, returned: ReturnType<typeof returnedChoices>, node: HTMLAnchorElement | null) {
-      if (!node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
-      const owner = accountId ?? undefined;
-      if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
-      // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
-      requestAnimationFrame(() => {
-        if (
-          node.isConnected &&
-          node.ownerDocument.activeElement === node &&
-          returnedChoices(router, accountId)?.opener === returned.opener
-        )
-          rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
-      });
+export function restoreDirectoryLink(
+  router: AnyRouter,
+  accountId: string | null,
+  returned: ReturnType<typeof returnedChoices>,
+  node: HTMLAnchorElement | null,
+) {
+  if (!node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
+  const owner = accountId ?? undefined;
+  if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
+  // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
+  requestAnimationFrame(() => {
+    if (
+      node.isConnected &&
+      node.ownerDocument.activeElement === node &&
+      returnedChoices(router, accountId)?.opener === returned.opener
+    )
+      rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
+  });
 }
 
 export function openBenchmark(
@@ -111,7 +126,15 @@ export function origin(router: AnyRouter, accountId: string | null) {
     return visit;
 }
 
-export function DirectoryLink({ accountId, reports, fallback }: { accountId: string | null; reports: boolean; fallback: string | undefined }) {
+export function DirectoryLink({
+  accountId,
+  reports,
+  fallback,
+}: {
+  accountId: string | null;
+  reports: boolean;
+  fallback: string | undefined;
+}) {
   const router = useRouter();
   const visit = origin(router, accountId);
   return (

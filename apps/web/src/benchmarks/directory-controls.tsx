@@ -14,17 +14,25 @@ type DirectoryProps = {
   canPublish: boolean;
 };
 
-export function DirectoryControls({ query, canPublish, refresh, refreshing }: DirectoryProps & {
+export function DirectoryControls({
+  query,
+  canPublish,
+  refresh,
+  refreshing,
+}: DirectoryProps & {
   refresh: () => void;
   refreshing: boolean;
 }) {
   const { view, subjectId, releaseId } = query;
   const scope = subjectId ? { subjectId } : releaseId ? { releaseId } : {};
   const publish = href(view ? { view, ...scope, publish: '1' } : { publish: '1', ...(subjectId ? { subjectId } : {}) });
-  const tab = (active: boolean) => buttonVariants({
-    variant: 'ghost',
-    className: 'ui-control !px-2 text-base ' + (active ? 'underline underline-offset-8 font-semibold' : 'text-muted-foreground'),
-  });
+  const tab = (active: boolean) =>
+    buttonVariants({
+      variant: 'ghost',
+      className:
+        'ui-control !px-2 text-base ' +
+        (active ? 'underline underline-offset-8 font-semibold' : 'text-muted-foreground'),
+    });
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <nav className="flex items-center" aria-label={m.benchmark_title()}>
@@ -43,8 +51,14 @@ export function DirectoryControls({ query, canPublish, refresh, refreshing }: Di
         >
           {view ? m.benchmark_add_report() : m.benchmark_publish()}
         </a>
-        <Button variant="ghost" size="icon" onClick={refresh} disabled={refreshing}
-          aria-label={m.managed_refresh()} title={m.managed_refresh()}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={refresh}
+          disabled={refreshing}
+          aria-label={m.managed_refresh()}
+          title={m.managed_refresh()}
+        >
           <RefreshCw className="size-4" aria-hidden />
         </Button>
       </div>
@@ -60,17 +74,26 @@ export function DirectoryLookups({ query, canPublish }: DirectoryProps) {
   return (
     <NativeDisclosure label={m.nav_search() + ' · ' + m.benchmark_subject() + ' / ' + m.conversation_release()}>
       <div className={columns}>
-        <SubjectField label={m.benchmark_subject()} type="rezics:Benchmark"
-          onSelect={(subjectId) => void router.navigate({ href: href({ ...scope, subjectId }) })} />
-        <SubjectField label={m.conversation_release()} type="rezics:AIModelRelease"
-          onSelect={(releaseId) => void router.navigate({ href: href({ ...scope, releaseId }) })} />
+        <SubjectField
+          label={m.benchmark_subject()}
+          type="rezics:Benchmark"
+          onSelect={(subjectId) => void router.navigate({ href: href({ ...scope, subjectId }) })}
+        />
+        <SubjectField
+          label={m.conversation_release()}
+          type="rezics:AIModelRelease"
+          onSelect={(releaseId) => void router.navigate({ href: href({ ...scope, releaseId }) })}
+        />
       </div>
       <div className={row}>
         <a className={link} href={searchPageHref(locale, new URLSearchParams({ type: 'rezics:Benchmark' }))}>
           {m.benchmark_browse()}
         </a>
-        <a className={link} href={canPublish ? create : websiteSignInHref(create)}
-          aria-description={canPublish ? undefined : m.account_sign_in()}>
+        <a
+          className={link}
+          href={canPublish ? create : websiteSignInHref(create)}
+          aria-description={canPublish ? undefined : m.account_sign_in()}
+        >
           {m.catalogue_create_title()}
         </a>
       </div>

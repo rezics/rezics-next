@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "보고서 비교",
   "benchmark_conditions": "평가 조건",
   "benchmark_conflicting": "값 불일치",
-  "benchmark_difference_help": "B − A는 보고된 단위를 사용합니다. 값이 없거나 비교할 수 없으면 대시로 표시합니다.",
+  "benchmark_difference_help": "B − A는 보고된 단위를 사용하며 백분율의 차이는 퍼센트포인트(%p)로 표시합니다. 값이 없거나 비교할 수 없으면 대시로 표시합니다.",
   "benchmark_duplicate": "중복 점수",
   "benchmark_incompatible": "다음 항목이 다르거나 없어 차이를 계산하지 않았습니다.",
   "benchmark_points": "%p",

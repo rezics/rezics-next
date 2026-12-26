@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "Berichte vergleichen",
   "benchmark_conditions": "Bedingungen",
   "benchmark_conflicting": "Widersprüchliche Werte",
-  "benchmark_difference_help": "B − A verwendet die angegebene Einheit. Ein Strich steht für einen fehlenden Wert oder Vergleich.",
+  "benchmark_difference_help": "B − A verwendet die angegebene Einheit, bei Prozentwerten Prozentpunkte. Ein Strich bedeutet, dass ein Wert oder Vergleich fehlt.",
   "benchmark_duplicate": "Gleiches Ergebnis",
   "benchmark_incompatible": "Angaben fehlen oder weichen ab. Eine Differenz ist daher nicht möglich.",
   "benchmark_points": "Prozentpunkte",

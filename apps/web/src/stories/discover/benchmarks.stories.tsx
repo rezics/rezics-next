@@ -3,7 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
-import { mixedScale, prepareBenchmarks, timetable, kestrel, comparison, reportComparison, reportForm } from './benchmark-fixture';
+import {
+  mixedScale,
+  prepareBenchmarks,
+  timetable,
+  kestrel,
+  comparison,
+  reportComparison,
+  releaseComparison,
+  reportForm,
+} from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
@@ -176,19 +185,27 @@ export const SeparateScales: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + mixedScale} prepareFixture={limits} />,
 };
 
-
 const contributions = () => prepareBenchmarks('reports');
 const retryReport = () => prepareBenchmarks('reportRetry');
 export const Reports: Story = {
   name: 'Find a reported score',
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" accountId={accounts.accounts[0]!.id}
-      path="/benchmarks?view=reports" prepareFixture={contributions} />
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path="/benchmarks?view=reports"
+      prepareFixture={contributions}
+    />
   ),
 };
 export const ComparedReports: Story = {
   name: 'Compare results across publications',
   render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+export const ComparedReleases: Story = {
+  name: 'Compare two single-release reports',
+  render: () => <PageStory visitor="Signed Out" path={releaseComparison} prepareFixture={prepare} />,
 };
 export const RepeatedEvidence: Story = {
   name: 'Inspect repeated and conflicting evidence',
@@ -201,7 +218,12 @@ export const MissingConditions: Story = {
 export const RetryReport: Story = {
   name: 'Recover an uncertain report submission',
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" accountId={accounts.accounts[0]!.id}
-      path={reportForm} prepareFixture={retryReport} />
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path={reportForm}
+      prepareFixture={retryReport}
+    />
   ),
 };

@@ -16,7 +16,12 @@ const address = v.union([
   v.strictObject({ view: reports, id, against: v.exactOptional(id) }),
   v.strictObject({ view: reports, subjectId: v.exactOptional(id), baseline: v.exactOptional(id) }),
   v.strictObject({ view: reports, releaseId: id }),
-  v.strictObject({ view: reports, publish: v.literal('1'), subjectId: v.exactOptional(id), releaseId: v.exactOptional(id) }),
+  v.strictObject({
+    view: reports,
+    publish: v.literal('1'),
+    subjectId: v.exactOptional(id),
+    releaseId: v.exactOptional(id),
+  }),
   v.strictObject({
     compare: v.pipe(
       v.string(),

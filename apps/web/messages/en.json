@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "Compare reports",
   "benchmark_conditions": "Conditions",
   "benchmark_conflicting": "Conflicting values",
-  "benchmark_difference_help": "B − A uses the reported units. A dash means the value or comparison is unavailable.",
+  "benchmark_difference_help": "B − A uses the reported unit, or percentage points (pp) for percentages. A dash means the value or comparison is unavailable.",
   "benchmark_duplicate": "Repeated score",
   "benchmark_incompatible": "Some details differ or are missing, so no difference is shown.",
   "benchmark_points": "pp",

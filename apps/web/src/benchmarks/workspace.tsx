@@ -60,8 +60,22 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
         {Object.keys(search).every((key) => key === 'view') ? (
           <PageHeading>{m.benchmark_title()}</PageHeading>
         ) : (
-          <DirectoryLink accountId={accountId} reports={!!search.view} fallback={search.view && search.publish ?
-            href({ view: 'reports', ...(search.subjectId ? { subjectId: search.subjectId } : {}), ...(search.releaseId ? { releaseId: search.releaseId } : {}) }) : undefined} />
+          <DirectoryLink
+            accountId={accountId}
+            reports={!!search.view}
+            fallback={
+              search.view && search.publish
+                ? href({
+                    view: 'reports',
+                    ...(search.subjectId
+                      ? { subjectId: search.subjectId }
+                      : search.releaseId
+                        ? { releaseId: search.releaseId }
+                        : {}),
+                  })
+                : undefined
+            }
+          />
         )}
       </header>
       {session.state === 'unavailable' ? (
@@ -148,8 +162,10 @@ function Workspace({
       if (intent.command.kind === 'report' || intent.command.kind === 'withdrawReport') {
         departure.release();
         const subjectId = page?.reports?.[0]?.subjectId;
-        const next = intent.command.kind === 'report' ? href({ view: 'reports', id: result.value.id }) :
-          href({ view: 'reports', ...(subjectId ? { subjectId } : {}) });
+        const next =
+          intent.command.kind === 'report'
+            ? href({ view: 'reports', id: result.value.id })
+            : href({ view: 'reports', ...(subjectId ? { subjectId } : {}) });
         await router.navigate({ href: next, replace: true });
         return;
       }
@@ -238,7 +254,10 @@ function Workspace({
     );
 
   const pager = (cursor || page.nextCursor) && (
-    <nav className={row + ' mt-4'} aria-label={page.reports ? m.benchmark_reports() : page.detail ? m.authored_evidence() : m.benchmark_versions()}>
+    <nav
+      className={row + ' mt-4'}
+      aria-label={page.reports ? m.benchmark_reports() : page.detail ? m.authored_evidence() : m.benchmark_versions()}
+    >
       {cursor && (
         <Button
           variant="outline"
@@ -278,11 +297,25 @@ function Workspace({
         publish ? (
           <ReportEditor subjectId={search.subjectId} releaseId={search.releaseId} send={send} locked={locked} />
         ) : search.id ? (
-          <ReportDetail reports={page.reports} comparison={page.comparison} send={viewer ? send : null} locked={locked} />
+          <ReportDetail
+            reports={page.reports}
+            comparison={page.comparison}
+            send={viewer ? send : null}
+            locked={locked}
+          />
         ) : (
-          <ReportDirectory reports={page.reports} refresh={refresh} refreshing={locked || read.isFetching}
-            pageStart={directoryStart} returned={returned} history={history} baseline={baseline}
-            accountId={accountId} canPublish={!!viewer} query={filter} />
+          <ReportDirectory
+            reports={page.reports}
+            refresh={refresh}
+            refreshing={locked || read.isFetching}
+            pageStart={directoryStart}
+            returned={returned}
+            history={history}
+            baseline={baseline}
+            accountId={accountId}
+            canPublish={!!viewer}
+            query={filter}
+          />
         )
       ) : publish ? (
         <Publish providers={page.providers} subjectId={search.subjectId} send={send} locked={locked} />

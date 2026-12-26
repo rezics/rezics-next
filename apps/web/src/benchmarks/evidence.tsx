@@ -40,7 +40,11 @@ export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {report ? m.benchmark_withdraw_report_help() : entryId ? m.benchmark_retract_help() : m.benchmark_withdraw_help()}
+            {report
+              ? m.benchmark_withdraw_report_help()
+              : entryId
+                ? m.benchmark_retract_help()
+                : m.benchmark_withdraw_help()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -50,7 +54,13 @@ export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
             disabled={locked}
             onClick={() => {
               setOpen(false);
-              send(report ? { kind: 'withdrawReport', id } : entryId ? { kind: 'retract', id, entryId } : { kind: 'withdraw', id });
+              send(
+                report
+                  ? { kind: 'withdrawReport', id }
+                  : entryId
+                    ? { kind: 'retract', id, entryId }
+                    : { kind: 'withdraw', id },
+              );
             }}
           >
             {title}
@@ -145,7 +155,11 @@ export function SourceLink({ url }: { url: string | undefined }) {
   const source = catalogueWebUrl(url);
   return source?.protocol === 'https:' ? (
     <a className={link + ' min-w-0 justify-self-start'} target="_blank" rel="noopener noreferrer" href={source.href}>
-      {m.candidate_source()} · <bdi className="min-w-0 wrap-anywhere" dir="ltr">{source.href}</bdi> ↗
+      {m.candidate_source()} ·{' '}
+      <bdi className="min-w-0 wrap-anywhere" dir="ltr">
+        {source.href}
+      </bdi>{' '}
+      ↗
     </a>
   ) : null;
 }

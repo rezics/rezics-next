@@ -1081,7 +1081,7 @@
   "benchmark_compare_reports": "比较报告",
   "benchmark_conditions": "评测条件",
   "benchmark_conflicting": "数值冲突",
-  "benchmark_difference_help": "B − A 使用报告中的单位。横线表示缺少数值或无法比较。",
+  "benchmark_difference_help": "B − A 使用报告中的单位，百分比之差以百分点表示。横线表示缺少数值或无法比较。",
   "benchmark_duplicate": "重复分数",
   "benchmark_incompatible": "以下信息缺失或不同，无法计算差值。",
   "benchmark_points": "个百分点",

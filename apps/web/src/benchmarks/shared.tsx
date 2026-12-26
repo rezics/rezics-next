@@ -20,7 +20,16 @@ export const link =
 export const prose = 'whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere';
 
 export function href(
-  query: { subjectId?: string; releaseId?: string; id?: string; publish?: string; compare?: string; view?: 'reports'; against?: string; baseline?: string } = {},
+  query: {
+    subjectId?: string;
+    releaseId?: string;
+    id?: string;
+    publish?: string;
+    compare?: string;
+    view?: 'reports';
+    against?: string;
+    baseline?: string;
+  } = {},
 ) {
   const search = new URLSearchParams(query).toString();
   return '/' + getLocale() + '/benchmarks' + (search ? '?' + search : '');
