@@ -236,6 +236,8 @@ are checked separately in batches of 20 chapters. A missing incoming link is rep
 a complete scan of the available placements.
 
 [Release diagnostics](gamebook-release-source.tsx) identify the rejected placement and language.
+When a prepared selection omits a destination, Studio can recover both chapter titles after Back
+by looking up the exact private placements. A removed destination keeps its identifier.
 [Source links](narrata-source-address.ts) carry a focus hint. Studio checks access to the placement
 and translation before opening the field. Rule comparisons can identify the group, row and field.
 [Publication checks](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases)

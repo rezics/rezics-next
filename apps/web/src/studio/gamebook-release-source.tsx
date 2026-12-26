@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
 import { readChoice, readVariant, type Condition, type Effect } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -60,7 +60,9 @@ function ruleDifference(locale: Locale, problem: GamebookProblem, a?: Excerpt, b
 
 type SourceView = {
   problem: GamebookProblem;
+  source: ReleaseSource;
   row: DraftChapter;
+  destinationTitle?: string;
   text: string | undefined;
   comparison?: { language: string | null; difference: ReturnType<typeof ruleDifference> };
 };
@@ -70,7 +72,11 @@ export function GamebookReleaseSource({
   source,
   problem,
   locale,
+  resolveDestination,
+  describe,
 }: {
+  resolveDestination: boolean;
+  describe?: ((origin?: string, destination?: string) => ReactNode) | undefined;
   source: ReleaseSource | undefined;
   problem: GamebookProblem;
   locale: Locale;
@@ -95,7 +101,23 @@ export function GamebookReleaseSource({
         problem.reason === 'empty_entry' && !problem.choicePointId
           ? undefined
           : excerpt((await book.read(row, signal)).body, problem);
-      const view: SourceView = { problem, row, text: snippet?.text };
+      const view: SourceView = {
+        problem,
+        source: { catalogueId, revision, viewer, current },
+        row,
+        text: snippet?.text,
+      };
+      if (resolveDestination && problem.destinationId) {
+        // Back can restore a staged issue without its selection page. Read one exact
+        // placement, even when the author is working at the end of a long outline.
+        try {
+          const destination = await book.chapter(problem.destinationId, null, signal);
+          view.destinationTitle = destination.title;
+        } catch (error) {
+          if (signal.aborted || (error instanceof DraftIssue && error.kind === 'retired')) return;
+          // A removed placement has only its original identifier.
+        }
+      }
       if (problem.reason === 'translation_mismatch' && problem.ruleGroup && snippet && row.language) {
         try {
           const canonical = await book.chapter(problem.occurrenceId, null, signal);
@@ -115,9 +137,17 @@ export function GamebookReleaseSource({
       // A diagnostic address survives loss of body access. Never reveal a substitute.
     });
     return () => request.abort();
-  }, [catalogueId, revision, viewer, current, problem, locale]);
+  }, [catalogueId, revision, viewer, current, problem, locale, resolveDestination]);
 
-  const selected = current?.() && origin?.problem === problem ? origin : undefined;
+  const selected =
+    origin?.problem === problem &&
+    origin.source.catalogueId === catalogueId &&
+    origin.source.revision === revision &&
+    origin.source.viewer === viewer &&
+    origin.source.current === current &&
+    current?.()
+      ? origin
+      : undefined;
   const difference = selected?.comparison?.difference;
   const link =
     bookHref && revision && selected && 'documentId' in selected.row.target
@@ -132,41 +162,44 @@ export function GamebookReleaseSource({
         })
       : null;
   return (
-    <div className="mt-2 space-y-1 text-sm text-foreground">
-      {selected?.text && (
-        <p lang={selected.row.language ?? undefined} className="border-s-2 ps-2">
-          {selected.text}
-        </p>
-      )}
-      {selected && difference && (
-        <div className="grid gap-1">
-          <strong>{difference.title}</strong>
-          <p>
-            {selected.comparison?.language} · <bdi>{difference.before}</bdi>
+    <>
+      {describe?.(selected?.row.title, selected?.destinationTitle)}
+      <div className="mt-2 space-y-1 text-sm text-foreground">
+        {selected?.text && (
+          <p lang={selected.row.language ?? undefined} className="border-s-2 ps-2">
+            {selected.text}
           </p>
-          <p>
-            {selected.row.language} · <bdi>{difference.after}</bdi>
-          </p>
-        </div>
-      )}
-      {link && (
-        <a
-          className="studio-skip inline-flex min-h-11 flex-wrap items-center gap-x-1"
-          href={link}
-          target="_blank"
-          rel="noopener"
-          onClick={(event) => {
-            if (!current?.()) event.preventDefault();
-          }}
-        >
-          {copy.source} · <bdi>{selected?.row.title}</bdi>
-        </a>
-      )}
-      <NativeDisclosure label={copy.coordinates}>
-        <pre className="text-xs whitespace-pre-wrap">
-          {JSON.stringify({ ...problem, revision, bodyRevision: selected?.row.target.revisionId }, null, 2)}
-        </pre>
-      </NativeDisclosure>
-    </div>
+        )}
+        {selected && difference && (
+          <div className="grid gap-1">
+            <strong>{difference.title}</strong>
+            <p>
+              {selected.comparison?.language} · <bdi>{difference.before}</bdi>
+            </p>
+            <p>
+              {selected.row.language} · <bdi>{difference.after}</bdi>
+            </p>
+          </div>
+        )}
+        {link && (
+          <a
+            className="studio-skip inline-flex min-h-11 flex-wrap items-center gap-x-1"
+            href={link}
+            target="_blank"
+            rel="noopener"
+            onClick={(event) => {
+              if (!current?.()) event.preventDefault();
+            }}
+          >
+            {copy.source} · <bdi>{selected?.row.title}</bdi>
+          </a>
+        )}
+        <NativeDisclosure label={copy.coordinates}>
+          <pre className="text-xs whitespace-pre-wrap">
+            {JSON.stringify({ ...problem, revision, bodyRevision: selected?.row.target.revisionId }, null, 2)}
+          </pre>
+        </NativeDisclosure>
+      </div>
+    </>
   );
 }

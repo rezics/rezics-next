@@ -81,27 +81,42 @@ export function GamebookReleaseError({
   problem: GamebookProblem;
   title?: (id: string) => string | undefined;
 }) {
-  const chapters = [problem.occurrenceId, ...(problem.destinationId ? [problem.destinationId] : [])];
-  const peers = identityPeers(
-    chapters,
-    (id) => id,
-    (id) => [title?.(id)],
-  );
-  const renderChapter = (id: string) => {
-    const name = title?.(id);
+  const summary = (origin?: string, destination?: string) => {
+    const nameFor = (id: string) => title?.(id) || (id === problem.occurrenceId ? origin : destination);
+    const chapters = [problem.occurrenceId, ...(problem.destinationId ? [problem.destinationId] : [])];
+    const peers = identityPeers(
+      chapters,
+      (id) => id,
+      (id) => [nameFor(id)],
+    );
+    const renderChapter = (id: string) => {
+      const name = nameFor(id);
+      return (
+        <>
+          {name && name !== id && <bdi>{name}</bdi>}
+          {(!name || name === id || peers.has(id)) && (
+            <>
+              {' '}
+              <ResourceIdentifier value={id} peers={peers.get(id)} locale={locale} />
+            </>
+          )}
+        </>
+      );
+    };
     return (
       <>
-        {name && name !== id && <bdi>{name}</bdi>}
-        {(!name || name === id || peers.has(id)) && (
-          <>
-            {' '}
-            <ResourceIdentifier value={id} peers={peers.get(id)} locale={locale} />
-          </>
-        )}
+        <p className="font-semibold">
+          {renderChapter(problem.occurrenceId)}
+          {problem.language ? ' · ' + problem.language : null}
+          {problem.destinationId ? <> → {renderChapter(problem.destinationId)}</> : null}
+        </p>
+        <p>{gamebookProblemText(locale, problem)}</p>
       </>
     );
   };
   const feedback = useRef<HTMLDivElement>(null);
+  const missingDestinationTitle = !!problem.destinationId && !title?.(problem.destinationId);
+  const needsTitles = missingDestinationTitle || !title?.(problem.occurrenceId);
   useEffect(() => {
     feedback.current?.focus({ preventScroll: true });
     feedback.current?.scrollIntoView?.({ block: 'center' });
@@ -113,15 +128,16 @@ export function GamebookReleaseError({
       tabIndex={-1}
       className="max-w-prose wrap-anywhere text-destructive outline-offset-4"
     >
-      <p className="font-semibold">
-        {renderChapter(problem.occurrenceId)}
-        {problem.language ? ' · ' + problem.language : null}
-        {problem.destinationId ? <> → {renderChapter(problem.destinationId)}</> : null}
-      </p>
-      <p>{gamebookProblemText(locale, problem)}</p>
+      {!needsTitles && summary()}
       {action}
-      <Suspense fallback={null}>
-        <GamebookReleaseSource source={source} locale={locale} problem={problem} />
+      <Suspense fallback={needsTitles ? summary() : null}>
+        <GamebookReleaseSource
+          source={source}
+          locale={locale}
+          problem={problem}
+          resolveDestination={missingDestinationTitle}
+          describe={needsTitles ? summary : undefined}
+        />
       </Suspense>
     </div>
   );
