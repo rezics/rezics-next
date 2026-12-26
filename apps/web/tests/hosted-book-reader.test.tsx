@@ -42,6 +42,7 @@ mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
 mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
 const { NativeHostedBookReader } = await import('../src/books/reader/native-hosted-book-reader');
 const { m } = await import('../src/paraglide/messages.js');
@@ -1548,7 +1549,9 @@ test('the default production route reads native contents and exact chapters, the
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -1678,7 +1681,9 @@ test('a localized exact Book visit keeps its original work window after chapter 
       await act(async () =>
         root!.render(
           <QueryClientProvider client={client}>
-            <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            <PageVisitBinding>
+              <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            </PageVisitBinding>
           </QueryClientProvider>,
         ),
       );
@@ -1821,7 +1826,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     await act(async () =>
       root!.render(
         <QueryClientProvider client={client}>
-          <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          <PageVisitBinding>
+            <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -2985,7 +2992,9 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -3399,7 +3408,13 @@ test('Book language choice mints an exact body address while Automatic and chapt
     ),
   );
   expect(languages.list).toHaveBeenCalledTimes(1);
-  await click(button('frLes volets'));
+  const frenchChoice = () => {
+    const choice = host.querySelector('[data-slot="book-language-controls"] button [lang="fr"]')?.closest('button');
+    expect(choice?.querySelector('bdi')?.textContent).toBe('French');
+    expect(choice?.querySelector('[lang="fr"]')?.textContent).toBe('Les volets');
+    return choice!;
+  };
+  await click(frenchChoice());
   expect((await waitForChapter('Le gardien ouvre les volets.')).getAttribute('lang')).toBe('fr');
   expect(host.getAttribute('lang')).not.toBe('fr');
   const selected = source.read.mock.calls.at(-1)![0].address;
@@ -3430,7 +3445,7 @@ test('Book language choice mints an exact body address while Automatic and chapt
   );
   expect(automatic).toBeDefined();
   expect(automatic!.getAttribute('aria-pressed')).toBe('false');
-  expect(button('frLes volets').getAttribute('aria-pressed')).toBe('true');
+  expect(frenchChoice().getAttribute('aria-pressed')).toBe('true');
   await click(automatic!);
   expect(source.read.mock.calls.at(-1)![0].address.languagePreference?.language).toBeNull();
   await waitForChapter('The keeper opened the eastern shutters.');
@@ -3448,8 +3463,8 @@ test('Book language choice mints an exact body address while Automatic and chapt
       (item) => item.textContent === m.book_reader_language_automatic(),
     );
     expect(auto?.getAttribute('aria-pressed')).toBe(String(preference !== undefined));
-    expect(button('frLes volets').getAttribute('aria-pressed')).toBe('false');
-    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'fr' }));
+    expect(frenchChoice().getAttribute('aria-pressed')).toBe('false');
+    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'French' }));
   }
 });
 
