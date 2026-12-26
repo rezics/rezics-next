@@ -258,7 +258,7 @@ Mount private candidate comparison in Global Details only on an explicit review 
 the Subject tools. Signing in alone leaves the reading layout unchanged. CreativeAsset and AssetVersion
 retain their existing fields within the 104-property limit and use the same structured reader.
 
-Apply the [shared spoiler controls](../../packages/ui/README.md#spoilers) once per fact or tag above the
+Apply the [shared spoiler controls](../../packages/ui/docs/media.md#spoilers) once per fact or tag above the
 reader’s threshold. Blur the value and qualifiers together. Keep references, actions and original media
 out of the concealed tree. A local reveal shows the value and qualifiers only. Keep its hidden citations
 out of the combined bibliography. A change of reader, statement or applicable threshold resets the reveal. Keep each separate

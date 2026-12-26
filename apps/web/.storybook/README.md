@@ -268,7 +268,7 @@ For a UI hook whose example lives in Web, use `webExample` to keep its package s
 real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best
 example of a secondary export, record its exact ID in `shownIn` in the same choices file. Check that
 specific example, including any action needed to reveal the component.
-The [package inventory](../../../packages/ui/README.md#inventory-and-local-review) reads export targets
+The [package inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review) reads export targets
 at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
 exports. Set the story's `component` when possible, and keep a companion file such as
 `src/components/layout-select.stories.tsx` for a generic implementation that lacks a component path.

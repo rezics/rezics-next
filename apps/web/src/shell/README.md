@@ -222,7 +222,7 @@ requiring a path change. Branch disclosure, paging, More, Retry and organization
 Document rows select their canvas; publication inclusion choices belong to the central publication section.
 No label or generic button implies selection.
 
-Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context):
+Apply the shared [navigation and working-context rules](../../../../packages/ui/docs/overlays.md#navigation-selection-and-working-context):
 current rows, independent branch disclosure and contextual actions remain distinct on desktop and phone. Native
 list/disclosure semantics are sufficient for these document destinations. Preserve visible, connected current focus
 targets and the consumer's subsequent manual focus; a closed or replaced navigation host cannot reclaim focus.

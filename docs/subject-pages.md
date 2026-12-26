@@ -106,6 +106,6 @@ The page application owns disclosure, continuation, receipts and the work budget
 
 Use these guides for the visible page. The underlying contracts belong to
 [composition](../packages/composition/profiles.md#subject-views),
-[shared covers](../packages/ui/README.md#cover), [Content covers](../services/kernel/src/content/media-contract.md#covers),
+[shared covers](../packages/ui/docs/covers.md#cover), [Content covers](../services/kernel/src/content/media-contract.md#covers),
 [Semantic relations](../services/kernel/src/semantic/docs/relations.md) and
 [ratings](../services/kernel/src/rating/README.md).
