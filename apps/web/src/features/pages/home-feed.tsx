@@ -357,6 +357,8 @@ export function HomeFeed({
       returnReading.delete(router);
     }
     restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) => {
+      if (id === 'book-catalogue')
+        return region.querySelector<HTMLAnchorElement>('a[data-history-return-key="book-catalogue"]') ?? undefined;
       const row = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
         (row) => row.dataset.feedId === id,
       );
@@ -708,15 +710,13 @@ export function HomeFeed({
         : stream === 'following'
           ? 'following'
           : 'discovery';
-  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const emptyDiscovery =
+    !items.length && emptyContext === 'discovery' && page?.next === null && page.sources.discovery === 'ready';
+  // A signed-in reader may briefly have the public seed before the personal lanes arrive.
   const canStartBookDiscovery =
-    signedIn &&
-    emptyContext === 'discovery' &&
-    page?.next === null &&
-    !items.length &&
-    page.sources.discovery === 'ready' &&
-    page.sources.following === 'ready' &&
-    page.sources.continue === 'ready';
+    emptyDiscovery && signedIn && page.sources.following === 'ready' && page.sources.continue === 'ready';
+  const guestCatalogue =
+    emptyDiscovery && signedOut && !signedIn && !stale && !incomplete ? `/${locale}/books?view=catalogue` : undefined;
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
   if (tuning.hidden && !items.length) {
     resultMessages.empty = m.feeds_tune_filtered();
@@ -1025,9 +1025,25 @@ export function HomeFeed({
                   </a>
                 </>
               ) : null}
-              <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
-                {m.search_heading({}, options)}
-              </a>
+              {guestCatalogue ? (
+                <a
+                  href={guestCatalogue}
+                  data-history-return-key="book-catalogue"
+                  className={buttonVariants({ className: 'ui-control' })}
+                  onClick={(event) => {
+                    if (!router || !returnOwner || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner))
+                      return;
+                    event.preventDefault();
+                    void router.navigate({ href: guestCatalogue });
+                  }}
+                >
+                  {m.books_catalogue_title({}, options)}
+                </a>
+              ) : (
+                <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
+                  {m.search_heading({}, options)}
+                </a>
+              )}
               {stream === 'following' && onSelect ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
                   {m.home_switch_to_home({}, options)}

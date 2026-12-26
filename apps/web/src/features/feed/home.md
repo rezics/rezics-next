@@ -217,6 +217,10 @@ closing the dialog. Keep a single interactive selection list in the open dialog 
 The phone sheet makes the background inert. Closing returns focus to the opener in the toolbar or the sparse result. If
 that result disappears, the toolbar opener takes its place. Long choices wrap inside the selector.
 A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.
+When a confirmed guest exhausts that first page with no recommendations, **Book catalogue** opens
+[`/{locale}/books?view=catalogue`](../../books/catalogue/README.md#discovery-and-reading) in one step.
+Only opening it requests catalogue data. Back restores focus while the same empty result remains.
+The Books shortcut still opens Discover and the header keeps site search.
 A partial response keeps usable rows and names each affected source. Automatic continuation leaves focus alone.
 After deliberate continuation, focus the first added row if the reader stayed on the control. Tab then reaches
 the primary link without opening its resource preview on arrival.

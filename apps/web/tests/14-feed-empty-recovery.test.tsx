@@ -150,6 +150,31 @@ test('empty Home offers destinations for the current stream and filter scope', (
   }
 });
 
+test('only exhausted guest discovery opens the localized Book catalogue from its empty state', () => {
+  const locale = 'zh-Hant';
+  for (const [state, input, expected] of [
+    ['empty', {}, true],
+    ['sparse', {}, false],
+    ['preparing', {}, false],
+    ['empty', { kind: 'schema:Book' }, false],
+    ['empty', { cursor: 'previous-page' }, false],
+  ] as const) {
+    const browser = documentFor(
+      <HomeFeed
+        locale={locale}
+        signedOut
+        result={{ state: 'ready', page: homeFeedStoryPage(locale, false, state) }}
+        input={{ stream: 'home', ...input }}
+      />,
+    );
+    const frame = browser.document.querySelector('[data-slot=empty-state]')!;
+    const catalogue = frame.querySelector(`a[href="/${locale}/books?view=catalogue"]`);
+    expect(!!catalogue).toBe(expected);
+    expect(!!frame.querySelector(`a[href="/${locale}/search"]`)).toBe(!expected);
+    browser.happyDOM.abort();
+  }
+});
+
 test('failed Home requests expose only allowed recovery and return to the localized page', () => {
   const locale = 'de';
   for (const state of [
