@@ -12,10 +12,16 @@ Open the work or edition and check the question. The standard scale runs from 0 
 in half-point steps. Choose a score and its audience, then save. A new rating starts
 private. Revisit it in **Library** under **My ratings**.
 
+If two answers have the same title and question, use the short reference beside the
+title or question to tell them apart. Choose **Manage answer** and open the information
+button to copy the original references. Two older answers may now open the same work
+after a merge. The original answers stay separate.
+
 Private and public answers both count anonymously in eligible group scores. Clear your
 answer to stop counting it. Zero is a valid rating. A work or release needs five votes
 before its average appears. Read the group name beside the score to distinguish Global
-from a particular [Realm](realms.md).
+from a particular [Realm](realms.md). If two Realms have the same name, match the short
+reference in the comparison list to the one beside the score before removing a group.
 
 ## Write a review
 

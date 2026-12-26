@@ -1,3 +1,4 @@
+import { voteReferences, VoteReference, type VoteReferences } from '../vote-references';
 import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { useId, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -24,10 +25,18 @@ export function OwnVotesInspection({
   disabled: boolean;
   onSelect: (entry: OwnVoteEntry) => void;
   onVisit?: (entry: OwnVoteEntry) => void;
-  selectedEditor?: ReactNode;
+  selectedEditor: (references: VoteReferences) => ReactNode;
 }) {
   const id = useId();
   if (entries.length === 0) return null;
+  const references = voteReferences(
+    entries.map((entry) => ({
+      subjectId: entry.targetId,
+      title: ownVoteSubjectLabel(entry, locale),
+      questionId: entry.questionId,
+      caption: entry.question.label,
+    })),
+  );
   return (
     <ol className="@container/ratings min-w-0 divide-y border-y" aria-label={m.library_my_ratings_heading()}>
       {entries.map((entry, index) => {
@@ -60,9 +69,11 @@ export function OwnVotesInspection({
                   >
                     {ownVoteSubjectLabel(entry, locale)}
                   </Link>
+                  <VoteReference references={references} subject={entry.targetId} locale={locale} />
                 </h2>
                 <p id={editorId + '-question'} className="leading-relaxed wrap-anywhere">
                   {entry.question.label}
+                  <VoteReference references={references} question={entry.questionId} locale={locale} />
                 </p>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <p
@@ -115,7 +126,7 @@ export function OwnVotesInspection({
             </div>
             {selected ? (
               <div id={editorId} className="mt-4" data-slot="own-vote-selected">
-                {selectedEditor}
+                {selectedEditor(references)}
                 <OwnRatingReviews subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
               </div>
             ) : null}

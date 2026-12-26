@@ -1,3 +1,4 @@
+import { voteReferences, VoteReference } from './vote-references';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -98,6 +99,14 @@ function PublicRecords({ accountId }: { accountId: string }) {
         )}
       </div>
     );
+  const references = voteReferences(
+    page.votes.map(({ subject, question }) => ({
+      subjectId: subject.id,
+      title: subject.label?.value || m.subject_value_unlabelled(),
+      questionId: question.id,
+      caption: question.label,
+    })),
+  );
   return (
     <section className="min-w-0 space-y-4">
       <a className="font-medium hover:underline" href={accountHref(locale, page.account.handle)}>
@@ -117,7 +126,11 @@ function PublicRecords({ accountId }: { accountId: string }) {
                 <Link className="font-medium hover:underline" to={destination.to} params={destination.params}>
                   {label}
                 </Link>
-                <p className="text-sm text-muted-foreground">{question.label}</p>
+                <VoteReference references={references} subject={subject.id} locale={locale} />
+                <p className="text-sm text-muted-foreground">
+                  {question.label}
+                  <VoteReference references={references} question={question.id} locale={locale} />
+                </p>
               </div>
               <span className="font-semibold tabular-nums">
                 {display.value(units)} / {display.max}

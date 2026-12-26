@@ -135,7 +135,7 @@ function RatingsScreen() {
             candidate.dataset.ownVoteTarget === next.pair.targetId &&
             candidate.dataset.ownVoteQuestion === next.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -362,7 +362,9 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
     expect(view.host.querySelector('[data-own-vote-return-status]')).not.toBeNull();
     expect(view.host.textContent).toContain(m.library_my_ratings_return_found());
     expect(view.window.document.activeElement).toBe(
-      view.host.querySelector(`[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button`),
+      view.host.querySelector(
+        `[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button[aria-pressed]`,
+      ),
     );
     expect(view.calls).toHaveLength(1);
     await click(view, button(view, m.library_my_ratings_inspect()));

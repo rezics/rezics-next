@@ -1,3 +1,5 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { VoteReference, type VoteReferences } from '../vote-references';
 import { voteDisplayScale } from '../question-contract';
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -36,6 +38,7 @@ export type OwnVoteFeedback =
 
 export function OwnVoteEditor({
   entry,
+  references,
   locale,
   editing,
   dirty,
@@ -55,6 +58,7 @@ export function OwnVoteEditor({
   onReview,
 }: {
   entry: OwnVoteEntry;
+  references: VoteReferences;
   locale: string;
   editing: boolean;
   dirty: boolean;
@@ -214,9 +218,10 @@ export function OwnVoteEditor({
         </div>
       ) : null}
       <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
-        <p className="mt-1 break-all" data-slot="own-vote-original-pair">
-          {entry.targetId} · {entry.questionId}
-        </p>
+        <dl className="space-y-3" data-slot="own-vote-original-pair">
+          <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
+          <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
+        </dl>
         {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
       </ResourceDetails>
 
@@ -227,9 +232,11 @@ export function OwnVoteEditor({
             <AlertDialogDescription>
               <span className="block font-semibold text-foreground wrap-anywhere">
                 {ownVoteSubjectLabel(entry, locale)}
+                <VoteReference references={references} subject={entry.targetId} locale={locale} />
               </span>
               <span className="mb-2 block wrap-anywhere">
                 {entry.question.label} · {ownVoteValue(entry, locale)}
+                <VoteReference references={references} question={entry.questionId} locale={locale} />
               </span>
               {m.library_my_ratings_confirm_clear_text()}
             </AlertDialogDescription>

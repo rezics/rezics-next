@@ -3056,7 +3056,9 @@ admits them. Display labels, redirected subjects and a concept alone cannot iden
 
 Association identity binds subject, candidate (`associationId`), released property, concept target, Global context,
 qualifier key (including spoiler) and optional release/revision supplied by native admission. Inspecting meaning reuses
-the existing value-explanation and Changes destinations.
+the existing value-explanation and Changes destinations. Matching property and concept labels carry a short
+association reference through selection. Association and provenance gives the exact reference, property,
+and supplied release and revision. The private assessment keeps its original operands when a linked summary moves.
 
 Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
 
@@ -3118,8 +3120,9 @@ The provider record link in Subject ratings and the selected Global classificati
 Sources route with the admitted provider and the exact `observation.digest` supplied by the current public source row.
 Rows without that optional digest keep the existing generic Sources destination; the Web consumer never invents or
 accepts a guessed digest from an input field. The route retains its current Realm context and uses the canonical
-Subject identity. The URL carries provider and digest only; provider alias, record, payload and signed history cursor
-remain in the mounted reader.
+Subject identity. The URL carries only the provider and digest. The mounted reader retains the
+alias, record, payload and signed history cursor. Keep the provider’s record code intact on the link. A digest
+shown beside a report copies the entire value. The imported score’s source details show the complete digest.
 
 Sources search validation preserves the URL's `provider` key through repeated router validation; conversion to the
 reader's `source` operand happens only when mounting the observation panel.
