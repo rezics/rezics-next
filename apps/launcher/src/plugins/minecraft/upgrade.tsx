@@ -27,6 +27,7 @@ import {
 import type { DesktopApi } from '../../shared/desktop';
 import { MinecraftLaunchProfiles, versionLabel, type LaunchProfileApi } from './launch-profiles';
 import { MinecraftJavaChoice } from './java-choice';
+import { DownloadSourceChoice, VerifiedDownloads } from './download-source';
 import { PreparationProgress, type ReadPreparationApi, useMinecraftPreparation } from './preparation';
 import {
   MinecraftWorldCopyReviewDialog,
@@ -106,7 +107,7 @@ function MinecraftUpgradePanel({
   const [worldChoice, setWorldChoice] = useState<CopyWorldChoice>();
   const [selectedWorlds, setSelectedWorlds] = useState<string[]>([]);
   const [java, setJavaChoice] = useState<MinecraftJavaPolicy>();
-  const { attempt, active, error, pending, reload } = useMinecraftPreparation(api, instance.id, preparation);
+  const { source, attempt, active, error, pending, reload } = useMinecraftPreparation(api, instance.id, preparation);
   const upgrade = attempt?.mode === 'upgrade' ? attempt : null;
   const requested = active && upgrade?.selection ? upgrade.selection : current;
   const value = draft ?? {
@@ -137,11 +138,14 @@ function MinecraftUpgradePanel({
   const inPlace = useRemote(checkInPlace);
   const blocker = inPlace.data;
   const online = useConnection();
-  const applyDisabled = !online || disabled || blocker !== null || inPlace.pending || !!inPlace.error;
+  const applyDisabled =
+    !online || source.pending || !!source.error || disabled || blocker !== null || inPlace.pending || !!inPlace.error;
   const listed = new Set(inventory.data?.map((world) => world.id));
   const unavailable = inventory.data ? selectedWorlds.filter((id) => !listed.has(id)) : [];
   const copyDisabled =
     !online ||
+    source.pending ||
+    !!source.error ||
     disabled ||
     !changed ||
     (copyWorlds === 'selected' &&
@@ -205,6 +209,7 @@ function MinecraftUpgradePanel({
             {previous.interrupted ? 'interrupted' : previous.state}
           </h3>
           <MetaLine items={[versionLabel(previous.selection), ...requestDetails(previous)]} />
+          <VerifiedDownloads attempt={previous} />
           {previous.error && <p className="wrap-anywhere">{previous.error}</p>}
           <p className="wrap-anywhere">
             <strong>{versionLabel(current)}</strong> is still selected. Your worlds and mods stay here.{' '}
@@ -370,6 +375,8 @@ function MinecraftUpgradePanel({
       <Failure error={error} retry={reload} />
       <Failure error={action.error} />
       {attempt && active && <PreparationProgress attempt={attempt} />}
+      {upgrade?.state === 'ready' && <VerifiedDownloads attempt={upgrade} />}
+      {(changed || active) && <Failure error={source.error} retry={source.reload} />}
       {upgrade?.state === 'ready' && (
         <p role="status" className="muted">
           {resultId && resultId !== instance.id
@@ -425,6 +432,7 @@ function MinecraftUpgradePanel({
             )}
           </>
         )}
+        {(changed || active) && <DownloadSourceChoice source={source} active={active} />}
       </div>
       <MinecraftWorldCopyReviewDialog
         warning={worldReview.warning}

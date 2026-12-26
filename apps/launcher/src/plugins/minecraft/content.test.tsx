@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { minecraftDownloadSummary } from '@rezics/launcher-contract';
 import type {
   Instance,
   MinecraftContentDesktopApi,
@@ -134,6 +135,7 @@ test('changing pack type discards the review, and the panel stays closed during 
             instanceId: 'ocean',
             state: 'running',
             phase: 'assets',
+            downloads: minecraftDownloadSummary('official'),
             updatedAt: 1,
             cancellable: true,
           }}

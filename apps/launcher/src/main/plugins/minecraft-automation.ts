@@ -1,3 +1,4 @@
+import { parseMinecraftDownloadSource } from '@rezics/launcher-contract';
 import { isAbsolute } from 'node:path';
 import type { AutomationResult, PluginAutomationHandlers } from '../automation-types';
 import type { Launcher } from '@rezics/launcher-core';
@@ -110,6 +111,14 @@ export const minecraftCommands = {
       const value = await core.checkMinecraftJava(text(id));
       return { value, partial: value.state === 'invalid' };
     },
+  },
+  'minecraft-download-source': {
+    run: async (core) => ({ value: await core.readMinecraftDownloadSource() }),
+  },
+  'set-minecraft-download-source': {
+    run: async (core, source) => ({
+      value: await core.setMinecraftDownloadSource(parseMinecraftDownloadSource(source)),
+    }),
   },
   'prepare-minecraft': {
     async run(core, argument) {

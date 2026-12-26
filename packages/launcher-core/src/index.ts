@@ -209,6 +209,7 @@ export type Launcher = LauncherApi & {
   waitForGameWork(): Promise<void>;
   waitForPreparationWork(): Promise<void>;
   subscribe(listener: (session: Session | null) => void): () => void;
+  subscribeMinecraftDownloadSource(listener: () => void): () => void;
   subscribeMinecraftSignIn(listener: () => void): () => void;
   subscribeMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
   subscribeAutomaticBackup(listener: (id: string, status: AutomaticBackupStatus) => void): () => void;
@@ -332,6 +333,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const {
     minecraft: {
       auth,
+      downloadSource,
       versions: minecraftVersions,
       game: minecraft,
       mods: minecraftMods,
@@ -1002,6 +1004,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   }
 
   const preparation = createMinecraftPreparation({
+    readDownloadSource: downloadSource.read,
     directory: (id) => instances.directory(id),
     withInstance: (id, work) => locks.run(instanceLock(id), work),
     async recoverCommitted(status) {
@@ -1194,6 +1197,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       subscriptions.add(listener);
       return () => subscriptions.delete(listener);
     },
+    subscribeMinecraftDownloadSource: downloadSource.subscribe,
     subscribeMinecraftSignIn: (listener) => auth.subscribeSignIn(listener),
     subscribeMinecraftPreparation: preparation.subscribe,
     subscribeLaunchReport: diagnostics.subscribe,
@@ -1541,6 +1545,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return modrinthPacks.export(instances.directory(id), instances.gamePath(id), destination);
       });
     },
+    readMinecraftDownloadSource: downloadSource.read,
+    setMinecraftDownloadSource: downloadSource.set,
     async prepareMinecraft(id) {
       await editMinecraftInstance(id, () => preparation.start(id, 'install'));
       const result = await preparation.wait(id);
