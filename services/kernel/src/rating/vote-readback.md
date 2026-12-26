@@ -1,6 +1,6 @@
 # Vote and Semantic application boundary
 
-Decision: Rating owns counted preparation/read/finish, exact own-vote review and vote admission orchestration.
+[Rating](README.md) owns counted preparation/read/finish, exact own-vote review and vote admission orchestration.
 Its required `application/index.ts` port supplies Semantic identity mappings, ordinary original/terminal disclosure,
 released snapshots, published-home epochs, exact review operands and the native commit participant. Semantic owns
 `adapters/rating-votes.ts`; composition binds it once through Rating's public entry for server, default worker and
@@ -13,12 +13,12 @@ identity/visibility/epoch witnesses, bounded pages and final account/question/sl
 participant prepares immutable intent and admits only on the original live command transaction; question admission
 remains Rating-local, with both fences held through executor completion. Current authority precedes receipt disclosure;
 review observations confer none. Closed stale/pending/unavailable reasons and wire shapes are unchanged.
-Rating produces its own durable vote event in that transaction. The old Semantic event producer is removed.
+Rating produces its own durable vote event in that transaction.
 Semantic contract exports own the immutable operand and admission vocabulary without loading a native reader.
 
-Decision: extend the existing vote-review acceptance with supplied-port actor/Pool/deadline and original transaction
-witnesses, exact pair and bounded mapping checks; receive existing installed repair producer/default-worker acceptance
-unchanged. No new stories. Implementation acceptance is typing; native/browser/growth receiving belongs to sole Goal walks.
+Verify actor, pool, deadline, the original transaction, exact pair and bounded mappings in
+[provider vote review](docs/provider-votes.md). Exercise the installed Semantic repair producer and
+default worker separately.
 
 ## Internal own-vote batch
 
@@ -59,7 +59,7 @@ its original `revision` and separate `countedRevision`; `state: 'absent'` means 
 destination. `unavailable` remains distinct from pending identity coverage. Callers keep their existing Library gate,
 source witnesses, owner fencing and exact request on retry. The reader adds no route, derivative, writer or repair.
 
-Decision: native own-score reads prepare identity and disclosure before the caller checkout, read only counted-target
+Native own-score reads prepare identity and disclosure before the caller checkout, read only counted-target
 truth plus exact original-slot witnesses in the caller snapshot, then return `preparing` with the same input when final native observations differ.
 
 The mounted factory signature is
@@ -84,8 +84,8 @@ identity; instance-local witnesses also bind published epochs on the requested a
 
 Dependency errors propagate: callers retain their cursor and exact input, without publishing empty or refreshed
 observations. A changed `countedRevision` invalidates final confirmation even when units and original `revision`
-are unchanged. Display values are units divided by two; `null` remains clear. The [conditional review](README.md#conditional-provider-vote-review) witness encoding and byte limit apply to these
+are unchanged. Display values are units divided by two; `null` remains clear. The [conditional review](docs/provider-votes.md#conditional-provider-vote-review) witness encoding and byte limit apply to these
 observations, but confer no atomic conditional write admission.
 
-Decision: publish the named reader and dependency types from the generated mounted module so consumers never infer
+Publish the named reader and dependency types from the generated mounted module so consumers never infer
 the protocol from private source; the account-page `createOwnVotesReader` remains a separate authority.
