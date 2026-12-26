@@ -56,7 +56,7 @@ async function loadExample() {
     },
     rules: {
       state: 'available',
-      value: { ...available.presentation.rules!, title: 'Reading room rules', summary: rulesText },
+      value: { ...available.presentation.rules!, title: 'Reading room rules', summary: rulesText, sections: [] },
     },
   };
   const client = createKernelClient('https://kernel.story', {
@@ -141,8 +141,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Two views of one Realm keep independent controls with long names, rules and image sources.',
+        component: 'Two views of one Realm keep independent controls with long names, rules and image sources.',
       },
     },
     viewport: {

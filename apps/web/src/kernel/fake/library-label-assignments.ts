@@ -17,7 +17,7 @@ const labelIds = Array.from(
 const storyNames = ['Reading list', 'Favorites', 'Read later'];
 let subjectCount = 3;
 let shelfCount = 3;
-type ShelfStoryMode = 'classic' | 'default' | 'reading' | 'sparse' | 'subject' | 'unprofiled';
+type ShelfStoryMode = 'editions' | 'prefix' | 'classic' | 'default' | 'reading' | 'sparse' | 'subject' | 'unprofiled';
 let shelfStoryMode: ShelfStoryMode = 'default';
 let nextShelfStoryMode: ShelfStoryMode = 'default';
 type Failure = 'assign' | 'unassign';
@@ -75,7 +75,14 @@ function labels() {
   return [
     ...labelIds.map((id, index) => ({
       id,
-      name: index === labelIds.length - 1 ? 'Empty label' : (storyNames[index] ?? `Story label ${index + 1}`),
+      name:
+        shelfStoryMode === 'prefix'
+          ? index === 0
+            ? 'Café 读'
+            : 'Café 读 ' + String(index).padStart(2, '0')
+          : index === labelIds.length - 1
+            ? 'Empty label'
+            : (storyNames[index] ?? `Story label ${index + 1}`),
       revision: 1,
     })),
     ...createdLabels.values(),
@@ -92,12 +99,15 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 }
 
 function subjectAssignments(targetSubjectId: string) {
-  const initial = Array.from({ length: subjectCount }, (_, index) => ({
-    id: `0192f3a0-6c1e-7b2a-9d4e-${String(1000 + index).padStart(12, '0')}`,
-    labelId: labelIds[index]!,
-    subjectId: targetSubjectId,
-    revision: 1,
-  }));
+  const initial = Array.from(
+    { length: shelfStoryMode === 'editions' && targetSubjectId.endsWith('6002') ? 0 : subjectCount },
+    (_, index) => ({
+      id: `0192f3a0-6c1e-7b2a-9d4e-${String(1000 + index).padStart(12, '0')}`,
+      labelId: labelIds[index]!,
+      subjectId: targetSubjectId,
+      revision: 1,
+    }),
+  );
   // An undo of a seeded assignment replaces the old revision under the same identity.
   return [...initial.filter((row) => !addedAssignments.has(row.id)), ...addedAssignments.values()]
     .filter((row) => row.subjectId === targetSubjectId && !removedAssignments.has(row.id))

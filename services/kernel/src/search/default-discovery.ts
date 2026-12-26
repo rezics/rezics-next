@@ -736,6 +736,7 @@ export function createDefaultDiscoverySearch(
         return {
           capture,
           query: async (queried, refill) => (await open(queried)).query(queried, refill),
+          titleWorkCandidates: async (ids) => (await open()).titleWorkCandidates?.(ids) ?? [],
           async queryDiscovery(queried, refill) {
             const result = await (await open(queried)).queryDiscovery(queried, refill);
             observe('query', 'reason' in result ? result.reason : result.status);

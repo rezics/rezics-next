@@ -758,6 +758,7 @@ type PostComposerProps<T, Context> = {
   initialBody?: DocumentSnapshot;
   titleRequired?: boolean;
   allowEmptyBody?: boolean;
+  renderBodyPreview?: (body: DocumentSnapshot) => ReactNode;
   renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
   localDraft?: boolean;
   canSubmit?: boolean;
@@ -822,6 +823,7 @@ function PostComposerContent<T, Context = undefined>({
   initialBody,
   titleRequired = false,
   allowEmptyBody = false,
+  renderBodyPreview,
   renderTitleSuggestions,
   localDraft = true,
   canSubmit = true,
@@ -1682,6 +1684,7 @@ function PostComposerContent<T, Context = undefined>({
       </form>
       <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
         <p className={titleRequired ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
+        {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
         <div ref={editorHost} className="min-w-0">
           {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
           {!editorReady ? (
@@ -1957,6 +1960,7 @@ export function postEditFailureText(failure: EditFailure): string {
 }
 
 type InlinePostEditorProps = {
+  renderBodyPreview?: (body: DocumentSnapshot) => ReactNode;
   destination?: string | undefined;
   bodyLabel?: string;
   reviewScope?: SubjectPublicationScope | undefined;
@@ -2006,6 +2010,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 }
 
 function InlinePostEditorContent({
+  renderBodyPreview,
   bodyLabel: customBodyLabel,
   destination,
   initialBody,
@@ -2640,6 +2645,7 @@ function InlinePostEditorContent({
             />
           )}
         </div>
+        {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
           appendBlocksRef={appendBlocks}

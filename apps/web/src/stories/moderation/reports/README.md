@@ -1,5 +1,15 @@
 # Reporter status
 
+## From a Post
+
+Open **Report this version** in the `pages-community-report-entry` stories. **Community Rules** has two
+identical headings. Select the second by its description and check that the receipt refers to the reported
+revision. **Rules Changed Before Submit** replaces the adopted version on the first submission. The stale
+selection clears, the note remains and the reader can confirm another rule. **Rules Unavailable** keeps the
+five general reasons and an independent retry available. These stories use a local challenge and transport.
+
+## Private receipt
+
 The private report route reuses `ReporterStatusPage` and `ReporterStatusView`. The receipt leads with an explained
 pending, actioned, withdrawn or dismissed disposition and a Submitted/Reviewed timeline using the native timestamps. Submitted
 reason and evidence have separate readable sections. Pending means a null native outcome. Actioned stays actioned
@@ -10,6 +20,9 @@ A direct receipt links to My reports with the admitted selection. History entry 
 The receipt supplies no authorized target destination. History links available targets independently and keeps
 references for selected rows, revisions and items without a reader link. Submission evidence stays on the receipt.
 The page performs one exact report GET with the current viewer credential, with private no-store responses.
+Compare Cited Rule and Unavailable Rule. The [cited rule](../../../moderation/README.md#cited-community-rules)
+can remain readable after the Post disappears, or become unavailable while the reported Post remains visible.
+The second of two identical headings should show the store policy in both the receipt and Case Inspection.
 A missing or unrelated report uses the same concealed unknown/not-visible state. Service failures use retry without submitting another report.
 
 Follow Report from a Post through Lost Response. Close and reopen recovery, verify again and retry.
@@ -18,7 +31,8 @@ and reason. Open the matching receipt and return to the focused report.
 The report remains actioned independently of later appeals or availability.
 
 Start in My reports. Compare a pending discussion and a dismissed post in that discussion. Opening the post receipt
-changes its target availability. Returning to the same row removes the original post link.
+changes its target availability. The submitted rule is still readable. Returning to the same row removes the
+original post link.
 
 The receipt separates the ordered UTC timeline from the submitted evidence, current availability and reference
 disclosure. The `FullEvidence` pattern keeps a long submission visible and checks both timestamps and the reachable

@@ -21,9 +21,9 @@ and publication transaction to [Accounts](../../access/memberships-contract.md#m
 [protected membership visits](../../../test/community/membership-publication-authority.test.ts) exercise the grant,
 terminal release, replay and independent explicit follow.
 
-After accepted self-join or leave, Web refreshes `GET /v1/realms/{realmId}/members/me` and
-`GET /v1/realms/{realmId}/participation` at most four times per refresh. An unsettled result retains a pending
-state and a manual read retry. Settlement refreshes My Realms and the independent Realm follow read.
+The [Web membership lifetime](../../../../../apps/web/src/community/realm-membership-lifetime.md) owns
+confirmation after self-join and leave. Realm Home uses its current viewer observation. The standalone
+reader uses `GET /v1/realms/{realmId}/members/me` and `GET /v1/realms/{realmId}/participation`.
 Following uses `GET/PUT/DELETE /v1/follows/{realmId}` through Library.
 
 ## Following Realm destinations

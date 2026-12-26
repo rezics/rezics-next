@@ -668,10 +668,11 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
     const labels = [{ id: id(9), name: 'Native private name', revision: 7 }];
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels, next: 'signed-next', provenance: signed() });
     await ui.run(() =>
-      document.querySelector<HTMLButtonElement>('[role="checkbox"][aria-label="Native private name"]')!.click(),
+      document.querySelector<HTMLButtonElement>('input[type="radio"][aria-label="Native private name"]')!.click(),
     );
     await ui.run(() => ui.dialogButton(ui.m.library_selection_review()).click());
     const apply = handler(ui.dialogButton(ui.m.library_selected_labels_apply()), 'onClick');
+    await ui.run(() => ui.dialogButton(ui.m.library_subject_label_review_edit()).click());
     const more = ui.more;
     await ui.run(() => ui.button(ui.m.library_label_more()).click());
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels: [], provenance: signed('', 'wrong') });
@@ -693,7 +694,7 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
       reason: 'stale_cursor',
       provenance: signed('', 'signed-next'),
     });
-    await ui.run(() => ui.button(ui.m.library_labels_filter()).click());
+    await ui.run(() => ui.button(ui.m.library_label_first_page()).click());
     expect(ui.searches.at(-1)!.input.data).toEqual({ query: '' });
     await ui.run(() => ui.session('A', 'rotated'));
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels, next: null, provenance: signed() });
@@ -756,7 +757,9 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     const select = (title: string) =>
       ui.run(() => ui.host.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${title}"]`)!.click());
 
-    const start = [...ui.host.querySelectorAll('button')].find((node) => node.textContent === ui.m.library_selection_start());
+    const start = [...ui.host.querySelectorAll('button')].find(
+      (node) => node.textContent === ui.m.library_selection_start(),
+    );
     await ui.run(() => start!.click());
     await select('Private A 1');
     const previous = ui.controls;
@@ -797,7 +800,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     });
     await ui.run(() =>
       document
-        .querySelector<HTMLElement>('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
+        .querySelector<HTMLElement>('[role="dialog"] input[type="radio"][aria-label="Exact selected label"]')!
         .click(),
     );
     const reviewAction = ui.dialogButton(ui.m.library_selection_review());

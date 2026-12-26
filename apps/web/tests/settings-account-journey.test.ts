@@ -336,7 +336,7 @@ test('the account file contains only selected owner values and is withheld after
         'X-CSRF-Token': csrfToken,
       },
     });
-  const read = (expected: string) =>
+  const read = (expected: string, status = 200) =>
     loadAccountExport(request(), env, { accountId: expected, categories: ['preferences'] }, (authorization) =>
       createKernelClient('https://kernel.example.test', {
         headers: { authorization },
@@ -344,7 +344,8 @@ test('the account file contains only selected owner values and is withheld after
           const call = new Request(input, init);
           paths.push(new URL(call.url).pathname);
           expect(call.headers.get('authorization')).toBe('Bearer private-viewer-token');
-          return Response.json({ ...preferences, accessToken: credential.accessToken, csrfToken });
+          expect(init).toMatchObject({ cache: 'no-store', redirect: 'manual' });
+          return Response.json({ ...preferences, accessToken: credential.accessToken, csrfToken }, { status });
         }) as typeof fetch,
       }),
     );
@@ -373,6 +374,7 @@ test('the account file contains only selected owner values and is withheld after
     },
   });
   expect(paths).toEqual(['/v1/accounts/immutable-account/preferences']);
+  expect(await read(accountId, 202)).toEqual({ state: 'unavailable', categories: ['preferences'] });
   current = { ...current, csrfToken: newCsrfToken() };
   expect(await read(accountId)).toEqual({ state: 'denied' });
 });

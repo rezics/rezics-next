@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
+  atlasEditions,
   atlasIntroductionFor,
   book,
   bookAuthor,
@@ -359,6 +360,79 @@ export const CreditsAndReviewActions: Story = {
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
   },
 };
+export const ReadingEditions: Story = {
+  name: 'Choose a Japanese edition',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On page two of Editions, open the Web serial or bunko edition. Save a different chapter in each. The first printing has no hosted text. All three listings and checkpoints use local fixtures.',
+      },
+    },
+  },
+  render: () => <BookStory state="edition-reading" />,
+};
+
+export const EditionReadingReturn: Story = {
+  ...ReadingEditions,
+  name: 'Interaction · two editions with a chapter of the same name',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByText(m.literary_edition_choose()));
+    await userEvent.click(
+      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
+    );
+    const row = async (description: string) => {
+      const detail = await canvas.findByText(description);
+      return within(detail.closest('li')!);
+    };
+    const choose = async (description: string) => {
+      const item = await row(description);
+      await userEvent.click(item.getByRole('button', { name: m.literary_edition_reading() }));
+      return item;
+    };
+    const saveAndReturn = async (description: string) => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() }));
+      await canvas.findByText(m.book_reader_checkpoint_saved());
+      await userEvent.click(canvas.getByRole('link', { name: m.literary_edition_compare_change() }));
+      const item = await row(description);
+      await waitFor(() => expect(item.getByRole('link', { name: book.label })).toHaveFocus());
+    };
+    const serial = await choose('Web serial.');
+    const read = await serial.findByRole('link', { name: m.book_subject_read() });
+    const start = new URL(linkHref(read), window.location.origin);
+    await expect(start.searchParams.get('subject')).toBe(atlasEditions[0].id);
+    await userEvent.click(read);
+    await canvas.findByText(/ソラは空白の地図/);
+    await saveAndReturn('Web serial.');
+
+    const bunko = await choose('Bunko edition.');
+    await userEvent.click(await bunko.findByRole('link', { name: m.book_reader_contents() }));
+    await canvas.findByRole('link', { name: /番外編/ });
+    const last = await canvas.findByRole('link', { name: /出発/ });
+    const end = new URL(linkHref(last), window.location.origin);
+    await expect(end.searchParams.get('subject')).toBe(atlasEditions[1].id);
+    await userEvent.click(last);
+    await canvas.findByText(/父の手紙を折って/);
+    await saveAndReturn('Bunko edition.');
+
+    for (const [label, target] of [
+      ['Web serial.', start],
+      ['Bunko edition.', end],
+    ] as const) {
+      const item = await choose(label);
+      const resume = await item.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+      const saved = new URL(linkHref(resume), window.location.origin);
+      await expect(saved.pathname).toBe(target.pathname);
+      for (const field of ['subject', 'release', 'occurrence', 'bodyRevision', 'bodyLanguage', 'bodySha256'])
+        await expect(saved.searchParams.get(field)).toBe(target.searchParams.get(field));
+    }
+    const print = await choose('First printing.');
+    await print.findByText(m.literary_edition_unconfirmed());
+    await expect(print.queryByRole('link', { name: m.book_subject_read() })).toBeNull();
+  },
+};
+
 export const Editions: Story = {
   name: 'Editions and translations',
   render: () => <BookStory view="editions" />,

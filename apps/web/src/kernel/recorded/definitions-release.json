@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:b3cdd5019d00a46b4baceb8143f675394c2485a4e8ea4bcd34ff9afce804b3b6",
+  "digest": "sha256:5c4d06226189f4cf19c26f75e814b454976917745c80fb95883035988cadd511",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -347,6 +347,7 @@
           "schema:publisher",
           "schema:datePublished",
           "schema:numberOfPages",
+          "rezics:chapterCount",
           "schema:contributor",
           "schema:inLanguage",
           "schema:illustrator",
@@ -381,6 +382,7 @@
           "rezics:bangumiLegacyVersion",
           "rezics:bangumiRelatedTo",
           "rezics:chapter",
+          "rezics:chapterCount",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:culturalImpact",
@@ -463,6 +465,7 @@
           "schema:contributor",
           "schema:inLanguage",
           "schema:wordCount",
+          "rezics:chapterCount",
           "wdt:P7937",
           "rezics:stylisticallyComparableTo",
           "rezics:distributedOn"
@@ -489,6 +492,7 @@
           "rezics:bangumiLegacyVersion",
           "rezics:bangumiRelatedTo",
           "rezics:chapter",
+          "rezics:chapterCount",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:culturalImpact",
@@ -5670,7 +5674,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.38" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.39" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
@@ -17417,6 +17421,44 @@
           "ko": "프레임 비율을 선택하거나 원본 비율을 유지하세요.",
           "zh-Hans": "选择画框比例或保留原图比例。",
           "zh-Hant": "選擇外框比例或保留原圖比例。"
+        }
+      },
+      "rezics:chapterCount": {
+        "iri": "https://rezics.com/vocab/chapterCount",
+        "labels": {
+          "de": "Angegebene Kapitelzahl",
+          "en": "reported chapter count",
+          "es": "Número de capítulos según la fuente",
+          "fr": "Nombre de chapitres selon la source",
+          "ja": "出典に記載された章数",
+          "ko": "출처에 명시된 장 수",
+          "zh-Hans": "收录章数",
+          "zh-Hant": "收錄章數"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["1"] }
+          }
+        },
+        "units": ["1"],
+        "minimum": 0,
+        "descriptions": {
+          "de": "Gib eine Quelle für die Gesamtzahl der veröffentlichten Kapitel dieses Werks oder dieser Ausgabe an. Erfasse jede Ausgabe getrennt.",
+          "en": "Cite the total number of published chapters reported for this work or edition. Keep each edition’s count separate.",
+          "es": "Cita la fuente que indica el total de capítulos publicados de esta obra o edición. Registra cada edición por separado.",
+          "fr": "Citez la source qui indique le nombre total de chapitres publiés pour cette œuvre ou cette édition. Traitez chaque édition séparément.",
+          "ja": "この作品または版で公表済みの章の総数を、出典を添えて記録します。版ごとに区別してください。",
+          "ko": "이 작품 또는 판본에서 지금까지 발표된 전체 장 수와 출처를 기록하세요. 판본별로 따로 기록하세요.",
+          "zh-Hans": "请注明来源，填写该来源明确列出的这部作品或这一版本已发表的总章数。各版本分开记录。",
+          "zh-Hant": "請註明來源，填寫該來源明確列出的這部作品或這個版本已發表的總章數。各版本分開記錄。"
         }
       }
     },

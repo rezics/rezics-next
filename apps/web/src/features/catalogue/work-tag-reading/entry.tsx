@@ -15,6 +15,7 @@ export function WorkTagReading({
   previewHref,
   classification,
   standalone,
+  assessment,
   realm,
 }: WorkTagReadingProps) {
   const model = useMemo(
@@ -49,6 +50,7 @@ export function WorkTagReading({
       previewHref={previewHref}
       classification={classification}
       standalone={standalone}
+      assessment={assessment}
       related={related}
       definitions={definitions}
       locale={locale}

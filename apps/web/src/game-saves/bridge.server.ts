@@ -1,6 +1,7 @@
 import { ApplicationDataError, readGameSave, writeGameSave } from '@rezics/client';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { directKernelFetch } from '../kernel/direct-fetch';
 import { readAdmittedResult } from '../kernel/exposure';
 import { MediaProblem } from '../media/kernel';
 import type { Locale } from '../paraglide/runtime';
@@ -67,7 +68,7 @@ export async function gameSaveResponse(
       if (!accountId || !credential || !csrf) return refused(401);
       if (!hasKernelOrigin()) return refused(503);
       const { generation, writable } = await readGameSave(
-        kernelClient(locale, credential),
+        kernelClient(locale, credential, directKernelFetch),
         accountId,
         await gameSaveKey(registration),
         request.signal,
@@ -103,7 +104,7 @@ export async function gameSaveResponse(
     }
     const registration = resolveGame(games, command);
     if (!registration) return refused(404);
-    const client = kernelClient(locale, credential);
+    const client = kernelClient(locale, credential, directKernelFetch);
     const gameKey = await gameSaveKey(registration);
     const record = await readGameSave(client, accountId, gameKey, request.signal);
     return json(
