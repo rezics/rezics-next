@@ -40,7 +40,7 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
-  { leadWork, mixed } = { leadWork: false, mixed: true },
+  { leadWork, mixed, now }: { leadWork: boolean; mixed: boolean; now?: string } = { leadWork: false, mixed: true },
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
@@ -122,7 +122,7 @@ export function homeFeedItemPresentation(
         <FeedCardContext item={item} kind={kind} locale={locale} mixed={mixed} />
         {conversation && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <FeedCardByline item={item} locale={locale} />
+            <FeedCardByline item={item} locale={locale} now={now} />
           </div>
         )}
       </div>

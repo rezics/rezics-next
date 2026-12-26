@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -223,7 +224,7 @@ function ContributionVisit({
               {href ? readingLabel(kind, locale) : feedCardKindLabel(kind, locale)}
             </span>
             {!author ? <bdi>{m.thread_author_unknown({}, options)}</bdi> : null}
-            {created ? <time dateTime={created.value}>{created.text}</time> : null}
+            {created ? <ActivityTime value={created.value} locale={locale} /> : null}
           </span>
           {kind === 'review' && review ? (
             <PublicReviewDetails key={disclosure} context={review} locale={locale} />
@@ -234,8 +235,7 @@ function ContributionVisit({
               {activity.lastActivityAt ? (
                 <>
                   {' '}
-                  ·{' '}
-                  <time dateTime={activity.lastActivityAt}>{feedCardTime(activity.lastActivityAt, locale)?.text}</time>
+                  · <ActivityTime value={activity.lastActivityAt} locale={locale} />
                 </>
               ) : null}
             </p>

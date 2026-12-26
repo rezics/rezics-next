@@ -19,8 +19,4 @@ export function timeText(createdAt: string, now: string, locale: string): string
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(createdAt));
 }
 
-export function fullDateTime(createdAt: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(createdAt),
-  );
-}
+export { fullDateTime } from '@rezics/ui/relative-time';
