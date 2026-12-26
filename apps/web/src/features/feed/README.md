@@ -322,7 +322,7 @@ Decision: Home shows only available review citations and admitted parent data; w
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
 
 Show only a valid creation date on conversations. Omit missing dates, feed occurrence and last activity.
-A [work recommendation](../../../../../docs/feeds.md#work-recommendations) uses the supplied author links,
+A [work recommendation](../../../../../services/kernel/src/content/feed-delivery.md#work-recommendations) uses the supplied author links,
 work title and selected About Post. Keep the opening paragraph and expanded article in the same text slot,
 with one disclosure before a landscape cover. The native article reader opens only on expansion and renders
 the selected body once. Keep its discussion byline and revision tools on their own destinations. When the

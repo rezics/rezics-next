@@ -14,6 +14,10 @@ for current demand. When a reader switches [feeds](docs/feeds.md), for example, 
 a bounded set of candidates. Opening a feed should never require scanning the whole catalogue or
 replaying the reader's entire history.
 
+**Give each person their own REZICS.** [Feeds](docs/feeds.md) lets readers choose their sources,
+decide what belongs together and arrange how they return. Make the default useful on first visit.
+Give people and their agents the [same fine-grained controls](docs/development/feature-design.md#advanced-customization).
+
 - **[Discovery](docs/README.md#one-centre-of-knowledge).** Follow a melody from a game to an older
   song, compare the evidence and bring a new connection back to a community.
 - **[Posts and communities](docs/README.md#posts-and-communities).** Browse a feed, share a short

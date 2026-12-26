@@ -2,7 +2,7 @@
 
 Home is one bounded mixed stream of public discovery, Following and Continue with one renderer. Exact kind, Realm
 and rating-question Context select candidates conjunctively on the same primary item; they do not create separate
-sections. [Home and Following feeds](../../../../../docs/feeds.md) owns the wire, producer semantics, disclosure,
+sections. [Native feed delivery](../../../../../services/kernel/src/content/feed-delivery.md) owns the wire, producer semantics, disclosure,
 lifecycle, candidate/frontier bounds and native membership witnesses. The existing Web Home consumer owns its
 launch-locale, phone and keyboard states. Search owns retained Source coverage, scoped Search and the Realm journey;
 Content owns feed admission, current review witnesses and question-choice admission. Home does not duplicate the
@@ -99,7 +99,7 @@ Follow, reaction and freshness evidence. Refresh the issuing response after an a
 facts across responses. The native examined-candidate bound remains 160 per request.
 
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
-[feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
+[feed return contract](../../../../../services/kernel/src/content/feed-delivery.md#selection-and-native-summaries). It retains exact selector IDs and
 the opaque request frontier, never selected metadata, private rows or credentials. The router history allocates
 each entry's navigation index and key. Saving a reading entry leaves the current route mounted. An untouched
 entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Realm and
@@ -142,7 +142,7 @@ Realm by ID. Confirmed metadata binds the Realm ID, title, head and current addr
 A resolved Realm becomes the feed scope after explicit selection. The same `realmId` travels with kind,
 rating question and the opaque frontier. Clear omits the selection. Identity and head changes retire the previous
 display, cursor and pending work. A 404 reports a missing Realm. Other failures preserve the current retry path.
-The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns authorization and cursor validation.
+The [native feed contract](../../../../../services/kernel/src/content/feed-delivery.md#home-dimensions) owns authorization and cursor validation.
 
 ### Cost: selected mixed-feed page
 
@@ -155,7 +155,7 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ## Card and filter composition
 
-Home's Default keeps the [mixed source order](../../../../../docs/feeds.md#page-positions-and-cost).
+Home's Default keeps the [mixed source order](../../../../../services/kernel/src/content/feed-delivery.md#page-positions-and-cost).
 Newest and Oldest compare occurrence times within each response, with undated discoveries last in either direction.
 Omit time choices when all mounted items are undated. The native mix can put older items first.
 
