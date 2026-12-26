@@ -39,6 +39,9 @@ export function SubjectLabelInput({
           aria-invalid={issue ? true : undefined}
           aria-describedby={issue ? `${hintId} ${errorId}` : hintId}
           aria-errormessage={issue ? errorId : undefined}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+          }}
           onChange={(event) => onChange(event.currentTarget.value)}
         />
       </label>

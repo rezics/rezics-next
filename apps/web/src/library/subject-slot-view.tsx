@@ -69,6 +69,7 @@ import {
   entryRemovalReviewMatches,
   type ReviewedEntryRemoval,
 } from './subject-entry-removal-review/review';
+import { SubjectLabelOptions } from './subject-label-options';
 import { normalizeLibraryLabelName } from './subject-label-name';
 import { subjectLabelInputIssue } from './subject-label-input.ts';
 import { SubjectLabelInput } from './subject-label-input.tsx';
@@ -82,6 +83,7 @@ import {
 import {
   resolveSubjectLabelReviewChoice,
   selectSubjectLabelReviewChoice,
+  subjectLabelContinuation,
   subjectLabelAssignmentsKey,
   subjectLabelOptionsKey,
   subjectLabelReviewAlreadyAssigned,
@@ -142,7 +144,6 @@ const personalLinkClass = cn(
   'ui-control-sm h-auto min-w-0 flex-1 py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
 );
 const labelButtonClass = 'ui-control min-w-0';
-const labelChoiceClass = 'ui-control-sm w-full min-w-0 justify-start text-start';
 const subscribe = () => () => {};
 type SlotAdmission = {
   signature: string;
@@ -468,6 +469,7 @@ function SubjectLibrarySlotView({
   const [labelQuery, setLabelQuery] = useState('');
   const [labelNameSubmitted, setLabelNameSubmitted] = useState(false);
   const labelInputIssue = subjectLabelInputIssue(labelQuery, !labelNameSubmitted);
+  const [laterLabelPage, setLaterLabelPage] = useState(false);
   const [labelNext, setLabelNext] = useState<string | null>(null);
   const [labelReadReason, setLabelReadReason] = useState<string>();
   const [labelChoices, setLabelChoices] = useState<LibraryLabelSummary[]>([]);
@@ -809,6 +811,7 @@ function SubjectLibrarySlotView({
       labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
       searchOrigin.current.sequence === searchSequence;
     setLabelNext(null);
+    setLaterLabelPage(false);
     invalidateLabelReview();
     labelOptionRevision.current++;
     setLabelChoices([]);
@@ -1620,6 +1623,15 @@ function SubjectLibrarySlotView({
         // Capture the next native operands before checking whether this UI can still advance.
         // A retired response may be retained, but never dispatches its next command automatically.
         if (!response.ok && response.reason === 'continue') {
+          // A name may have been claimed since review. An existing ID needs its own explicit review.
+          if (input.intent === 'create-and-assign' && response.step.kind === 'assign' && !response.step.created) {
+            if (uncertainLabel.current !== operation || !labelLifetime.current() || !allowed()) return;
+            uncertainLabel.current = null;
+            appliedLabelReview.current = null;
+            setLabelNotice('label-conflict');
+            restartLabelSearch();
+            return;
+          }
           operation.step = response.step;
           operation.input = input = {
             intent: 'label-step',
@@ -1784,6 +1796,17 @@ function SubjectLibrarySlotView({
     await performLabel(command, input.label);
   }
 
+  function restartLabelSearch() {
+    if (!labelLifetime.current('library_label.assignment_list', 'library_label.list')) return;
+    searchOrigin.current.sequence++;
+    setLabelSearchState('idle');
+    setLabelChoices([]);
+    setLabelNext(null);
+    setLaterLabelPage(false);
+    setLabelReadReason(undefined);
+    labelNameInput.current?.focus();
+  }
+
   function submitLabelName(event: FormEvent<HTMLFormElement>) {
     if (!hydrated) return;
     event.preventDefault();
@@ -1800,7 +1823,7 @@ function SubjectLibrarySlotView({
     )
       return;
     const choice = resolveSubjectLabelReviewChoice(labelQuery, labelChoices);
-    if (!choice) return;
+    if (!choice || (choice.kind === 'proposed' && !labelCreateAdmitted)) return;
     const active = document.activeElement;
     const trigger: SubjectLabelReviewTrigger =
       active === labelSubmitElement.current ? { kind: 'submit' } : { kind: 'input' };
@@ -2860,6 +2883,11 @@ function SubjectLibrarySlotView({
                       <input type="hidden" name="createKey" value={data.labelCreateKey} />
                       <input type="hidden" name="subjectId" value={subject.id} />
                       <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
+                      {labels.length >= 32 && !labelNotice && (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {m.library_subject_label_capacity()}
+                        </p>
+                      )}
                       <SubjectLabelInput
                         value={labelQuery}
                         issue={labelInputIssue}
@@ -2883,18 +2911,109 @@ function SubjectLibrarySlotView({
                           setLabelQuery(value);
                         }}
                       />
-                      <div className="flex flex-wrap gap-2">
-                        <Exposure operation="library_label.create" documentAdmitted={documentLabelOperations}>
+                      <SubjectLabelReadNotice {...(labelReadReason !== undefined ? { reason: labelReadReason } : {})} />
+                      {labelReviewNotice === 'stale' ? (
+                        <p role="status" className="text-sm text-muted-foreground" data-label-review-stale>
+                          {m.library_subject_label_review_stale()}
+                        </p>
+                      ) : null}
+                      {labelSearchState === 'loaded' ? (
+                        <SubjectLabelOptions
+                          choices={labelChoices}
+                          query={labelQuery}
+                          assignments={labels}
+                          draft={labelReviewDraft}
+                          buttons={labelChoiceElements}
+                          createButton={labelCreateElement}
+                          disabled={!data.csrfToken || labelActionBlocked || !labelAssignAdmitted}
+                          canCreate={labelCreateAdmitted}
+                          onReview={(choice) =>
+                            startLabelReview(
+                              choice,
+                              choice.kind === 'existing'
+                                ? { kind: 'existing', id: choice.label.id }
+                                : { kind: 'proposed' },
+                            )
+                          }
+                        />
+                      ) : labelSearchState === 'closed' ? (
+                        <p role="status">{m.library_subject_label_closed()}</p>
+                      ) : labelSearchState === 'signed-out' ? (
+                        <p role="status">{m.library_sign_in()}</p>
+                      ) : labelSearchState === 'unavailable' ? (
+                        <>
+                          <p role="alert">{m.library_subject_label_unavailable()}</p>
                           <Button
-                            type="submit"
+                            type="button"
                             variant="outline"
-                            ref={labelSubmitElement}
-                            disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
                             className={labelButtonClass}
+                            onClick={restartLabelSearch}
                           >
-                            {m.library_subject_label_add()}
+                            {m.library_label_retry_page()}
                           </Button>
-                        </Exposure>
+                        </>
+                      ) : hydrated && !labelInputIssue && !labelReadReason ? (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {m.library_selected_labels_loading()}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        {laterLabelPage && labelSearchState === 'loaded' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={labelButtonClass}
+                            onClick={restartLabelSearch}
+                          >
+                            {m.library_label_first_page()}
+                          </Button>
+                        )}
+                        <SubjectLabelMore
+                          key={searchSequence}
+                          query={labelQuery}
+                          next={labelNext}
+                          isCurrent={() =>
+                            labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
+                            searchOrigin.current.sequence === searchSequence &&
+                            searchOrigin.current.open
+                          }
+                          acceptPage={(page, request) =>
+                            !!page.provenance &&
+                            page.provenance.viewer === data.provenance?.viewer &&
+                            page.provenance.query === request.query &&
+                            page.provenance.cursor === request.cursor
+                          }
+                          onPage={(page) => {
+                            if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
+                            invalidateLabelReview();
+                            labelOptionRevision.current++;
+                            setLabelNext(page.next ?? null);
+                            const later = !!page.provenance?.cursor;
+                            setLaterLabelPage(later);
+                            const choices = later
+                              ? subjectLabelContinuation(labelQuery, labelChoices, page.labels)
+                              : page.labels;
+                            const first = page.labels[0];
+                            labelReviewFocus.current = first ? { kind: 'existing', id: first.id } : { kind: 'input' };
+                            setLabelChoices(choices);
+                            setLabelSearchState(page.state);
+                          }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(!hydrated || !normalizeLibraryLabelName(labelQuery)) && (
+                          <Exposure operation="library_label.create" documentAdmitted={documentLabelOperations}>
+                            <Button
+                              type="submit"
+                              variant="outline"
+                              ref={labelSubmitElement}
+                              disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
+                              className={labelButtonClass}
+                            >
+                              {m.library_subject_label_add()}
+                            </Button>
+                          </Exposure>
+                        )}
                         <Button
                           type="button"
                           variant="outline"
@@ -2919,111 +3038,6 @@ function SubjectLibrarySlotView({
                           {m.library_collection_cancel()}
                         </Button>
                       </div>
-                      <SubjectLabelMore
-                        key={searchSequence}
-                        query={labelQuery}
-                        next={labelNext}
-                        isCurrent={() =>
-                          labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
-                          searchOrigin.current.sequence === searchSequence &&
-                          searchOrigin.current.open
-                        }
-                        acceptPage={(page, request) =>
-                          !!page.provenance &&
-                          page.provenance.viewer === data.provenance?.viewer &&
-                          page.provenance.query === request.query &&
-                          page.provenance.cursor === request.cursor
-                        }
-                        onPage={(page) => {
-                          if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
-                          invalidateLabelReview();
-                          labelOptionRevision.current++;
-                          setLabelNext(page.next ?? null);
-                          setLabelChoices(page.labels);
-                          setLabelSearchState(page.state);
-                        }}
-                      />
-                      <SubjectLabelReadNotice {...(labelReadReason !== undefined ? { reason: labelReadReason } : {})} />
-                      {labelReviewNotice === 'stale' ? (
-                        <p role="status" className="text-sm text-muted-foreground" data-label-review-stale>
-                          {m.library_subject_label_review_stale()}
-                        </p>
-                      ) : null}
-                      {labelSearchState === 'loaded' ? (
-                        <ul aria-label={m.library_subject_label_input()} className="space-y-1">
-                          {labelChoices.map((choice) => (
-                            <li key={choice.id}>
-                              <Exposure operation="library_label.assign">
-                                <Button
-                                  size="sm"
-                                  type="button"
-                                  variant="ghost"
-                                  disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
-                                  ref={(element) => {
-                                    if (element) labelChoiceElements.current.set(choice.id, element);
-                                    else labelChoiceElements.current.delete(choice.id);
-                                  }}
-                                  aria-pressed={
-                                    labelReviewDraft?.kind === 'existing' && labelReviewDraft.label.id === choice.id
-                                  }
-                                  onClick={() =>
-                                    startLabelReview(
-                                      { kind: 'existing', label: choice, rawName: labelQuery },
-                                      { kind: 'existing', id: choice.id },
-                                    )
-                                  }
-                                  className={`${labelChoiceClass}${
-                                    labelReviewDraft?.kind === 'existing' && labelReviewDraft.label.id === choice.id
-                                      ? ' bg-muted font-medium'
-                                      : ''
-                                  }`}
-                                >
-                                  {choice.name}
-                                </Button>
-                              </Exposure>
-                            </li>
-                          ))}
-                          {normalizeLibraryLabelName(labelQuery) &&
-                          !labelChoices.some(
-                            (choice) =>
-                              normalizeLibraryLabelName(choice.name) === normalizeLibraryLabelName(labelQuery),
-                          ) ? (
-                            <li>
-                              <Exposure operation="library_label.create">
-                                <Button
-                                  size="sm"
-                                  type="button"
-                                  variant="ghost"
-                                  ref={labelCreateElement}
-                                  disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
-                                  aria-pressed={labelReviewDraft?.kind === 'proposed'}
-                                  onClick={() =>
-                                    startLabelReview({ kind: 'proposed', name: labelQuery }, { kind: 'proposed' })
-                                  }
-                                  className={`${labelChoiceClass} font-medium text-primary${
-                                    labelReviewDraft?.kind === 'proposed' ? ' bg-muted' : ''
-                                  }`}
-                                >
-                                  {m.library_subject_label_create({ name: normalizeLibraryLabelName(labelQuery) })}
-                                </Button>
-                              </Exposure>
-                            </li>
-                          ) : null}
-                          {labelChoices.length === 0 ? (
-                            <li className="px-2 py-1 text-sm text-muted-foreground">
-                              {m.library_subject_label_no_results()}
-                            </li>
-                          ) : null}
-                        </ul>
-                      ) : labelSearchState === 'closed' ? (
-                        <p role="status" className="text-sm text-muted-foreground">
-                          {m.library_subject_label_closed()}
-                        </p>
-                      ) : labelSearchState === 'unavailable' ? (
-                        <p role="alert" className="text-sm text-muted-foreground">
-                          {m.library_subject_label_unavailable()}
-                        </p>
-                      ) : null}
                     </form>
                   )
                 ) : null}
