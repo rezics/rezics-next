@@ -3,12 +3,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { env } from '../../../../.storybook/cloudflare-workers';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { ManagedAccountDetail } from '../../../settings/managed-account-detail';
 import { sessionQuery } from '../../../session/query';
 import { AppShell } from '../../../shell/shell';
 import { expect, within, userEvent } from 'storybook/test';
 import {
   automation,
+  detailExample,
   publisher,
   human,
   organization,
@@ -54,6 +57,90 @@ export const Manager: Story = {
       await expect(within(row).queryByRole('link')).toBeNull();
       await expect(row.querySelector('[data-content-item-slot="title"]')).toHaveTextContent(name);
     }
+  },
+};
+
+const namesake = { ...organization, displayName: human.displayName, handle: 'avery-reader-community-archives' };
+
+// Two independent reads, each unavailable until its own deliberate retry. Never follow an Auth link.
+function namesakeFixture() {
+  const original = globalThis.fetch;
+  const previous = Object.getOwnPropertyDescriptor(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
+  Object.defineProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES', {
+    configurable: true,
+    value: '["/organizations/members","/organizations/delete"]',
+  });
+  let profileReads = 0;
+  let detailReads = 0;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin) return original(input, init);
+    const request = new Request(input, init);
+    if (request.method === 'GET' && url.pathname === `/v1/accounts/${namesake.id}/management`) {
+      const resource = { id: namesake.id, route: 0 };
+      return Response.json({
+        ...detailExample(namesake.id),
+        account: namesake,
+        authActions:
+          ++detailReads === 1
+            ? { state: 'unavailable' }
+            : {
+                state: 'ready',
+                operations: [
+                  { operationId: 'auth.organization.membership', action: 'organization:membership', resource },
+                  { operationId: 'auth.organization.delete', action: 'account:delete', resource },
+                ],
+              },
+      });
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
+      const target = { type: 'access.account', id: namesake.id };
+      if (JSON.stringify(await request.clone().json()) === JSON.stringify({ resources: [target] })) {
+        if (++profileReads === 1) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+        return Response.json({
+          resources: [{ ...target, viewerActions: [{ action: 'account:update', operations: ['account.update'] }] }],
+        });
+      }
+    }
+    return original(request);
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+    if (previous) Object.defineProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES', previous);
+    else Reflect.deleteProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
+  };
+}
+
+export const SameNameRecovery: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={human.id}
+      prepareSessionOnEntry
+      prepareFixture={namesakeFixture}
+      path={`/settings?managedAccount=${namesake.id}&view=accounts#account`}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByText(m.managed_actions_profile_unknown());
+    const viewer = canvas.getByText(m.managed_signed_in_as());
+    await expect(viewer).toHaveTextContent(`@${human.handle}`);
+    const target = canvas.getByRole('region', { name: m.managed_target_title() });
+    await expect(target).toHaveTextContent(`@${namesake.handle}`);
+    await userEvent.click(canvas.getByRole('button', { name: m.managed_actions_retry() }));
+    const profile = await canvas.findByRole('link', { name: m.managed_actions_profile() });
+    await expect(profile.getAttribute('href')).toContain(`/accounts/${namesake.id}/profile`);
+    await expect(canvas.getByText(m.managed_actions_rights_unknown())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.managed_actions_refresh_organization() }));
+    const review = await canvas.findByRole('link', { name: new RegExp(namesake.handle) });
+    await expect(review).toHaveAttribute(
+      'href',
+      `https://auth.example.test/organizations/delete?organizationId=${namesake.id}`,
+    );
+    await expect(review).toHaveAccessibleDescription(new RegExp(`@${human.handle}`));
+    await expect(profile).toBeVisible();
   },
 };
 

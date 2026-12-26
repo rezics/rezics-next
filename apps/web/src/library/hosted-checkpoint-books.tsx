@@ -1,4 +1,5 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
@@ -280,6 +281,21 @@ export function HostedCheckpointBooksView({
   if (preview && empty && !continuation && !requested) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
+  // A chapter title or body language cannot distinguish two editions of a work.
+  const peers = identityPeers(
+    items.filter((item): item is AvailableChapter => item.availability === 'available' && !!item.work),
+    (item) => item.subjectId,
+    (item) => [item.work?.value, item.work?.edition?.value],
+  );
+  function editionClue(item: AvailableChapter) {
+    const tied = peers.get(item.subjectId);
+    const edition = item.work?.edition;
+    return tied ? (
+      <bdi dir="ltr">{shortenIdentifier(item.subjectId, tied)}</bdi>
+    ) : edition ? (
+      <bdi lang={edition.language}>{edition.value}</bdi>
+    ) : null;
+  }
   // A narrow shelf leads with one readable save. A live return can point at another row
   // after a save, reordering, or a change from a wide to a narrow window.
   const latest = items.find((item) => item.availability === 'available') ?? items[0];
@@ -290,6 +306,7 @@ export function HostedCheckpointBooksView({
     const item = featured;
     if (!item || item.availability !== 'available') return null;
     const language = item.bodyLanguage ?? item.resolvedLanguage;
+    const clue = editionClue(item);
     return (
       <ul ref={listRef} className="min-w-0 border-b">
         <li>
@@ -305,9 +322,12 @@ export function HostedCheckpointBooksView({
                 {item.work?.value ?? item.title}
               </bdi>
               {item.work && (
-                <bdi className="line-clamp-1 text-muted-foreground" lang={language}>
-                  {item.title}
-                </bdi>
+                <span
+                  className={clue ? 'block wrap-anywhere text-muted-foreground' : 'line-clamp-1 text-muted-foreground'}
+                >
+                  {clue && <>{clue} · </>}
+                  <bdi lang={language}>{item.title}</bdi>
+                </span>
               )}
             </span>
             <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
@@ -370,6 +390,7 @@ export function HostedCheckpointBooksView({
           {items.map((item, index) => {
             const language =
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
+            const clue = item.availability === 'available' ? editionClue(item) : null;
             const open = item === expanded;
             const panel = panelId + '-' + index;
             return (
@@ -404,6 +425,7 @@ export function HostedCheckpointBooksView({
                           {item.work?.value ?? item.title}
                         </bdi>
                         <span className="block text-sm text-muted-foreground">
+                          {clue && <>{clue} · </>}
                           {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
                           {language ? (
                             <>
@@ -442,7 +464,11 @@ export function HostedCheckpointBooksView({
                           onClick={() => setExpanded(open ? null : item)}
                         >
                           {m.library_hosted_updates({}, options)}
-                          <span className="sr-only"> {item.work?.value ?? item.title}</span>
+                          <span className="sr-only">
+                            {' '}
+                            {item.work?.value ?? item.title}
+                            {clue && <> · {clue}</>}
+                          </span>
                           <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : ''} />
                         </Button>
                         <div

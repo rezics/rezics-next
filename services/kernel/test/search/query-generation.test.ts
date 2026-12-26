@@ -1,3 +1,4 @@
+import { installationNames } from './support/remove-owned-search.ts';
 import { searchOperationProblem } from '../../src/search/http/operation-problems.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -21,7 +22,6 @@ import {
   SEARCH_TEMPLATE,
   type SearchPlan,
   searchSubjects,
-  SUGGEST_TEMPLATE,
 } from '../../src/search/query.ts';
 import { type IndexedSubject, subjectPartition } from '../../src/search/source.ts';
 import { createSearchService } from '../../src/search/service.ts';
@@ -176,14 +176,14 @@ beforeAll(async () => {
   };
   try {
     await expect(installTemplates(interrupted, prefix)).rejects.toBeInstanceOf(SearchUnavailableError);
-    expect(calls.map(({ method }) => method)).toEqual(['PUT', 'GET', 'PUT', 'GET', 'PUT']);
+    expect(calls.map(({ method }) => method)).toEqual(installationNames.flatMap(() => ['PUT', 'GET']).slice(0, -1));
   } finally {
     console.info('native generation template interruption', JSON.stringify(calls));
   }
   const recovered = transport();
   await installTemplates(recovered.search, prefix);
   expect(recovered.calls.map(({ method, path }) => [method, path])).toEqual(
-    [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE].flatMap((name) => [
+    installationNames.flatMap((name) => [
       ['PUT', `/_scripts/${prefix}${name}`],
       ['GET', `/_scripts/${prefix}${name}`],
     ]),
@@ -195,7 +195,7 @@ afterAll(async () => {
   for (const generation of [1, 2]) {
     await engine.request('DELETE', `/${subjectIndexName(prefix, generation)}`);
   }
-  for (const template of [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE]) {
+  for (const template of installationNames) {
     await engine.request('DELETE', `/_scripts/${prefix}${template}`);
   }
 });

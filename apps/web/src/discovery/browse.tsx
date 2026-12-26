@@ -18,6 +18,7 @@ import {
   Film,
   Folders,
   Gamepad2,
+  Grid2X2,
   Gauge,
   LibraryBig,
   MessagesSquare,
@@ -177,14 +178,15 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
         <Group
           heading={m.rw_catalogue_assets()}
           items={[
-            { title: m.rw_catalogue_asset(), icon: Shapes, href: browseAssets() },
-            { title: m.asset_tool_all(), icon: Wrench, href: root + '/catalogue/tools' },
+            { title: m.asset_search_scope(), icon: Shapes, href: browseAssets() },
             { title: m.rw_catalogue_code_model(), icon: Box, href: browseAssets('model') },
+            { title: m.asset_search_sheets(), icon: Grid2X2, href: browseAssets('sprite') },
             { title: m.rw_catalogue_code_animation(), icon: Clapperboard, href: browseAssets('animation') },
             { title: m.rw_catalogue_code_material(), icon: Palette, href: browseAssets('material') },
             { title: m.rw_catalogue_code_vfx(), icon: Sparkles, href: browseAssets('vfx') },
             { title: m.rw_catalogue_code_ui(), icon: PanelsTopLeft, href: browseAssets('ui') },
             { title: m.rw_catalogue_code_audio(), icon: AudioLines, href: browseAssets('audio') },
+            { title: m.asset_tool_all(), icon: Wrench, href: root + '/catalogue/tools' },
             { title: m.rw_catalogue_element(), icon: Gamepad2, href: search('rezics:GameElement') },
             {
               title: m.rw_catalogue_package(),

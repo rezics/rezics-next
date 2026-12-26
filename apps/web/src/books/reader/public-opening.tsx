@@ -16,7 +16,6 @@ import type { BookCatalogueReturn } from './catalogue-navigation';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
 import { OpeningActions } from './reading-actions';
-import { BookSubjects } from './book-subjects';
 import { readPublicBookOpening, type PublicBookOpeningResult } from './public-opening-read';
 
 export type OpeningOrigin = {
@@ -138,15 +137,14 @@ function OpeningRead({
       />
       <OpeningContents
         hrefForRelease={origin?.contentsHref}
+        title={opening.title}
+        subjectIds={opening.subjectIds}
         catalogueId={catalogueId}
         revisionId={opening.revisionId}
         viewer={viewer}
         locale={locale}
         isCurrent={isCurrent}
       />
-      {opening.subjectIds.length ? (
-        <BookSubjects subjectIds={opening.subjectIds} locale={locale} isCurrent={isCurrent} />
-      ) : null}
     </article>
   );
 }

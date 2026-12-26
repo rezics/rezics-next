@@ -551,6 +551,11 @@ function SettingsSections({
     }
   };
   const recovery = { retryAt, pending: retrying, onRetry: retrySettings };
+  // Only a matched website read can name the person managing a different account.
+  const viewer =
+    owner.readCurrent() && owner.subject === page.accountId && page.renameAccount?.accountId === page.accountId
+      ? page.renameAccount
+      : undefined;
   const panels: Record<SettingsSection['id'], ReactNode> = {
     reading: (
       <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-20">
@@ -714,6 +719,7 @@ function SettingsSections({
         {managedTarget !== undefined ? (
           <ManagedAccountDetail
             accountId={managedTarget}
+            viewer={viewer}
             backHref={managedBackHref}
             onBack={returnToManagedDirectory}
             initials={content.initials}
@@ -761,7 +767,8 @@ function SettingsSections({
       </section>
     ),
   };
-  const back = (
+  // A managed selection has its own in-page return which retains the directory query.
+  const back = (requestedManagedTarget === undefined || (hydrated && selected !== 'account')) && (
     <Link
       to="/accounts"
       preload={false}
@@ -771,14 +778,9 @@ function SettingsSections({
       {m.managed_back()}
     </Link>
   );
-  // The read belongs to the signed-in viewer, even while a different account is open for management.
-  const viewerHandle =
-    owner.readCurrent() && owner.subject === page.accountId && page.renameAccount?.accountId === page.accountId
-      ? page.renameAccount.handle?.trim()
-      : undefined;
   const navigation = (
     <>
-      <div className="mb-3 border-b border-border pb-2">{back}</div>
+      {back && <div className="mb-3 border-b border-border pb-2">{back}</div>}
       <SectionsNavigation
         sections={sections}
         selected={selected}
@@ -809,8 +811,8 @@ function SettingsSections({
             </Workspace>
           )}
         </div>
-        {(selected !== 'account' || managedTarget !== undefined || managedSelectionUnavailable) && (
-          <SettingsViewer accountId={page.accountId} handle={viewerHandle} />
+        {(selected !== 'account' || managedSelectionUnavailable) && (
+          <SettingsViewer accountId={page.accountId} handle={viewer?.handle?.trim()} />
         )}
         {hydrated && Workspace && (
           <VisibilityNavigation sections={sections} selected={selected} onSelect={selectSection} />

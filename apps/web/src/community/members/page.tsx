@@ -31,9 +31,6 @@ import {
   MemberReferences,
 } from './management-ui';
 
-const addWithAccountsWorkflow: NonNullable<RealmMembersSource['addMember']> = async (intent) =>
-  (await import('./commands')).addSelectedRealmMember(intent);
-
 export type MembersCaller = {
   current: () => boolean;
   subscribe?: (listener: () => void) => () => void;
@@ -98,16 +95,14 @@ function MembersView({
     () => new RealmMembersVisit(realmId, source, caller.current, caller.subscribe),
     [realmId, source, caller, locale],
   );
-  const previous = useRef(visit);
-  if (previous.current !== visit) {
-    previous.current.retire();
-    previous.current = visit;
-  }
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  // The old connection invalidates its operations in layout cleanup before the new visit connects.
   useLayoutEffect(() => visit.connect(), [visit]);
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const inspection = useRef<HTMLHeadingElement>(null);
+  const lookupInput = useRef<HTMLInputElement>(null);
+  const pendingNotice = useRef<HTMLParagraphElement>(null);
   const removalNotice = useRef<HTMLDivElement>(null);
   const [lookup, setLookup] = useState({ visit, value: '', error: '' });
   if (lookup.visit !== visit) setLookup({ visit, value: '', error: '' });
@@ -119,7 +114,12 @@ function MembersView({
   }, [snapshot]);
   useLoadingFeedback(Boolean(snapshot.moving));
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
-  const returnFocus = useRef<{ visit: RealmMembersVisit; accountId: string; from: Element | null } | null>(null);
+  const returnFocus = useRef<{
+    visit: RealmMembersVisit;
+    accountId: string;
+    entered: boolean;
+    from: Element | null;
+  } | null>(null);
   const movementFocus = useRef<{ visit: RealmMembersVisit; address: MemberAddress; from: Element | null } | null>(null);
   const [refreshBlocks, setRefreshBlocks] = useState(0);
   const readbackFocus = useRef<RealmMembersVisit | null>(null);
@@ -140,7 +140,7 @@ function MembersView({
   }, [snapshot, visit]);
   useLayoutEffect(() => {
     const request = returnFocus.current;
-    if (!request || snapshot.selection) return;
+    if (!request || snapshot.selection || snapshot.read.kind === 'loading') return;
     returnFocus.current = null;
     if (
       request.visit !== visit ||
@@ -150,6 +150,7 @@ function MembersView({
       return;
     const button = visit.hasRow(request.accountId) ? rowButtons.current.get(request.accountId) : null;
     if (button?.isConnected) button.focus();
+    else if (request.entered && lookupInput.current) lookupInput.current.focus();
     else heading.current?.focus();
   }, [snapshot, visit, caller]);
 
@@ -186,7 +187,13 @@ function MembersView({
   function closeSelection() {
     readbackFocus.current = null;
     const address = snapshot.selection?.address;
-    if (address) returnFocus.current = { visit, accountId: address.accountId, from: document.activeElement };
+    if (address)
+      returnFocus.current = {
+        visit,
+        accountId: address.accountId,
+        entered: address.membershipInterval === undefined,
+        from: document.activeElement,
+      };
     visit.closeSelection();
     lastFocused.current = undefined;
   }
@@ -197,7 +204,7 @@ function MembersView({
     void move();
   }
 
-  const { read, selection, removal } = snapshot;
+  const { read, selection, removal, addition } = snapshot;
   const peers = useMemo(
     () =>
       read.kind === 'ready'
@@ -210,11 +217,23 @@ function MembersView({
     [read],
   );
   const checkingRemoval = removal?.kind === 'accepted' && removal.status === 'checking';
-  const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
   useLayoutEffect(() => {
-    if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
-  }, [removalResult, visit]);
+    // A completed check removes the focused button without changing the workflow ID.
+    if (removal && !checkingRemoval && document.activeElement === document.body && visit.isCurrent())
+      removalNotice.current?.focus();
+  }, [removal, checkingRemoval, visit]);
   const selected = selection?.read;
+  const pendingAddition =
+    addition &&
+    selection?.address.accountId === addition.accountId &&
+    selection.address.authority === addition.authority;
+  useLayoutEffect(() => {
+    if (!visit.isCurrent() || document.activeElement !== document.body) return;
+    if (addition && pendingNotice.current) pendingNotice.current.focus();
+    else if (selection && selected?.kind !== 'ready') inspection.current?.focus();
+    else if (read.kind === 'denied') heading.current?.focus();
+  }, [addition, read.kind, selection, selected, visit]);
+  const checkFailed = pendingAddition && (selected?.kind === 'failed' || selected?.kind === 'unavailable');
   const canRemove = Boolean(
     source.removeMember &&
     selected?.kind === 'ready' &&
@@ -234,7 +253,6 @@ function MembersView({
     else void visit.retrySelected();
   }
 
-  const actionableSelected = selected?.kind === 'ready' ? selected : selection?.previous;
   const selectedMember = useMemo(() => {
     if (read.kind !== 'ready' || !selection || selected?.kind !== 'ready') return null;
     const address = selection.address;
@@ -345,7 +363,7 @@ function MembersView({
         ) : null}
       </header>
       {removal?.kind === 'accepted' ? (
-        <ManagementNotice ref={removalNotice} tabIndex={-1}>
+        <ManagementNotice ref={removalNotice} tabIndex={-1} className="scroll-mt-20 scroll-mb-24">
           <p>
             {removal.status === 'ended'
               ? m.realm_members_remove_ended()
@@ -383,6 +401,22 @@ function MembersView({
           {m.realm_members_changed()}
         </ManagementNotice>
       ) : null}
+      {addition && read.kind === 'ready' && !selection ? (
+        <ManagementNotice>
+          <p>{m.realm_members_add_pending()}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <ResourceIdentifier label={m.realm_bans_details_account()} value={addition.accountId} peers={peers} />
+            <Button
+              variant="outline"
+              className="ui-control"
+              disabled={snapshot.moving || checkingRemoval}
+              onClick={() => void visit.inspectAccount(addition.accountId)}
+            >
+              {m.realm_members_check_status()}
+            </Button>
+          </div>
+        </ManagementNotice>
+      ) : null}
       {read.kind === 'ready' && !selection ? (
         <form className="flex flex-wrap items-end gap-x-3 gap-y-2 border-y py-4" onSubmit={inspectAccount}>
           <div className="min-w-0 flex-1 basis-64 space-y-2">
@@ -390,6 +424,7 @@ function MembersView({
               {m.realm_bans_inspect_account()}
             </label>
             <Input
+              ref={lookupInput}
               id={`${id}-account`}
               className="text-sm"
               readOnly={snapshot.moving}
@@ -439,18 +474,35 @@ function MembersView({
               )}
               {selected.kind === 'ready' ? (
                 <div className="min-w-0 space-y-2">
-                  <Identity identity={selected.identity} peers={peers} />
-                  <p className="block text-sm font-medium leading-5">
-                    {selected.membership === 'current'
-                      ? m.realm_members_current()
-                      : selected.membership === 'pending'
-                        ? m.realm_members_pending()
-                        : selected.membership === 'none'
-                          ? m.realm_members_nonmember()
-                          : m.realm_members_actions_unavailable()}
-                  </p>
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <Identity identity={selected.identity} peers={peers} />
+                    {!refreshBlocks && <MemberReferences accountId={selected.identity.accountId} realmId={realmId} />}
+                  </div>
+                  {!pendingAddition && (
+                    <p className="block text-sm font-medium leading-5">
+                      {selected.membership === 'current'
+                        ? m.realm_members_current()
+                        : selected.membership === 'pending'
+                          ? m.realm_members_pending()
+                          : selected.advice.add === 'another-manager'
+                            ? m.realm_members_self_protected()
+                            : selected.membership === 'none'
+                              ? m.realm_members_nonmember()
+                              : m.realm_members_actions_unavailable()}
+                    </p>
+                  )}
                 </div>
               ) : null}
+              {pendingAddition && (
+                <p
+                  ref={pendingNotice}
+                  tabIndex={-1}
+                  role="status"
+                  className="scroll-mt-20 text-sm font-medium leading-5"
+                >
+                  {checkFailed ? m.realm_members_add_read_failed() : m.realm_members_add_pending()}
+                </p>
+              )}
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
               {selected.kind === 'ready' ? (
@@ -461,11 +513,11 @@ function MembersView({
                   onClick={readAccountAgain}
                 >
                   <RefreshCw aria-hidden="true" className="size-4" />
-                  {m.rm_review_refresh_account()}
+                  {pendingAddition ? m.realm_members_check_status() : m.rm_review_refresh_account()}
                 </Button>
               ) : selected.kind === 'failed' || selected.kind === 'unavailable' ? (
                 <Button variant="outline" className="ui-control text-start" onClick={readAccountAgain}>
-                  {m.realm_members_retry_selected()}
+                  {checkFailed ? m.realm_members_check_status() : m.realm_members_retry_selected()}
                 </Button>
               ) : null}
               <Button variant="outline" className="ui-control text-start" disabled={snapshot.removing} onClick={close}>
@@ -474,9 +526,7 @@ function MembersView({
             </div>
           </header>
           <div className="min-w-0 space-y-5">
-            {selected.kind === 'ready' ? (
-              !refreshBlocks && <MemberReferences accountId={selected.identity.accountId} realmId={realmId} />
-            ) : (
+            {selected.kind !== 'ready' && !checkFailed && (
               <ManagementNotice>
                 {selected.kind === 'loading'
                   ? m.realm_members_loading()
@@ -491,54 +541,47 @@ function MembersView({
                           : m.realm_members_selected_unavailable()}
               </ManagementNotice>
             )}
-            {selected.kind === 'ready' || selection.statusIntent ? (
+            {read.kind === 'ready' && selected.kind === 'ready' ? (
               <MemberRefreshBlocks.Provider value={setRefreshBlocks}>
                 <SelectedRealmMemberContext.Provider value={selectedMember}>
-                  {actionableSelected && read.kind === 'ready' ? (
+                  {!pendingAddition &&
+                  source.addMember &&
+                  selected.membership === 'none' &&
+                  selected.advice.add === 'available' ? (
                     <MemberAddition
-                      key={`${selection.address.accountId}:${selection.address.authority}:${selection.address.membershipInterval ?? 'entered'}:${actionableSelected.membershipEpisode}`}
+                      key={JSON.stringify([selection.address, selected.membershipEpisode])}
                       realmLabel={read.page.realm.label}
-                      selected={actionableSelected}
-                      disclosed={selected.kind === 'ready'}
+                      selected={selected}
                       address={selection.address}
-                      current={() => selected?.kind === 'ready' && selectedMember?.current() === true}
-                      sameSelection={() => {
-                        if (!visit.isCurrent()) return false;
-                        const current = visit.snapshot().selection?.address;
-                        return (
-                          current?.realmId === selection.address.realmId &&
-                          current.accountId === selection.address.accountId &&
-                          current.authority === selection.address.authority &&
-                          current.membershipInterval === selection.address.membershipInterval
-                        );
-                      }}
-                      addMember={source.addMember ?? addWithAccountsWorkflow}
-                      refreshSelected={visit.refreshSelected}
+                      current={() => selectedMember?.current() === true}
+                      addMember={source.addMember}
+                      confirmAddition={visit.confirmAddition}
+                      acceptAddition={visit.acceptAddition}
                     />
                   ) : null}
-                  {read.kind === 'ready' && selected.kind === 'ready' ? (
-                    <div className="min-w-0 space-y-4">
-                      {canRemove ? (
-                        <MemberRemoval
-                          key={JSON.stringify([selection.address, selected.membershipEpisode])}
-                          address={selection.address}
-                          selected={selected}
-                          realmLabel={read.page.realm.label}
-                          submit={visit.submitRemoval}
-                        />
-                      ) : null}
-                      {selected.advice.ban === 'available' || selected.advice.unban === 'available' ? (
-                        <RealmBansPanel realmId={realmId} />
-                      ) : !canRemove &&
-                        (selected.membership === 'current' ||
-                          selected.advice.ban === 'unknown' ||
-                          selected.advice.unban === 'unknown') ? (
-                        <p role="status" className="text-sm text-muted-foreground">
-                          {m.realm_members_actions_unavailable()}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
+                  <div className="min-w-0 space-y-4">
+                    {canRemove ? (
+                      <MemberRemoval
+                        key={JSON.stringify([selection.address, selected.membershipEpisode])}
+                        address={selection.address}
+                        selected={selected}
+                        realmLabel={read.page.realm.label}
+                        submit={visit.submitRemoval}
+                      />
+                    ) : null}
+                    {selected.advice.ban === 'available' || selected.advice.unban === 'available' ? (
+                      <RealmBansPanel realmId={realmId} />
+                    ) : !canRemove &&
+                      !pendingAddition &&
+                      (selected.membership === 'current' ||
+                        selected.advice.add === 'unknown' ||
+                        selected.advice.ban === 'unknown' ||
+                        selected.advice.unban === 'unknown') ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {m.realm_members_actions_unavailable()}
+                      </p>
+                    ) : null}
+                  </div>
                 </SelectedRealmMemberContext.Provider>
               </MemberRefreshBlocks.Provider>
             ) : null}

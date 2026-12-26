@@ -3,7 +3,7 @@ import { sameReadingTarget, type CheckpointAddress } from '../../books/reader/ch
 import type { HostedCheckpointPage } from '../../library/hosted-checkpoint-source';
 import type { FakeRoute } from '../fake-modules';
 import { releaseStoryChapter, type ReleaseStoryEdition } from './hosted-book-release-story';
-import { prepareNumberedChapters, savedStoryChapter } from './book-catalogue-stress';
+import { prepareAtlasEditions, prepareNumberedChapters, savedStoryChapter } from './book-catalogue-stress';
 import { storyAccountId } from './identities';
 import {
   catalogueStressVolumeSubject,
@@ -11,7 +11,7 @@ import {
   mangaCatalogueStress,
   novelCatalogueStress,
 } from '../fixtures/book-catalogue-stress';
-import { bookSummary } from '../fixtures/book-showcase';
+import { atlasEditions, bookSummary } from '../fixtures/book-showcase';
 import { classicBook, classicSummary } from '../fixtures/classic-books';
 import accounts from '../recorded/accounts.json';
 
@@ -75,8 +75,8 @@ const volume = (n: number) => catalogueStressVolumeSubject(novelCatalogueStress,
 const withheld = volume(3).id;
 const missing = volume(4).id;
 
-async function numberedCheckpoint(subjectId: string, index: number): Promise<Saved> {
-  const publicationChapter = await savedStoryChapter(subjectId, 2, new Request('https://story.test'));
+async function numberedCheckpoint(subjectId: string, index: number, chapter = 2, block?: number): Promise<Saved> {
+  const publicationChapter = await savedStoryChapter(subjectId, chapter, new Request('https://story.test'));
   if (!publicationChapter) throw new Error('Missing hosted chapter fixture');
   const { publication, metadata } = publicationChapter;
   return {
@@ -88,12 +88,31 @@ async function numberedCheckpoint(subjectId: string, index: number): Promise<Sav
       publicationRevisionId: publication.revisionId,
       occurrenceId: metadata.occurrenceId,
       ...nativeBodyTarget(metadata.target),
-      documentPosition: subjectId === volume(1).id ? { blockId: metadata.target.revisionId + '-7', offset: 0 } : null,
+      ...(metadata.bodyLanguage && { bodyLanguage: metadata.bodyLanguage }),
+      documentPosition: block ? { blockId: metadata.target.revisionId + '-' + block, offset: 0 } : null,
     },
     metadata:
       subjectId === withheld
         ? { availability: 'unavailable', kind: 'unknown', occurrenceId: metadata.occurrenceId }
         : metadata,
+  };
+}
+
+/** The same chapter title opens the bunko edition and closes the serial. */
+export function prepareEditionChapters() {
+  const release = prepareAtlasEditions();
+  const [serial, bunko] = atlasEditions;
+  const dispose = begin({
+    unavailable: false,
+    revision: 1,
+    chapters: new Map([
+      [bunko.id, numberedCheckpoint(bunko.id, 0, 1, 3)],
+      [serial.id, numberedCheckpoint(serial.id, 1)],
+    ]),
+  });
+  return () => {
+    dispose();
+    release();
   };
 }
 
@@ -114,7 +133,9 @@ export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | '
   const chapters = new Map(
     ids.map((id, index) => [
       id,
-      id === harborBook.id ? earlierCheckpoint(size === 'short') : numberedCheckpoint(id, index),
+      id === harborBook.id
+        ? earlierCheckpoint(size === 'short')
+        : numberedCheckpoint(id, index, 2, id === volume(1).id ? 7 : undefined),
     ]),
   );
   const dispose = begin({ unavailable: false, revision: 1, chapters, labelsUnavailable });

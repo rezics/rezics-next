@@ -20,6 +20,7 @@ type FileClaim = FilePart & { qualifiers: FilePart[]; references: { parts: FileP
 export type GitHubReleaseFile = {
   assetId: number;
   name: string;
+  publisherLabel?: string;
   source: ReleaseSource;
   apiUrl: string;
   size: number;
@@ -28,6 +29,7 @@ export type GitHubReleaseFile = {
   item: {
     type: 'schema:MediaObject';
     labels: { en: string };
+    descriptions?: { und: string };
     statements: Record<string, FileClaim[]>;
   };
 };
@@ -173,9 +175,11 @@ function inspectAsset(data: Metadata, repository: string, tag: string): Uploaded
       ? content_type
       : undefined;
   const apiUrl = 'https://api.github.com/repos/' + repository + '/releases/assets/' + assetId;
+  const label = typeof data.label === 'string' ? data.label.trim() : '';
   return {
     assetId,
     name,
+    ...(label && label.isWellFormed() && !/[\u0000-\u001f\u007f-\u009f]/u.test(label) ? { publisherLabel: label } : {}),
     size,
     source,
     apiUrl,
@@ -185,7 +189,7 @@ function inspectAsset(data: Metadata, repository: string, tag: string): Uploaded
 }
 
 function publicDraft(asset: UploadedAsset, releaseUrl: string): GitHubReleaseFile {
-  const { assetId, name, size, source, apiUrl, sha256, contentType } = asset;
+  const { assetId, name, publisherLabel, size, source, apiUrl, sha256, contentType } = asset;
   const statements: Record<string, FileClaim[]> = {};
   function claim(id: string, value: FilePart['value']['content'], qualifiers: FilePart[] = []) {
     statements[id] = [
@@ -205,6 +209,10 @@ function publicDraft(asset: UploadedAsset, releaseUrl: string): GitHubReleaseFil
     item: {
       type: 'schema:MediaObject',
       labels: { en: name.length <= 250 ? name : 'GitHub release asset ' + assetId },
+      // Never truncate a publisher's qualification or guess the language of a build description.
+      ...(publisherLabel && publisherLabel !== name && publisherLabel.length <= 250
+        ? { descriptions: { und: publisherLabel } }
+        : {}),
       statements,
     },
   };

@@ -28,7 +28,6 @@ type Selection = {
   read: MemberSelectionRead | { kind: 'loading' };
   /** Kept only while the same exact selection is refreshing its explicit status. */
   previous?: Extract<MemberSelectionRead, { kind: 'ready' }>;
-  statusIntent?: MemberAdditionIntent;
   refreshAbsence?: true;
 };
 
@@ -36,6 +35,8 @@ export type MembersSnapshot = {
   read: MemberPageRead | { kind: 'loading' | 'retired' };
   address: MemberAddress;
   selection: Selection | null;
+  /** The latest accepted addition is a status address, never a reusable command. */
+  addition?: MemberSelectionAddress;
   moving?: true;
   removing?: true;
   removal?:
@@ -211,6 +212,7 @@ export class RealmMembersVisit {
             read: { kind: 'loading' },
             address,
             selection: null,
+            ...(this.value.addition ? { addition: this.value.addition } : {}),
             ...(this.value.removal ? { removal: this.value.removal } : {}),
           };
     this.emit();
@@ -243,6 +245,11 @@ export class RealmMembersVisit {
       read,
       address: read.kind === 'denied' ? { realmId: this.realmId, cursor: null } : address,
       selection: null,
+      ...(this.value.addition &&
+      read.kind !== 'denied' &&
+      (read.kind !== 'ready' || read.page.authority === this.value.addition.authority)
+        ? { addition: this.value.addition }
+        : {}),
       ...(this.value.removal && read.kind !== 'denied' ? { removal: this.value.removal } : {}),
     };
     this.emit();
@@ -351,7 +358,7 @@ export class RealmMembersVisit {
 
   private async readSelected(
     address: MemberSelectionAddress,
-    options: { allowEpisodeChange?: boolean; statusIntent?: MemberAdditionIntent } = {},
+    options: { allowEpisodeChange?: boolean; confirmingAddition?: boolean } = {},
   ): Promise<MemberSelectionRead | null> {
     if (!this.admitted() || this.removalInFlight || this.value.read.kind !== 'ready') return null;
     const connection = this.connection;
@@ -372,18 +379,15 @@ export class RealmMembersVisit {
       address.membershipInterval === undefined &&
       previousRead?.membership === 'none' &&
       previousRead.membershipInterval === null;
-    const statusIntent = enteredAbsence ? options.statusIntent : undefined;
     const refreshAbsence = enteredAbsence && options.allowEpisodeChange;
-    this.value = {
-      ...this.value,
-      selection: {
-        address,
-        read: { kind: 'loading' },
-        ...(previousRead ? { previous: previousRead } : {}),
-        ...(statusIntent ? { statusIntent } : {}),
-      },
-    };
-    this.emit();
+    // Keep the frozen review mounted until the new read either agrees or retires it.
+    if (!options.confirmingAddition) {
+      this.value = {
+        ...this.value,
+        selection: { address, read: { kind: 'loading' } },
+      };
+      this.emit();
+    }
     let read: MemberSelectionRead;
     try {
       read = await this.source.readSelected({ ...address });
@@ -397,6 +401,23 @@ export class RealmMembersVisit {
       pageOperation !== this.pageOperation
     )
       return null;
+    if (options.confirmingAddition && read.kind === 'ready') {
+      if (
+        previousRead &&
+        read.realmId === address.realmId &&
+        read.authority === address.authority &&
+        read.identity.accountId === address.accountId &&
+        read.identity.label === previousRead.identity.label &&
+        read.identity.reference === previousRead.identity.reference &&
+        read.identity.accountKind === previousRead.identity.accountKind &&
+        read.membership === 'none' &&
+        read.membershipInterval === null &&
+        read.membershipEpisode === previousRead.membershipEpisode &&
+        read.advice.add === 'available'
+      )
+        return read;
+      read = { kind: 'changed' };
+    }
     let currentRead = read;
     if (read.kind === 'denied') {
       this.rows.clear();
@@ -411,7 +432,7 @@ export class RealmMembersVisit {
         (address.membershipInterval !== undefined && read.membershipEpisode !== address.membershipInterval) ||
         (previousRead !== undefined &&
           read.membershipEpisode !== previousRead.membershipEpisode &&
-          !((refreshAbsence || statusIntent) && read.membership === 'current')) ||
+          !(refreshAbsence && read.membership === 'current')) ||
         (read.membership === 'current' &&
           (!read.membershipInterval || read.membershipEpisode !== read.membershipInterval)) ||
         (read.membership === 'none' && read.membershipInterval !== null))
@@ -419,7 +440,7 @@ export class RealmMembersVisit {
       // Currentness changes require a replacement page and a fresh deliberate selection.
       this.rows.clear();
       stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
-      this.value = { ...this.value, read: { kind: 'unavailable' }, selection: null };
+      this.value = { read: { kind: 'unavailable' }, address: this.value.address, selection: null };
       currentRead = { kind: 'unavailable' };
     } else if (read.kind === 'concealed' || read.kind === 'changed') {
       this.rows.clear();
@@ -429,13 +450,23 @@ export class RealmMembersVisit {
       if (read.kind === 'ready' && (!read.identity.label || !read.identity.reference))
         currentRead = { kind: 'unavailable' };
       const transient = currentRead.kind === 'failed' || currentRead.kind === 'unavailable';
+      if (
+        currentRead.kind === 'ready' &&
+        currentRead.membership === 'current' &&
+        this.value.addition?.accountId === address.accountId &&
+        this.value.addition.authority === address.authority
+      ) {
+        // The displayed window predates the new member. Reread that coordinate on Back.
+        stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
+        const { addition: _, ...confirmed } = this.value;
+        this.value = confirmed;
+      }
       this.value = {
         ...this.value,
         selection: {
           address,
           read: currentRead,
           ...(transient && previousRead ? { previous: previousRead } : {}),
-          ...(transient && statusIntent ? { statusIntent } : {}),
           ...(transient && refreshAbsence ? { refreshAbsence: true } : {}),
         },
       };
@@ -447,32 +478,49 @@ export class RealmMembersVisit {
   retrySelected = async () => {
     const selection = this.value.selection;
     if (!selection || (selection.read.kind !== 'failed' && selection.read.kind !== 'unavailable')) return;
-    await this.readSelected(
-      selection.address,
-      selection.statusIntent
-        ? { statusIntent: selection.statusIntent }
-        : { allowEpisodeChange: !!selection.refreshAbsence },
-    );
+    await this.readSelected(selection.address, { allowEpisodeChange: !!selection.refreshAbsence });
   };
 
   /** Explicit status readback updates the exact selection without advancing the roster cursor. */
-  refreshSelected = async (intent?: MemberAdditionIntent) => {
+  refreshSelected = async () => {
     const selection = this.value.selection;
     if (!selection || selection.read.kind !== 'ready') return null;
+    return this.readSelected(selection.address, { allowEpisodeChange: true });
+  };
+
+  private reviewedAbsence(intent: MemberAdditionIntent) {
+    const { selection } = this.value;
     if (
-      intent &&
-      (selection.address.realmId !== intent.realmId ||
-        selection.address.accountId !== intent.accountId ||
-        selection.address.authority !== intent.authority ||
-        selection.address.membershipInterval !== undefined ||
-        selection.read.membership !== 'none' ||
-        intent.membershipInterval !== null ||
-        selection.read.membershipInterval !== intent.membershipInterval ||
-        selection.read.membershipEpisode !== intent.membershipEpisode)
+      !this.admitted() ||
+      selection?.read.kind !== 'ready' ||
+      selection.address.realmId !== intent.realmId ||
+      selection.address.accountId !== intent.accountId ||
+      selection.address.authority !== intent.authority ||
+      selection.address.membershipInterval !== undefined ||
+      selection.read.membership !== 'none' ||
+      selection.read.advice.add !== 'available' ||
+      intent.membershipInterval !== null ||
+      selection.read.membershipInterval !== null ||
+      selection.read.membershipEpisode !== intent.membershipEpisode ||
+      this.value.addition?.accountId === intent.accountId
     )
       return null;
-    // Explicit accepted-work readback may replace a selected absence with its new current episode.
-    return this.readSelected(selection.address, intent ? { statusIntent: intent } : { allowEpisodeChange: true });
+    return selection.address;
+  }
+
+  /** A review may have stayed open across a change in identity or management permission. */
+  confirmAddition = async (intent: MemberAdditionIntent) => {
+    const address = this.reviewedAbsence(intent);
+    if (!address) return false;
+    const read = await this.readSelected(address, { confirmingAddition: true });
+    return read?.kind === 'ready' && this.reviewedAbsence(intent) === address;
+  };
+
+  acceptAddition = (intent: MemberAdditionIntent) => {
+    const address = this.reviewedAbsence(intent);
+    if (!address) return;
+    this.value = { ...this.value, addition: address };
+    this.emit();
   };
 
   /** Send only the current review's membership episode. Keep its receipt through fresh roster reads. */

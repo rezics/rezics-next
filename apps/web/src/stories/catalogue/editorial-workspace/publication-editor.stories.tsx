@@ -66,32 +66,55 @@ const handoffIsbn = '9780156012195';
 function IsbnHandoffStory() {
   const locale = getLocale();
   const [work, setWork] = useState('');
+  const pickerHref = publicationEditorHref({ locale, isbn: handoffIsbn });
   const fixture = useMemo(() => {
+    if (!work) return;
+    const fixture = publicationFixture('ready', locale);
+    if (fixture.work.subject.id === work) return fixture;
     const selected = recorded.subjects.find((item) => item.id === work);
     if (!selected) return;
-    const fixture = publicationFixture('ready', locale);
-    Object.assign(fixture.work.subject, { id: selected.id, labels: selected.labels });
+    // The sparse search records have no public credits, even when the titles match.
+    Object.assign(fixture.work.subject, {
+      id: selected.id,
+      labels: selected.labels,
+      aliases: {},
+      descriptions: {},
+      statements: {},
+      relationCounts: {},
+    });
+    fixture.work.related = {};
+    fixture.work.summary = null;
     return fixture;
   }, [locale, work]);
   return (
-    <PatternStory path={publicationEditorHref({ locale, isbn: handoffIsbn })} visitor="Signed In">
+    <PatternStory key={work} path={publicationEditorHref({ locale, isbn: handoffIsbn, work })} visitor="Signed In">
       <AppShell>
         {fixture ? (
-          <PublicationEditor
-            work={work}
-            initialIsbn={handoffIsbn}
-            locale={locale}
-            session="signed-in"
-            transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
-            search={async () => []}
-            onNavigate={() => {}}
-          />
+          <div
+            onClickCapture={(event) => {
+              if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+              if (!(event.target instanceof Element) || event.target.closest('a')?.getAttribute('href') !== pickerHref)
+                return;
+              event.preventDefault();
+              setWork('');
+            }}
+          >
+            <PublicationEditor
+              work={work}
+              initialIsbn={handoffIsbn}
+              locale={locale}
+              session="signed-in"
+              transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
+              search={async () => []}
+              onNavigate={() => {}}
+            />
+          </div>
         ) : (
           <PublicationIsbnWorkPicker
             isbn={handoffIsbn}
             locale={locale}
             guest={false}
-            search={(text, signal) => relationTargetSearch(text, signal, locale, { type: { in: ['schema:Book'] } })}
+            search={(text, signal) => relationTargetSearch(text, signal, locale, 'publicationBook')}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
               if (address.isbn === handoffIsbn) setWork(address.work);
@@ -154,7 +177,7 @@ export const IsbnHandoff: Story = {
     docs: {
       description: {
         story:
-          'Search for The Little Prince, select the work, then inspect or correct the supplied ISBN before review.',
+          'Search for The Little Prince. Inspect the sparse Work, then change to the one credited to Antoine de Saint-Exupéry and check the ISBN before review.',
       },
     },
   },
