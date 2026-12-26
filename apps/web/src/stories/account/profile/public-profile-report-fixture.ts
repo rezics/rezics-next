@@ -143,6 +143,7 @@ export function installPublicProfileReportFixture() {
           report: {
             id: profileReportId,
             target: { kind: 'account', id: profileReportAccount },
+            currentAccountHandle: profileReportHandle,
             revisionId: null,
             reason: 'spam',
             evidence: null,

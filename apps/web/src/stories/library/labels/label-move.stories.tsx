@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
@@ -11,6 +12,8 @@ import type {
 import { ConsolidationWorkspace } from '../../../library/label-consolidation/workspace';
 import type { LabelShelfEntry } from '../../../library/label-shelf-read';
 import { LabelShelfEntries } from '../../../library/shelf-view';
+import type { ConsolidationEnvelope, RestoreSource } from '../../../library/label-consolidation/visit';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { LibraryApplicationContext } from '../../../library/application';
 import { libraryApplication } from '../../../session/library-application';
@@ -22,7 +25,7 @@ const meta = {
     docs: {
       description: {
         story:
-          'Compare the two copies of Kokoro. Select all five works and search for Book club to see a blocked review. Start again with the first three. Apply each move, then close results to compare both shelves. Responses are simulated and Undo is disabled.',
+          'Compare the two copies of Kokoro. Select all five works and search for Book club to see a blocked review. Start again with the first three. Apply each move, then close results to compare both shelves. The simulated reader can move works but cannot restore removed assignments.',
       },
     },
   },
@@ -30,6 +33,35 @@ const meta = {
 } satisfies Meta;
 export default meta;
 export const CompareShelves: StoryObj<typeof meta> = {};
+
+export const RestoreOneAssignment: StoryObj<typeof meta> = {
+  globals: { viewport: { value: 'phone390' } },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The simulated server has declined restoration for The Left Hand of Darkness. The Long Way stayed on both shelves. Restore Kokoro, reopen Results and compare both shelves. Only the selected copy returns to Winter reading.',
+      },
+    },
+  },
+  render: () => <Move allowRestore />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_consolidation_select() }));
+    for (const box of canvas.getAllByRole('checkbox').slice(0, 3)) await userEvent.click(box);
+    await userEvent.click(canvas.getAllByRole('button', { name: m.library_consolidation_open() })[0]!);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const press = async (name: string) => userEvent.click(await dialog.findByRole('button', { name }));
+    await press(m.library_consolidation_search());
+    await userEvent.click(await dialog.findByRole('radio', { name: target.name }));
+    await press(m.library_consolidation_review());
+    await press(m.library_consolidation_confirm());
+    for (let i = 0; i < 3; i++) await press(m.library_consolidation_apply());
+    await userEvent.click(await dialog.findByRole('button', { name: /The Left Hand of Darkness/ }));
+    await press(m.library_selection_review_close());
+    const results = await canvas.findAllByRole('button', { name: m.library_archive_results_step() });
+    await userEvent.click(results[0]!);
+  },
+};
 
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
 const source = { id: id(1), name: 'Winter reading', revision: 1 };
@@ -54,10 +86,19 @@ const works: LabelShelfEntry[] = [
     cover: null,
   },
 }));
-const existing = (entry: LabelShelfEntry) => ({ ...entry, id: id(30 + works.indexOf(entry)), labelId: target.id });
-const envelope = { capture: () => ({ headers: {}, isCurrent: () => true }), subscribeRetirement: () => () => {} };
+const existing = (entry: LabelShelfEntry) => ({
+  ...entry,
+  id: id(30 + works.findIndex((work) => work.subjectId === entry.subjectId)),
+  labelId: target.id,
+});
 
-function scenario() {
+function scenario(allowRestore: boolean) {
+  const envelope: ConsolidationEnvelope = {
+    capture: (operation) =>
+      operation === 'restore' && !allowRestore ? null : { headers: { 'x-csrf-token': 'story' }, isCurrent: () => true },
+    subscribeRetirement: () => () => {},
+  };
+  const restored = new Map<string, number>();
   const destination = new Set([works[1]!.subjectId]);
   let items: ConsolidationResult['items'] = [];
   let status: ConsolidationResult['status'] = 'active';
@@ -80,7 +121,7 @@ function scenario() {
           return {
             selected,
             subjectBinding: blocked ? null : '1'.repeat(66),
-            source: blocked ? null : { id: selected.assignmentId, revision: 1, effective: true },
+            source: blocked ? null : { id: selected.assignmentId, revision: selected.revision, effective: true },
             target: already
               ? {
                   id: existing(works.find((work) => work.id === selected.assignmentId)!).id,
@@ -110,7 +151,8 @@ function scenario() {
         if (work === works[2]) next.status = 'target_applied_source_retained';
         else {
           next.status = 'moved';
-          next.sourceUnassignRevision = 2;
+          next.sourceUnassignRevision = next.selected.revision + 1;
+          restored.delete(work.id);
         }
       }
       if (items.every((x) => x.status !== 'pending')) status = 'completed';
@@ -123,13 +165,27 @@ function scenario() {
     result,
     retry: result,
   };
-  return { transport, items: () => items };
+  const restoreSource: RestoreSource = async ({ data }) => {
+    const item = items.find((value) => value.selected?.assignmentId === data.assignmentId);
+    if (
+      !allowRestore ||
+      data.labelId !== source.id ||
+      item?.status !== 'moved' ||
+      item.selected?.subjectId !== data.subjectId ||
+      item.sourceUnassignRevision !== data.revision
+    )
+      return { ok: false, reason: 'restore-stale' };
+    if (data.assignmentId === works[1]!.id) return { ok: false, reason: 'restore-expired' };
+    restored.set(data.assignmentId, data.revision + 1);
+    return { ok: true, assignment: { id: data.assignmentId, revision: data.revision + 1 } };
+  };
+  return { transport, envelope, restoreSource, restored, items: () => items };
 }
 
-function Move() {
+function Move({ allowRestore = false }: { allowRestore?: boolean }) {
   const [client] = useState(() => new QueryClient());
   const [ready, setReady] = useState(false);
-  const [visit] = useState(scenario);
+  const [visit] = useState(() => scenario(allowRestore));
   const [from, setFrom] = useState(works);
   const [to, setTo] = useState([existing(works[1]!)]);
   useEffect(() => {
@@ -140,12 +196,18 @@ function Move() {
     if (snapshot.state === 'signed-in') {
       client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
         subject: 'owner',
-        admitted: ['personal_library', 'library_label.list', 'library_label.assignment_list'],
+        admitted: [
+          'personal_library',
+          'reading_progress',
+          'library_label.list',
+          'library_label.assignment_list',
+          ...(allowRestore ? ['library_label.unassign'] : []),
+        ],
       });
       setReady(true);
     }
     return release;
-  }, [client]);
+  }, [client, allowRestore]);
   if (!ready) return null;
   const locale = getLocale();
   const shelf = (entries: LabelShelfEntry[], label: typeof source) => (
@@ -160,7 +222,7 @@ function Move() {
             page={{ state: 'loaded', label: source, entries: from, next: null, csrfToken: 'story' }}
             locale={locale}
             viewer="owner"
-            envelope={envelope}
+            envelope={visit.envelope}
             isCurrent={() => true}
             transport={() => visit.transport}
             catalogue={async ({ data }) => ({
@@ -173,15 +235,20 @@ function Move() {
               for (const item of visit.items()) {
                 const work = works.find((x) => x.id === item.selected?.assignmentId);
                 if (!work) continue;
-                if (item.status === 'moved') setFrom((rows) => rows.filter((x) => x !== work));
+                if (item.status === 'moved') {
+                  const revision = visit.restored.get(work.id);
+                  setFrom((rows) => {
+                    const remaining = rows.filter((row) => row.id !== work.id);
+                    return revision ? [{ ...work, revision }, ...remaining] : remaining;
+                  });
+                }
                 if (item.targetAssignment)
                   setTo((rows) =>
                     rows.some((x) => x.subjectId === work.subjectId) ? rows : [...rows, existing(work)],
                   );
               }
             }}
-            canUndo={() => false}
-            csrfToken={() => 'story'}
+            restoreSource={visit.restoreSource}
           >
             {shelf(from, source)}
           </ConsolidationWorkspace>

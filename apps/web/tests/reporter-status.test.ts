@@ -83,6 +83,26 @@ test('only the own-submission DTO is accepted and private additions cannot cross
   expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
 });
 
+test('only an available account receipt admits a canonical current handle', () => {
+  const account = {
+    ...submission,
+    target: { kind: 'account', id: submission.target.id },
+    revisionId: null,
+    targetAvailability: 'available',
+  };
+  const read = (report: object, currentAccountHandle: unknown) =>
+    reporterStatusResponse({
+      report: { ...report, currentAccountHandle, targetSummary: { label: 'Old name', href: '/@old' } },
+    });
+  expect(read(account, 'ren')).toEqual({ ...account, currentAccountHandle: 'ren' });
+  for (const invalid of [null, '', '@old', 'Old name', 'old/ren', 'ren\n'])
+    expect(read(account, invalid)).toEqual(account);
+  const unavailable = { ...account, targetAvailability: 'unavailable' };
+  expect(read(unavailable, 'ren')).toEqual(unavailable);
+  const post = { ...submission, targetAvailability: 'available' };
+  expect(read(post, 'ren')).toEqual(post);
+});
+
 test('a prepared private document keeps its original browser entry across later navigation', () => {
   const href = `/en/moderation/reports/${submission.id}?cursor=original#submission`;
   const entry = (publicHref: string, key: string) => ({ publicHref, state: { __TSR_key: key, __TSR_index: 0 } });
@@ -153,7 +173,7 @@ test('the served receipt explains its actioned disposition and separates submitt
   expect(html).toContain('dateTime="2026-10-31T10:00:00.000Z"');
   expect(html).toContain('<details');
   expect(html).toContain(submission.id);
-  expect(html).toContain(`post ${submission.target.id}`);
+  expect(html).toContain(submission.target.id);
   expect(html).toContain(submission.revisionId!);
   expect(html.match(/href=/g)).toHaveLength(1);
   expect(html).toMatch(/href="(?:\/en)?\/inbox"/);
@@ -665,7 +685,15 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
 });
 
 test('all native own target kinds preserve exact identity and disposition with translated labels and no target links', () => {
-  for (const kind of ['board', 'thread', 'post', 'subject', 'realm', 'account'] as const) {
+  for (const [kind, label] of [
+    ['board', m.reporter_status_board()],
+    ['thread', m.reporter_status_thread()],
+    ['post', m.reporter_status_post()],
+    ['subject', m.reporter_status_subject()],
+    ['realm', m.reporter_status_realm()],
+    ['manuscript', m.reporter_status_manuscript()],
+    ['account', m.public_account_heading()],
+  ] as const) {
     for (const outcome of [null, 'actioned', 'dismissed'] as const) {
       const own = {
         ...submission,
@@ -676,7 +704,9 @@ test('all native own target kinds preserve exact identity and disposition with t
       };
       expect(reporterStatusResponse({ report: own })).toEqual(own);
       const html = renderToStaticMarkup(createElement(ReporterStatusView, { report: own }));
-      expect(html).toContain(`${kind} ${own.target.id}`);
+      const [summary] = html.split('<details');
+      expect(summary).toContain(label);
+      expect(summary).toContain(own.target.id);
       expect(html).not.toContain('href=');
       expect(() => reporterStatusResponse({ report: own, inspection: {} })).toThrow();
     }

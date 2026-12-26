@@ -3,6 +3,7 @@ import { isGeneralSearchPath } from '../search-address';
 
 const resultLink = [
   'a[data-slot="list-row-link"][href]',
+  'a[data-slot="feed-library-action"][href]',
   'a[data-result-subject][href]',
   '[data-discovery-collection] [data-collection-member-id] a[href]',
   'a[data-author-result][href]',
@@ -50,6 +51,8 @@ export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   }
   // The localized Subject and ID identify the link even if its display label changes the slug.
   if (!match) return;
+  if (anchor.dataset.slot === 'feed-library-action')
+    return url.searchParams.get('slot') === 'collections' ? JSON.stringify(['subject-shelf', match[0]]) : undefined;
   const subject = anchor.dataset.resultSubject;
   const property = anchor.closest<HTMLElement>('[data-property]')?.dataset.property;
   if (subject && property) return JSON.stringify(['subject-fact', subject, property, match[0]]);
@@ -142,6 +145,12 @@ function restingFocus(document: Document, target: EventTarget | null) {
   );
 }
 
+/** Keep the focused shelf action clear of fixed navigation when personal rows add height. */
+export function revealFocusedShelf(region: HTMLElement) {
+  const target = region.querySelector<HTMLElement>('a[data-slot="feed-library-action"]:focus');
+  target?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+}
+
 export function settleSearchResultReturn(
   router: AnyRouter,
   owner: string,
@@ -171,4 +180,5 @@ export function settleSearchResultReturn(
   // A fresh ranking can move the same result. Keep that row at its original place in the viewport.
   const top = target.getBoundingClientRect().top - pending.viewportTop;
   if (top) region.ownerDocument.defaultView?.scrollBy({ top, behavior: 'instant' });
+  if (target.dataset.slot === 'feed-library-action') revealFocusedShelf(region);
 }

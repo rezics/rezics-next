@@ -53,7 +53,7 @@ type Ports = {
   books: Pick<HostedBookNative, 'readOwn'> & HostedRootAppendNative & HostedDraftPointNative;
 };
 type Intent =
-  | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null }
+  | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null; titleFromRevisionId?: string }
   | { kind: 'visibility'; base: ManuscriptView; visibility: 'published' | 'draft' }
   | { kind: 'append' | 'repin'; base: ManuscriptView; title: string; occurrenceId: string; expectedRevisionId: string };
 type Command = Intent & { idempotencyKey: string };
@@ -393,12 +393,19 @@ export class ManuscriptEditorVisit {
     if (!this.isCurrent() || !this.canSave()) return;
     const { working, saved } = this.state;
     const body = structuredClone({ ...working, title: working.title.trim(), licence: working.licence.trim() });
-    await this.send({ kind: 'save', body, base: saved, idempotencyKey: crypto.randomUUID() });
+    const source = this.selection.kind === 'opening' ? this.state.copiedFrom : null;
+    await this.send({
+      kind: 'save',
+      body,
+      base: saved,
+      idempotencyKey: crypto.randomUUID(),
+      ...(source?.title ? { titleFromRevisionId: source.revisionId } : {}),
+    });
   };
 
   reviewOpening = async (action: OpeningReview['action']) => {
     const base = this.reviewBase();
-    if (!base || this.selection.kind !== 'opening') return;
+    if (!base || this.selection.kind !== 'opening' || (action === 'publish' && !base.title)) return;
     if (base.visibility === 'draft') {
       if (action !== 'publish') return;
     } else if (!base.publishedRevisionId || (action !== 'withdraw' && !base.openingChanged)) return;
@@ -459,6 +466,7 @@ export class ManuscriptEditorVisit {
         published.publishedRevisionId !== publishedRevisionId
       )
         return this.fail(stale);
+      if (action === 'discard' && !published.title) return this.fail(stale);
       review.published = published;
     }
     this.update({ phase: 'review', error: null, review });
@@ -504,10 +512,11 @@ export class ManuscriptEditorVisit {
     if (review.kind === 'opening') {
       const { base, action, published, idempotencyKey } = review;
       if (action === 'discard') {
-        if (!published) return;
+        if (!published?.title) return;
         const { title, body, licence, subjectIds } = published;
         return this.send({
           kind: 'save',
+          titleFromRevisionId: published.revisionId,
           base,
           idempotencyKey,
           body: structuredClone({ title, body, licence, subjectIds }),
@@ -556,6 +565,8 @@ export class ManuscriptEditorVisit {
           catalogueId: base.catalogueId,
           documentId: base.documentId,
           expectedRevisionId: base.revisionId,
+          ...(command.titleFromRevisionId ? { titleFromRevisionId: command.titleFromRevisionId } : {}),
+          ...(!base.title && base.documentId === base.catalogueId ? { replaceErasedTitle: true as const } : {}),
           body,
         },
         signal,

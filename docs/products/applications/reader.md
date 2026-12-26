@@ -27,7 +27,9 @@ to check the full outline if a search misses it.
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
 - **To keep several passages**, sign in and open **Tools** at the paragraph, check the excerpt,
-  name it and choose **Save current passage**. You can keep up to 32 account bookmarks
+  name it and choose **Save this passage**. If you close Tools while naming a bookmark and reopen
+  it farther down the chapter, the original passage stays selected. Choose the other excerpt to
+  switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.

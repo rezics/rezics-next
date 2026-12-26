@@ -32,7 +32,9 @@ has no introduction on Home.
 shows updates from your follows. For older activity, visit the source directly. Following
 keeps up to 30 days or 2,000 activity references per reader, whichever limit comes first.
 
-**Edit Home tabs** lets you add, hide and reorder feeds. The first tab opens on a new visit.
+Choose **All tabs** to see the full names of your Home tabs and open a feed. A number
+distinguishes feeds with the same name. **Edit Home tabs** lets you add, hide and reorder
+feeds. The first tab opens on a new visit.
 If you see a new items notice while reading, keep going or open the new items. After refreshing,
 choose **Back to my place** to resume where you left off. If you refreshed several times, choose
 it again for the next earlier place. This also works after a reload in the same tab when the

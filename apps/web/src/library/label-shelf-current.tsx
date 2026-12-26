@@ -542,8 +542,6 @@ function LabelShelfRead({
       refreshAssignments={(source, target) => {
         void refreshReaders(source, target);
       }}
-      canUndo={() => isCurrent() && origin.capture(...readGroups, 'library_label.unassign')()}
-      csrfToken={() => origin.read().csrfToken}
     >
       {(move) => (
         <>

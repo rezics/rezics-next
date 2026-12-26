@@ -4,10 +4,12 @@ import { createContext, useContext, useLayoutEffect, useState, type ReactNode } 
 import { m } from '../../paraglide/messages.js';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { OverviewContext } from './overview-context';
+import { RealmReading, RealmSynopsisSource } from './realm-reading';
 import { SynopsisFootnoteProvider } from './synopsis-footnotes';
 import type { OverviewValue } from './overview';
 import { linkClass, linkColor, type PageLink, type Stmt } from './shared';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
+import { synopsisVisitHref } from './subject-summary-reading/visit';
 
 type Selection = { content: ReactNode; statement?: Stmt; document?: DocumentSnapshot };
 type Published = { owner: OverviewValue; selection: Selection };
@@ -58,11 +60,24 @@ export function SynopsisSources({
     publish({ owner, selection: { statement, document, content } });
     return () => publish(undefined);
   }, [owner, publish, subject, statement, document, actions]);
-  return null;
+  return <RealmSynopsisSource id={subject} statement={statement} />;
 }
 
 export function useSynopsisSources() {
   return useContext(Selected);
+}
+
+/** Global's existing exact visit may carry one public shelf. Its byte budget and operands still apply. */
+function exactFromShelf(href: string, shelf: string, locale: string) {
+  const url = new URL(href, 'https://rezics.invalid');
+  const via = url.searchParams.get('via');
+  if (!via) return;
+  url.searchParams.delete('via');
+  return synopsisVisitHref(
+    `${url.pathname}${url.search}${url.hash}`,
+    withSubjectVisitReturn(via, shelf, locale),
+    locale,
+  );
 }
 
 function SynopsisActions({
@@ -77,6 +92,13 @@ function SynopsisActions({
   actions: Actions;
 }) {
   const options = { locale: value.locale as never };
+  const currentReading = useContext(RealmReading);
+  const selected = currentReading?.subject.id === subject ? currentReading : undefined;
+  const exact = selected?.realm
+    ? undefined
+    : selected?.shelf && exactSourcesHref
+      ? exactFromShelf(exactSourcesHref, selected.shelf, value.locale)
+      : exactSourcesHref;
   const qualifiers = statement.qualifiers.filter(
     ({ property }) => property.id !== 'rezics:spoilerLevel' && property.id !== 'rezics:note',
   );
@@ -98,8 +120,8 @@ function SynopsisActions({
       }}
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        {exactSourcesHref && (
-          <a className={link} href={exactSourcesHref}>
+        {exact && (
+          <a className={link} href={exact}>
             {m.sources_selected_synopsis({}, options)}
           </a>
         )}

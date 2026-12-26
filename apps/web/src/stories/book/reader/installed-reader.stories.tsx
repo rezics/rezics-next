@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Suspense, use, useState } from 'react';
-import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
+import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
   preparePublicationChoices,
   prepareStressCheckpoint,
@@ -12,6 +12,7 @@ import {
 } from '../../../kernel/fake/book-catalogue-stress';
 import { prepareHostedBookProgressReturn } from '../../../kernel/fake/hosted-book-progress-return';
 import {
+  afterwordCatalogue,
   prepareWithdrawnRelease,
   releaseStoryChapter,
   releaseStoryChapterTitle,
@@ -286,6 +287,17 @@ export const EarlierPublishedVersion: Story = {
     const heading = await canvas.findByRole('heading', { level: 1, name: releaseStoryChapterTitle });
     await expect(await canvas.findByText(m.book_reader_earlier_published_version())).toBeVisible();
     await expect(heading).toHaveAccessibleDescription(m.book_reader_earlier_published_version());
+  },
+};
+
+export const OriginalContents: Story = {
+  render: () => <PageStory visitor="Signed Out" path={hostedBookHref(afterwordCatalogue, getLocale())} />,
+  play: async ({ canvas }) => {
+    const length = ['ja', 'zh-Hans', 'zh-Hant', 'ko'].includes(getLocale())
+      ? m.book_reader_characters_other({ count: '62' })
+      : m.book_reader_words_other({ count: '11' });
+    const summary = `${m.studio_release_chapters_one({ count: '1' })} · ${length}`;
+    await expect(await canvas.findByText(summary, {}, { timeout: 15_000 })).toBeVisible();
   },
 };
 

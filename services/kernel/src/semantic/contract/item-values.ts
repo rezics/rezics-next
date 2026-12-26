@@ -50,6 +50,8 @@ export type Item = {
   release: string;
   context: string;
   resolution: Record<string, 'unresolved' | 'suppressed'>;
+  /** Local scalar decisions for disclosed, current statements only, keyed by statement ID. */
+  statementSelections?: Record<string, 'inherit' | 'replace'>;
   relationCounts: Record<string, number>;
   labels: Record<string, string>;
   descriptions: Record<string, string>;

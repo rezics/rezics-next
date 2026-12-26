@@ -78,6 +78,30 @@ existing 512 current fact limit and normal statement and reference bounds. The n
 `test/semantic/ordinary-count-correction.test.ts` cover compact and expanded slots, simultaneous
 corrections, visibility, revocation and replay. No scan of other fields or revision history is needed.
 
+### Maintaining a sourced Book word count
+
+`POST /v1/subjects/:id/counts:maintain` (`subject.maintain_word_count`) takes `action`,
+the Wikidata facts `source`, a cited `statement` and `expected`. It requires Global
+`subject:batch_write` and `statement:propose`, readable ordinary Book, live source and the
+original automation account and client. The creation transaction and its write basis establish
+the exact binding. Resolving an existing claim gives no control. Claims lack an operator snapshot,
+so an operator transfer ends eligibility even if the former operator returns.
+
+- `start` uses null `expected` and fills an untouched field. Prior assertions, clears and
+  explicit Global review decisions prevent activation. An undecided proposal may remain.
+- `update` uses the receipt's `candidate`, `head` and `sourceRevision` in `expected`.
+  The next source revision must be newer. The current source proposal, acceptance and
+  selection must still be the same edit, with no later decision on the slot.
+- `stop` supplies that same expectation and last source with null `statement`. It records
+  a new selection of the existing candidate and ends maintenance. A manual correction,
+  same-value assertion, reselection or clear also prevents further updates.
+
+The receipt adds `head`, `sourceRevision` and `active` to the ordinary count result.
+Authorization precedes idempotent replay. On 412 preserve the current selection.
+Managed assertions carry source provenance independently of ordinary bulk candidates.
+Only ordinary import candidates can be withdrawn by whole-row word count reconciliation.
+See the [importer instructions](../../../../importer/docs/providers.md#refresh-one-wikidata-word-count).
+
 ### Current correction-action projection
 
 `readSubjectCorrectionActions` uses the mounted `subject.propose` and `subject.terms` references, plus

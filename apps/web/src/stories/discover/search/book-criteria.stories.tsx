@@ -4,8 +4,12 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import release from '../../../kernel/recorded/definitions-release.json';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { PageStory, type PageStoryContext } from '../../page';
+import { openResourceDetails } from '../../support/resource-details';
 import { lanternBooks } from './book-namesakes';
 import { searchStoryResults } from './search-results-story';
 
@@ -198,5 +202,55 @@ export const RemoveOne: Story = {
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(original));
     await expect(await canvas.findByText(excluded)).toBeVisible();
+  },
+};
+
+export const RemoveNamedFilter: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const list = () => canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current });
+    const id = 'book/before-2000';
+    const name = release.release.filters[id].labels[getLocale()];
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    const reference = within(list()).getByRole('link', { name: (text) => text.includes(id) && text.includes(name) });
+    await userEvent.click(reference);
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
+    await expect(remaining.has('filter')).toBe(false);
+    for (const key of ['q', 'type', 'language', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
+      await expect(remaining.get(key)).toBe(selected.get(key));
+    await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+
+    const scope = { collection: { id: '018f0000-0000-7000-8000-000000000031' } };
+    const expression = { or: [{ saved: id }, { type: { in: ['bf:Instance'] } }] };
+    const missing = 'book/retired';
+    const scoped = new URLSearchParams({
+      q: 'Prince',
+      filter: JSON.stringify({ and: [scope, expression] }),
+      condition: JSON.stringify({ saved: missing }),
+    });
+    await router.navigate({ href: `/${getLocale()}/search?${scoped}` });
+    await waitFor(() => expect(list()).toHaveTextContent(missing));
+    const group = within(list()).getByRole('link', { name: (text) => text.includes(m.search_constraint_expression()) });
+    await expect(group).toHaveTextContent(m.condition_or());
+    await expect(group).not.toHaveTextContent(name);
+    const after = new URL(group.getAttribute('href')!, location.origin).searchParams;
+    await expect(JSON.parse(after.get('filter')!)).toEqual(scope);
+    await expect(after.get('condition')).toBe(scoped.get('condition'));
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    const details = canvasElement.ownerDocument.querySelectorAll('[data-search-constraint-details] code');
+    await expect(Array.from(details, (element) => JSON.parse(element.textContent!))).toContainEqual({
+      filter: expression,
+    });
+    await userEvent.keyboard('{Escape}');
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
   },
 };

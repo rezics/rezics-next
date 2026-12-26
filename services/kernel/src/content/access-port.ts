@@ -2,6 +2,7 @@
  * Native function signatures are imported only as types, preserving their generic and opaque evidence contracts.
  * No Access implementation is loaded when Content imports these forwarding functions. */
 import type * as NativeAccess from '../access/content-adapter.ts';
+export type { ManuscriptEditor, ManuscriptEditorRecipient } from '../access/content-adapter.ts';
 
 export interface ContentAccessPort {
   readonly accessRoot: typeof NativeAccess.accessRoot;
@@ -29,6 +30,7 @@ export interface ContentAccessPort {
   readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
   readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
   readonly isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;
+  readonly isManuscriptEditorOwner: typeof NativeAccess.isManuscriptEditorOwner;
   readonly lockKnowledgeRevisionAccounts: typeof NativeAccess.lockKnowledgeRevisionAccounts;
   readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
   readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
@@ -37,12 +39,14 @@ export interface ContentAccessPort {
   readonly permissionEvidenceDeadline: typeof NativeAccess.permissionEvidenceDeadline;
   readonly prepareKnowledgeCollaboratorRecipient: typeof NativeAccess.prepareKnowledgeCollaboratorRecipient;
   readonly purgeKnowledgeCollaborationRoles: typeof NativeAccess.purgeKnowledgeCollaborationRoles;
+  readonly purgeManuscriptEditor: typeof NativeAccess.purgeManuscriptEditor;
   readonly readAccount: typeof NativeAccess.readAccount;
   readonly readAccountCommandState: typeof NativeAccess.readAccountCommandState;
   readonly readAccountDiscoverySummaries: typeof NativeAccess.readAccountDiscoverySummaries;
   readonly readAssignment: typeof NativeAccess.readAssignment;
   readonly readErasureStatus: typeof NativeAccess.readErasureStatus;
   readonly readKnowledgeCollaborationRolePage: typeof NativeAccess.readKnowledgeCollaborationRolePage;
+  readonly readManuscriptEditor: typeof NativeAccess.readManuscriptEditor;
   readonly readNativeAccessTime: typeof NativeAccess.readNativeAccessTime;
   readonly readPublicViews: typeof NativeAccess.readPublicViews;
   readonly readPublicAccountReportSource: typeof NativeAccess.readPublicAccountReportSource;
@@ -51,6 +55,7 @@ export interface ContentAccessPort {
   readonly readViewerActions: typeof NativeAccess.readViewerActions;
   readonly recordLateErasureItem: typeof NativeAccess.recordLateErasureItem;
   readonly replaceKnowledgeCollaborationRole: typeof NativeAccess.replaceKnowledgeCollaborationRole;
+  readonly replaceManuscriptEditor: typeof NativeAccess.replaceManuscriptEditor;
   readonly requireCommandAdmission: typeof NativeAccess.requireCommandAdmission;
   readonly resolveLateErasureItem: typeof NativeAccess.resolveLateErasureItem;
   readonly resolveRetention: typeof NativeAccess.resolveRetention;
@@ -59,6 +64,7 @@ export interface ContentAccessPort {
   readonly shareAdmittedAccount: typeof NativeAccess.shareAdmittedAccount;
   readonly shareAccount: typeof NativeAccess.shareAccount;
   readonly verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
+  readonly verifyManuscriptEditor: typeof NativeAccess.verifyManuscriptEditor;
   readonly within: typeof NativeAccess.within;
 }
 
@@ -104,6 +110,7 @@ export const withDiscussionReadPreparation = forward('withDiscussionReadPreparat
 export const durableInitiatorCommitment = forward('durableInitiatorCommitment');
 export const initializeResourceGrants = forward('initializeResourceGrants');
 export const isActiveKnowledgeAccount = forward('isActiveKnowledgeAccount');
+export const isManuscriptEditorOwner = forward('isManuscriptEditorOwner');
 export const lockKnowledgeRevisionAccounts = forward('lockKnowledgeRevisionAccounts');
 export const ensureStandingParentGrant = forward('ensureStandingParentGrant');
 export const installStandingParentGrant = forward('installStandingParentGrant');
@@ -112,12 +119,14 @@ export const parentCreationAuthorization = forward('parentCreationAuthorization'
 export const permissionEvidenceDeadline = forward('permissionEvidenceDeadline');
 export const prepareKnowledgeCollaboratorRecipient = forward('prepareKnowledgeCollaboratorRecipient');
 export const purgeKnowledgeCollaborationRoles = forward('purgeKnowledgeCollaborationRoles');
+export const purgeManuscriptEditor = forward('purgeManuscriptEditor');
 export const readAccount = forward('readAccount');
 export const readAccountCommandState = forward('readAccountCommandState');
 export const readAccountDiscoverySummaries = forward('readAccountDiscoverySummaries');
 export const readAssignment = forward('readAssignment');
 export const readErasureStatus = forward('readErasureStatus');
 export const readKnowledgeCollaborationRolePage = forward('readKnowledgeCollaborationRolePage');
+export const readManuscriptEditor = forward('readManuscriptEditor');
 export const readNativeAccessTime = forward('readNativeAccessTime');
 export const readPublicViews = forward('readPublicViews');
 export const readPublicAccountReportSource = forward('readPublicAccountReportSource');
@@ -126,6 +135,7 @@ export const readPublicIdentityObservations = forward('readPublicIdentityObserva
 export const readViewerActions = forward('readViewerActions');
 export const recordLateErasureItem = forward('recordLateErasureItem');
 export const replaceKnowledgeCollaborationRole = forward('replaceKnowledgeCollaborationRole');
+export const replaceManuscriptEditor = forward('replaceManuscriptEditor');
 export const requireCommandAdmission = forward('requireCommandAdmission');
 export const resolveLateErasureItem = forward('resolveLateErasureItem');
 export const resolveRetention = forward('resolveRetention');
@@ -134,4 +144,5 @@ export const resourceAuthorizationPage = forward('resourceAuthorizationPage');
 export const shareAdmittedAccount = forward('shareAdmittedAccount');
 export const shareAccount = forward('shareAccount');
 export const verifiedBearerExpiry = forward('verifiedBearerExpiry');
+export const verifyManuscriptEditor = forward('verifyManuscriptEditor');
 export const within = forward('within');

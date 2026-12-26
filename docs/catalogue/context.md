@@ -27,15 +27,24 @@ A successful subject response to a Realm request adds optional subject-page meta
 ```ts
 context: {
   id: selectedContextUUID,
-  population: { kind: 'global' } | { kind: 'realm', id: realmUUID, title: actualRealmViewTitle }
+  population: { kind: 'global' } | { kind: 'realm', id: realmUUID, title: actualRealmViewTitle, address?: string }
 }
 ```
 
 The actual subject read's `subject.context` equals `context.id`. A Realm population uses the title returned by the
-current native Realm view. A fallback has exactly `{id:GlobalContextUUID,population:{kind:'global'}}`; it contains no
+current native Realm view. Include an address only when the active claim points to this Realm and
+matches its current revision. Check it on the existing connection, once per published selection observation
+with an address, within the same deadline. Discard a change between opening and closing reads.
+A fallback has exactly `{id:GlobalContextUUID,population:{kind:'global'}}`; it contains no
 Realm id, title, label, reason or guessed publication status. This labels the current facts, not a Realm score,
 review or thread producer. The product can offer a Global switch without disclosing why Realm publication was
 unavailable.
+
+For a non-Global reading, `subject.statementSelections` can associate a current scalar statement ID with
+`replace` (selected here) or `inherit` (from Global). Show the choice beside that same admitted value and
+its citations. A replacement can select exactly the same candidate as Global. Missing evidence says
+nothing about inheritance. Only an explicit `resolution` of `suppressed` indicates an omitted slot.
+One suppressed relation does not describe the whole property. See the [slot reader](../../services/kernel/src/semantic/docs/subject-reading.md#context-slot-reads).
 
 ### Current authority and dispatch
 

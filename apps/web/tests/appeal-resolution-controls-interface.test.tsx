@@ -101,13 +101,13 @@ test('Keyboard resolution focuses only its live admitted result and keeps exact 
     if (calls.length === 1) return Promise.reject(new Error('response lost'));
     return new Promise((resolve) => pending.push(resolve));
   };
-  const render = (appealId: string) =>
+  const render = (appealId: string, mayResolve = true) =>
     act(async () =>
       root.render(
         <AppealResolution
           key={appealId}
           appealId={appealId}
-          mayResolve
+          mayResolve={mayResolve}
           onResolve={onResolve}
           isCurrent={() => current}
           onUnresolvedChange={(value) => unresolved.push(value)}
@@ -130,7 +130,16 @@ test('Keyboard resolution focuses only its live admitted result and keeps exact 
     await render('retry');
     await fill('Frozen statement.');
     await keyboard(m.moderation_appeal_uphold_action());
-    await keyboard(m.moderation_appeal_intent_retry());
+    expect(window.document.activeElement).toBe(screen.getByRole('heading'));
+    // A later hint about new decisions cannot replace the original admitted command.
+    await render('retry', false);
+    await act(async () => user.tab());
+    expect(window.document.activeElement).toBe(
+      screen.getByRole('button', {
+        name: m.moderation_appeal_intent_retry({ action: m.moderation_appeal_uphold_action() }),
+      }),
+    );
+    await act(async () => user.keyboard('{Enter}'));
     expect(calls[0]).toEqual({
       id: 'retry',
       outcome: 'uphold',

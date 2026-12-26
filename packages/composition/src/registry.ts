@@ -33,7 +33,7 @@ import {
 export { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
 export type SelectedContext = {
   id: string;
-  population: { kind: 'global' } | { kind: 'realm'; id: string; title: string };
+  population: { kind: 'global' } | { kind: 'realm'; id: string; title: string; address?: string };
 };
 export type PageContinuation = { node: string; cursor: string };
 

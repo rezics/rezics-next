@@ -118,7 +118,7 @@ export type ReporterReportView = Pick<
   ReportView,
   'id' | 'target' | 'revisionId' | 'ruleRef' | 'reason' | 'evidence' | 'reporterId' | 'createdAt' | 'outcome' | 'resolvedAt'
 > &
-  Readonly<{ targetAvailability: 'available' | 'unavailable' }>;
+  Readonly<{ targetAvailability: 'available' | 'unavailable'; currentAccountHandle?: string }>;
 export type ReportReadView = ReportView | ReporterReportView;
 export type ReportDependencies = Readonly<{
   pool: Pool;
@@ -920,11 +920,28 @@ export async function observeReportedManuscript(
   return { opening: target.id === catalogueId, catalogueId, publicationId, occurrenceId, language, verify: source.verify };
 }
 
+/** The public handle and its availability belong to one observation of the exact account and active claim. */
+async function reporterTarget(
+  dependencies: ReportDependencies,
+  report: ReportView,
+  context: ReadContext,
+): Promise<Pick<ReporterReportView, 'targetAvailability' | 'currentAccountHandle'>> {
+  const { target } = report;
+  if (target.kind !== 'account')
+    return { targetAvailability: await targetAvailability(dependencies, target, context, report) };
+  const { value } = await snapshot(dependencies, target.id, context.deadline, (client) =>
+    readPublicAccountReportSource(client, target.id),
+  );
+  return value?.id === target.id
+    ? { targetAvailability: 'available', currentAccountHandle: value.handle }
+    : { targetAvailability: 'unavailable' };
+}
+
 /** Native exact reads own current target/container/Realm disclosure. Each checkout
  * is released before the next home is touched; failures propagate to the caller. */
 async function targetAvailability(
   dependencies: ReportDependencies,
-  target: ReportTarget,
+  target: Exclude<ReportTarget, { kind: 'account' }>,
   context: ReadContext,
   report?: Pick<ReportView, 'id' | 'target' | 'revisionId'>,
 ): Promise<ReporterReportView['targetAvailability']> {
@@ -934,12 +951,6 @@ async function targetAvailability(
     return (await readableCommunityTarget(dependencies, target, context)) ? 'available' : 'unavailable';
   if (target.kind === 'subject')
     return (await readableSubject(dependencies, target.id, context)) ? 'available' : 'unavailable';
-  if (target.kind === 'account') {
-    const profile = await snapshot(dependencies, target.id, context.deadline, (client) =>
-      readPublicAccountReportSource(client, target.id),
-    );
-    return profile.value ? 'available' : 'unavailable';
-  }
   const readers = {
     pool: dependencies.pool,
     access: dependencies.access,
@@ -1002,7 +1013,8 @@ export async function readReport(
     if (await reporterCanReadOwnReport(dependencies, context.actor, owner, context)) {
       const record = await loadReport(dependencies, reportId, context, true, owner);
       if (!record.value || !sameReportReference(reference.value, record.value)) return { ...record, value: null };
-      const availability = await targetAvailability(dependencies, target, context, view(record.value));
+      const report = view(record.value);
+      const currentTarget = await reporterTarget(dependencies, report, context);
       const finalReference = await loadReport(dependencies, reportId, context, false, owner);
       if (
         !finalReference.value ||
@@ -1011,8 +1023,8 @@ export async function readReport(
       )
         return { ...finalReference, value: null };
       // Retain the native adapter's existing complete signature for direct callers.
-      // HTTP uses reportReadView to expose only the reporter's submitted record.
-      const submitted = { ...view(record.value), targetAvailability: availability };
+      // HTTP uses reportReadView to project only the reporter's receipt.
+      const submitted = { ...report, ...currentTarget };
       return { ...finalReference, value: submitted };
     }
   }
@@ -1325,7 +1337,7 @@ export async function readReporterNoticeOutcome(
 }
 
 /** Closed reporter projection, independent of the required moderator/list fields. */
-export function reportReadView(report: ReportView): ReportReadView {
+export function reportReadView(report: ReportReadView): ReportReadView {
   if (!('targetAvailability' in report)) return report;
   if (report.targetAvailability !== 'available' && report.targetAvailability !== 'unavailable')
     throw new TypeError('Invalid reporter target availability');
@@ -1341,6 +1353,9 @@ export function reportReadView(report: ReportView): ReportReadView {
     outcome: report.outcome,
     resolvedAt: report.resolvedAt,
     targetAvailability: report.targetAvailability,
+    ...(report.target.kind === 'account' && report.targetAvailability === 'available' && report.currentAccountHandle
+      ? { currentAccountHandle: report.currentAccountHandle }
+      : {}),
   };
 }
 
