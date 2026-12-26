@@ -193,6 +193,7 @@ export function VisitList({ session, reading, disabled, revisit, map, initial = 
                             step={row.step}
                             disabled={disabled}
                             compact
+                            onRemoved={active === 'bookmarks' ? () => results.current?.focus() : undefined}
                             ending={row.ending}
                           />
                         </>

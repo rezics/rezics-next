@@ -3,7 +3,7 @@ import type { Passage, ChoiceOption } from '@rezics/narrata';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowRight, CornerUpLeft, LockKeyhole } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { AtlasChoiceSource } from '../atlas/disclosure';
 import { renderBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
@@ -47,7 +47,7 @@ export function GamebookDecision({ locale, passage, disabled, onChoose, showRetu
   if (status === 'finished')
     return (
       <div className="grid gap-1 border-s-2 border-teal-700 ps-4 dark:border-teal-300">
-        <p className="font-semibold">{copy.ending}</p>
+        <h2 className="font-semibold">{copy.ending}</h2>
         {showReturnHint && <p className="text-sm text-muted-foreground">{copy.keep}</p>}
       </div>
     );
@@ -144,16 +144,19 @@ export function GamebookText({
   disclosure,
   disabled,
   visitKey,
-}: Omit<GamebookPassageProps, 'onChoose'>) {
+  returnToDecision,
+}: Omit<GamebookPassageProps, 'onChoose'> & { returnToDecision?: ReactNode }) {
   const copy = narrataReaderCopy(locale);
   return (
     <>
-      {selection && selection.length > 0 && (
+      {selection?.length || returnToDecision ? (
         <div className="grid gap-1.5 border-s-2 ps-4 text-sm leading-relaxed wrap-anywhere">
-          <p className="text-muted-foreground">
-            {copy.selected} · <bdi>{selection.map((o) => o.label).join(' · ')}</bdi>
-          </p>
-          {selection.map(
+          {!!selection?.length && (
+            <p className="text-muted-foreground">
+              {copy.selected} · <bdi>{selection.map((o) => o.label).join(' · ')}</bdi>
+            </p>
+          )}
+          {selection?.map(
             (o) =>
               o.reply && (
                 <p className="whitespace-pre-wrap" key={o.id}>
@@ -161,10 +164,14 @@ export function GamebookText({
                 </p>
               ),
           )}
+          {returnToDecision}
         </div>
-      )}
+      ) : null}
       {passage.blocks.length > 0 && (
-        <div className="post-reading-body min-w-0" lang={language ?? undefined}>
+        <div
+          className="post-reading-body min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          lang={language ?? undefined}
+        >
           <DocumentBody
             className="post-reading-document"
             locale={locale}
