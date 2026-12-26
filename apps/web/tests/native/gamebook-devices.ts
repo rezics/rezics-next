@@ -127,9 +127,20 @@ export async function readAcrossDevices(
     await saves.locator('a[href*="' + first + '"]').click();
     await heading(desktop, 'A pair of boots').waitFor();
     await desktop.getByText(/which way is home,” she says\.$/).waitFor();
-    await desktop.goto(url(first, 'zh-Hans'), { waitUntil: 'domcontentloaded' });
+    let languageWrites = 0;
+    const languageWrite = (request: import('playwright').Request) => {
+      if (request.method() === 'PUT' && new URL(request.url()).pathname === path) languageWrites++;
+    };
+    desktop.on('request', languageWrite);
+    await desktop.locator('summary[title="Chapter language"]').click();
+    await desktop.getByRole('button', { name: /Chinese/ }).click();
+    await heading(desktop, '一双靴子').waitFor();
+    expect(new URL(desktop.url()).searchParams.get('language')).toBe('zh-Hans');
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
     await heading(desktop, '一双靴子').waitFor();
     await desktop.getByText('Visit 11', { exact: true }).waitFor();
+    desktop.off('request', languageWrite);
+    expect(languageWrites).toBe(0);
     await desktop.goto(url(next), { waitUntil: 'domcontentloaded' });
     await heading(desktop, 'The seventeenth coat').waitFor();
     await desktop.getByText('Visit 01', { exact: true }).waitFor();
@@ -184,6 +195,20 @@ export async function readAcrossDevices(
     await press(phone, 'Reload saved progress');
     await phone.getByText('Visit 01', { exact: true }).waitFor();
     proof('Erasing one edition rejects a late device and preserves the second edition');
+    await desktop.locator('#account-menu-button').click();
+    const logout = desktop.waitForResponse(
+      (r) => new URL(r.url()).pathname === '/auth/sign-out' && r.request().method() === 'POST',
+    );
+    await press(desktop, 'Sign out');
+    expect((await logout).status()).toBeGreaterThanOrEqual(300);
+    const replacement = await auth.signIn('alice', { context: desktop.context(), returnTo: '/en/library/continue' });
+    const fresh = replacement.continueOnPage();
+    await fresh.locator('#interactive-reading[aria-busy="false"]').waitFor();
+    expect(await fresh.locator('#interactive-reading a[href*="' + next + '"]').count()).toBe(0);
+    await fresh.goto(url(next), { waitUntil: 'domcontentloaded' });
+    await heading(fresh, 'The seventeenth coat').waitFor();
+    await fresh.getByText('Visit 01', { exact: true }).waitFor();
+    proof('A different reader in the same browser sees none of the other account’s progress');
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

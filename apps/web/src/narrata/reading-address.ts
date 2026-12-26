@@ -20,7 +20,7 @@ export function playReadingLinks(catalogueId: string, locale: Locale, search: Re
       }
     : !isOpening && search.view === 'contents'
       ? search
-      : { release: search.release };
+      : { release: search.release, language: search.language, preferred: search.preferred };
   return {
     chapter: chapter ? hostedBookHref(catalogueId, locale, search) : null,
     contents: hostedBookHref(catalogueId, locale, {

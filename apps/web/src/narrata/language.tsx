@@ -2,20 +2,24 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check, ChevronDown, Languages } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { bookPreferredLanguages } from '../books/reader/languages';
+import { bookPreferredLanguages, type BookLanguagePreference } from '../books/reader/languages';
 import { languageName } from '../subject/language';
 import { m } from '../paraglide/messages.js';
 import type { LanguagePage } from './contract';
 import type { GamebookSession, Reading } from './session';
 
+export type SelectLanguage = (preference: BookLanguagePreference) => void;
+
 export function ReadingLanguage({
   session,
   reading,
   disabled,
+  select,
 }: {
   session: GamebookSession;
   reading: Reading;
   disabled: boolean;
+  select?: SelectLanguage | undefined;
 }) {
   const [page, setPage] = useState<LanguagePage>();
   const [loading, setLoading] = useState(false);
@@ -39,7 +43,7 @@ export function ReadingLanguage({
     }
   }
   function languageButton(language: string | null) {
-    const current = language === preference?.language;
+    const current = language === (preference?.language ?? null);
     return (
       <Button
         key={language ?? 'automatic'}
@@ -54,11 +58,13 @@ export function ReadingLanguage({
             // Automatic and an explicit language can resolve to exactly the same text.
             disclosure.current.querySelector<HTMLElement>(':scope > summary')?.focus();
           }
-          if (!current)
-            void session.open({
-              language,
-              preferredLanguages: preference?.preferredLanguages ?? bookPreferredLanguages(navigator.languages),
-            });
+          if (current) return;
+          const next = {
+            language,
+            preferredLanguages: preference?.preferredLanguages ?? bookPreferredLanguages(navigator.languages),
+          };
+          if (select) select(next);
+          else void session.open(next);
         }}
       >
         {language ? name(language) : m.book_reader_language_automatic({}, options)}

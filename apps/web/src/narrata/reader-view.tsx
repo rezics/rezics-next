@@ -8,12 +8,20 @@ import { ReadingFlow } from './reading-flow';
 import { VisitMarker } from './visit-marker';
 import { useReading } from './browser-session';
 import { OtherEdition, Recovery } from './feedback';
-import { ReadingLanguage } from './language';
+import { ReadingLanguage, type SelectLanguage } from './language';
 import { PreviousStep, ReadingHistory } from './reading-history';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
 
-export function NarrataReaderView({ session, preview = false }: { session: GamebookSession; preview?: boolean }) {
+export function NarrataReaderView({
+  session,
+  preview = false,
+  selectLanguage,
+}: {
+  session: GamebookSession;
+  preview?: boolean;
+  selectLanguage?: SelectLanguage;
+}) {
   const state = useReading(session);
   const { reading, busy, problem, refresh } = state;
   const { locale } = session.scope;
@@ -39,7 +47,7 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-8">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2" onKeyDown={dismissReadingDisclosure}>
-        <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} />
+        <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} select={selectLanguage} />
         <BookDisplaySettings {...display} locale={locale} />
       </div>
       <StoryAccountActions session={session} onDiscard={() => heading.current?.focus()} />

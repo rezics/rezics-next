@@ -36,6 +36,7 @@ export const Route = createFileRoute('/books_/$id/play')({
 function NarrataPlayRoute() {
   const { id } = Route.useParams();
   const { gamebookEntryId } = Route.useLoaderData();
+  const navigate = Route.useNavigate();
   const search = Route.useSearch();
   const preference =
     bookPreferenceFromSearch(search) ??
@@ -69,6 +70,17 @@ function NarrataPlayRoute() {
           locale={locale}
           gamebookEntryId={gamebookEntryId}
           preference={preference}
+          selectLanguage={({ language, preferredLanguages }) => {
+            void navigate({
+              replace: true,
+              resetScroll: false,
+              search: {
+                ...search,
+                language: language ?? 'automatic',
+                preferred: preferredLanguages.length ? preferredLanguages.join(',') : undefined,
+              },
+            });
+          }}
         />
       </Suspense>
     </PlaybackFrame>
