@@ -38,7 +38,7 @@ import {
 import { displayLibraryTitle } from './title';
 import { mutateSubjectLabelAction } from './subject-slot-actions';
 import type { LibraryLabelSummary } from './subject-labels.ts';
-import type { ShelfSearch } from './shelf-params';
+import { shelfTitleFilter, type ShelfSearch } from './shelf-params';
 import { useSession } from '../session';
 import { readShelfLabelAssignment } from './labels-actions';
 import {
@@ -885,7 +885,7 @@ export function useShelfRows(
   const recheckLabelTargets = (targets: readonly ShelfLabelTarget[], current: () => boolean) => {
     const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
     if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
-    const { type, state, orderBy, direction, titlePrefix } = labelSelection.address;
+    const { type, state, orderBy, direction } = labelSelection.address;
     return reviewShelfLabelTargets(targets, current, async (position) => {
       const cursor = typeof position === 'string' ? position : null;
       const numbered = typeof position === 'number' ? { page: position } : {};
@@ -893,7 +893,7 @@ export function useShelfRows(
       const search: ShelfSearch = {
         orderBy,
         direction,
-        ...(titlePrefix ? { titlePrefix } : {}),
+        ...shelfTitleFilter(labelSelection.address),
         ...(type ? { type } : {}),
         ...(state ? { state } : {}),
         ...(cursor ? { cursor } : numbered.page ? { page: String(numbered.page) } : {}),

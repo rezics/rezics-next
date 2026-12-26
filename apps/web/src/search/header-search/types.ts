@@ -22,6 +22,9 @@ export type ListSearch = Readonly<{
   placeholder?: string;
   /** A short prompt when the full matching rule appears in the expanded panel. */
   compactPlaceholder?: string;
+  /** A list may offer its own matching rule while composing, in place of the expanded text hint. */
+  matchControl?: ReactNode;
+  onCancelDraft?(): void;
   label: string;
   scopeLabel?: string;
   clearLabel?: string;

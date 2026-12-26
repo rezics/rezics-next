@@ -4,6 +4,8 @@ import {
   numberedShelf,
   shelfAddressIssues,
   shelfSort,
+  shelfTitleFilter,
+  type ShelfTitleFilter,
   type LibraryEntryStateWrite,
   type ShelfAddressField,
   type ShelfSort,
@@ -297,15 +299,16 @@ export async function readEntryPage(
   limit?: number,
   sort?: ShelfSort,
   type?: string,
-  titlePrefix?: string,
+  title?: ShelfTitleFilter,
   pageNumber?: number,
 ) {
+  const titleTerm = title?.titleContains ?? title?.titlePrefix;
   const addressIssues = shelfAddressIssues({
     type,
     state,
     cursor,
     page: pageNumber,
-    titlePrefix,
+    ...title,
     orderBy: sort?.orderBy,
   });
   if (addressIssues.length) throw new InvalidShelfAddressError(addressIssues);
@@ -315,7 +318,7 @@ export async function readEntryPage(
       ...(sort && !cursor && numberedShelf(sort.orderBy, state) && limit === PERSONAL_SHELF_PAGE_LIMIT
         ? { page: pageNumber ?? 1 }
         : {}),
-      ...(titlePrefix ? { titlePrefix } : {}),
+      ...(title ? shelfTitleFilter(title) : {}),
       ...(state ? { state } : {}),
       ...sort,
       ...(type ? { type } : {}),
@@ -327,10 +330,10 @@ export async function readEntryPage(
     const status = statusOf(result);
     const code = codeOf(result.error);
     if (status === 400 && code === 'invalid_cursor') throw new StaleCursorError();
-    if (titlePrefix && status === 400) throw new ShelfPageUnavailableError('unavailable');
+    if (titleTerm && status === 400) throw new ShelfPageUnavailableError('unavailable');
     if (status === 403 && code !== 'platform_closed') throw new ShelfPageUnavailableError('denied');
     if (status === 503) {
-      if (titlePrefix && code === 'dependency_unavailable' && detailOf(result.error)?.includes('Content '))
+      if (titleTerm && code === 'dependency_unavailable' && detailOf(result.error)?.includes('Content '))
         throw new ShelfPageUnavailableError('unavailable');
       const scoreState = sort.orderBy === 'personalScore' ? scoreOrderReadState(detailOf(result.error)) : undefined;
       throw new ShelfPageUnavailableError(
@@ -394,12 +397,11 @@ export async function loadPersonalLibrary(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: {
+  input: ShelfTitleFilter & {
     type?: string;
     state?: string;
     cursor?: string;
     page?: string;
-    titlePrefix?: string;
     orderBy?: ShelfSort['orderBy'];
     direction?: ShelfSort['direction'];
   },
@@ -437,7 +439,7 @@ export async function loadPersonalLibrary(
       PERSONAL_SHELF_PAGE_LIMIT,
       sort,
       type,
-      input.titlePrefix,
+      shelfTitleFilter(input),
       input.page ? Number(input.page) : undefined,
     );
   let cursorReset = false;

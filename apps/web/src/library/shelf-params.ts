@@ -60,10 +60,22 @@ const defaultSize: ShelfSize = 'm';
 const routeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$(?![\s\S])/i;
 export const SHELF_CURSOR_MAX_LENGTH = 2048;
 
-export const shelfPrefixLimit = 128;
+export const shelfTitleLimit = 128;
 
-function validPrefix(raw: unknown): raw is string {
-  return typeof raw === 'string' && raw.length <= shelfPrefixLimit && !!raw.trim() && !/[\p{Cc}\p{Cs}]/u.test(raw);
+export type ShelfTitleFilter = {
+  titleContains?: string;
+  titlePrefix?: string;
+};
+
+export function shelfTitleFilter({ titleContains, titlePrefix }: ShelfTitleFilter): ShelfTitleFilter {
+  return {
+    ...(titleContains ? { titleContains } : {}),
+    ...(titlePrefix ? { titlePrefix } : {}),
+  };
+}
+
+function validShelfTitleTerm(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.length <= shelfTitleLimit && !!raw.trim() && !/[\p{Cc}\p{Cs}]/u.test(raw);
 }
 
 const countedStates = ['planned', 'in_progress', 'completed', 'paused', 'dropped'];
@@ -79,7 +91,7 @@ function shelfPage(value: unknown) {
     : undefined;
 }
 
-export type ShelfAddressField = 'page' | 'titlePrefix' | 'type' | 'state' | 'label' | 'cursor';
+export type ShelfAddressField = 'page' | keyof ShelfTitleFilter | 'type' | 'state' | 'label' | 'cursor';
 
 export function shelfCursor(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= SHELF_CURSOR_MAX_LENGTH ? value : undefined;
@@ -88,14 +100,22 @@ export function shelfCursor(value: unknown): string | undefined {
 /** Keep unsupported nonempty selectors visible to the route so it can ask for an explicit correction. */
 export function shelfAddressIssues(search: Record<string, unknown>): ShelfAddressField[] {
   const issues: ShelfAddressField[] = [];
-  const supplied = (field: ShelfAddressField) =>
+  const supplied = (field: ShelfAddressField | 'assets') =>
     search[field] !== undefined && search[field] !== null && search[field] !== '';
-  if (
-    search.titlePrefix !== undefined &&
-    search.titlePrefix !== '' &&
-    (!validPrefix(search.titlePrefix) || search.orderBy !== 'title' || supplied('label') || supplied('assets'))
-  )
-    issues.push('titlePrefix');
+  const conflictingTitles = supplied('titleContains') && supplied('titlePrefix');
+  for (const field of ['titleContains', 'titlePrefix'] as const) {
+    const term = search[field];
+    if (
+      term !== undefined &&
+      term !== '' &&
+      (!validShelfTitleTerm(term) ||
+        conflictingTitles ||
+        search.orderBy !== 'title' ||
+        supplied('label') ||
+        supplied('assets'))
+    )
+      issues.push(field);
+  }
   if (supplied('type') && !libraryShelfType(search.type)) issues.push('type');
   if (supplied('state') && !libraryEntryStateWrite(typeof search.state === 'string' ? search.state : undefined))
     issues.push('state');
@@ -116,7 +136,8 @@ export function shelfAddressIssues(search: Record<string, unknown>): ShelfAddres
   return issues;
 }
 
-const shelfAddressKeys = [
+export const shelfAddressKeys = [
+  'titleContains',
   'titlePrefix',
   'type',
   'state',
@@ -138,7 +159,7 @@ export function shelfAddressCorrectionHref(
 ): string {
   const params = new URLSearchParams();
   for (const key of shelfAddressKeys) {
-    if (key === clear || (clear === 'titlePrefix' && key === 'cursor')) continue;
+    if (key === clear || ((clear === 'titlePrefix' || clear === 'titleContains') && key === 'cursor')) continue;
     const value = search[key];
     if (typeof value === 'string' || typeof value === 'number') params.set(key, String(value));
   }
@@ -147,8 +168,7 @@ export function shelfAddressCorrectionHref(
 }
 
 /** What the shelf's address says. A value that is not one of the documented ones is absent. */
-export type ShelfSearch = {
-  titlePrefix?: string;
+export type ShelfSearch = ShelfTitleFilter & {
   type?: string;
   state?: LibraryEntryStateWrite;
   orderBy?: ShelfSort['orderBy'];
@@ -186,7 +206,10 @@ export function validateShelfSearch(search: Record<string, unknown>): ShelfSearc
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
-    ...(!label && orderBy === 'title' && validPrefix(search.titlePrefix)
+    ...(!label && orderBy === 'title' && validShelfTitleTerm(search.titleContains)
+      ? { titleContains: search.titleContains.trim() }
+      : {}),
+    ...(!label && orderBy === 'title' && validShelfTitleTerm(search.titlePrefix)
       ? { titlePrefix: search.titlePrefix.trim() }
       : {}),
     ...(!label && orderBy ? { orderBy } : {}),
@@ -240,6 +263,7 @@ export function shelfHref(
   if (type) params.set('type', type);
   if (view.label) params.set('label', view.label);
   if (view.state) params.set('state', view.state);
+  if (!view.label && view.titleContains) params.set('titleContains', view.titleContains);
   if (!view.label && view.titlePrefix) params.set('titlePrefix', view.titlePrefix);
   if (!view.label && view.orderBy) params.set('orderBy', view.orderBy);
   if (!view.label && view.direction) params.set('direction', view.direction);

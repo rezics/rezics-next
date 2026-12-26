@@ -26,6 +26,7 @@ import { LibrarySignInLink } from './page-status';
 import {
   explicitShelfDisplay,
   shelfHref,
+  shelfTitleFilter,
   shelfSort,
   type ShelfDisplay,
   type ShelfPresentationIntent,
@@ -320,11 +321,12 @@ export function PersonalLibraryPage({
   delete clearStateView.state;
   const clearStateHref = shelfHref(locale, clearStateView);
   const typeLabel = page.typeLabel ?? m.library_type_unnamed();
-  const prefix = firstPage.titlePrefix;
-  const firstUse = !prefix && entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
+  const titleTerm = firstPage.titleContains ?? firstPage.titlePrefix;
+  const currentFilterSort = titleTerm ? { ...sort, ...shelfTitleFilter(firstPage) } : filterSort;
+  const firstUse = !titleTerm && entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
   const emptyPage = !page.readState && page.entries.length === 0;
   const windowEmpty = Boolean(pageNumber || effectiveCursor || page.next || numbered?.sparse);
-  const unfilteredStart = !prefix && !windowEmpty && !page.type && !page.state;
+  const unfilteredStart = !titleTerm && !windowEmpty && !page.type && !page.state;
   const single =
     unfilteredStart &&
     !page.readState &&
@@ -346,7 +348,7 @@ export function PersonalLibraryPage({
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
-  const landing = !prefix && !pageNumber && !effectiveCursor && !page.type && !page.state;
+  const landing = !titleTerm && !pageNumber && !effectiveCursor && !page.type && !page.state;
   const activity =
     continueAbsent || !continueAdmitted ? null : (
       <ContinueSection
@@ -375,7 +377,7 @@ export function PersonalLibraryPage({
       <a className="ui-menu-row" href={assetShelfHref(locale)}>
         {m.library_asset_library()}
       </a>
-      {entriesAdmitted && !prefix && !page.readState && page.entries.length ? (
+      {entriesAdmitted && !titleTerm && !page.readState && page.entries.length ? (
         <ManageRecordVisibility
           menu
           selection={{ kind: 'tracked', audience: 'all', ...(page.state ? { state: page.state } : {}) }}
@@ -406,7 +408,7 @@ export function PersonalLibraryPage({
       {entriesAdmitted ? (
         <ShelfStateFilter
           interactive={hydrated}
-          summary={prefix ? undefined : summary}
+          summary={titleTerm ? undefined : summary}
           locale={locale}
           view={firstPage}
           stateLabel={page.stateLabel}
@@ -433,7 +435,7 @@ export function PersonalLibraryPage({
           ) : null}
         </div>
       ) : null}
-      {!prefix && (page.type || page.state) ? (
+      {!titleTerm && (page.type || page.state) ? (
         <Exposure operation="collection.create">
           {saveQuerySelection.state === 'invalid' ? (
             <NativeDisclosure label={m.library_shelf_save_limit()}>
@@ -535,7 +537,7 @@ export function PersonalLibraryPage({
           {activity}
         </div>
       ) : null}
-      {summary && !prefix ? <ShelfSummaryNotice summary={summary} /> : null}
+      {summary && !titleTerm ? <ShelfSummaryNotice summary={summary} /> : null}
       <section
         hidden={!entriesAdmitted}
         aria-labelledby="tracked-entries-heading"
@@ -560,11 +562,11 @@ export function PersonalLibraryPage({
                 {pageDescription}
               </span>
             ) : null}
-            {summary && !prefix && !page.state && !firstUse ? (
+            {summary && !titleTerm && !page.state && !firstUse ? (
               <ShelfSummaryCount page={summary.page} locale={locale} />
             ) : null}
           </div>
-          {prefix ? (
+          {titleTerm ? (
             <a
               className="ui-control content-center underline underline-offset-4 text-sm"
               href={shelfHref(locale, { ...firstPage, direction: sort.direction === 'asc' ? 'desc' : 'asc' })}
@@ -584,7 +586,7 @@ export function PersonalLibraryPage({
           />
         )}
         {page.readState ? filters : null}
-        {page.cursorReset && !prefix ? <p role="status">{m.library_sort_restarted()}</p> : null}
+        {page.cursorReset && !titleTerm ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
           <div className="space-y-3" data-shelf-recovery>
             {page.readState === 'score-unavailable' ? (
@@ -605,7 +607,7 @@ export function PersonalLibraryPage({
                   prepare={titlePreparation.prepare}
                   refresh={titlePreparation.refresh}
                 />
-                {!prefix || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
+                {!titleTerm || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
               </div>
             ) : (
               <div className="flex flex-col items-start gap-3">
@@ -618,7 +620,7 @@ export function PersonalLibraryPage({
                         ? m.library_sort_preparing()
                         : m.error_message()}
                 </p>
-                {!prefix || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
+                {!titleTerm || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
               </div>
             )}
             {windowRetry}
@@ -656,13 +658,22 @@ export function PersonalLibraryPage({
                     {...(presentation ? { presentation } : {})}
                     {...(isCurrent ? { isCurrent } : {})}
                     tableAvailable
-                    {...(prefix ? { filterSort: { ...sort, titlePrefix: prefix } } : filterSort ? { filterSort } : {})}
+                    {...(currentFilterSort ? { filterSort: currentFilterSort } : {})}
                     {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
                   />
                 </Exposure>
               ) : null
             }
-            key={`${pageNumber ?? ''}:${prefix ?? ''}:${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
+            key={JSON.stringify([
+              pageNumber,
+              firstPage.titleContains,
+              firstPage.titlePrefix,
+              page.type,
+              page.state,
+              sort.orderBy,
+              sort.direction,
+              effectiveCursor,
+            ])}
             mutationLease={mutationLease}
             {...(titlePreparation || scorePreparation
               ? { refreshEntries: (scorePreparation ?? titlePreparation)!.refresh }
@@ -672,7 +683,7 @@ export function PersonalLibraryPage({
             {...(isCurrent ? { isCurrent } : {})}
             {...typeSearch}
             sort={sort}
-            {...(prefix ? { filterSort: { ...sort, titlePrefix: prefix } } : filterSort ? { filterSort } : {})}
+            {...(currentFilterSort ? { filterSort: currentFilterSort } : {})}
             {...(page.state ? { state: page.state } : {})}
             entries={page.entries}
             {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
@@ -695,8 +706,8 @@ export function PersonalLibraryPage({
                   role="status"
                   icon={firstUse ? <BookMarkedIcon /> : undefined}
                   title={
-                    prefix
-                      ? m.library_title_prefix_empty()
+                    titleTerm
+                      ? m.library_title_no_match()
                       : page.type
                         ? m.library_type_empty_title({ type: typeLabel })
                         : page.state
@@ -731,7 +742,7 @@ export function PersonalLibraryPage({
         )}
         {!page.readState ? windowRetry : null}
       </section>
-      {landing || prefix ? null : activity}
+      {landing || titleTerm ? null : activity}
     </div>
   );
 }

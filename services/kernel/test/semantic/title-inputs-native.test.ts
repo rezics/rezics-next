@@ -484,13 +484,14 @@ test('an unrequested Semantic visibility write retires the basis while empty-she
 });
 
 test('integrated title preparation receives more than one chunk without retiring its source basis', async () => {
-  await driver.fixtures.openFeatures(['personal_library']);
+  await driver.fixtures.openFeatures(['personal_library', 'reading_progress']);
   const shelfOwner = await driver.fixtures.person('title-input-chunks', {
-    scopes: ['library_entry:list', 'library_entry:update', 'subject:read'],
+    scopes: ['library_entry:list', 'library_entry:update', 'progress_session:list', 'subject:read'],
   });
+  const samples = ['I Am a Cat', '一座城市之間', '另一座城市之間'];
   const subjectIds: string[] = [];
   for (let index = 0; index < 101; index++) {
-    const subjectId = await createSubject(`Chunked title input ${index} ${randomUUID()}`);
+    const subjectId = await createSubject(samples[index - 98] ?? `Chunked title input ${index} ${randomUUID()}`);
     subjectIds.push(subjectId);
   }
   const semanticBasis = await currentBasis();
@@ -580,4 +581,28 @@ test('integrated title preparation receives more than one chunk without retiring
   expect(firstKey.rows).toHaveLength(1);
   expect(firstKey.rows[0]).toMatchObject({ sourceId: firstSubjectId, missing: false });
   expect(firstKey.rows[0]!.keyBytes).toBeGreaterThan(0);
+
+  // Filter before taking a page and bind the rule as well as the normalized term to the continuation.
+  const lookup = (filter: Record<string, string>) =>
+    driver.fixtures.send(
+      shelfOwner,
+      'GET',
+      '/v1/libraryEntries?orderBy=title&direction=asc&state=planned&view=FULL&limit=1&' + new URLSearchParams(filter),
+      undefined,
+      { 'Accept-Language': 'en' },
+    );
+  const cat = await lookup({ titleContains: 'Cat' });
+  expect(cat.status, JSON.stringify(cat.body)).toBe(200);
+  expect(cat.body).toMatchObject({ libraryEntries: [{ subjectId: subjectIds[98] }], next: null });
+  expect((await lookup({ titlePrefix: 'Cat' })).body).toMatchObject({ libraryEntries: [], next: null });
+  expect((await lookup({ titleContains: '%' })).body).toMatchObject({ libraryEntries: [], next: null });
+  const first = await lookup({ titleContains: '市之' });
+  expect(first.body).toMatchObject({ libraryEntries: [{ subjectId: subjectIds[99] }] });
+  const cursor = first.body.next;
+  if (typeof cursor !== 'string') throw new Error('Expected the next matching title');
+  expect((await lookup({ titlePrefix: '市之', cursor })).status).toBe(400);
+  expect((await lookup({ titleContains: '市之', cursor })).body).toMatchObject({
+    libraryEntries: [{ subjectId: subjectIds[100] }],
+    next: null,
+  });
 });
