@@ -42,6 +42,19 @@ appears only while at least one reference is visible, including in detached note
 reference closes the note. Replace `visitKey` or `ReadingDisclosureScope` when changing readers or sources even
 if the document content is identical.
 
+## Host edits in Blocks
+
+An extension host can use `selectedProse()` to offer plain text conversion. It returns an empty
+string at a valid root caret and `null` for selections that would lose inline formatting, embedded
+content or nested structure. Capture `prepareInsertion()` before opening the host dialog. It checks
+that the original selection, document and editing visit still own the insertion when applied.
+
+For a reviewed change spanning several blocks, capture `prepareRevision()` and use the returned
+body as the working baseline. Its apply command validates the new snapshot and declines if the
+document or editing visit changed. It keeps untouched node views editable. A root extension can
+also call `duplicate(payload, fallback)` with fresh domain identities to insert a copy directly below
+the original and recover its new block ID. Each successful change is one ordinary undo step.
+
 ## Edit one block as Markdown
 
 Writing and Knowledge expose **More tools** → **Edit block Markdown** for a single selected top-level paragraph,
