@@ -8,5 +8,6 @@ export function bookReadLink(details: string, subject: { type: string; types?: r
     : undefined;
 }
 
+export const editionReadingFragment = '#edition-reading';
 export const bookContentsFragment = '#book-contents';
 export const bookContentsChaptersFragment = '#book-contents-chapters';

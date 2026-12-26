@@ -76,6 +76,7 @@ function keepOverviewPosition(section: HTMLElement) {
 /** Restore only a current disclosed link from this reading. */
 export function LiteraryOverviewFocus({
   restoreCredit,
+  returnToReading,
   preferencesPending,
   series,
   reader,
@@ -90,6 +91,7 @@ export function LiteraryOverviewFocus({
   locale: string;
   context?: SelectedContext | null | undefined;
   source: object;
+  returnToReading: boolean;
   preferencesPending: boolean;
   series: boolean;
   reader: string | undefined;
@@ -97,23 +99,24 @@ export function LiteraryOverviewFocus({
 }) {
   const visit = useLiteraryVisitLocation();
   const heading = useRef<HTMLSpanElement>(null);
+  const returnedEdition = useRef<string | undefined>(undefined);
   const requestedFocus = !visit.invalid ? visit.focus : undefined;
   const contextMatches = !visit.hasContext || visit.context === context?.id;
   const router = useRouter({ warn: false });
   // The first personal preferences can replace a conservative preview. Wait for its durable links.
   const [missingFocus, setMissingFocus] = useState(false);
   useEffect(() => {
+    if (!returnToReading) returnedEdition.current = undefined;
     if (series || requestedFocus?.startsWith('related:') || !requestedFocus) {
       if (preferencesPending) return;
       let release: (() => void) | undefined;
       const frame = requestAnimationFrame(() => {
-        const section = heading.current
-          ?.closest('main')
-          ?.querySelector<HTMLElement>(
-            series
-              ? '[data-slot="literary-series-preview"]'
-              : '[data-slot="reading-overview-sections"] :is([data-slot="book-related-works"],[data-slot="relation-groups"])',
-          );
+        const main = heading.current?.closest('main');
+        const section = main?.querySelector<HTMLElement>(
+          series
+            ? '[data-slot="literary-series-preview"]'
+            : '[data-slot="reading-overview-sections"] :is([data-slot="book-related-works"],[data-slot="relation-groups"])',
+        );
         // A Back step takes precedence over an older explicit return in this history entry.
         const findLink = (id: string) => {
           const row = document.getElementById(id);
@@ -131,6 +134,16 @@ export function LiteraryOverviewFocus({
         }
         if (!requestedFocus) {
           setMissingFocus(false);
+          if (!returnToReading || returnedEdition.current === subject || !contextMatches || visit.invalid) return;
+          returnedEdition.current = subject;
+          if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
+          // A private reading action may still be loading. Orient once and never chase it after the reader moves.
+          const action = main?.querySelector<HTMLAnchorElement>('a[data-book-action="read"]');
+          const target = action?.getClientRects().length
+            ? action
+            : main?.querySelector<HTMLElement>('h1#subject-heading');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'center', behavior: 'instant' });
           return;
         }
         const link = contextMatches ? findLink(literaryFocusId(requestedFocus)) : undefined;
@@ -160,7 +173,19 @@ export function LiteraryOverviewFocus({
     }
     setMissingFocus(!target);
     if (document.activeElement === document.body) (target ?? heading.current)?.focus();
-  }, [requestedFocus, contextMatches, subject, source, restoreCredit, series, preferencesPending, router, reader]);
+  }, [
+    requestedFocus,
+    returnToReading,
+    contextMatches,
+    visit.invalid,
+    subject,
+    source,
+    restoreCredit,
+    series,
+    preferencesPending,
+    router,
+    reader,
+  ]);
   const o = { locale: locale as never };
   return (
     <>

@@ -433,6 +433,32 @@ export const EditionReadingReturn: Story = {
   },
 };
 
+export const EditionOverviewReturn: Story = {
+  name: 'Interaction · return from a chapter to the chosen edition by keyboard',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory state="edition-reading" view="editions" member={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
+    );
+    const serial = within((await canvas.findByText('Web serial.')).closest('li')!);
+    await userEvent.click(serial.getByRole('link', { name: book.label }));
+    const read = await canvas.findByRole('link', { name: m.book_subject_read() });
+    read.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByText(/ソラは空白の地図/);
+    const back = await canvas.findByRole('link', { name: m.book_reader_back_to_edition() });
+    await expect(new URL(linkHref(back), window.location.origin).pathname.split('/')[3]).toBe(atlasEditions[0].id);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const title = await canvas.findByRole('heading', { level: 1, name: book.label });
+    const returned = await canvas.findByRole('link', { name: m.book_subject_read() });
+    const chapter = new URL(linkHref(returned), window.location.origin);
+    await expect(chapter.searchParams.get('subject')).toBe(atlasEditions[0].id);
+    await waitFor(() => expect([title, returned]).toContain(title.ownerDocument.activeElement));
+  },
+};
+
 export const Editions: Story = {
   name: 'Editions and translations',
   render: () => <BookStory view="editions" />,
