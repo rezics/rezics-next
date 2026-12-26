@@ -175,20 +175,26 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Choose: Story = {};
 
+async function openComparison(canvasElement: HTMLElement) {
+  const summary = await within(canvasElement).findByText(m.subject_compare_open(), {}, { timeout: 12000 });
+  await userEvent.click(summary);
+  const compare = within(summary.closest('details')!);
+  const field = await compare.findByRole('combobox', {}, { timeout: 8000 });
+  return { compare, field };
+}
+
 async function chooseRecording(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByText(m.subject_compare_open()));
-  const field = await canvas.findByRole('combobox', {}, { timeout: 8000 });
+  const { compare, field } = await openComparison(canvasElement);
   await userEvent.type(field, 'Cloud');
   const choices = await within(canvasElement.ownerDocument.body).findAllByRole('option');
   await userEvent.click(choices[0]!);
-  return canvas;
+  return compare;
 }
 
 export const FilmAndRecording: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = await chooseRecording(canvasElement);
-    const table = await canvas.findByRole('table');
+    const compare = await chooseRecording(canvasElement);
+    const table = await compare.findByRole('table');
     const both = within(table).getByText(m.subject_compare_shared()).closest('tbody')!;
     const different = within(table).getByText(m.subject_compare_different()).closest('tbody')!;
     await expect(both.querySelectorAll('[href*="' + id(10) + '"]')).toHaveLength(2);
@@ -203,10 +209,10 @@ export const FilmAndRecording: Story = {
 export const Retry: Story = {
   args: { firstFailure: true },
   play: async ({ canvasElement }) => {
-    const canvas = await chooseRecording(canvasElement);
-    await canvas.findByRole('button', { name: m.subject_section_retry() });
-    await expect(canvas.queryByRole('table')).toBeNull();
-    await expect(canvas.getByRole('combobox')).toHaveValue('');
+    const compare = await chooseRecording(canvasElement);
+    await compare.findByRole('button', { name: m.subject_section_retry() });
+    await expect(compare.queryByRole('table')).toBeNull();
+    await expect(compare.getByRole('combobox')).toHaveValue('');
   },
 };
 
@@ -223,11 +229,7 @@ export const AlbumAndConcert: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const summary = await canvas.findByText(m.subject_compare_open(), {}, { timeout: 12000 });
-    await userEvent.click(summary);
-    const compare = within(summary.closest('details')!);
-    const field = await compare.findByRole('combobox', {}, { timeout: 8000 });
+    const { compare, field } = await openComparison(canvasElement);
     await userEvent.type(field, musicSubjects.event.id);
     const option = await within(canvasElement.ownerDocument.body).findByRole('option', {
       name: /An Evening at North Quay/,
