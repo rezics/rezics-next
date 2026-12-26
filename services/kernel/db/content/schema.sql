@@ -8790,6 +8790,13 @@ CREATE INDEX notice_recipient_moderation_idx ON content.notice USING btree (rout
 
 
 --
+-- Name: notice_recipient_reply_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_reply_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'reply'::text);
+
+
+--
 -- Name: notice_retention_due; Type: INDEX; Schema: content; Owner: -
 --
 

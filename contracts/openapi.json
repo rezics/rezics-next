@@ -55108,6 +55108,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "reply",
                 "mention",
                 "moderation_decision"
               ],
@@ -55543,6 +55544,51 @@
                                   "null"
                                 ]
                               },
+                              "place": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "global",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "address": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "realm",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "title",
+                                      "address"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
                               "postId": {
                                 "type": [
                                   "string",
@@ -55617,6 +55663,7 @@
                     },
                     "kind": {
                       "enum": [
+                        "reply",
                         "mention",
                         "moderation_decision"
                       ],
@@ -56203,6 +56250,51 @@
                               "type": [
                                 "string",
                                 "null"
+                              ]
+                            },
+                            "place": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "const": "global",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "address": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "kind": {
+                                      "const": "realm",
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "title",
+                                    "address"
+                                  ],
+                                  "type": "object"
+                                }
                               ]
                             },
                             "postId": {
