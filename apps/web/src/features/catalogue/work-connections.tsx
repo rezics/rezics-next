@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
+import { OverviewHeading } from '../pages/overview-section';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { isRecord, spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
@@ -224,7 +225,21 @@ function Reading(props: Scope) {
     focus.focus({ preventScroll: true });
     focus.scrollIntoView({ block: 'center' });
   }, [busy, here]);
-  const edit = context === candidateContext && !realm;
+  const body = here?.section.ok ? here.section.body : undefined;
+  const catchingUp = isRecord(body?.freshness) && body.freshness.caught_up === false;
+  // Only omit an exhausted first window. Empty intermediate windows still own their navigation.
+  if (
+    props.preview &&
+    !resume &&
+    !busy &&
+    rows?.length === 0 &&
+    body?.next === null &&
+    !catchingUp &&
+    !page?.index &&
+    !page?.history[0]?.cursor
+  )
+    return null;
+  const edit = !props.preview && context === candidateContext && !realm;
   const href = edit
     ? selected.inbound
       ? selected.child
@@ -254,7 +269,7 @@ function Reading(props: Scope) {
       typeof window !== 'undefined' && window.location.pathname.includes('/subjects/' + id + '/')
         ? window.location.pathname + window.location.search
         : base;
-    const source = new URL(current, 'https://rezics.invalid');
+    const source = new URL(props.currentHref || current, 'https://rezics.invalid');
     source.searchParams.delete('via');
     const fragment = connectionWindowFragment(point ?? { stream: selected.key }).replace(
       '#connections?',
@@ -265,7 +280,9 @@ function Reading(props: Scope) {
   return (
     <div className="min-w-0 space-y-2" ref={region} tabIndex={-1} aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {only || choices.length === 1 ? (
+        {props.preview ? (
+          <OverviewHeading headingId="work-parts" title={selected.label} />
+        ) : only || choices.length === 1 ? (
           <h3 className="font-semibold">{selected.label}</h3>
         ) : (
           <Select
@@ -316,12 +333,7 @@ function Reading(props: Scope) {
               {m.subject_relation_empty_page({}, o)}
             </p>
           )}
-          {here?.section.ok &&
-          here.section.body.freshness &&
-          isRecord(here.section.body.freshness) &&
-          here.section.body.freshness.caught_up === false ? (
-            <p role="status">{m.subject_connections_truncated({}, o)}</p>
-          ) : null}
+          {catchingUp ? <p role="status">{m.subject_connections_truncated({}, o)}</p> : null}
           <div className="flex flex-wrap gap-2">
             {correction && (
               <a className={link + ' text-sm'} href={correction}>
@@ -337,7 +349,7 @@ function Reading(props: Scope) {
                 {m.subject_relation_restart({}, o)}
               </Button>
             ) : null}
-            {here?.section.ok && typeof here.section.body.next === 'string' && (
+            {typeof body?.next === 'string' && (
               <Button variant="outline" onClick={() => void visit.next('relations')}>
                 {m.subject_connections_next({}, o)}
               </Button>
@@ -365,20 +377,23 @@ function ListRegion(props: Scope) {
   );
   useEffect(() => {
     const restore = () => {
-      const hash = window.location.hash;
-      if (!hash.startsWith('#work-parts?') || !window.location.pathname.includes('/subjects/' + props.id + '/')) return;
+      const { hash, pathname } = props.currentHref
+        ? new URL(props.currentHref, 'https://rezics.invalid')
+        : window.location;
+      if (!hash.startsWith('#work-parts?') || !pathname.includes('/subjects/' + props.id + '/')) return;
       const target = connectionReturnWindow(hash.replace('#work-parts?', '#connections?'));
       if (target && choices.some((c) => c.key === target.stream)) {
         setResume(target);
         setOpen(true);
       }
     };
-    if (window.location.hash.startsWith('#work-parts?')) restore();
+    restore();
+    if (props.currentHref) return;
     window.addEventListener('hashchange', restore);
     return () => window.removeEventListener('hashchange', restore);
-  }, [props.id, choices]);
+  }, [props.id, choices, props.currentHref]);
   const content = open && <Reading key={JSON.stringify(resume)} {...props} resume={resume} />;
-  if (only) return content;
+  if (only || props.preview) return content;
   return (
     <details
       className="min-w-0 space-y-2 border-y border-border py-2"
@@ -411,6 +426,7 @@ export function WorkConnections(props: Props) {
         props.locale,
         props.digest,
         props.only,
+        props.preview,
         props.spoiler,
         viewer,
         session.state,

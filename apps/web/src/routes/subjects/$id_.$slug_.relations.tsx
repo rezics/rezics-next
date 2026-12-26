@@ -22,6 +22,7 @@ import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { WorkFranchiseReading } from '../../features/pages/showcase-work';
 import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
 import { pageRelationProperties, subjectPageType } from '../../features/pages/subject-page-summary';
+import { subjectDetailIdentity } from '../../features/pages/subject-read';
 import { subjectTabs } from '../../features/pages/views';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -223,6 +224,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
         configured: true as const,
         reader,
         page: loaded.page,
+        detailIdentity: subjectDetailIdentity(loaded.overview, 'relations'),
         title: frame.title.text,
         frame,
         tabs: subjectTabs(loaded.overview),
@@ -380,6 +382,7 @@ function RelationsRoute() {
           <RelationHistorySlot.Provider value={relationHistory}>
             <SubjectViewPage
               page={data.page}
+              detailIdentity={data.detailIdentity}
               {...(data.via ? { returnTo: data.via } : {})}
               currentHref={currentHref}
               selectedNode={data.configured ? data.node : undefined}
