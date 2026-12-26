@@ -91,7 +91,7 @@ test('a missing clue on a long path uses one revision-bound batch and never fetc
       entry,
     ),
   );
-  const query = new Set([scoped, option, other]);
+  const query = new Set([scoped, option, other, 'picked:' + '-'.repeat(36) + '/' + other]);
   expect([...(await saved.read(query, controller.signal))]).toEqual([scoped, option]);
   controller.abort();
   expect([...(await saved.read(query, controller.signal))]).toEqual([]);

@@ -83,6 +83,8 @@ test('a remembered choice belongs to its placement and translated prose cannot s
   const keep = option(2, { kind: 'continue' });
   const select = point(1, [lend, keep]);
   const key = choiceMemoryKey(id(1), lend.id);
+  const broken = choiceMemoryKey('-'.repeat(36), lend.id);
+  expect(() => point(1, [{ ...keep, visibleIf: [{ key: broken, op: 'eq', value: 1 }] }])).toThrow('Invalid choice');
   const variantId = 'variant:' + '1'.repeat(32);
   const lamp = (line: string, value = 1) =>
     variantBlock(

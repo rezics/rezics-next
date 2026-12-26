@@ -27,6 +27,7 @@ const condition = t.Object(
 const effect = t.Object({ ...counter, op: t.Union([t.Literal('set'), t.Literal('add')]) }, closed);
 const conditions = t.Optional(t.Array(condition, { maxItems: choiceLimits.rules }));
 export const occurrencePattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+export const optionPattern = '^option:[0-9a-f]{32}$';
 const outcome = t.Union([
   t.Object({ kind: t.Union([t.Literal('continue'), t.Literal('return'), t.Literal('end')]) }, closed),
   t.Object(
@@ -37,7 +38,7 @@ const outcome = t.Union([
 const label = t.String({ minLength: 1, maxLength: choiceLimits.label, pattern: '\\S' });
 const option = t.Object(
   {
-    id: t.String({ pattern: '^option:[0-9a-f]{32}$' }),
+    id: t.String({ pattern: optionPattern }),
     label,
     remember: t.Optional(t.Boolean()),
     outcome,
@@ -70,11 +71,24 @@ export function choiceMemoryKey(occurrenceId: string, optionId: string) {
   return 'picked:' + occurrenceId + '/' + optionId;
 }
 
+const optionKey = new RegExp(optionPattern);
+const memoryKey = new RegExp('^' + choiceMemoryKey(occurrencePattern.slice(1, -1), optionPattern.slice(1)));
+
+/** Atlas can ask about an option anywhere or at one placement. Story state always uses the latter. */
+export function isChoiceHint(key: string) {
+  return optionKey.test(key) || memoryKey.test(key);
+}
+
 export const newChoiceId = () => 'choice-point:' + crypto.randomUUID().replaceAll('-', '');
 export const newOptionId = () => 'option:' + crypto.randomUUID().replaceAll('-', '');
 
-function validKey(rule: Condition | Effect) {
-  return rule.key.trim() === rule.key && rule.key.length <= choiceLimits.key;
+export function isStateKey(key: string) {
+  return (
+    key.length > 0 &&
+    key.length <= choiceLimits.key &&
+    key.trim() === key &&
+    (!key.startsWith('picked:') || memoryKey.test(key))
+  );
 }
 
 export function isChoice(value: unknown): value is Choice {
@@ -85,7 +99,7 @@ export function isChoice(value: unknown): value is Choice {
     (o) =>
       (max === 1 || o.outcome.kind === 'continue') &&
       !o.effects?.some((effect) => effect.key.startsWith('picked:')) &&
-      [o.visibleIf, o.enabledIf, o.effects].every((rules) => rules?.every(validKey) ?? true),
+      [o.visibleIf, o.enabledIf, o.effects].every((rules) => rules?.every(({ key }) => isStateKey(key)) ?? true),
   );
 }
 
@@ -138,7 +152,7 @@ export function isVariant(value: unknown): value is Variant {
   const { alternatives } = value as Variant;
   return (
     new Set(alternatives.map((row) => row.id)).size === alternatives.length &&
-    alternatives.every((row) => row.when.every(validKey) && row.text.length <= variantLimits.text)
+    alternatives.every((row) => row.when.every(({ key }) => isStateKey(key)) && row.text.length <= variantLimits.text)
   );
 }
 

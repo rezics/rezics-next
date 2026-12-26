@@ -1,5 +1,6 @@
 import {
   firstOnPage,
+  isChoiceHint,
   isHead,
   reviseStory,
   SaveRejected,
@@ -161,7 +162,6 @@ export async function readGamebook(db: ReadDb, owner: Owner, edition: Edition, s
   return page;
 }
 
-const hintKey = /^(?:picked:[a-f0-9-]{36}\/)?option:[a-f0-9]{32}$/;
 export async function readGamebookHints(
   db: ReadDb,
   owner: Owner,
@@ -169,7 +169,7 @@ export async function readGamebookHints(
   query: { keys: string; generation: number; revision: number },
 ) {
   const requested = [...new Set(query.keys.split(','))];
-  if (requested.length > 24 || requested.some((key) => !hintKey.test(key))) throw new ProblemError('invalid_request');
+  if (requested.length > 24 || !requested.every(isChoiceHint)) throw new ProblemError('invalid_request');
   const key = keys(edition);
   const record = await stored(db, owner, key.head);
   if ((record.value?.head.epoch ?? record.generation) !== query.generation || record.revision !== query.revision)

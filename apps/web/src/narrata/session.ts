@@ -4,6 +4,7 @@ import {
   compileChapter,
   decision,
   firstOnPage,
+  isChoiceHint,
   InvalidMove,
   passage,
   saveLimits,
@@ -114,7 +115,7 @@ export class Timeline {
     let step = cursor;
     while (step && !signal.aborted && missing.size) {
       if (this.source.hints && step < first) {
-        const query = [...missing].filter((key) => /^(?:picked:[a-f0-9-]{36}\/)?option:[a-f0-9]{32}$/.test(key));
+        const query = [...missing].filter(isChoiceHint);
         for (let i = 0; i < query.length && !signal.aborted; i += 24) {
           const ask = query.slice(i, i + 24);
           const chosen = await this.source.hints(ask, generation, revision, signal);

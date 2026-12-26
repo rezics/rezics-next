@@ -1,6 +1,6 @@
 import { Check } from 'typebox/schema';
 import * as t from 'typebox/type';
-import { choiceLimits, occurrencePattern } from './choice.ts';
+import { choiceLimits, isStateKey, occurrencePattern, optionPattern } from './choice.ts';
 
 export const saveLimits = Object.freeze({
   page: 8,
@@ -35,7 +35,7 @@ export const visitSchema = t.Object(
   {
     parent: step,
     chosenAt: t.Optional(t.String({ pattern: occurrencePattern })),
-    selected: t.Array(t.String({ pattern: '^option:[0-9a-f]{32}$' }), { maxItems: choiceLimits.options }),
+    selected: t.Array(t.String({ pattern: optionPattern }), { maxItems: choiceLimits.options }),
     position,
     returns: t.Array(t.Object({ ...position.properties, step: t.Optional(step) }, closed), {
       maxItems: saveLimits.depth,
@@ -110,7 +110,7 @@ export function isVisit(input: unknown): input is Visit {
   return (
     new Set(visit.selected).size === visit.selected.length &&
     new Set(visit.counters.map((c) => c.key)).size === visit.counters.length &&
-    visit.counters.every((c) => c.key === c.key.trim() && c.key.length <= choiceLimits.key && c.value !== 0) &&
+    visit.counters.every((c) => isStateKey(c.key) && (c.key.startsWith('picked:') ? c.value === 1 : c.value !== 0)) &&
     (!visit.ended || !visit.returns.length) &&
     (visit.lastFork === undefined || visit.lastFork <= visit.parent) &&
     (visit.resumeStep === undefined || (visit.transition === 'return' && visit.resumeStep <= visit.parent)) &&
