@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { CatalogueField } from './library-identity-fields';
 import { m } from '../paraglide/messages.js';
 import {
   correctProgressAddress,
@@ -52,22 +53,27 @@ export function ProgressAddressCorrection({
       <Link to="/library/progress" search={{}} className={buttonVariants({ variant: 'outline' })}>
         {m.library_progress_return_to_progress()}
       </Link>
-      {fields.map((field) => (
-        <AddressField
-          key={JSON.stringify([field, address])}
-          field={field}
-          label={labels[field]}
-          value={(address as Partial<Record<ProgressAddressField, string>>)[field] ?? ''}
-          invalid={field === issue}
-          pending={pending}
-          onApply={(value) => navigate(field, value)}
-          onReset={field === 'id' ? undefined : () => navigate(field)}
-        />
-      ))}
+      {fields
+        .filter((field) =>
+          issue ? field === issue : Boolean((address as Partial<Record<ProgressAddressField, string>>)[field]),
+        )
+        .map((field) => (
+          <AddressField
+            key={JSON.stringify([field, address])}
+            field={field}
+            label={labels[field]}
+            value={(address as Partial<Record<ProgressAddressField, string>>)[field] ?? ''}
+            invalid={field === issue}
+            pending={pending}
+            onApply={(value) => navigate(field, value)}
+            onReset={field === 'id' ? undefined : () => navigate(field)}
+          />
+        ))}
     </section>
   );
 }
 function AddressField({
+  field,
   label,
   value,
   invalid,
@@ -90,18 +96,33 @@ function AddressField({
       className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!pending) onApply(draft);
+        if (pending) return;
+        if (field === 'subjectId') {
+          const selected = new FormData(event.currentTarget).get(field);
+          if (typeof selected === 'string' && selected) onApply(selected);
+        } else onApply(draft);
       }}
     >
       <div className="min-w-0 flex-1">
-        <label htmlFor={id}>{label}</label>
-        <Input
-          id={id}
-          value={draft}
-          aria-invalid={invalid}
-          disabled={pending}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-        />
+        {field === 'subjectId' ? (
+          <CatalogueField
+            name={field}
+            current={!invalid && value ? value : undefined}
+            required
+            label={m.library_copy_edition()}
+          />
+        ) : (
+          <>
+            <label htmlFor={id}>{label}</label>
+            <Input
+              id={id}
+              value={draft}
+              aria-invalid={invalid}
+              disabled={pending}
+              onChange={(event) => setDraft(event.currentTarget.value)}
+            />
+          </>
+        )}
       </div>
       <Button className="ui-control" type="submit" variant="outline" disabled={pending}>
         {m.library_progress_address_apply()}

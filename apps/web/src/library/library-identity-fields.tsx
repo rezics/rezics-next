@@ -73,10 +73,12 @@ export function CatalogueField({
   label,
   name,
   current,
+  required,
 }: {
   label: string;
   name: string;
   current?: string | undefined;
+  required?: boolean;
 }) {
   const [retained, keep] = useState(current);
   const [choice, choose] = useState<EntityPickerSubject | null>(null);
@@ -102,7 +104,14 @@ export function CatalogueField({
           />
         </>
       ) : (
-        <CopyEditionPicker label={label} disabled={false} value={null} onChange={choose} mustChoose />
+        <CopyEditionPicker
+          label={label}
+          disabled={false}
+          value={null}
+          onChange={choose}
+          required={required}
+          mustChoose
+        />
       )}
     </div>
   );

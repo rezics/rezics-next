@@ -157,7 +157,9 @@ test('correction is GET navigation; predicate corrections restart cursors and re
       const target = new URL(link, 'https://site.test');
       expect(target.searchParams.has('cursor')).toBe(false);
       if (address.issue === 'subject') {
-        expect(form.querySelector('[name="subjectId"]')?.getAttribute('value')).toBe('bad-selector');
+        expect(form.querySelector('[name="subjectId"]')).toBeNull();
+        expect(form.querySelector('input[required]')).not.toBeNull();
+        expect(form.innerHTML).not.toContain('bad-selector');
         expect(form.querySelector('[name="cursor"]')).toBeNull();
         expect(target.searchParams.has('subjectId')).toBe(false);
         expect(target.searchParams.get('kind')).toBeNull();
