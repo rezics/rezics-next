@@ -10889,6 +10889,13 @@ CREATE INDEX entry_profile_state_page ON library.entry USING btree (route, accou
 
 
 --
+-- Name: entry_public_work; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX entry_public_work ON library.entry USING btree (subject_id, ((library_profile_pin ->> 'acceptingType'::text)), account_id) WHERE ((audience = 'public'::text) AND ((library_profile_pin ->> 'provenance'::text) = 'profile'::text));
+
+
+--
 -- Name: entry_shelf_activity; Type: INDEX; Schema: library; Owner: -
 --
 
