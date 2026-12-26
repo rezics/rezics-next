@@ -320,7 +320,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   const source = sourcePublication.publicFilterSource(config);
   const binding = sourcePublication.createPublicFilterSourceBinding(config.pool, config.routeKey, config.access);
   const sourceKeys = sourcePublication.createSubjectSourceKeyPages(config.pool, config.routeKey, config.access);
-  const custody = createPublicFilterCustody(config.pool);
+  // A fresh worker can resume at the writer fence before it constructs a query consumer.
+  // Settlement must already be able to reopen the original repair chain on this Pool.
+  const custody = createPublicFilterCustody(config.pool, binding);
   const nativeSource = createRatedSubjectSource(config.pool, config.routeKey, config.creditSearch).source;
   const listing = subjectListingSource(config.pool);
   type Factory = Pick<PublicFilterConsumerOperations, 'close'>;
