@@ -40,6 +40,7 @@ import { LiteraryCreateReview } from './literary-create-review-view';
 import { EditorFailure, StatementFields, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
 import { controlId, presentStatementViolations } from './statement-validation-presentation';
 import {
+  bookCountInput,
   creationStatement,
   emptyCreationStatement,
   type EditorRead,
@@ -139,9 +140,15 @@ function initialFactControl(pointer: string, rows: InitialRow[], read: Ready, ty
     if (key === undefined) return;
     target = controlId(id, `part-${key}`, field);
   }
+  const definition = read.release.properties[property]!;
+  if (field === 'amount' && part === statement && bookCountInput(statement, definition))
+    return {
+      id: target,
+      label: `${pickText(definition.labels, locale).text} · ${m.correction_error_count({}, { locale: locale as never })}`,
+    };
   return {
     id: target,
-    label: `${pickText(read.release.properties[property]!.labels, locale).text} ${index + 1} · ${presented.label}`,
+    label: `${pickText(definition.labels, locale).text} ${index + 1} · ${presented.label}`,
   };
 }
 
@@ -1077,9 +1084,8 @@ function LiteraryCorrection({
             href={href}
             help={
               <>
-                <p>{m.literary_intro({}, o)}</p>
-                <p>{m.literary_grain({}, o)}</p>
-                <p>{m.facts_intro({}, o)}</p>
+                {subject.type === 'schema:Book' && <p>{m.literary_grain({}, o)}</p>}
+                {subject.type !== 'schema:Book' && <p>{m.facts_intro({}, o)}</p>}
               </>
             }
           >
@@ -1243,6 +1249,7 @@ function LiteraryFacts({
       {...props}
       transport={{
         ...transport,
+        observeCounts: observe,
         read: async () => {
           if (!active()) throw new Error('Retired catalogue editor');
           let next: EditorRead;

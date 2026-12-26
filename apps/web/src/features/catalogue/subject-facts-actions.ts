@@ -1,3 +1,4 @@
+import { countCommandInput, saveBookCounts, type CountResponse } from './book-counts';
 import { candidateAuthorization } from '../../subject/candidate-admission';
 import { originalReaderInput } from './editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
@@ -14,4 +15,13 @@ export const submitFactCorrection = createServerFn({ method: 'POST', strict: fal
     if (!authorization) return { ok: false, reason: 'denied' };
     if ('invalid' in data) return { ok: false, reason: 'invalid' };
     return proposeFact(kernelClient(), authorization, data);
+  });
+
+export const submitBookCounts = createServerFn({ method: 'POST', strict: false })
+  .validator(originalReaderInput(countCommandInput))
+  .handler(async ({ data }): Promise<CountResponse> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const authorization = await candidateAuthorization(data.expectedReader);
+    if (!authorization) return { results: data.changes.map(() => ({ ok: false, reason: 'denied' }) as const) };
+    return saveBookCounts(kernelClient(), authorization, data);
   });
