@@ -162,12 +162,12 @@ export const SelectedRealm: Story = {
       'href',
       `/${getLocale()}/realms/${realmId}`,
     );
-    const book = subjectHref(
+    const entry = subjectHref(
       { id: recording.subject, label: subjectPageTitle(reading(), getLocale()) },
       getLocale(),
     ).href;
-    const global = context.getByRole('link', { name: m.subject_context_switch_global() });
-    await expect(decodeURI(global.getAttribute('href')!)).toBe(book);
+    const book = new URL(entry, document.baseURI).pathname;
+    await expect(context.getByRole('link', { name: m.subject_context_switch_global() })).toHaveAttribute('href', book);
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="work-rating-panel"]')).toHaveAttribute('data-source', realmId),
     );

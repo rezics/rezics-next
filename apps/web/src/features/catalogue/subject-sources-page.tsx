@@ -134,7 +134,8 @@ export function SubjectSourcesPage({
   );
   const evidenceId = `${headingId}-value-evidence`;
   const sourceShelf = realmReadingSelection(returnTo);
-  useEvidenceFocus(evidence && !busy ? evidenceId : undefined);
+  // Keep the title and community in view when the whole cited passage already fits.
+  useEvidenceFocus(evidence && !busy ? evidenceId : undefined, shelf ? 'nearest' : 'start');
   if (result.kind !== 'ready')
     return (
       <article className="space-y-4" aria-busy={busy || result.kind === 'loading'}>
@@ -502,7 +503,7 @@ export function SubjectSourcesPage({
                     {...(shelf && evidence?.match?.fact === fact
                       ? { id: evidenceId, tabIndex: -1, 'aria-labelledby': factId(index, factIndex) }
                       : {})}
-                    className="min-w-0 scroll-mt-40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring first:[&>div]:pt-0"
+                    className="min-w-0 scroll-mt-40 scroll-mb-28 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring first:[&>div]:pt-0"
                   >
                     <ContentItemFrame
                       as="div"

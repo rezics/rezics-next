@@ -14,6 +14,7 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { NativeRealmPublicationPage } from '../../community/realm-home-native';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import type { FakeRoute } from '../fake-modules';
+import { getLocale } from '../../paraglide/runtime.js';
 import { classicBookDefinitions, classicBooks, classicSummary } from '../fixtures/classic-books';
 import { interfaceRealmDiscussionThreads, interfaceRealmHome } from './realm-home-interface';
 import { authoredReadingPage } from './thread-reading-page';
@@ -225,7 +226,9 @@ async function bookRead(subjectId: string, locale: string, context: string = PAG
   const choice = local ? 'east' : 'global';
   const { language, value } = localize(synopsis[choice], locale);
   const candidateId = id((local ? 51 : 61) + Number(language === 'en'));
-  const body = fromPlainText(value, 'blocks');
+  // The same fictional edition must have the same document digest on a second read.
+  let block = (local ? 600 : 700) + (language === 'en' ? 20 : 0);
+  const body = fromPlainText(value, 'blocks', () => id(++block));
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serializeDocument(body)));
   const document = {
     id: id((local ? 71 : 81) + Number(language === 'en')),
@@ -291,7 +294,7 @@ function obscured(club: Club | undefined, request: Request) {
       : visit?.scenario === 'denied' && visit.changed)
   );
 }
-const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0] ?? 'en';
+const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0] ?? getLocale();
 const pageRead: FakeRoute['story'] = async ({ request }) => {
   if (!visit) return;
   const { target, languages } = (await request.json()) as {
@@ -369,15 +372,21 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/threads/${conversation.id}/reading-page`,
-    story: () =>
-      visit && {
-        status: 200,
-        ...authoredReadingPage(
-          conversation,
-          [],
-          [{ id: conversation.authorId, handle: null, avatar: null, displayName: 'Nina Laurent' }],
-        ),
-      },
+    story: () => {
+      if (!visit) return;
+      const page = authoredReadingPage(
+        conversation,
+        [],
+        [{ id: conversation.authorId, handle: null, avatar: null, displayName: 'Nina Laurent' }],
+      );
+      page.conversationActivity = {
+        state: 'current',
+        cohort: 'public',
+        count: { kind: 'exact', value: 0 },
+        lastActivityAt: null,
+      };
+      return { status: 200, __responseBody: page };
+    },
   },
   {
     method: 'GET',

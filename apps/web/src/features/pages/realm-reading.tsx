@@ -125,7 +125,7 @@ export function RealmReadingNote() {
   if (!reading || reading.context?.population.kind !== 'realm') return null;
   const { subject, locale } = reading;
   const o = { locale: locale as never };
-  const states = Object.entries(subject.resolution);
+  const states = Object.entries(subject.resolution ?? {});
   const hidden = states.find(
     ([property, status]) =>
       status === 'suppressed' && (property === SUMMARY_PROPERTY || fieldLabel(reading, property).text),
@@ -134,7 +134,7 @@ export function RealmReadingNote() {
   if (hidden) {
     const field = hidden[0] === SUMMARY_PROPERTY ? m.subject_about({}, o) : fieldLabel(reading, hidden[0]).text;
     if (field) notice = m.rwreading_hidden({ field }, o);
-  } else if (!Object.values(subject.statements).some((entries) => entries.length)) {
+  } else if (subject.resolution && !Object.values(subject.statements).some((entries) => entries.length)) {
     notice = states.some(([, status]) => status === 'unresolved')
       ? m.rwreading_unresolved({}, o)
       : m.rwreading_empty({}, o);

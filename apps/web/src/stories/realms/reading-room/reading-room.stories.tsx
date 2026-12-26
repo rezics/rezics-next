@@ -90,10 +90,12 @@ function prepareReader() {
 
 function ReaderChange() {
   const current = useRef<PageStoryContext | undefined>(undefined);
+  const guest = useRef(false);
   const [changed, setChanged] = useState(false);
   const chinese = getLocale() === 'zh-Hans';
   function replaceReader() {
     if (!current.current) return;
+    guest.current = true;
     const { queryClient, router } = current.current;
     setStoryRequestContext({ visitor: 'Signed Out', url: router.state.location.publicHref });
     queryClient.setQueryData(sessionQueryKey, signedOutSession);
@@ -114,8 +116,9 @@ function ReaderChange() {
         prepareFixture={prepareReader}
         onReady={(context) => {
           current.current = context;
-          return context.router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-            if (changed) setStoryRequestContext({ visitor: 'Signed Out', url: toLocation.publicHref });
+          // The preview prepares its initial visitor on every load, including a reader invalidation.
+          return context.router.subscribe('onBeforeLoad', ({ toLocation }) => {
+            if (guest.current) setStoryRequestContext({ visitor: 'Signed Out', url: toLocation.publicHref });
           });
         }}
       />

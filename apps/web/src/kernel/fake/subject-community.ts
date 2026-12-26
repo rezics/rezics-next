@@ -485,13 +485,14 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   });
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
   for (const [key, read] of Object.entries(plan.reads)) {
-    const book = read.kind === 'subject' && labelStoryBookRead(read.id);
-    if (book)
-      page.reads[key] = {
-        status: 200,
-        body: context ? { ...book, subject: { ...book.subject, context: context.id } } : book,
-      };
-    else if (
+    if (read.kind === 'subject') {
+      const book = labelStoryBookRead(read.id) ?? page.reads[key]?.body;
+      if (isRecord(book) && isRecord(book.subject) && book.subject.id === read.id)
+        page.reads[key] = {
+          status: 200,
+          body: context ? { ...book, subject: { resolution: {}, ...book.subject, context: context.id } } : book,
+        };
+    } else if (
       selected &&
       key !== selected &&
       (read.kind === 'links' || read.kind === 'relations' || read.kind === 'subjectThreads')
