@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "Cargar elementos anteriores",
   "feeds_reading_refresh": "Actualizar el feed",
   "feeds_reading_return": "Volver a donde estaba",
+  "feeds_reading_saved_places": "{count} posiciones guardadas",
+  "feeds_reading_skip_place": "Descartar esta posición",
   "feeds_releases": "Lanzamientos",
   "feeds_required": "Elige al menos una actividad por fuente.",
   "feeds_reset": "Restaurar valores iniciales",

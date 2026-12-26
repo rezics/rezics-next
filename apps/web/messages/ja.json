@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "前の項目を読み込む",
   "feeds_reading_refresh": "フィードを更新",
   "feeds_reading_return": "読んでいた位置に戻る",
+  "feeds_reading_saved_places": "保存した読書位置は{count}件です",
+  "feeds_reading_skip_place": "この読書位置を閉じる",
   "feeds_releases": "新着リリース",
   "feeds_required": "各ソースに表示する内容を選んでください。",
   "feeds_reset": "初期設定に戻す",

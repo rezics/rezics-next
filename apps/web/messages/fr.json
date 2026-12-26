@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "Charger les éléments précédents",
   "feeds_reading_refresh": "Actualiser le fil",
   "feeds_reading_return": "Reprendre ma lecture",
+  "feeds_reading_saved_places": "{count} positions de lecture enregistrées",
+  "feeds_reading_skip_place": "Ignorer cette position",
   "feeds_releases": "Sorties",
   "feeds_required": "Choisissez au moins une activité par source.",
   "feeds_reset": "Rétablir le préréglage",

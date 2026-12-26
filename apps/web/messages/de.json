@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "Vorherige Einträge laden",
   "feeds_reading_refresh": "Feed aktualisieren",
   "feeds_reading_return": "Zurück zur Lesestelle",
+  "feeds_reading_saved_places": "{count} gespeicherte Lesestellen",
+  "feeds_reading_skip_place": "Diese Lesestelle ausblenden",
   "feeds_releases": "Neuerscheinungen",
   "feeds_required": "Wähle für jede Quelle mindestens eine Aktivität.",
   "feeds_reset": "Vorlage wiederherstellen",

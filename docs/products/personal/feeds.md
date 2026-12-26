@@ -34,8 +34,9 @@ keeps up to 30 days or 2,000 activity references per reader, whichever limit com
 
 **Edit Home tabs** lets you add, hide and reorder feeds. The first tab opens on a new visit.
 If you see a new items notice while reading, keep going or open the new items. After refreshing,
-choose **Back to my place** to return to the previous reading. This also works after a reload
-in the same tab when the browser kept your position and the items are still available.
+choose **Back to my place** to resume where you left off. If you refreshed several times, choose
+it again for the next earlier place. This also works after a reload in the same tab when the
+browser kept your places and the items are still available.
 
 ## Tune what you see
 
