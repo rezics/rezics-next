@@ -264,13 +264,14 @@ function MoreChoices({
   return (
     <div className="relative grid w-full">
       {from && continues && (
-        <span
+        <svg
           aria-hidden
-          className={cn(
-            'absolute inset-y-0 border-s-2 border-teal-700 dark:border-teal-300',
-            from === 25 ? 'start-1/4' : 'start-3/4',
-          )}
-        />
+          className="pointer-events-none absolute inset-0 size-full rtl:-scale-x-100"
+          viewBox="0 0 100 28"
+          preserveAspectRatio="none"
+        >
+          {wire(from, from, true)}
+        </svg>
       )}
       <details
         onToggle={(event) => setLimit(event.currentTarget.open ? contentsPreviewSize : 0)}

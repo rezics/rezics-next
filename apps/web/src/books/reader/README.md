@@ -10,16 +10,44 @@ Semantic Work, Series and Edition bibliography stays with the [literary catalogu
 The transport-independent state and source interfaces live in [`@rezics/reader`](../../../../../packages/reader/README.md).
 The Web host composes the native source, route, document view and Library checkpoint around that package.
 
-Decision: mount the retained reader at the localized `/books/$id/read` route; resolve URL release/occurrence selections
-through native public catalogue disclosure and the prepared session, retain bounded return coordinates in links,
-and reread on browser return. On the public work, Continue reading uses the signed-in reader's exact
+The localized `/books/$id/read` route mounts the retained reader. Native public catalogue disclosure and the
+prepared session resolve URL release and occurrence selections. Links retain bounded return coordinates.
+The reader fetches the page again on browser return. On the public work, Continue reading uses the signed-in reader's exact
 checkpoint metadata before browsing current publications. An accessible historical chapter may be absent
 from today's catalogue list. A withheld checkpoint leaves any available new start to explicit selection.
-Read opens the first disclosed root chapter when possible. For a nested start or multiple publications it
-opens the work’s inline Contents. The standalone Subject discovery link also serves reading schedules.
+For a single interactive edition, Read opens the edition’s Story route. For an ordinary edition it opens
+the first disclosed root chapter when possible. Readers choose from the work’s inline Contents when
+there are several publications or the first chapter is nested. The standalone Subject discovery link also serves reading schedules.
 The reader uses Library's native hosted-reading checkpoint with explicit save, resume, clear and block-level
 positions. Opening a book leaves Library and Progress unchanged. Hosts use the declared `books/reader/route.tsx`
 composition entry.
+
+## Story route in Contents
+
+The selected publication can advertise a Gamebook entry. On the work’s inline Contents, read the exact
+publication alongside its first root page. Offer **Story route** once above that edition’s outline only
+when the release and source match. A missing offer leaves the chapter links available. Discovery never
+loads the story, a chapter body or the reader’s interactive save.
+
+The hosted reader opens fresh interactive Contents on **Story route**. A specific chapter selection,
+part or continuation opens **Chapters**. The reader remembers a root Chapters selection for the same
+publication, session and reading language during navigation. The tab keeps the native outline, nested
+parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. A chapter’s Tools
+menu keeps the interactive entry. An ordinary edition uses its existing Contents without route controls.
+
+A visit number identifies an exact step, including repeat visits to one passage. The route shows the
+latest three steps on the active path. **Earlier steps** expands this window to six. Returning to an
+earlier visit keeps the other paths and opens play there. A read-only save allows opening the current
+step. The ordinary chapter checkpoint and the [interactive save](../../narrata/README.md) are independent.
+
+**Show spoilers** reveals up to two destinations from the current passage. Other destinations load on
+request. Extra choices open in batches of eight. Follow a branch to inspect the next choices or return
+to the route. A repeated passage is marked when a branch loops within the last eight previews. Preview
+links open the exact native chapter in a new tab without changing play. The diagram never needs a complete publication graph.
+
+The [Contents stories](../../narrata/contents/gamebook.stories.tsx) pair a nested native outline with
+first, repeated and read-only visits. The [Storm Ledger](../../narrata/storm-ledger-reader.stories.tsx)
+covers the journey between Contents, play and a selected visit.
 
 ## Chapters and online reading
 
