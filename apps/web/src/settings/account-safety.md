@@ -8,6 +8,14 @@ account again after a session replacement. [Applications](verification.md) and
 
 ## Account safety
 
+On a managed selection, the in-page **All your accounts** link keeps the directory query. Show the website
+sign-in separately from the managed identity. Only match a disclosed member on the current page to the
+viewer when both account IDs agree with the session. Fall back to the viewer's own reference when no
+handle is available. The organization role describes membership. The profile retry checks editing access
+only. The organization refresh rereads the detail, feeds and management permissions. Keep the organization
+name and handle or reference on deletion review, with the website sign-in beside it. REZICS Account
+checks its own sign-in and asks for confirmation there.
+
 Managed detail captures Retry-After at response receipt in its immutable viewer/target reader. The longest observed
 endpoint deadline guards every new detail read, including captured callbacks, feed recovery, first-page restart and
 whole-detail refresh. Already admitted sibling responses may settle without shortening that wait. Expiry only enables

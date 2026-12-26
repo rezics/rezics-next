@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import type { ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
+import type { CatalogueSelection, ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
 import { act, type ComponentProps } from 'react';
 import { marketplaceExamples, type MarketplaceApi, type MarketplacePage } from '../shared/marketplace';
 import { withDesktop } from './desktop-test';
@@ -79,7 +79,7 @@ function fixture() {
           source: { ...source, catalogue: { publisher: 'North', ...proof } },
         }),
     ),
-    checkExtensionListing: mock(async () => {
+    checkExtensionListing: mock(async (_selection: CatalogueSelection) => {
       const reason = 'Compromised key';
       state.extensions = state.extensions.map((extension) => ({
         ...extension,
@@ -214,13 +214,16 @@ test('REZICS searches only on request, pins the signed selection, then shows the
     expect(api.installWorkbenchExtension).not.toHaveBeenCalled();
     await click('Install extension');
     expect(api.checkExtensionListing).not.toHaveBeenCalled();
-    await click('Check REZICS status');
+    await click('Check installed v2.0.0 on REZICS');
     expect(api.checkExtensionListing).toHaveBeenCalledWith(selection);
     expect(text()).toContain('Compromised key');
-    expect(text()).toContain('Launcher blocked it on this device');
+    expect(text()).toContain('2.0.0 blocked on this device');
+    expect(text()).toContain('Saved preference · Enabled');
+    expect(button('REZICS releases for Community tools')).toBeDefined();
     expect(state.extensions[0]?.enabled).toBe(true);
     await network(false);
-    expect(button('Check REZICS status')?.disabled).toBe(true);
+    expect(button('Check installed v2.0.0 on REZICS')?.disabled).toBe(true);
+    expect(button('Look for a replacement on GitHub')?.disabled).toBe(true);
     expect(button('Disable')?.disabled).toBe(false);
     expect(button('Open .rezext file')?.disabled).toBe(false);
   }));

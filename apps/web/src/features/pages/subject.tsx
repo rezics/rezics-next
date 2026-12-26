@@ -1066,6 +1066,19 @@ export function SubjectPage({
       <>
         <SoftwareReleaseFacts
           fields={softwareFacts}
+          fileScope={
+            ratingTarget && read && page.context && page.catalogue?.digest === read.subject.release
+              ? {
+                  id: read.subject.id,
+                  revision: read.subject.revision,
+                  release: read.subject.release,
+                  context: page.context,
+                  reader: publicationReader,
+                  requestedReader: page.requestedReader ?? null,
+                  board: page.requestedBoard,
+                }
+              : undefined
+          }
           locale={locale}
           realm={realm}
           returnTo={readingOrigin}

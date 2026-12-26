@@ -1,0 +1,381 @@
+import { useQuery } from '@tanstack/react-query';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ChevronDown } from 'lucide-react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { m } from '../../../paraglide/messages.js';
+import { useSession } from '../../../session/query';
+import { PageReadError } from '../../pages/page-read-failure';
+import { loadSubjectConnections } from '../../pages/subject-connections-query';
+import { createConnectionWindow } from '../../pages/subject-connections-window';
+import { subjectPageQuery } from '../../pages/subject-queries';
+import { isRecord } from '../../pages/shared';
+import { StatementReferenceGroups } from '../statement-reference-groups';
+import { fileStream, fileWindow, technicalFacts, type FileScope } from './file-model';
+import { SubjectLink, type Reading } from './links';
+import type { ReleaseDestination, ReleaseLinks } from './model';
+
+export type { FileScope };
+type Props = Reading & { files: ReleaseLinks; scope?: FileScope | undefined };
+type Visit = Props & { scope: FileScope; viewer?: string | undefined };
+type Item = Reading & { target: ReleaseDestination; peers?: readonly string[] | undefined };
+
+function Evidence({
+  row,
+  locale,
+  label,
+}: {
+  row: ReleaseDestination['evidence'][number];
+  locale: string;
+  label?: string;
+}) {
+  const o = { locale: locale as never };
+  if (!row.references.length)
+    return (
+      <p className="py-1 text-xs text-muted-foreground">
+        {label && <span className="sr-only">{label} </span>}
+        {m.work_relation_citations_undisclosed({}, o)}
+      </p>
+    );
+  return (
+    <NativeDisclosure className="text-muted-foreground" label={label ?? m.release_fidelity_sources({}, o)}>
+      <StatementReferenceGroups
+        references={row.references}
+        locale={locale}
+        showPropertyIds={false}
+        label={(key) => ({
+          text:
+            key === 'schema:url'
+              ? m.correction_url({}, o)
+              : key === 'schema:version'
+                ? m.definition_publication_version({}, o)
+                : key,
+        })}
+        value={({ property, value }) => {
+          const raw = value.type === 'value' ? value.content : undefined;
+          if (property.data_type === 'url') {
+            const url = catalogueWebUrl(raw);
+            return url && typeof raw === 'string' ? (
+              <a href={url.href} className="ui-touch-target text-foreground" rel="noreferrer">
+                {raw}
+              </a>
+            ) : (
+              m.candidate_value_unavailable({}, o)
+            );
+          }
+          if (property.data_type !== 'wikibase-item' && typeof raw === 'string') return <bdi>{raw}</bdi>;
+          if (isRecord(raw) && typeof raw.text === 'string')
+            return <bdi lang={typeof raw.language === 'string' ? raw.language : undefined}>{raw.text}</bdi>;
+          return m.candidate_value_unavailable({}, o);
+        }}
+      />
+    </NativeDisclosure>
+  );
+}
+
+function FileIdentity({ target, peers, compared, ...reading }: Item & { compared?: boolean }) {
+  const o = { locale: reading.locale as never };
+  return (
+    <div className="min-w-0">
+      <SubjectLink destination={target} peers={peers} {...reading} />
+      {target.description && (
+        <bdi className="block whitespace-pre-line" lang={target.description.lang ?? undefined}>
+          {target.description.text}
+        </bdi>
+      )}
+      {compared && !target.description && (
+        <p className="text-muted-foreground">{m.software_file_no_description({}, o)}</p>
+      )}
+      {target.evidence.map((row) => (
+        <Evidence key={row.id} row={row} label={m.software_files_sources({}, o)} locale={reading.locale} />
+      ))}
+    </div>
+  );
+}
+
+function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof technicalFacts>>; locale: string }) {
+  const o = { locale: locale as never };
+  return (
+    <div className="mt-2 space-y-2 border-s-2 ps-3" data-slot="software-file-technical">
+      {details.ambiguous && <p role="status">{m.file_source_ambiguous({}, o)}</p>}
+      {!details.facts.length && <p className="text-muted-foreground">{m.software_file_no_facts({}, o)}</p>}
+      <dl className="space-y-2">
+        {details.facts.map((row) => (
+          <div key={row.id} className="grid gap-x-4 sm:grid-cols-[minmax(7rem,1fr)_minmax(0,3fr)]">
+            <dt className="text-muted-foreground first-letter:uppercase" lang={row.label.lang ?? undefined}>
+              {row.label.text}
+            </dt>
+            <dd className="min-w-0">
+              {row.values.length
+                ? row.values.map((value, i) => (
+                    <bdi
+                      key={i}
+                      className={
+                        value.startsWith('SHA-256 ') ? 'block break-all font-mono text-xs' : 'block tabular-nums'
+                      }
+                    >
+                      {value}
+                    </bdi>
+                  ))
+                : m.candidate_value_unavailable({}, o)}
+              <Evidence row={row} locale={locale} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** A disabled observer only reads on an explicit press, including after an error or a reopen. */
+function FileRow({ scope, target, peers, ...reading }: Item & { scope: FileScope }) {
+  const { locale, realm } = reading;
+  const o = { locale: locale as never };
+  const panel = useId();
+  const [open, setOpen] = useState(false);
+  const options = subjectPageQuery(target.id, locale, 'overview', realm, scope.requestedReader, scope.board);
+  const query = useQuery({
+    ...options,
+    queryKey: ['software-file', panel, scope.id, String(scope.revision), target.evidence[0]!.id, ...options.queryKey],
+    enabled: false,
+    gcTime: 0,
+    networkMode: 'always',
+    throwOnError: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const busy = open && (query.isPending || query.fetchStatus !== 'idle');
+  const result = open && !busy && query.isSuccess ? query.data : undefined;
+  const details = result?.kind === 'page' ? technicalFacts(scope, target.id, result.page, locale, realm) : undefined;
+  const removed =
+    open && !busy && !details && (query.isSuccess || (query.error instanceof PageReadError && !query.error.retryable));
+  const retry = open && !busy && !removed && !details;
+  const action = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const restore = useRef(false);
+  useEffect(() => {
+    if (removed && restore.current && document.activeElement === document.body)
+      status.current?.focus({ preventScroll: true });
+  }, [removed]);
+  if (removed)
+    return (
+      <p tabIndex={-1} ref={status} role="status" className="py-3 text-muted-foreground">
+        {m.software_file_unavailable({}, o)}
+      </p>
+    );
+  const name = [target.label, peers && shortenIdentifier(target.id, peers), target.description?.text]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <>
+      <div className="grid min-w-0 items-start gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <FileIdentity target={target} peers={peers} compared {...reading} />
+        <Button
+          ref={action}
+          type="button"
+          variant="ghost"
+          className="ui-touch-target justify-self-start px-1"
+          aria-controls={panel}
+          aria-expanded={open}
+          onClick={() => {
+            restore.current = document.activeElement === action.current;
+            if (!open || retry) void query.refetch();
+            setOpen(!open || retry);
+          }}
+        >
+          {retry ? m.release_fidelity_reload({}, o) : m.catalogue_file_technical({}, o)}
+          <span className="sr-only"> {name}</span>
+          <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
+        </Button>
+      </div>
+      <div hidden={!open} id={panel}>
+        {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
+        {retry && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
+        {details && <Facts details={details} locale={locale} />}
+      </div>
+    </>
+  );
+}
+
+function List({ files, scope, ...reading }: Props) {
+  const peers = identityPeers(
+    files.targets,
+    (t) => t.id,
+    (t) => [t.label],
+  );
+  const o = { locale: reading.locale as never };
+  return (
+    <>
+      <ul className="divide-y divide-border">
+        {files.targets.map((target) => (
+          <li key={target.id} className="min-w-0 py-2">
+            {scope ? (
+              <FileRow scope={scope} target={target} peers={peers.get(target.id)} {...reading} />
+            ) : (
+              <FileIdentity target={target} peers={peers.get(target.id)} {...reading} />
+            )}
+          </li>
+        ))}
+      </ul>
+      {files.partial && (
+        <p role="status" className="text-muted-foreground">
+          {m.release_fidelity_related_unreadable({}, o)}
+        </p>
+      )}
+      {!files.targets.length && !files.partial && <p role="status">{m.subject_relation_empty_page({}, o)}</p>}
+    </>
+  );
+}
+
+function Heading({ files }: Pick<Props, 'files'>) {
+  return (
+    <h3 lang={files.label.lang ?? undefined} className="text-base font-semibold first-letter:uppercase">
+      {files.label.text}
+    </h3>
+  );
+}
+
+function Comparison({ files, scope, viewer, ...reading }: Visit) {
+  const { locale, realm } = reading;
+  const o = { locale: locale as never };
+  const [visit] = useState(() =>
+    createConnectionWindow(
+      {
+        id: scope.id,
+        locale,
+        realm,
+        context: scope.context.id,
+        viewer,
+        release: scope.release,
+        only: 'relations',
+      },
+      (data, signal) => loadSubjectConnections({ data, signal }),
+    ),
+  );
+  const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  useEffect(() => {
+    visit.activate();
+    return () => visit.retire(true);
+  }, [visit]);
+  const busy = snapshot.pending.size > 0;
+  const loaded = snapshot.visit && fileWindow(scope, snapshot.visit);
+  const page = snapshot.pages?.relations;
+  const current = snapshot.visit?.sections.relations?.section;
+  const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);
+  const initial = !snapshot.visit && !snapshot.failure && !busy;
+  const first = () => visit.load('relations', { stream: fileStream });
+  const action = useRef<HTMLButtonElement>(null);
+  const list = useId();
+  const move = (direction: 'next' | 'previous') => {
+    action.current?.focus();
+    void visit[direction]('relations');
+  };
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Heading files={files} />
+        <Button
+          ref={action}
+          type="button"
+          variant="outline"
+          className="ui-touch-target h-auto max-w-full py-2 whitespace-normal"
+          aria-controls={list}
+          aria-disabled={busy}
+          onClick={() => {
+            if (!busy) void first();
+          }}
+        >
+          {initial
+            ? files.targets.length === 1 && !files.partial
+              ? m.software_file_description({}, o)
+              : m.software_files_compare({}, o)
+            : loaded || busy
+              ? m.software_files_refresh({}, o)
+              : m.release_fidelity_reload({}, o)}
+        </Button>
+      </div>
+      <div id={list} aria-busy={busy}>
+        {initial ? (
+          <List files={files} {...reading} />
+        ) : busy ? (
+          <p role="status">{m.candidate_loading({}, o)}</p>
+        ) : !loaded ? (
+          <p role="status">
+            {failure === 409 ? m.subject_relation_changed({}, o) : m.subject_relation_unavailable({}, o)}
+          </p>
+        ) : (
+          <>
+            {!!loaded.targets.length && (
+              <p role="status" className="mt-2 text-muted-foreground">
+                {m.software_files_requirements({}, o)}
+              </p>
+            )}
+            <List
+              key={snapshot.visit?.sections.relations?.reading}
+              files={{ ...files, ...loaded }}
+              scope={scope}
+              {...reading}
+            />
+            {(!!page?.index || loaded.next || (page?.page ?? 1) > 1) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {!!page?.index && (
+                  <Button type="button" variant="outline" onClick={() => move('previous')}>
+                    {m.subject_connections_previous({}, o)}
+                  </Button>
+                )}
+                <span role="status">{m.subject_connections_page_status({ page: page?.page ?? 1 }, o)}</span>
+                {loaded.next && (
+                  <Button type="button" variant="outline" onClick={() => move('next')}>
+                    {m.subject_connections_next({}, o)}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
+  const session = useSession();
+  const viewer = session.state === 'signed-in' ? (session.subject ?? undefined) : undefined;
+  if (
+    session.state === 'unknown' ||
+    session.state === 'unavailable' ||
+    (session.state === 'signed-in' && !viewer) ||
+    (scope.requestedReader && scope.requestedReader !== viewer)
+  )
+    return (
+      <>
+        <Heading files={props.files} />
+        <List {...props} />
+      </>
+    );
+  return (
+    <Comparison
+      key={JSON.stringify([scope, props.realm, props.locale, viewer, session.state, session.csrfToken])}
+      scope={scope}
+      viewer={viewer}
+      {...props}
+    />
+  );
+}
+
+export function ReleaseFiles({ scope, ...props }: Props) {
+  return (
+    <section data-slot="software-release-files" className="mt-4 min-w-0 border-t pt-4 wrap-anywhere">
+      {scope ? (
+        <ScopedFiles scope={scope} {...props} />
+      ) : (
+        <>
+          <Heading files={props.files} />
+          <List {...props} />
+        </>
+      )}
+    </section>
+  );
+}
