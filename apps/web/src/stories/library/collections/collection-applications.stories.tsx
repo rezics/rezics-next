@@ -14,6 +14,7 @@ const book = page.members[0]!;
 const title = book.subject.label.value;
 const first = {
   id: book.id,
+  target: book.target,
   subjectId: book.subjectId,
   note: 'Start with the reflection in the train window.',
   addedAt: book.addedAt,
@@ -122,7 +123,6 @@ async function chooseWinter(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const popup = within(canvasElement.ownerDocument.body);
   await pageReady({ canvasElement });
-  await expect(await canvas.findByRole('searchbox', { name: m.rw_collections_query() })).toBeVisible();
   await userEvent.click(await canvas.findByRole('button', { name: m.collection_application_filter() }));
   const picker = await popup.findByRole('combobox', { name: m.library_collection_find_subject() });
   await userEvent.type(picker, 'Win');

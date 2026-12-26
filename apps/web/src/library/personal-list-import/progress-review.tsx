@@ -1,3 +1,4 @@
+import { occurrenceChoices } from '../occurrence-choices';
 import { useEffect, useId, useState } from 'react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -5,11 +6,11 @@ import { m } from '../../paraglide/messages.js';
 import type { VndbReviewInput, VndbRow } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { vndbProgressAmount, vndbProgressOutcome } from './progress-copy';
-import { readVndbOccurrences } from './server';
+import { readImportOccurrences } from './server';
 import { useVndbVisit } from './visit';
 
 type ProgressInput = Extract<VndbReviewInput, { action: 'progress' }>['progress'];
-type Occurrences = Awaited<ReturnType<typeof readVndbOccurrences>>;
+type Occurrences = Awaited<ReturnType<typeof readImportOccurrences>>;
 
 export function VndbProgressReview({
   row,
@@ -36,7 +37,7 @@ export function VndbProgressReview({
     setConsent(false);
     setReplace(false);
     if (targetId && visit)
-      void readVndbOccurrences({ data: { targetId, sender: visit.subject } }).then((value) => {
+      void readImportOccurrences({ data: { targetId, sender: visit.subject } }).then((value) => {
         if (active && visit.current()) setCurrent(value);
       });
     return () => {
@@ -67,18 +68,13 @@ export function VndbProgressReview({
   const occurrenceOptions = [
     { value: null, label: m.library_vndb_progress_choose() },
     { value: 'start', label: m.library_vndb_progress_start() },
-    ...eligible.map((session) => ({
-      value: session.id,
-      label: m.library_vndb_progress_occurrence_option({
-        startedAt: session.startedAt,
-        duration: vndbProgressAmount(
-          session.unit === 'minute'
-            ? session.amount
-            : session.measures?.find((measure) => measure.unit === 'minute')?.amount,
-        ),
-        id: session.id,
-      }),
-    })),
+    ...occurrenceChoices(eligible, (session) =>
+      vndbProgressAmount(
+        session.unit === 'minute'
+          ? session.amount
+          : session.measures?.find((measure) => measure.unit === 'minute')?.amount,
+      ),
+    ),
   ];
   const progressActionOptions = [
     { value: 'adopt', label: m.library_vndb_progress_adopt() },
