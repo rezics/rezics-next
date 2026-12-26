@@ -187,15 +187,20 @@ after scrolling to the end of a long passage. Editable draft decorations belong 
 
 ## Identifiers
 
-Import `ShortIdentifier` and `shortenIdentifier` from `@rezics/ui/short-identifier`. Supply the exact
-`value`, the disclosed IDs in the comparison group as `peers` and localized `labels` for `inspect`,
-`collapse`, `copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone ID.
-Use the component outside any button or link. The label opens the full value, the copy button writes
-the original and the status announces the outcome. Failure reveals selectable text for manual recovery.
-Short values and readable slugs stay intact. A collision at both ends falls back to the full value.
+First decide [whether a reference belongs here](../../docs/development/feature-design.md#comparing-identifiers).
+For an inline reference import `ShortIdentifier` from `@rezics/ui/short-identifier`. Web supplies
+translations through [ResourceIdentifier](../../apps/web/src/resource-identifier.tsx). Pass the exact
+`value`, only the disclosed IDs in the comparison group as `peers`, and localized `labels` for
+`copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone value. An optional `label`
+names the target for assistive technology and the copy hint. Use `full` for deliberate exact inspection.
 
-Inside another control use `shortenIdentifier(value, peers)` for text only and provide the full value
-at inspection. Only pass values the reader may see. Shortening does not hide a secret.
+The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
+click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.
+Keep this button outside links, labels and other controls. Inside a selection or navigation control,
+use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
+Short values and readable slugs stay intact. For shared prefixes and suffixes the
+[edition example](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
+shows how differing characters disambiguate records.
 
 ## Form fields
 
