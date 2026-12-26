@@ -55,6 +55,8 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
     settings.bookShelfPins ?? [],
   ]);
   const [original] = useState(current);
+  // The search field loads on demand. Start on the dialog so Tab reaches it before Cancel.
+  const dialog = useRef<HTMLDivElement>(null);
   const [pins, setPins] = useState(settings.bookShelfPins ?? []);
   const [hidden, setHidden] = useState<DiscoveryTerm[]>(settings.hiddenBookInterests ?? []);
   const [draft, setDraft] = useState(settings.interests ?? []);
@@ -77,15 +79,23 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
     ...draft.filter((item) => !choices?.some((choice) => interestKey(choice) === interestKey(item))),
   ];
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
-      <DialogTitle className="pe-8">{m.feeds_topic_add()}</DialogTitle>
-      <DialogDescription>{m.feeds_topic_hint()}</DialogDescription>
+    <DialogContent
+      ref={dialog}
+      initialFocus={choices ? undefined : dialog}
+      className="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-lg"
+      showCloseButton={!busy}
+    >
+      <div className="flex min-w-0 items-baseline justify-between gap-2 pe-8">
+        <DialogTitle className="min-w-0 text-balance">{m.feeds_topic_add()}</DialogTitle>
+        <output className="shrink-0 text-sm tabular-nums text-muted-foreground">{draft.length} / 16</output>
+      </div>
+      <DialogDescription>{choices ? m.feeds_topic_hint() : m.feeds_topic_search_hint()}</DialogDescription>
       {!choices && (
         <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
           <Picker disabled={locked || draft.length >= 16} onAdd={(item) => update(item, true)} />
         </Suspense>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-live="polite">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
         {available.map((item, index) => {
           const key = interestKey(item);
           const active = selected.has(key);
@@ -139,7 +149,6 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
             </div>
           );
         })}
-        <span className="ms-auto text-sm tabular-nums text-muted-foreground">{draft.length} / 16</span>
       </div>
       {!!pins.length && (
         <div className="flex flex-wrap gap-1.5">
@@ -194,10 +203,11 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
         <p role="alert">{stale ? m.sidebar_conflict() : !valid ? m.feeds_topic_space() : m.sidebar_save_error()}</p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={close} disabled={busy}>
+        <Button className="ui-touch-target" variant="outline" onClick={close} disabled={busy}>
           {m.action_cancel()}
         </Button>
         <Button
+          className="ui-touch-target"
           disabled={locked || !valid || original === JSON.stringify([draft, hidden, pins])}
           onClick={async () => {
             if (await save?.(next, 'inline')) close();
