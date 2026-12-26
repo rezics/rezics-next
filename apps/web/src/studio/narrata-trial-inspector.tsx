@@ -214,17 +214,10 @@ export function TrialInspector(props: InspectorProps) {
           {copy.play}
         </Button>
       </div>
-      <ChapterMap
-        {...props}
-        setEntry={(id) => {
-          setReport(undefined);
-          props.setEntry(id);
-        }}
-      />
       {saved.length > 0 && (
-        <div className="grid min-w-0 gap-2 border-t pt-3">
-          <h3 className="font-semibold">{copy.recorded}</h3>
-          <ol className="grid min-w-0 divide-y">
+        <NativeDisclosure open label={copy.recorded + ' · ' + saved.length}>
+          <p className="text-muted-foreground">{copy.replayWindow}</p>
+          <ol className="mt-2 grid min-w-0 divide-y">
             {saved.map((item, i) => (
               <RouteResult
                 key={item.key}
@@ -238,8 +231,15 @@ export function TrialInspector(props: InspectorProps) {
               />
             ))}
           </ol>
-        </div>
+        </NativeDisclosure>
       )}
+      <ChapterMap
+        {...props}
+        setEntry={(id) => {
+          setReport(undefined);
+          props.setEntry(id);
+        }}
+      />
       <div className="grid min-w-0 gap-2 border-t pt-3">
         <Button type="button" variant="outline" className="ui-control w-fit" onClick={sample}>
           {copy.sample}
