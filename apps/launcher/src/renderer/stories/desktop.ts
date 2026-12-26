@@ -82,6 +82,11 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listCreativeTools: async () => [],
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
+    searchInstallGames: async (term) =>
+      [
+        { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' },
+        { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' },
+      ].filter(({ title, id }) => title.toLowerCase().includes(term.toLowerCase()) || term.endsWith(id)),
     searchInstallPlatforms: async (term) =>
       [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }].filter(({ title }) =>
         title.toLowerCase().includes(term.toLowerCase()),

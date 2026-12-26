@@ -59,6 +59,8 @@ export type Delivery = 'queued' | 'uncertain' | 'denied' | 'conflict' | 'rejecte
 export type ActivityItem = {
   key: string;
   subjectId: string;
+  instanceId: string;
+  reference: string;
   summary: string;
   status: Delivery;
 };

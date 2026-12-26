@@ -4,7 +4,7 @@ import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { AppWindow, PanelsTopLeft, Compass, Gamepad2, Layers3, Puzzle } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
-import { gameTerms, kinds } from './library-model';
+import { editionNames, gameTerms, kinds } from './library-model';
 
 export type PaletteSources = {
   instances: readonly Instance[];
@@ -110,25 +110,14 @@ export function PaletteResults({
   const [query, setQuery] = useState('');
   const { instances, collections, destinations, tools, inWorkspace } = host;
   const games = useMemo(() => {
-    const names = new Set<string>();
-    const duplicate = new Set<string>();
-    for (const game of instances) {
-      const name = normalize(game.name);
-      if (names.has(name)) duplicate.add(name);
-      names.add(name);
-    }
+    const editions = editionNames(instances);
     return instances.map((game) =>
       index({
         kind: 'Game',
         key: 'game/' + game.id,
         game,
         title: game.name,
-        detail: [
-          kinds[game.kind],
-          game.minecraft?.version,
-          game.openSource?.version,
-          duplicate.has(normalize(game.name)) && game.id.slice(-8),
-        ]
+        detail: [kinds[game.kind], game.minecraft?.version, game.openSource?.version, editions.get(game.id)]
           .filter(Boolean)
           .join(' · '),
         keywords: gameTerms(game),

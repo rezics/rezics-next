@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   installPlatforms,
   installSourceLabel,
@@ -75,11 +76,20 @@ export function installationLabels(instances: readonly Instance[], selected: rea
     if (names.has(name)) repeated.add(name);
     names.add(name);
   }
+  const customIds = [...custom.keys()].map((item) => item.slice(9));
   for (const [key, label] of custom) {
-    labels[key] = repeated.has(label.toLowerCase()) ? `${label} · ${key.slice(9)}` : label;
+    labels[key] = repeated.has(label.toLowerCase())
+      ? `${label} · ${shortenIdentifier(key.slice(9), customIds)}`
+      : label;
   }
   // Keep saved rules removable even when the last matching installation was archived or relabelled.
-  for (const key of selected) labels[key] ??= key.slice(9);
+  for (const key of selected)
+    labels[key] ??=
+      'Platform · ' +
+      shortenIdentifier(
+        key.slice(9),
+        selected.map((item) => item.slice(9)),
+      );
   return labels;
 }
 
@@ -88,6 +98,7 @@ export function gameTerms(game: Instance) {
   const platform = installedFrom(game);
   return [
     game.name,
+    game.id,
     kinds[game.kind],
     data?.version,
     data && minecraftLoaderNames[data.loader],
@@ -151,24 +162,49 @@ export function predicate(
   };
 }
 
-export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
-  const all = data.instances.toSorted(byName);
-  // Compare the whole library, even when filters hide the other copy.
-  const editionLabels = new Map<string, string>();
-  for (const copies of Map.groupBy(all, (game) => game.name).values()) {
+// Compare all copies before filtering. A recognisable edition should keep its label in a narrower view.
+export function editionNames(all: readonly Instance[], journals?: ReadingIndex) {
+  const names = new Map<string, string>();
+  for (const copies of Map.groupBy(all, (game) => game.name.normalize('NFKC').trim().toLowerCase()).values()) {
     if (copies.length < 2) continue;
-    const platforms = Map.groupBy(copies, (game) =>
-      game.installSource && game.installSource.platform !== 'unknown'
-        ? installSourceLabel(game.installSource)
-        : undefined,
-    );
-    for (const [platform, games] of platforms) {
-      for (const game of games) {
-        const label = !platform ? game.id : games.length === 1 ? platform : platform + ' · ' + game.id;
-        editionLabels.set(game.id, label);
+    for (const [platform, games] of Map.groupBy(copies, (game) =>
+      game.installSource && game.installSource.platform !== 'unknown' ? installSourceLabel(game.installSource) : '',
+    ).entries()) {
+      const context = (game: Instance) =>
+        [
+          game.minecraft &&
+            [
+              game.minecraft.version,
+              minecraftLoaderNames[game.minecraft.loader],
+              minecraftLoaderVersion(game.minecraft),
+            ]
+              .filter(Boolean)
+              .join(' '),
+          game.modProfile?.profile,
+          game.openSource?.version,
+          readingMetadata(game, journals)?.[0],
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      const variants = Map.groupBy(games, context);
+      for (const [details, matches] of variants) {
+        const ids = matches.map((game) => game.id);
+        for (const game of matches)
+          names.set(
+            game.id,
+            [platform, variants.size > 1 && details, matches.length > 1 && shortenIdentifier(game.id, ids)]
+              .filter(Boolean)
+              .join(' · ') || kinds[game.kind],
+          );
       }
     }
   }
+  return names;
+}
+
+export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
+  const all = data.instances.toSorted(byName);
+  const editionLabels = editionNames(all, journals);
   const byId = new Map(all.map((game) => [game.id, game]));
   const favorites = new Set(data.favorites);
   const groups: LibraryGroup[] = [];
