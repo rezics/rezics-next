@@ -305,7 +305,12 @@ wrapper neither cancels nor deletes. After genuine owner readiness and native cl
 supported SDK deletion API without descendants, then all exact physical family probes. Unknown original or foreign
 custody remains pending. Closure is permanent and survives SDK deduplication and execution/history deletion.
 
-The Bun patch targets `@dbos-inc/dbos-sdk` 5.8.0. Its SDK-owned migration installs one permanent
+The [Bun patch](../../../../patches/@dbos-inc%252Fdbos-sdk@5.9.0.patch) targets `@dbos-inc/dbos-sdk` 5.9.0.
+The SDK records migration versions by position. Preserve the writer fence and private refusal at 126 and 127,
+the transactional fence at 133, selected execution at 134, status scanning at 135 and partition ordering at 136.
+The order and SQL of all 148 migrations are unchanged from the preceding pinned SDK.
+
+The SDK-owned migration installs one permanent
 `workflow_writer_fences` control row per actual ID, outside deletable execution/history rows. Generation 1 admits
 writes; generation 2 carries an immutable native closure UUID and timestamp. There is no reopening API. The control
 row contains no execution payload and does not increase the existing execution budgets: 64 operations, eight event
@@ -318,8 +323,9 @@ tombstone is checked against the current locked tuple; an older transaction snap
 The same guards therefore cover previous executors, transactional enqueue, SQL enqueue, queue claims/recovery,
 status/output/error updates, steps, messages, events, history, streams, rewind and input restoration. Notifications
 guard their actual destination ID. New child/fork status rows also guard their parent/source ID. Existing children
-retain their independent lifecycle. Resume, rewind and fork explicitly guard their IDs inside their native
-transaction, including otherwise empty or terminal no-ops.
+retain their independent lifecycle. Resume, rewind and fork lock the distinct target or source IDs in sorted order
+before reading their status, including terminal no-ops. Inside a workflow, the guard uses the same checked-out
+client as the management step and its checkpoint. Direct calls hold the guard in the SDK's own transaction.
 
 Retirement joins the original native workflow-owner lock and the permanent control-row lock. It revokes the current
 execution token before closing the control row in the same transaction, without changing status or payload. This
@@ -727,11 +733,8 @@ Source body now admits its declared bound and requires current Source, Scope, ow
 completion. Installing the updated dependency patch and applying the forward core migration belong to receiving
 integration; this source edit does not mutate the shared installed dependency.
 
-Source read for this surface: pinned installed 5.5.3-preview `dbos`, `dbos-executor`, `client`, `decorators`,
-`system_database`, `serialization`, and SDK migration sources; existing patch; reference
-`.reference/search-worker-outcome-harness/dbos-transact-ts/src/{client,dbos,dbos-executor,system_database}.ts`.
-The reference is context only; the pinned installed package determines this port. Retained Members work/native
-SQL/migration were read with git show only as receiving operands, never composed into this worker.
+The selected execution port is defined by the pinned SDK with the repository patch applied. Its bindings live in
+`dbos`, `dbos-executor`, `client`, `decorators`, `system_database`, `serialization` and the SDK migrations.
 
 The native first-issuance `admission_generation=1` is immutable. Consume additionally requires that generation to
 equal the actual current attempt. Thus interruption before the first consume also poisons foreign dispatch on

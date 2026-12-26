@@ -229,7 +229,7 @@ export const AGENT_IDENTITY_WORK_OWNER = 'access.agent-identity';
 /** Semantic terminal custody and the SDK writer fence are separate prerequisites to
  * retiring the retained receiving work. */
 export const AGENT_IDENTITY_SDK_RETIREMENT = Object.freeze({
-  sdkVersion: '5.8.0',
+  sdkVersion: '5.9.0',
   futureWriters: 'native-sdk-fence-requires-source-transfer',
   gap: 'identity-source-terminal-transfer-unavailable',
 } as const);

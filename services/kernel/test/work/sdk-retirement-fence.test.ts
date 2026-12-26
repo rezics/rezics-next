@@ -262,6 +262,16 @@ test('Native SDK permanent workflow writer fence', async () => {
     expect(
       (await database.query('SELECT 1 FROM dbos.workflow_output WHERE workflow_uuid=$1', [workflowID])).rows,
     ).toEqual([]);
+    // Both targets succeeded, so resume updates no rows. The management step must still
+    // refuse a closed target before checkpointing success on the caller's transaction.
+    await retireSdkWorkflowWriters(destinationID, client);
+    const resume = await client.enqueue({ ...options(id()), workflowName: 'fixture.resume' }, [
+      unrelatedID,
+      destinationID,
+    ]);
+    await expect(resume.getResult()).rejects.toThrow('permanently retired');
+    expect((await client.getWorkflow(destinationID))?.status).toBe('SUCCESS');
+    expect((await client.getWorkflow(unrelatedID))?.status).toBe('SUCCESS');
     await client.deleteWorkflows([workflowID], false);
     runtime.child.kill('SIGTERM');
     await runtime.finish();

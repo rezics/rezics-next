@@ -379,8 +379,8 @@ An account fence refusal raises `LifecycleDeniedError`; consumers map it as Acce
 
 ### Atomic intent and recovery
 
-`enqueueIntent` passes the transaction's own pg connection to DBOS 5.4.6
-`DBOSClient.enqueueInTransaction`; it checks the live exact operational transaction. The input must name
+`enqueueIntent` verifies the live operational transaction and passes its own pg connection to
+`DBOSClient.enqueueInTransaction`. The input must name
 exactly the fenced `accounts`. All other input fields are consumer-owned locators only (ids, keys,
 generation), never private facts or payloads. Only existing native queues are accepted.
 

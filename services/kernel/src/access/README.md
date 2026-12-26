@@ -2137,8 +2137,8 @@ Later traffic cannot hold the erasure.
 
 After `effect.run` succeeds, the durable `effect.locator.done` step marks only its own workflow id done. Failures,
 cancellation, exhausted recovery and retention leave the row open, holding every subsequent erasure because custody
-is unknown. Resuming a cancelled/exhausted run can succeed under its own id; SDK 5.4.6 resume leaves ERROR and SUCCESS
-unchanged. A successful fork cannot clear its origin. After the owner handles the copy, platform work may call
+is unknown. A cancelled or exhausted run can resume under its own ID. DBOS leaves ERROR and SUCCESS
+unchanged on resume. A successful fork cannot clear its origin. After the owner handles the copy, platform work may call
 `resolveLocatorWork` inside a live command that emits its own event; its callback records the executor-minted
 resolution transaction id atomically with that command. Kept rows contain no workflow inputs or event data.
 `readErasureStatus` reports this condition through `outstanding.effectsFrontier` and keeps `state` pending.
