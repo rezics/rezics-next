@@ -166,6 +166,32 @@ test('repeated conflicts and a lost rewind response preserve the step visible on
   expect(await source.read()).toMatchObject({ revision: 3, cursor: 0, count: 2 });
 });
 
+test('a late or withdrawn detour reply never undoes a saved return or replays its choice', async () => {
+  const { source, scope } = await openStormLedger('en');
+  let failure: 'unavailable' | 'denied' | undefined;
+  const reader = new GamebookSession(scope, {
+    ...source,
+    async program(id, preference) {
+      if (failure && id !== scope.gamebookEntryId) throw new ReaderFailure(failure);
+      return source.program(id, preference);
+    },
+  });
+  await reader.open();
+  expect(await pick(reader, 0)).toBe(true);
+  failure = 'unavailable';
+  expect(await pick(reader, 0)).toBe(true);
+  expect(reader.snapshot().reading).toMatchObject({ step: 2, replyUnavailable: true, selection: null });
+  expect(reader.snapshot().reading!.chapter.occurrenceId).toBe(scope.gamebookEntryId);
+  failure = undefined;
+  await reader.open();
+  expect(reader.snapshot().reading?.selection?.[0]?.reply).toBe('You mark the deep channel in blue pencil.');
+  failure = 'denied';
+  await reader.open();
+  expect(reader.snapshot().reading?.selection).toBeNull();
+  expect(reader.snapshot().reading?.replyUnavailable).toBeUndefined();
+  expect(await source.read()).toMatchObject({ cursor: 2, revision: 2, count: 2 });
+});
+
 test('an undelivered choice cannot enter a chapter withdrawn while the device was offline', async () => {
   const { source, scope } = await openStormLedger('en');
   let failure: 'unavailable' | 'denied' | undefined;

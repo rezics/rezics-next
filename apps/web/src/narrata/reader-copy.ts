@@ -413,6 +413,16 @@ export function narrataReaderCopy(locale: Locale) {
       'Connexion interrompue avant confirmation de la sauvegarde.',
       'Se perdió la conexión antes de confirmar el guardado.',
     ),
+    replyUnavailable: t(
+      'Couldn’t load your previous choice and its reply.',
+      '暂时无法加载上一次选择和回应。',
+      '暫時無法載入上一次選擇和回應。',
+      '直前の選択とその反応を読み込めませんでした。',
+      '이전 선택과 그에 대한 응답을 불러오지 못했습니다.',
+      'Deine letzte Wahl und die Antwort konnten nicht geladen werden.',
+      'Impossible de charger votre dernier choix et sa réponse.',
+      'No se pudieron cargar tu última elección y su respuesta.',
+    ),
     unavailable: t(
       'Unable to open this step.',
       '暂时无法打开这一步。',

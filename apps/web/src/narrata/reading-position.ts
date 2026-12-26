@@ -66,7 +66,8 @@ function restore(blocks: HTMLElement[], anchor: Anchor) {
 function announce(target: HTMLElement) {
   // Chromium exposes a focusable paragraph to Orca as both its name and its text. Focus a
   // temporary named region instead, so a single sentence is spoken and the prose remains plain.
-  const body = target.tagName === 'P' ? target.closest<HTMLElement>('.post-reading-body') : null;
+  const body =
+    target.tagName === 'P' ? target.closest<HTMLElement>('.post-reading-body, [data-slot="choice-reply"]') : null;
   if (body) {
     const segmenter = new Intl.Segmenter(body.lang || undefined, { granularity: 'sentence' });
     const sentence = segmenter.segment(target.innerText).containing(0)?.segment.trim();
@@ -105,13 +106,15 @@ type Props = {
  * active passage tracks scrolling. Browsing a previous page cannot change the restore point. */
 export function useReadingPosition({ session, reading, display, active, heading, end, ready }: Props) {
   const previous = useRef<
-    { visit: string; end: number; anchor?: Anchor | undefined; offerId: string | undefined } | undefined
+    | { visit: string; end: number; anchor?: Anchor | undefined; offerId: string | undefined; waitingForReply: boolean }
+    | undefined
   >(undefined);
   const { chapter, timeline, step } = reading;
   const visit = JSON.stringify([timeline.page.generation, step, chapter.occurrenceId, chapter.language]);
   const key = session.anchorKey;
   const trial = session.source.trial;
   const offerId = session.source.offer?.id;
+  const waitingForReply = !!reading.replyUnavailable;
   const inline = precedingStep(reading) !== undefined;
   useLayoutEffect(() => {
     const root = active.current;
@@ -135,6 +138,7 @@ export function useReadingPosition({ session, reading, display, active, heading,
       visit,
       end,
       offerId,
+      waitingForReply,
       anchor: !changed
         ? last?.anchor
         : store && key && current && (!last || step > 0 || last.visit === visit)
@@ -147,7 +151,13 @@ export function useReadingPosition({ session, reading, display, active, heading,
       ?.parentElement?.querySelector<HTMLDetailsElement>('[data-slot="book-display-settings"]');
     const presentingTrial = !!offerId && offerId !== last?.offerId;
     const restored = !presentingTrial && !appearance?.open && position.anchor && restore(blocks, position.anchor);
-    if (changed && !presentingTrial) {
+    if (!changed && last?.waitingForReply && !waitingForReply && document.activeElement === document.body) {
+      // Reloading can remove the focused button. Stay with the restored response,
+      // or the start of the passage when that response has been withdrawn.
+      const reply = root.querySelector<HTMLElement>('[data-slot="choice-reply"] p') ?? first;
+      announce(reply);
+      reply.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    } else if (changed && !presentingTrial) {
       if (restored) announce(restored);
       else if (inline || !current || last?.visit === visit || position.anchor) {
         // The new paragraph itself is the one announcement, with no duplicate live region.
@@ -218,5 +228,5 @@ export function useReadingPosition({ session, reading, display, active, heading,
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, [key, trial, offerId, visit, end, ready, step, display, active, heading, inline]);
+  }, [key, trial, offerId, visit, end, ready, step, display, active, heading, inline, waitingForReply]);
 }

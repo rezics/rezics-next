@@ -150,7 +150,7 @@ export function GamebookText({
   return (
     <>
       {selection?.length || returnToDecision ? (
-        <div className="grid gap-1.5 border-s-2 ps-4 text-sm leading-relaxed wrap-anywhere">
+        <div data-slot="choice-reply" className="grid gap-1.5 border-s-2 ps-4 text-sm leading-relaxed wrap-anywhere">
           {!!selection?.length && (
             <p className="text-muted-foreground">
               {copy.selected} · <bdi>{selection.map((o) => o.label).join(' · ')}</bdi>

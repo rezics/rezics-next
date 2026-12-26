@@ -38,10 +38,13 @@ function usePassages(reading: Reading, session: GamebookSession) {
       previous.reading.timeline.page.generation === reading.timeline.page.generation &&
       previous.reading.chapter.occurrenceId === reading.chapter.occurrenceId &&
       previous.reading.chapter.language === reading.chapter.language;
+    // A marker updates the timeline in place. A fresh read of the same visit
+    // must drop previously disclosed replies, including a withdrawn detour.
+    const sameStep = sameBook && reading.step === previous.reading.step;
     frame =
-      sameBook && reading.step === previous.reading.step
+      sameStep && reading.chapter === previous.reading.chapter
         ? { ...previous, reading }
-        : present(reading, sameBook ? previous.rows : []);
+        : present(reading, sameBook && !sameStep ? previous.rows : []);
     setFrame(frame);
   }
   useEffect(() => {
@@ -133,6 +136,20 @@ export function ReadingFlow({ session, reading, disabled, display, heading }: Pr
             ref={(current ? row.step === reading.step : index === 0) ? active : undefined}
             className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5"
           >
+            {row.step === reading.step && reading.replyUnavailable && (
+              <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {copy.replyUnavailable}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="ui-control"
+                  disabled={disabled}
+                  onClick={() => void session.open()}
+                >
+                  {copy.reload}
+                </Button>
+              </div>
+            )}
             <GamebookText
               locale={locale}
               language={chapter.language}

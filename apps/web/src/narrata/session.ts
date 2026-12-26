@@ -31,8 +31,9 @@ export type Stop = { step: number; visit: Visit };
 export type Reading = Stop & {
   chapter: ChapterRead;
   passage: Passage;
-  /** Null means that the preceding chapter denied access. An empty array needs no caption. */
+  /** Null withholds a previous choice. An empty array needs no caption. */
   selection: ChoiceOption[] | null;
+  replyUnavailable?: true;
   timeline: Timeline;
   preference: Preference;
 };
@@ -179,15 +180,18 @@ export async function selectedOptions(
   if (!visit.selected.length) return [];
   const occurrence = parent?.position.occurrenceId ?? visit.chosenAt;
   if (!occurrence) return [];
-  const previous = await read(occurrence).catch((error) => (problem(error) === 'denied' ? null : undefined));
+  const previous = await read(occurrence).catch((error) => {
+    if (problem(error) === 'denied') return null;
+    throw error;
+  });
   if (previous === null) return null;
   // Option IDs are unique within a compiled chapter. A bookmark does not need to page
   // through unrelated history to find its label, even when the parent was a long way back.
-  const choices = previous?.program.choices;
+  const choices = previous.program.choices;
   const options = (
     parent
-      ? choices?.[parent.position.point]
-      : choices?.find((choice) => choice.options.some((option) => option.id === visit.selected[0]))
+      ? choices[parent.position.point]
+      : choices.find((choice) => choice.options.some((option) => option.id === visit.selected[0]))
   )?.options;
   return options?.filter((option) => visit.selected.includes(option.id)) ?? [];
 }
@@ -203,11 +207,18 @@ async function readStop(
   const chapter = await read(visit.position.occurrenceId, play);
   const view =
     chapter.document !== null ? passage(chapter.program, visit) : { ...decision(chapter.program, visit), blocks: [] };
-  const selection =
-    play && step && visit.selected.length
-      ? await selectedOptions(read, visit.chosenAt ? undefined : await timeline.at(visit.parent), visit)
-      : [];
-  return { timeline, step, visit, chapter, passage: view, selection, preference };
+  const reading: Reading = { timeline, step, visit, chapter, passage: view, selection: [], preference };
+  if (!play || !step || !visit.selected.length) return reading;
+  const parent = visit.chosenAt ? undefined : await timeline.at(visit.parent);
+  try {
+    reading.selection = await selectedOptions(read, parent, visit);
+  } catch (error) {
+    if (problem(error) !== 'unavailable') throw error;
+    // The destination is already admitted and the choice has been saved.
+    // Keep that visit on screen while the previous chapter is temporarily unavailable.
+    return { ...reading, selection: null, replyUnavailable: true };
+  }
+  return reading;
 }
 
 function problem(error: unknown): ReaderFailure['kind'] {

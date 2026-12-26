@@ -18,6 +18,23 @@ export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
 
+export const DelayedReply: Story = {
+  args: { interruption: 'late-reply' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Return to the signal desk|返回信号台/ }));
+    await expect(await canvas.findByText(copy.replyUnavailable)).toBeVisible();
+    await expect(canvas.getByText(copy.visit + ' 03')).toBeVisible();
+    canvas.getByRole('button', { name: copy.reload }).focus();
+    await userEvent.keyboard('{Enter}');
+    const reply = await canvas.findByText(/You mark the deep channel|你用蓝铅笔/);
+    await waitFor(() => expect(reply.closest('[data-slot="choice-reply"]')).toHaveFocus());
+    await expect(canvas.getByText(copy.visit + ' 03')).toBeVisible();
+  },
+};
+
 export const WithdrawnDetour: Story = {
   args: { interruption: 'withdrawn-detour', fromContents: true },
   play: async ({ canvasElement }) => {

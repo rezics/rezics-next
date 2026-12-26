@@ -73,7 +73,9 @@ Book reader addresses. Route windows, prior replies and visit lists request the 
 program without its prose. The save carries no chapter prose or translated captions.
 
 The [session](session.ts) confirms an admitted destination before writing. A transient upstream failure
-invites a retry. A denied chapter supplies no text. Loss of the reader's session retires its private
+invites a retry. If a return from a detour has been saved, a delayed reply leaves the destination
+readable. Reloading checks the previous choice again without resending the decision. A withdrawn
+detour supplies neither its label nor its reply. Loss of the reader's session retires its private
 view. A lost save response retains its operation ID and exact payload for retry. If the request
 could still advance the save, the reader rechecks access to its destination before retrying.
 The Website uses

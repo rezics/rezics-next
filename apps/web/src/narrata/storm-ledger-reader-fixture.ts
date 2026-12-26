@@ -162,7 +162,7 @@ function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
   return { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: blocks } };
 }
 
-export type Interruption = 'conflict' | 'uncertain' | 'withdrawn' | 'withdrawn-detour';
+export type Interruption = 'conflict' | 'uncertain' | 'withdrawn' | 'withdrawn-detour' | 'late-reply';
 export type PrepareChapter = (
   scene: Scene,
   language: NarrataLanguage,
@@ -242,6 +242,10 @@ export async function openIllustratedStory(
       return row;
     },
     async program(id, preference) {
+      if (interruption === 'late-reply' && id === occurrence('ledger')) {
+        interruption = undefined;
+        throw new ReaderFailure('unavailable');
+      }
       const { occurrenceId, language, title, href, document } = await source.chapter(id, preference);
       return { occurrenceId, language, title, href, choices: compileChapter(document).choices };
     },
