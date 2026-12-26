@@ -25,6 +25,6 @@ check the proceeds in [Wallet](wallet.md).
 
 ## Bid at auction
 
-Review the closing time, bid increment and payment unit. A leading bid can tie up
-funds until it is outbid or the auction settles. The same copy cannot back both an
+Review the closing time, opening price and payment unit. Bids are private. You can
+raise an accepted bid but cannot withdraw it. Your bid stays reserved through close. The same copy cannot back both an
 auction and a fixed-price offer. Follow the auction result before making a new bid.
