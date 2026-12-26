@@ -39,11 +39,57 @@ test('same-title results keep their own Subject route and only the disclosed des
   expect(links.map((link) => link.textContent)).toEqual(['こころ', 'こころ']);
   for (const id of [kokoro.id, otherId]) {
     const row = document.querySelector(`a[href^="/ja/subjects/${id}/"]`)!.closest('li')!;
-    expect(row.textContent).toContain('本');
+    expect(row.textContent).not.toContain('本');
+    expect(row.querySelector('h2 a')!.getAttribute('aria-label')).toBe(
+      id === kokoro.id ? `こころ ·\u00a0${kokoro.descriptions!.ja}` : 'こころ',
+    );
     const preview = row.querySelector('[data-content-item-slot="preview"]');
     if (id === kokoro.id) expect(preview?.textContent).toBe(kokoro.descriptions!.ja);
     else expect(preview).toBeNull();
   }
+});
+
+test('namesake Book links and shelf actions use displayed credits and break remaining ties by original ID', () => {
+  const hits = ['Ada Marsh', 'Otis Reed', 'Ada Marsh'].map((name, index) => {
+    const id = `00000000-0000-4000-8000-00000000010${index}`;
+    const writer = `00000000-0000-4000-8000-00000000020${index}`;
+    return {
+      id,
+      type: book,
+      labels: { en: 'The Lantern Ferry' },
+      summary: { id, type: book, creativeWork: true },
+      facts: { [author]: [{ kind: 'item' as const, id: writer, labels: { en: name } }] },
+    };
+  });
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits,
+        librarySignedIn: true,
+        scopeType: book,
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' } },
+        yearProperties: [],
+      }),
+    ),
+  );
+  const choices = hits.map((hit) => {
+    const row = document.querySelector(`[data-search-hit="${hit.id}"]`)!;
+    const link = row.querySelector('h2 a')!;
+    const choice = link.getAttribute('aria-label')!;
+    const writer = hit.facts[author][0]!;
+    expect(link.getAttribute('href')).toContain(hit.id);
+    expect(choice).toContain(writer.labels.en);
+    expect(row.querySelector('[data-property] a')!.getAttribute('href')).toContain(writer.id);
+    const shelf = row.querySelector('[data-slot="feed-library-action"]')!;
+    expect(shelf.getAttribute('aria-label')).toContain(choice);
+    expect(shelf.getAttribute('href')).toContain(hit.id);
+    const short = row.querySelector('[data-content-item-slot="metadata"] bdi')?.textContent;
+    if (writer.labels.en === 'Otis Reed') expect(short).toBeUndefined();
+    else expect(choice).toContain(short!);
+    return choice;
+  });
+  expect(new Set(choices).size).toBe(3);
 });
 
 test('complete result rows separate metadata from the passive description and retain admitted budgets', () => {
