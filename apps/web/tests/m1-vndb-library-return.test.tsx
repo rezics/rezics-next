@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,6 +20,7 @@ mock.module('../src/session/request', () => ({
 }));
 const { nativeVndbImport } = await import('../src/library/personal-list-import/native');
 const { VndbConfirmPage } = await import('../src/library/personal-list-import/confirm');
+const { VndbRemoved } = await import('../src/library/personal-list-import/states');
 const { VndbResultPage } = await import('../src/library/personal-list-import/results');
 const { ImportLibraryView } = await import('../src/library/showcase-import-return/view');
 const { VndbReviewPage } = await import('../src/library/personal-list-import/review');
@@ -187,7 +189,7 @@ test('XML → exact target/state review → explicit selected apply → a separa
             outcomes: rows.map((row) =>
               row.scoreReviewId
                 ? { ordinal: row.ordinal, scoreReviewId: row.scoreReviewId, status: 'unavailable' }
-                : { ordinal: row.ordinal, reviewId: row.reviewId, status: 'applied' },
+                : { ordinal: row.ordinal, reviewId: row.reviewId, status: 'applied', progress: null },
             ),
             stopped: null,
           });
@@ -282,8 +284,38 @@ test('XML → exact target/state review → explicit selected apply → a separa
   expect(results).toContain('data-vndb-result="applied"');
   expect(results).toContain('via=%2Fen%2Flibrary%2Fimport-vndb%23vndb-current-library');
   expect(results).toContain('data-vndb-result="unavailable"');
-  expect(results).toContain(reviewId);
-  expect(results).toContain(scoreReviewId);
+  for (const id of [reviewId, scoreReviewId]) {
+    expect(results).toContain(shortenIdentifier(id));
+    expect(results).not.toContain(id);
+  }
+  // Retirement must not revive a source title or a target preview, even with rows still in memory.
+  const withdrawn = await render(
+    <VndbResultPage
+      snap={{ ...result, reviewCurrent: false }}
+      busy={false}
+      onResume={nothing}
+      onReview={nothing}
+      onDiscard={nothing}
+    />,
+  );
+  expect(withdrawn).not.toContain(source.title);
+  expect(withdrawn).not.toContain('data-import-chosen-target');
+  expect(withdrawn).toContain('via=%2Fen%2Flibrary%2Fimport-vndb%23vndb-current-library');
+  const removed = await render(
+    <VndbRemoved
+      outcomes={result.outcomes}
+      effects={result.settledEffects.map((effect) =>
+        effect.kind === 'score' ? { ...effect, reviewId: 'unrelated-review' } : effect,
+      )}
+    />,
+  );
+  expect(removed).toContain('Row 1 · Library state');
+  expect(removed).toContain('Row 1 · Vote');
+  expect(removed.match(/<summary\b/g)).toHaveLength(1);
+  expect(removed.match(/href=/g)).toHaveLength(1);
+  expect(removed).toContain('/en/subjects/' + targetId + '/');
+  expect(removed).not.toContain('via=');
+  expect(removed).not.toContain('data-import-chosen-target');
   const request = new Request('https://example.invalid/library/import-return', {
     headers: { authorization: 'Bearer current-reader', 'x-reader': 'reader-1', 'x-csrf-token': 'csrf-1' },
   });

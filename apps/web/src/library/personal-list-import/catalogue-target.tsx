@@ -62,11 +62,13 @@ export function ImportTarget({
   target,
   candidate = false,
   href,
+  context,
   edition,
 }: {
   target: string | null | undefined;
   candidate?: boolean;
   href?: string;
+  context?: string;
   edition?: string;
 }) {
   const { root, id, record, previews, subject } = useCatalogueTarget(target);
@@ -95,11 +97,16 @@ export function ImportTarget({
                     record?.title ??
                     (record === null ? m.library_subject_unavailable() : m.library_copy_lookup_loading())}
                 </bdi>
-                <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+                <span className="sr-only">
+                  {context && context + ' · '}
+                  {m.books_catalogue_new_tab()}
+                </span>
               </span>
               <ArrowUpRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground" />
             </a>
-            {!edition && (record === null || previews.error(id)) && <ResourceIdentifier value={target} />}
+            {!edition && (record === null || previews.error(id)) && (
+              <ResourceIdentifier value={target} label={context} />
+            )}
           </div>
           {!edition && previews.error(id) ? (
             <Button type="button" variant="link" className="ui-control px-0" onClick={previews.retry}>

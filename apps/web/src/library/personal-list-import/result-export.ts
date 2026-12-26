@@ -17,16 +17,15 @@ function identity({ ordinal, kind, reviewId }: ResultEvidence) {
   return `${ordinal}:${kind}:${reviewId}`;
 }
 
-/** Both the receipt list and download use the same currently disclosed effects. */
-export function vndbResultRows(snap: ResultSource): VndbResultRow[] {
-  const settledTargets = new Map(snap.settledEffects.map((effect) => [identity(effect), effect.targetId]));
-  const pending = new Set(snap.pendingEffects.map(identity));
-  const rows = snap.outcomes.map((outcome): VndbResultRow => {
-    const scoreReviewId = outcome.scoreReviewId;
+/** A reference is only usable for the same row, action and exact review. */
+export function vndbReceiptRows(outcomes: readonly VndbOutcome[], effects: readonly VndbEffect[]): VndbResultRow[] {
+  const settledTargets = new Map(effects.map((effect) => [identity(effect), effect.targetId]));
+  return outcomes.map((outcome): VndbResultRow => {
+    const score = 'scoreReviewId' in outcome;
     const evidence: ResultEvidence = {
       ordinal: outcome.ordinal,
-      kind: typeof scoreReviewId === 'string' ? 'score' : 'entry-state',
-      reviewId: typeof scoreReviewId === 'string' ? scoreReviewId : outcome.reviewId!,
+      kind: score ? 'score' : 'entry-state',
+      reviewId: score ? outcome.scoreReviewId : outcome.reviewId,
       targetId: null,
     };
     return {
@@ -36,7 +35,12 @@ export function vndbResultRows(snap: ResultSource): VndbResultRow[] {
       status: outcome.status,
     };
   });
+}
 
+/** Both the receipt list and download use the same currently disclosed effects. */
+export function vndbResultRows(snap: ResultSource): VndbResultRow[] {
+  const rows = vndbReceiptRows(snap.outcomes, snap.settledEffects);
+  const pending = new Set(snap.pendingEffects.map(identity));
   for (const effect of snap.unattemptedEffects) {
     const dispatched = snap.retryCommand === 'apply' && pending.has(identity(effect));
     const status = !dispatched
