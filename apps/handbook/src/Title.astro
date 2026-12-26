@@ -1,8 +1,9 @@
 ---
 import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
 
-const { id } = Astro.locals.starlightRoute.entry;
+const { id, data } = Astro.locals.starlightRoute.entry;
 const engineering = id.startsWith('engineering/');
+const scope = id.startsWith('engineering/areas/') ? 'Area brief' : 'Engineering';
 const directories = {
   'development/performance': 'Performance studies',
   'development/tasks': 'Open work',
@@ -15,6 +16,7 @@ const directories = {
   library: 'Library',
   search: 'Search',
   launcher: 'Launcher',
+  scripts: 'Repository scripts',
 };
 const parent = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
 ---
@@ -30,7 +32,10 @@ const parent = Object.entries(directories).find(([path]) => id.startsWith('engin
     )}
   </nav>
 )}
-<div data-pagefind-weight={engineering ? 4 : 10}>
+<div
+  data-pagefind-weight={engineering ? 4 : 10}
+  data-pagefind-meta={engineering ? `title:${data.title} · ${scope}` : undefined}
+>
   <PageTitle />
 </div>
 <style>

@@ -30,7 +30,8 @@ a trailing slash for a directory. **View source on GitHub** opens the revision u
 of their directories. The [collection](src/content.config.ts) keeps studies, design proposals, performance
 records and acceptance evidence out of default search while leaving them directly readable.
 [Pagefind ranking](https://pagefind.app/docs/ranking/) and [content weights](https://pagefind.app/docs/weighting/)
-help readers find a short product guide among longer contracts. Clear the content cache on static
+help readers find a short product guide among longer contracts. [Result titles](https://pagefind.app/docs/metadata/)
+distinguish area briefs and engineering references with the same name. Clear the content cache on static
 builds so links across untouched articles also use the revision being published.
 
 ## Read locally

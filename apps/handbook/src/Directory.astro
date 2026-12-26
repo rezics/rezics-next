@@ -11,7 +11,11 @@ const headings = {
   reports: 'Reports by decision',
   measurements: 'All performance studies',
 };
-const areas: Record<string, string> = { apps: 'Applications', areas: 'Area briefs' };
+const areas: Record<string, string> = {
+  apps: 'Applications',
+  areas: 'Product areas and acceptance',
+  scripts: 'Repository scripts',
+};
 const entries = (await getCollection('docs')).flatMap(({ id, data }) => {
   if (!id.startsWith('engineering/')) return [];
   const kind = archive(id);
@@ -52,11 +56,13 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
 
 <section id={section} data-pagefind-ignore data-directory>
   <h2>{headings[section]}</h2>
-  <label hidden>
-    Filter {entries.length} {section}
-    <input type="search" placeholder="Title or topic" autocomplete="off" />
-  </label>
-  <output aria-live="polite"></output>
+  <div class="filter" hidden>
+    <label for={section + '-query'}>
+      Filter {entries.length} {section}
+    </label>
+    <output for={section + '-query'} aria-live="polite"></output>
+    <input id={section + '-query'} type="search" placeholder="Title or topic" autocomplete="off" />
+  </div>
   {Object.entries(groups).map(([name, items]) => (
     <details open={section === 'measurements'}>
       <summary>
@@ -65,16 +71,18 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
       <ul>
         {items!.map((item) => (
           <li data-keywords={item.keywords}>
-            <a href={item.href}>{item.title}</a>
-            {item.author && <small> · {item.author}</small>}
-            {item.decision && (
-              <>
-                {' '}
-                ·{' '}
-                <a href={item.decision} aria-label={'Owner decision for ' + item.title}>
-                  Owner decision
-                </a>
-              </>
+            <a class="entry" href={item.href}>
+              {item.title}
+            </a>
+            {(item.author || item.decision) && (
+              <div class="entry-info">
+                {item.author && <span>{item.author}</span>}
+                {item.decision && (
+                  <a href={item.decision} aria-label={'Owner decision for ' + item.title}>
+                    Owner decision <span aria-hidden="true">→</span>
+                  </a>
+                )}
+              </div>
             )}
           </li>
         ))}
@@ -93,7 +101,7 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
         text: (item.querySelector('a')!.textContent + ' ' + item.dataset.keywords).toLowerCase(),
       })),
     }));
-    directory.querySelector('label')!.hidden = false;
+    directory.querySelector<HTMLElement>('.filter')!.hidden = false;
     const input = directory.querySelector('input')!;
     const output = directory.querySelector('output')!;
     function filter() {
@@ -126,6 +134,7 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
       const listing = {
         query: input.value,
         open: groups.map(({ group }) => group.open),
+        index: links.indexOf(link),
         href: link.getAttribute('href'),
       };
       history.replaceState({ ...history.state, listing }, '');
@@ -137,7 +146,7 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
       groups.forEach(({ group }, i) => {
         group.open = saved.open[i] ?? group.open;
       });
-      const link = links.find((item) => item.getAttribute('href') === saved.href);
+      const link = links[saved.index]?.getAttribute('href') === saved.href ? links[saved.index] : undefined;
       window.addEventListener(
         'pageshow',
         () => {
@@ -153,29 +162,89 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
     min-block-size: calc(100svh - var(--sl-nav-height) - 9rem);
   }
   section {
-    scroll-margin-top: 1.5rem;
+    margin-block-start: 2rem;
   }
-  small {
-    color: var(--sl-color-gray-2);
+  h2 {
+    margin-block-end: 1rem;
+  }
+  .filter {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+    align-items: baseline;
+    font-size: var(--sl-text-sm);
   }
   label {
     font-weight: 600;
   }
+  output {
+    margin: 0;
+    color: var(--sl-color-gray-2);
+  }
   input {
-    display: block;
+    grid-column: 1 / -1;
     width: 100%;
-    padding: 0.45rem 0.75rem;
-    border: 1px solid var(--sl-color-gray-3);
-    border-radius: 0.4rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
     background: var(--sl-color-bg);
     color: inherit;
     font: inherit;
-    font-weight: normal;
-    margin-block: 0.3rem;
+    font-size: 1rem;
+    margin: 0;
   }
-  output {
+  details {
+    padding: 0;
+    margin-block: 0.85rem;
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.6rem;
+  }
+  summary {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    line-height: 1.4;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    background: var(--sl-color-bg);
+    border-radius: 0 0 0.55rem 0.55rem;
+  }
+  li {
+    padding: 0.75rem 1rem;
+    margin: 0;
+    border-block-start: 1px solid var(--sl-color-hairline);
+    overflow-wrap: anywhere;
+  }
+  .entry {
+    display: block;
+    color: var(--sl-color-white);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .entry-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    align-items: baseline;
+    margin: 0.3rem 0 0;
+    color: var(--sl-color-gray-2);
     font-size: var(--sl-text-sm);
-    font-weight: normal;
+  }
+  .entry-info a {
+    margin: 0;
+    min-block-size: 1.5rem;
+  }
+  a {
+    text-decoration: none;
+    text-underline-offset: 0.2em;
+  }
+  a:hover,
+  a:focus-visible {
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
   }
   [hidden] {
     display: none;

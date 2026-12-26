@@ -69,7 +69,8 @@ export function archive(id: string) {
   if (id.startsWith('engineering/development/performance/')) return 'measurements';
   if (id.startsWith('engineering/search/proposals/')) return 'proposal';
   if (id === 'engineering/development/continuous-improvement') return 'observations';
-  if (id.startsWith('engineering/areas/') && id.endsWith('-capabilities')) return 'acceptance';
+  if (id.startsWith('engineering/areas/') && (id.endsWith('-capabilities') || id.split('/').length > 3))
+    return 'acceptance';
 }
 
 /** A null target is unavailable in Git. Preserve its label without sending the reader to a dead page. */

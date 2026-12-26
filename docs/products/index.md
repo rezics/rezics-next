@@ -3,20 +3,20 @@ title: "REZICS product guide"
 description: "Find a work, compare evidence, publish a chapter or choose an application."
 ---
 
-Find a work, follow the evidence behind it and decide what to read, use or share.
-REZICS is in development. The first public release focuses on books and hosted novels.
+Discover works, compare evidence and publish your own writing.
+REZICS is in development. Books and hosted novels lead the first release.
 
 [How REZICS works](../README.md) · [Engineering reference](../reference.md)
 
 ## Explore a product
 
-- **[Books](guides/books.md)** · Find a translation, compare editions, read a serial or publish a chapter.
-- **[Benchmarks](knowledge/benchmarks.md)** · Check a reported score against other measurements, even when no one here has run the test.
-- **[Music and screen](guides/music-and-screen.md)** · Trace a soundtrack credit from a scene to a recording.
-- **[Games and software](guides/games.md)** · Pick a release, check a mod’s requirements and manage installations.
-- **[Research and writing](guides/research.md)** · Follow a source, compare answers and publish a finding.
-- **[Communities](guides/communities.md)** · Follow a project, organize its discussions or build an encyclopedia.
-- **[Trading and publishing assets](guides/trade.md)** · Follow a release from its licence to a buyer’s copy and the creator’s earnings. These tools use private test access.
+- **[Books](guides/books.md)** Find a translation, compare editions, read a serial or publish a chapter.
+- **[Benchmarks](knowledge/benchmarks.md)** Compare reported scores and trace each result to its source.
+- **[Music and screen](guides/music-and-screen.md)** Trace a soundtrack credit from a scene to a recording.
+- **[Games and software](guides/games.md)** Pick a release, check a mod’s requirements and manage installations.
+- **[Research and writing](guides/research.md)** Follow a source, compare answers and publish a finding.
+- **[Communities](guides/communities.md)** Follow a project, organize its discussions or build an encyclopedia.
+- **[Trading and publishing assets](guides/trade.md)** Trace a licence, a purchase and creator earnings with private test access.
 
 ## Index & Analytics
 

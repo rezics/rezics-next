@@ -1,6 +1,6 @@
 ---
-title: "Compare records and evidence"
-description: "Compare indexed works, sources and observations. Check the scope behind a count, a pattern or a disagreement."
+title: "Index & Analytics"
+description: "Compare records and evidence across indexed works, sources and observations. Check the scope behind a count, a pattern or a disagreement."
 ---
 
 The **index** tells you which things a record describes and how they connect.
