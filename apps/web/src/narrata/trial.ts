@@ -61,8 +61,10 @@ function store(storage: StoragePort, key: string, trials: Trial[]) {
   // Reserve the two UUIDs, revision pair and language when accepting a visit.
   // JSON whitespace lets the claim and receipt replace that space in the same
   // atomic write, even when another part of the tab has filled its quota.
+  // Include the permanent id in both measurements. The first optional field
+  // needs a leading comma even when the saved record has no owner yet.
   const reserve = trials.reduce(
-    (n, { subject, pending }) => n + Math.max(0, 384 - JSON.stringify({ subject, pending }).length),
+    (n, { id, subject, pending }) => n + Math.max(0, 448 - JSON.stringify({ id, subject, pending }).length),
     0,
   );
   storage.setItem(key, JSON.stringify(trials) + ' '.repeat(reserve));
