@@ -7,7 +7,7 @@ and select it in a [hosted release](hosted-chapters.md#authoring-and-release).
 
 ## Read a published opening
 
-`GET /v1/hostedCatalogues/{id}/opening` reads only the current opening of an original Book.
+`GET /v1/hostedCatalogues/{id}/opening` reads only the published opening of an original Book.
 It accepts no query parameters. An explicit decision to publish the opening is sufficient, even
 before the first chapter release. Public access uses `manuscript:read` and the live public eligibility
 of the Book. Selecting a draft, a prior revision, a chapter or a Post is impossible on this route.
@@ -15,7 +15,8 @@ of the Book. Selecting a draft, a prior revision, a chapter or a Post is impossi
 The response includes `catalogueId`, the same ID as `documentId`, `revisionId`, `sha256`, `title`,
 `body`, `licence` and the author's `subjectIds`. These references confer no access to a Subject.
 The reader verifies the canonical document bytes and closes the original access observation after
-reading them. A withdrawal, restriction, account closure or changed opening withholds the response.
+reading them. A withdrawal, restriction, account closure or replaced publication withholds the response.
+A private opening edit leaves the public selection and existing chapter addresses intact.
 The result is private and cannot be cached. An admitted publication metadata request with
 `includeTitle=1` can advertise the current opening revision in `rezics-manuscript-opening`.
 The header is a navigation hint. Reading the opening always performs its own current access check.
@@ -51,16 +52,21 @@ Each write needs a fresh structured string `Idempotency-Key`. Both PUT operation
 strong `If-Match` containing the quoted current document revision ID. Use the opening's validator for
 visibility. The outline's structure revision belongs to a separate editing operation.
 
-The visibility body contains only `visibility`, either `published` or `draft`. Each decision produces a new
-opening revision and validator, even when the bytes are unchanged. To edit a published opening, explicitly
-withdraw it to `draft`, save against the returned revision and publish again when ready. Chapter saves can
-continue while the opening is published and leave existing placements and releases intact.
+An opening save updates the working draft. The visibility body contains only `visibility`. Setting it to
+`published` selects the observed draft for readers, including its title, text, licence and Subject references.
+Setting it to `draft` withdraws the opening and closes public access to the Book while keeping the working
+draft. Each decision produces a fresh opening revision and validator. Neither operation changes chapter
+placements or releases.
+
+To discard a pending correction, read the exact `publishedRevisionId` and save its four input fields against
+the current working validator. This creates a private history entry and leaves the public selection in place.
 
 A receipt contains only `catalogueId`, `documentId`, `revisionId` and the lowercase hex `sha256` of the
 canonical body. After a lost response, retry the same path, key, body and validator. Current authorization
 still applies. An exact retry returns the original receipt and position even if a later save advanced the
-head. Reusing a key with different input returns 422. A fresh stale write or a direct edit of a published
-opening returns 412. Read the current head before deciding whether to submit a new edit.
+head. Reusing a key with different input returns 422. A fresh stale write returns 412. Read the current
+head before deciding whether to submit a new edit. A receipt confirms that operation only. A later edit
+or visibility decision may have superseded it.
 
 ### Selecting the document
 
@@ -68,6 +74,11 @@ Omit the query to get the latest revision and its quoted `ETag`. Supply only `re
 revision of this document. The view includes the four input fields, the four receipt fields, `authorId`,
 `headRevisionId` and `visibility`. The latter two describe the document now. An exact selection returns
 its own title, body, references, licence and digest without an edit tag.
+
+Only a currently published opening also returns `publishedRevisionId` and `openingChanged` to the author.
+These describe the current public selection and whether the saved draft differs, even on a history read.
+A title or Subject edit can leave the body digest unchanged. An identical save can change the working
+revision ID without changing the opening. Use the flag for comparison and the working head for writes.
 
 The author check and document selection share a native snapshot. After selection, a fresh snapshot rechecks
 the author, opening and selected document versions. If the original bearer changes or expires during the

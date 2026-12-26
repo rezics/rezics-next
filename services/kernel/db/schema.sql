@@ -4461,7 +4461,7 @@ CREATE TRIGGER follow_count_source_topology AFTER INSERT ON core.partition FOR E
 -- Name: consumer_checkpoint freshness_ceiling; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER freshness_ceiling AFTER INSERT OR UPDATE OF partition_no, "position" ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.maintain_freshness_home();
+CREATE TRIGGER freshness_ceiling AFTER INSERT ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.maintain_freshness_home();
 
 ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_ceiling;
 

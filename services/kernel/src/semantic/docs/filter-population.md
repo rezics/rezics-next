@@ -48,6 +48,13 @@ capability on the ordinary subjectSource; the canonical factory port is `Subject
 The native current inventory checks routing, identity availability and current owner epoch/position. The separate
 fixed-cut compatibility port remains unavailable until its creation/change handover is established.
 
+A restored control group can lack the native birth flag after bootstrap. For this inventory only, the
+source home must prove an open self mapping, an acknowledged dirty revision, the original in the current
+directory generation and a local seal backed by its native commit. Release that home, check global identity
+cutover once for the page, then reopen the owner. Until both seals hold, return the accepted prefix or
+`identity_pending` at the first uncertain key. Leave the birth flag untouched. Listing, authorization and
+current disclosure keep their own checks.
+
 ### Adopted native bootstrap binding
 
 `public-filter-source-binding.ts` declares the existing synchronous
@@ -139,6 +146,14 @@ Recovery resolves real Search custody without recapturing a cut, including retai
 a missing or uncertain Search record remains pending. Abort persists an admission barrier and retains
 unknown physical custody as pending. The committed Search reader cannot prove closure/transfer from an absent
 or expired observation, so Source cannot finalize that abort on such an answer.
+
+An attached Discovery request can retire its own expired cut through the
+[Search custody worker](../../search/public-filter-custody.ts). The worker needs the original
+retained observation and matching consumer, request, owner epoch and publication locator.
+Its cleanup drains each reader and child before deleting that observation and its attached
+Source cut in one statement. Independent publications retain their native lifecycle. The
+mixed coverage lookup can find acknowledged publication candidates from the home-zero
+receiver index, then verifies each current proof in full.
 
 Repair retains scalar native key/projection frontiers and Source-content digests, without copying projection
 bodies. It enumerates raw original keys, including hidden/rejected inputs, independently of execution hits.

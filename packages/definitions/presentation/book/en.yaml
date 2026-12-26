@@ -8,6 +8,7 @@ properties:
   rezics:chapter: 'chapter'
   rezics:hostedChapter: 'Published text'
   schema:wordCount: 'word count'
+  rezics:chapterCount: 'reported chapter count'
   schema:exampleOfWork: edition of
   schema:isbn: ISBN-13
   schema:publisher: publisher
@@ -75,6 +76,7 @@ propertyDescriptions:
   rezics:chapter: 'A chapter in the order of this book or edition.'
   rezics:hostedChapter: 'The REZICS reader link to the exact published chapter.'
   schema:wordCount: 'Exact number of words in the book work as a unitless integer; not character count or edition page count.'
+  rezics:chapterCount: 'Cite the total number of published chapters reported for this work or edition. Keep each edition’s count separate.'
   schema:exampleOfWork: 'The creative work embodied by this edition or release; link the work itself, not another personal copy.'
   schema:isbn: "The edition's ISBN-13, starting with 978 or 979; hyphens are optional, for example 9780140328721 or 978-0-14-032872-1."
   schema:publisher: 'A person or organization credited with publishing this edition or release.'

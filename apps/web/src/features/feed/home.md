@@ -78,9 +78,16 @@ facts across responses. The native examined-candidate bound remains 160 per requ
 saved topic and Search pages. At most once a minute while visible and ready, read the current selection's
 head without a continuation. Compare membership, discard the reply and offer **Show new items**
 without shifting the list. On a deep visit without a known head, the first check establishes the
-comparison. Dismiss acknowledges those items. A transient failure is silent. Refusal retires the
-reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
+comparison. Dismiss acknowledges those items. A transient failure is silent. After an unavailable
+response double the delay up to five minutes. Preparing sources keep the one-minute interval.
+Refusal retires the reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
 available across further checks and reloads.
+
+When a source is preparing or unavailable, continue the same head check. If the first page is
+still empty, a complete response can fill it while the reader is at the top with no control focused.
+Keep existing rows in place and offer the notice for additions. A visibility change never starts a
+second catalogue read. An unresolved session can recover the public stream without reading or
+writing anyone's stored place.
 
 [Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
 eight recently visited selections. Scope by reader, locale, tab and native selection. Persist

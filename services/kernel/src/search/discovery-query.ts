@@ -17,6 +17,7 @@ import {
 
 export type DiscoveryOrder = 'id' | 'name' | 'relevance';
 const discoverySortTies = [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
+export const discoveryDescendingIdSort = [{ id: 'desc' }, { kind: 'asc' }, { identity: 'asc' }];
 export const discoveryNameSort = [{ name_sort: { order: 'asc', missing: '_last' } }, ...discoverySortTies];
 export const discoveryNameSortFields = ['name_sort'];
 export type DiscoveryCandidate = {
@@ -195,7 +196,7 @@ export async function queryDiscoveryCandidates(
       : plan.sort === 'name'
         ? discoveryNameSort
         : plan.descendingId
-          ? [{ id: 'desc' }, { kind: 'asc' }, { identity: 'asc' }]
+          ? discoveryDescendingIdSort
           : discoverySortTies;
   const response = await search.request(
     'POST',

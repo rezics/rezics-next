@@ -219,6 +219,10 @@ function choiceClass(active: boolean) {
   );
 }
 
+function supportsBookFilters({ types, geo }: Record<string, unknown>) {
+  return Array.isArray(types) && types.length === 1 && types[0] === 'schema:Book' && geo === undefined;
+}
+
 function BookFilterLimit({ context, node, locale }: { context: BookContext; node: string; locale: Locale }) {
   const overview = useContext(OverviewContext);
   const selected = new Set(context.visit.selection?.filters?.map((term) => term.node));
@@ -230,8 +234,7 @@ function BookFilterLimit({ context, node, locale }: { context: BookContext; node
     const list = context.nodes.get(id);
     if (
       list?.type !== 'TypeList' ||
-      !Array.isArray(list.props.types) ||
-      !list.props.types.includes('schema:Book') ||
+      !supportsBookFilters(list.props) ||
       !nativeTypeListPage(slot.read, slot.body, list.props)
     )
       continue;
@@ -457,7 +460,8 @@ function BookList(props: Record<string, unknown>) {
   const current = value?.sections.get(node);
   if (!current || (!current.ok && current.status === 204)) return null;
   const heading = pageText(props.title, visit.locale);
-  const admitted = current.ok && nativeTypeListPage(current.read, current.body, props);
+  // Only an exact Work list can supply classification shortcuts, including on a mixed Books page.
+  const admitted = supportsBookFilters(props) && current.ok && nativeTypeListPage(current.read, current.body, props);
   return (
     <div
       data-book-section={node}

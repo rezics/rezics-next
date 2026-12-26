@@ -58,6 +58,7 @@ export let readOwnerFilterCandidateClosure: SearchNativePorts['readOwnerFilterCa
 export let readNativeOwnerFilterCandidateFacts: SearchNativePorts['readNativeOwnerFilterCandidateFacts'];
 export let readNativeOwnerFilterBindingFence: SearchNativePorts['readNativeOwnerFilterBindingFence'];
 export let readPublicCollectionDiscoverySummaries: SearchNativePorts['readPublicCollectionDiscoverySummaries'];
+export let readCollectionDiscoverySelection: SearchNativePorts['readCollectionDiscoverySelection'];
 export let readPublicFilterSourceDefinition: SearchNativePorts['readPublicFilterSourceDefinition'];
 export let readRelease: SearchNativePorts['readRelease'];
 export let readReviewDiscoveryChanges: SearchNativePorts['readReviewDiscoveryChanges'];
@@ -138,6 +139,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   readNativeOwnerFilterCandidateFacts = port.readNativeOwnerFilterCandidateFacts;
   readNativeOwnerFilterBindingFence = port.readNativeOwnerFilterBindingFence;
   readPublicCollectionDiscoverySummaries = port.readPublicCollectionDiscoverySummaries;
+  readCollectionDiscoverySelection = port.readCollectionDiscoverySelection;
   readPublicFilterSourceDefinition = port.readPublicFilterSourceDefinition;
   readRelease = port.readRelease;
   readReviewDiscoveryChanges = port.readReviewDiscoveryChanges;

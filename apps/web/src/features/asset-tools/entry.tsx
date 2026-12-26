@@ -1,50 +1,57 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowUpRight } from 'lucide-react';
-import { useId, useState } from 'react';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { ArrowUpRight, X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { suggestedTool, tools, toolHref, type Settings } from './catalogue';
+import { tools, toolHref, type Settings, type Tool } from './catalogue';
 import { ToolWorkspace } from './workspace';
 
-export function AssetToolEntry({
-  locale,
-  kind,
-  formats,
-  settings,
-}: {
-  locale: string;
-  kind: string | undefined;
-  formats: string[];
-  settings: Settings;
-}) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const tool = suggestedTool(kind, formats);
-  if (!tool) return null;
+/** The canvas needs the full phone width and its own drag gestures, including vertical orbit. */
+export function AssetToolEntry({ locale, tool, settings }: { locale: string; tool: Tool; settings: Settings }) {
   const { icon: Icon, label } = tools[tool];
   const o = { locale: locale as never };
   return (
-    <section className="min-w-0 space-y-3" aria-label={label({}, o)}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? id : undefined}
-          onClick={() => setOpen(!open)}
-        >
-          <Icon aria-hidden />
-          {label({}, o)}
-        </Button>
-        <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={toolHref(locale, tool)}>
-          {m.asset_tool_all({}, o)}
-          <ArrowUpRight aria-hidden />
-        </a>
-      </div>
-      {open && (
-        <div id={id}>
-          <ToolWorkspace tool={tool} locale={locale} settings={settings} />
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            className="h-auto min-h-11 min-w-0 max-w-full flex-auto whitespace-normal wrap-anywhere sm:flex-none"
+          />
+        }
+      >
+        <Icon aria-hidden />
+        {m.asset_tool_preview({}, o)}
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-dvh max-w-full grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none p-0 sm:max-h-[calc(100dvh-2rem)] sm:max-w-[min(76rem,100vw-2rem)] sm:rounded-2xl"
+      >
+        <div className="flex min-w-0 items-center gap-3 border-b px-4 py-2 sm:px-6">
+          <DialogTitle className="flex min-w-0 flex-1 items-center gap-2 leading-snug wrap-anywhere">
+            <Icon aria-hidden className="size-5 shrink-0" />
+            {label({}, o)}
+          </DialogTitle>
+          <DialogClose
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11"
+                aria-label={m.catalogue_file_inspection_close({}, o)}
+              />
+            }
+          >
+            <X aria-hidden />
+          </DialogClose>
         </div>
-      )}
-    </section>
+        <div className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:px-6">
+          <ToolWorkspace tool={tool} locale={locale} settings={settings} startEmpty />
+          <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={toolHref(locale, tool)}>
+            {m.asset_tool_all({}, o)}
+            <ArrowUpRight aria-hidden />
+          </a>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

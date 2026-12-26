@@ -73,6 +73,18 @@ native checks. An admitted cursor, a positive kind witness and an exact aggregat
 never certify totals. Omit unsafe engine totals/facet counts over unchecked populations; neither
 approximate/as_of labels nor zero/row-length substitutes repair privacy.
 
+### Book title selection
+
+[Title grouping](../../../../../docs/search/conditions.md#book-title-results) runs on disclosed
+Subjects before useful-page selection. Read complete current Work links for at most 20 distinct
+Editions per home per batch, with at most four batches in flight. Reuse an admitted Work from
+the window or probe the original predicate once for the missing IDs, at most one per Edition.
+Use the retained PIT without a seek or a locator change, or the same completed preparation's
+output ordinals. A probe cannot introduce a result or consume an ordinal. Check the Work's
+current identity, disclosure and name, then recheck the supporting Subjects and links at close.
+An unproven initial match leaves the Edition eligible. Lost authority during closure invalidates
+the page. Count grouped Editions in raw progress and omit them from visible witnesses.
+
 ## Owner snapshots and current text
 
 Retained primary observations seed only the first read of each identity. Revalidation reads

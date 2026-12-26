@@ -204,7 +204,9 @@ An author can share the opening of an original Book before releasing any chapter
 Studio, a shared link or the **Book opening** action in an admitted chapter or contents page.
 The address `/{locale}/books/{catalogueId}/read?view=opening` selects the current published introduction
 alone. Browser Back returns to the prior chapter or contents address. An older chapter release can
-therefore lead to a newer introduction.
+therefore lead to a newer introduction. Private opening edits leave this address, its title and Subject
+references unchanged for readers. Publishing a correction changes the opening at the same address and
+preserves released chapter links. Withdrawing the opening stops public access across releases.
 
 A link from **My reports** adds `openingRevision`. The reader compares it with the current public
 revision before displaying text or resolving images. When the two differ, the reader offers a

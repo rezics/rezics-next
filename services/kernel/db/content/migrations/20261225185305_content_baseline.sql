@@ -965,7 +965,8 @@ BEGIN
     RAISE EXCEPTION 'Manuscript identity survives erasure' USING ERRCODE='23514';
   END IF;
   IF TG_OP='INSERT' THEN
-    IF NEW.visibility<>'draft' OR NEW.availability<>'available' OR NEW.author_erased OR NEW.withdrawn_revision_id IS NOT NULL THEN
+    IF NEW.visibility<>'draft' OR NEW.availability<>'available' OR NEW.author_erased
+       OR NEW.published_revision_id IS NOT NULL OR NEW.copy_source_revision_id IS NOT NULL THEN
       RAISE EXCEPTION 'A manuscript starts as a private draft' USING ERRCODE='23514';
     END IF;
     IF NEW.catalogue_id<>NEW.document_id THEN
@@ -982,7 +983,7 @@ BEGIN
 
   IF ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.author_account_id,NEW.created_at)
      IS DISTINCT FROM ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.author_account_id,OLD.created_at)
-     OR NEW.withdrawn_revision_id IS DISTINCT FROM OLD.withdrawn_revision_id
+     OR NEW.copy_source_revision_id IS DISTINCT FROM OLD.copy_source_revision_id
      OR NEW.security_revision<OLD.security_revision
      OR (NEW.security_revision=OLD.security_revision AND
          ROW(NEW.head_revision_id,NEW.visibility,NEW.availability,NEW.author_erased)
@@ -1011,24 +1012,42 @@ BEGIN
     RAISE EXCEPTION 'Manuscript head requires a fresh revision' USING ERRCODE='23514';
   END IF;
 
-  -- Author visibility changes copy the observed head. Moderation only hides or restores it.
-  IF NEW.availability='available' AND NOT NEW.author_erased
-     AND 'taken_down' NOT IN (OLD.visibility,NEW.visibility)
-     AND ('published' IN (OLD.visibility,NEW.visibility) OR OLD.withdrawn_revision_id IS NOT NULL)
-     AND (NEW.visibility<>OLD.visibility OR NEW.head_revision_id<>OLD.head_revision_id) THEN
-    PERFORM FROM content.manuscript_revision a JOIN content.manuscript_revision b
-      USING (route,catalogue_id,document_id)
-     WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
-       AND a.revision_id=OLD.head_revision_id AND b.revision_id=NEW.head_revision_id
-       AND a.revision_id<>b.revision_id AND a.availability='available' AND b.availability='available'
-       AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-           = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids);
-    IF NOT FOUND AND 'published' IN (OLD.visibility,NEW.visibility) THEN
-      RAISE EXCEPTION 'Withdraw the opening before editing it' USING ERRCODE='23514';
+  -- Moderation keeps the author's public selection across a takedown. Only
+  -- an explicit decision can replace it, with a fresh copy of the observed head.
+  IF NEW.published_revision_id IS DISTINCT FROM OLD.published_revision_id THEN
+    IF 'taken_down' IN (OLD.visibility,NEW.visibility)
+       OR NEW.head_revision_id=OLD.head_revision_id
+       OR (NEW.visibility='published' AND NEW.published_revision_id<>NEW.head_revision_id)
+       OR NOT EXISTS (
+         SELECT FROM content.manuscript_revision a JOIN content.manuscript_revision b
+           USING (route,catalogue_id,document_id)
+          WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
+            AND a.revision_id=OLD.head_revision_id AND b.revision_id=NEW.head_revision_id
+            AND a.availability='available' AND b.availability='available'
+            AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
+                = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+       ) THEN
+      RAISE EXCEPTION 'Opening publication requires a fresh copy of the reviewed draft' USING ERRCODE='23514';
     END IF;
-    -- Saving another identical draft must not shed a live restriction on the withdrawn opening.
-    NEW.withdrawn_revision_id := CASE WHEN FOUND AND NEW.visibility='draft'
-      THEN coalesce(OLD.withdrawn_revision_id,OLD.head_revision_id) END;
+  END IF;
+  IF NEW.head_revision_id<>OLD.head_revision_id AND NEW.document_id=NEW.catalogue_id THEN
+    NEW.copy_source_revision_id := NULL;
+    IF NEW.published_revision_id IS DISTINCT FROM NEW.head_revision_id THEN
+      -- Keep the source of an unchanged draft across repeated saves and
+      -- withdrawal. Returning to the public text is a discard, even when
+      -- the intervening edit changed only the title or Subject references.
+      SELECT a.revision_id INTO NEW.copy_source_revision_id
+        FROM content.manuscript_revision a JOIN content.manuscript_revision b
+          USING (route,catalogue_id,document_id)
+       WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
+         AND a.revision_id IN (OLD.published_revision_id,OLD.copy_source_revision_id,OLD.head_revision_id)
+         AND b.revision_id=NEW.head_revision_id
+         AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
+             = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+       ORDER BY (a.revision_id IS NOT DISTINCT FROM OLD.published_revision_id) DESC,
+                (a.revision_id IS NOT DISTINCT FROM OLD.copy_source_revision_id) DESC
+       LIMIT 1;
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -1314,8 +1333,9 @@ BEGIN
   END IF;
   IF TG_OP = 'UPDATE' AND NOT OLD.reporter_erased AND OLD.reporter_account_id IS NOT NULL
      AND NEW.reporter_erased AND NEW.reporter_account_id IS NULL AND NEW.evidence IS NULL
-     AND (to_jsonb(NEW) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased'])
-       = (to_jsonb(OLD) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased']) THEN
+     AND NEW.rule_post_id IS NULL AND NEW.rule_revision_id IS NULL AND NEW.rule_block_id IS NULL
+     AND (to_jsonb(NEW) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased', 'rule_post_id', 'rule_revision_id', 'rule_block_id'])
+       = (to_jsonb(OLD) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased', 'rule_post_id', 'rule_revision_id', 'rule_block_id']) THEN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'Report records and their resolved outcomes are immutable' USING ERRCODE = '23514';
@@ -3479,7 +3499,8 @@ CREATE TABLE content.manuscript (
     document_id uuid NOT NULL,
     author_account_id uuid NOT NULL,
     head_revision_id uuid NOT NULL,
-    withdrawn_revision_id uuid,
+    published_revision_id uuid,
+    copy_source_revision_id uuid,
     visibility text DEFAULT 'draft'::text NOT NULL,
     availability text DEFAULT 'available'::text NOT NULL,
     author_erased boolean DEFAULT false NOT NULL,
@@ -3487,11 +3508,12 @@ CREATE TABLE content.manuscript (
     created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
     CONSTRAINT manuscript_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
-    CONSTRAINT manuscript_check CHECK (((withdrawn_revision_id IS NULL) OR (catalogue_id = document_id))),
+    CONSTRAINT manuscript_check CHECK (((copy_source_revision_id IS NULL) OR (catalogue_id = document_id))),
     CONSTRAINT manuscript_check1 CHECK ((route = ((get_byte(uuid_send(author_account_id), 10) * 256) + get_byte(uuid_send(author_account_id), 11)))),
     CONSTRAINT manuscript_check2 CHECK ((route = ((get_byte(uuid_send(document_id), 10) * 256) + get_byte(uuid_send(document_id), 11)))),
     CONSTRAINT manuscript_check3 CHECK (((visibility <> 'published'::text) OR (catalogue_id = document_id))),
     CONSTRAINT manuscript_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT manuscript_published_check CHECK ((((published_revision_id IS NULL) OR (catalogue_id = document_id)) AND ((visibility = 'taken_down'::text) OR ((visibility = 'published'::text) = (published_revision_id IS NOT NULL))))),
     CONSTRAINT manuscript_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT manuscript_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT manuscript_updated_at_check CHECK (isfinite(updated_at)),
@@ -4607,6 +4629,9 @@ CREATE TABLE content.report (
     decision_id uuid,
     reporter_erased boolean DEFAULT false NOT NULL,
     target_witness jsonb,
+    rule_post_id uuid,
+    rule_revision_id uuid,
+    rule_block_id text,
     CONSTRAINT report_check CHECK ((route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_check1 CHECK (((octet_length(reason) + COALESCE(octet_length(evidence), 0)) <= 2097152)),
     CONSTRAINT report_check2 CHECK (
@@ -4616,7 +4641,16 @@ CASE
 END),
     CONSTRAINT report_evidence_check CHECK ((char_length(evidence) <= 4096)),
     CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
-    CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text]))),
+    CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text, 'realm_rule'::text]))),
+    CONSTRAINT report_rule_reference CHECK (
+      (reason <> 'realm_rule' OR target_kind IN ('thread', 'post')) AND
+      CASE WHEN reason = 'realm_rule' AND NOT reporter_erased THEN
+        rule_post_id IS NOT NULL AND rule_revision_id IS NOT NULL AND rule_block_id IS NOT NULL AND
+        char_length(rule_block_id) BETWEEN 1 AND 256
+      ELSE
+        rule_post_id IS NULL AND rule_revision_id IS NULL AND rule_block_id IS NULL
+      END
+    ),
     CONSTRAINT report_reporter_account_id_check CHECK (((reporter_account_id IS NULL) OR (reporter_account_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
     CONSTRAINT report_required_evidence CHECK ((reporter_erased OR (reason <> ALL (ARRAY['illegal'::text, 'other'::text])) OR ((evidence IS NOT NULL) AND (char_length(evidence) > 0)))),
@@ -6446,6 +6480,11 @@ ALTER TABLE content.manuscript
     FOREIGN KEY (route, catalogue_id, document_id, head_revision_id)
     REFERENCES content.manuscript_revision(route, catalogue_id, document_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE content.manuscript
+    ADD CONSTRAINT manuscript_published_fk
+    FOREIGN KEY (route, catalogue_id, document_id, published_revision_id)
+    REFERENCES content.manuscript_revision(route, catalogue_id, document_id, revision_id);
+
 ALTER TABLE content.manuscript_revision_restriction
     ADD CONSTRAINT manuscript_revision_restricti_route_catalogue_id_document__fkey
     FOREIGN KEY (route, catalogue_id, document_id, revision_id)
@@ -6473,7 +6512,7 @@ ALTER TABLE content.manuscript
 
 ALTER TABLE content.manuscript
     ADD CONSTRAINT manuscript_withdrawal_fk
-    FOREIGN KEY (route, catalogue_id, document_id, withdrawn_revision_id)
+    FOREIGN KEY (route, catalogue_id, document_id, copy_source_revision_id)
     REFERENCES content.manuscript_revision(route, catalogue_id, document_id, revision_id);
 
 ALTER TABLE content.media

@@ -11,7 +11,12 @@ export const HOSTED_CHAPTER_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.content.manuscript.visibility.v1': Type.Object(
-    { catalogueId: uuid, revisionId: uuid, visibility: Type.Union([Type.Literal('draft'), Type.Literal('published')]) },
+    {
+      catalogueId: uuid,
+      revisionId: uuid,
+      previousPublishedRevisionId: Type.Union([uuid, Type.Null()]),
+      visibility: Type.Union([Type.Literal('draft'), Type.Literal('published')]),
+    },
     { additionalProperties: false },
   ),
   'com.rezics.content.hosted-catalogue-subject.projected.v1': Type.Object(

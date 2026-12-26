@@ -16,7 +16,7 @@ const working = 'Notebook draft';
 const title = 'At the waterline';
 const paragraph = 'The first pool was bright with anemones.';
 const correction = 'The second pool hid a kingfisher.';
-const published = 'The opening is public. Withdraw it before editing.';
+const published = 'Review opening withdrawal';
 const clock = () => performance.now();
 
 async function measure<T>(step: string, body: () => Promise<T>): Promise<T> {
@@ -174,11 +174,14 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await button(form, 'Review visibility').click();
   await measure('publish-opening', async () => {
     await button(form, 'Publish opening').click();
-    await form.getByText(published, { exact: true }).waitFor();
+    await button(form, published).waitFor();
   });
   const live = await ownerHead(stack, book, accountId);
-  expect(live.visibility === 'published' && live.revisionId !== openingDraft.revisionId &&
-    live.sha256 === openingDraft.sha256).toBe(true);
+  expect(
+    live.visibility === 'published' &&
+      live.revisionId !== openingDraft.revisionId &&
+      live.sha256 === openingDraft.sha256,
+  ).toBe(true);
   await open.click();
   await button(page, 'New chapter').waitFor();
   const release = page.getByRole('region', { name: 'Prepare and publish', exact: true });
@@ -283,11 +286,10 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await page.goto(studio, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   await button(page, 'Book opening').click();
-  await form.getByText(published, { exact: true }).waitFor();
-  await button(form, 'Review visibility').click();
+  await button(form, published).click();
   await measure('withdraw-opening', async () => {
     await button(form, 'Withdraw opening').click();
-    await saved(page);
+    await form.getByText('Opening withdrawn. The draft and releases are saved.', { exact: true }).waitFor();
   });
   await measure('old-release-closed', async () => {
     expect((await stack.kernel(exact)).status).toBe(404);
