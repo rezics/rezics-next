@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { ReaderFailure, type GamebookSource, type SaveRequest } from './contract';
 import { GamebookSession } from './session';
 import { openStormLedger } from './storm-ledger-reader-fixture';
+import { readingAnchors } from './reading-anchors';
 import { withTrial } from './trial';
 
 function tab() {
@@ -22,6 +23,22 @@ function tab() {
     },
   };
 }
+
+test('a late scroll and an erase replay cannot clear a restarted edition on this device', () => {
+  const storage = tab();
+  const old = readingAnchors(storage, 'edition', 2);
+  const fresh = readingAnchors(storage, 'edition', 3);
+  const anchor = { id: 'opening', index: 0, offset: 0.4 };
+  old.remember('same visit', anchor);
+  expect(old.find('same visit')).toMatchObject(anchor);
+  expect(fresh.find('same visit')).toBeUndefined();
+  fresh.remember('same visit', { ...anchor, offset: 0.8 });
+  old.remember('same visit', anchor);
+  old.erase();
+  expect(fresh.find('same visit')?.offset).toBe(0.8);
+  fresh.erase();
+  expect(storage.getItem('edition')).toBeNull();
+});
 
 const pick = (session: GamebookSession, index: number) =>
   session.choose([session.snapshot().reading!.passage.options[index]!.id]);

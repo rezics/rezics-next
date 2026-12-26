@@ -1,5 +1,6 @@
 import type { Locale } from '../paraglide/runtime';
 import { savedEditions, type SavesTransport } from './saved-editions';
+import { readingAnchors } from './reading-anchors';
 import { freeReadingHref } from './reading-address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { isSavePage, isSaveReceipt } from '@rezics/narrata';
@@ -84,7 +85,7 @@ export function savedStories(viewer: Viewer, locale: Locale, preview: boolean): 
       if (!isSaveReceipt(result) || result.revision !== 0 || result.generation <= generation)
         throw new ReaderFailure('uncertain');
       try {
-        window.localStorage.removeItem(storyAnchor(viewer.subject, catalogueId, releaseId));
+        readingAnchors(window.localStorage, storyAnchor(viewer.subject, catalogueId, releaseId), generation).erase();
       } catch {
         // An unavailable local reading anchor cannot match the new generation.
       }

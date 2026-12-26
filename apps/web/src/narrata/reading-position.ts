@@ -1,43 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { GamebookSession, Reading } from './session';
 import { precedingStep } from './reading-window';
-
-type Anchor = { id: string | null; index: number; offset: number };
-type Entry = Anchor & { visit: string };
-
-function entries(store: Storage, key: string): Entry[] {
-  try {
-    const data: unknown = JSON.parse(store.getItem(key) ?? '[]');
-    return Array.isArray(data)
-      ? data
-          .slice(0, 24)
-          .filter(
-            (row) =>
-              row &&
-              typeof row.visit === 'string' &&
-              (row.id === null || typeof row.id === 'string') &&
-              Number.isInteger(row.index) &&
-              row.index >= 0 &&
-              Number.isFinite(row.offset) &&
-              row.offset >= 0 &&
-              row.offset <= 1,
-          )
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function write(store: Storage, key: string, visit: string, anchor: Anchor) {
-  try {
-    const others = entries(store, key)
-      .filter((row) => row.visit !== visit)
-      .slice(0, 23);
-    store.setItem(key, JSON.stringify([{ visit, ...anchor }, ...others]));
-  } catch {
-    // A disabled or full device store never blocks a choice.
-  }
-}
+import { readingAnchors, type Anchor } from './reading-anchors';
 
 const readingLine = () => Math.max(68, Math.min(112, Math.round(window.innerHeight * 0.12)));
 function measure(blocks: HTMLElement[]): Anchor | undefined {
@@ -110,7 +74,8 @@ export function useReadingPosition({ session, reading, display, active, heading,
     | undefined
   >(undefined);
   const { chapter, timeline, step } = reading;
-  const visit = JSON.stringify([timeline.page.generation, step, chapter.occurrenceId, chapter.language]);
+  const generation = timeline.page.generation;
+  const visit = JSON.stringify([generation, step, chapter.occurrenceId, chapter.language]);
   const key = session.anchorKey;
   const trial = session.source.trial;
   const offerId = session.source.offer?.id;
@@ -125,6 +90,7 @@ export function useReadingPosition({ session, reading, display, active, heading,
     } catch {
       // The current page can still keep its place while storage is unavailable.
     }
+    const positions = store && key ? readingAnchors(store, key, generation) : undefined;
     const current = end === step;
     const blocks = Array.from(root.querySelectorAll<HTMLElement>('.post-reading-document > *'));
     const first =
@@ -141,8 +107,8 @@ export function useReadingPosition({ session, reading, display, active, heading,
       waitingForReply,
       anchor: !changed
         ? last?.anchor
-        : store && key && current && (!last || step > 0 || last.visit === visit)
-          ? entries(store, key).find((item) => item.visit === visit)
+        : current && (!last || step > 0 || last.visit === visit)
+          ? positions?.find(visit)
           : undefined,
     };
     previous.current = position;
@@ -199,7 +165,7 @@ export function useReadingPosition({ session, reading, display, active, heading,
     };
     const flush = () => {
       window.clearTimeout(timer);
-      if (store && key && position.anchor) write(store, key, visit, position.anchor);
+      if (position.anchor) positions?.remember(visit, position.anchor);
     };
     const capture = () => {
       frame = 0;
@@ -228,5 +194,5 @@ export function useReadingPosition({ session, reading, display, active, heading,
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, [key, trial, offerId, visit, end, ready, step, display, active, heading, inline, waitingForReply]);
+  }, [key, generation, trial, offerId, visit, end, ready, step, display, active, heading, inline, waitingForReply]);
 }
