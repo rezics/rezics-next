@@ -1,4 +1,4 @@
-import { cohortKey, type BenchmarkDetail } from '@rezics/document/benchmarks';
+import { cohortKey, type BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { getLocale } from '../paraglide/runtime.js';

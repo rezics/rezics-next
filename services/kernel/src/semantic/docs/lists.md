@@ -137,11 +137,13 @@ invoked. A retained body cannot renew a permission or restore a principal.
 ## Qualified list work context
 
 `readListPresentationFacts(..., {workContext: true})` supplies Search. The default supplies generic facts to Commerce.
-Home requests `prepareListPresentationFacts(..., {recommendation: true})` for the selected works. This limits the
-plan to released author credits, the Global About selection and the name and language facts needed for fallback.
-The provisional pin is internal to the [Home composition](../../content/feed-delivery.md#work-recommendations).
-Content can publish the body only after this observation closes on the same work and its own exact revision
-checks succeed.
+[Home](../../content/feed-delivery.md#subject-introductions) uses
+`prepareListPresentationFacts(..., {recommendation: 'introductions'})` for a bounded set of Subjects.
+The reader selects the Global About slot and the released name and language properties needed for language
+fallback. It retains at most one exact Post revision per Subject. Content checks publication, the Subject link
+and reader access before using a candidate. It repeats those checks for the selected page and publishes the
+body only if the Semantic observation still confirms the same selection. A separate `recommendation: 'authors'`
+read requests optional author credits for selected creative works. Credit availability never decides admission.
 
 The complete Search plan uses the following selection rules. It reads the current terminal Type's admitted credit properties,
 forward order/derivation/world/membership/association properties and time properties. The Type owns each category;

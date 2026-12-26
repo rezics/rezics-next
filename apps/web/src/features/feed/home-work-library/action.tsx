@@ -30,7 +30,7 @@ export function WorkLibraryAction({
         trigger={
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             aria-label={`${label}: ${title}`}
             data-slot="feed-library-action"
@@ -51,11 +51,7 @@ export function WorkLibraryAction({
   return (
     <a
       href={destination}
-      className={cn(
-        buttonVariants({ variant: 'secondary', size: 'sm' }),
-        pillClass,
-        'h-auto max-w-full whitespace-normal',
-      )}
+      className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), pillClass, 'h-auto max-w-full whitespace-normal')}
       aria-label={`${action}: ${title}`}
       data-slot="feed-library-action"
     >

@@ -9,7 +9,15 @@ type Visit = {
 };
 
 /** One post or revision owns its ready occurrences, including repeated uses of the same media. */
-export function PostImageViewerProvider({ children, locale }: { children: ReactNode; locale: string }) {
+export function PostImageViewerProvider({
+  children,
+  locale,
+  onPreviewReturn,
+}: {
+  children: ReactNode;
+  locale: string;
+  onPreviewReturn?: (trigger: HTMLButtonElement) => void;
+}) {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [viewer] = useState<PostImageViewer>(() => {
     const ready = new Map<HTMLButtonElement, PostImageItem>();
@@ -50,7 +58,6 @@ export function PostImageViewerProvider({ children, locale }: { children: ReactN
       return current && item ? { ...current, item } : current;
     });
   }, []);
-  const close = useCallback(() => setVisit(null), []);
 
   return (
     <PostImageViewerContext.Provider value={viewer}>
@@ -65,8 +72,12 @@ export function PostImageViewerProvider({ children, locale }: { children: ReactN
           count={visit.items.length}
           index={visit.items.indexOf(visit.item)}
           onSelect={select}
-          onClose={close}
-          trigger={visit.trigger}
+          finite={!!onPreviewReturn}
+          onClose={() => {
+            onPreviewReturn?.(visit.item.trigger);
+            setVisit(null);
+          }}
+          trigger={onPreviewReturn ? visit.item.trigger : visit.trigger}
         />
       )}
     </PostImageViewerContext.Provider>

@@ -1,19 +1,20 @@
 # Publishing the REZICS Handbook
 
-The [product guide](../../docs/products/index.md) opens at [docs.rezics.com](https://docs.rezics.com/).
-The [engineering reference](../../docs/reference.md) connects the same journeys to product decisions,
-implementation contracts and development procedures. Both readers use the Markdown in this checkout.
+[How REZICS works](../../docs/README.md) opens at [docs.rezics.com](https://docs.rezics.com/).
+The site serves [repository development](../../docs/development/documentation.md#write-for-a-change).
+The [engineering reference](../../docs/reference.md) links product decisions to code and verification.
+The [product guide](../../docs/products/index.md) describes the interfaces used in those journeys.
 
 ## Choose a page
 
-- **Follow a journey.** Put the instructions in [products](../../docs/products/index.md).
-  Set a short title and description in YAML frontmatter. Assign the page to a group in
-  [the menu](src/products.ts) and link it from a relevant journey. Moving a menu entry leaves
-  its public URL intact. Keep existing public paths when reorganizing a topic.
 - **Explain or implement a rule.** Start with [the owner guide](../../docs/development/documentation.md#documents).
   The site publishes every tracked Markdown file under `docs/`, [Contributing](../../CONTRIBUTING.md),
   engineering guides in workspaces, examples, scripts, tools, interface studies and fixture notes.
   Begin each engineering article with a single H1. It supplies the title in the directory and search.
+- **Follow a journey.** Put the instructions in [products](../../docs/products/index.md).
+  Set a short title and description in YAML frontmatter. Assign the page to a group in
+  [the menu](src/products.ts) and link it from a relevant journey. Moving a menu entry leaves
+  its public URL intact. Keep existing public paths when reorganizing a topic.
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
   Its first link leads to the current owner in Git and the [topic directory](https://docs.rezics.com/engineering/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.
@@ -28,8 +29,8 @@ Each link needs a tracked target. Include the filename for a document or a trail
 of their directories. The [collection](src/content.config.ts) keeps studies, interface reference material
 and acceptance evidence out of default search while leaving them directly readable.
 [Pagefind ranking](https://pagefind.app/docs/ranking/) and [content weights](https://pagefind.app/docs/weighting/)
-help readers find a short product guide among longer contracts. [Result titles](https://pagefind.app/docs/metadata/)
-distinguish area briefs and engineering references with the same name. Clear the content cache on static
+prioritize engineering titles and source contracts. [Result titles](https://pagefind.app/docs/metadata/)
+distinguish area briefs, contracts and product guides with the same name. Clear the content cache on static
 builds so links across untouched articles also use the revision being published.
 
 ## Read locally
@@ -68,5 +69,5 @@ For a local rehearsal, build first, then run `bun scripts/publish-static-worker.
 from the repository root. See [static Worker releases](../../docs/development/README.md#static-worker-releases)
 for the environment, domain and rollback procedures.
 
-After publishing, start at [Books](https://docs.rezics.com/guides/books/), follow a link to Library,
-search for Benchmarks and open a source from the engineering reference.
+After publishing, follow the module map from the home page. Search for Benchmarks, open its contract
+and follow a code link to the published revision.

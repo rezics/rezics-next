@@ -406,8 +406,8 @@ if (process.env.AUTH_RATE_GROWTH_CHILD !== '1') {
       },
     });
     expect(report.samples.map((sample) => sample.scale)).toEqual([1, 8, 64]);
-    const readme = await Bun.file(new URL('../README.md', import.meta.url)).text();
-    const rateRow = readme.split('\n').find((line) => line.startsWith('| Native attempt rate limiter'));
+    const costDocument = await Bun.file(new URL('../cost-contract.md', import.meta.url)).text();
+    const rateRow = costDocument.split('\n').find((line) => line.startsWith('| Native attempt rate limiter'));
     console.info('Whole native Auth rate growth:', JSON.stringify(report.samples));
     const relationNames = new Set([
       ...Object.keys(report.samples[1]!.cost.relations ?? {}),

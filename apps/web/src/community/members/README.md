@@ -170,11 +170,7 @@ Cost: native read transport
   validation ceiling. This validation occurs after native materialization and establishes no upstream physical bound.
   Closed actions preserve native reasons and admit only the mounted target and operands.
 - Growth check: receiver tests fix one request independently of response states; native 256/1024/4096 work and the
-  mounted route-to-command journey remain in the continuation and controller acceptance.
-
-Additional sources read: `legacy-final:apps/web/features/manage/realm-team-recorded-page.tsx`, its actual members
-route and `admin-api.ts`; `/home/edge/projects/rezics/rezics/apps/web/features/realms/realm-members.tsx`; reference
-`INDEX.md`. No legacy implementation was ported.
+  mounted route-to-command journey require separate verification.
 
 ## Management presentation
 

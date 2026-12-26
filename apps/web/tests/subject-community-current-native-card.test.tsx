@@ -145,22 +145,27 @@ test('installed native cards render through the generated reader and original ac
       true,
     );
   const galleryIds = [imageId, '01a1a000-0000-7000-8000-000000000092', '01a1a000-0000-7000-8000-000000000093'];
+  const decoration = '01a1a000-0000-7000-8000-000000000094';
+  const attachments = [...galleryIds.toReversed(), decoration];
   const galleryRow = {
     ...native,
     firstPost: {
       ...post,
-      mediaIds: galleryIds.toReversed(),
+      mediaIds: attachments,
       body: {
         ...post.body,
         doc: {
           ...post.body.doc,
-          content: galleryIds.map((id) => ({ type: 'image', attrs: { src: id, alt: id, id } })),
+          content: [
+            { type: 'image', attrs: { src: decoration, alt: '', id: decoration } },
+            ...galleryIds.map((id) => ({ type: 'image', attrs: { src: id, alt: id, id } })),
+          ],
         },
       },
     },
     card: {
       ...card,
-      media: { ...card.media, images: galleryIds.toReversed().map((id) => ({ ...card.media.images[0]!, id })) },
+      media: { ...card.media, images: attachments.map((id) => ({ ...card.media.images[0]!, id })) },
     },
   };
   const galleryRegion = composedCommunityRegion(

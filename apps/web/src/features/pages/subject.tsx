@@ -29,6 +29,7 @@ import { EditorialEntry } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
 import { SubjectChangesLink } from '../catalogue/subject-changes-link';
+import { SubjectComparison } from '../catalogue/subject-comparison/entry';
 import { CreateSubjectEntry } from '../catalogue/create-subject-entry';
 import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
 import { RecipeEditorEntry } from '../catalogue/recipe-editor-entry';
@@ -1936,9 +1937,10 @@ export function SubjectPage({
         }}
         origin={visitReturn}
         workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
-        editor={(placement) => (
+        editor={(placement, allowUnqualified) => (
           <HostedChapterEditor
             placement={placement}
+            allowUnqualified={allowUnqualified}
             id={read.subject.id}
             type={read.subject.type}
             label={subjectPageTitle(page, locale)}
@@ -2788,6 +2790,27 @@ export function SubjectPage({
           />
         ) : null}
 
+        {overview &&
+          !framed &&
+          !readerPreferencesPending &&
+          read &&
+          !page.account &&
+          !read.account &&
+          !page.requestedBoard &&
+          read.subject.id === page.subject &&
+          read.subject.context === factsContext &&
+          (factsRealm || (!realm && factsContext === candidateContext)) && (
+            <SubjectComparison
+              source={page}
+              queryKey={communityQueryKey}
+              id={read.subject.id}
+              title={subjectPageTitle(page, locale)}
+              context={read.subject.context}
+              realm={factsRealm}
+              reader={page.requestedReader ?? null}
+              locale={locale}
+            />
+          )}
         {!bookWorkOverview && !directory && workConnections}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider

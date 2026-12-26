@@ -1,3 +1,4 @@
+import { duplicateReleaseIndex, reportOrigin } from '@rezics/document/benchmark-reports';
 import {
   benchmarkCommandSchema,
   benchmarkPageSchema,
@@ -96,8 +97,8 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
               (r.visibility === 'private' && (!accountId || !r.owned)) ||
               (query.subjectId && query.subjectId !== r.subjectId) ||
               (query.releaseId && !r.results.some((item) => item.releaseId === query.releaseId)) ||
-              (r.origin === 'external') !== !!(r.source || r.citation) ||
-              new Set(r.results.map((item) => item.releaseId)).size !== r.results.length,
+              r.origin !== reportOrigin(r) ||
+              duplicateReleaseIndex(r.results) !== -1,
           )
         )
           return fail('unavailable');

@@ -14,7 +14,7 @@ import { FeedCardHeader } from '../feed/thread-card-menu';
 import { reviewFilterNavigation } from './followed-reviews';
 import { linkClass, linkColor, type LinkProps } from './shared';
 import type { CommunityEntry } from './subject-community';
-import { CommunityByline, CommunityCardPresentation, CommunityNativePresentation } from './subject-community-card-view';
+import { CommunityByline, CommunityPostPreview } from './subject-community-card-view';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import { communityRegionAnchor, followReviewLink, subjectPublicationHref } from './subject-community-navigation';
 import { SubjectCommunityPreview } from './subject-community-preview';
@@ -481,22 +481,13 @@ export function CommunityFeed({
                       }
                       preview={
                         <div className="min-w-0 space-y-3">
-                          {thread.nativeCard ? (
-                            <CommunityNativePresentation
-                              card={thread.nativeCard}
-                              summary={thread.summary}
-                              spoilerPreview={thread.spoilerPreview}
-                              locale={locale}
-                              now={now}
-                              href={threadHref}
-                              retryHref={retryHref}
-                            />
-                          ) : (
-                            thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
-                          )}
-                          {thread.card ? (
-                            <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
-                          ) : null}
+                          <CommunityPostPreview
+                            thread={thread}
+                            locale={locale}
+                            now={now}
+                            href={threadHref}
+                            retryHref={retryHref}
+                          />
                           <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
                         </div>
                       }

@@ -41,7 +41,7 @@ execution, canonical readiness or partitioned identity.
 
 ## Native authorities
 
-Use the actual [Core operational API](../command/README.md#operational-transactions) and
+Use the actual [Core operational API](../command/docs/operational.md#operational-transactions) and
 [executor](../command/operational.ts), including its [native correctness cases](../../test/command/operational-transaction.test.ts)
 and [growth cases](../../test/command/operational-transaction-growth.test.ts). The
 [shared FilterDocument and admission](../../../../packages/filter/README.md) own structural meaning and saved

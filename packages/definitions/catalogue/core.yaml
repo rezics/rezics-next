@@ -23,6 +23,7 @@ classes:
       - name
       - sameAs
       - editorialNote
+      - aboutPost
     annotations:
       list_presentation:
         imageAspect: portrait
@@ -136,7 +137,6 @@ classes:
     class_uri: schema:CreativeWorkSeries
     description: A series of creative works.
     slots:
-      - aboutPost
       - background
       - history
       - culturalImpact

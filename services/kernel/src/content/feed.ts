@@ -50,14 +50,13 @@ function toFeedActor(actor: Actor): FeedActor {
 
 /** Native factory. HTTP mapping stays on the route; construction runs through the Content application. */
 export function createFeedReads(deps: FeedDependencies): FeedReads {
-  let actor: Actor;
-  const application = createFeedApplication(
-    createNativeFeedPorts(deps, () => actor, feedCapabilities()),
-    { route: feedRoute },
-  );
   return {
     list(requestActor, query, deadline, languages) {
-      actor = requestActor;
+      // Retained reads, placements and witnesses belong to exactly one reader and page.
+      const application = createFeedApplication(
+        createNativeFeedPorts(deps, () => requestActor, feedCapabilities()),
+        { route: feedRoute },
+      );
       const kind = readFeedKind(query.kind);
       if (query.focus !== undefined) readFeedFocus(query.focus);
       return application.list(

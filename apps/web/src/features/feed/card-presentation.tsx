@@ -1,32 +1,19 @@
 import { RecordedVote } from '../../threads/recorded-vote';
-import { lazy, type ReactNode } from 'react';
-import {
-  BookOpenIcon,
-  BoxesIcon,
-  CircleUserRoundIcon,
-  FileTextIcon,
-  LibraryBigIcon,
-  MessageCircleIcon,
-  MessageSquareQuoteIcon,
-  MessagesSquareIcon,
-} from 'lucide-react';
-import { Cover, type CoverRatio } from '@rezics/ui/cover';
+import type { ReactNode } from 'react';
+import { Cover, usableCoverVariants } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
-import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
+import { feedSubjectAbout, homeFollowingCollectionCover } from '../pages/home-feed-destination';
 import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
 import { accountHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
 import { TextContentPreview } from './content-preview';
-import { admittedFeedWorkId } from './home-work-library/contract';
-
-const AboutArticle = lazy(() => import('../../threads/about-article'));
 
 export type FeedCardKind =
   | 'work'
@@ -57,18 +44,6 @@ export function feedCardKind(item: FeedItem): FeedCardKind {
   }
 }
 
-const kindIcons = {
-  work: BookOpenIcon,
-  subject: FileTextIcon,
-  discussion: MessagesSquareIcon,
-  post: FileTextIcon,
-  reply: MessageCircleIcon,
-  review: MessageSquareQuoteIcon,
-  collection: LibraryBigIcon,
-  account: CircleUserRoundIcon,
-  realm: BoxesIcon,
-};
-
 export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
   const options = { locale: locale as Locale };
   switch (kind) {
@@ -93,45 +68,13 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
   }
 }
 
-export function feedCardLabel(item: FeedItem, locale: string, kind = feedCardKind(item)) {
-  return kind === 'work' && 'type' in item.summary && item.summary.type === 'schema:Book'
-    ? m.library_bangumi_medium_book({}, { locale: locale as Locale })
-    : feedCardKindLabel(kind, locale);
+export function feedCardLabel(item: FeedItem, locale: string) {
+  return feedCardKindLabel(feedCardKind(item), locale);
 }
 
-/** The supplied source branch is the entire explanation; no ranking rationale is implied. */
-export function FeedCardContext({
-  item,
-  kind,
-  locale,
-  mixed,
-}: {
-  item: FeedItem;
-  kind: FeedCardKind;
-  locale: string;
-  mixed: boolean;
-}) {
-  const options = { locale: locale as Locale };
-  const Icon = kindIcons[kind];
-  const source =
-    item.source === 'discovery'
-      ? m.home_card_source_discovery({}, options)
-      : item.source === 'following'
-        ? m.home_card_source_following({}, options)
-        : m.home_continue_heading({}, options);
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-feed-card-kind={kind}>
-      <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
-        {feedCardLabel(item, locale, kind)}
-      </span>
-      {mixed && (
-        <span className="text-xs text-muted-foreground" data-feed-card-source={item.source}>
-          {source}
-        </span>
-      )}
-    </div>
-  );
+export function feedPostRevision(item: FeedItem) {
+  if (item.destination.kind === 'subject') return feedSubjectAbout(item)?.revision;
+  if (item.key.owner === 'content' && 'revision' in item.summary) return item.summary.revision;
 }
 
 export const feedCardLinkClassName =
@@ -139,47 +82,30 @@ export const feedCardLinkClassName =
   'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
 
 // The stretched row link owns the image hit area. A withheld image keeps its own reveal button.
-export function FeedCardVisual({
-  item,
-  title,
-  wide = false,
-  frame,
-}: {
-  item: FeedItem;
-  title: string;
-  wide?: boolean;
-  frame?: CoverRatio | 'artwork' | undefined;
-}): ReactNode {
+export function feedCardVisual(item: FeedItem, title: string): ReactNode {
   const summary = item.summary;
   if ('label' in summary) {
     const cover = coverOf(summary);
+    if (!cover || !usableCoverVariants(cover.variants).length) return;
     return (
-      <div
-        className={
-          wide
-            ? 'pointer-events-none mt-3 w-full [&_button]:pointer-events-auto'
-            : item.source !== 'continue' && summary.creativeWork
-              ? 'pointer-events-none w-20 @min-[22rem]/content-item:w-24 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto'
-              : 'pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto'
-        }
-      >
+      <div className="pointer-events-none w-6 shrink-0 [&_button]:pointer-events-auto">
         <Cover
           subject={coverSubject(summary.id, title, summary)}
           cover={cover}
           size="fill"
           src={coverSrc}
-          {...(frame ? { ratio: frame } : {})}
-          {...(wide ? { frameClassName: 'rounded-xl' } : {})}
+          frameClassName="rounded-sm"
           decorative
         />
       </div>
     );
   } else if ('avatar' in summary) {
+    if (!summary.avatar) return;
     return (
-      <div className="pointer-events-none w-16 overflow-hidden rounded-full sm:w-20 [&_button]:pointer-events-auto">
+      <div className="pointer-events-none w-8 shrink-0 overflow-hidden rounded-full [&_button]:pointer-events-auto">
         <Cover
           subject={{ id: summary.id, title, types: [] }}
-          cover={summary.avatar ? { ...summary.avatar, variants: [...summary.avatar.variants] } : null}
+          cover={{ ...summary.avatar, variants: [...summary.avatar.variants] }}
           ratio="1:1"
           size="fill"
           src={coverSrc}
@@ -191,17 +117,17 @@ export function FeedCardVisual({
     // Discovery supplies a full card; a Following row can supply an admitted owner or member cover.
     const collection =
       item.source === 'discovery' && 'card' in summary ? summary.card : homeFollowingCollectionCover(item);
-    if (!collection) return undefined;
+    if (!collection?.cover) return;
     const cover = collection.cover;
     const kind = collection.presentationKindSource === 'owner' ? collection.presentationKind : null;
     return (
       <div
-        className="pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto"
+        className="pointer-events-none w-7 shrink-0 [&_button]:pointer-events-auto"
         data-collection-cover-source={collection.coverSource}
       >
         <Cover
           subject={{ id: summary.id, title, types: kind ? [kind] : [] }}
-          cover={cover ? { ...cover, variants: [...cover.variants] } : null}
+          cover={{ ...cover, variants: [...cover.variants] }}
           size="fill"
           src={coverSrc}
           decorative
@@ -211,12 +137,12 @@ export function FeedCardVisual({
   }
 }
 
-/** The official Post and the one-line work description are independent of the title. */
 export function feedCardText(item: FeedItem) {
   const summary = item.summary;
   if ('label' in summary) {
     if (item.source === 'continue') return;
-    if (admittedFeedWorkId(item) && summary.about?.text) return summary.about.text;
+    const about = feedSubjectAbout(item);
+    if (item.source === 'discovery' || summary.about) return about?.text;
     const description = summary.description?.value.trim();
     return description === summary.label?.value.trim() ? undefined : description;
   }
@@ -230,7 +156,7 @@ export function feedCardText(item: FeedItem) {
 export function feedTuningText(item: FeedItem) {
   const text = feedCardText(item);
   const summary = item.summary;
-  if (item.source !== 'continue' && 'label' in summary && summary.about?.text && admittedFeedWorkId(item)) {
+  if (text && 'label' in summary && feedSubjectAbout(item)) {
     const synopsis = summary.description?.value.trim();
     if (synopsis && synopsis !== text && synopsis !== summary.label?.value.trim()) return [synopsis, text].join('\n');
   }
@@ -238,50 +164,33 @@ export function feedTuningText(item: FeedItem) {
 }
 
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
+  const { summary } = item;
   const text = feedCardText(item);
-  const className = 'max-w-prose text-pretty whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
-  const summary = item.summary;
-  const work = item.source !== 'continue' && admittedFeedWorkId(item);
-  if (work && 'label' in summary) {
-    const about = summary.about;
-    const language = about?.text ? about.language : summary.description?.language;
-    const revision = about?.revision;
-    if (!text && !revision) return null;
+  const about = feedSubjectAbout(item);
+  const revision = feedPostRevision(item);
+  const truncated = about?.truncated ?? ('truncated' in summary && summary.truncated);
+  if (!text && !(truncated && revision)) {
+    // A placement can contain just a table, a quotation or a photo that is no longer available.
+    if (!about || about.photos?.length) return null;
     return (
-      <TextContentPreview
-        key={revision ? `${revision.postId}/${revision.revisionId}` : text}
-        className={className}
-        text={text ?? ''}
-        locale={locale}
-        language={language}
-        expanded={
-          revision &&
-          about && (
-            <div className="max-w-prose text-base leading-relaxed" data-feed-work-body>
-              <AboutArticle
-                bodyOnly
-                selection={{ ...revision, language: about.language, owner: { kind: 'subject', id: work } }}
-              >
-                <p role="status">{m.exact_revision_loading({}, { locale: locale as Locale })}</p>
-              </AboutArticle>
-            </div>
-          )
-        }
-      />
+      <a
+        href={exactRevisionHref(about.revision, locale)}
+        className={feedCardLinkClassName}
+        data-slot="feed-open-introduction"
+      >
+        {m.subject_review_summary_post({}, { locale: locale as Locale })}
+      </a>
     );
   }
-  if (!text) return null;
-  if (item.destination.kind === 'thread' || item.destination.kind === 'post') {
-    return <TextContentPreview className={className} text={text} locale={locale} />;
-  }
   return (
-    <p
-      className={`line-clamp-4 ${className}`}
-      data-feed-card-preview
-      lang={'label' in summary ? summary.description?.language : undefined}
-    >
-      <bdi>{text}</bdi>
-    </p>
+    <TextContentPreview
+      text={text ?? ''}
+      locale={locale}
+      language={about?.language ?? ('label' in summary ? summary.description?.language : undefined)}
+      revision={truncated ? revision : undefined}
+      mentions={about?.subjectMentions ?? ('subjectMentions' in summary ? summary.subjectMentions : undefined)}
+      subjectId={about ? summary.id : undefined}
+    />
   );
 }
 
@@ -326,11 +235,11 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
     const target = context.target;
     const citation = context.citation;
     return (
-      <div className="flex min-w-0 flex-col gap-1" data-feed-card-review-context>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" data-feed-card-review-context>
         {target.state === 'available' ? (
           <ReviewedSubjectLink
             id={target.subject.id}
-            type={target.subject.kind}
+            compact
             title={target.subject.label?.value ?? null}
             language={target.subject.label?.language}
             locale={locale}

@@ -1,13 +1,8 @@
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import {
-  compareBenchmarkReports,
-  type BenchmarkReport,
-  type BenchmarkCommand,
-  type BenchmarkPage,
-  type BenchmarkRanking,
-  type BenchmarkRun,
-} from '@rezics/document/benchmarks';
+import { compareBenchmarkReports, reportOrigin, type BenchmarkReport } from '@rezics/document/benchmark-reports';
+import type { BenchmarkCommand, BenchmarkPage } from '@rezics/document/benchmarks';
+import type { BenchmarkRanking, BenchmarkRun } from '@rezics/document/benchmark-tasks';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 
 const id = (n: number) => '019db901-17dc-7b92-bde8-' + String(n).padStart(12, '0');
@@ -19,6 +14,8 @@ const labels = new Map([
   [id(2), 'Product lookup'],
   [kestrel, 'Kestrel 3.2'],
   [id(11), 'Plover Mini'],
+  [id(13), 'Plover XL'],
+  [id(14), 'Kestrel 3.3'],
   [id(12), 'Meridian Long Context 3.1 · December research preview'],
 ]);
 const prompts = [
@@ -174,7 +171,7 @@ async function fixture(
   };
 }
 
-const original: BenchmarkReport = {
+const study: BenchmarkReport = {
   id: id(93),
   subjectId: id(1),
   visibility: 'public',
@@ -188,12 +185,14 @@ const original: BenchmarkReport = {
   lowerIsBetter: false,
   conditions: 'Test split · zero-shot · no tools',
   citation: 'Reading railway timetables · Table 4',
-  source: 'https://example.org/rail-study#page=7',
   results: [
     { releaseId: kestrel, score: 84.5, samples: 400 },
     { releaseId: id(11), score: 79.25, samples: 400 },
+    { releaseId: id(13), score: 88, samples: 400 },
+    { releaseId: id(14), score: 0, samples: 400 },
   ],
 };
+const original = { ...study, source: 'https://example.org/rail-study#page=7' };
 const replication: BenchmarkReport = {
   ...original,
   id: id(92),
@@ -207,11 +206,16 @@ const replication: BenchmarkReport = {
   ],
 };
 const copy: BenchmarkReport = {
-  ...original,
+  ...study,
   id: id(91),
   publisher: 'Reading Group',
-  source: 'https://example.org/rail-study#table4',
-  results: [original.results[0]!, { releaseId: id(11), score: 74, samples: 400 }],
+  citation: 'https://example.org/rail-study#table4',
+  results: [
+    original.results[0]!,
+    { releaseId: id(11), score: 74, samples: 400 },
+    { releaseId: id(13), score: 88, samples: 200 },
+    { releaseId: id(14), score: 0 },
+  ],
 };
 const declaration: BenchmarkReport = {
   id: id(90),
@@ -227,18 +231,20 @@ const declaration: BenchmarkReport = {
   lowerIsBetter: false,
   results: [{ releaseId: kestrel, score: 0.85 }],
 };
+const publishers = ['Harbour', 'Station Lab', 'Reading Group'];
+const contributors = new Map(Array.from({ length: 9 }, (_, i) => [id(89 - i), i % publishers.length] as const));
 const reports = [
   original,
   replication,
   copy,
   declaration,
-  ...Array.from({ length: 9 }, (_, i): BenchmarkReport => ({
+  ...Array.from(contributors, ([reportId, publisher], i): BenchmarkReport => ({
     ...declaration,
-    id: id(89 - i),
-    publisher: ['Harbour', 'Station Lab', 'Reading Group'][i % 3]!,
+    id: reportId,
+    publisher: publishers[publisher]!,
     subjectId: i === 8 ? id(1) : id(2),
     conditions: i === 8 ? original.conditions! : i < 2 ? 'Zero-shot · test split' : i + 1 + '-shot · test split',
-    results: [{ releaseId: id(10 + (i % 3)), score: 0.72 + i * 0.01 }],
+    results: [{ releaseId: id(10 + (i % 3)), score: (72 + i) / 100 }],
   })),
 ];
 export const reportComparison = (variant: 'comparable' | 'conflict' | 'unknown') =>
@@ -258,7 +264,14 @@ function reportPage(query: URLSearchParams, select: Window, saved?: BenchmarkRep
     const first = all.find((r) => r.id === requested);
     const second = all.find((r) => r.id === query.get('against'));
     if (!first || (query.has('against') && !second)) return;
-    if (second) return { ...base, reports: [first, second], comparison: compareBenchmarkReports(first, second) };
+    if (second)
+      return {
+        ...base,
+        reports: [first, second],
+        comparison: compareBenchmarkReports(first, second, {
+          sameContributor: contributors.has(first.id) && contributors.get(first.id) === contributors.get(second.id),
+        }),
+      };
     return { ...base, reports: [first] };
   }
   const available = all.filter(
@@ -311,7 +324,7 @@ export function prepareBenchmarks(
         id: id(94),
         publisher: 'Reader',
         createdAt: '2026-06-12T18:00:00Z',
-        origin: command.source || command.citation ? 'external' : 'declared',
+        origin: reportOrigin(command),
         owned: true,
       };
       receipt = attempt;

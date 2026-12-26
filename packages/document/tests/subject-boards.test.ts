@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test';
 import {
+  attachedDocumentPhotoAlts,
   boardDefinition,
   checkDocument,
   documentPhotoAlts,
@@ -50,6 +51,8 @@ test('distinct forms of one Subject round-trip and only local uploads enter atta
   expect(block.attrs?.payload).toEqual(board);
   expect(previewUploads(block)).toEqual([upload]);
   expect([...documentPhotoAlts(stored.doc, false).keys()]).toEqual([upload]);
+  // A custom board thumbnail remains available inside the board without becoming a post photo.
+  expect(attachedDocumentPhotoAlts(stored.doc, [upload], false).size).toBe(0);
   const projected = replacePreviewUploads(block, () => null);
   expect(previewUploads(projected)).toEqual([]);
   expect(projected.attrs?.payload).toMatchObject({ items: [{ style: { artworkStatement } }, { style: {} }] });

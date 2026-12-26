@@ -34,14 +34,12 @@ export function readFeedFocus(focus: string): TextNode {
 }
 
 export function homeDiscoverySelection(kind: string | undefined): {
-  kinds: readonly string[];
-  filter: DiscoveryFilterDocument;
+  filter?: DiscoveryFilterDocument;
   publicCatalogue: boolean;
 } {
-  const kinds = kind === undefined ? BOOK_CATALOGUE_TYPES : [kind];
   return {
-    kinds,
-    filter: { kind: { in: [...kinds] } },
+    ...(kind !== undefined && { filter: { kind: { in: [kind] } } }),
+    // The default Home population has its own admission. Explicit Search scopes keep their existing checks.
     publicCatalogue: kind === undefined || BOOK_CATALOGUE_TYPES.some((type) => type === kind),
   };
 }

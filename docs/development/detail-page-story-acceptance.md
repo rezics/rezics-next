@@ -32,7 +32,7 @@ Use section and recovery stories for isolated behavior. Real content readers ret
 - Activate at least two independently admitted contributor links and verify different Subject addresses. Keep author, editor, translator, director, performer, developer and publisher roles attached to their own disclosed credits where the work supplies them.
 - Exercise Book library state readback, online reading and exact return, and the progress destination. For signed-out visits check the installed sign-in return. For Screen, check the existing watch progress action on a member visit. For section failure, verify the independent retry and an unrelated section that remains usable. For withheld data, verify both the value and its destination stay absent.
 
-In the tables, story IDs are iframe selectors under `/iframe.html?id=<story>&viewMode=story`. A listed fixture is a source witness. Treat a browser assertion as passed only when it runs against the integrated revision. The expanded IDs, file exports and acceptance status belong in the [page story coverage map](page-stories.md).
+In the tables, story IDs are iframe selectors under `/iframe.html?id=<story>&viewMode=story`. A listed fixture is a source witness. Treat a browser assertion as passed only when it runs against the integrated revision. The expanded IDs, file exports and acceptance status belong in the [page story coverage map](../../apps/web/.storybook/coverage/README.md).
 
 ## Evidence for reference-only sections
 

@@ -30,7 +30,7 @@ authority. No caller-supplied status can bypass the native check.
 
 A hosted occurrence stores an exact reference to its source. Body availability remains with the source owner.
 A reader who loses access still sees the structural slot but receives neither its title nor the target. See
-[release selection and exposure](hosted-chapters.md#reading).
+[release selection and exposure](hosted-reading.md#reading).
 
 ## Private title pages
 

@@ -105,8 +105,10 @@ export function ChapterContentsRow({
 export function PlacementLabel({
   row,
   locale,
+  ordinal,
 }: {
   row: Pick<ChapterPlacement, 'position' | 'label' | 'lang'>;
+  ordinal?: number | undefined;
   locale: Locale;
 }) {
   const language = locales.find((code) => code === row.lang) ?? locale;
@@ -124,6 +126,11 @@ export function PlacementLabel({
       <bdi lang={row.lang} className="min-w-0 underline underline-offset-4 wrap-anywhere">
         {row.label || m.subject_value_unlabelled({}, { locale })}
       </bdi>
+      {ordinal && (
+        <span className="max-w-1/3 shrink-0 text-xs font-normal text-muted-foreground wrap-anywhere">
+          {m.literary_edition_chapters_entry({ number: ordinal }, { locale })}
+        </span>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 # Architecture principles
 
-REZICS uses a [shared index](README.md#the-shared-index) for all knowledge. A new catalogue
+REZICS uses a [shared index](overview.md#the-shared-index) for all knowledge. A new catalogue
 vertical normally adds definitions and presentation. Each experience can choose its own projection,
 consistency window, storage and serving budget. Preserve one authority for each decision.
 
@@ -79,7 +79,7 @@ when the failure is specific to that page. Representation does not determine sem
 
 ### Reusing the common index
 
-Follow an identity [across languages and sources](README.md#one-centre-of-knowledge).
+Follow an identity [across languages and sources](overview.md#one-centre-of-knowledge).
 Keep a matched alias and its recorded language distinct from the display fallback. Bind each
 [listing](../packages/definitions/docs/software.md#platforms-and-distribution) to its actual platform,
 holder and qualifiers. An external ID needs its namespace. A common name alone cannot merge two
@@ -175,7 +175,7 @@ The [serving decision](development/performance/product-serving.md) identifies wh
 
 ### Providing content at scale
 
-Design for [full rights coverage](README.md#providing-the-works). Acquisition and delivery
+Design for [full rights coverage](overview.md#providing-the-works). Acquisition and delivery
 can scale independently of the index. A catalogue Chapter has a stable Subject identity even if its
 text has never been digitized. A book or edition can place that Subject in its own order. An album
 or release can likewise place a composition or an identified recording. A Collection keeps its own
@@ -185,7 +185,7 @@ or similarity between files cannot establish that two Subjects are identical.
 Discussion, quotations and saved references target the Subject. A quotation can also specify a particular
 edition, page, scene or time. A link to a published reading identifies an exact version. Resolve it
 using current access at the point of use. Delivery can disappear while the catalogue entry remains.
-Apply the [work check](README.md#a-simple-check-for-every-work) in both directions.
+Apply the [work check](overview.md#a-simple-check-for-every-work) in both directions.
 
 Keep four decisions independent in the data and in the interface.
 
@@ -203,7 +203,7 @@ Keep four decisions independent in the data and in the interface.
 The [parts guide](../packages/definitions/docs/works.md#catalogue-parts) defines the supported
 relationships. The [page](subject-pages.md#works-and-their-parts) owns navigation and disclosure.
 
-Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md).
 Posts already carry revisions and can declare language. Several Books can select the same
 Post revision under different titles, positions and language choices. Share verified content.
 Check each Book's authority separately. A private manuscript belongs to its own Book.
@@ -247,7 +247,7 @@ requests. A smaller server workload can still make an export slower on a constra
 
 ### Scaling the index
 
-The [product goal](README.md#why-rezics-exists) requires old references to remain useful while many
+The [product goal](overview.md#why-rezics-exists) requires old references to remain useful while many
 new works arrive. Treat rapid growth in creation as a planning scenario. Admission to the catalogue,
 availability in Search and a reader's decision to recommend a work are separate outcomes. Preserve
 source, identity, version and editorial selection across publication and rebuilds. A missing vote

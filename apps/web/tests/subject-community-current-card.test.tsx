@@ -51,13 +51,15 @@ function row(index = 0, kind: 'review' | 'discussion' = 'review') {
   thread.id = `01a1a000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`;
   post.threadId = thread.id;
   post.voteCitation = { questionId: original, units: 0, revision: 7 };
-  post.mediaIds = [mediaId];
+  const ornament = '01a1a000-0000-7000-8000-000000000097';
+  post.mediaIds = [mediaId, ornament];
   post.body = {
     ...post.body,
     doc: {
       ...post.body.doc,
       content: [
         ...post.body.doc.content!,
+        { type: 'image', attrs: { src: ornament, alt: '', id: 'ornament' } },
         { type: 'image', attrs: { src: mediaId, alt: 'Native illustration', id: 'native-image' } },
       ],
     },
@@ -97,6 +99,7 @@ function row(index = 0, kind: 'review' | 'discussion' = 'review') {
       },
     ],
   };
+  card.media.push({ image: { ...card.media[0]!.image, id: ornament }, alt: 'Excluded decoration' });
   return { ...thread, card, reviewContext: { citation: { units: 18, question: { scale: { min: 1, max: 5 } } } } };
 }
 const project = (rows: unknown[], place = GLOBAL, kind: 'review' | 'discussion' = 'review') =>

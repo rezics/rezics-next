@@ -5,7 +5,7 @@ The headless command can list worlds and backups, create a checkpoint, and previ
 restore through the host that owns the profile. It can also pin or delete snapshots and export or import
 portable bundles. It uses the same version, destination and game-closed checks as desktop. A successful
 change refreshes Save history for the affected instance in an open desktop window.
-[Backup commands](../../apps/launcher/README.md#backups-without-a-window)
+[Backup commands](../../apps/launcher/backups.md)
 
 With the game closed, players can preview a Minecraft Java world folder or ZIP and import it under an available
 folder name. When the source name is taken, the preview suggests the next available suffix, including when
@@ -38,7 +38,7 @@ source, inspected revision, destination release and requested folder name. The a
 reviewed source and release without reopening the preview and publishes the world under an available name.
 Imports refresh the world list when the desktop owns the profile. The export command writes the same
 portable ZIP as desktop.
-[Minecraft world commands](../../apps/launcher/README.md#minecraft-worlds-without-a-window)
+[Minecraft world commands](../../apps/launcher/minecraft.md#import-and-move-worlds)
 
 Game exit schedules an instance backup even when the process reports a failed exit.
 [Child tracking](local-game.md#when-another-program-starts-the-game) waits for the launch tree to

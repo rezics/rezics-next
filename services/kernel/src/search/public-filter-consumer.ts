@@ -976,6 +976,7 @@ function rankedBookCapture(plan: PublicCanonicalCaptureInput): boolean {
 }
 
 function isPublishedBookDiscovery(plan: DiscoveryConsumerCaptureInput): boolean {
+  if (plan.feedIntroductions) return false;
   return isBookViewRequest({
     representation: plan.representation,
     sort: plan.sort,

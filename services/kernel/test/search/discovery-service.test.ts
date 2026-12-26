@@ -612,30 +612,37 @@ test('mixed Discovery carries its generation-bound current text checker into cur
   expect(f.calls).not.toContain('text-check-missing');
 });
 
-test('recent Home objects pass ordinary owner disclosure and consume only the bounded Discovery window', async () => {
-  const f = fixture(true);
-  f.keepContinuation();
-  const read = await createRetainedDiscoverySearch(f.config)(`account:${id}`, f.request, {
-    ...f.context,
-    actor: {
-      kind: 'account',
-      accountId: id,
-      clientId: 'home',
-      authnEpoch: 0,
-      requestedBy: null,
-      scopes: ['subject:search'],
+for (const recent of [true, false])
+  test(
+    recent
+      ? 'recent Home objects pass ordinary owner disclosure and consume only the bounded Discovery window'
+      : 'a Subject-only Home advances past stale non-Subject candidates without sending them to Content',
+    async () => {
+      const f = fixture(true);
+      f.keepContinuation();
+      const read = await createRetainedDiscoverySearch(f.config)(`account:${id}`, f.request, {
+        ...f.context,
+        actor: {
+          kind: 'account',
+          accountId: id,
+          clientId: 'home',
+          authnEpoch: 0,
+          requestedBy: null,
+          scopes: ['subject:search'],
+        },
+        feedWindow: { candidateLimit: 3, ...(recent && { recentObjects: new Set(['accounts:' + id]) }) },
+        ...(!recent && { feedIntroductions: { scope: 'subjects' as const, select: unused } }),
+      });
+      try {
+        const page = await read.search();
+        expect(page.hits).toEqual([]);
+        expect(page.next).toBeTruthy();
+        expect(f.calls.filter((call) => call === 'query')).toHaveLength(3);
+        expect(f.calls).toContain('hydrate');
+        await read.finish();
+      } finally {
+        await read.close();
+      }
+      expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
     },
-    feedWindow: { candidateLimit: 3, recentObjects: new Set(['accounts:' + id]) },
-  });
-  try {
-    const page = await read.search();
-    expect(page.hits).toEqual([]);
-    expect(page.next).toBeTruthy();
-    expect(f.calls.filter((call) => call === 'query')).toHaveLength(3);
-    expect(f.calls).toContain('hydrate');
-    await read.finish();
-  } finally {
-    await read.close();
-  }
-  expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
-});
+  );

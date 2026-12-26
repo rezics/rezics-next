@@ -7,6 +7,7 @@ import { FeedEmptyState, feedAvailability, type FeedEmptyContext, type FeedEmpty
 export type FeedItemPresentation = Omit<Extract<ContentItemProps, { as?: 'li' }>, 'as' | 'headingLevel'> & {
   'data-feed-id'?: string;
   'data-feed-source'?: string;
+  'data-feed-card-kind'?: string;
 };
 
 export type FeedResultsSourceState = 'ready' | 'preparing' | 'unavailable' | 'not_requested';
