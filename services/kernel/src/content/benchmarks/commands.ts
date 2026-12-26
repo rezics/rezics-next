@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { BenchmarkCommand } from '@rezics/document/benchmarks';
-import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
+import { benchmarkOptions } from '../../benchmarks/availability.ts';
 import {
   preflightCommandReceipt,
   principalCommandIdentity,
@@ -100,10 +100,10 @@ async function amend(tx: CommandTransaction, v: Version, author: string, c: Chan
   if (usage.rows[0]!.used >= 1024) throw new RevisionPreconditionError();
   const fields = { version: id, id: Bun.randomUUIDv7(), author, task: c.task };
   if (c.kind === 'run') {
-    if (!canRunBenchmarks(author)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(author);
+    if (!providers) throw new ContentForbiddenError();
     if (info.mode === 'reported' || (info.mode === 'arena') !== !!c.opponent) invalid();
     if (c.opponent) verifyPair(c.target, c.opponent);
-    const providers = listBenchmarkProviders();
     for (const model of [c.target, c.opponent, info.judge]) {
       if (
         model &&
@@ -185,9 +185,10 @@ export async function changeBenchmark(
   if (command.kind === 'publish') validateVersion(command);
   let match: Run | undefined;
   if (command.kind === 'match') {
-    if (!canRunBenchmarks(account)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(account);
+    if (!providers) throw new ContentForbiddenError();
     if (selected?.info.mode !== 'arena') invalid();
-    const candidates = listBenchmarkProviders().filter((p) => p.outputType === selected.info.outputType);
+    const candidates = providers.filter((p) => p.outputType === selected.info.outputType);
     const available = await visibleSet(
       deps,
       candidates.map((p) => p.releaseId),

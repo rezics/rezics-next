@@ -1,15 +1,6 @@
-import {
-  compareBenchmarkReports,
-  type BenchmarkPage,
-  type BenchmarkQuery,
-  type BenchmarkDetail,
-  type BenchmarkBattle,
-  type BenchmarkCommand,
-  type BenchmarkReport,
-} from '@rezics/document/benchmarks';
-import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
+import type { BenchmarkPage, BenchmarkQuery, BenchmarkDetail, BenchmarkBattle } from '@rezics/document/benchmarks';
+import { benchmarkOptions } from '../../benchmarks/availability.ts';
 import { accessCheck, type Actor } from '../../request/access.ts';
-import { jsonParameter } from '../../database/json.ts';
 import { routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
 import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
@@ -28,9 +19,9 @@ import {
   type Version,
 } from './model.ts';
 import { rankingTable } from './rankings.ts';
+import { readReports } from './read-reports.ts';
 import version from './version.sql';
 import directory from './directory.sql';
-import reports from './reports.sql';
 import entries from './entries.sql';
 import responses from './responses.sql';
 import load from './load.sql';
@@ -196,67 +187,6 @@ async function loadDetail(
   return { detail, nextCursor: await next() };
 }
 
-type ReportRow = {
-  id: string;
-  owner_id: string;
-  subject_id: string;
-  public: boolean;
-  evidence: Omit<Extract<BenchmarkCommand, { kind: 'report' }>, 'kind' | 'subjectId' | 'visibility'>;
-  handle: string | null;
-  created_at: Date;
-};
-
-async function readReports(
-  deps: KnowledgeDependencies,
-  viewer: string | null,
-  filter: BenchmarkQuery,
-  window: BenchmarkWindow,
-  deadline: number,
-): Promise<BenchmarkPage> {
-  const { id, against, subjectId, releaseId } = filter;
-  const page: BenchmarkPage = { items: [], providers: [], reports: [], nextCursor: null };
-  const { candidates, next } = await withReadTransaction(
-    deps.pool,
-    async (client) => {
-      const { rows } = await query<ReportRow>(client)(reports, {
-        viewer,
-        id: id ?? null,
-        against: against ?? null,
-        before: window.before,
-        subject: subjectId ?? null,
-        release: releaseId ? jsonParameter([{ releaseId }]) : null,
-      });
-      return window.select(client, rows);
-    },
-    deadline,
-  );
-  const refs = (r: ReportRow) => [r.subject_id, ...r.evidence.results.map((v) => v.releaseId)];
-  const disclosed = await visibleSet(deps, candidates.flatMap(refs), deadline);
-  // Conditions and citations may identify any release. Disclose a report as a whole or withhold it.
-  const available = new Map<string, BenchmarkReport>();
-  for (const r of candidates) {
-    if (!refs(r).every((ref) => disclosed.has(ref))) continue;
-    available.set(r.id, {
-      ...r.evidence,
-      id: r.id,
-      subjectId: r.subject_id,
-      visibility: r.public ? 'public' : 'private',
-      publisher: r.handle ?? digest(r.owner_id).slice(0, 16),
-      owned: r.owner_id === viewer,
-      createdAt: r.created_at.toISOString(),
-      origin: r.evidence.source || r.evidence.citation ? 'external' : 'declared',
-    });
-  }
-  if (id) {
-    const first = available.get(id);
-    const second = against && available.get(against);
-    if (!first || (against && !second)) throw new KnowledgeNotFoundError();
-    if (second) return { ...page, reports: [first, second], comparison: compareBenchmarkReports(first, second) };
-    return { ...page, reports: [first] };
-  }
-  return { ...page, reports: [...available.values()], nextCursor: await next() };
-}
-
 export async function readBenchmarks(
   deps: KnowledgeDependencies,
   actor: Actor,
@@ -285,9 +215,7 @@ export async function readBenchmarks(
   }
   if (view === 'reports') return readReports(deps, viewer, filter, window, deadline);
   const providers =
-    viewer && actor.kind === 'account' && actor.requestedBy === null && canRunBenchmarks(viewer)
-      ? listBenchmarkProviders()
-      : [];
+    viewer && actor.kind === 'account' && actor.requestedBy === null ? (benchmarkOptions(viewer) ?? []) : [];
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
   const allowed = await visibleSet(
     deps,

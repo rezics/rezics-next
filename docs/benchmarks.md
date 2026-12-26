@@ -174,6 +174,20 @@ index. Per-task reported metrics and aggregate reports have independent scales a
 For a historical view inspect versions in date order and keep changes in method separate from
 changes in model performance.
 
+## Optional execution
+
+[Report reads](../services/kernel/src/content/benchmarks/read-reports.ts) take stored observations
+and the current disclosure rules. There is no provider lookup on that path. Publishing a task
+set or contributing an answer also works without a provider. A submitted score remains attributed
+to its source even if a runner later produces the same value.
+
+For an authorized account the [model list](../services/kernel/src/benchmarks/availability.ts)
+projects the configured release, provider and output type. Version reads check release visibility.
+Run and match requests check eligibility before queueing. The [worker](../services/kernel/src/content/benchmarks/worker.ts)
+checks the live request and references. Only it calls the [execution adapter](../services/kernel/src/benchmarks/provider.ts),
+which rechecks operator permission, model selection and spending limits. Configuration and network
+replies stay inside that adapter. Only the validated result can settle the claim.
+
 Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
 The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs
 two concurrently and settles only a still-present claim. A lost claim becomes failed after five minutes.
