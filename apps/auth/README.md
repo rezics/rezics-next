@@ -970,8 +970,9 @@ A restriction on editing grants says nothing about the actions the application c
 Open one editable registration in place of the list. Make the full ID available for inspection and copying
 and print it at confirmation. Read-only rows expand locally. Show all known permission names, explanations
 and exact tokens in detail. Group unrecognized permissions and explain the uncertainty once per application.
-Never infer an action from part of a token. Deletion preflight retains full IDs, local descriptions and
-tokens without management controls. Compare [unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications),
+Never infer an action from part of a token. In deletion preflight, distinguish connected applications
+with the short client references from the current page. Keep the full ID available for inspection
+and copying, with local descriptions and tokens. This view remains read-only. Compare [unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications),
 [permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
 and [retry after a full page](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--full-page).
 
@@ -1462,6 +1463,10 @@ existing exact member read still supplies reservation/version metadata, then nat
 retry identity and reconciliation remain in force. A stale page cannot authorize a write; after command completion
 the route reads the page again so current roles and advice replace old controls. An unavailable dependency never
 becomes an empty roster.
+
+Use the current roster to distinguish members who have no handle and share a name or have no name.
+Keep the same short account reference on the row, its actions and the matching confirmation.
+A recovered command can show a member label only from a matching account on the current authorized page.
 
 Leaving or changing organizations ends pending browser continuations before they can install a review or start
 another request. An already dispatched change continues independently; its stored command, exact operands and

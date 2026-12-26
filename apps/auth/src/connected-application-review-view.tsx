@@ -95,7 +95,7 @@ function ApplicationIdentity({
   sharing = false,
 }: {
   row: GrantedConsent;
-  peers?: string[];
+  peers: string[];
   sharing?: boolean;
 }) {
   const name = row.display_name?.trim();
@@ -508,7 +508,7 @@ export function ConnectedApplicationReviewView({
                 return preflight ? (
                   <Item key={row.client_id} render={<li />} className="py-5">
                     <ItemContent className="min-w-0 gap-3 wrap-anywhere">
-                      <ApplicationIdentity row={row} />
+                      <ApplicationIdentity row={row} peers={peers} />
                       {current && isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
                       {row.granted.length ? (
                         <ConnectedPermissions

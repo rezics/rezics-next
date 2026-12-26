@@ -1,5 +1,5 @@
 import { OrganizationIdentity } from './organization-identity';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountIdentifier } from './private-account';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
@@ -8,6 +8,18 @@ import type { MembershipPage, MembershipIdentity } from './organization-membersh
 import type { RosterNavigationState, RosterDirection } from './organization-membership-roster';
 
 type ReadyMembershipPage = Extract<MembershipPage, { kind: 'ready' }>;
+
+export function memberNamePeers(members: ReadyMembershipPage['members']) {
+  return identityPeers(
+    members.state === 'ready' ? members.holders : [],
+    (holder) => holder.accountId,
+    (holder) => [
+      holder.account?.displayName?.trim() || m.auth_members_identity_unavailable(),
+      holder.account?.handle ?? '',
+    ],
+  );
+}
+
 export function MemberName({ account }: { account?: MembershipIdentity | null }) {
   const name = account?.displayName?.trim();
   const handle = account?.handle?.trim();
@@ -38,7 +50,7 @@ export function OrganizationMembershipRoster({
   focusHeading?: boolean;
 }) {
   const members = page.members;
-  const peers = members.state === 'ready' ? members.holders.map((row) => row.accountId) : [];
+  const namesakes = memberNamePeers(members);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (focusHeading) heading.current?.focus();
@@ -101,9 +113,8 @@ export function OrganizationMembershipRoster({
               const handle = holder.account?.handle?.trim();
               const { changeRole, remove } = holder.actions;
               const name = holder.account?.displayName?.trim();
-              const ambiguous =
-                !handle &&
-                (!name || members.holders.some((row) => row !== holder && row.account?.displayName?.trim() === name));
+              const peers = namesakes.get(holder.accountId);
+              const ambiguous = !handle && (!name || peers !== undefined);
               const subject = handle
                 ? `@${handle}`
                 : ambiguous

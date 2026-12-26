@@ -1,6 +1,7 @@
+import { SelectedRealmMemberContext } from './selected-account';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
-import type { ComponentProps, ReactNode } from 'react';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
 /** Presentation only: callers retain disclosure, selection, focus and command ownership. */
@@ -34,6 +35,7 @@ export function MemberReviewTarget({
   realmId: string;
   realmLabel: string;
 }) {
+  const preview = useContext(SelectedRealmMemberContext)?.preview;
   const handle = account.reference === account.accountId ? null : (account.accountKind ? '@' : '') + account.reference;
   return (
     <div className="flex items-start gap-2">
@@ -43,7 +45,7 @@ export function MemberReviewTarget({
           {handle ? (
             handle !== account.label && <bdi className="text-muted-foreground">{handle}</bdi>
           ) : (
-            <ResourceIdentifier label={m.realm_bans_details_account()} value={account.accountId} />
+            <ResourceIdentifier label={m.realm_bans_details_account()} value={account.accountId} preview={preview} />
           )}
         </ManagementField>
         <ManagementField label={m.realm_resource_label()}>
