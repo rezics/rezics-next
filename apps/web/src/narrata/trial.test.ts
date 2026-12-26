@@ -115,6 +115,35 @@ test('a stale writer must opt in to rewind and cannot carry private text through
   expect((await source.read()).cursor).toBe(2);
 });
 
+test('repeated conflicts and a lost rewind response preserve the step visible on this device', async () => {
+  const { source, scope } = await openStormLedger('en');
+  const phone = new GamebookSession(scope, source);
+  let lost = false;
+  const desktop = new GamebookSession(scope, {
+    ...source,
+    async save(request) {
+      const saved = await source.save(request);
+      if (request.input.change.kind === 'revisit' && !lost) {
+        lost = true;
+        throw new ReaderFailure('uncertain');
+      }
+      return saved;
+    },
+  });
+  await Promise.all([phone.open(), desktop.open()]);
+  expect(await pick(phone, 0)).toBe(true);
+  expect(await pick(desktop, 1)).toBe(false);
+  expect(desktop.snapshot().conflict).toMatchObject({ local: 0, server: { cursor: 1 } });
+  expect(await pick(phone, 0)).toBe(true);
+  expect(await desktop.restoreLocal()).toBe(false);
+  expect(desktop.snapshot().conflict).toMatchObject({ local: 0, server: { cursor: 2 } });
+  expect(await desktop.restoreLocal()).toBe(false);
+  expect(desktop.snapshot().problem).toBe('uncertain');
+  expect(await desktop.retry()).toBe(true);
+  expect(desktop.snapshot().reading?.step).toBe(0);
+  expect(await source.read()).toMatchObject({ revision: 3, cursor: 0, count: 2 });
+});
+
 test('an undelivered choice cannot enter a chapter withdrawn while the device was offline', async () => {
   const { source, scope } = await openStormLedger('en');
   let failure: 'unavailable' | 'denied' | undefined;

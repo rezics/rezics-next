@@ -219,7 +219,8 @@ function problem(error: unknown): ReaderFailure['kind'] {
 export class GamebookSession {
   private state: ReaderState = { busy: 'loading' };
   private listeners = new Set<() => void>();
-  private pending: SaveRequest | undefined;
+  // Restoring this device's step uses the latest account head while the older visit stays on screen.
+  private pending: { origin: Reading | UnavailableStep; request: SaveRequest } | undefined;
   private disposed = false;
   private opening = 0;
   constructor(
@@ -231,7 +232,7 @@ export class GamebookSession {
     return this.source.anchorKey;
   }
   get pendingKind() {
-    return this.pending?.input.change.kind;
+    return this.pending?.request.input.change.kind;
   }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -332,10 +333,9 @@ export class GamebookSession {
     return this.commit({ timeline, preference: reading.preference, parent: local }, { kind: 'revisit', step: local });
   }
   async retry() {
-    const { reading, unavailableStep, busy } = this.state;
-    const origin = reading ?? unavailableStep;
-    if (this.disposed || !origin || busy || !this.pending) return false;
-    return this.commit(origin, this.pending.input.change, this.pending);
+    if (this.disposed || this.state.busy || !this.pending) return false;
+    const { origin, request } = this.pending;
+    return this.commit(origin, request.input.change, request);
   }
 
   private async commit(origin: Reading | UnavailableStep, change: SaveRequest['input']['change'], retry?: SaveRequest) {
@@ -382,7 +382,7 @@ export class GamebookSession {
       const expected = mayAdvance ? reviseStory(origin.timeline.page, input).head : undefined;
       if (this.disposed) return false;
       const command = retry ?? { key: crypto.randomUUID(), input };
-      this.pending = command;
+      this.pending = { origin, request: command };
       const page = await this.source.save(command);
       acknowledged = true;
       this.pending = undefined;
@@ -418,7 +418,7 @@ export class GamebookSession {
     } catch (error) {
       const kind = problem(error);
       if (retry && verifyingTarget && kind === 'unavailable') {
-        this.pending = retry;
+        this.pending = { origin, request: retry };
         this.show({ ...prior, problem: 'uncertain', refresh: true });
         return false;
       }
@@ -441,7 +441,7 @@ export class GamebookSession {
               ...prior,
               problem: kind,
               refresh: true,
-              conflict: { server, local: origin.timeline.page.cursor },
+              conflict: { server, local: prior.reading?.step ?? origin.timeline.page.cursor },
             });
           }
           return false;
