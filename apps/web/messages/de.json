@@ -1579,6 +1579,7 @@
   "books_discovery_hidden": "Ausgeblendete Themen",
   "books_discovery_hide": "„{label}“ in Buchvorschlägen ausblenden",
   "books_discovery_hint": "Gib ein oder zwei Themen mit jeweils bis zu 48 Zeichen ein.",
+  "books_discovery_limited": "Die Suche ist vorübergehend eingeschränkt.",
   "books_discovery_match": "Nach deinen Interessen",
   "books_discovery_more": "Andere Bücher für {label} zeigen",
   "books_discovery_pin": "„{label}“ hier anheften",

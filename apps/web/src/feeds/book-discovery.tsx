@@ -1,5 +1,6 @@
 import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, X } from 'lucide-react';
@@ -18,6 +19,7 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { BookDirectionForm } from './book-direction-form';
 import { bookPreview, type PreviewPosition } from './book-directions';
 import { bookShelfWindow, pinnedBookPlans, savedShelfId, toggleBookShelfPin } from './book-pins';
+import { BookReadNotice } from './book-read-notice';
 import { termName, topicName } from './interest-label';
 import { SaveSearchFeed } from './search-editor';
 import { InterestEditor, TopicAction } from './topic-editor';
@@ -29,10 +31,12 @@ import {
   changePlans,
   interestKey,
   planLanguage,
+  shelfSize,
   type TextPlan,
   topicQuery,
   topicShelves,
   type BookPlan,
+  type BookReadFailure,
   type DiscoveryTerm,
   type Interest,
   type TopicHost,
@@ -69,6 +73,14 @@ function shelfReason(plan: BookPlan, interests: Interest[]) {
   if (interests.length) return m.books_discovery_explore();
   return plan.kind === 'explore' ? m.feeds_topic_zone() : m.books_discovery_browse();
 }
+
+type FailedRead = {
+  key: string;
+  label: string;
+  failure: BookReadFailure;
+  busy: boolean;
+  retry: () => void;
+};
 
 export function BookInterests({ host }: { host?: TopicHost }) {
   const { enabled, pending, failed, settings, feedSession } = useContext(SidebarContext);
@@ -118,7 +130,7 @@ function Discovery({
   const [error, setError] = useState<{ key: string; message: string; pins: string }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
-  const nextFocus = useRef<{ key: string; control: 'shelfKey' | 'refreshKey' } | undefined>(undefined);
+  const nextFocus = useRef<{ key: string; control: 'shelfKey' | 'refreshKey' | 'openKey' } | undefined>(undefined);
   const facets = useQuery(
     {
       ...queryOptions,
@@ -129,7 +141,15 @@ function Discovery({
     origin.client,
   );
   const waiting = !host && facets.isPending;
-  const choices = bookPlans({ interests, hidden, host, day, phrases: view.phrases, facets: facets.data ?? [] });
+  const metadata = facets.isError ? ({ state: 'unavailable' } as const) : facets.data;
+  const choices = bookPlans({
+    interests,
+    hidden,
+    host,
+    day,
+    phrases: view.phrases,
+    facets: metadata?.state === 'ready' ? metadata.facets : [],
+  });
   // Start the guaranteed first window in parallel with metadata. Never speculate on an off-screen option.
   const pins = personal ? pinnedBookPlans(sidebar.settings, host) : [];
   const { candidates, visible } = bookShelfWindow(choices, pins, view.requested);
@@ -207,23 +227,18 @@ function Discovery({
     (plan) => !!plan.pin,
     (plan) => plan.kind === 'text',
   );
-  const incomplete = pages.filter(({ page }) => page?.state !== 'ready');
-  const busy = waiting || results.some((query) => query.isFetching);
-  const noFacets = !host && !waiting && !facets.data;
-  const restart = incomplete.find(({ page }) => page?.state === 'restart');
-  const denied = incomplete.some(({ page }) => page?.state === 'denied');
-  const preparing = incomplete.some(({ page }) => page?.state === 'preparing');
+  const busy = (!host && facets.isFetching) || results.some((query) => query.isFetching);
   useLayoutEffect(() => {
     // Moving a choice out of an overlapping group can replace the activated control.
     if (!nextFocus.current || !root.current || busy || sidebar.busy) return;
     const { key, control } = nextFocus.current;
     nextFocus.current = undefined;
     if (document.activeElement !== document.body) return;
-    const buttons = [
-      ...root.current.querySelectorAll<HTMLButtonElement>('button[data-shelf-key],button[data-refresh-key]'),
+    const targets = [
+      ...root.current.querySelectorAll<HTMLElement>('[data-shelf-key],[data-refresh-key],[data-open-key]'),
     ];
     const target =
-      buttons.find((button) => button.dataset[control] === key) ?? buttons[0] ?? root.current.querySelector('button');
+      targets.find((item) => item.dataset[control] === key) ?? targets[0] ?? root.current.querySelector('button');
     target?.focus();
   }, [busy, sidebar.busy, pinIds]);
   useLayoutEffect(() => {
@@ -294,6 +309,33 @@ function Discovery({
           : plan.kind === 'all'
             ? m.feeds_topic_catalogue()
             : m.search_sort_rating());
+  const failures = pages.flatMap(({ plan, page, query }): FailedRead[] => {
+    if (!page || page.state === 'ready') return [];
+    return [
+      {
+        key: plan.key,
+        label: nameOf(plan),
+        failure: page,
+        busy: query.isFetching,
+        retry: () => {
+          if (page.state === 'restart' && view.windows?.[previewKey(plan, locale)]?.cursor)
+            advance(plan, { offset: 0 });
+          else void query.refetch();
+        },
+      },
+    ];
+  });
+  if (!host && metadata && metadata.state !== 'ready')
+    failures.push({
+      key: 'facets',
+      label: m.feeds_topic_tag() + ' · ' + m.feeds_topic_genre(),
+      failure: metadata,
+      busy: facets.isFetching,
+      retry: () => void facets.refetch(),
+    });
+  // A cold index can block both topics and all visible shelves. One manual retry can restore that visit.
+  const cold = !shelves.length && failures.length > 1 && failures.every(({ failure }) => failure.state === 'preparing');
+  const notices = cold ? [failures] : failures.map((failure) => [failure]);
   const alternatives = candidates.filter((choice) => !visible.includes(choice));
   const temporary =
     !!Object.values(view.windows ?? {}).some((pos) => pos.offset > 0 || pos.cursor) ||
@@ -384,6 +426,23 @@ function Discovery({
           ))}
         </div>
       )}
+      {notices.map((reads) => {
+        const { key, label, failure } = reads[0]!;
+        const retryAt = Math.max(...reads.map((read) => read.failure.retryAt ?? 0)) || undefined;
+        return (
+          <BookReadNotice
+            key={key}
+            surface="discovery"
+            failure={{ ...failure, retryAt }}
+            label={reads.length === 1 ? label : undefined}
+            busy={reads.some((read) => read.busy)}
+            retry={(keyboard) => {
+              if (keyboard) nextFocus.current = { key, control: 'openKey' };
+              for (const read of reads) read.retry();
+            }}
+          />
+        );
+      })}
       {shelves.map((group) => {
         const { plan, books, source, repeated } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
         const name = nameOf(plan);
@@ -408,11 +467,25 @@ function Discovery({
             : m.books_discovery_save_pin({ label: name });
         const swapLabel = m.books_discovery_swap({ label: name });
         const hideLabel = m.books_discovery_hide({ label: name });
-        const more = pages.find((item) => item.plan === plan)?.more;
+        const current = pages.find((item) => item.plan === plan);
+        const more = current?.more;
         const moreLabel = m.books_discovery_more({ label: name });
         const removeLabel = m.books_discovery_remove({ label: name });
+        const twoRows = plans.length === 1 && !plan.pin && plan.kind === 'all' && books.length === shelfSize;
         return (
-          <section key={group[0]!.plan.key} aria-label={name} className="min-w-0 space-y-2.5">
+          <section
+            key={group[0]!.plan.key}
+            aria-label={name}
+            className={cn(
+              'min-w-0 space-y-2.5',
+              // Reflow the same named row and links, keeping their focus and keyboard behavior.
+              twoRows && [
+                'max-sm:[&_[data-slot=cover-row]]:grid max-sm:[&_[data-slot=cover-row]]:grid-cols-3',
+                'max-sm:[&_[data-slot=cover]]:max-w-[25vw] max-sm:[&_[data-slot=cover-card-text]]:gap-0',
+                'max-sm:[&_[data-slot=cover-card-title]>span]:min-h-0',
+              ],
+            )}
+          >
             {group.length > 1 && (
               <div role="group" aria-label={m.rw_home_books()} className="flex min-w-0 flex-wrap gap-1.5">
                 {group.map(({ plan: option }) => (
@@ -435,6 +508,7 @@ function Discovery({
                   <a
                     className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-2 text-lg/6 underline-offset-4 hover:underline"
                     href={href}
+                    data-open-key={plan.key}
                     aria-label={m.subject_view_all({ label: name })}
                     onClick={remember}
                   >
@@ -460,7 +534,7 @@ function Discovery({
                     className="ui-control"
                     aria-label={moreLabel}
                     title={moreLabel}
-                    disabled={busy}
+                    disabled={current?.query.isFetching}
                     data-refresh-key={plan.key}
                     onClick={(event) => {
                       if (!event.detail && more.cursor !== view.windows?.[previewKey(plan, locale)]?.cursor)
@@ -588,42 +662,15 @@ function Discovery({
             )}
           </div>
         ))}
-      {busy || incomplete.length > 0 || noFacets ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {busy
-            ? m.candidate_loading()
-            : restart
-              ? m.board_discussion_search_restart_help()
-              : denied
-                ? m.public_account_denied()
-                : preparing
-                  ? m.feeds_topic_preparing()
-                  : m.feeds_topic_unavailable()}
-          {!busy && restart && (
-            <Button variant="outline" size="sm" onClick={() => advance(restart.plan, { offset: 0 })}>
-              {m.book_chapter_search_restart()}
-            </Button>
-          )}
-          {!busy && !restart && (noFacets || incomplete.some(({ page }) => page?.state !== 'denied')) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (noFacets) void facets.refetch();
-                for (const { query, page } of incomplete) if (page?.state !== 'denied') void query.refetch();
-              }}
-            >
-              {m.library_follow_retry()}
-            </Button>
-          )}
-        </div>
-      ) : (
-        !shelves.length &&
-        choices.length > 0 && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {interests.length ? m.feeds_topic_empty() : m.concept_explore_page_empty()}
-          </p>
-        )
+      {busy && !failures.length && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.candidate_loading()}
+        </p>
+      )}
+      {!busy && !failures.length && !shelves.length && choices.length > 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {interests.length ? m.feeds_topic_empty() : m.concept_explore_page_empty()}
+        </p>
       )}
     </div>
   );

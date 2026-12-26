@@ -32,7 +32,7 @@ function member(
 ) {
   function prepare() {
     const requests = prepareStoryServerRequests();
-    const topics = prepareBookTopics(mode === 'plain');
+    const topics = prepareBookTopics(mode === 'plain' ? 'plain' : 'catalogue');
     const picker = prepareInterestPicker();
     const preferences = prepareRoutedReadingFixture(
       discussionReaderId,
@@ -274,21 +274,52 @@ export const PinLiteralSearch: StoryObj<typeof meta> = {
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };
-export const GuestWithoutFacets: StoryObj<typeof meta> = {
-  name: 'Browse public Books without tags or ratings',
-  play: waitForSample,
-  render: () => (
+function guestBooks(mode: 'plain' | 'cold' | 'limited') {
+  return (
     <PageStory
       visitor="Signed Out"
       path="/books"
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics(true);
+        const topics = prepareBookTopics(mode);
         return () => {
           topics();
           requests();
         };
       }}
     />
-  ),
+  );
+}
+export const GuestWithoutFacets: StoryObj<typeof meta> = {
+  name: 'Browse public Books without tags or ratings',
+  play: waitForSample,
+  render: () => guestBooks('plain'),
+};
+export const ColdCatalogue: StoryObj<typeof meta> = {
+  name: 'Wait for a cold catalogue and its topic list',
+  render: () => guestBooks('cold'),
+  play: async ({ canvas }) => {
+    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
+    await expect(retry).toBeDisabled();
+    await expect(canvas.getByText(m.feeds_topic_preparing(), { exact: false })).toBeVisible();
+  },
+};
+export const LimitedSearch: StoryObj<typeof meta> = {
+  name: 'Keep two shelves when the other search needs to wait',
+  render: () => guestBooks('limited'),
+  play: async ({ canvas, userEvent }) => {
+    const input = await canvas.findByRole('textbox', { name: m.books_discovery_ask() });
+    await userEvent.type(input, 'tide, crossing{Enter}');
+    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
+    await expect(retry).toBeDisabled();
+    const other = await canvas.findByRole('link', { name: m.subject_view_all({ label: 'tide' }) });
+    const restored = { name: m.subject_view_all({ label: 'crossing' }) };
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 6500 });
+    await expect(canvas.queryByRole('link', restored)).toBeNull();
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('link', restored);
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(other).toBeVisible();
+  },
 };
