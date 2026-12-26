@@ -1,0 +1,69 @@
+name: Deploy handbook
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check the handbook without uploading to Cloudflare
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ inputs.dry_run && 'handbook-build' || 'handbook-production' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment:
+      name: handbook
+      url: https://docs.rezics.com
+      deployment: ${{ inputs.dry_run != true }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-rezics-bun
+      - name: Install locked handbook and deployment dependencies
+        run: bun install --frozen-lockfile --filter @rezics/handbook --filter @rezics/web
+      - name: Build the product guide and search index
+        working-directory: apps/handbook
+        run: |
+          bun run build
+          test -s dist/index.html
+          test -s dist/pagefind/pagefind.js
+          test -s dist/sitemap-index.xml
+      - name: Publish the handbook to Cloudflare Pages
+        if: inputs.dry_run != true
+        working-directory: apps/handbook
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: rezics-docs
+        shell: bash
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in the handbook environment}"
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in the handbook environment}"
+
+          # A different production branch would turn this release into a preview.
+          curl --fail --silent --show-error --max-time 30 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT" |
+            jq --exit-status --arg branch "$GITHUB_REF_NAME" '
+              if .success and .result.production_branch == $branch then true
+              else error("Expected a Pages project with production branch " + $branch)
+              end
+            ' >/dev/null
+
+          # Reuse the locked CLI without loading the website's Worker configuration.
+          ../web/node_modules/.bin/wrangler pages deploy dist \
+            --project-name "$PROJECT" --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"

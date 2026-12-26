@@ -147,7 +147,8 @@ identifies what people can expect at launch.
 ## Find a product
 
 Use the [product guide](products/index.md) to choose an application or follow a task across
-products. The [local handbook](../apps/handbook/README.md) reads those same Markdown pages.
+products. The handbook uses those same Markdown pages for [local previews](../apps/handbook/README.md#read-locally)
+and [manual publication](../apps/handbook/README.md#publish-manually).
 [Release scope](scope.md) governs public availability.
 
 ## Where things belong

@@ -22,6 +22,7 @@ const productLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL }
 });
 
 export default defineConfig({
+  site: 'https://docs.rezics.com',
   devToolbar: { enabled: false },
   markdown: { processor: satteri({ hastPlugins: [productLinks] }) },
   integrations: [
