@@ -122,7 +122,7 @@ export const ReservationRecovery: StoryObj<typeof meta> = {
     await add();
     await press(m.feeds_tune_once());
     await press(m.feeds_tabs_for_you());
-    await press(m.feeds_tune_active());
+    await press(m.feeds_tune_review());
     await press([m.feeds_edit(), 'Screen', '动画'].join(' · '));
     await waitFor(() => expect(body.getByRole('textbox', { name: m.feeds_tune_only() })).toHaveValue('动画, 电影'));
     await expect(await field()).toHaveFocus();

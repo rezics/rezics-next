@@ -43,21 +43,46 @@ export function nativePageMessage(failure: NativePageFailure, locale: string): s
 
 const actionClass = buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' });
 
+/** Each address keeps its own deadline, including when several share the same failure message. */
+export function PageReadRetry({
+  failure,
+  href = '',
+  describedBy,
+  label,
+}: {
+  failure: NativePageFailure;
+  href?: string | undefined;
+  describedBy?: string | undefined;
+  label: string;
+}) {
+  // This component is keyed by its native reading, so rerenders never extend the deadline.
+  const [retryAt] = useState(() => failure.retryAt ?? parseRetryAfterDeadline(failure.retryAfter ?? null, Date.now()));
+  const waiting = useRetryWait(retryAt);
+  return waiting ? (
+    <Button type="button" variant="link" size="sm" disabled aria-describedby={describedBy} className={actionClass}>
+      {label}
+    </Button>
+  ) : (
+    <a data-slot="retry" href={href} aria-describedby={describedBy} className={actionClass}>
+      {label}
+    </a>
+  );
+}
+
 /** Retry the original address explicitly; the native minimum delay only enables the action. */
 export function PageReadState({
   failure,
   locale,
-  href = '',
+  href,
   describedBy,
+  label,
 }: {
   failure: NativePageFailure;
   locale: string;
   href?: string;
   describedBy?: string;
+  label?: string;
 }) {
-  // This component is keyed by its native reading, so rerenders never extend the deadline.
-  const [retryAt] = useState(() => failure.retryAt ?? parseRetryAfterDeadline(failure.retryAfter ?? null, Date.now()));
-  const waiting = useRetryWait(retryAt);
   const state = nativePageState(failure);
   if (state === 'unrequested') return null;
   return (
@@ -68,15 +93,12 @@ export function PageReadState({
       >
         {nativePageMessage(failure, locale)}
       </p>
-      {waiting ? (
-        <Button type="button" variant="link" size="sm" disabled aria-describedby={describedBy} className={actionClass}>
-          {m.subject_section_retry({}, { locale: locale as never })}
-        </Button>
-      ) : (
-        <a data-slot="retry" href={href} aria-describedby={describedBy} className={actionClass}>
-          {m.subject_section_retry({}, { locale: locale as never })}
-        </a>
-      )}
+      <PageReadRetry
+        failure={failure}
+        href={href}
+        describedBy={describedBy}
+        label={label ?? m.subject_section_retry({}, { locale: locale as never })}
+      />
     </div>
   );
 }

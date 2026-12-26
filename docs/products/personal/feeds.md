@@ -45,6 +45,8 @@ name in **Less of** and add “interview” to **Exceptions** to keep its interv
 priority. **Less until midnight** gives you a temporary break. **Never show** hides matches.
 Under **Filters, limits and scoring**, set a maximum share to limit how often a topic appears.
 The limit applies across pages, even when that leaves fewer results.
+Choose **Review rules** beside the hidden count to inspect the current feed, including any
+rules you’re trying for this session.
 
 Describe a preference and choose **Use keywords**, or ask your own AI. Inspect the preview.
 Choose **Try for this session** for a reversible change or **Save** to keep the rules with

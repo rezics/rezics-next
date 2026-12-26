@@ -98,6 +98,7 @@ export function Home() {
               result={loaded.catalogue}
               locale={locale}
               hostHref={`/${locale}`}
+              showSearch={false}
               Content={CatalogueContent}
             />
           </Suspense>

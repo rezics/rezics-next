@@ -701,15 +701,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const empty =
     next || failed || partial || busy || stalled
       ? null
-      : tuning.hidden
-        ? m.feeds_tune_filtered()
-        : bookUpdates && position.cursor
-          ? m.feeds_activity_empty_page()
-          : directory.length
-            ? m.feeds_no_activity()
-            : position.cursor
-              ? m.feeds_sparse()
-              : m.feeds_no_sources();
+      : bookUpdates && position.cursor
+        ? m.feeds_activity_empty_page()
+        : directory.length
+          ? m.feeds_no_activity()
+          : position.cursor
+            ? m.feeds_sparse()
+            : m.feeds_no_sources();
   const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
   const navigation = (footer: boolean) =>
     !continuous &&
@@ -811,11 +809,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       ) : null}
       {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
       {reading.notice}
-      {!!tuning.hidden && (entries.length > 0 || !!next) && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.feeds_tune_hidden({ count: tuning.hidden })}
-        </p>
-      )}
+      {tuning.hiddenNotice}
       <TabsContent value="activity" aria-busy={busy}>
         {entries.length > 0 && (
           <ol className="divide-y">
@@ -833,9 +827,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
         )}
         {!entries.length && data && empty && (
           <div className="grid justify-items-start gap-3 py-6">
-            <p role="status" className="text-muted-foreground">
-              {empty}
-            </p>
+            {!tuning.hiddenLabel && (
+              <p role="status" className="text-muted-foreground">
+                {empty}
+              </p>
+            )}
             {directory.length > 0 ? (
               <Button variant="outline" onClick={() => changeTab('sources')}>
                 {m.feeds_sources()}
@@ -854,7 +850,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           <p className="py-2 text-sm text-muted-foreground" role="status">
             {last?.next?.books
               ? m.feeds_book_window()
-              : !groups.at(-1)?.items.length
+              : !groups.at(-1)?.items.length && !tuning.hiddenLabel
                 ? m.feeds_more_activity()
                 : m.feeds_window()}
           </p>
