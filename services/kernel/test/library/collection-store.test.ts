@@ -150,10 +150,13 @@ test('members preserve duplicate subjects, move and page by their ordinal keys',
     expect(third.map(({ id: memberId }) => memberId)).toEqual([id(14)]);
     expect(first[0]!.subjectId).toBe(second[1]!.subjectId);
 
+    const { revision } = (await store.readCollection(client, route, draft.id))!;
     expect(
-      await store.deleteMember(client, route, draft.id, id(14), { ...context, transactionId: id(93) }),
+      await store.deleteMember(client, route, draft.id, id(14), revision, id(15), { ...context, transactionId: id(93) }),
     ).toMatchObject({
       id: id(14),
+      deletionId: id(15),
+      revision: revision + 1,
     });
     expect(await store.readCollection(client, route, draft.id)).toMatchObject({ memberCount: 4 });
   });
