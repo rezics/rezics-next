@@ -93,7 +93,7 @@ const searchFeed = Type.Object(
   closed,
 );
 const nodeId = Type.String({ pattern: '^[A-Za-z0-9_-]{1,64}$' });
-const topicZone = Type.Object(
+const zoneList = Type.Object(
   {
     id: uuid,
     route: Type.String({
@@ -105,13 +105,14 @@ const topicZone = Type.Object(
   },
   closed,
 );
+const zoneFeed = Type.Object({ id: uuid, title, pinned: Type.Boolean(), zone: zoneList }, closed);
 const topicFeed = Type.Object(
   {
     id: uuid,
     title,
     pinned: Type.Boolean(),
     terms: Type.Array(term, { minItems: 1, maxItems: 2 }),
-    zone: Type.Optional(topicZone),
+    zone: Type.Optional(zoneList),
   },
   closed,
 );
@@ -141,6 +142,7 @@ export const sidebarSettingsSchema = Type.Object(
     hiddenBookInterests: Type.Optional(Type.Array(hiddenTerm, { maxItems: 16 })),
     topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
     searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
+    zoneFeeds: Type.Optional(Type.Array(zoneFeed, { maxItems: 32 })),
     bookShelfPins: Type.Optional(Type.Array(uuid, { maxItems: 2, uniqueItems: true })),
     feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
     feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
@@ -236,7 +238,11 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     feedIds.add(id);
   }
   if (
-    feedIds.size + (value.feedMixes?.length ?? 0) + (value.topicFeeds?.length ?? 0) + (value.searchFeeds?.length ?? 0) >
+    feedIds.size +
+      (value.feedMixes?.length ?? 0) +
+      (value.topicFeeds?.length ?? 0) +
+      (value.searchFeeds?.length ?? 0) +
+      (value.zoneFeeds?.length ?? 0) >
     32
   )
     return false;
@@ -276,6 +282,14 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     const query = JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, predicate]);
     if (topics.has(query)) return false;
     topics.add(query);
+    feedIds.add(id);
+  }
+  // The feed follows a named native list. Reopening it must still check the current Zone and node.
+  const lists = new Set<string>();
+  for (const { id, title, zone } of value.zoneFeeds ?? []) {
+    const source = JSON.stringify([zone.id, zone.route, zone.node, zone.group]);
+    if (feedIds.has(id) || !validText(title) || !title.trim() || lists.has(source)) return false;
+    lists.add(source);
     feedIds.add(id);
   }
   const searches = new Set<string>();
