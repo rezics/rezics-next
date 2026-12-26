@@ -12,6 +12,7 @@ import { sourceHash, sourceMarker } from './narrata-source-address';
 import { ruleLabel, ruleText } from './narrata-rule-text';
 import { authorCopy } from './narrata-author-copy';
 import { trialCopy } from './narrata-trial-copy';
+import { translationAttachmentHelp } from './gamebook-release-copy';
 
 export type ReleaseSource = {
   catalogueId: string;
@@ -193,6 +194,9 @@ export function GamebookReleaseSource({
           >
             {copy.source} · <bdi>{selected?.row.title}</bdi>
           </a>
+        )}
+        {link && problem.reason === 'translation_mismatch' && problem.language && (
+          <p className="text-muted-foreground">{translationAttachmentHelp(locale)}</p>
         )}
         <NativeDisclosure label={copy.coordinates}>
           <pre className="text-xs whitespace-pre-wrap">

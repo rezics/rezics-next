@@ -21,7 +21,7 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
 import { chapterEditor } from './chapter-editor';
-import { gamebookReleaseCopy } from './gamebook-release-copy';
+import { translationAttachmentHelp } from './gamebook-release-copy';
 import { focusStoryBlock, sourceMarker } from './narrata-source-address';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
 import {
@@ -679,7 +679,7 @@ function Editor({
                   {alreadyPinned ? copy.pinned : copy.olderPin}
                 </p>
                 {placement.translation && !alreadyPinned ? (
-                  <p className="studio-help">{gamebookReleaseCopy[locale].translationHelp}</p>
+                  <p className="studio-help">{translationAttachmentHelp(locale)}</p>
                 ) : null}
                 {reviewActions}
               </div>

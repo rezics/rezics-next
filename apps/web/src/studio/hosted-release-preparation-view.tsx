@@ -118,6 +118,18 @@ export function HostedReleasePreparationView({
     ? [version.expectedRevisionId, ...(version.expectedPublicationId ? [version.expectedPublicationId] : [])]
     : [];
   const reviewing = state.phase === 'review' || state.phase === 'reviewed';
+  const problem = state.error?.gamebook;
+  const refresh =
+    state.phase !== 'unknown' && !state.running ? (
+      <Button
+        className={control}
+        variant={problem ? 'default' : 'outline'}
+        disabled={state.busy}
+        onClick={() => void visit.refreshReview()}
+      >
+        {copy.refresh}
+      </Button>
+    ) : null;
   const counts =
     progress && progress.stage.state !== 'collecting'
       ? [
@@ -211,7 +223,7 @@ export function HostedReleasePreparationView({
       )}
       <HostedReleaseSelectionView visit={visit} state={state} locale={locale} />
       <section className="space-y-4" aria-busy={state.busy}>
-        {reviewing ? (
+        {reviewing || problem ? (
           state.busy ? (
             <p role="status">{copy.working}</p>
           ) : null
@@ -224,10 +236,10 @@ export function HostedReleasePreparationView({
             <span role={failure ? 'alert' : 'status'}>{state.busy || state.running ? copy.working : message}</span>
           </h2>
         )}
-        {state.error?.gamebook ? (
+        {problem ? (
           <GamebookReleaseError
             locale={locale}
-            problem={state.error.gamebook}
+            problem={problem}
             source={
               version
                 ? {
@@ -245,8 +257,9 @@ export function HostedReleasePreparationView({
             title={(id) => (entryId === id ? entryTitle : undefined)}
           />
         ) : null}
-        {state.error && !failure ? <p role="alert">{copy.unavailable}</p> : null}
+        {state.error && !problem && !failure ? <p role="alert">{copy.unavailable}</p> : null}
         <div className="flex flex-wrap items-start gap-3">
+          {problem ? refresh : null}
           {state.phase === 'review' ? (
             <Button className={control} disabled={state.busy} onClick={visit.confirmReview}>
               {copy.confirm}
@@ -300,16 +313,7 @@ export function HostedReleasePreparationView({
               {copy.cancel}
             </Button>
           ) : null}
-          {state.phase !== 'unknown' && !state.running ? (
-            <Button
-              className={control}
-              variant="outline"
-              disabled={state.busy}
-              onClick={() => void visit.refreshReview()}
-            >
-              {copy.refresh}
-            </Button>
-          ) : null}
+          {!problem ? refresh : null}
         </div>
       </section>
       {version || state.stageId ? (

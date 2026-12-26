@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
@@ -14,9 +15,8 @@ const en = {
   invalid_choice:
     'Check the rules for choices and conditional text. Each decision, option and alternative needs a distinct ID.',
   missing_destination: 'Include the destination chapter or change the choice that leads to it.',
-  translation_mismatch:
-    'Match the default chapter’s decision order, identities, outcomes and rules for choices and conditional text.',
-  translationHelp: 'After saving, attach the new version in Chapter body languages.',
+  translation_mismatch: 'Match the default chapter’s choices, destinations and conditions. The wording can differ.',
+  translationHelp: (section: string) => `After saving, attach the new version in ${section}.`,
 };
 export const gamebookReleaseCopy = {
   en,
@@ -32,8 +32,8 @@ export const gamebookReleaseCopy = {
     blockedEntry: '讀者無法完成第一個選擇。請檢查最少需選幾項以及各選項的條件。',
     invalid_choice: '請檢查選擇與條件文字的規則。決策、選項和替代段落各需獨立的 ID。',
     missing_destination: '請納入目標章節或修改指向該章節的選項。',
-    translation_mismatch: '請讓決策順序、ID、結果、選擇與條件文字規則與預設章節一致。',
-    translationHelp: '儲存後，請在章節語言中連結新版本。',
+    translation_mismatch: '請對照預設章節，確認選項、去向與條件一致。譯文可以不同。',
+    translationHelp: (section: string) => `儲存後，請在「${section}」中連結新版本。`,
   },
   'zh-Hans': {
     enable: '让读者游玩本书',
@@ -47,8 +47,8 @@ export const gamebookReleaseCopy = {
     blockedEntry: '读者无法完成第一个选择。请检查最少要选几项，以及各选项的条件。',
     invalid_choice: '请检查选择与条件文本的规则。决策、选项和替代段落各需独立的 ID。',
     missing_destination: '请包含目标章节或修改指向该章节的选项。',
-    translation_mismatch: '请让决策顺序、ID、结果、选择与条件文本规则与默认章节一致。',
-    translationHelp: '保存后，请在章节语言中关联新版本。',
+    translation_mismatch: '请对照默认章节，确保选项、去向和条件一致。译文可以不同。',
+    translationHelp: (section: string) => `保存后，在“${section}”里关联新版本。`,
   },
   ja: {
     enable: '読者がこの本をプレイできるようにする',
@@ -62,8 +62,8 @@ export const gamebookReleaseCopy = {
     blockedEntry: '最初の選択を完了できません。最低選択数と各選択肢の条件を確認してください。',
     invalid_choice: '選択と条件付き文章のルールを確認し、選択、選択肢、代替文にそれぞれ異なる ID を使ってください。',
     missing_destination: '移動先の章を含めるか、移動先を変更してください。',
-    translation_mismatch: '選択の順序、ID、結果、選択と条件付き文章のルールを既定の章と一致させてください。',
-    translationHelp: '保存後、章の本文言語で新しい版を関連付けてください。',
+    translation_mismatch: '選択肢、移動先、条件を既定の章に合わせてください。文言は変えてかまいません。',
+    translationHelp: (section: string) => `保存後に「${section}」で新しい版を関連付けてください。`,
   },
   ko: {
     enable: '독자가 이 책을 플레이할 수 있도록 허용',
@@ -77,8 +77,8 @@ export const gamebookReleaseCopy = {
     blockedEntry: '독자가 첫 선택을 완료할 수 없습니다. 최소 선택 개수와 각 선택지의 조건을 확인하세요.',
     invalid_choice: '선택과 조건부 문구 규칙을 확인하세요. 각 선택, 선택지와 대체 문구에 고유 ID가 필요합니다.',
     missing_destination: '대상 장을 포함하거나 해당 장으로 이어지는 선택지를 변경하세요.',
-    translation_mismatch: '선택 순서, ID, 결과, 선택 및 조건부 문구 규칙을 기본 장과 일치시키세요.',
-    translationHelp: '저장 후 장 본문 언어에서 새 버전을 연결하세요.',
+    translation_mismatch: '선택지, 이동할 장, 조건을 기본 장과 맞춰 주세요. 문구는 달라도 됩니다.',
+    translationHelp: (section: string) => `저장한 후 ‘${section}’에서 새 버전을 연결하세요.`,
   },
   de: {
     enable: 'Dieses Buch zum Spielen freigeben',
@@ -96,8 +96,8 @@ export const gamebookReleaseCopy = {
       'Prüfe Regeln für Entscheidungen und bedingte Texte. Jede Entscheidung, Option und Alternative braucht eine eigene ID.',
     missing_destination: 'Nimm das Zielkapitel auf oder ändere die Option, die dorthin führt.',
     translation_mismatch:
-      'Gleiche die Reihenfolge, IDs, Folgen und Regeln für Entscheidungen und bedingte Texte mit dem Standardkapitel ab.',
-    translationHelp: 'Ordne nach dem Speichern unter Kapitelsprachen die neue Version zu.',
+      'Gleiche Auswahlmöglichkeiten, Ziele und Bedingungen mit dem Standardkapitel ab. Der Wortlaut darf sich unterscheiden.',
+    translationHelp: (section: string) => `Ordne nach dem Speichern unter „${section}“ die neue Version zu.`,
   },
   fr: {
     enable: 'Permettre de jouer à ce livre',
@@ -114,8 +114,8 @@ export const gamebookReleaseCopy = {
       'Vérifiez les règles des choix et des textes conditionnels. Chaque décision, option et variante doit avoir un identifiant distinct.',
     missing_destination: 'Incluez le chapitre de destination ou modifiez le choix qui y mène.',
     translation_mismatch:
-      'Reprenez l’ordre, les identifiants, les résultats et les règles des choix et des textes conditionnels du chapitre par défaut.',
-    translationHelp: 'Après avoir enregistré, associez la nouvelle version dans les langues du chapitre.',
+      'Vérifiez que les choix, les destinations et les conditions correspondent au chapitre par défaut. La formulation peut varier.',
+    translationHelp: (section: string) => `Après avoir enregistré, associez la nouvelle version dans « ${section} ».`,
   },
   es: {
     enable: 'Permitir que los lectores jueguen con este libro',
@@ -131,7 +131,11 @@ export const gamebookReleaseCopy = {
       'Revisa las reglas de decisión y texto condicional. Cada decisión, opción y alternativa necesita un ID único.',
     missing_destination: 'Incluye el capítulo de destino o cambia la opción que lleva a él.',
     translation_mismatch:
-      'Conserva el orden, los ID, los resultados y las reglas de las decisiones y el texto condicional del capítulo predeterminado.',
-    translationHelp: 'Tras guardar, vincula la nueva versión en los idiomas del capítulo.',
+      'Comprueba que las opciones, los destinos y las condiciones coincidan con el capítulo predeterminado. El texto puede variar.',
+    translationHelp: (section: string) => `Tras guardar, vincula la nueva versión en «${section}».`,
   },
 } satisfies Record<Locale, typeof en>;
+
+export function translationAttachmentHelp(locale: Locale) {
+  return gamebookReleaseCopy[locale].translationHelp(m.studio_book_language_heading({}, { locale }));
+}
