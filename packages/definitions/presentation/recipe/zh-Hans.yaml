@@ -11,9 +11,9 @@ inverseProperties:
 libraryProfiles:
   recipe.cooking:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想做'
+      in_progress: '正在做'
+      completed: '做过'
       paused: '暂停'
       dropped: '放弃'
     units:

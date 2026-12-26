@@ -305,7 +305,7 @@ test(
       const slot = librarySlot(page);
       const select = stateControl(slot);
       expect(await select.innerText()).toContain('Add to library');
-      expect(await select.innerText()).not.toContain('Planned');
+      expect(await select.innerText()).not.toContain('Want to watch');
       expect(await slot.getByRole('button', { name: 'Save', exact: true }).count()).toBe(0);
       expect(await slot.getByRole('button', { name: 'Clear', exact: true }).count()).toBe(0);
       await select.click();
@@ -319,7 +319,7 @@ test(
       ).toBe(false);
       expect(await page.getByRole('option', { name: 'Remove from library', exact: true }).count()).toBe(0);
       holdEntryWrite();
-      await page.getByRole('option', { name: 'In progress', exact: true }).click();
+      await page.getByRole('option', { name: 'Currently watching', exact: true }).click();
       expect(await slot.locator('[data-entry-state-review-card], [data-entry-removal-trigger]').count()).toBe(0);
       // The control can show busy before the kernel records the write, so wait for both.
       await eventually(async () => {
@@ -332,7 +332,7 @@ test(
         async () =>
           libraryEntry?.state === 'in_progress' &&
           libraryEntry.revision === 1 &&
-          (await select.innerText()).includes('In progress') &&
+          (await select.innerText()).includes('Currently watching') &&
           (await select.getAttribute('aria-busy')) !== 'true' &&
           !(await select.isDisabled()),
       );
@@ -357,7 +357,7 @@ test(
     try {
       const slot = librarySlot(page);
       const select = stateControl(slot);
-      expect(await select.innerText()).toContain('Planned');
+      expect(await select.innerText()).toContain('Want to watch');
       expect(await select.innerText()).not.toContain('Add to library');
       expect(await slot.getByRole('button', { name: 'Save', exact: true }).count()).toBe(0);
       expect(await slot.getByRole('button', { name: 'Clear', exact: true }).count()).toBe(0);
@@ -370,7 +370,7 @@ test(
           (await slot.getByRole('alert').innerText()) === 'This part of REZICS is not open yet.',
       );
       expect(libraryEntry).toMatchObject({ state: 'planned', revision: 1 });
-      expect(await select.innerText()).toContain('Planned');
+      expect(await select.innerText()).toContain('Want to watch');
       expect(await select.innerText()).not.toContain('Dropped');
       const refused = calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)!;
       expect(refused.body).toEqual({ state: 'dropped', revision: 1 });
@@ -387,12 +387,12 @@ test(
       await pick(page, select, 'Dropped');
       expect(await slot.locator('[data-entry-state-review-card]').count()).toBe(0);
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
-      await pick(page, select, 'In progress');
+      await pick(page, select, 'Currently watching');
       await eventually(
         async () =>
           libraryEntry?.state === 'in_progress' &&
           libraryEntry.revision === 3 &&
-          (await select.innerText()).includes('In progress'),
+          (await select.innerText()).includes('Currently watching'),
       );
       const put = calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)!;
       expect(put.key).toMatch(/^"[0-9a-f-]{36}"$/i);
@@ -408,7 +408,7 @@ test(
       libraryEntry = { ...libraryEntry!, state: 'completed', revision: 8, updatedAt: stamp };
       calls.length = 0;
       await pick(page, select, 'Paused');
-      await eventually(async () => (await select.innerText()).includes('Completed'));
+      await eventually(async () => (await select.innerText()).includes('Watched'));
       expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
         `PUT /v1/libraryEntries/${subjectId}`,
         `GET /v1/libraryEntries/${subjectId}`,
@@ -425,10 +425,10 @@ test(
       await page.getByRole('heading', { name: 'Manage viewing status' }).waitFor();
       expect(new URL(page.url()).pathname).toBe(`/en/library/entries/${subjectId}`);
       expect(await slot.locator('[data-add-to-collection]').count()).toBe(0);
-      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Completed');
+      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Watched');
       await pick(page, select, 'Paused');
       expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
-      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Completed');
+      expect(await slot.locator('[data-library-entry-state]').innerText()).toBe('Watched');
       await slot.getByRole('button', { name: 'Save changes', exact: true }).click();
       await eventually(async () => libraryEntry?.state === 'paused' && libraryEntry.revision === 9);
       await eventually(async () => (await slot.locator('[data-library-entry-state]').innerText()) === 'Paused');

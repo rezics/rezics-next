@@ -360,7 +360,7 @@ test(
       calls.length = 0;
       await page.getByRole('button', { name: m.library_entry_actions({ title: 'Zebra story' }) }).click();
       await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
-      await page.getByRole('menuitemradio', { name: 'Completed' }).click();
+      await page.getByRole('menuitemradio', { name: 'Read', exact: true }).click();
       await closeMenus(page);
       await eventually(() =>
         calls.some((call) => call.method === 'GET' && call.path === `/v1/libraryEntries/${id(13)}`),
@@ -397,7 +397,7 @@ test(
     const listed = await open('/en/library?state=completed&layout=list', await alice());
     try {
       const row = listed.locator('main li').filter({ hasText: 'Moon story' });
-      const state = row.getByRole('link', { name: m.library_state_completed() });
+      const state = row.getByRole('link', { name: 'Read', exact: true });
       expect(Object.fromEntries(params((await state.getAttribute('href'))!))).toMatchObject({
         state: 'completed',
         layout: 'list',

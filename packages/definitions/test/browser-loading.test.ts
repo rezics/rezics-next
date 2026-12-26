@@ -44,7 +44,9 @@ test('the display vocabulary preserves current states, legacy fallback and untru
   expect(libraryDisplayLabels(projected, 'schema:Book', original.id)).toEqual(changed.labels);
   expect(libraryDisplayLabels(projected, 'schema:Book', extra.id)).toEqual(extra.labels);
   expect(libraryDisplayLabels(projected, 'constructor', extra.id)).toBeUndefined();
-  expect(libraryDisplayLabels(projected, 'schema:Movie', original.id)).toEqual(original.labels);
+  expect(libraryDisplayLabels(projected, 'schema:Movie', original.id)?.en).toBe('Want to watch');
+  expect(bundledLibraryStateLabels('schema:Book', 'planned')?.['zh-Hant']).toBe('想讀');
+  expect(bundledLibraryStateLabels('schema:VideoGame', 'completed')?.['zh-Hant']).toBe('玩過');
   const legacy = release.libraryProfiles!['legacy-fixed-v1']!.entryStateSet!.states[1]!;
   expect(libraryDisplayLabels(projected, 'schema:Book', legacy.id)).toEqual(legacy.labels);
 });
