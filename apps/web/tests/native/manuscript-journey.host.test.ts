@@ -12,6 +12,7 @@ import { bundledWebFixtureTimeoutMs } from './stack.ts';
 import { reviewPilot, writePilot } from './gamebook-pilot.ts';
 import { readAcrossDevices } from './gamebook-devices.ts';
 import { compareEditions } from './gamebook-scale.ts';
+import { reopenAfterWithdrawal } from './gamebook-disclosure.ts';
 
 // The manuscript journey keeps three distinct decisions observable in the mounted Studio.
 // Saving a document leaves the outline alone. Placing a version leaves the release alone.
@@ -333,23 +334,32 @@ nativeTest(
   lifecycle,
 );
 
-nativeTest(
-  'Gamebook V1 opens a thousand chapters and a long story without downloading either collection',
-  720_000,
-  async () => {
-    const { auth } = fixture;
-    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
-    const page = author.continueOnPage();
-    try {
-      const { opening } = await createBook(page, 'The night timetable');
-      await publishOpening(page, opening.catalogueId);
-      await compareEditions(fixture, opening.catalogueId);
-    } finally {
-      await author.context.close();
-    }
-  },
-  lifecycle,
-);
+for (const [description, title, timeout, observe] of [
+  ['protects a reused Post before and after an interrupted save', 'Lost letters', 240_000, reopenAfterWithdrawal],
+  [
+    'opens a thousand chapters and a long story without downloading either collection',
+    'The night timetable',
+    720_000,
+    compareEditions,
+  ],
+] as const)
+  nativeTest(
+    'Gamebook V1 ' + description,
+    timeout,
+    async () => {
+      const { auth } = fixture;
+      const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+      const page = author.continueOnPage();
+      try {
+        const { opening } = await createBook(page, title);
+        await publishOpening(page, opening.catalogueId);
+        await observe(fixture, opening.catalogueId);
+      } finally {
+        await author.context.close();
+      }
+    },
+    lifecycle,
+  );
 
 nativeTest(
   'Studio can deliberately select a private Post but its bytes require live exact consent',
