@@ -471,8 +471,7 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
           id: club.realm.contextId,
           population: { kind: 'realm' as const, id: club.realm.realmId, title: visit.title ?? club.realm.title },
         });
-  // A repeat selection can recover independently of a refused review leaf.
-  if (visit?.fallback) visit.fallback = false;
+  // Canonical redirects and repeated reads of the same fixture must agree on publication.
   const { pageRead } = await import('../fake');
   const response = await pageRead(demoFixtures as unknown as Fixtures, request.clone() as Request);
   const page = (await response.json()) as SubjectPageData;

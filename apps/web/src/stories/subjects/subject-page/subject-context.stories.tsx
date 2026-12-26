@@ -12,7 +12,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import recording from '../../../kernel/recorded/subject-page.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
 import { communityAuthor, prepareNovelClubReading } from '../../../kernel/fake/subject-community';
-import { PageStory, PatternStory, pagePaths } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 
 /** Constructed caller states reuse recorded subject values and delivered Realm metadata; they assert no grant. */
 function reading(fallback = false): SubjectPageData {
@@ -49,12 +49,14 @@ const scenarios = {
 };
 
 function ContextPage({ scenario }: { scenario?: keyof typeof scenarios }) {
+  const locale = getLocale();
+  const entry = subjectHref({ id: recording.subject, label: subjectPageTitle(reading(), locale) }, locale).href;
   return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
       accountId={communityAuthor.id}
-      path={scenario ? pagePaths.subject + '?realm=' + realmRecording.realm.realmId : pagePaths.subject}
+      path={scenario ? entry + '?realm=' + realmRecording.realm.realmId : entry}
       {...(scenario ? { prepareFixture: scenarios[scenario] } : {})}
       ratingsFixture={scenario === 'long' ? 'subject-ratings-global' : 'subject-ratings-realms'}
       previewNewTabs
@@ -164,7 +166,8 @@ export const SelectedRealm: Story = {
       { id: recording.subject, label: subjectPageTitle(reading(), getLocale()) },
       getLocale(),
     ).href;
-    await expect(context.getByRole('link', { name: m.subject_context_switch_global() })).toHaveAttribute('href', book);
+    const global = context.getByRole('link', { name: m.subject_context_switch_global() });
+    await expect(decodeURI(global.getAttribute('href')!)).toBe(book);
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="work-rating-panel"]')).toHaveAttribute('data-source', realmId),
     );
