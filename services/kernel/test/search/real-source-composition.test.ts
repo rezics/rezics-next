@@ -163,6 +163,20 @@ test('independent search factories use the real default semantic worker and rele
     () => search(originalDriver, text, { filter }),
     (response) => ids(response).includes(originalBook.id),
   );
+  // The public Books request cannot ask for arbitrary properties. It still carries the current
+  // creator's own destination and label, even on the single-candidate terms path.
+  const catalogue = await search(originalDriver, text, {
+    filter: { type: { in: ['schema:Book'] } },
+    descriptions: true,
+    languages: ['en'],
+  });
+  expect(ids(catalogue)).toEqual([originalBook.id]);
+  expect(catalogue.body.subjects).toMatchObject([
+    {
+      id: originalBook.id,
+      facts: { 'schema:author': [{ kind: 'item', id: author.id, labels: { en: `${text} author` } }] },
+    },
+  ]);
   for (const persona of ['anonymous', 'editor'] as const) {
     const closed = await basicDriver.request(persona, 'POST', '/v1/subjects:search', { text, filter });
     expect(closed.status).toBe(403);
