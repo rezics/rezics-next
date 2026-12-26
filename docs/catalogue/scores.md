@@ -18,8 +18,15 @@ The named members are the population for that figure. Following the community or
 does not establish that your vote counts in that population. An admitted question can have zero ratings.
 Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
 Reopen that question to edit or confirm a clear. The cover keeps the separate overall rating.
-For example, 8.5/10 for a book and 4/4 for a question about its translation can coexist. A question
-defined for a specific release belongs on that release.
+For example, 8.5/10 for a book and 4/4 for how distinct its two narrators sound can coexist.
+
+To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
+ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
+Use the current Realm or choose a community you have joined. Select an active release question
+whose wording fits this version. A page can have no matching questions even when another page follows.
+Realm managers maintain these questions under Publishing. The directory can span books and software.
+Return to the same edition or release, community and question to reopen the answer. A title match
+never transfers a vote between versions.
 
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
@@ -154,10 +161,16 @@ expresses whether that tag fits. Catalogue correction stays with the original st
 whole-work provider scores stay with Ratings.
 
 Show a short Concept reference when different Concepts have the same name. A repeated Concept on the
-same property keeps a separate assertion reference for each occurrence. Open the Concept to inspect its
-definition and scheme membership. The work summary cannot supply a scheme from the label alone.
-Keep the source weight and citation beside the originating tag. Association and provenance opens the exact
-value explanation, Changes and the original references supplied by this reading.
+same property keeps a separate assertion reference for each occurrence. The name opens the full Concept.
+During assessment, **Definition and schemes** reads only the selected original Concept on request. It shows
+the supplied definition and readable scheme names after checking each membership against the current
+spoiler preference. The [Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md)
+owns that disclosure. Closing the dialog returns focus to its button and retains the unsent assessment
+in the original form. Changing the reader or association retires the inspection and its pending response.
+
+Keep the source weight and citation beside the originating tag. **Inspect this association** opens the
+original statement's value explanation. Changes and the original references remain under Association
+and provenance.
 
 Association identity binds subject, candidate (`associationId`), released property, concept target, Global
 context, qualifier key (including spoiler) and supplied statement release and revision. Wait for the reader's

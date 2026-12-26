@@ -138,6 +138,13 @@ The standard observation header and script-free cover form stay specific to the 
 See [the two-question book example](../../stories/book/works/ratings-and-reviews.stories.tsx)
 and [source and target cases](../../../tests/work-rating-sources.test.ts).
 
+[Edition and software release details](release-ratings.tsx) use the same dialog and command.
+The [Realm directory](release-question-options.ts) supplies active release questions for explicit
+selection. A joined community is a discovery path. The native reader, question, target and vote
+grants still decide each operation. Verify the exact original `bf:Instance` or `rezics:SoftwareRelease`
+against both Subject and summary. Keep Work configuration, review citations and the standard
+question separate. See [same-title examples](../../stories/subjects/library-and-rating/release-ratings.stories.tsx).
+
 The human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and
 expandable evidence. Imported failures and retries remain visible independently of publication explanations.
