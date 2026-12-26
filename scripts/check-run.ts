@@ -86,9 +86,6 @@ import {
 } from './check-output-tree.ts';
 import { environmentCommandIsSafe, performanceHosts } from './check-placement.ts';
 import { abandonUnpublishedCheckGit, hasCheckGitPublicationJournals } from './check-git.ts';
-import { nativeUnitContext } from '../tools/goal/src/native-unit-context.ts';
-import { observeNativeUnitContext } from '../tools/goal/src/native-units.ts';
-import { recordNativeUnitSourceObservation } from '../tools/goal/src/native-unit-provenance.ts';
 import {
   acceptCheckRunPhysicalCleanup,
   allocateCheckRunPhysical,
@@ -456,7 +453,6 @@ export async function prepareCandidateSnapshot(
   scratchParent?: string,
   excludedInputs: readonly string[] = [],
   allocation?: { workspace: string; scratch: string },
-  mode: 'working' | 'committed' = 'working',
 ): Promise<CandidateSnapshot> {
   const declarations = [...excludedInputs];
   excludedInputs = outputTreeInputExclusions(excludedInputs);
@@ -465,21 +461,16 @@ export async function prepareCandidateSnapshot(
   if (repositoryRoot !== root)
     throw new CheckRunUnavailable(`check-run: --workspace must be the candidate Git root (received ${root})`);
   const head = git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
-  const revisionMatches =
-    mode === 'committed'
-      ? Bun.spawnSync(['git', '-C', root, 'merge-base', '--is-ancestor', sourceRevision, head]).exitCode === 0
-      : head === sourceRevision;
-  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sourceRevision) || !revisionMatches)
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sourceRevision) || head !== sourceRevision)
     throw new CheckRunUnavailable(
       `check-run: source revision mismatch (requested ${sourceRevision}, candidate ${head})`,
     );
-  if (mode === 'working') assertCandidateInputs(root, excludedInputs);
-  const callerFiles = workspaceFiles(root);
-  let files = mode === 'working' ? callerFiles : [];
+  assertCandidateInputs(root, excludedInputs);
+  const files = workspaceFiles(root);
   const preservesSource = (path: string) =>
     !path.startsWith('.temp/') &&
     path !== '.temp' &&
-    (path === KERNEL_CLIENT_OUTPUT.root || callerFiles.some((file) => file === path || file.startsWith(`${path}/`)));
+    (path === KERNEL_CLIENT_OUTPUT.root || files.some((file) => file === path || file.startsWith(`${path}/`)));
   const priorOutputs = captureArtifactPublicationState(root, declarations);
   assertArtifactPublicationState(root, priorOutputs);
   // Transient proof must disappear before an accepted attempt can fail setup or transport.
@@ -491,9 +482,8 @@ export async function prepareCandidateSnapshot(
     ...entry,
     source: preservesSource(entry.path),
   }));
-  const beforeFingerprint = mode === 'working' ? await inputFingerprint(root, files, excludedInputs) : null;
-  const indexTree =
-    mode === 'working' ? candidateIndexTree(root, head) : git(root, ['rev-parse', `${sourceRevision}^{tree}`]);
+  const beforeFingerprint = await inputFingerprint(root, files, excludedInputs);
+  const indexTree = candidateIndexTree(root, head);
   const baseFiles = gitList(root, ['ls-tree', '-rz', '--name-only', sourceRevision]);
   const scratchBase = scratchParent ?? join(root, '.temp');
   mkdirSync(scratchBase, { recursive: true, mode: 0o700 });
@@ -522,24 +512,10 @@ export async function prepareCandidateSnapshot(
         `check-run: candidate worktree preparation failed: ${add.stderr.toString().trim()}`,
       );
     worktreeRegistered = true;
-    if (mode === 'committed') files = workspaceFiles(frozen);
     const selected = new Set(files);
     for (const tracked of baseFiles) if (!selected.has(tracked)) removeCandidateFile(frozen, tracked);
     for (const excluded of excludedInputs) removeCandidateFile(frozen, excluded);
-    if (mode === 'committed' && declarations.length && head === sourceRevision) {
-      // Git creates the frozen checkout under the launcher's umask. For return custody,
-      // retain the caller's existing file permissions without taking any working bytes.
-      for (const file of files) {
-        if (excludedInputs.some((excluded) => file === excluded || file.startsWith(`${excluded}/`))) continue;
-        const original = lstatSync(resolve(root, file), { throwIfNoEntry: false });
-        const target = resolve(frozen, file);
-        const captured = lstatSync(target);
-        // Git uses the owner's execute bit for regular files.
-        if (!original?.isFile() || !captured.isFile() || (original.mode & 0o100) !== (captured.mode & 0o100)) continue;
-        if ((original.mode & 0o777) !== (captured.mode & 0o777)) chmodSync(target, original.mode & 0o777);
-      }
-    }
-    for (const file of mode === 'working' ? files : []) {
+    for (const file of files) {
       if (excludedInputs.some((excluded) => file === excluded || file.startsWith(`${excluded}/`))) continue;
       await copyFrozenInput(root, frozen, file);
     }
@@ -557,9 +533,9 @@ export async function prepareCandidateSnapshot(
       );
     if (!existsSync(frozenIndex)) throw new CheckRunUnavailable('check-run: frozen native index is missing');
     assertCandidateInputs(frozen, excludedInputs);
-    const afterFingerprint = mode === 'working' ? await inputFingerprint(root, files, excludedInputs) : null;
+    const afterFingerprint = await inputFingerprint(root, files, excludedInputs);
     const frozenFingerprint = await inputFingerprint(frozen, workspaceFiles(frozen), excludedInputs);
-    if (mode === 'working' && (beforeFingerprint !== afterFingerprint || beforeFingerprint !== frozenFingerprint))
+    if (beforeFingerprint !== afterFingerprint || beforeFingerprint !== frozenFingerprint)
       throw new CheckRunUnavailable('check-run: candidate source changed while preparing its frozen snapshot');
     assertArtifactPublicationState(root, callerOutputs);
     writeFileSync(
@@ -607,6 +583,8 @@ export function readEnvironmentFile(file: string, workspace: string): Record<str
   for (const [name, item] of entries) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || typeof item !== 'string' || item.includes('\0'))
       throw new Error(`--env-file has an invalid string value for ${name}`);
+    if (name.startsWith('REZICS_NATIVE_UNIT_'))
+      throw new CheckRunUnavailable('check-run: unsupported native unit context');
     // Host-local, placement and session values never travel to the check host; they are dropped, not refused, so an
     // inherited login environment cannot make a check unavailable. Explicit --env-file may keep KERNEL_CHECK_AFFECTED;
     // Web ambient routing omits every KERNEL_CHECK_ name and does not write this exception.
@@ -2640,11 +2618,8 @@ async function prepareFinalRun(
   snapshotAllocation?: { workspace: string; scratch: string },
 ): Promise<PreparedFinalRun> {
   const candidateRoot = absoluteDirectory(args.workspace, '--workspace');
-  if (candidateRoot === trustedRoot) {
-    const unit = observeNativeUnitContext(readEnvironmentFile(args.envFile, candidateRoot));
-    if (!unit || realpathSync(unit.worktree) !== realpathSync(candidateRoot))
-      throw new CheckRunUnavailable('check-run: trusted driver root and candidate workspace must be separate');
-  }
+  if (realpathSync(candidateRoot) === realpathSync(trustedRoot))
+    throw new CheckRunUnavailable('check-run: trusted driver root and candidate workspace must be separate');
   if (!isAbsolute(args.hosts)) throw new Error('--hosts must name an absolute JSON file');
   const hostsFile = resolve(args.hosts);
   const hostsStats = lstatSync(hostsFile);
@@ -2670,9 +2645,6 @@ async function prepareFinalRun(
     throw new CheckRunUnavailable('check-run: original env prefix changes remote runtime or placement authority');
   const sourceRevision = args.sourceRevision;
   const originalEnvironment = readEnvironmentFile(args.envFile, candidateRoot);
-  const unit = nativeUnitContext(originalEnvironment);
-  if (unit && unit.sourceRevision !== sourceRevision)
-    throw new CheckRunUnavailable('check-run: native unit source revision differs from its registered checkpoint');
   const frozenArgs = [...args.command];
   const receiptChannel = includeReceiptChannel ? parseReceiptChannel(processEnvironment) : undefined;
   if (receiptChannel && !receiptChannel.invocationId)
@@ -2686,7 +2658,6 @@ async function prepareFinalRun(
     join(trustedRoot, '.temp'),
     returns,
     snapshotAllocation,
-    unit ? 'committed' : 'working',
   );
   try {
     const overlay = resolveEnvironmentFileSettings(originalEnvironment, candidateRoot, snapshot.workspace, cwd);
@@ -2712,7 +2683,6 @@ async function prepareFinalRun(
       )
       .digest('hex');
     const binding: CheckRunInvocationBinding = {
-      ...(unit ? { sourceMode: 'committed' as const } : {}),
       sourceRevision,
       indexTree: snapshot.indexTree,
       sourceSha256: snapshot.sourceHash,
@@ -2764,11 +2734,8 @@ async function runCheckLegacy(
 ): Promise<number> {
   const trustedRoot = resolve(import.meta.dir, '..');
   const candidateRoot = absoluteDirectory(args.workspace, '--workspace');
-  if (resolve(candidateRoot) === trustedRoot) {
-    const unit = observeNativeUnitContext(readEnvironmentFile(args.envFile, candidateRoot));
-    if (!unit || realpathSync(unit.worktree) !== realpathSync(candidateRoot))
-      throw new CheckRunUnavailable('check-run: trusted driver root and candidate workspace must be separate');
-  }
+  if (realpathSync(candidateRoot) === realpathSync(trustedRoot))
+    throw new CheckRunUnavailable('check-run: trusted driver root and candidate workspace must be separate');
   if (!isAbsolute(args.hosts)) throw new Error('--hosts must name an absolute JSON file');
   const hostsFile = resolve(args.hosts);
   if (!existsSync(hostsFile) || !lstatSync(hostsFile).isFile())
@@ -2794,7 +2761,6 @@ async function runCheckLegacy(
     throw new CheckRunUnavailable('check-run: original env prefix changes remote runtime or placement authority');
   const sourceRevision = args.sourceRevision;
   const originalEnvironment = readEnvironmentFile(args.envFile, candidateRoot);
-  const unit = nativeUnitContext(originalEnvironment);
   const frozenArgs = [...args.command];
   const cancellation: ExecutionCancellation | undefined = executionCancellationFromEnvironment(processEnvironment);
   const receiptChannel = parseReceiptChannel(processEnvironment);
@@ -2808,7 +2774,6 @@ async function runCheckLegacy(
     join(trustedRoot, '.temp'),
     returns,
     undefined,
-    unit ? 'committed' : 'working',
   );
   const receiptNonce = receiptChannel?.nonce;
   const writeReceipt = dependencies.receiptWriter ?? receiptChannel?.write;
@@ -2916,7 +2881,7 @@ async function runCheckLegacy(
             checkpoint: (outputs) =>
               checkpointCallerReturns(snapshot, candidateRoot, returns, receivedReceipt!.run, outputs),
             validateSource: async () => {
-              if (!(await settlementSourceMatches(candidateRoot, snapshot, returns, Boolean(unit))))
+              if (!(await settlementSourceMatches(candidateRoot, snapshot, returns, false)))
                 throw new CheckRunUnavailable('check-run: source changed before return publication');
             },
           },
@@ -2963,7 +2928,7 @@ async function runCheckLegacy(
     else outcome = 1;
   } finally {
     try {
-      if (!(await settlementSourceMatches(candidateRoot, snapshot, returns, Boolean(unit))))
+      if (!(await settlementSourceMatches(candidateRoot, snapshot, returns, false)))
         throw new CheckRunUnavailable('check-run: candidate or frozen source changed while the remote run was active');
     } catch (error) {
       runFailure ??= error;
@@ -3632,12 +3597,6 @@ async function runCheckWithFinalSettlement(
         writer ? 'delivered' : 'not-required',
         stateOptions,
       );
-      recordNativeUnitSourceObservation(
-        prepared.originalEnvironment,
-        finalRecord,
-        receivedReceipt,
-        prepared.requestedPriority,
-      );
     } catch (error) {
       runFailure ??= error;
       if (finalRecord?.final && finalRecord.finalCustody?.delivery === 'pending') {
@@ -3800,7 +3759,8 @@ async function validatePreparedAuthorities(
   if (
     !isAbsolute(state.hostsFile) ||
     !isAbsolute(state.args.envFile) ||
-    (state.candidateRoot === trustedRoot && !observeNativeUnitContext(state.originalEnvironment)) ||
+    realpathSync(state.candidateRoot) === realpathSync(trustedRoot) ||
+    record.binding.sourceMode !== undefined ||
     !record.snapshot ||
     !record.candidateWorkspace
   )
@@ -3823,10 +3783,7 @@ async function validatePreparedAuthorities(
     throw new CheckRunUnavailable('check-run: host configuration changed after preparation');
   if (closureHash !== record.binding.producerClosureSha256)
     throw new CheckRunUnavailable('check-run: trusted producer closure changed after preparation');
-  if (
-    (!record.binding.sourceMode && currentFingerprint !== record.binding.sourceSha256) ||
-    frozenFingerprint !== record.binding.sourceSha256
-  )
+  if (currentFingerprint !== record.binding.sourceSha256 || frozenFingerprint !== record.binding.sourceSha256)
     throw new CheckRunUnavailable('check-run: candidate or frozen input changed after preparation');
   const currentEnvironment = readEnvironmentFile(state.args.envFile, state.candidateRoot);
   const semanticEnvironmentSha256 = createHash('sha256')

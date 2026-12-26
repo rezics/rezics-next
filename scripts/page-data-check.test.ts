@@ -334,7 +334,11 @@ test('pointer, items, origin and redaction validate only outside input', () => {
 
 test('CLI requires the web and kernel origins', () => {
   expect(() => parseArgs([])).toThrow('--base-url');
-  const args = parseArgs(['--base-url', 'http://127.0.0.1:3000', '--kernel', 'http://127.0.0.1:4100']);
+  const origins = ['--base-url', 'http://127.0.0.1:3000', '--kernel', 'http://127.0.0.1:4100'];
+  const args = parseArgs(origins);
+  expect(args.seedArtifactPath).toBeUndefined();
+  const artifact = '.temp/cross-media-seed/result.json';
+  expect(parseArgs([...origins, '--seed-artifact', artifact]).seedArtifactPath).toBe(artifact);
   expect(args.baseUrl).toBe('http://127.0.0.1:3000');
   expect(args.kernel).toBe('http://127.0.0.1:4100');
 });

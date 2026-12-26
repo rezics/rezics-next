@@ -1,5 +1,4 @@
-// Parser-free part of the architecture tooling: control-plane prompts read the module map without loading
-// oxc-parser, which older worktrees may not have installed.
+// Reading a checked-in module map does not require the source parser.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ArchitectureManifest, ArchitectureModule, ModuleKind } from './architecture.ts';

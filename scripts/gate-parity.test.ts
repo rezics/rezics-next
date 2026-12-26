@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { copyCheckDriver } from './test-support/check-driver.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const remoteCheck = join(repository, 'scripts/remote-check.ts');
@@ -156,15 +157,11 @@ function createGateRepository(label: string): {
 } {
   const root = mkdtempSync(join(repository, `.temp/gate-parity-${label}-`));
   fixtureRoots.push(root);
-  mkdirSync(join(root, 'scripts/check-host'), { recursive: true });
   mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
   mkdirSync(join(root, 'apps/pass'), { recursive: true });
   mkdirSync(join(root, 'apps/fail'), { recursive: true });
   mkdirSync(join(root, 'apps/solo'), { recursive: true });
-  for (const file of ['gate.ts', 'remote-check.ts', 'check-git.ts', 'test-lanes.ts', 'stack-lease.ts']) {
-    cpSync(join(repository, 'scripts', file), join(root, 'scripts', file));
-  }
-  cpSync(join(repository, 'scripts/check-host/docker'), join(root, 'scripts/check-host/docker'));
+  copyCheckDriver(root, true);
 
   const rootPackage = JSON.parse(readFileSync(join(repository, 'package.json'), 'utf8')) as {
     packageManager: string;

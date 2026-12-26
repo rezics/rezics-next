@@ -48,7 +48,7 @@ remain available. Review dynamic values, imported styles, prop spreads and CSS s
 
 ## Page data check
 
-Run `bun scripts/page-data-check.ts --base-url <web> --kernel <kernel> [--auth-origin <auth>] [--database-url <seed-db>]`.
+Run `bun scripts/page-data-check.ts --base-url <web> --kernel <kernel> [--auth-origin <auth>] [--database-url <seed-db>] [--seed-artifact <file>]`.
 The checker opens the complete manifest in `scripts/page-data-sections.json`; each browser section is paired with the
 native response made as the same anonymous or signed-in persona. It prints `page persona section CLASS`. DATA means
 the settled reader renders native data; EMPTY means the native list and settled reader are empty without SQL proof
@@ -86,8 +86,7 @@ browser action ran. The manifest selectors and shared readiness deadline stay un
 The bounded Chromium fixture suite is `bun test scripts/page-data-check.test.ts`. It covers redirect recovery,
 delayed unrelated resources, context replacement, independently unready sections, redirect deadline expiry, target
 loss and the distinction between genuine empty content and an unrun reader. The fixture uses local Web and Kernel
-HTTP endpoints and read-only SQL-count stubs; original native integration acceptance remains a separate controller
-cycle. The readiness regression pins a settled native 200 alongside a pending browser ServerFn request, a present
+HTTP endpoints and read-only SQL-count stubs. Native integration requires a separate live run. The readiness regression pins a settled native 200 alongside a pending browser ServerFn request, a present
 busy reader, a missing selected section after Home mount, an unobserved Home mount notification, and a browser action
 that never started.
 
@@ -103,8 +102,10 @@ the visible form and returned session; the fresh-stack fixture reuses the same h
 Run only the focused selection with `bun test scripts/page-data-check.test.ts --test-name-pattern 'member browser'`;
 this selection creates no seed, database or native authorization grant. Full live-stack acceptance remains separate.
 
-Decision: seeded subject pages bind only by their declared provider source key and expected native type from the
-owned `page-data-stack` worktree's `.temp/cross-media-seed/result.json`. One resolved subject ID drives the browser
+For a standalone run, pass `--seed-artifact` with the cross-media seed result for the database under inspection.
+The default is `../page-data-stack/.temp/cross-media-seed/result.json` relative to the repository root.
+Seeded subject pages bind only by their declared provider source key and expected native type.
+One resolved subject ID drives the browser
 route, native path/body and SQL parameters. Missing, malformed, ambiguous or wrong-type identities leave the affected
 Web, native and SQL probes unrun with the provider, source key, expected type, artifact and reason recorded; these are
 UNAVAILABLE observations, not product 404s. The checker reads source records from `readings` and VNDB tags from
@@ -135,7 +136,7 @@ five minutes.
 
 ## Check hosts
 
-The Kernel migration filename preflight runs during worker-check admission before its budget stamp or upload, using
+The Kernel migration preflight runs during worker-check admission before launch or upload, using
 the exact checkout's Kernel `check`, `test` and `typecheck` entrypoints. Its policy and receiver-side validation are
 owned by [Compiler entrypoint placement](../docs/development/compiler-check-placement.md).
 
@@ -148,20 +149,16 @@ published; it needs no global host installation. Preparation verifies the public
 and ignores Bun store copies of the same package. Result-wait test clients and run heartbeat SSH children are reaped
 before their owned fixtures or remote directories are removed. Only one heartbeat channel may be outstanding.
 
-After integration, append `--acceptance` to retain the original live root relation, Home and VN Realm walks and Auth native/browser suites.
-Each native suite prepares its own development database, without an inherited compiler URL overriding its generated
-environment. Ratings' existing native-walk opt-in remains explicit; a skipped walk establishes no native acceptance.
-Ordinary landing verification typechecks each changed workspace. The combined unit selection and `--acceptance`
-native/browser/root suites run after landing:
+The optional `--acceptance` selection includes live root relation, Home and VN Realm walks and Auth native/browser
+suites. Each native suite prepares its own development database, without an inherited compiler URL overriding its
+generated environment. Ratings' native walk requires explicit opt-in. Missing or skipped observations provide no
+acceptance evidence.
 
-```sh
-bun scripts/worker-check.ts -- sh -c 'bun run --cwd services/kernel typecheck; s=$?; bun run --cwd services/auth typecheck || s=1; bun run --cwd apps/web typecheck || s=1; exit $s'
-```
-
-`bun scripts/check-startup.ts` remains the owning combined wrapper for compiler-database, remote-check, lifetime,
-walk, placement and Auth composition. Worker attempts that mix those tests into the landing typecheck wrapper are
-refused before upload, except urgent briefs whose host-run budget is off. Infrastructure 75, absent results, skips
-and budget refusal never establish a typing pass.
+When investigating a compiler failure, keep its original workspace command and status. For example, start a Kernel
+typecheck with `bun scripts/worker-check.ts -- bun run --cwd services/kernel typecheck` and use
+`bun scripts/worker-check.ts --wait <id>` for that same run. The wrapper records the owning compiler's input inventory
+and exit status under `.temp/goal/checks/typing-inputs/<physical-run-id>.json` when available. Missing receipts,
+infrastructure failures and skipped checks establish no typing pass.
 
 ### Check cost ledger
 
@@ -290,14 +287,20 @@ returned file is merged.
 | Check        | Placement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker       | The shared classifier keeps only proven typecheck, formatter and bounded small-unit commands local. Heavy and unknown commands use the performance hosts; `--local`, off markers and learned memory weight cannot force local execution. Missing hosts and remote transport failure return nonzero without local replay.                                                                                                                                                                            |
-| Kernel       | Kernel checks and ordinary SQL-mapped typechecks use hosts a/b. The dev train's serial prelanding root typecheck runs on the train host and reuses compiler state from the prior dev commit; state is keyed by candidate commit and compiler/schema inputs and is published only after typecheck and database cleanup succeed.                                                                                                                                                                      |
+| Kernel       | Kernel checks and ordinary SQL-mapped typechecks use performance hosts. Explicit local landing typechecks require both dev and candidate revisions. |
 | Auth service | `bun run --cwd services/auth check [files...]` places schema checks, compiler, quality tools and tests through `stackRun`. Its explicit `--tests-only <test-files...>` form requires selected existing test files and keeps the same placement, database setup, test lanes and cleanup while skipping compiler, lint and format. `bun run --cwd services/auth typecheck` follows the kernel typecheck placement rule above, using a throwaway migrated Auth database when `DATABASE_URL` is absent. |
 | Browser      | The isolated runners in `apps/auth` and `apps/web` use the shared placement layer. The web check returns its browser report. UI browser tests in `packages/ui` also run on hosts as part of the remote gate.                                                                                                                                                                                                                                                                                        |
-| Release gate | Root `bun run check` splits all workspace checks into two duration-balanced remote groups when `KERNEL_CHECK_REMOTE` names a readable file. The lighter group also runs the control-plane gate.                                                                                                                                                                                                                                                                                                     |
+| Release gate | Root `bun run check` splits workspace checks into two duration-balanced groups on approved hosts. A selected group runs only its assigned workspaces. |
 
 Remote worker checks preserve any existing local `GROWTH_PROFILE` lines and append the returned profile when that variable names a file inside the worktree. The returned prefix is validated and merged once per physical run.
 
 ### Trusted check-run settlement
+
+Run the driver from a separate checkout. Web checks use the main checkout by default or the absolute
+`WEB_CHECK_DRIVER_ROOT` you select. It must share the candidate's Git repository and have a clean driver and
+imported helpers committed on a revision integrated into `dev`. When checking the main checkout itself, select
+a separate integrated checkout. The driver freezes the requested candidate HEAD, index, working files and
+untracked inputs before upload. A changed working tree cannot replace those inputs at settlement.
 
 `bun scripts/check-run.ts` writes private invocation records under `${XDG_STATE_HOME:-~/.local/state}/rezics/check-runs` (or the absolute `REZICS_CHECK_RUN_STATE_DIR`). The state directory is owner-only, outside the candidate workspace, and each JSON record is replaced atomically and fsynced while holding the existing check-custody lock. A caller can register its invocation before launch with `registerCheckRunInvocation(binding)` or `bun scripts/check-run-settlement.ts register --binding <absolute-private-json>`. The returned `invocationId` and 256-bit `nonce` identify the run. To bind a launched producer to that registration, set `REMOTE_CHECK_INVOCATION_ID=<uuid>`, `REMOTE_CHECK_RECEIPT_FD=3`, and `REMOTE_CHECK_RECEIPT_NONCE=<nonce>`; the launcher must provide fd 3 only to the trusted producer.
 
@@ -390,7 +393,7 @@ replays the observation without another remote operation or cleanup downgrade. R
 `reconcile <invocation-id> --cleanup-only --hosts <absolute-original-hosts-json>` instead observes/stops only the retained
 physical host/run and receives cleanup through `acceptCheckRunPhysicalCleanup`. The owner-private record supplies its
 original nonce and full binding; the host file must still match the retained hash and approve that same host. Cleanup
-uses controller-owned scratch and an empty return declaration, so it neither needs a mutable candidate/current producer
+uses private driver scratch and an empty return declaration, so it neither needs a mutable candidate/current producer
 closure nor probes or restores artifacts. Native results and immutable finals remain untouched. Incomplete or mismatched
 cleanup stays unknown; already verified physical cleanup is replayed without another remote operation. A missing
 original transport identity stays unknown. The caller can explicitly discard a failed snapshot after abandoning
@@ -444,8 +447,7 @@ retaining failure entries, and `unknown` when verification evidence is missing o
 `identity` is `{sha256,bindingSha256,physical,sourceSha256,snapshotSha256,candidateWorkspaceSha256,returnsSha256,preparedExecutionReferenceSha256,descriptorReferenceSha256,preparationIntentReferenceSha256}`. Hashes are SHA-256; `physical` is `{host,run}`; source, snapshot, candidate path and private-file reference digests can be null when no such identity exists. The identity digest covers every identity field except its own `sha256`. An `observations[]` entry is `{observedAt,disposition,transportIdentity,final,reason}` where disposition is `unknown`, `settled` or `rejected`, `transportIdentity` is `live-same`, `gone-or-replaced`, `unknown` or null, and `final` is an exact candidate final settlement or null. A later exact accepted observation may settle custody while the original unknown `final` remains unchanged. Unknown and rejected observations cannot change snapshot custody or prior cleanup authority. Failed removal keeps its exact reference for later cleanup. Secret environment values do not appear in status or settlement messages.
 `finalCustody` is additive versioned status metadata only. The prepared descriptor schema 1 and normal FD 3
 `native-terminal` and `final-settlement` messages keep their installed closed shapes. Consumers should handle this
-metadata at their ordinary result/status boundary; this producer change does not install a Web or control-plane bridge
-or inject authority into the active invocation.
+metadata at their ordinary result/status boundary. It grants no authority over the active invocation.
 
 Ordering is durable: registration precedes remote admission; `queued` is the cancellation fence; an fsynced transition out of
 `queued` precedes host probing and upload; the exact `{host,run}` is persisted before the native transport spawn; `running`
@@ -595,7 +597,7 @@ publication receipt is logged without deleting the only producer bytes.
 
 Decision: after exact cancellation and positive local runner termination, cleanup may settle one exactly bound owned remote run independently of compiler output; persist it as physical cleanup, keep missing native result unknown, and never rerun or pass the check.
 
-Decision: when a completed managed remote wrapper has exit 75, positive local runner terminality and one exactly bound remote attempt with no native or settlement receipt, cleanup-only reconciliation may settle that original host/run. Persist the verified cleanup separately, retain wrapper exit 75 and the missing compiler result, and never replay the source. Duplicate receives reuse the recorded cleanup; mismatched or incomplete cleanup stays unknown.
+Decision: when a completed task-owned remote wrapper has exit 75, positive local runner terminality and one exactly bound remote attempt with no native or settlement receipt, cleanup-only reconciliation may settle that original host/run. Persist the verified cleanup separately, retain wrapper exit 75 and the missing compiler result, and never replay the source. Duplicate receives reuse the recorded cleanup; mismatched or incomplete cleanup stays unknown.
 
 Decision: a remote pre-command abort settles only from an exact host/run-bound abort receipt and terminal physical resource census that records no command start, published under the admitted logical check and physical-run identity after verified host cleanup. The existing receiver also requires positive local runner termination; it records a final infrastructure failure with no native exit code and never replays the command. A legacy run is eligible only when its retained evidence supplies the same facts and scoped cleanup confirms terminality; missing evidence remains held with the missing fact reported. A native result, explicit cancellation, source admission and prior grant receipts keep their existing authority.
 
@@ -671,8 +673,11 @@ workspace pass after its command completes and its input key is rechecked. The r
 run and requires that run's retained prepared-input receipt, so a later group failure or interruption can
 leave a usable workspace pass. A reused outcome names that run and revision in the group report.
 
-The groups still go through admission, install and toolchain checks. Web's native release check and the
-control-plane Gate run on the current candidate, as do unrecognized check recipes and live commands.
+The groups still go through admission, install and toolchain checks. Web's native release check,
+unrecognized check recipes and live commands always run on the current candidate.
+Use `bun scripts/gate.ts --workspaces <directory>...` for a selected run. Unknown directories, missing
+assigned workspaces and unexpected report fields fail the gate. An empty group launches no command.
+A release requires at least one workspace outcome.
 Gate adds repository-local peer sources and fixtures used by each audited recipe to its declared package
 closure. Update those bindings when a recipe starts reading outside its workspace and declared dependencies.
 Auth Pages binds Auth service source, Kernel's handle policy and access contract, and its shared Web fixtures.
@@ -698,15 +703,16 @@ The caller's environment is not copied to the host; callers must pass required v
 
 Decision: each run's host supervisor atomically keeps a 64 KiB command-output tail in its run directory before forwarding chunks; terminal reconnect returns it only after the exact host/run supervisor marker matches. Worker summaries label recovered command diagnostics as primary and transport/cleanup as secondary, and leave absent assertion output unknown.
 
-Kept outputs require declared workspace-relative return paths; stack-heavy runs remain on a or b.
-A walk worker whose brief lists native or browser acceptance may run one bounded local stack through `dev-stack.ts walk`;
-its admission, names and teardown are in [local stack walk stacks](../docs/development/local-stack.md#walk-stacks). The
+Declare workspace-relative paths for kept outputs. Stack-heavy runs require a performance-approved host.
+For a scoped native or browser walk, set `GOAL_TASK_ID` and `GOAL_ACCEPTANCE_REQUIRES` (`native`, `browser`, or both
+comma-separated). When launching via worker-check, use a UUID for the task ID and supply a positive integer
+`GOAL_ATTEMPT`. The walk may run one bounded local stack through `dev-stack.ts walk`.
+Its admission, names and teardown are in [local stack walk stacks](../docs/development/local-stack.md#walk-stacks). The
 walk command stays on the worker host; other checks keep the placement above.
 Local/off markers such as `REZICS_STACK_REMOTE=off`, `REZICS_STACK_SLOT`, `KERNEL_CHECK_ON_REMOTE` and `REZICS_STACK_LEASE` do not change heavy-check placement.
 
 `KERNEL_CHECK_ON_REMOTE` and `REZICS_STACK_LEASE` do not decide shared stack placement.
-The root gate has its own placement rule: it uses the explicit hosts file and suppresses remote recursion with
-`KERNEL_CHECK_ON_REMOTE`.
+The root gate uses the same explicit or shared hosts file. Only an admitted physical checkout runs its checks in place.
 
 Auth's standalone typecheck reuses its check's compiler database preparation: one throwaway container receives
 both the kernel and Auth migrations, since Auth's imports also reach kernel SQL. It removes that database after
@@ -766,47 +772,6 @@ TS18075 therefore has a dependency root or workspace link that differs from the 
 such a run as `infrastructure` unless the same output also carries `file(line,col): error` diagnostics, which makes it
 `type-errors`; the TS18075 line is a `tsconfig.json` diagnostic, so it alone matches neither. The failing remote identity
 was not recorded in any local log, so the remote preparation that produced it remains unverified.
-
-### Controller-reserved proof binding
-
-`startControllerWorkerCheck(binding)` in `worker-check.ts` and
-`bun scripts/worker-check.ts --controller-proof <token> -- <exact original argv...>` consume the same
-`ControllerProofBindingV1` declared in `check-custody.ts`. The controller publishes the closed
-`ControllerProofReservationV1` at `controllerProofReservationPath(GOAL_CHECK_REGISTRY, token)` after its own durable
-reservation, and serializes publication/revocation with `withCheckFence(cwd, checkId, ...)`. The wrapper never allocates
-a controller token or logical UUID. It verifies the reservation, exact task attempt environment, canonical initiating
-Git root, full HEAD commit/tree and clean captured tracked blobs. Argument boundaries, empty arguments and literal
-characters are retained; arguments are limited to 1,024 entries, 4,096 characters each and 16 KiB of encoded JSON.
-Untracked logs and generated returns are outside the captured tracked source; tracked gitlinks are unsupported.
-
-`controllerProofExecutionArgv(binding): string[]` is the pure, shape-validating execution derivation. Plain originals
-retain every argument. The sole admitted saved wrapper prefix is
-`bun scripts/worker-check.ts --local -- bun test`, followed by safe explicit test/spec paths. It derives
-`--local -- bun test <files...>` for the existing option parser; the shared classifier still requires the bounded small-unit rules for local placement. Execution also
-requires the canonical tracked repository wrapper and tracked test files under the exact captured source validation.
-Foreign or aliased wrapper paths, recursive wrappers, extra flags, shell text and other wrapper shapes are refused
-before physical intent. The original wrapper argv stays in binding, registration and the logical record; the producer
-derives execution internally on start and rerun, without invoking another wrapper or allocating another logical UUID.
-
-A bound runner registers before probing the pinned runtime and acknowledges startup after that owned setup succeeds,
-before memory admission or command execution. A failed pin probe retains its exact raw diagnostic and nonzero result,
-closes its log descriptor and wait recorder, and reports failed startup. The launcher drains that same owned runner
-through the existing startup/stop lifecycle. Only validated registration, a terminal original result and positive local
-and any required remote cleanup permit terminal proof/history and a bound `started` result for the failed check.
-Missing or uncertain custody returns `unavailable`; a setup exception cannot turn execution intent into a capacity-free
-refusal. Absent PIDs and failed procfs observations cannot establish local cleanup. Historical records are untouched.
-
-Exclusive registry token/check claims and monotonic custody under the existing logical check fence prevent duplicate
-execution and revival. Exact replay returns the existing result path. `refused-never-started` requires a durable
-pre-intent refusal that prevents every physical incarnation; loss of registry, claims, intent, registration or result
-returns `unavailable` with unknown custody and retains controller capacity. Intent is retained before detached launch,
-including native preparation. Binding metadata accompanies the existing logical record, physical histories and
-registration; `validControllerProofRegistration` checks it against actual custody records. It is additional metadata,
-not admission, cancellation authorization, a terminal proof or controller settlement. Existing bounded physical reruns
-keep the token, logical UUID and original source/argv, while recording their own IDs and physical argv; an overload
-subset is derived only from the actual failure log and captured tracked test files. Ordinary unbound API/CLI behavior
-is unchanged and cannot satisfy the bound registration predicate. The CLI prints `ControllerProofStartV1` JSON and
-exits 0 for started/replayed, 1 for durable refusal and 2 for unknown custody.
 
 ### Hosts file
 
@@ -947,17 +912,12 @@ snapshot staging 3.9–4.8 s, shared-store lock/fetch 0.71–0.92 s, checkout 1.
 empty-overlay rsync 2.2–2.9 s. Slot wait is 4.5–5.6 s; dependency install 13.1–16.0 s; command 10.0–10.7 s; and
 return rsync 16.5–26.6 s. The exact receipt references remain in the existing temporary evidence.
 
-The exact source commit, working-tree dirty bytes beyond the empty overlay, deployed `remote-check` hash, cp-sync point,
+The exact source commit, working-tree dirty bytes beyond the empty overlay, deployed `remote-check` hash,
 concurrent occupancy, periodic reclaim state and independent disk stopgap state remain unmeasured. Do not infer these
 deployment facts from integrated source. This cohort establishes only its observed 2.2–2.9-second empty-overlay phase.
 No comparable non-empty host-a required-check receipts with the source/deployment context needed for comparison are
 available in the retained evidence, so the original 58-second per-run upload question remains unmeasured. These
 receipts do not establish resolution after admission deployment or characterize a non-empty source transfer.
-
-No cause-supported runner repair follows from this cohort. Dependency-cache and Git-preparation work retain their
-existing owners. Keep reclaim and disk stopgap evidence separate; runner deployment and cp-sync, and retirement of
-either stopgap, remain with the supermanager. Post-admission throughput and host-b successful typecheck duration
-remain separate questions for the existing compiler/health chain; this cohort supplies neither.
 
 1. Select a responding eligible host and verify its shared SSH control master with a trivial command before using it.
    The probe is bounded to ninety seconds. A failed probe never stops the master, because a busy master times out too;
@@ -1208,17 +1168,15 @@ and native test command do not inherit that descriptor or nonce. Worker-check va
 `physicalRun` in its original result record. Printed markers, malformed/nested receipts and a test's own 124 cannot
 set `infrastructureFailure` or authorize transport fallback. A failed returns copy retains an already recovered lifetime cause.
 
-`RemoteCheck.phaseEvent` and `StackRun.phaseEvent` provide the opt-in producer seam for a caller that needs verifier
-phase evidence. The Kernel check wrapper and the remote-check CLI enable it only when their launcher supplies both
+`RemoteCheck.phaseEvent` and `StackRun.phaseEvent` let the caller request phase evidence. The Kernel check wrapper and the remote-check CLI enable it only when their launcher supplies both
 `REMOTE_CHECK_RECEIPT_FD=3` and `REMOTE_CHECK_RECEIPT_NONCE`; each newline-delimited envelope carries that nonce and a
 `phaseEvent`. The live `execution-started` event is sent only after an SSH status read observes this run's
 `command-started` marker. Slot grant and SSH spawn are not execution start. The start watcher runs only with this
 channel, stops after an observed start, and does not change the existing command deadline. Without a live marker
 event, the receipt says the live start is unavailable and the caller keeps its existing deadline.
 
-The terminal phase receipt has the `runner` and `phases` shape accepted by the Goal verifier after it adds its own
-`executionId` and command hash. `queue` is the remote host slot wait measured on the caller's monotonic clock; the
-Goal runner still owns its outer queue. `preparation` and `execution` use `PhysicalResourceReceipt` boundaries on the
+The terminal phase receipt records `runner` and `phases`. `queue` measures the remote host slot wait on the caller's
+monotonic clock. `preparation` and `execution` use `PhysicalResourceReceipt` boundaries on the
 same host boot clock. `settlement` uses the caller's monotonic clock from observed command terminality through
 verified cleanup and transport-child reaping. Missing phase boundaries are `unknown`; a physical receipt that proves
 the command-start marker was never recorded makes execution `unreached`. No phase is inferred from stdout.
@@ -1270,7 +1228,7 @@ Stderr reports `remote-check: slot wait`, `Git snapshot staging`, `GitHub fetch`
 host snapshot preparation time; its nested lock/fetch and checkout durations separate the shared-store critical section
 from each run's checkout.
 Set `REMOTE_CHECK_PRIORITY=landing` for a landing check to wait ahead of multi-slot and ordinary runs, while gates keep first priority.
-`.temp/goal/task-priority` is the control plane's per-worktree priority file (`critical` or `normal`), read at every worker check; the per-run record makes any other use visible.
+Task-owned worker checks drop inherited priority overrides before command placement.
 The `rsync` line also includes the bytes sent from rsync statistics, the uploaded file count and the transfer mode.
 Both workspace upload and returned outputs use zstd only when both rsync endpoints advertise support, otherwise
 rsync's default compression. Return capability detection shares the existing manifest probe; compression changes
@@ -1283,8 +1241,8 @@ checkout after the store lock is released; the `rsync` line measures the file tr
 fetch is the expected path. Report its observed bytes, file count, mode and duration; do not assume a speedup. Remaining
 check time includes `bun install` and the admitted command (typecheck owner). Keep pre-change and post-change upload
 populations separate. Source integration does not establish remote deployment. The source has no periodic host reclaim
-timer; admission reclaim stays one-shot per wait. The supermanager confirms the deployed `remote-check` hash, cp-sync
-point and retirement state of any periodic reclaim stopgap.
+timer; admission reclaim stays one-shot per wait. Compare the deployed `remote-check` hash and host reclaim settings
+before attributing a timing change to a new revision.
 Rsync exit code 24 is accepted for uploads and returned outputs, with the number of vanished files logged.
 
 Uploads and returned-output copies have a 120-second no-progress limit by default, configured with
@@ -1335,10 +1293,9 @@ the directory to sticky mode `01777`; privileged provisioning repairs existing r
 sequence and slot lock files are mode `0666` and retain their inodes, with the sequence updated in place. Removable
 tickets live in the mode `0777` `tickets` child so any admitted identity can clean up a dead ticket without replacing
 the host-wide queue.
-Worker memory admission uses a separate FIFO lease under `/tmp/rezics-check-memory`. The worker acquires it only
-before local execution or after remote transport failure. A nested `stack-run` recognizes the worker's memory lease
-and remains local for that admitted command; explicit `--local` is propagated to nested stack runs even when no
-memory lease is needed.
+Local worker checks acquire a separate FIFO memory lease under `/tmp/rezics-check-memory`.
+Nested stack checks must still establish physical host or walk admission. A failed remote transport
+never authorizes local execution.
 
 ### Dependency garbage maintenance operations
 
@@ -1348,11 +1305,9 @@ opens one no-follow directory stream at a time. Partial tree measurements remain
 detachment; deletion resumes from the remaining tree. Status, sweep state and retirement markers are read with byte
 limits and fixed-shape validation, and diagnostic strings are capped.
 
-The supermanager deploys this repair after coordinating the maintainer's manual cleanup. These commands do not
-remove garbage or touch check scopes. Run from the reviewed checkout; `a` and `b` below are the configured SSH
-endpoints, and include `c` in the loop only when configured. The explicit stop replaces the old transient timer and
-its captured three-second program; source changes alone cannot update that running program. The new reconciler
-subsequently checks program digests automatically. Installing/restarting maintenance interrupts only its own cleanup.
+Run deployment commands from the reviewed checkout only during approved check-host maintenance. Use the configured
+SSH endpoints in place of `a` and `b`, and include `c` only when configured. Stopping the maintenance units
+interrupts cache cleanup. Registration checks program digests before scheduling later maintenance.
 
 ```sh
 mkdir -p .temp
@@ -1399,9 +1354,6 @@ scripts/provision-check-host.sh root@check.example .secrets/server/check-small/o
 
 The script detects Debian-family or Fedora/RHEL-family systems from `/etc/os-release`.
 It installs missing Git, rsync, archive, download, certificate, locking, Bash and Python 3 tools with apt or dnf.
-Goal checks use a C compiler and the C library and SQLite headers to build a SQLite extension. They also use
-the `sqlite3` CLI and tmux for the resident transport fixture. The provisioner installs missing packages for
-these tools and headers with apt or dnf.
 Python 3 must provide `os.pidfd_open` and `signal.pidfd_send_signal` (3.9 or newer), and Linux must support pidfds
 and `PR_SET_CHILD_SUBREAPER`. Provisioning validates those primitives before admitting the host.
 It installs pinned Bun and Node versions under `/usr/local` when their versions differ.
@@ -1516,120 +1468,17 @@ required for measurement, and memory outside a run slice is not counted.
   The implemented reservation bounds draining after marker acquisition; it does not bound competing-marker waits,
   unreachable hosts, nonterminating holders or insufficient memory headroom.
 
-## Controller-bound held-child lifecycle
+## Test isolation
 
-`check-lifecycle.ts` adds one fixed operation to the existing producer. It consumes the existing
-`ControllerProofBindingV1` reservation, registration, check fence, owner attempt and physical history. It allocates
-no controller identity and has no separate authorization registry. Ordinary classification places this operation on
-a/b; `--local`, environment markers and arbitrary Bun eval do not gain local execution. If the initiating source is
-already inside a natively recognized admitted check-host run, the existing worker placement executes the child in
-that scope. That case controls its own physical filesystem directly; it does not turn an initiating workstation's
-file into a remote release.
-
-The exported interface is:
-
-```ts
-lifecycleProbeArgv(request: LifecycleProbeCommandRequest): string[];
-startLifecycleProbe(request: StartLifecycleProbeRequest): Promise<StartLifecycleProbeResult>;
-readLifecycleProbe(request: ReadLifecycleProbeRequest): Promise<LifecycleProbeResult>;
-releaseLifecycleProbe(request: ReleaseLifecycleProbeRequest): Promise<ReleaseLifecycleProbeResult>;
-waitLifecycleProbe(request: WaitLifecycleProbeRequest): Promise<LifecycleProbeResult>;
-```
-
-First call `lifecycleProbeArgv` with `{cwd, checkId, taskId, attempt, sourceCommit, sourceTree, nonce, exitCode,
-lifetimeMs}`. `nonce` is 32 random bytes encoded as 64 lowercase hex characters; the UUIDs, attempt and full source
-commit/tree are the controller's existing identities. `exitCode` is exactly `0 | 7`; `lifetimeMs` is an integer from
-100 through 120000. The helper reads the installed pinned Bun's version/revision, packageManager and the tracked
-child's SHA-256, then returns exactly `['bun', 'scripts/check-lifecycle-child.ts', '--probe', base64urlSpec]`.
-Reserve that exact original argv in the existing controller reservation before starting. The child source must be a
-canonical tracked regular file in the captured clean commit/tree. The fixed spec is a closed version-1 object with
-`checkId, taskId, attempt, sourceCommit, sourceTree, nonce, exitCode, lifetimeMs, runtime, childSha256`;
-`runtime` has `packageManager, version, revision`. No caller-supplied program or gate path is accepted.
-
-Request schemas:
-
-| Operation | Request                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| start     | `{binding: ControllerProofBindingV1, observeMs?: number}`; default 5000, range 0..5000                      |
-| read      | `{binding: ControllerProofBindingV1, physicalRunId: UUID}`                                                  |
-| release   | `{binding: ControllerProofBindingV1, gate: LifecycleGate, action?: 'release' \| 'cancel'}`; default release |
-| wait      | read request plus `timeoutMs?: number`; default 30000, range 0..60000                                       |
-
-Start returns `{version:1, admission:ControllerProofStartV1, observation:LifecycleProbeResult}`. Runner-ready or
-admission alone is not a running-child observation. Start may return an unavailable observation while ordinary
-admission/preparation is pending; read the same physical identity again. An exact repeated start replays existing
-custody. A lifecycle reservation admits at most one worker physical incarnation and one remote transport incarnation;
-ordinary wait/watchdog and overload paths cannot relaunch it.
-
-`LifecycleProbeResult` contains `version, status, binding, physicalRunId, custody, physicalTerminal`, with optional
-`child, childExitCode, wrapperExitCode, record, physical, reason, failure`. `failure` is
-`{kind:'child-infrastructure'|'wrapper'|'transport'|'custody', reason:string}`. Status is `running | released | terminal |
-unavailable`; custody is `running | terminal | unknown`. Running requires a live authenticated response from the
-actual child, not a saved ready file or the wrapper. `child` is a version-1 receipt with `state` (`running`, `released`,
-`child-result`, `infrastructure-failure`), `evidence`, and optional `action, exitCode, reason`. Infrastructure never
-carries the requested child exit. Read and wait preserve unavailable evidence and do not restart, cancel or settle a
-lost run.
-
-`LifecycleGate` is `{spec, physicalRunId, host, remoteRunId, child}`. `child` is the actual child's
-`{pid,start,boot,group}`; `host` is its hostname, and `remoteRunId` is its enclosing remote run or null for execution
-inside the caller's already admitted native host scope. `spec` binds logical UUID, task attempt, source and nonce.
-Copy the entire gate from an observed running child's evidence into the release request. Release verifies the current
-owner attempt and still-reserved original controller binding. Wrong generations, PID reuse, foreign source/runtime,
-symlink receipts, reused physical gates and contradictory releases refuse. Same-action retries recover the original
-immutable acknowledgement/result. A release acknowledgement always reports `custody:'unknown'`; it cannot release
-native or controller capacity.
-
-Child evidence includes `runtime:{packageManager,version,revision,execPath,executableSha256,pinnedExecutableSha256}`,
-`source:{commit,tree,childSha256}`, `gate`, loopback `port`, `startedAt` and `expiresAt`. The actual child measures these
-fields itself, checks its full runtime revision and binary hash against the installed pinned executable, checks its
-source, and only then publishes running. Runtime/source mismatch exits 78 as infrastructure, cancellation exits 125,
-and unreleased expiry exits 124. None is application success0 or failure7. There is no timer-based application release.
-
-Gate transport uses the selected configured host and its immutable remote run from existing remote custody. The
-existing bounded SSH transport invokes only that run's installed Bun and tracked child `--control` operation; the
-child authenticates the complete gate over a bounded loopback RPC. No release path is uploaded from the caller.
-The `.temp/goal/checks/lifecycle/<physicalRunId>/` directory on the execution host holds exclusive `claim`,
-`ready.json`, `release.json` and `terminal.json` receipts. These are anti-reuse/evidence files, not authorization.
-All ancestors and receipt files reject symlinks; receipts are exclusive, fsynced and at most 16 KiB. Ordinary declared
-returns retrieve the three JSON receipts after both exit0 and exit7. Live observation never trusts a caller-local
-copy. Each child permits four simultaneous connections and at most 1024 authenticated observations; an RPC is bounded
-to two seconds, SSH control to five seconds. Wait uses bounded observations of this one identity, with no history scan.
-
-A terminal application result requires the exact child receipt, its structured foreground-log line, the wrapper's
-actual OS exit and (for a forwarded command) its matching native remote receipt. `physicalTerminal` separately requires
-positive whole-tree local and any required remote custody, recorded through the existing physical history. Merely
-reading child-result, missing PIDs, a transport failure, expiry or caller death cannot establish application completion
-or free capacity. The local admitted-host case also observes the child's detached group, since the subreaper starts
-that child in its own session. The existing identity-checked stop protocol owns bounded cleanup; read/wait only observe.
-
-The CLI uses the same request schemas in a bounded, canonical absolute JSON file:
-
-```sh
-bun scripts/check-lifecycle.ts argv /absolute/worktree/.temp/lifecycle-command.json
-bun scripts/check-lifecycle.ts start /absolute/worktree/.temp/lifecycle-start.json
-bun scripts/check-lifecycle.ts read /absolute/worktree/.temp/lifecycle-read.json
-bun scripts/check-lifecycle.ts release /absolute/worktree/.temp/lifecycle-release.json
-bun scripts/check-lifecycle.ts wait /absolute/worktree/.temp/lifecycle-wait.json
-```
-
-Each prints its typed JSON result. Foreground wait additionally prints the logical UUID, physical UUID, exit status and
-original log path, and exits the independently verified child0/7 only with terminal whole-tree proof; otherwise it exits75.
-Read/release return75 for unavailable observations/acknowledgements. Start returns its typed admission even when the
-child has not reached running; inspect both fields. Start exits0 for started/replayed admission, 1 for a positive
-never-started refusal and 75 for unavailable custody. The CLI never creates or revokes controller reservations.
-
-Lifecycle acceptance is `bun test scripts/check-lifecycle.test.ts scripts/worker-check.test.ts scripts/remote-check.test.ts
-scripts/check-custody.test.ts scripts/check-placement.test.ts`. It includes real bounded held children, actual pin
-measurement, hostile gate/refusal cases, lost callers/acknowledgements, descendant cleanup, fake-transport unit cases,
-and ordinary real a/b producer admissions for both exact exits. Missing native admission or proof fails those real
-admissions; it is not a skipped success. Minimal source delivery defers this acceptance, native validation and runtime
-release to normal control-plane validation before consumer use. `scripts/` has no workspace manifest or supported
-scripts TypeScript compiler route; the root `scripts/typecheck.ts` orchestrates application/package workspaces and
-does not typecheck these producer scripts. No scripts compiler command is implied by source delivery.
+The root `bunfig.toml` preloads `scripts/test-environment.ts` before stack admission. Each invocation gets a
+private `.temp/tests/run-*` directory, including failed runs. Test children start without the caller's task
+identity, registry, check routing or inherited Git repository variables. The preload passes the host selection
+and wait recorder directly to the stack router. A test that needs its own checkout or check registry should
+create it under its invocation directory.
 
 ## Documentation checks
 
-Run `bun scripts/docs-check.ts` to check byte budgets, their ratchet baseline, research registration, owner-document rules, Markdown links and tracked temporary files. Run `bun scripts/docs-check.ts --changed <base>` to check changed Markdown and inbound links to deleted or renamed files. Run `bun scripts/docs-check.ts --update-baseline` after a shrink to lower existing baseline entries; this mode never raises them. Briefs can be checked at dispatch with `bun scripts/docs-check.ts --brief <file>`.
+Run `bun scripts/docs-check.ts` to check byte budgets, their ratchet baseline, research registration, owner-document rules, Markdown links and tracked temporary files. Run `bun scripts/docs-check.ts --changed <base>` to check changed Markdown and inbound links to deleted or renamed files. Run `bun scripts/docs-check.ts --update-baseline` after a shrink to lower existing baseline entries; this mode never raises them.
 
 Temporary notes under `.temp/` are excluded from Markdown link parsing in both full and changed modes; newly tracked
 temporary files still violate the tracked-file rule. Missing optional Markdown (`ENOENT` or `ENOTDIR`) has no parsed

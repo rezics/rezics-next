@@ -311,7 +311,7 @@ export function finishUnobservedJourneys(
 /** Own only the supported stack command; its existing signal/cleanup handling owns stack resources. */
 async function launchWalk(): Promise<number> {
   if (!walkAcceptanceId(process.env))
-    throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
+    throw new Error('Use dev-stack.ts walk with native and browser acceptance');
   const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
   const started = Date.now();
   const observedAt = new Date(started).toISOString();
@@ -1174,7 +1174,7 @@ async function captureOriginalAuthJourneys(selected: readonly CaptureId[]): Prom
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
   let prerequisite =
-    'manager_event_idle visual/seed owner: admitted current-revision slot/origins and completed seed result handoff';
+    'REZICS_API_CAPTURE_HANDOFF with the current revision, admitted slot, loopback origins and completed seed result';
   const ordinaryFixture = process.env.REZICS_WALK_AUTH_FIXTURE === '1';
   let identity: Json = { sourceRevision, observedAt: new Date().toISOString() };
   try {
@@ -1282,7 +1282,7 @@ async function captureOriginalAuthJourneys(selected: readonly CaptureId[]): Prom
             : ['signup', 'website OAuth', 'admitted Kernel read', 'revoke', 'formerly admitted Kernel bearer denial'],
       owner: ordinaryFixture
         ? 'Accounts fixture on the admitted Auth walk'
-        : 'existing manager_event_idle visual/seed owner via Content and supermanager; SDK startup repair retains its existing owner',
+        : 'Seeded walk owner supplying REZICS_API_CAPTURE_HANDOFF',
       phases: [],
       elapsedMs: 0,
       personaRole: 'newly registered ordinary human (not provisioned)',
@@ -1305,7 +1305,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && process.argv.
 
 if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv.includes('--launch')) {
   if (!walkAcceptanceId(process.env))
-    throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
+    throw new Error('Use dev-stack.ts walk with native and browser acceptance');
 
   const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
   const stack = origins();

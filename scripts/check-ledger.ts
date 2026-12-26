@@ -78,7 +78,7 @@ export function commandClass(argv: string[]): string {
   if (/apps\/web|packages\/ui|web.*\b(check|test|build)\b/i.test(text)) return 'web check';
   if (/typecheck/i.test(text) && /--cwd|workspace|services\//i.test(text)) return 'workspace typecheck';
   if (/typecheck/i.test(text)) return 'root typecheck';
-  if (/scripts\/|bun test/i.test(text)) return 'script and control-plane tests';
+  if (/scripts\/|bun test/i.test(text)) return 'script tests';
   return 'other';
 }
 

@@ -135,7 +135,7 @@ function waitRecorder(file?: string): { begin(): void; record(): void; stop(): v
       try {
         appendFileSync(file, `${increment}\n`);
       } catch {
-        // The control-plane hint is best-effort and must never fail a check.
+        // A wait hint is best-effort and must never fail a check.
       }
       recordedThrough += increment;
       remaining -= increment;

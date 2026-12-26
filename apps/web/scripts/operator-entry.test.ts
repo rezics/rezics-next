@@ -37,12 +37,12 @@ test('operator mode cannot bypass worker, test-runtime or physical check-host ad
   });
 });
 
-test('the root command catalogue describes every required wrapper and shares the service environment', () => {
+test('the root command catalogue describes every required wrapper and loads the local seed environment', () => {
   const taskfile = Bun.YAML.parse(readFileSync(resolve(import.meta.dir, '../../../Taskfile.yml'), 'utf8')) as {
     dotenv: string[];
     tasks: Record<string, { desc: string; cmds?: string[]; deps?: string[] }>;
   };
-  expect(taskfile.dotenv).toContain('.temp/goal/goal.env');
+  expect(taskfile.dotenv).toEqual(['.temp/local-stack/seed.env']);
   const required = [
     'dev',
     'storybook',
@@ -51,11 +51,7 @@ test('the root command catalogue describes every required wrapper and shares the
     'typecheck',
     'test',
     'seed:cross-media',
-    'goal:service:install',
-    'goal:service:status',
-    'goal:service:restart',
-    'goal:service:logs',
-    'goal:cp-sync',
+    'seed:dev',
   ];
   for (const name of required) expect(taskfile.tasks[name]?.desc.length, name).toBeGreaterThan(0);
   for (const task of Object.values(taskfile.tasks)) expect(task.desc.length).toBeGreaterThan(0);

@@ -23,7 +23,7 @@ import {
   type Stats,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { acquireDirectoryLease, acquireDirectoryLeaseWaiting } from '../tools/goal/src/lease.ts';
+import { acquireDirectoryLease, acquireDirectoryLeaseWaiting } from './directory-lease.ts';
 
 const MANIFEST_FILE = 'manifest.json';
 const PACK_FILE = 'snapshot.pack';

@@ -68,7 +68,7 @@ test("every workspace's typecheck runs and the run passes when all pass", async 
     ] as const) {
       writeWorkspace(root, directory, name, 'bun pass.ts', { 'pass.ts': passScript });
     }
-    writeWorkspace(root, 'tools/goal', '@fixture/tools', 'bun decoy.ts', {
+    writeWorkspace(root, 'tools/utility', '@fixture/tools', 'bun decoy.ts', {
       'decoy.ts': 'await Bun.write("ran", "tools")\nprocess.exit(1)\n',
     });
     writeWorkspace(root, 'packages/filter/nested', '@fixture/nested', 'bun decoy.ts', {
@@ -83,7 +83,7 @@ test("every workspace's typecheck runs and the run passes when all pass", async 
     for (const directory of ['apps/web', 'services/kernel', 'packages/filter']) {
       expect(existsSync(join(root, directory, 'typechecked'))).toBe(true);
     }
-    expect(existsSync(join(root, 'tools/goal/ran'))).toBe(false);
+    expect(existsSync(join(root, 'tools/utility/ran'))).toBe(false);
     const text = output.text();
     for (const name of ['@fixture/app', '@fixture/kernel', '@fixture/filter']) {
       expect(text).toMatch(new RegExp(`Workspace ${name} finished \\d+\\.\\d{2}s`));
