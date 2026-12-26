@@ -41,6 +41,7 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 export type HomeFeedStory =
   | 'mixed'
   | 'continuous'
+  | 'arrivals'
   | 'reading'
   | 'portrait-reading'
   | 'illustrated-reading'
@@ -93,6 +94,7 @@ function featuredWork(story: HomeFeedStory) {
 function readingFixture(story: HomeFeedStory) {
   return (
     story === 'continuous' ||
+    story === 'arrivals' ||
     story === 'reading' ||
     story === 'portrait-reading' ||
     story === 'illustrated-reading' ||
@@ -154,6 +156,7 @@ function readingVotes(id: string, personal: boolean, active: boolean) {
 }
 
 let interrupted = false;
+let arrivalAt = 0;
 let spaceReads = 0;
 let questionCursorFailures = 0;
 let heldFeed: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
@@ -181,6 +184,7 @@ export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = tru
   heldFeed?.release();
   selected = state;
   interrupted = false;
+  arrivalAt = Date.now() + 30_000;
   votesByReader.clear();
   followsByReader.clear();
   revision = 1;
@@ -537,8 +541,8 @@ export function homeFeedStoryPage(
       },
     },
   };
-  if (state === 'continuous' && !kind && !realmId && !ratingQuestionId) {
-    const start = cursor ? Number(cursor.slice('further-'.length)) : 0;
+  if ((state === 'continuous' || state === 'arrivals') && !kind && !realmId && !ratingQuestionId) {
+    const start = cursor?.startsWith('further-') ? Number(cursor.slice('further-'.length)) : 0;
     const first = readingPage(locale, personal, state, continued);
     const records = [...first.feedItems];
     for (const { id, type } of bookSubjects) {
@@ -562,10 +566,13 @@ export function homeFeedStoryPage(
       records.splice(26, 0, ...newestRealmDiscussions.slice(1, 4).map((row) => interfaceDiscussionFeed(row).item));
       records.splice(84, 0, ...newestRealmDiscussions.slice(4).map((row) => interfaceDiscussionFeed(row).item));
     }
+    const arrivals = state === 'arrivals' && personal && start === 0;
+    const latest = cursor === 'arrivals-new' || (!cursor && Date.now() >= arrivalAt);
+    if (arrivals && latest) records.unshift(interfaceDiscussionFeed(newestRealmDiscussions[1]!).item);
     const feedItems = records.slice(start, start + 20);
     const next = start + 20 < records.length ? 'further-' + (start + (start === 0 ? 19 : 20)) : null;
     return start === 0
-      ? { ...first, feedItems, next }
+      ? { ...first, feedItems, next, ...(arrivals && { replay: latest ? 'arrivals-new' : 'arrivals-original' }) }
       : { feedItems, next, sources: first.sources, asOf: first.asOf, reactionsAsOf: first.reactionsAsOf ?? null };
   }
   if (state === 'reading-group' && !cursor && kind === 'collection' && !ratingQuestionId && !realmId) {

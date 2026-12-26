@@ -16,11 +16,12 @@ const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const subject = v.pipe(v.string(), v.uuid());
 const locale = v.picklist(locales);
 const step = v.optional(v.nullable(cursor));
+const bookKey = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
 const bookPosition = v.pipe(
   v.strictObject({
-    source: subject,
+    source: bookKey,
     links: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
-    catalogues: v.pipe(v.array(v.strictObject({ subject, cursor })), v.maxLength(3)),
+    catalogues: v.pipe(v.array(v.strictObject({ subject: bookKey, cursor })), v.maxLength(3)),
   }),
   v.check(({ links, catalogues }) => !!links || catalogues.length > 0),
 );
