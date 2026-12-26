@@ -15,6 +15,7 @@ export function AssetToolEntry({ locale, tool, settings }: { locale: string; too
         render={
           <Button
             type="button"
+            variant="ghost"
             className="h-auto min-h-11 min-w-0 max-w-full flex-auto whitespace-normal wrap-anywhere sm:flex-none"
           />
         }

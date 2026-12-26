@@ -42,6 +42,7 @@ export async function executeCatalogueSearch(input: {
         completed = catalogue.publicBases(
           await catalogue.fill(page, input.authorize, body.languages, active, {
             deadline: context.deadline,
+            bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
             ...(authority ? { authority } : {}),
             ...(context.bookPage ? { bookPage: context.bookPage } : {}),
           }),

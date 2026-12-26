@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { Columns2, FolderOpen, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns2, Eraser, FolderOpen, X } from 'lucide-react';
 import {
   Component,
   lazy,
@@ -29,7 +29,8 @@ type Workspace = { tool: Tool; locale: string; settings?: Settings | undefined; 
 type Source = File | 'sample' | undefined;
 function focusPicker(button: HTMLButtonElement | null, block: ScrollLogicalPosition = 'start') {
   button?.focus({ preventScroll: true });
-  button?.scrollIntoView({ block, inline: 'nearest' });
+  // Keep the pane name, jump target and accepted formats together, including when B is still empty.
+  button?.closest('[data-slot="asset-picker"]')?.scrollIntoView({ block, inline: 'nearest' });
 }
 
 class EngineBoundary extends Component<{ children: ReactNode; locale: string }, { failed: boolean }> {
@@ -93,8 +94,12 @@ function Preview({
   return (
     <section className="min-w-0 space-y-3" aria-label={[tools[tool].label({}, o), side].join(' ').trim()}>
       <div
+        data-slot="asset-picker"
         className={cn(
           'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2',
+          side === 'A'
+            ? 'scroll-mt-32 in-data-[slot=dialog-content]:scroll-mt-16'
+            : 'scroll-mt-16 in-data-[slot=dialog-content]:scroll-mt-0',
           !input && 'justify-center rounded-xl border border-dashed px-3 py-8 text-center',
           dragging && 'border-primary bg-accent',
         )}
@@ -136,11 +141,10 @@ function Preview({
                 type="button"
                 variant="outline"
                 size="sm"
-                aria-label={tools[tool].label({}, o) + ' ' + (side === 'A' ? 'B' : 'A')}
                 onClick={() => focusPicker(other.current)}
               >
-                <Columns2 aria-hidden />
-                {side === 'A' ? 'B' : 'A'}
+                {side === 'A' ? <ArrowDown aria-hidden /> : <ArrowUp aria-hidden />}
+                {m.asset_tool_jump({ pane: side === 'A' ? 'B' : 'A' }, o)}
               </Button>
             )}
           </div>
@@ -161,7 +165,7 @@ function Preview({
           type="button"
           size="sm"
           variant={input ? 'outline' : 'default'}
-          className="min-h-11 scroll-mt-24"
+          className="min-h-11"
           ref={trigger}
           aria-describedby={instructions}
           onClick={() => picker.current?.click()}
@@ -180,7 +184,7 @@ function Preview({
               trigger.current?.focus();
             }}
           >
-            <X aria-hidden />
+            <Eraser aria-hidden />
             {m.asset_tool_clear({}, o)}
           </Button>
         )}
@@ -258,11 +262,11 @@ export function ToolWorkspace(props: Workspace) {
             type="button"
             variant="outline"
             size="sm"
-            className="min-h-11"
+            className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
             aria-expanded={compare}
             onClick={() => setCompare(!compare)}
           >
-            <Columns2 aria-hidden />
+            {compare ? <X aria-hidden /> : <Columns2 aria-hidden />}
             {compare ? m.asset_tool_single({}, o) : m.asset_tool_compare({}, o)}
           </Button>
         )}

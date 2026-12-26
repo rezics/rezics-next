@@ -10,15 +10,17 @@ release for the full asset workflow. The [Shop](../economy/shop.md) requires pri
 
 ## Inspect a version
 
-From a game gallery, open the artwork and follow a listed component. A lighting kit can
-also link directly to the model it includes. Check the version, format and licence under
-the title. **Files and reuse** takes you to the item's own evidence. A licence for a
-gallery image may cover only that image.
+Open an artwork from the game gallery. **Versions of this illustration** looks up
+the artwork itself. For a model shown in the artwork or included in a kit, follow the
+component link first. Check the model's version, format and licence under its title.
 
-Choose **Compare published versions** to check the reported formats, specifications
-and terms side by side. Follow a linked version to see its sources. An unreported
-licence leaves permission to reuse the file unknown. Use the return link to retrace
-your steps to the artwork and the selected gallery item.
+Choose **Versions of this model** to look for published versions. When two are
+visible, compare their reported formats, specifications and terms. Follow a version
+to see its sources. Use the return link to retrace your steps to the artwork.
+
+Where the item lists files or terms, **Files and reuse** takes you to that item's
+evidence. A linked file record and a gallery preview can each have their own licence.
+An unreported licence leaves permission to reuse the file unknown.
 
 ## Inspect a local file
 
@@ -26,8 +28,9 @@ Choose **Preview local file** on a supported item, then **Open local file** to s
 a file on your device. **Use sample** opens a built-in example. The tools in **Discover**
 start with that example.
 
-**Add a second file** opens an empty pane B. On a phone, use the A and B buttons to
-switch panes. If B cannot read the file, choose another one there or select **Close pane B**.
+**Add a second local file** opens an empty pane B. On a phone, choose **Go to B** or
+**Go to A** to move between files. If B cannot read the file, choose another one
+there or select **Close pane B**.
 Your first file and view stay in place. Closing the preview returns you to the item
 and releases both files.
 

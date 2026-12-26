@@ -5,6 +5,9 @@ import { releaseStoryChapter } from '../../../kernel/fake/hosted-book-release-st
 import { chapterReaderId, prepareFirstChapterSave } from '../../../kernel/fake/library-checkpoint-story';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
+import { recordedProgressPresentation } from '../../../kernel/fake/library-progress-labels';
+import progress from '../../../kernel/recorded/library-progress-sessions.json';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { catalogueStressId, harborBook } from '../../../kernel/fixtures/book-catalogue-stress';
@@ -22,7 +25,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-type Visit = 'available' | 'retry' | 'same-title';
+type Visit = 'available' | 'retry' | 'same-title' | 'dated';
 const otherEdition = catalogueStressId(970_201);
 
 function prepare(visit: Visit) {
@@ -31,13 +34,24 @@ function prepare(visit: Visit) {
   const empty = prepareFirstChapterSave(harborBook.id);
   let interrupt = visit === 'retry';
   const previous = globalThis.fetch;
+  const paired = visit === 'same-title' || visit === 'dated';
+  const editions = paired ? [otherEdition, harborBook.id] : [harborBook.id];
+  const reading = (id: string) => ({
+    ...progress.progressSessions[0]!,
+    id: catalogueStressId(id === otherEdition ? 970_301 : 970_302),
+    subjectId: id,
+    position: id === otherEdition ? '12' : '42',
+    locator: null,
+    startedAt: '2026-03-05T12:00:00Z',
+    presentation: recordedProgressPresentation('cursor_position', 'chapter', getLocale()),
+    subject: { id, type: 'bf:Instance', types: ['bf:Instance'], label: harborBook.label, cover: null },
+  });
   const fixture = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (url.origin !== storyKernelOrigin) return previous(input, init);
     if (url.pathname === '/v1/libraryEntries') {
       const response = await previous(input, init);
       const shelf = (await response.json()) as { libraryEntries: Record<string, unknown>[] };
-      const editions = visit === 'same-title' ? [otherEdition, harborBook.id] : [harborBook.id];
       for (const [index, id] of editions.entries()) {
         shelf.libraryEntries[index] = {
           ...shelf.libraryEntries[index],
@@ -51,15 +65,22 @@ function prepare(visit: Visit) {
             cover: null,
           },
           audience: 'private',
-          state: id === otherEdition ? 'completed' : 'planned',
-          finishedAt: id === otherEdition ? '2026-03-07T12:00:00Z' : null,
-          activeProgressSession: null,
-          createdAt: id === otherEdition ? '2026-03-03T10:30:00.000000Z' : '2026-03-02 11:00:00.123456+01',
+          state: paired ? 'in_progress' : 'planned',
+          finishedAt: null,
+          activeProgressSession: paired ? reading(id) : null,
+          facts:
+            visit === 'dated' ? { 'schema:datePublished': [{ kind: 'time', year: index === 0 ? 1998 : 2023 }] } : {},
+          createdAt: '2026-03-02 11:00:00.123456+01',
           updatedAt: '2026-03-08T12:00:00Z',
           lastActivityAt: '2026-03-08T12:00:00Z',
         };
       }
       return Response.json(shelf);
+    }
+    if (paired && url.pathname === '/v1/progressSessions') {
+      const subjectId = url.searchParams.get('subjectId');
+      if (subjectId && editions.includes(subjectId))
+        return Response.json({ progressSessions: [reading(subjectId)], next: null });
     }
     const [, , family, id, operation] = url.pathname.split('/');
     if (
@@ -152,4 +173,9 @@ export const Retry: StoryObj<typeof meta> = {
 export const SameTitle: StoryObj<typeof meta> = {
   name: 'Same title, only the second edition qualifies',
   render: () => shelf('same-title'),
+};
+
+export const EditionProgress: StoryObj<typeof meta> = {
+  name: 'Same title and status, distinguish progress by publication year',
+  render: () => shelf('dated'),
 };

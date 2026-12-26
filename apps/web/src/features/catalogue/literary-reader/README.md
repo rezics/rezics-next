@@ -58,6 +58,11 @@ the chooser, outline or chapter. Try [the Atlas](../../../stories/book/works/the
 under *Choose a Japanese edition*. Page two has a Web serial and a bunko edition with different
 chapter order, a supplement and an independent checkpoint in each. A third listing has no online text.
 
+Opening **Read** or **Continue reading** on an Edition, or its reading link in a meeting, carries
+`#edition-reading` on that Edition's overview. **Back to edition** focuses its visible reading action
+or the book title if the action is still loading or unavailable. The action arriving later leaves focus
+alone. Ordinary literary links and chapter lists retain their own destinations.
+
 ## Finding and comparing editions
 
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
