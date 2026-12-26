@@ -136,11 +136,11 @@ The existing contracts choose different reductions:
 | Native votes | Survivor's vote or clear takes precedence; otherwise latest changed merged vote | Choice of representative can change the counted answer. |
 | Canonical episode completion | Exact canonical IDs; redirected old IDs become unavailable; no automatic transfer | A duplicate merge can make a previous completion unobservable at the current episode. |
 
-Sources: [Library canonical state and write order](../library/README.md#owner-state-write-order), [Rating vote semantics](../../services/kernel/src/rating/README.md#questions-votes-and-populations), and [canonical episode completion](../library/episode-progress.md).
+Sources: [Library canonical state and write order](../library/records.md#owner-state-write-order), [Rating vote semantics](../../services/kernel/src/rating/README.md#questions-votes-and-populations), and [canonical episode completion](../library/episode-progress.md).
 
 ### Concrete counterexamples and decisions
 
-**Clear versus absence.** Original A has `reading` at sequence 1; B has `finished` at sequence 2. After merging, B's state wins. Clear B. The [adopted clear rule](../library/README.md#owner-state-write-order) advances the owner counter but creates no live tombstone; archives do not compete. Under “highest live sequence,” A's older `reading` becomes visible again. The new sequence alone cannot remember the user's cleared canonical state.
+**Clear versus absence.** Original A has `reading` at sequence 1; B has `finished` at sequence 2. After merging, B's state wins. Clear B. The [adopted clear rule](../library/records.md#owner-state-write-order) advances the owner counter but creates no live tombstone; archives do not compete. Under “highest live sequence,” A's older `reading` becomes visible again. The new sequence alone cannot remember the user's cleared canonical state.
 
 This may be intended if the command means “remove this original's assertion and reveal the remaining conflict.” It is wrong if the canonical page promises “clear my state for this work.” The model must select one meaning. For the latter, use an explicit clear value in the canonical register or a clear operation over the captured contributing originals, with currentness and conflict semantics. The former needs an original-addressed editor and feedback explaining the remaining state. Do not silently change tombstone retention or rewrite all original facts as a generic cleanup.
 

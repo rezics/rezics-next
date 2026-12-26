@@ -1,7 +1,7 @@
 # Library pins
 
 This document owns the private ordered pin preference used by the Library sidebar and phone Collection selector.
-[Destinations and actions](README.md#destinations-and-actions) owns navigation;
+[Destinations and actions](visits.md#destinations-and-actions) owns navigation;
 [viewer actions](../viewer-actions.md) owns action discovery. Pins are the first independent delivery: curated pins
 must work before built-in integration is complete. Continue and the common Everything, state and Liked runtime
 remain separately required. This adoption and its native cases add no runtime, schema or product implementation.
@@ -96,7 +96,7 @@ never skip/todo, a missing-driver verifier, permanent throw or normalized succes
 
 ## Visit admission and recovery
 
-The shared [Library visit contract](README.md#destinations-and-actions) applies. A signed-in native
+The shared [Library visit contract](visits.md#destinations-and-actions) applies. A signed-in native
 permission refusal is a permission state, distinct from empty, not-found, preparing, unsupported and dependency
 unavailable. Invalid or stale cursors require an explicit first-page restart; do not make an extra read or refresh
 authority automatically. Preserve the exact admitted address until the owner chooses recovery.

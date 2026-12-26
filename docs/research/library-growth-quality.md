@@ -105,7 +105,7 @@ measurement/derivation instead of treating the looser assertions as authority.
 The [follow-count bound](../library/private-follow-counts.md#cost-bounds-and-operational-limits) requires a constant-row
 indexed total read, one management evaluation (zero for resolved self), two constant-size health reads and O(log N)
 indexed work independent of followers, identity-group size and history. Reconciliation/cleanup pages are <=100;
-segments <=100 pages. [Library lifecycle](../library/README.md#lifecycle-and-terminal-erasure) requires
+segments <=100 pages. [Library lifecycle](../library/lifecycle.md#lifecycle-and-terminal-erasure) requires
 strictly-before-720-hour Undo and immediate terminal fencing; a page's boundedness never proves whole-graph erasure.
 
 ## Owning suite inventory and case coverage

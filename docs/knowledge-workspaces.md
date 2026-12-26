@@ -262,8 +262,7 @@ body or a later private edit adds no association. Each result names the Subject 
 publication can return there. Replacement and withdrawal retire the previous associations at disclosure even
 before the next delivery. All selected Subjects must remain publicly readable. A catalogue classification remains
 a separately adopted Semantic statement, with the range of the specific released property.
-[Subject applications](library/README.md#subject-applications) describes
-the corresponding Collection behavior.
+[Subject applications](library/collections.md#subject-applications) covers Collection members.
 
 ## Reference and mathematical meaning
 

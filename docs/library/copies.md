@@ -1,0 +1,127 @@
+# Copies, platforms and personal assets
+
+A Copy records one owner’s holding of one Subject. Two paper copies of the same edition can have
+different grades, locations and [loans](loans.md). A digital copy can sit alongside them. Every Copy
+has its own revision, status and accepted kind. Removing one preserves the others and all independent
+[Library records](records.md).
+
+## Platform holdings
+
+In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can
+optionally name a Platform Subject. Record a platform item ID and a private account nickname only when useful.
+Never enter credentials. A book and a game use the same Copy contract. An owner may record several copies of
+one Subject, even on the same platform. Filtering by Steam and Owned selects only matching copies. An order,
+a purchase link, a catalogue availability claim and a local installation are separate facts. None creates a
+holding and no holding grants an entitlement. [Inventory](../inventory.md) reads controlled assets independently.
+Even a verified report from an outside platform cannot issue a copy for sale.
+
+The [native Copy contract](../../services/kernel/src/library/README.md#platform-references-on-copies) owns admission,
+retention and list windows. [Owner filters](owner-queries.md) define matching in saved rules.
+
+## Open and compare the right Copies
+
+An empty Subject selector means all Copies. Otherwise it must be a UUID. The opaque page cursor is at
+most 2,048 characters. A malformed selector or page position keeps the URL and performs no Copy or
+Subject read. Correct or clear it with an explicit GET. A new selector starts on page one. Correcting
+or restarting a page position preserves the valid Subject. A native invalid-cursor response permits
+one first-page retry using the same Subject and credentials, with a visible restart notice.
+
+The inventory uses the client’s `filterOptions` when available and keeps filters visible for an address
+with a kind or status. Detail, editing and recovery preserve the selected Subject. A list denial on the
+current address retires the displayed inventory and inspection. Preserve any unresolved command.
+An unavailable detail has its own refusal and recovery. [Visit rules](visits.md#destinations-and-actions)
+apply to read permissions, identity changes and retries.
+
+Each FULL row retains the Copy and its `subject` summary. The
+[context reader](../../services/kernel/src/library/copy-list-context.ts) batches Semantic details
+for up to 100 raw rows. It limits the added context to 65,536 bytes. Overflow yields unavailable
+context without truncating identities. Hidden, missing or unsupported public data leaves the holding
+intact. Preserve the calendar precision of dates. Only a disclosed, complete `schema:exampleOfWork`
+association can link a Work to an Edition. The current reader excludes partial relationships and
+reports that association as `unsupported`. Context grants no Copy action.
+
+Compare up to four exact IDs and observed revisions from the current private page in native order.
+Use the same title, date, historical labels and multiline fields as the rows, and mark unrecorded
+observations. A missing or changed selection needs deliberate reselection. Replacing the private
+visit clears the comparison. Edit opens the existing point reader, or leads back to the current
+editor if it is already open. [Web comparison](../../apps/web/src/library/README.md#comparing-copies)
+owns the inline controls.
+
+## Save, review a conflict or delete
+
+An empty Edition inventory carries its admitted Subject summary into the fixed Copy draft. A successful
+creation keeps that summary only when its receipt names the selected Edition. A different canonical
+Edition on the receipt still confirms the save. A withdrawn Edition supplies no title or create choices.
+
+Location and source each allow 200 Unicode scalar values. Notes allow 1,000. Validate before capturing
+a new command. Preserve the entered text and show localized limits and accessible field errors.
+The locale Calendar grid keeps Copy and Loan days as Gregorian dates. Closing or leaving a changed draft
+requires a choice. Pending or uncertain commands keep the editor open and retain the original retry.
+
+A definitive update or delete conflict blocks new commands until the owner explicitly reviews the
+current detail. Unavailable or concealed detail cannot be accepted. On acceptance the incoming record
+becomes the list row and clean baseline. Merge local edits, including clears, into the draft only.
+Untouched fields take the new values. Review itself sends no command and needs no discard prompt.
+The next save uses the incoming revision and a fresh key. The
+[Copy editor](../../apps/web/src/library/README.md#copy-editor) owns draft and focus continuity.
+
+An open loan blocks deletion and disposal. [Loan lifecycle](loans.md#calendar-and-lifecycle) governs
+closure and retained history. Undo requires a matching native deletion receipt. A personal archive
+preserves [holding evidence](copy-archive-recovery.md) separately.
+
+## Physical copy condition
+
+Library owns the `physical-v1` vocabulary. The exact accepted Copy kind must explicitly declare
+`condition: 'physical-v1'` for either media or packaging to accept a value or a clear.
+Kind names, labels, notes, import mappings and current profiles cannot establish historical support.
+
+| Value | English label | Observation |
+| --- | --- | --- |
+| `unknown` | Unknown | The owner explicitly recorded that the condition is unknown. |
+| `mint` | Mint | No visible wear or defects. |
+| `near_mint` | Near mint | Almost no wear. |
+| `very_good_plus` | Very good plus | Minor wear. |
+| `very_good` | Very good | Noticeable wear, fully usable. |
+| `good` | Good | Substantial wear, still usable. |
+| `fair` | Fair | Damage limits ordinary use. |
+| `poor` | Poor | Severe damage prevents ordinary use. |
+
+The two optional fields `mediaCondition` and `packagingCondition` are personal observations.
+They carry no catalogue, seller, pricing or valuation authority. Use the Copy note for explanations.
+
+- Omission on create leaves a field unrecorded. Omission on edit preserves the value and its meaning.
+- `unknown` records an assessment. `null` intentionally clears it. Existing unrecorded rows stay that way.
+- Include field presence and values in the command intent with the expected revision and original key.
+  Filling an omitted field before hashing would break replay.
+- Each supplied field retains its own exact accepting kind and profile pin. If that release cannot be
+  resolved, report historical display as unavailable. The current profile only advises new edits.
+
+The [native helpers](../../services/kernel/src/library/copy-condition.ts) handle parsing, merging and
+historical labels. Each observation has a nullable JSONB column. SQL NULL represents an unrecorded
+field and JSON null an intentional clear. The [client Copy contract](../../packages/client/src/copy-contracts.ts)
+uses the published inventory and detail types. Media and packaging controls remain independent.
+
+The [Discogs audit](../research/api-first-platform-coverage.md#discogs) motivates grading media and
+packaging separately. An earlier loan-card layout identified editions by format and identity.
+It supplied no grading system or rendered comparison. Native, growth and browser evidence belongs
+with [area acceptance](../areas/library.md#dependencies-and-acceptance).
+
+## Personal asset library
+
+The [asset library](../../apps/web/src/library/asset-library.tsx) opens from Library at
+`/{locale}/library?assets=1`. It reads the current owner's built-in Everything Collection with the native
+Type filter for CreativeAsset, AssetVersion, Package and PackageRelease. An optional `type` narrows that set.
+Each page retains native disclosure, cursor and preparation boundaries. A sparse visible page can still have a
+continuation. The view links to the exact Subject and its Copies. This includes a label-only wish or a Copy
+without requiring a tracking state. The separate digital Copies link spans all Types.
+
+The [wish list](labels.md#private-wish-list) works across Subject Types. On a private label page the
+owner can inspect test-shop offers for the disclosed assets on that page. Only an exact product or target
+Subject ID matches. The asset library also offers a separate view of current Wallet licenses, including those
+with no personal Library facts. The shop supplies both ownership and active listings. Any scheduled sale amount
+shown alongside a label is an estimate at the displayed time. Review the Wallet quote for promotions, codes,
+membership and final cost. A purchase or refund leaves personal wishes and Copies unchanged.
+
+Use [private workspaces](../asset-library.md) for personal drafts, team assets, internal
+files and project seats. Keep the [local index](../../packages/distribution/LOCAL.md) on the device
+that holds the files. Neither action publishes a Catalogue Subject.

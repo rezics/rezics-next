@@ -66,7 +66,7 @@ type LibraryProfile = {
 Copy condition admission requires explicit `condition: 'physical-v1'` on the accepting released kind;
 omission grants no capability, and unknown values or null are invalid. Compilation preserves authored admission
 without inferring it from kind IDs or labels. Historical descriptors remain valid without this optional field.
-Library owns the [condition vocabulary and field semantics](../../../docs/library/README.md#physical-copy-condition).
+Library owns the [condition vocabulary and field semantics](../../../docs/library/copies.md#physical-copy-condition).
 
 Use bounded ASCII data identifiers for profile/state-set/state/unit/dimension/copy-kind/status/source/mapping-version
 and record-kind IDs: 1–64 characters, first `[a-z]`, remaining `[a-z0-9_.-]`. Match the entire string, including rejecting

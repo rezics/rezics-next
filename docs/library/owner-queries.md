@@ -81,23 +81,19 @@ sessions, copies or curated occurrences into one fact. Current original support 
 
 ### Presence
 
-`owner.presence` is Everything's qualifying union: a live explicit non-null entry state, an effective current live
-label assignment, retained nondeleted own session/history, or a retained nondeleted own holding. Any surviving
-qualifying fact suffices. Clearing state removes only that state contribution; removing the last qualifying fact
-removes presence. Completed and abandoned retained sessions still qualify as history.
-
-Empty or cleared entry shells, label definitions without assignments, trash/soft-deleted snapshots, follows,
-curated occurrences, catalogue facts, ratings, reactions alone and published-log snapshots alone do not qualify.
-There is no independent presence flag or default state. A label-only or holding-only subject needs no fabricated entry.
+`owner.presence` follows [Everything membership](collections.md#built-in-membership). Test the effective
+union of state, nonempty note or priority, reviewed provider observation, live label assignment, retained
+progress session and holding. Completed and abandoned sessions still qualify until retired. Clearing one
+fact leaves the others intact. Require no independent presence flag, fabricated entry or default state.
 
 ### Current state
 
-`owner.state` tests the current canonical effective state. Among merged originals, choose the highest **live**
-`owner_write_seq`, then match its scoped accepted `(profileId, stateSetId, stateId)` against the requested profile,
-set and `in` values. Do not choose an older matching state instead of the current winner. Archived/deleted states
-never compete. Preserve conflicts and each original pin's immutable accepted meaning.
+`owner.state` tests the current canonical effective state. Compare live states and original-keyed clear
+registers by greatest `owner_write_seq`. A winning clear has no current state. Otherwise match the winner’s
+accepted `(profileId, stateSetId, stateId)` against the requested profile, set and `in` values. Preserve
+conflicting originals and their pins. Archived states never compete.
 
-[Owner state-write order](README.md#owner-state-write-order) owns allocation, clear, Undo, replay,
+[Owner state-write order](records.md#owner-state-write-order) owns allocation, clear, Undo, replay,
 migration and bigint semantics. Digest order, timestamps and unrelated revisions cannot substitute for that order.
 State clear does not invent a live tombstone and does not erase retained completed-session history.
 
@@ -333,9 +329,8 @@ anchored by owner, original, family, accepted dimensions and exact fact IDs. A s
 index may retain the needed native sequence locator; exact predicate values and pins always come from native truth.
 Canonical ID/order seeks must yield `[c,z]` for stored `[a,c,z]` with `a→z`, not first-seen deduplication.
 
-State seeks select the highest LIVE `owner_write_seq` before testing the requested state. Same-value fresh writes
-change winner/order dependencies; clears remove live support without a tombstone, archives never compete, and Undo
-is fresh order with original dates/pin. Preserve conflicts. Labels union across current supported originals only
+Resolve state order including clears before testing the requested state. A fresh same-value write can
+change the winner. Undo takes a new sequence and preserves dates and pins. Labels union across originals
 with current live same-owner parents; they need no profile and support no state siblings. Parent deletion records
 one parent/range invalidation atomically, without synchronous child fanout; bounded inverse repair covers children.
 A parent point rejects stale positives but alone cannot prove complete replacement or absence.

@@ -1,7 +1,7 @@
 # Independent personal labels
 
 This document owns the private label model, HTTP contract and cost obligations in the generic Library. The shared
-[Library visit contract](README.md#destinations-and-actions) owns cross-destination admission and
+[Library visit contract](visits.md#destinations-and-actions) owns cross-destination admission and
 recovery. Collection query and saved-query semantics remain with the dynamic Collections contract.
 
 ## Model
@@ -245,15 +245,14 @@ dynamic result. The same-row reserved index and current parent points above make
 without walking assignments or copying facts. The generic source consumer owns deduplication and its read
 adapter; this contract defines only the fact contribution:
 
-- **Everything** is the distinct subject IDs with at least one live explicit state, live label assignment,
-  progress session, or holding fact. Follows are not facts. Duplicate source facts still produce one subject.
+- A live assignment contributes to [Everything](collections.md#built-in-membership) once per Subject,
+  regardless of duplicate supporting facts.
 - A built-in state Collection contains subjects with that explicit current exclusive state. Labels do not match a
   state Collection unless a later dynamic-query contract expressly adds a label predicate.
 - A label-only subject appears once in Everything and in no state Collection. A state-only subject appears in
   Everything and its one state Collection. Assigning a label never creates a default state such as `planned`.
-- Clearing the exclusive state removes only that state fact. Removing a label removes only that assignment fact;
-  sessions and holdings are unaffected. A subject leaves Everything when its last state, live label, session, and
-  holding fact is removed.
+- Clearing a state or removing a label preserves other facts, including notes and provider observations.
+  A Subject leaves Everything only after its last qualifying fact is removed.
 - A soft-deleted state, assignment, session, or holding is not a live Everything input even while its payload remains
   available for owner undo during the 30-day window.
 - No independent presence or hide intent is introduced here. If product behavior later needs a factless subject to

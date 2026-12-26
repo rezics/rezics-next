@@ -10,9 +10,8 @@ series/season profiles admit `episode`, current Book profiles admit `page`, and 
 remain unsupported until a current accepting profile admits those exact units. Never infer a conversion from similar
 labels or values.
 
-VNDB progress binding and readback remain a separate open Commerce decision. VNDB source values, including zero and
-supplied units, stay private evidence meanwhile; they infer no session, historical activity, counted use, mapping,
-profile scope or global grant. This contract does not authorize a VNDB progress writer.
+[VNDB play time](import-vndb.md#progress) uses the same native helper with its own restricted source field.
+Only exported minutes can supply `minute`. An arbitrary progress extension stays private evidence.
 
 ## Source field and unit matrix
 
@@ -95,21 +94,14 @@ AniList native episode adoption uses the same `fixture.game` episode units and p
 Partition 0 identity bootstrap waits until that Subject exists so the first scan includes it. Native import tests recapture identity dirty after each Subject write, after link drain on each HTTP send once a Subject is mapped on that home, and before direct Rating apply, so Entry, Progress and vote writes cannot leave Mapping pending. A mapped home with no dirty originals and empty control pending/prepare pins stays current; recapture does not start another bootstrap generation or republish an installed epoch. They drain held prearm after mapping completes; unpublished Search/Library acknowledgements do not pin the group against later Progress writes. Mapping-complete pending jobs are current once that job's epoch is installed; native import tests then publish that job so later bootstrap can recapture dirty. A home is current for later Progress writes only after those jobs are published and control pending/prepare pins are empty. Apply commits Progress before independent state so Entry writes cannot dirty the occurrence target. A preparing identity job may change `prearm_phase`, `prearm_transaction_id` and `cancellation_transaction_id`; intent and receipts stay immutable. Later Subject writes recapture identity dirty before Progress resolves the mapping. The row page adds the private field/unit
 matrix and per-measure result.
 
-Decision: landing keeps the existing AniList, MAL and Bangumi native tests plus personal-list-source-admission and client type assertions; no extra stories beyond the named label-adoption states.
-
 Both provider methods use the native `GET /v1/progressSessions?subjectId=...` bounded selection pages,
 `GET /v1/progressSessions/:sessionId` inspection, `POST /v1/progressSessions` explicit start, and
 `POST /v1/progressSessions/:sessionId:record` one-measure writes. Native start and record receipts remain the effect
 authority; provider confirmation and result paging remain in the provider's existing store. Neither upload format
 accepts a user-supplied account, profile pin, native command key or arbitrary source-to-unit conversion.
 
-VNDB composes this helper from its existing `POST /v1/libraryImports/vndb/:uploadId:review` and `:apply` journey.
-The review accepts either `{action: "state", ..., progress: {occurrence, measures}}` or
-`{action: "progress", targetId, progress: {occurrence, measures}}`. `occurrence` is an explicit existing session ID
-or `{kind: "start", primaryUnit}`; each selected measure names the retained source field and `adopt` or explicit
-`clear`, with optional `replace` for an existing amount. VNDB exposes only its retained `progress` value and the
-literal declared `progressMeasure`; it never derives a unit from the VN type or title. The native profile reader must
-admit the exact unit before adoption. The response returns the helper's per-measure outcome and a separate current
-session readback from `readPresentedSession`, including occurrence identity and revision. A source fixture pairs
-`<progress unit="minute">0</progress>` with the compiled current test profile's scalar `minute` unit. Other or
-missing units remain unsupported evidence unless the actual current profile admits them.
+[VNDB review and apply](import-vndb.md#progress) use the same occurrence, revision and receipt checks.
+The [native source reader](../../services/kernel/src/library/list-import-vndb.ts) admits only
+`length-votes/vn/minutes` into a current `minute` profile. A zero is an amount. Neither the work Type nor an
+arbitrary `progress` or `unit` extension supplies a unit. The response reports individual measure outcomes and
+a separate current session readback with occurrence identity and revision.

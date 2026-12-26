@@ -32,7 +32,7 @@ Accounts' erasure ownership. This review does not establish the state of individ
 > rereads and noncontiguous completed units. Clearing one personal fact preserves other facts and their Library
 > presence under the existing authority. Stored subject references and accepted profile meaning remain intact.
 
-**Finding: unmeasured.** [Personal facts](../library/README.md#personal-facts-and-one-collection-abstraction)
+**Finding: unmeasured.** [Personal facts](../library/collections.md#built-in-membership)
 defines Everything as the union of live state, effective labels, retained sessions/history and holdings.
 Follows, curated occurrences and published snapshots alone do not establish membership. The original
 [outcomes](../../specs/library-outcomes.test.ts) cover exclusive state/CAS (line 492), sparse units (680),
@@ -103,7 +103,7 @@ leak through those reads. Measure the unchanged suite before proposing a product
 > real participant completion and no resurrection. Ordinary exact Undo remains governed by shared deletion.
 
 **Finding: unmeasured; full completion is explicitly unavailable in current source.**
-[Lifecycle authority](../library/README.md#lifecycle-and-terminal-erasure) fixes ordinary Undo strictly
+[Lifecycle authority](../library/lifecycle.md#lifecycle-and-terminal-erasure) fixes ordinary Undo strictly
 before the original 720-hour deadline and terminal fencing at T. [Shared deletion](../deletion.md#account-erasure)
 requires cleanup in every role, exact shared-copy locators, actual store-owner minimization and durable completion;
 dispatch, local exhaustion and workflow history deletion establish none of these.
