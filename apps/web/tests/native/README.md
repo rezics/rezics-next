@@ -310,8 +310,13 @@ improvement claims only after the corresponding native/browser stages execute su
 ## Interactive Book publication and recovery
 
 The [Gamebook cases](manuscript-journey.host.test.ts) share the Studio manuscript owner and its
-disposable Auth, Website and Kernel stack. From `apps/web`, select the candidate through the managed
-Web host lane.
+disposable Auth, Website and Kernel stack. The [Book sign-in fixture](book-stack.ts) serves the
+registered Website callback and Auth issuer over HTTPS inside the private browser. Follow both
+hops there. A server-side Playwright request would leave that browser's network. The
+[interruption](gamebook-interruption.ts) discards the response to a real save after reading
+the committed page at the browser boundary.
+
+From `apps/web`, select the candidate through the managed Web host lane.
 
 ```sh
 NATIVE_WEB_BUNDLED_CLIENT=prebuild bun scripts/check.ts --host --test-name-pattern '^Gamebook V1 ' tests/native/manuscript-journey.host.test.ts

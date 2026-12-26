@@ -6,14 +6,15 @@ import { SESSION_COOKIE } from '../../src/session/cookies';
 import { startAuthStack, type NativeAuthStack } from './auth-stack';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeWebStack } from './stack';
 
 const lifecycle = new NativeTestLifecycle('hosted Book passage bookmarks');
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({ bundledClient: true, localShowcaseBoardCreation: true });
+  stack = await startNativeBookStack({ bundledClient: true, localShowcaseBoardCreation: true });
   for (const group of ['personal_library', 'reading_progress']) {
     const result = await stack.kernel(
       `/v1/platform/exposure/${group}:open`,

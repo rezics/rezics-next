@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
-import { choiceBlock, type SavePage } from '@rezics/narrata';
+import { choiceBlock } from '@rezics/narrata';
+import { interruptSave } from './gamebook-interruption.ts';
 import { expect } from 'bun:test';
 import { hostedOccurrenceId } from '../../src/studio/hosted-structure.ts';
 import type { ManuscriptReceipt } from '../../src/studio/manuscript-contract.ts';
@@ -90,18 +91,7 @@ export async function reopenAfterWithdrawal({ stack, auth }: BookShelfBoundaryFi
     const source = client.posts({ id: postId });
     const permission = await source.$issueRevisionDisclosure.post(scope, key());
     expect(permission.status).toBe(200);
-    let committed: SavePage | undefined;
-    await page.route(
-      (address) => address.pathname === endpoint,
-      async (route) => {
-        if (route.request().method() !== 'PUT') return route.continue();
-        const result = await route.fetch();
-        if (result.ok()) committed = (await result.json()) as SavePage;
-        await route.abort('failed');
-      },
-    );
-    await choose.click();
-    await page.getByRole('button', { name: 'Retry and verify save' }).waitFor();
+    const { committed } = await interruptSave(page, endpoint, () => choose.click());
     expect(committed).toMatchObject({ count: 1, revision: 1, cursor: 1 });
     expect(writes).toBe(1);
     await page.close();

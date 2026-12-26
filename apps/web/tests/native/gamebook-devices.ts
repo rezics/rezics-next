@@ -1,6 +1,6 @@
 import { expect } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
-import type { SavePage } from '@rezics/narrata';
+import { interruptSave } from './gamebook-interruption.ts';
 import type { BookShelfBoundaryFixture } from './book-catalogue-journey-fixture.ts';
 import type { writePilot } from './gamebook-pilot.ts';
 
@@ -13,22 +13,8 @@ const proof = (result: string, detail?: unknown) =>
 /** A choice can commit and lose its response. Replay is safe only with the same action and precondition. */
 async function loseOneResponse(page: Page, path: string, decision: string) {
   const before = Date.now();
-  let committed: SavePage | undefined;
-  let body: string | null = null;
-  await page.route(
-    (url) => url.pathname === path,
-    async (route) => {
-      const request = route.request();
-      if (request.method() !== 'PUT' || body) return route.continue();
-      body = request.postData();
-      const response = await route.fetch();
-      if (response.status() === 200) committed = (await response.json()) as SavePage;
-      await route.abort('failed');
-    },
-  );
-  await press(page, decision);
-  await button(page, 'Retry and verify save').waitFor();
-  expect(committed?.cursor).toBe(3);
+  const { committed, body } = await interruptSave(page, path, () => press(page, decision));
+  expect(committed.cursor).toBe(3);
   const replay = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
   );
@@ -36,7 +22,7 @@ async function loseOneResponse(page: Page, path: string, decision: string) {
   const result = await replay;
   expect(result.status()).toBe(200);
   expect(result.request().postData() === body).toBe(true);
-  expect(await result.json()).toMatchObject({ revision: committed!.revision, cursor: 3, count: 3 });
+  expect(await result.json()).toMatchObject({ revision: committed.revision, cursor: 3, count: 3 });
   proof('One committed detour after a lost response', { ms: Date.now() - before });
 }
 
