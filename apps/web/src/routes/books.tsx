@@ -5,6 +5,9 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export const Route = createFileRoute('/books')({
+  // The Books Zone binding must be resolved before showing a stale catalogue.
+  // Keep the object loader inline so its blocking reload mode survives splitting.
+  codeSplitGroupings: [['component']],
   preload: false,
   shouldReload: true,
   validateSearch: (search): { isbn?: string; view?: 'catalogue' } => {

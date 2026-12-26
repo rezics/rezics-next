@@ -236,6 +236,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['contexts/new', '/features/catalogue/editorial-context-route.tsx'],
   ['moderation/workbench', '/moderation/workbench-queue/route-page.tsx'],
   ['zones/$id', '/zones/zone-shell.tsx'],
+  ['books', 'BookCataloguePage', ['loadBooksZone', 'loadBookCatalogue']],
   ['settings', '/settings/settings-page.tsx', ['readSettingsPage']],
   ['knowledge/new', '/knowledge/private-page.tsx'],
   ['offers/$id', '/checkout/offer-page.tsx', ['readOffer']],
@@ -246,7 +247,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ],
 ];
 
-test('Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
+test('Books, Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
   runNodeProbe(
     25_000,
     `
