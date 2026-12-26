@@ -1314,8 +1314,9 @@ BEGIN
   END IF;
   IF TG_OP = 'UPDATE' AND NOT OLD.reporter_erased AND OLD.reporter_account_id IS NOT NULL
      AND NEW.reporter_erased AND NEW.reporter_account_id IS NULL AND NEW.evidence IS NULL
-     AND (to_jsonb(NEW) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased'])
-       = (to_jsonb(OLD) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased']) THEN
+     AND NEW.rule_post_id IS NULL AND NEW.rule_revision_id IS NULL AND NEW.rule_block_id IS NULL
+     AND (to_jsonb(NEW) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased', 'rule_post_id', 'rule_revision_id', 'rule_block_id'])
+       = (to_jsonb(OLD) - ARRAY['evidence', 'reporter_account_id', 'reporter_erased', 'rule_post_id', 'rule_revision_id', 'rule_block_id']) THEN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'Report records and their resolved outcomes are immutable' USING ERRCODE = '23514';
