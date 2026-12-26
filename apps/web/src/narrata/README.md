@@ -56,7 +56,8 @@ reader can reopen it explicitly. Saved IDs never authorize reading its contents.
 ## Atlas blocks in a passage
 
 The [Atlas disclosure adapter](atlas-choices.tsx) supplies the option IDs on the confirmed parent path
-only when a passage renders an Atlas. A revealed destination, an abandoned sibling, and an unconfirmed
+only when an admitted Atlas has a choice hint it can use. History lookup stops when all requested
+keys have been found or the reader leaves. An abandoned sibling, a destination preview or an unconfirmed
 operation cannot reveal an Atlas choice. Each Atlas checks its own sources and spoiler preferences.
 [World atlases](../../../../docs/atlas.md)
 

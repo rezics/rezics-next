@@ -158,7 +158,7 @@ function ChoiceDialog({
     >
       {target.kind === 'insert' && !insert ? null : (
         <form
-          className="grid min-w-0 gap-2 text-sm"
+          className="grid min-w-0 gap-2 text-sm [&_:is(input,textarea,select,summary,button)]:scroll-mb-24"
           data-private-writing
           onSubmit={apply}
           onInvalidCapture={(event) => {
@@ -298,7 +298,7 @@ function ChoiceDialog({
                         onChange={(occurrenceId) => update({ outcome: { ...outcome, occurrenceId } })}
                       />
                     ) : null}
-                    <OptionRules copy={copy} option={option} language={language} update={update} />
+                    <OptionRules copy={copy} option={option} locale={locale} language={language} update={update} />
                   </div>
                 </NativeDisclosure>
               </fieldset>

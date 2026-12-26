@@ -470,6 +470,9 @@ identity when editing the wording.
 Open **Reply and rules** to write a response, hide or disable an option until its conditions hold, or change
 named integer counters. Counters begin at zero. Every condition in a group must hold. Changes run in the
 order of the chosen options in the text, then in the order the author added them to each option.
+To reveal a place or event after a decision, copy the option's read-only **Narrata choice key** here
+and paste it into the matching field in [Atlas Studio](../atlas/studio.md). Renaming or translating
+the option keeps that key.
 
 Use **Edit choice** in the text to revise, move or remove a choice. **Place after** offers the chapter start
 and the other top-level blocks. Applying a change adds one step to the editor history. Save the chapter

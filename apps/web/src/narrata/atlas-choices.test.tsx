@@ -1,10 +1,11 @@
 import { start, type SavePage } from '@rezics/narrata';
+import type { AtlasDefinition } from '@rezics/document/atlas';
 import { Timeline } from './session';
 import { afterAll, expect, test } from 'bun:test';
 import { act } from 'react';
 import { installPostReadingDom } from '../../tests/post-reading-dom';
-import { useAtlasDisclosure } from '../atlas/disclosure';
-import { confirmedChoices, StoryAtlasDisclosure, type ConfirmedChoices } from './atlas-choices';
+import { useAtlasDisclosure, type AtlasChoiceSource } from '../atlas/disclosure';
+import { confirmedChoices, StoryAtlasDisclosure } from './atlas-choices';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
@@ -13,6 +14,7 @@ afterAll(() => dom.restore());
 const entry = '00000000-0000-7000-8000-000000000001';
 const option = 'option:' + 'c'.repeat(32);
 const other = 'option:' + 'd'.repeat(32);
+const recent = 'option:' + 'e'.repeat(32);
 
 test('lazy Atlas disclosure follows parent links rather than all choices up to a rewound cursor', async () => {
   let requests = 0;
@@ -25,7 +27,7 @@ test('lazy Atlas disclosure follows parent links rather than all choices up to a
     writable: true,
     lastRelease: null,
     first: 9,
-    visits: [{ ...root, parent: 1 }],
+    visits: [{ ...root, parent: 1, selected: [recent] }],
   };
   const earlier = {
     ...page,
@@ -45,22 +47,29 @@ test('lazy Atlas disclosure follows parent links rather than all choices up to a
       entry,
     ),
   );
+  const { signal } = new AbortController();
+  expect([...(await saved.read(new Set([recent]), signal))]).toEqual([recent]);
   expect(requests).toBe(0);
-  const [first, second] = await Promise.all([saved.read(), saved.read()]);
+  const keys = new Set([option, other]);
+  const [first, second] = await Promise.all([saved.read(keys, signal), saved.read(keys, signal)]);
   expect([...first]).toEqual([option]);
-  expect(first).toBe(second);
+  expect([...second]).toEqual([option]);
   expect(requests).toBe(1);
   const stale = confirmedChoices(new Timeline(page, { read: async () => ({ ...earlier, revision: 13 }) }, entry));
-  expect((await stale.read()).size).toBe(0);
+  await expect(stale.read(keys, signal)).rejects.toThrow('conflict');
 });
 
 test('checkout and an unconfirmed save retire revealed options before a delayed reply can arrive', async () => {
+  const event = { key: 'ship', title: 'Arrival', sheet: 'harbor', at: null, choice: option };
+  const atlas = { sheets: [], events: [event] };
+  const manual = { sheets: [], events: [{ ...event, spoiler: true }] };
+  let definition: Pick<AtlasDefinition, 'sheets' | 'events'> = manual;
   function Gate() {
-    return useAtlasDisclosure().choices?.has(option) ? 'visible' : 'hidden';
+    return useAtlasDisclosure(definition).choices?.has(option) ? 'visible' : 'hidden';
   }
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
-  const render = (source?: ConfirmedChoices) =>
+  const render = (source?: AtlasChoiceSource) =>
     act(async () => {
       root.render(
         <StoryAtlasDisclosure source={source}>
@@ -70,7 +79,18 @@ test('checkout and an unconfirmed save retire revealed options before a delayed 
     });
   const delayed = Promise.withResolvers<ReadonlySet<string>>();
   try {
-    await render({ read: async () => new Set([option]) });
+    let reads = 0;
+    const source = {
+      read: async () => {
+        reads++;
+        return new Set([option]);
+      },
+    };
+    await render(source);
+    expect(reads).toBe(0);
+    definition = atlas;
+    await render(source);
+    expect(reads).toBe(1);
     expect(host.textContent).toBe('visible');
     await render({ read: () => delayed.promise });
     expect(host.textContent).toBe('hidden');

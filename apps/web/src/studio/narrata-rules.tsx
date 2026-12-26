@@ -6,6 +6,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime';
 import type { ChoiceCopy } from './narrata-choice-copy';
 
 const comparisons = { eq: '=', ne: '≠', lt: '<', le: '≤', gt: '>', ge: '≥' };
@@ -106,11 +108,13 @@ function Rules<R extends Condition | Effect>({
 export function OptionRules({
   option,
   copy,
+  locale,
   language,
   update,
 }: {
   option: ChoiceOption;
   copy: ChoiceCopy;
+  locale: Locale;
   language: string;
   update: (patch: Partial<ChoiceOption>) => void;
 }) {
@@ -158,6 +162,17 @@ export function OptionRules({
           rules={option.effects ?? []}
           onChange={(effects) => update({ effects })}
         />
+        <label className="grid min-w-0 gap-1 text-muted-foreground">
+          {m.atlas_embed_title({}, { locale })} · {m.atlas_studio_choice({}, { locale })}
+          <Input
+            className="font-mono text-xs"
+            dir="ltr"
+            readOnly
+            value={option.id}
+            onFocus={(event) => event.currentTarget.select()}
+            onClick={(event) => event.currentTarget.select()}
+          />
+        </label>
       </div>
     </NativeDisclosure>
   );

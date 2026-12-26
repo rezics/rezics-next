@@ -1,45 +1,30 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { AtlasDisclosureProvider } from '../atlas/disclosure';
+import type { ReactNode } from 'react';
+import { AtlasDisclosureProvider, type AtlasChoiceSource } from '../atlas/disclosure';
 import type { Timeline } from './session';
 
-/** Only decisions on the confirmed ancestry count, never visible options or another branch. */
-export function confirmedChoices(timeline: Timeline) {
-  let pending: Promise<ReadonlySet<string>> | undefined;
-  async function read() {
-    const selected = new Set<string>();
-    for await (const { visit } of timeline.path()) for (const id of visit.selected) selected.add(id);
-    return selected;
-  }
+/** Read only the confirmed parent chain. Never walk past the last required reveal or a retired passage. */
+export function confirmedChoices(timeline: Timeline): AtlasChoiceSource {
   return {
-    read() {
-      pending ??= read().catch(() => {
-        pending = undefined;
-        return new Set<string>();
-      });
-      return pending;
+    async read(keys, signal) {
+      const missing = new Set(keys);
+      const selected = new Set<string>();
+      if (signal.aborted || !missing.size) return selected;
+      for await (const { visit } of timeline.path()) {
+        if (signal.aborted) break;
+        for (const id of visit.selected) if (missing.delete(id)) selected.add(id);
+        if (!missing.size) break;
+      }
+      return selected;
     },
   };
 }
 
-export type ConfirmedChoices = ReturnType<typeof confirmedChoices>;
 export function StoryAtlasDisclosure({
   source,
   children,
 }: {
-  source: ConfirmedChoices | undefined;
+  source: AtlasChoiceSource | undefined;
   children: ReactNode;
 }) {
-  const [loaded, setLoaded] = useState<{ source: ConfirmedChoices; choices: ReadonlySet<string> }>();
-  useEffect(() => {
-    if (!source) return;
-    let live = true;
-    void source.read().then((choices) => {
-      if (live) setLoaded({ source, choices });
-    });
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  const choices = loaded && loaded.source === source ? loaded.choices : undefined;
-  return <AtlasDisclosureProvider value={{ choices }}>{children}</AtlasDisclosureProvider>;
+  return <AtlasDisclosureProvider value={{ source }}>{children}</AtlasDisclosureProvider>;
 }

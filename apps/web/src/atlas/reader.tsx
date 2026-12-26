@@ -66,7 +66,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const [trail, setTrail] = useState(() => [firstVisit(definition, view)]);
   const visit = trail.at(-1)!;
   const [revealed, setRevealed] = useState<ReadonlySet<AtlasWindow>>(() => new Set());
-  const { chapter, choices } = useAtlasDisclosure();
+  const { chapter, choices } = useAtlasDisclosure(definition);
   const context = useMemo(() => ({ chapter, choices, revealed }), [chapter, choices, revealed]);
   const progress = useExploration(preview ? null : atlas.id);
   const { at, branch } = visit;
