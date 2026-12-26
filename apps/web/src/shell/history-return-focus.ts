@@ -49,6 +49,7 @@ type ReturnScope =
   | 'profile-activity'
   | 'realm-discovery'
   | 'template-gallery'
+  | 'home-tabs'
   | 'home-feed';
 type Origin = {
   key: string;
@@ -75,6 +76,7 @@ const publicDirectories = new Set<ReturnScope>([
 ]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['home-tabs', new WeakMap()],
   ['library-diary', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-community', new WeakMap()],
@@ -142,7 +144,7 @@ export function rememberHistoryReturnTarget(
   const history = router.history.location;
   // Home paging writes an entry at the current URL without restarting the route. Its live history key
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
-  const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
+  const key = scope === 'home-feed' || scope === 'home-tabs' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
   const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {

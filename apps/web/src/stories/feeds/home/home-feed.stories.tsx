@@ -2,12 +2,14 @@ import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { ReadingHome } from './reading-home';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookAuthor, bookCoauthor, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
+import type { RoutePageData } from '../../../features/pages/route';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
 import { holdHomeFeedRequest, homeKindStoryPage, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
@@ -107,7 +109,7 @@ export const ContinuousInteraction: Story = {
     await expect(rows()[19]).toBe(tail);
     await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(39);
     rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const retry = await canvas.findByRole('button', { name: m.library_follow_retry() });
+    const retry = await canvas.findByRole('button', { name: m.home_feed_retry_more() });
     await expect(rows()).toHaveLength(39);
     retry.focus();
     await userEvent.keyboard('{Enter}');
@@ -508,7 +510,7 @@ async function partialSourceActions(canvasElement: HTMLElement) {
   await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
   const actions = partial.nextElementSibling;
   if (!(actions instanceof HTMLElement)) throw new Error('The partial feed needs a recovery action group');
-  const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
+  const retry = within(actions).getByRole('button', { name: m.home_feed_retry_page() });
   await expect(retry).toBeEnabled();
   return { canvas, results, retry };
 }
@@ -534,6 +536,59 @@ export const PartialSourcesRetryInteraction: Story = {
 };
 export const Preparing: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="preparing" />,
+  play: pageReady,
+};
+
+// Interrupt the guest catalogue once. Opening a named retry still reads its own normal list.
+function waitingCatalogue(keepBooks: boolean) {
+  const requests = prepareStoryServerRequests();
+  const previous = globalThis.fetch;
+  let first = true;
+  const interrupted = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const response = await previous(input, init);
+    if (!first || url.origin !== storyKernelOrigin || url.pathname !== '/v1/pages:read' || !response.ok)
+      return response;
+    const page = (await response.clone().json()) as RoutePageData;
+    if (page.template?.key !== '/') return response;
+    first = false;
+    const failure = { status: 503, body: { code: 'dependency_unavailable' } };
+    for (const key of Object.keys(page.reads)) {
+      if (key === 'r0' && keepBooks) continue;
+      page.reads[key] = key === 'r0' ? { ...failure, headers: { 'retry-after': '7' } } : failure;
+    }
+    return Response.json(page);
+  }) as typeof fetch;
+  globalThis.fetch = interrupted;
+  return () => {
+    if (globalThis.fetch === interrupted) globalThis.fetch = previous;
+    requests();
+  };
+}
+
+export const WaitingCatalogue: Story = {
+  name: 'Guest · retry one catalogue section while Discover prepares',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="preparing"
+      prepareFixture={() => waitingCatalogue(false)}
+    />
+  ),
+  play: pageReady,
+};
+
+export const MixedCatalogue: Story = {
+  name: 'Guest · keep reading Books while other sections recover',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="preparing"
+      prepareFixture={() => waitingCatalogue(true)}
+    />
+  ),
   play: pageReady,
 };
 export const Unavailable: Story = {

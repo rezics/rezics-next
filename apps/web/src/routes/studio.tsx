@@ -18,9 +18,12 @@ import { pageHeadContext } from '../shell/head-context';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 
 const StudioVisit = lazy(() => import('./-studio-visit'));
+const StudioTitleVisit = lazy(() => import('./-studio-title'));
 
 const searchSchema = v.pipe(
   v.strictObject({
+    title: v.optional(hostedId),
+    titleEditor: v.optional(hostedId),
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
     section: v.optional(v.picklist(['drafts', 'history', 'create'])),
@@ -45,6 +48,12 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  // A title link must never enter the full Book loader or carry an owner observation.
+  v.check(
+    ({ title, titleEditor, ...other }) =>
+      (!title && !titleEditor) ||
+      (Boolean(title) !== Boolean(titleEditor) && Object.values(other).every((value) => value === undefined)),
+  ),
   v.check(
     ({ catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision, ...other }) =>
       (eraseDocument === undefined && eraseRevision === undefined) ||
@@ -244,6 +253,25 @@ function StudioRoute() {
   const book = Route.useLoaderData();
   const session = useSession();
   const locale = getLocale();
+
+  const titleBook = search.titleEditor ?? search.title;
+  if (titleBook) {
+    if (session.state === 'unknown') return <StudioPreparing />;
+    if (session.state !== 'signed-in' || !session.subject || !session.csrfToken)
+      return <StudioMessage message={m.studio_authorization_changed({}, { locale })} />;
+    return (
+      <Suspense fallback={<StudioPreparing />}>
+        <StudioTitleVisit
+          key={JSON.stringify([titleBook, Boolean(search.titleEditor), locale])}
+          catalogueId={titleBook}
+          manage={Boolean(search.titleEditor)}
+          accountId={session.subject}
+          csrfToken={session.csrfToken}
+          locale={locale}
+        />
+      </Suspense>
+    );
+  }
 
   if (search.catalogueId) {
     const ended =

@@ -300,6 +300,8 @@ const typed = [
   'POST /v1/subjects/$merge',
   'GET /v1/subjects/:id',
   'PATCH /v1/subjects/:id/terms',
+  'PATCH /v1/subjects/:id/counts',
+  'POST /v1/subjects/:id/counts/$maintain',
   'GET /v1/subject-pages',
   'POST /v1/subjects/:id/$hide',
   'POST /v1/subjects/:id/$takedown',

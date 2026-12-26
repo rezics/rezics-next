@@ -6,6 +6,12 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
 
+export function grantState(state: string) {
+  if (state === 'scheduled') return m.access_scheduled();
+  if (state === 'expired') return m.access_expired();
+  return state === 'active' ? m.access_active() : null;
+}
+
 export function grantInterval({ startsAt, endsAt }: Pick<Grant, 'startsAt' | 'endsAt'>) {
   const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   if (!startsAt) return endsAt ? m.access_no_start({ end: format.format(new Date(endsAt)) }) : m.access_no_time_limit();
@@ -101,17 +107,7 @@ function GrantValue({
     <section aria-label={label} className="min-w-0 border-t border-border pt-3">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
         <h4 className="font-semibold">{label}</h4>
-        {state && (
-          <span className="text-sm text-muted-foreground">
-            {state === 'active'
-              ? m.access_active()
-              : state === 'scheduled'
-                ? m.access_scheduled()
-                : state === 'expired'
-                  ? m.access_expired()
-                  : null}
-          </span>
-        )}
+        {state && <span className="text-sm text-muted-foreground">{grantState(state)}</span>}
       </div>
       <GrantContents exact={false} kind={kind} role={role} actions={actions} />
       <p className="mt-2 text-sm text-muted-foreground">{grantInterval({ startsAt, endsAt })}</p>

@@ -53,8 +53,9 @@ command key or reader ID travels in the return URL.
 The ordinary successful return keeps the requested action, including a specific post and `#reply`.
 Header sign-in and sign-up preserve that fragment and known Settings sections. A private Library title
 lookup stays in its original visit. Writing remains with the editor and its admitted account and target.
-Authentication never submits the draft. A matching denial goes home in the original locale so a guarded
-route cannot start another sign-in.
+Authentication never submits the draft. A matching Website cancellation can reopen the signed-out public
+review at `/{locale}/subjects/{id}/{slug}?slot=save`. Other denials go home in the original locale so
+a guarded route cannot start another sign-in.
 
 Outage and password recovery use only a bounded local path without query or fragment. Browser callbacks
 can recover that path only when the request state matches the fingerprint in the selected HttpOnly hint.

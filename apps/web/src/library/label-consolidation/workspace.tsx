@@ -1,5 +1,5 @@
 import { currentShelfWorkContext } from '../shelf-work-context/context';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
@@ -7,9 +7,10 @@ import type { LabelShelfEntry, LabelShelfPageData } from '../label-shelf-read';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
 import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
 import { displayLibraryTitle } from '../title';
-import type { ConsolidationResult, ConsolidationTransport } from './client';
+import { mutateSubjectLabelAction } from '../subject-slot-actions';
+import type { ConsolidationTransport } from './client';
 import { ConsolidationReview } from './review';
-import { ConsolidationVisit, type ConsolidationEnvelope, type VisitOutcome } from './visit';
+import { ConsolidationVisit, type ConsolidationEnvelope, type RestoreSource, type VisitOutcome } from './visit';
 import { ConsolidationSelection } from './selection';
 import { ConsolidationPanel, type ConsolidationPicked } from './consolidation-panel';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -17,7 +18,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 const catalogueOperations = ['library_label.list'] as const;
 type Loaded = Extract<LabelShelfPageData, { state: 'loaded' }>;
 type Picked = ConsolidationPicked;
-type ResultItem = ConsolidationResult['items'][number];
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationWorkspaceProps = {
   page: Loaded;
@@ -29,8 +29,7 @@ export type ConsolidationWorkspaceProps = {
   refreshAssignments(sourceId: string, targetId: string): void;
   children: ReactNode | ((launcher: ReactNode) => ReactNode);
   catalogue?: typeof readSubjectLabelPage;
-  canUndo(): boolean;
-  csrfToken(): string;
+  restoreSource?: RestoreSource;
 };
 
 /** One shelf visit owns selection, bounded catalogue pages, exact evidence and native recovery. */
@@ -44,8 +43,7 @@ export function ConsolidationWorkspace({
   refreshAssignments,
   children,
   catalogue = readSubjectLabelPage,
-  canUndo,
-  csrfToken,
+  restoreSource = mutateSubjectLabelAction,
 }: ConsolidationWorkspaceProps) {
   const { store: admission } = useLibraryWorkspaceAdmission(catalogueOperations);
   const [active, setActive] = useState(false);
@@ -64,7 +62,6 @@ export function ConsolidationWorkspace({
   const locking = useRef(false);
   const sequence = useRef(0);
   const visitRef = useRef<ConsolidationVisit | null>(null);
-  const undoKeys = useRef(new Map<string, string>());
   const latest = useRef({ isCurrent, refreshAssignments });
   latest.current = { isCurrent, refreshAssignments };
   useEffect(() => {
@@ -157,14 +154,14 @@ export function ConsolidationWorkspace({
       if (current()) setBusy(false);
     }
   }
-  async function perform(action: () => Promise<VisitOutcome>) {
+  async function perform(action: () => Promise<VisitOutcome | void>) {
     if (!current() || locking.current) return;
     locking.current = true;
     setBusy(true);
     try {
       const value = await action();
       if (current()) {
-        setOutcome(value);
+        if (value) setOutcome(value);
         render((value) => value + 1);
       }
     } finally {
@@ -192,11 +189,6 @@ export function ConsolidationWorkspace({
     setOutcome(null);
     void perform(() => next.nextPage());
   }
-  function undoKey(item: ResultItem) {
-    const key = `${item.item}:${item.sourceUnassignRevision}`;
-    if (!undoKeys.current.has(key)) undoKeys.current.set(key, crypto.randomUUID());
-    return undoKeys.current.get(key)!;
-  }
   function moreTargets() {
     if (cataloguePage?.state === 'loaded' && cataloguePage.next && catalogueRequest)
       void loadTargets({ query: catalogueRequest.query, cursor: cataloguePage.next });
@@ -210,6 +202,7 @@ export function ConsolidationWorkspace({
     );
   const controls = current() && !!envelope.capture('review');
   const result = visit?.result;
+  const restore = result && open ? envelope.capture('restore') : null;
   const openLabel = result ? m.library_archive_results_step() : m.library_consolidation_open();
   const move =
     controls && (active || page.entries.some((entry) => entry.subject)) ? (
@@ -271,7 +264,7 @@ export function ConsolidationWorkspace({
             reset();
             setActive(false);
           }}
-          cancelLabel={m.library_selection_review_close()}
+          cancelLabel={result ? m.library_consolidation_discard() : m.library_selection_review_close()}
           moreLabel={m.library_entry_actions({ title: page.label.name })}
           ariaLabel={m.library_consolidation_heading()}
         />
@@ -295,12 +288,10 @@ export function ConsolidationWorkspace({
           outcome={outcome}
           busy={busy}
           locale={locale}
-          canUndo={canUndo}
-          csrfToken={csrfToken}
+          restoreToken={restore?.headers['x-csrf-token']}
           isCurrent={current}
           finalFocus={() => (current() ? launcher.current : false)}
           stateLabel={consolidationState}
-          undoKey={undoKey}
           onOpenChange={(value) => {
             if (!locking.current && current()) setOpen(value);
           }}
@@ -342,8 +333,9 @@ export function ConsolidationWorkspace({
             if (visit) void perform(() => visit.retry(item));
           }}
           onReset={reset}
-          onUndoSubmit={(event: FormEvent<HTMLFormElement>) => {
-            if (!current() || !canUndo() || busy) event.preventDefault();
+          onRestore={(index) => {
+            if (visit && visitRef.current === visit && restore?.isCurrent())
+              void perform(() => visit.restore(index, restoreSource));
           }}
         />
       ) : null}

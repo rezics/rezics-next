@@ -51,7 +51,8 @@ async function retainOpening<T>(
     const row = await openingSql.run(client, { route, catalogue_id: catalogueId, owner: requireRevise });
     if (
       !row ||
-      !row.title ||
+      row.title == null ||
+      (!requireRevise && !row.title) ||
       !row.licence ||
       !row.sha256 ||
       (row.visibility !== 'published' && row.visibility !== 'draft') ||

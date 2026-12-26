@@ -38,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The reporter’s receipt, submitted reason and evidence, native timeline and current disposition. Reference details expand for copying; availability never grants a target read or link. The served page reuses this presenter. Review the same IDs at phone390 and desktop1280 using globals; native acceptance and visual review remain pending.',
+          'The receipt separates the reported item from the report ID before withdrawal. The submission and timeline remain visible. Expand the references to copy them together. Availability never grants a target read or link. The served page reuses this presenter. Compare phone390 and desktop1280 using globals.',
       },
     },
     viewport: { options: reporterStatusViewports },
@@ -95,8 +95,9 @@ export const TargetUnavailable: Story = {
     await expect(canvas.getByText(m.moderation_target_unavailable())).toBeVisible();
     await expect(canvas.getByText(evidence)).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
+    const target = within(canvas.getByRole('region', { name: m.reporter_status_target() }));
+    await expect(target.getByText(submittedReport.target.id)).toBeVisible();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(canvas.getByText(submittedReport.target.id)).toBeVisible();
     await expect(canvas.getByText(revisionId)).toBeVisible();
   },
 };
@@ -114,13 +115,12 @@ export const FullEvidence: Story = {
     await expect(canvasElement.textContent).toContain('UTC');
     await expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(
-      within(canvasElement.querySelector('details')!).getByText(m.reporter_status_report_id()),
-    ).toBeVisible();
-    await expect(canvas.getByText(m.reporter_status_revision(), { exact: true })).toBeVisible();
-    await expect(canvas.getByText(submittedReport.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(submittedReport.target.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(revisionId, { exact: true })).toBeVisible();
+    const references = within(canvasElement.querySelector('details')!);
+    await expect(references.getByText(m.reporter_status_report_id())).toBeVisible();
+    await expect(references.getByText(m.reporter_status_revision())).toBeVisible();
+    await expect(references.getByText(submittedReport.id)).toBeVisible();
+    await expect(references.getByText(submittedReport.target.id)).toBeVisible();
+    await expect(references.getByText(revisionId)).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
@@ -128,8 +128,7 @@ export const SubmittedDetails: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const timeline = within(canvas.getByRole('region', { name: m.reporter_status_timeline() }));
-    const marker = timeline.getByRole('button', { name: new RegExp(m.resource_id_copy()) });
+    const marker = canvas.getByRole('button', { name: new RegExp(m.reporter_status_report_id()) });
     marker.focus();
     await userEvent.tab();
     const summary = canvas.getByText(m.reporter_status_reference(), { selector: 'summary' });

@@ -75,7 +75,7 @@ import {
   HostedPublishChapterSchema,
   HostedReplacePublishedChapterSchema,
   HostedCommandSchema,
-  HostedRevisionSchema,
+  HostedCatalogueDescriptionSchema,
   HostedHistoryQuerySchema,
   HostedHistoryPageSchema,
   HostedPageSchema,
@@ -429,7 +429,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: Hos
         params: params(),
         query: strictContentSchema(HostedCatalogueQuerySchema),
         response: {
-          200: withHeaders(strictContentSchema(HostedRevisionSchema), {
+          200: withHeaders(strictContentSchema(HostedCatalogueDescriptionSchema), {
             ...responseHeaders,
             'rezics-manuscript-opening': t.Optional(t.String()),
           }),

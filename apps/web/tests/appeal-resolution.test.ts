@@ -428,7 +428,8 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
     });
     await flush();
     expect(calls).toHaveLength(1);
-    expect(host.querySelector('textarea')!.disabled).toBe(true);
+    expect(host.querySelector('textarea, button')).toBeNull();
+    expect(host.querySelector('[role="status"]')!.textContent).toContain(m.moderation_appeal_reverse_action());
     await depart(`${workbench}&cursor=another`);
     expect(dialog()!.textContent).toContain(m.moderation_resolution_leave_pending());
     await decide(m.thread_authoring_stay());
@@ -441,16 +442,13 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
     expect(alert.textContent).toContain(m.moderation_appeal_intent_uncertain());
     expect(alert.textContent).toContain(m.moderation_appeal_reverse_action());
     expect(alert.textContent).not.toContain(m.moderation_appeal_uphold_action());
-    expect(reverse.disabled).toBe(true);
     await depart(`${workbench}&cursor=next`);
     await decide(m.thread_authoring_stay());
-    expect(button(m.moderation_appeal_uphold_action()).disabled).toBe(true);
-    await act(async () => user.type(host.querySelector('textarea')!, 'Contrary edit'));
-    expect(host.querySelector('textarea')!.value).toBe('  Private independent review.  ');
-    await click(m.moderation_appeal_uphold_action());
-    await click(m.moderation_appeal_reverse_action());
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.querySelector('dd')?.textContent).toBe('Private independent review.');
+    expect(host.querySelectorAll('button')).toHaveLength(1);
     expect(calls).toHaveLength(1); // No automatic resume, edit or contrary outcome.
-    await click(m.moderation_appeal_intent_retry());
+    await click(m.moderation_appeal_intent_retry({ action: m.moderation_appeal_reverse_action() }));
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(calls[0]);
     expect(JSON.parse(calls[1]!.body)).toEqual({ outcome: 'reverse', statement: 'Private independent review.' });

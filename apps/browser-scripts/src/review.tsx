@@ -1,7 +1,8 @@
-import { type Ref, useMemo, useState } from 'react';
+import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { diffLines } from 'diff';
-import { ArrowLeft, ArrowUpRight, Download, Pencil, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Download, Pencil, RefreshCw, ShieldCheck } from 'lucide-react';
 import { grants } from '@rezics/browser-sdk';
+import type { ReleaseRef } from '@rezics/distribution/solver';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import {
   AlertDialog,
@@ -19,12 +20,34 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/fiel
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { bundledNamespace, latest, sameRelease, type Release } from './release';
-import type { ManagerState, Edit } from './catalogue';
+import type { ManagerState, Edit, Installation } from './catalogue';
 import { Distribution } from './distribution';
 import { useManagerServices } from './services';
 
 export function href(page: string, release: Release) {
   return '#' + page + '/' + encodeURIComponent(release.packageId) + '/' + release.version;
+}
+
+export function installationStatus(state: ManagerState, entry: Installation) {
+  if (!entry.enabled) return { label: entry.sites.length ? 'Disabled' : 'Disabled · No site access' };
+  if (!state.available) return { label: 'Enabled · Chrome user scripts unavailable' };
+  if (state.failed.includes(entry.packageId)) return { label: 'Enabled · Could not start', failed: true };
+  return { label: 'Enabled · Ready on selected sites' };
+}
+
+export type StartResult = { action: 'saved' | 'retry'; release: ReleaseRef; revision: string };
+
+function startMessage(action: StartResult['action'], state: ManagerState, entry: Installation) {
+  const { failed } = installationStatus(state, entry);
+  if (action === 'saved') {
+    if (failed) return 'Settings saved, but startup failed. Reload open pages to clear earlier changes.';
+    if (entry.enabled && !state.available) return 'Settings saved. Turn on Allow User Scripts in Chrome to run it.';
+    return 'Settings saved. Reload open pages to apply changes.';
+  }
+  if (!entry.enabled) return 'The script is now disabled.';
+  if (!state.available) return 'Check Allow User Scripts in Chrome Extensions.';
+  if (failed) return 'Retry failed. Check site access and try again.';
+  return 'Retry succeeded. Reload open pages to run the script.';
 }
 
 type ReviewProps = {
@@ -34,6 +57,9 @@ type ReviewProps = {
   state: ManagerState;
   release: Release;
   busy: boolean;
+  result?: StartResult;
+  retry: () => void;
+  clearSearch: () => void;
   submit: (edit: Edit) => void;
   edit: (release: Release) => void;
 };
@@ -112,9 +138,21 @@ function Remove({
   );
 }
 
-export function Review({ page, title, heading, state, release, submit, busy, edit }: ReviewProps) {
+export function Review({
+  page,
+  title,
+  heading,
+  state,
+  release,
+  submit,
+  busy,
+  edit,
+  retry,
+  result,
+  clearSearch,
+}: ReviewProps) {
   const { download } = useManagerServices();
-  const { book, available, failed } = state;
+  const { book, available } = state;
   const versions = book.releases
     .filter((row) => row.packageId === release.packageId)
     .sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
@@ -127,7 +165,18 @@ export function Review({ page, title, heading, state, release, submit, busy, edi
   const changed =
     !selected || selected.sites.length !== sites.length || selected.sites.some((site) => !sites.includes(site));
   const bundled = release.namespace === bundledNamespace;
-  const blocked = failed.includes(release.packageId);
+  const status = entry && installationStatus(state, entry);
+  const otherFailures = result ? state.failed.filter((id) => id !== release.packageId) : [];
+  const other = book.releases.find(
+    (row) => row.packageId === otherFailures[0] && book.installed.some((item) => sameRelease(item, row)),
+  );
+  const access = useRef<HTMLElement>(null);
+  const outcome = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!result) return;
+    outcome.current?.focus({ preventScroll: true });
+    outcome.current?.closest('header')?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
   const apply = (chosen: string[], enabled: boolean) => submit({ type: 'apply', release, sites: chosen, enabled });
   const missing =
     previous &&
@@ -150,7 +199,7 @@ export function Review({ page, title, heading, state, release, submit, busy, edi
                 disabled={busy || (!selected.enabled && (!selected.sites.length || !available))}
                 onCheckedChange={(enabled) => apply(selected.sites, enabled)}
               />
-              {selected.enabled ? (blocked || !available ? 'Paused' : 'Enabled') : 'Disabled'}
+              Enable this script
             </FieldLabel>
           )}
         </div>
@@ -161,25 +210,75 @@ export function Review({ page, title, heading, state, release, submit, busy, edi
           {release.author && <span>By {release.author}</span>}
           <span>{release.license ?? 'No license listed'}</span>
         </div>
-        <div className="tools">
-          <span>Version</span>
-          {versions.map((row) => (
-            <a
-              key={row.version}
-              href={href(page, row)}
-              aria-current={row === release ? 'page' : undefined}
-              className={buttonVariants({ variant: release === row ? 'secondary' : 'ghost', size: 'sm' })}
-            >
-              {row.version}
-              {row === installed && ' · Installed'}
-            </a>
-          ))}
-          {selected && newest !== release && newest && (
-            <a className="link" href={href(page, newest)}>
-              Review update <ArrowUpRight size={15} />
-            </a>
-          )}
-        </div>
+        {selected && status && (
+          <div className={status.failed ? 'startup notice' : 'startup'}>
+            <div ref={outcome} role="status" tabIndex={-1}>
+              <div className="tools">
+                <b>{release.version} · Installed</b>
+                <span>{status.label}</span>
+              </div>
+              {result && <p>{startMessage(result.action, state, selected)}</p>}
+              {!selected.sites.length && available && <p>Save at least one site before enabling this script.</p>}
+              {changed && status.failed && <p>Retry uses saved site access.</p>}
+            </div>
+            {(status.failed || (!selected.sites.length && available)) && (
+              <div className="tools">
+                {status.failed && (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+                    <RefreshCw />
+                    Retry start
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    access.current?.focus({ preventScroll: true });
+                    access.current?.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  Site access
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {other && (
+          <div className="other-failure" role="status">
+            <a href={href('installed', other)} onClick={clearSearch}>
+              {other.name} {other.version} ({other.namespace})
+            </a>{' '}
+            could not start.
+            {otherFailures.length > 1 && (
+              <a className="link" href="#installed" onClick={clearSearch}>
+                {otherFailures.length - 1} more in Installed
+              </a>
+            )}
+          </div>
+        )}
+        {(!selected || versions.length > 1) && (
+          <div className="tools">
+            {!selected && (
+              <b>
+                {previous ? 'Reviewing' : 'Version'} {release.version}
+              </b>
+            )}
+            {versions
+              .filter((row) => row !== release)
+              .map((row) =>
+                selected && row === newest ? (
+                  <a key={row.version} className="link" href={href(page, row)}>
+                    Review update to {row.version} <ArrowUpRight size={15} />
+                  </a>
+                ) : (
+                  <a key={row.version} className="link" href={href(page, row)}>
+                    {row.version}
+                    {row === installed && status && ' · Installed · ' + status.label}
+                  </a>
+                ),
+              )}
+          </div>
+        )}
       </header>
 
       <div className="source">
@@ -208,6 +307,8 @@ export function Review({ page, title, heading, state, release, submit, busy, edi
         <Code source={release.source} previous={previous?.source} />
       </div>
       <FormSection
+        ref={access}
+        tabIndex={-1}
         title={
           <span className="tools">
             <ShieldCheck size={17} />

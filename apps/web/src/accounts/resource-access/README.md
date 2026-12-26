@@ -37,17 +37,21 @@ a read-only group, delayed refresh, owner revocation cancellation and draft-prot
 
 ## Recognizable and exact identity
 
-Resource identity, acting-as presentation and owner-transfer labels lead with recognizable labels supplied by the
-current DTO. Show a known resource kind, or an honest generic resource when no title is supplied, and retain visible
-organization/Realm role meaning. Missing labels stay unavailable. Give a generic resource, unnamed or deleted recipient, or ambiguous handleless account a distinct short reference. A click copies the complete value.
-Keep route, type and all IDs in technical details. The acting account and any delegating principal describe
-the current authority. The grant records supply no historical grantor. Exact transfer operands remain
-inspectable before confirmation.
+Each admitted Collection window shares one optional [Library choice read](../../library/collection-choice.ts)
+for its acting account, exact resource and locale. The [mounted view](collection-title.tsx) bounds it to ten
+seconds independently of grant admission. Discard the label on replacement or loss of that window or session.
+Account identities and return addresses cannot name a Collection. A missing or mismatched title leaves the
+short reference, the exact return and the existing reload action. The choice never authorizes a command.
 
-This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the ready resource/acting-as area and
-`owner-transfer.tsx`. Shared presentation lives in `identity.tsx`. It consumes only the existing 20-grant/22-identity
-DTO, adds no identity lookup or I/O and preserves the explicit transfer lookup. Adapters, native/API authorization,
-session/credentials, mutations and uncertain retry retain their existing contracts.
+Keep the title, short reference and any disclosed curator together through the scope, phone sheet, editor
+and review. This distinguishes same-name Collections even when both have the same recipient and permission.
+Keep the full title in the heading and in review details when shortened. Show the selected grant's state
+and permission through revocation. Cancel returns to its own trigger.
+
+The [identity view](identity.tsx) uses the grant page's supplied identities for the actor, any delegating
+principal and recipients. Keep organization and Realm roles visible. Give a generic resource, deleted or
+unnamed recipient, or ambiguous handleless account a distinct short reference. A click copies the complete
+value. Keep route, type and all IDs in technical details. Grant records supply no historical grantor.
 
 Revocation and owner transfer use the [account confirmation dialog](../confirmation-dialog.tsx).
 Each view supplies the current grant and actor facts, and keeps the callback that validates and submits its exact
@@ -105,9 +109,8 @@ The command owner retains pending writes separately. Show the original short ref
 exact command and request key in technical details. A current read never relabels or rewrites them. A successful native grant response must acknowledge the submitted
 resource, subject, interval and role/actions; an empty or unrelated 2xx body remains uncertain.
 
-When a supplied identity identifies the resource itself, its recognizable label leads the resource and transfer
-review. Exact references remain inspectable without new identity requests. Transfer confirmation includes the acting
-account and any delegating principal along with both owners and the source interval.
+Transfer confirmation includes the acting account and any delegating principal along with both owners
+and the source interval. Exact references remain inspectable before confirmation.
 
 Decision: an unavailable or denied page recovers through its Retry grant page control; the current-page reload appears
 only over a shown page. A restored draft has no verified recipient, so Review refuses with the invalid-form copy until

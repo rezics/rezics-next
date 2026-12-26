@@ -139,7 +139,7 @@ export const CurrentTarget: Story = {
     await expect(page.getByText(m.reporter_status_post(), { exact: true })).toBeVisible();
     await expect(page.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(page.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(page.getByText('01a17a3b-0884-721b-91ef-d7ffd7bb58f3', { exact: true })).toBeVisible();
+    await expect(within(canvasElement.querySelector('details')!).getByText(receiptId)).toBeVisible();
   },
 };
 
@@ -165,9 +165,10 @@ export const IllustrativeLongReferences: Story = {
     await expect(canvas.getByText(m.moderation_target_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(canvas.getByText(longReferenceReport.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(longReferenceReport.target.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(longReferenceReport.revisionId!, { exact: true })).toBeVisible();
+    const references = within(canvasElement.querySelector('details')!);
+    await expect(references.getByText(longReferenceReport.id)).toBeVisible();
+    await expect(references.getByText(longReferenceReport.target.id)).toBeVisible();
+    await expect(references.getByText(longReferenceReport.revisionId!)).toBeVisible();
   },
 };
 

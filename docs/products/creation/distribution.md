@@ -14,11 +14,12 @@ Open a package or release in the [Catalogue](../knowledge/catalogue.md). Check i
 and required dependencies. A texture bundled with the kit and a runtime you must obtain
 separately play different roles.
 
-1. Open the package planner where offered. Confirm which works and versions you already have.
-2. Choose any optional components. Pin a specific release if the project depends on it.
+1. In **Dependency plan**, choose **Resolve dependencies** to find the available releases
+   and the software to check. Confirm which works and versions you already have.
+2. Choose optional components. Pin a specific release if the project depends on it.
    Allow replacements only when you want to consider alternatives.
-3. Read the selected versions and any missing requirements, conflicts or skipped choices.
-   If the plan succeeds, save its version lock to record the selection.
+3. Resolve again. Check the selected releases, missing requirements, conflicts and
+   skipped choices. **Save version lock** keeps the exact package and release IDs.
 
 The planner leaves your installation untouched. For supported game installations, use
 [Launcher](../applications/launcher.md). A file can have several locations, including
@@ -28,10 +29,23 @@ publisher's terms.
 
 ## Keep a project record
 
-The local tools can index folders you select, identify duplicate files and find projects
-that refer to them. Keep a private project snapshot with the chosen versions, file details,
-licences and credits. Compare a new snapshot with the previous one before importing an
-update. Moving a file or refreshing the local index leaves the snapshot intact.
+After a successful plan, check **Files and licences** when available. **Save project snapshot** downloads
+a private JSON record of the selection, requirements, contents and available file and
+licence evidence. Check any gaps. A record can lack a checksum or licence. A snapshot
+keeps the required runtime range. It cannot confirm what is installed.
+
+On the same package or another release of it, choose **Open previous project** in the
+same catalogue context. Select the unedited snapshot for one root package, including
+its dependency plan (up to 8 MiB of JSON and 4 MiB of project data). The previous project
+stays on your device. Confirm the installed software again and resolve the new selection.
+If the runtime is incompatible, the previous record stays available. A successful comparison
+shows what changed. Two files called `lens.png` can have the same size and different checksums.
+Keep both downloads to preserve the earlier evidence.
+
+Review credits separately for each snapshot. The [local project tools](../../../packages/distribution/PROJECT.md)
+associate a sheet of credit lines with one exact project. Use those tools for projects
+with purchases or local files. The [local index](../../../packages/distribution/LOCAL.md)
+can find duplicates in selected folders and show which projects use them.
 
 For your own [assets](assets.md), start a catalogue draft from selected local files or a
 public Fab listing. Review names, file locations, credits and rights before sharing.

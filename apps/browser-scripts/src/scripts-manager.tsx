@@ -8,7 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Community } from './community';
 import type { ManagerState, Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
-import { Review, href } from './review';
+import { Review, href, installationStatus, type StartResult } from './review';
 import { Editor, Guide, Inbox } from './tools';
 import { Services, useManagerServices, type ManagerServices } from './services';
 
@@ -31,8 +31,7 @@ function catalogue(state: ManagerState, page: string, filter: string) {
       const current = entry && releases.find((row) => sameRelease(entry, row));
       const release = page === 'installed' ? current : newest;
       if (!release) return [];
-      const status =
-        entry && entry.enabled ? (!state.available || state.failed.includes(id) ? 'Paused' : 'Enabled') : 'Disabled';
+      const status = entry && installationStatus(state, entry).label;
       return [{ release, current, status, update: current && current !== newest ? newest : undefined }];
     })
     .sort((a, b) => a.release.name.localeCompare(b.release.name));
@@ -60,6 +59,7 @@ function App({ mark }: { mark: string }) {
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [result, setResult] = useState<StartResult | 'unavailable'>();
   const [busy, setBusy] = useState(false);
   const page = path.slice(1).split('/')[0] || 'catalogue';
   useLoadingFeedback(busy);
@@ -67,6 +67,7 @@ function App({ mark }: { mark: string }) {
   async function run(operation: () => Promise<void>) {
     setError('');
     setNotice('');
+    setResult(undefined);
     setBusy(true);
     try {
       await operation();
@@ -76,8 +77,17 @@ function App({ mark }: { mark: string }) {
       setBusy(false);
     }
   }
-  function refresh() {
-    void run(async () => setState(await command({ type: 'load' })));
+  function refresh(retry?: Release) {
+    void run(async () => {
+      const next = await command({ type: 'load' });
+      setState(next);
+      if (retry) {
+        setResult({ action: 'retry', release: retry, revision: next.book.revision });
+      } else if (state && !state.available) {
+        if (next.available) setNotice('Chrome user scripts are available again.');
+        else setResult('unavailable');
+      }
+    });
   }
 
   useEffect(() => {
@@ -86,6 +96,7 @@ function App({ mark }: { mark: string }) {
       navigate(path) {
         setPath(path);
         setError('');
+        setResult(undefined);
       },
       inbox: setInbox,
       reload() {
@@ -128,12 +139,12 @@ function App({ mark }: { mark: string }) {
       setFilter('');
       navigate(href('catalogue', readRelease(edit.source)));
       setNotice('Saved in your catalogue. Review site access before installing.');
+    } else if (edit.type === 'apply') {
+      setResult({ action: 'saved', release: edit.release, revision: next.book.revision });
     } else {
-      if (edit.type === 'delete' || edit.type === 'uninstall') navigate('#catalogue');
+      navigate('#catalogue');
       setNotice(
-        edit.type === 'delete'
-          ? 'Release deleted.'
-          : 'Access updated. Reload open pages for the change to take effect.',
+        edit.type === 'delete' ? 'Release deleted.' : 'Script uninstalled. Reload open pages to stop existing code.',
       );
     }
   }
@@ -153,6 +164,14 @@ function App({ mark }: { mark: string }) {
   const detail = path.includes('/');
   const match = rows.some((row) => row.release.packageId === exact?.packageId);
   const chosen = detail ? (match ? exact : undefined) : rows[0]?.release;
+  const outcome =
+    result &&
+    result !== 'unavailable' &&
+    result.revision === state?.book.revision &&
+    chosen &&
+    sameRelease(result.release, chosen)
+      ? result
+      : undefined;
   const list = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -203,23 +222,20 @@ function App({ mark }: { mark: string }) {
         </div>
       </header>
       <main className="frame">
-        {(error || (state && (!state.available || state.failed.length > 0))) && (
+        {(error || (state && !state.available)) && (
           <div ref={error ? feedback : undefined} className="notice line" role="alert">
             <div>
               {error && <p>{error}</p>}
               {state && !state.available && (
                 <p>
-                  Open Chrome Extensions, select Details for REZICS Scripts and turn on Allow User Scripts. Reload the
-                  extension if it stays paused.
+                  User scripts are {result === 'unavailable' && 'still '}unavailable in Chrome. In Chrome Extensions,
+                  open Details for REZICS Scripts and turn on Allow User Scripts. Reload the extension if needed.
                 </p>
               )}
-              {state?.failed.length ? (
-                <p>Could not start {state.failed.join(', ')}. Check site permissions and retry.</p>
-              ) : null}
             </div>
-            <Button variant="outline" size="sm" disabled={busy} onClick={refresh}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => refresh()}>
               <RefreshCw />
-              {error ? 'Refresh access' : 'Retry'}
+              {error ? 'Refresh access' : 'Check again'}
             </Button>
           </div>
         )}
@@ -268,7 +284,13 @@ function App({ mark }: { mark: string }) {
               <aside ref={list}>
                 <div className="line">
                   <h1>{title}</h1>
-                  <Button variant="ghost" size="icon-sm" aria-label="Refresh access" disabled={busy} onClick={refresh}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Refresh access"
+                    disabled={busy}
+                    onClick={() => refresh()}
+                  >
                     <RefreshCw />
                   </Button>
                 </div>
@@ -320,6 +342,9 @@ function App({ mark }: { mark: string }) {
                   state={state}
                   release={chosen}
                   busy={busy}
+                  result={outcome}
+                  retry={() => refresh(chosen)}
+                  clearSearch={() => setFilter('')}
                   submit={(edit) => void run(() => apply(edit))}
                   edit={openEditor}
                 />

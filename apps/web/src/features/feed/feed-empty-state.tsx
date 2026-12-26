@@ -47,7 +47,7 @@ export function feedAvailability(availability: FeedResultsAvailability) {
 const icons = {
   empty: SearchIcon,
   sparse: ListEndIcon,
-  partial: CircleHelpIcon,
+  partial: undefined,
   loading: LoaderCircleIcon,
   request: TriangleAlertIcon,
   auth: KeyRoundIcon,
@@ -86,12 +86,11 @@ export function FeedEmptyState({
     <div data-feed-empty-state={kind} data-feed-empty-context={context}>
       <EmptyState
         title={title}
-        description={kind === 'partial' ? messages.partialSources : undefined}
-        icon={<Icon />}
+        icon={Icon && <Icon />}
         actions={actions}
         headingLevel={headingLevel}
         role={alert ? 'alert' : 'status'}
-        density={kind === 'loading' ? 'compact' : 'page'}
+        density={kind === 'loading' || kind === 'partial' ? 'compact' : 'page'}
         tone={alert || kind === 'partial' ? 'attention' : 'default'}
       />
     </div>
@@ -105,29 +104,43 @@ export function homeFeedRecoveryMessages(
   sources?: FeedPage['sources'],
 ): FeedResultsMessages {
   const options = { locale: locale as Locale };
-  const sourceStatuses = (['discovery', 'following', 'continue'] as const).flatMap((lane) => {
+  const affected: Record<'preparing' | 'unavailable', { lane: string; name: string }[]> = {
+    preparing: [],
+    unavailable: [],
+  };
+  for (const lane of ['discovery', 'following', 'continue'] as const) {
     const state = sources?.[lane];
-    if (state !== 'preparing' && state !== 'unavailable') return [];
-    const source =
+    if (state !== 'preparing' && state !== 'unavailable') continue;
+    const name =
       lane === 'discovery'
         ? m.home_feed_discovery({}, options)
         : lane === 'following'
           ? m.home_feed_following({}, options)
           : m.library_continue({}, options);
+    affected[state].push({ lane, name });
+  }
+  const sourceStatuses = (['preparing', 'unavailable'] as const).flatMap((state) => {
+    const lanes = affected[state];
+    if (!lanes.length) return [];
+    const plural = lanes.length > 1;
+    const source = plural ? new Intl.ListFormat(locale).format(lanes.map(({ name }) => name)) : lanes[0]!.name;
     const message =
       state === 'preparing'
-        ? m.home_feed_source_preparing({ source }, options)
-        : m.home_feed_source_unavailable({ source }, options);
+        ? plural
+          ? m.home_feed_sources_preparing
+          : m.home_feed_source_preparing
+        : plural
+          ? m.home_feed_sources_unavailable
+          : m.home_feed_source_unavailable;
     return [
-      <span key={lane} className="block" data-home-feed-source-status={lane}>
-        {message}
+      <span key={state} className="block" data-home-feed-source-status={lanes.map(({ lane }) => lane).join(' ')}>
+        {message({ source }, options)}
       </span>,
     ];
   });
   return {
     loading: m.home_feed_loading({}, options),
-    partial: m.home_presentation_partial({}, options),
-    partialSources: sourceStatuses.length ? sourceStatuses : undefined,
+    partial: sourceStatuses.length ? sourceStatuses : m.home_presentation_partial({}, options),
     empty: {
       discovery: m.home_feed_empty({}, options),
       following: m.home_empty_following_title({}, options),
@@ -135,7 +148,7 @@ export function homeFeedRecoveryMessages(
       filtered: m.home_empty_filtered_title({}, options),
     }[context],
     sparse: m.home_feed_sparse({}, options),
-    retry: m.library_follow_retry({}, options),
+    retry: m.home_feed_retry_page({}, options),
     restart: m.home_feed_restart({}, options),
     failure: {
       request: m.home_feed_request({}, options),

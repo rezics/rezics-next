@@ -211,7 +211,10 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       sessions.publish(session);
       return true;
     },
-    async launch(id, mode) {
+    async launch(id, mode, revision) {
+      const game = instance(id);
+      if (game.kind === 'local' && !game.openSource && revision !== (game.modProfile?.revision ?? null))
+        throw new Error('The game, selection or profile changed. Review the setup again in Mod profiles.');
       session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;

@@ -1,3 +1,4 @@
+import { meaningExcerpt } from '../../ratings/question-presentation';
 import { useQuery } from '@tanstack/react-query';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -58,12 +59,6 @@ type Visit = {
   locked: boolean;
   lock: (value: boolean) => void;
 };
-
-function meaningExcerpt(meaning: string) {
-  const text = meaning.trim().replace(/\s+/gu, ' ');
-  const characters = Array.from(text);
-  return characters.length <= 80 ? text : characters.slice(0, 52).join('') + '…' + characters.slice(-24).join('');
-}
 
 function choices(rows: readonly { id: string; label: string; meaning?: string | undefined }[], empty: string) {
   const duplicates = identityPeers(

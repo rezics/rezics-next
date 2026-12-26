@@ -5,9 +5,13 @@ import { ResourceDetails } from '../../resource-details';
 import { useMemo } from 'react';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
-import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
-import { PredicateDescription, rangeDescription, type PredicatePresentation } from './predicate';
+import {
+  appliedFilterExpression,
+  PredicateDescription,
+  rangeDescription,
+  type PredicatePresentation,
+} from './predicate';
 import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -34,6 +38,7 @@ export function SearchCoverage({
   refreshRef,
   onFocus,
   actions,
+  analysis,
 }: {
   state: SearchLoaderDeps;
   data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
@@ -44,6 +49,7 @@ export function SearchCoverage({
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
   actions?: ReactNode;
+  analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const unitMessages = {
@@ -130,16 +136,8 @@ export function SearchCoverage({
   );
   const languages = state.languages ?? requestLanguages(locale);
   const remainingFilter = invalidPredicateInput ? undefined : removeSearchResourceScope(state.filter);
-  let resourcePredicate: ReturnType<typeof parseDiscoveryFilter> | undefined;
-  let unsupportedFilter = false;
-  if (remainingFilter) {
-    try {
-      resourcePredicate = parseDiscoveryFilter(JSON.parse(remainingFilter));
-    } catch (error) {
-      if (!(error instanceof FilterError)) throw error;
-      unsupportedFilter = true;
-    }
-  }
+  const resourcePredicate = remainingFilter ? appliedFilterExpression(remainingFilter) : undefined;
+  const unsupportedFilter = Boolean(remainingFilter && !resourcePredicate);
   const invalidPredicate = invalidPredicateInput || unsupportedFilter;
   const scopeText = scope
     ? scope.kind === 'realm'
@@ -172,7 +170,7 @@ export function SearchCoverage({
           {m.search_context_about({}, options)}
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
             {actions}
             {onRefresh && !state.cursor ? (
               <Button
@@ -193,6 +191,7 @@ export function SearchCoverage({
               </a>
             ) : null}
           </div>
+          {analysis}
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
           <p>

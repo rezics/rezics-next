@@ -89,7 +89,7 @@ with the latest acknowledged row or later field observation. An unchanged count 
 Missing or ambiguous counts yield `omitted` and preserve the last known amount. Zero is a value.
 Older revisions and conflicting projections at one revision fail. Keep one state file for ordering.
 
-A change requires a readable Book and an open facts group. The client requests only
+By default a change requires a readable Book and an open facts group. The client requests only
 `subject:batch_write`, `statement:propose` and `source_fence:read`. It submits one cited
 `schema:wordCount` proposal for review. Save the JSON output of `proposed` for the
 [on-demand status command](contribution.md#prepare-and-submit). For `already-proposed` the service
@@ -98,9 +98,35 @@ Neither changes the public selection, including manual corrections and clears. T
 creates Subjects, retracts candidates or advances the whole-record baseline. A separate ordinary
 import still reconciles the whole row, including previously proposed facts.
 
-After an interrupted write, retry the identical capture with the same service identity before
-processing another revision or running a whole-row import. The saved request and key allow the
-service to return the original receipt. Resolve outstanding ordinary imports first.
+### Maintain the selected count
+
+For explicit maintenance, add one of these actions to the command above. Use the automated
+account and client that first established the binding, with the original operator, authorization
+origin and source alias. Resolving an existing QID does not transfer control. This mode also
+requests `subject:read` under existing permissions. An operator transfer ends eligibility.
+The service checks current authority, the facts fence and the exact selection before writing.
+
+- `--maintenance start` submits the first unambiguous word count for an untouched field.
+  An earlier decision, manual clear or prior selection prevents activation.
+  You can use the original imported revision. Maintenance begins only on a confirmed receipt.
+- `--maintenance update` submits a changed count against the last confirmed candidate and
+  selection head. A separate proposal for the same revision does not count as an update.
+  Missing, ambiguous or unchanged counts need no API call and leave the selection in place.
+  A human correction, clear or reselection prevents further automatic replacement.
+- `--maintenance stop` requires you to omit `--dump`. It uses the last confirmed source and
+  ends maintenance without removing the selected count. After stopping, use ordinary proposals
+  for further changes.
+
+Keep the JSON receipt for each confirmed action. The [maintenance journal](../src/cli/wikidata-word-maintenance.ts)
+records the latest observation separately from the last selected count. Both refresh modes reject
+input older than the latest whole-row or field observation. Neither advances the whole-row baseline.
+
+Resolve outstanding ordinary imports first. After an interrupted write, repeat the same action
+and capture with the original service identity before processing another revision, changing
+modes or running a whole-row import. A pending stop still needs no dump. The saved request
+and key allow the service to return its original receipt. If a replay is refused, reconcile
+the original request before proceeding. A later refusal cannot establish whether the first
+write committed.
 
 ## Source formats
 

@@ -97,6 +97,8 @@ export type HostedBookReaderProps = {
   exit?: ReactNode;
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
+  /** A localized summary for the admitted publication's root contents. */
+  contentsNote?: string | undefined;
   /** An alternate reading mode for this exact release, independent of the chapter checkpoint. */
   interactiveReading?: { href: string; label: string } | undefined;
   /** Interactive publications can present the native outline and checkpoint as one tab. */
@@ -288,6 +290,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'exit'
   | 'publicationActions'
+  | 'contentsNote'
   | 'interactiveReading'
   | 'renderContents'
   | 'currentPublicationLink'
@@ -323,6 +326,7 @@ function BookReaderView({
   contentsReturn,
   exit,
   publicationActions,
+  contentsNote,
   interactiveReading,
   renderContents,
   currentPublicationLink,
@@ -766,6 +770,17 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const note =
+    contentsNote &&
+    rootPage &&
+    state.state === 'ready' &&
+    !offline &&
+    !page.address.languagePreference &&
+    selectedRelease &&
+    selectedRelease === page.currentReleaseRevisionId &&
+    page.address.publication.structureRevisionId === page.currentStructureRevisionId
+      ? contentsNote
+      : null;
   const story = !offline && state.state === 'ready' && page?.kind === 'chapter' ? interactiveReading : undefined;
   const progress =
     page?.kind === 'chapter' && state.state === 'ready' ? (
@@ -841,7 +856,7 @@ function BookReaderView({
         headingId={headingId}
         headingRef={heading}
         title={<bdi>{title}</bdi>}
-        titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
+        titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : note}
         titleNoteAction={
           earlierRelease && page?.kind === 'chapter' && renderCurrentChapter ? (
             <PublicationChoices
@@ -851,9 +866,9 @@ function BookReaderView({
               {currentPublicationLink}
               {renderCurrentChapter(page, isPageCurrent)}
             </PublicationChoices>
-          ) : (
+          ) : earlierRelease ? (
             currentPublicationLink
-          )
+          ) : null
         }
         titleLabel={
           page?.kind === 'contents' && title !== labels.contents ? (

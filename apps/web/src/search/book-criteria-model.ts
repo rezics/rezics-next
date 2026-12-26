@@ -64,7 +64,7 @@ export function plainBookSearch(state: SearchLoaderDeps): SearchLoaderDeps | und
   const counts = Object.entries(ranges ?? {});
   if (counts.some(([key, range]) => !isBookCount(key) || !isBookCountRange(range))) return;
   const selection = bookConditions(condition);
-  if (condition && (!selection.tags.length || selection.other.length)) return;
+  if (condition && (!selection.tags.length || selection.other)) return;
   if (counts.length || selection.tags.length) return plain;
 }
 
@@ -110,7 +110,7 @@ export function bookConditions(condition: FilterDocument | undefined) {
   });
   return {
     tags,
-    other: clauses.filter((clause) => !bookTag(clause)),
+    other: conjunction(clauses.filter((clause) => !bookTag(clause))),
     without(index: number) {
       return conjunction(clauses.filter((_, at) => at !== index));
     },

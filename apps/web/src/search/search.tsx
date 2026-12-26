@@ -112,7 +112,12 @@ import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
 import { createPortal } from 'react-dom';
-import { useRegisterHeaderSearchFilters, useSearchComposer, type SearchEditor } from './header-search/filter-region';
+import {
+  useRegisterHeaderSearchFilters,
+  useSearchComposer,
+  useVisibleSearchQuery,
+  type SearchEditor,
+} from './header-search/filter-region';
 import { SearchPreview } from './search-preview';
 import { hasResultSearchIntent } from './search-intent';
 import { isGeneralSearchPath } from './search-address';
@@ -134,6 +139,9 @@ import { searchSessionOwner, searchSessionSubject } from './search-session-owner
 import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
+import { presetText, releasedPresetName } from './condition-preset-model';
+import { appliedFilterExpression } from './search-context/predicate';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
@@ -695,6 +703,7 @@ export function SearchPage({
   const constraints: {
     key: string;
     text: string;
+    chip?: ReactNode;
     state: SearchLoaderDeps;
     details?: unknown;
     lang?: string;
@@ -703,7 +712,7 @@ export function SearchPage({
   }[] = [];
   const add = (
     key: string,
-    text: string,
+    label: string | { text: string; chip: ReactNode },
     state: SearchLoaderDeps,
     details?: unknown,
     lang?: string,
@@ -712,7 +721,7 @@ export function SearchPage({
   ) =>
     constraints.push({
       key,
-      text,
+      ...(typeof label === 'string' ? { text: label } : label),
       state: { ...state, cursor: undefined },
       details,
       ...(lang ? { lang } : {}),
@@ -816,6 +825,31 @@ export function SearchPage({
         facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
       });
 
+  const addExpression = (key: 'filter' | 'condition', value: DiscoveryFilterDocument, remaining: SearchLoaderDeps) => {
+    const details = { [key]: value };
+    if ('saved' in value) {
+      const name = releasedPresetName(data?.conditionMetadata, locale, value.saved);
+      const title = presetText(name.text);
+      const identity =
+        title === value.saved
+          ? value.saved
+          : {
+              text: `${title} · ${value.saved}`,
+              chip: (
+                <>
+                  {title} <bdi className="inline-block max-w-full text-xs text-muted-foreground">{value.saved}</bdi>
+                </>
+              ),
+            };
+      add(key, identity, remaining, details, name.lang);
+      return;
+    }
+    // A group is one removal target even when one of its children has a released name.
+    const operator =
+      'and' in value ? m.condition_and : 'or' in value ? m.condition_or : 'not' in value ? m.condition_not : undefined;
+    const label = m.search_constraint_expression({}, options);
+    add(key, operator ? `${label} · ${operator({}, options)}` : label, remaining, details);
+  };
   if (appliedBookTags.tags.length) {
     const tagLabel = tagLabels(appliedBookTags.tags, tagNames, options);
     for (const tag of appliedBookTags.tags) {
@@ -826,8 +860,8 @@ export function SearchPage({
         tag.clause,
       );
     }
-    if (appliedBookTags.other.length) {
-      add('condition', m.condition_heading({}, options), { ...committedState, condition: appliedBookTags.onlyTags });
+    if (appliedBookTags.other) {
+      addExpression('condition', appliedBookTags.other, { ...committedState, condition: appliedBookTags.onlyTags });
     }
   } else if (simpleConditions.length) {
     simpleConditions.forEach(({ property, value }, index) => {
@@ -838,7 +872,7 @@ export function SearchPage({
       });
     });
   } else if (committedState.condition)
-    add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
+    addExpression('condition', committedState.condition, { ...committedState, condition: undefined });
   for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
     const remaining = {
       ...committedState,
@@ -874,6 +908,7 @@ export function SearchPage({
       languages: committedState.languages?.filter((entry) => entry !== tag),
     });
   const composer = useSearchComposer();
+  const visibleQuery = useVisibleSearchQuery();
   if (standalone && !composer && !fixedResourceScope && currentScope)
     add(
       'scope',
@@ -883,14 +918,16 @@ export function SearchPage({
       searchStateWithoutScope(committedState),
       currentScope,
     );
-  const filterWithoutScope = committedState.resourceScope
-    ? removeSearchResourceScope(committedState.filter)
-    : committedState.filter;
-  if (filterWithoutScope)
-    add('filter', m.search_existing_filter({}, options), {
+  const filterWithoutScope = currentScope ? removeSearchResourceScope(committedState.filter) : committedState.filter;
+  if (filterWithoutScope) {
+    const expression = appliedFilterExpression(filterWithoutScope);
+    const remaining = {
       ...committedState,
-      filter: committedState.resourceScope ? searchFilterWithScope(undefined, committedState.resourceScope) : undefined,
-    });
+      filter: searchFilterWithScope(undefined, currentScope),
+    };
+    if (expression) addExpression('filter', expression, remaining);
+    else add('filter', m.search_constraint_expression({}, options), remaining);
+  }
   const showScope = !standalone && !fixedResourceScope ? currentScope : undefined;
   const activeFilterCount = constraints.length;
   const filterTitle =
@@ -1112,36 +1149,6 @@ export function SearchPage({
         signInHref={saveAccess === 'signed-out' && searchHref ? websiteSignInHref(searchHref) : undefined}
       />
     );
-  const results = (
-    <SearchResultsRegion
-      subjectRestricted={standalone && hasSubjectType}
-      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
-      query={query}
-      result={result}
-      locale={locale}
-      type={type}
-      selectedFacets={selectedFacets}
-      share={share}
-      save={editing ? null : save}
-      saveAccess={saveAccess}
-      data={data}
-      pendingWindow={pendingWindow}
-      onRetry={onRetry}
-      onCheckSpelling={onCheckSpelling}
-      retryState={committedState}
-      recoveryOwnerKey={recoveryOwnerKey}
-      onNavigate={navigate}
-      onResultLink={standalone ? followResult : undefined}
-      retryFocus={retryFocus}
-      currentSearchHref={searchHref}
-      personal={personal}
-      windowNavigation={windowNavigation}
-      hrefForState={hrefFor}
-      formAction={formAction}
-      standalone={standalone}
-      onEditQuery={onEditQuery}
-    />
-  );
   function navigate(href: string) {
     if (!isCurrent() || !router) return;
     if (!standalone || !isGeneralSearchPath(new URL(href, 'https://rezics.invalid').pathname)) {
@@ -1296,13 +1303,16 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
-  const visibleFilterCount =
-    bookType && (appliedBookTags.tags.length || Object.keys(committedState.ranges ?? {}).some(isBookCount))
-      ? 6
-      : standalone || (hasSubjectType && committedState.kinds?.length === 1)
-        ? 3
-        : 2;
-  const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
+  const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
+  const bookToolbar = Boolean(
+    standalone && bookType && !filtersOnly && !textError && (result || discovery || data?.recovery),
+  );
+  const visibleFilterCount = bookType
+    ? constraints.length
+    : standalone || (hasSubjectType && committedState.kinds?.length === 1)
+      ? 3
+      : 2;
+  const filterChips = constraints.map(({ key, text, chip, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
         className={cn(
@@ -1320,7 +1330,7 @@ export function SearchPage({
         href={hrefFor(state)}
       >
         <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-          {chipLabel(text, index)}
+          {chip && labelCounts.get(text) === 1 ? chip : chipLabel(text, index)}
         </span>
         <XIcon aria-hidden="true" />
       </a>
@@ -1331,8 +1341,21 @@ export function SearchPage({
       )}
     </li>
   ));
+  const editAction = standalone && composer && (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-haspopup="dialog"
+      className={cn('ui-touch-target', !bookToolbar && 'size-9 p-0 sm:h-auto sm:w-auto sm:px-3')}
+      title={m.search_edit_criteria({}, options)}
+      onClick={() => composer.current?.editFilters()}
+    >
+      <PencilIcon aria-hidden="true" />
+      <span className={bookToolbar ? undefined : 'sr-only sm:not-sr-only'}>{m.search_edit_criteria({}, options)}</span>
+    </Button>
+  );
   const resultHeading = standalone && heading == null && !filtersOnly && (
-    <PageHeading className="text-lg sm:text-2xl">
+    <PageHeading className={bookToolbar && query && visibleQuery === query ? 'sr-only' : 'text-lg sm:text-2xl'}>
       {query ? (
         <>
           <span className="sr-only">{m.search_page_title({}, options)} </span>
@@ -1344,9 +1367,14 @@ export function SearchPage({
     </PageHeading>
   );
   const filterEntrance = (
-    <div className="min-w-0 space-y-2" onClick={follow}>
+    <div
+      className={bookToolbar ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'min-w-0 space-y-2'}
+      onClick={follow}
+    >
       {(!editor || standalone) && (
-        <div className={cn('flex min-w-0 items-center justify-between gap-2', !standalone && 'flex-wrap')}>
+        <div
+          className={cn('flex min-w-0 items-center justify-between gap-2', (!standalone || bookToolbar) && 'flex-wrap')}
+        >
           {resultHeading}
           {((!resultHeading && query) || showScope) && (
             <div className="min-w-0 space-y-1">
@@ -1361,21 +1389,15 @@ export function SearchPage({
               )}
             </div>
           )}
-          <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-1', standalone && 'max-w-[65%]')}>
-            {feedAction}
-            {standalone && composer && (
-              <Button
-                type="button"
-                variant="ghost"
-                aria-haspopup="dialog"
-                className="ui-touch-target size-9 p-0 sm:h-auto sm:w-auto sm:px-3"
-                title={m.search_edit_criteria({}, options)}
-                onClick={() => composer.current?.editFilters()}
-              >
-                <PencilIcon aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">{m.search_edit_criteria({}, options)}</span>
-              </Button>
+          <div
+            className={cn(
+              'flex shrink-0 flex-wrap items-center justify-end gap-1',
+              standalone && !bookToolbar && 'max-w-[65%]',
+              bookToolbar && 'max-w-full',
             )}
+          >
+            {!bookToolbar && feedAction}
+            {!bookToolbar && editAction}
             <Button
               title={filterTitle}
               id="search-filter-entry"
@@ -1387,7 +1409,14 @@ export function SearchPage({
               onClick={filterSurface ? closeFilters : openFilters}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
-              <span className={feedAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
+              {bookToolbar && fields?.tags && counts.length ? (
+                <>
+                  <span className="sr-only">{filterTitle} · </span>
+                  {m.search_book_length_tags({}, options)}
+                </>
+              ) : (
+                <span className={!bookToolbar && feedAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
+              )}
             </Button>
           </div>
         </div>
@@ -1419,9 +1448,14 @@ export function SearchPage({
         </p>
       )}
       {constraints.length > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <div className="flex min-w-0 max-w-full items-start gap-1">
-            <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
+        <div className={bookToolbar ? 'contents' : 'flex min-w-0 flex-wrap items-center gap-1'}>
+          <div className={bookToolbar ? 'contents' : 'flex min-w-0 max-w-full items-start gap-1'}>
+            <ul
+              role="list"
+              aria-label={filterCopy.current}
+              data-search-constraints
+              className={bookToolbar ? 'contents' : 'flex min-w-0 flex-wrap gap-1.5'}
+            >
               {filterChips.slice(0, visibleFilterCount)}
               {filterChips.length > visibleFilterCount && (
                 <li className="min-w-0 max-w-full">
@@ -1470,6 +1504,38 @@ export function SearchPage({
         </div>
       )}
     </div>
+  );
+
+  const results = (
+    <SearchResultsRegion
+      subjectRestricted={standalone && hasSubjectType}
+      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
+      query={query}
+      result={result}
+      locale={locale}
+      type={type}
+      selectedFacets={selectedFacets}
+      bookToolbar={bookToolbar ? { filters: filterEntrance, edit: editAction, feed: feedAction } : undefined}
+      share={share}
+      save={editing ? null : save}
+      saveAccess={saveAccess}
+      data={data}
+      pendingWindow={pendingWindow}
+      onRetry={onRetry}
+      onCheckSpelling={onCheckSpelling}
+      retryState={committedState}
+      recoveryOwnerKey={recoveryOwnerKey}
+      onNavigate={navigate}
+      onResultLink={standalone ? followResult : undefined}
+      retryFocus={retryFocus}
+      currentSearchHref={searchHref}
+      personal={personal}
+      windowNavigation={windowNavigation}
+      hrefForState={hrefFor}
+      formAction={formAction}
+      standalone={standalone}
+      onEditQuery={onEditQuery}
+    />
   );
 
   const resourceLanguageCurrentness = resourceLanguage?.asOf
@@ -2131,7 +2197,6 @@ export function SearchPage({
 
   const suggestion = standalone && !editing && data?.recovery?.status === 'ready' && refineSearch(committedState);
   const browsing = isRealmDiscoverySearch(committedState) && !result && !discovery && !data?.recovery;
-  const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
     textError && textError.query === query && committedState.query === query ? (
       standalone ? (
@@ -2180,7 +2245,7 @@ export function SearchPage({
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
-      {hasFilterPanel ? filterEntrance : resultHeading}
+      {!bookToolbar && (hasFilterPanel ? filterEntrance : resultHeading)}
       {suggestion && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-md bg-muted px-3 py-1.5 text-sm">
           {suggestion.type !== committedState.type && <span>{m.work_franchise_kind_book({}, options)}</span>}

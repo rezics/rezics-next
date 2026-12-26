@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { revealFocusedShelf } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ResultEmptyState } from './result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -15,6 +16,7 @@ import {
   isCatalogueHit,
   isPublicDiscoveryHit,
   type DiscoveryCreditMatch,
+  type DiscoveryPage,
   type DiscoveryViewerFact,
   type DiscoveryViewerQuestion,
   type DiscoveryState,
@@ -162,6 +164,13 @@ function subjectRow(hit: Extract<DiscoveryHit, { summary: { kind: 'subject' } }>
   };
 }
 
+export function discoverySubjects(page: DiscoveryPage) {
+  return {
+    hits: page.hits.filter(isCatalogueHit).map(subjectRow),
+    hitTypes: Object.fromEntries(page.kinds.values.map((kind) => [kind.id, kind.labels])),
+  };
+}
+
 export function DiscoveryResults({
   analysis,
   headingLevel = 3,
@@ -192,6 +201,11 @@ export function DiscoveryResults({
   /** Localized role labels keyed by lowercase id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
+  useLayoutEffect(() => {
+    if (viewer && list.current) revealFocusedShelf(list.current);
+  }, [viewer]);
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
     return (
@@ -229,10 +243,8 @@ export function DiscoveryResults({
       </div>
     );
   }
-  const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
-  const subjects = state.page.hits.filter(isCatalogueHit).map(subjectRow);
+  const { hits: subjects, hitTypes: kinds } = discoverySubjects(state.page);
   const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
-  const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
   return (
@@ -253,7 +265,7 @@ export function DiscoveryResults({
           subjectHrefFor={subjectHrefFor}
         />
       )}
-      <ul role="list" className="space-y-1" data-slot="discovery-results">
+      <ul ref={list} role="list" className="space-y-1" data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))

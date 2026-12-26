@@ -635,11 +635,11 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await choose('');
     expect(query().has('kind')).toBe(false);
     await choose(nativeKind);
-    expect(host.textContent).toContain(m.home_feed_unavailable());
-    await click(m.library_follow_retry());
+    expect(host.textContent).toContain(m.home_feed_page_failed());
+    await click(m.home_feed_retry_page());
     expect(query().get('kind')).toBe(nativeKind);
     feedStatus = 200;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
 
     // One metadata page replaces another; the selected identity/label survives missing options.
@@ -717,7 +717,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(selectValue(kind())).toBe('account');
     expect(await fixture.options(m.home_kind_label())).toEqual([m.home_kind_all(), accountKind.labels.en]);
     feedStatus = 200;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     expect(query().get('kind')).toBe('account');
     const beforeAllTypes = calls.length;
     await choose('');
@@ -970,7 +970,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     feedStatus = 503;
     await click(m.home_feed_older());
     // A failed continuation is recoverable at the reading edge. It does not retire the question.
-    expect(host.textContent).toContain(m.home_feed_unavailable());
+    expect(host.textContent).toContain(m.home_feed_more_failed());
+    expect(button(m.home_feed_retry_more()).disabled).toBe(false);
     feedStatus = 200;
     await click(m.home_question_refresh()); // The question's own recovery re-reads and restarts the feed.
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
@@ -1687,7 +1688,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     expect(details.open).toBe(true);
 
     const beforeRetry = feedInputs.length;
-    await click(m.library_follow_retry());
+    await click(m.home_feed_retry_page());
     await settle();
     expect(feedInputs).toHaveLength(beforeRetry + 1);
     expect(feedInputs.at(-1)).toMatchObject({ kind: 'schema:Book', ratingQuestionId: question.id });

@@ -95,7 +95,7 @@ async function browseUnchosenEnding(phone: Page, path: string) {
     await account();
     await bookmarks.getByText(/^At dawn a hundred copies/).waitFor();
     await bookmarks.getByLabel('Bookmark name', { exact: true }).fill(bookmark);
-    await bookmarks.getByRole('button', { name: 'Save current passage', exact: true }).click();
+    await bookmarks.getByRole('button', { name: 'Save this passage', exact: true }).click();
     await bookmarks.getByText('Bookmark saved · ' + bookmark, { exact: true }).waitFor();
     await tools.click();
     await returnToStory();

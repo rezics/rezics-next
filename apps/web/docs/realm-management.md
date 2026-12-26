@@ -218,11 +218,14 @@ choices. The post, revision and heading block ID identify a rule even when two h
 number only indicates position in this revision. Previews use the same bounded reads as the rules summary.
 
 A lost save response retains the complete request, expected head, key, selected references and draft. Manual retry
-replays that request; a refresh cannot silently rebase it. A definite conflict retains the draft, requires a current read,
-shows current selection summaries, and offers an explicit review before a new save uses the new head/key. Drafts are
-local to the mounted region. New current data or a refreshed CSRF token does not reset an in-flight intent. Current
-native removal, orphaning or denial hides the region and prevents changes. Refreshed unavailable reads conceal
-retained previews immediately; an older in-flight save response cannot replace that current read.
+replays that request. After a definite conflict, refresh the current settings. Review only the icon, banner or
+exact rules revision that saving the complete draft would add, remove or replace. Continue editing preserves
+the draft. Undo on a field takes its current value. Using current settings asks before discarding the entire draft.
+Neither choice writes. An explicit save uses the reviewed Realm head and a fresh key. Another conflict requires
+another review. Drafts are local to the mounted region. New current data or a refreshed CSRF token does not
+reset an in-flight intent. Current native removal, orphaning or denial hides the region and prevents changes.
+Refreshed unavailable reads conceal retained previews immediately. An older save response cannot replace
+that current read.
 
 Story review uses the existing `phone390`/`desktop1280`, theme and locale globals, with no dimension/locale exports:
 
@@ -232,6 +235,7 @@ Story review uses the existing `phone390`/`desktop1280`, theme and locale global
 - `patterns-community-realm-appearance-settings--cleared`
 - `patterns-community-realm-appearance-settings--uploading`
 - `patterns-community-realm-appearance-settings--conflict`
+- `patterns-community-realm-appearance-settings--recurring-conflict`
 - `patterns-community-realm-appearance-settings--uncertain-retry`
 - `patterns-community-realm-appearance-settings--unavailable`
 - `patterns-community-realm-appearance-settings--optional-unavailable`

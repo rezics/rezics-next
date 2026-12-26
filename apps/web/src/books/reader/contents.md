@@ -18,6 +18,13 @@ The reader uses Library's native hosted-reading checkpoint with explicit save, r
 positions. Opening a book leaves Library and Progress unchanged. Hosts use the declared `books/reader/route.tsx`
 composition entry.
 
+For the current original’s root Contents, request [published estimates](../../../../../services/kernel/src/content/hosted-reading.md#current-original-estimates)
+alongside the opening title. Under the title, show the chapter count and at most one approximate length.
+English, French, German and Spanish interfaces prefer words. Chinese, Japanese and Korean prefer characters.
+Use the other unit when only that count is available. Keep zero visible and show chapters alone when both
+lengths are missing. Leave the note out on earlier releases, a selected language, nested lists, offline
+copies and chapters. A missing estimate requires no fallback requests.
+
 ## Story route in Contents
 
 The selected publication can advertise a Gamebook entry. On the work’s inline Contents, read the exact

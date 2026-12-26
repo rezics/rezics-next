@@ -316,6 +316,25 @@ export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
 };
 
+export const ChangeFlaggedVote: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[1]!);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }));
+    const saved = canvasElement.querySelector('[data-assessment="saved"]');
+    const draft = canvasElement.querySelector('[data-assessment="draft"]');
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_oppose());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_support());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_own_lie());
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_no_flag());
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_own_lie());
+  },
+};
+
 export const CheckMeaningWhileEditing: Story = {
   ...AssessTags,
   play: async ({ canvasElement }) => {
@@ -335,7 +354,7 @@ export const CheckMeaningWhileEditing: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(opener).toHaveFocus());
     await expect(oppose).toBeChecked();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_discard() }));
     await userEvent.click(choices[1]!);
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_meaning() }));
     const second = within(await page.findByRole('dialog'));
@@ -357,7 +376,10 @@ export const AssessFromLaterPage: Story = {
     await expect(oppose).not.toBeChecked();
     await userEvent.click(oppose);
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_submit() }));
-    await expect(await canvas.findByText(m.subject_classification_assessment_own_oppose())).toBeVisible();
+    await expect(await canvas.findByText(m.subject_classification_assessment_saved())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
+      m.subject_classification_assessment_oppose(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
     const choices = canvas.getAllByRole('button', { name: /Time loop/ });
     await userEvent.click(choices[1]!);

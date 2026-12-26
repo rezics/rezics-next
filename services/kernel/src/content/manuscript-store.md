@@ -15,6 +15,12 @@ selection. It copies the observed head to a fresh revision so every decision con
 Publishing selects the copy after checking its media. Withdrawal clears the selection even if an image is
 unavailable. Both preserve the outline, chapter releases and earlier revisions.
 
+A [title edit](manuscript.md#hand-off-the-draft-title) copies the exact opening in SQL and changes only
+the title and its contributor. It checks existing image claims without acquiring any. The author owns
+the document throughout. A later save of the same title carries the contributor forward, including when
+restoring an exact history selection. Both visibility decisions also preserve that origin. See
+[contributor erasure](manuscript-protection.md#title-contributors) for the terminal exception.
+
 The store compares title, body digest, licence, ordered Subject references and image membership. An identical
 save or a discard back to the public version keeps the source revision for comparison and restriction checks.
 A new revision ID alone does not indicate a pending correction. An exact public hold still applies to a
@@ -23,6 +29,28 @@ copy after withdrawal. Hard restrictions also withhold private access to the pro
 Takedown and restoration change eligibility and preserve both selections. Logical erasure is irreversible.
 Only then can cleanup remove each revision's title, bytes, digest, licence and references. The original
 identity and transaction evidence remain available to enforce historical denials.
+
+## Published estimates
+
+For a chapter save, [count the existing validated text](../../../../packages/document/src/text-counts.ts)
+in one pass, bounded by the 2 MiB document limit. Store non-whitespace Unicode code points, including
+punctuation, as `character_count_v1`. Store runs of Unicode letters and numbers joined by internal straight
+or curly apostrophes as `word_count_v1`. When script boundaries require locale segmentation, leave words
+unknown for that revision. A blank chapter has two observed zeros. No opening contributes to either
+count. An unpublished save never changes the selected revision.
+
+[Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted canonical
+selection by document and revision. Keep a reuse count and selection ID per pinned revision and one
+summary for the current publication. Replacing the selection makes unused pins inert without walking
+the previous release. A point publication advances only the exact predecessor and changes at most two
+pin multiplicities on one document. A translation-only change advances the publication ID alone.
+
+A document takedown, exact restriction, head hold, restoration or logical erasure reselects one
+document under the summary lock. Indexed lookups find its previous contribution and the first
+eligible canonical revision. Update the chapter count and each measurement’s total and missing count
+in the same transaction. Physical cleanup removes pins and stored observations with the existing
+25-revision page. The [public read](hosted-reading.md#current-original-estimates) looks up one current
+summary, with no chapter fetch, draft traversal or per-reader recount.
 
 ## Transaction and retry
 

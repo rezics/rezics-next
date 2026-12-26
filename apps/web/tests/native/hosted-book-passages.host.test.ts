@@ -110,7 +110,7 @@ nativeTest(
       .filter({ has: page.getByText('Account bookmarks', { exact: true }) });
     const summary = account.locator('summary').first();
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
-    const save = account.getByRole('button', { name: 'Save current passage' });
+    const save = account.getByRole('button', { name: 'Save this passage' });
     const stored: { name: string; blockId: string }[] = [];
 
     async function openAccount() {
@@ -178,8 +178,8 @@ nativeTest(
       ).toBe(true);
       await save.click();
       await account.getByRole('button', { name: label, exact: true }).waitFor();
-      await tools.click();
       stored.push({ name: label, blockId });
+      await tools.click();
     }
     expect(stored[0]!.blockId).not.toBe(stored[1]!.blockId);
     const owner = await stack.kernel(path, {}, 'bob');

@@ -1,15 +1,25 @@
 import type { ConversionInput, SourceRecord } from '@rezics/conversion';
 import { sourceDigest } from '@rezics/conversion/support';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
-import type { ImportConversion, ImportTransport, SourceRegistration } from '../api/import-contract.ts';
+import type {
+  ImportConversion,
+  ImportTransport,
+  ImportWordCountMaintenance,
+  ImportWordCountReceipt,
+  ImportWordCountRequest,
+  SourceRegistration,
+} from '../api/import-contract.ts';
 import { inspectSubject } from '../on-demand/lookup.ts';
 import { DumpInputError } from '../providers/dumps/dump-input.ts';
 import { DEFAULT_DUMP_RECORD_BYTES } from '../providers/dumps/dumps-bytes.ts';
 import { readDump } from '../providers/dumps/dumps.ts';
 import type { ImportSession } from '../runtime/import-session.ts';
 import { importCliResult, type ImportCliResult } from './cli-contract.ts';
+import { maintenanceCursor, maintainWordCount } from './wikidata-word-maintenance.ts';
 
 type Refresh = {
+  maintenance?: ImportWordCountMaintenance['action'];
+  maintain(request: ImportWordCountRequest): Promise<ImportWordCountReceipt>;
   session: ImportSession;
   registration: SourceRegistration;
   transport: Pick<ImportTransport, 'readFence' | 'batchWrite'>;
@@ -73,8 +83,7 @@ export async function refreshWikidataWordCount(input: Refresh): Promise<ImportCl
   const { session, registration, api, record, transport, signal } = input;
   const { source, converter_revision: converter } = registration;
   const owner = { source, external_id: record };
-  const item = await oneItem(input.bytes, record);
-  const revision = Number(item.record_revision);
+  const item = input.maintenance === 'stop' ? null : await oneItem(input.bytes, record);
   const busy = () => importCliResult(5, '', 'Finish the active source import before refreshing word count.\n');
   const operation = session.beginOperation(source, { origin: api, recordFirstUse: false });
   if (operation === 'busy') return busy();
@@ -83,20 +92,8 @@ export async function refreshWikidataWordCount(input: Refresh): Promise<ImportCl
     signal.throwIfAborted();
     if (session.peekActive(operation.ownership)) return busy();
     const binding = session.bindings.claim(owner);
-    const { acknowledged: base, acknowledgedProjection: projection } = session.store.key(source, record);
-    const baseRevision = Number(base?.recordRevision);
-    if (
-      registration.sourceKind !== 'wikidata' ||
-      binding?.state !== 'bound' ||
-      base?.state !== 'present' ||
-      base.source !== source ||
-      base.recordKey !== record ||
-      base.converter_revision !== converter ||
-      projection?.sourceKind !== 'wikidata' ||
-      !Number.isSafeInteger(baseRevision) ||
-      baseRevision < 1
-    )
-      throw new DumpInputError('Word refresh requires a current, versioned Wikidata binding.');
+    if (registration.sourceKind !== 'wikidata' || binding?.state !== 'bound')
+      throw new DumpInputError('Word refresh requires an existing Wikidata binding.');
     const { subject } = binding;
     const db = session.store.database;
     db.exec(`CREATE TABLE IF NOT EXISTS wikidata_word_refresh (
@@ -109,9 +106,41 @@ export async function refreshWikidataWordCount(input: Refresh): Promise<ImportCl
       .get(source, record) as Head | null;
     if (head && (head.subject !== subject || head.converter !== converter))
       throw new DumpInputError('The word refresh binding or converter has changed.');
+    const cursor = maintenanceCursor(db, source, record);
+    if (cursor && (cursor.subject !== subject || cursor.converter !== converter))
+      throw new DumpInputError('The maintenance binding or converter has changed.');
+    if (cursor?.pending_key && !input.maintenance)
+      throw new DumpInputError('Retry the unconfirmed word-count maintenance action before proposing.');
+    if (head?.pending_key && input.maintenance)
+      throw new DumpInputError('Retry the unconfirmed word-count proposal before maintenance.');
+    const managed = {
+      db,
+      source,
+      record,
+      subject,
+      converter,
+      actor: sourceDigest([api, input.actor]),
+      cursor,
+      send: input.maintain,
+      signal,
+    };
+    if (!item) return await maintainWordCount({ ...managed, action: 'stop', observation: null });
+    const revision = Number(item.record_revision);
+    const { acknowledged: base, acknowledgedProjection: projection } = session.store.key(source, record);
+    const baseRevision = Number(base?.recordRevision);
+    if (
+      base?.state !== 'present' ||
+      base.source !== source ||
+      base.recordKey !== record ||
+      base.converter_revision !== converter ||
+      projection?.sourceKind !== 'wikidata' ||
+      !Number.isSafeInteger(baseRevision) ||
+      baseRevision < 1
+    )
+      throw new DumpInputError('Word refresh requires a current, versioned Wikidata binding.');
     if (head?.pending_key && head.revision < baseRevision)
       throw new DumpInputError('A whole-row import advanced past an unconfirmed proposal. Reconcile the receipt first.');
-    if (revision < baseRevision || (head && revision < head.revision))
+    if (revision < Math.max(baseRevision, head?.revision ?? 0, cursor?.revision ?? 0))
       throw new DumpInputError('Stale Wikidata revision.');
 
     // Only the unbound converter reports the mapped type. Its local classification is never dispatched.
@@ -120,8 +149,19 @@ export async function refreshWikidataWordCount(input: Refresh): Promise<ImportCl
     if (type?.op !== 'create' || type.subject.type !== 'schema:Book')
       throw new DumpInputError('The Wikidata item must identify a Book.');
     const { digest } = classified;
-    if ((revision === baseRevision && digest !== base.digest) || (revision === head?.revision && digest !== head.digest))
+    if (
+      (revision === baseRevision && digest !== base.digest) ||
+      (revision === head?.revision && digest !== head.digest) ||
+      (revision === cursor?.revision && digest !== cursor.digest)
+    )
       throw new DumpInputError('Conflicting Wikidata data at the same revision.');
+    const context = { source, subjectId: subject };
+    if (input.maintenance)
+      return await maintainWordCount({
+        ...managed,
+        action: input.maintenance,
+        observation: { revision, digest, count: () => wordCount(registration.convert(item, context)) },
+      });
     const done = (status: string, receipt?: { candidate: string; revision?: number }) => {
       const response = {
         status,
@@ -135,7 +175,6 @@ export async function refreshWikidataWordCount(input: Refresh): Promise<ImportCl
     };
     if (!head?.pending_key && (revision === baseRevision || revision === head?.revision)) return done('unchanged');
 
-    const context = { source, subjectId: subject };
     const next = wordCount(registration.convert(item, context));
     let previous = head?.amount ?? null;
     if (!head || head.revision < baseRevision) {

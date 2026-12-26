@@ -16,9 +16,11 @@ Check the current account and chapter before acting on a saved block.
 
 Open **Tools** at the paragraph to remember. Both bookmark lists use the first visible block
 before the panel covers the text. Preview a short excerpt of visible prose in that block, excluding
-spoilers, and check the block again on save. Reopening Tools selects the new reading location.
-The name goes with the explicit **Save current passage** action. Confirm it against the returned
-list. An interrupted account change retains its name and exact request for deliberate retry.
+spoilers, and check the block again on save. A draft name stays with its chosen block when Tools closes.
+Reopening Tools at another block offers both passages, with the draft selected. Refresh the excerpts
+from the admitted chapter. An unavailable draft cannot be saved until the reader chooses a visible passage.
+A typed device quotation keeps its own occurrence selection. **Save this passage** confirms the name and
+block against the returned list. An interrupted account change retains its exact request for deliberate retry.
 Removing a bookmark requires a separate confirmation naming the bookmark. Escape cancels it.
 
 The signed-in Reader offers separate account and device lists. A reader can save up to 32 account bookmarks

@@ -21,6 +21,32 @@ The result is private and cannot be cached. An admitted publication metadata req
 `includeTitle=1` can advertise the current opening revision in `rezics-manuscript-opening`.
 The header is a navigation hint. Reading the opening always performs its own current access check.
 
+## Hand off the draft title
+
+In Studio, choose a title editor from the original Book's row. Resolve one existing personal account or
+one organization and its exact `member` or `owner` role. Check the identity and confirm. Share the
+resulting editing link with that recipient. The link identifies the Book and carries no access. A role
+includes future members while they hold that role. Everyone signs in as themselves. See
+[original Book authority](../access/publishing-contract.md#original-book-authority) for exclusions.
+
+The two private resources under `/v1/manuscripts/{catalogueId}` accept no query parameters.
+Use a bearer token and keep the response out of caches. Use the ETag from that same GET in `If-Match`
+with a fresh structured string `Idempotency-Key` on PUT.
+
+| Resource | Who can use it | GET fields | PUT body | Receipt fields |
+| --- | --- | --- | --- | --- |
+| `title-editor` | Original author with author access and `manuscript:manage_editors` | `catalogueId`, `title`, `recipient` | `{ recipient }` | `catalogueId` |
+| `title` | Assigned person with `manuscript:edit_title` | `catalogueId`, `title` | `{ title }` | `catalogueId`, `revisionId` |
+
+Use `{"kind":"account","id":"…"}` or `{"kind":"organization","id":"…","role":"member"}` for a
+recipient. Sending `null` removes the assignment. A title edit advances the private opening only.
+Removing the editor prevents subsequent edits and receipt retrieval through the old grant. Previously
+saved changes remain. Publishing and withdrawing the opening are separate author decisions.
+
+After an uncertain result retry only the identical operation. After 412 read the resource again and review
+the change. A lost membership or grant closes the old edit even if the author reassigns the same role
+without changing the draft. The editor never receives the document, digest, other revisions or inventory.
+
 ## Author operations
 
 All paths below start with `/v1/manuscripts`. Each requires an account bearer token. Creating a Book requires
@@ -41,7 +67,7 @@ On success retain the ordinary `rezics-session-token` for subsequent requests.
 
 ### Saving a draft
 
-Send JSON with exactly four required fields for both creates and a revision.
+Send JSON with these four required fields for both creates and a revision.
 
 - `title` contains 1–256 characters. A chapter's working title stays private.
 - `body` is a [document snapshot](../../../../packages/document/README.md) of at most 2 MiB in canonical UTF-8.
@@ -58,8 +84,12 @@ Setting it to `draft` withdraws the opening and closes public access to the Book
 draft. Each decision produces a fresh opening revision and validator. Neither operation changes chapter
 placements or releases.
 
-To discard a pending correction, read the exact `publishedRevisionId` and save its four input fields against
-the current working validator. This creates a private history entry and leaves the public selection in place.
+When copying an opening title from history, also send its exact `titleFromRevisionId`. To discard a
+pending correction, use the `publishedRevisionId` as this source and save the four fields from that
+revision against the current working validator. The new revision keeps the title's origin and leaves
+the public selection in place. If a contributor's private title has been erased, the author's view
+shows an empty title and still contains the author's text. Save a fresh title with `replaceErasedTitle`
+set to `true` once cleanup has reached the working revision. These fields apply only to opening revisions.
 
 A receipt contains only `catalogueId`, `documentId`, `revisionId` and the lowercase hex `sha256` of the
 canonical body. After a lost response, retry the same path, key, body and validator. Current authorization

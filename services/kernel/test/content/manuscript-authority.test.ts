@@ -89,8 +89,12 @@ test('a new author with only manuscript scopes receives one private catalogue ro
   expect(system.actions.get('manuscript:revise')?.['x-resource-types']).toContain('content.media');
   expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.owner')).toEqual([
     'manuscript:erase',
+    'manuscript:manage_editors',
     'manuscript:read',
     'manuscript:revise',
+  ]);
+  expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.title_editor')).toEqual([
+    'manuscript:edit_title',
   ]);
   expect(author.actor.scopes).not.toContain('post:revise');
   expect(author.actor.scopes).not.toContain('thread:create');
