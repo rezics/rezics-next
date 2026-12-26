@@ -4,6 +4,34 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryUnionHit } from '../search/index.ts';
 import { routeOf } from '../route/route.ts';
 import type { FeedItem } from './feed-contract.ts';
+import { literalText, readTextExpression, type TextNode } from '@rezics/search-text';
+
+/** This input is data. Even a phrase containing operators has no authority to change the query. */
+export function readFeedFocus(focus: string): TextNode {
+  const phrases = focus.split(',');
+  if (
+    phrases.length > 8 ||
+    new TextEncoder().encode(focus).length > 512 ||
+    new Set(phrases).size !== phrases.length ||
+    phrases.some(
+      (term) =>
+        !term ||
+        term !== term.trim() ||
+        !term.isWellFormed() ||
+        Array.from(term).length > 48 ||
+        /[，、;；\u0000-\u001f\u007f]/u.test(term),
+    )
+  )
+    throw new ProblemError('invalid_request');
+  try {
+    const children = phrases.map((term) => literalText(term));
+    const text = readTextExpression(children.length === 1 ? children[0] : { kind: 'or', children });
+    if (text) return text;
+  } catch {
+    // Search bounds apply to the combined literal tree as well as individual phrases.
+  }
+  throw new ProblemError('invalid_request');
+}
 
 export function homeDiscoverySelection(kind: string | undefined): {
   kinds: readonly string[];

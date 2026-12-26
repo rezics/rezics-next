@@ -45,7 +45,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 function malformed(): never {
   throw new SearchUnavailableError('OpenSearch discovery payload is missing, malformed or out of order');
 }
-function tuple(value: unknown, order: DiscoveryOrder): value is SearchSortValue[] {
+export function discoveryTuple(value: unknown, order: DiscoveryOrder): value is SearchSortValue[] {
   if (!Array.isArray(value) || value.length !== (order === 'id' ? 3 : 4)) return false;
   const id = value.at(-3);
   if (
@@ -133,7 +133,7 @@ export function readDiscoveryCandidates(
     if (
       !record(hit) ||
       hit._index !== physicalTarget ||
-      !tuple(hit.sort, plan.sort) ||
+      !discoveryTuple(hit.sort, plan.sort) ||
       hit.sort.at(-3) !== key.id ||
       hit.sort.at(-2) !== key.kind ||
       hit.sort.at(-1) !== hit._id ||
@@ -186,7 +186,7 @@ export async function queryDiscoveryCandidates(
 ): Promise<{ candidates: DiscoveryCandidate[]; pit: string }> {
   if (!Number.isInteger(plan.size) || plan.size < 1 || plan.size > 200 || !pit || !physicalTarget)
     throw new RangeError('Invalid bounded discovery query');
-  if (plan.after && !tuple(plan.after, plan.sort)) throw new RangeError('Invalid discovery frontier');
+  if (plan.after && !discoveryTuple(plan.after, plan.sort)) throw new RangeError('Invalid discovery frontier');
   const sort =
     plan.sort === 'relevance'
       ? [{ _score: 'desc' }, ...discoverySortTies]
@@ -264,7 +264,7 @@ export function readProjectedDiscoveryHits(
     if (
       !record(hit) ||
       hit._index !== index ||
-      !tuple(hit.sort, order) ||
+      !discoveryTuple(hit.sort, order) ||
       hit.sort.at(-3) !== key.id ||
       hit.sort.at(-2) !== key.kind ||
       hit.sort.at(-1) !== hit._id ||
