@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a92b57c71142160760df3bb461591316028aa7c60eb17c473135e39f3783ea93",
+  "digest": "sha256:9c47d5aa4bb39aa450d0216dac78146a62991543d810e7d03a9de6d6cb1cfca2",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -5623,7 +5623,7 @@
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
     "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.37" },
-    "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
+    "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
         "iri": "http://www.wikidata.org/prop/direct/P31",
@@ -7200,7 +7200,13 @@
         },
         "datatype": "media",
         "mappings": [],
-        "qualifiers": ["rezics:imageFocusX", "rezics:imageFocusY", "rezics:imageRole", "rezics:imageZoom"],
+        "qualifiers": [
+          "rezics:imageAspectRatio",
+          "rezics:imageFocusX",
+          "rezics:imageFocusY",
+          "rezics:imageRole",
+          "rezics:imageZoom"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Ein hochgeladenes Medienobjekt, das das Subjekt zeigt; erwartet wird ein Medienwert statt einer externen Bild-URL.",
@@ -12302,14 +12308,14 @@
           "pattern": "^(avatar|cover|icon|logo|banner|background|gallery)$"
         },
         "descriptions": {
-          "de": "Für unterschiedliche Ausschnitte desselben Bildes pro Rolle eine eigene Aussage anlegen.",
-          "en": "Use a separate statement for each role when one image needs different crops.",
-          "es": "Si una imagen requiere distintos recortes, crea una declaración por uso.",
-          "fr": "Créez une déclaration par rôle si une même image nécessite plusieurs recadrages.",
-          "ja": "同じ画像を用途ごとに切り抜く場合は、用途ごとに別の記述を作成します。",
-          "ko": "같은 이미지를 용도별로 다르게 자를 때는 용도마다 별도의 진술을 만드세요.",
-          "zh-Hans": "同一张图需要不同裁剪时，为每种用途分别添加一条陈述。",
-          "zh-Hant": "同一張圖需要不同裁切時，請為每種用途分別新增一筆陳述。"
+          "de": "Für jeden Ausschnitt eine Aussage hinzufügen. Bild und Rolle können gleich bleiben.",
+          "en": "Add a statement for each crop. Several crops can share a role and an image.",
+          "es": "Añade una declaración por recorte. Varios recortes pueden compartir imagen y uso.",
+          "fr": "Ajoutez une déclaration par cadrage, même pour une image et un rôle identiques.",
+          "ja": "切り抜きごとに記述を追加します。同じ画像を同じ用途で複数回使えます。",
+          "ko": "자른 이미지마다 진술을 추가하세요. 같은 이미지를 같은 용도로 여러 번 사용할 수 있습니다.",
+          "zh-Hans": "每种裁剪单独添加一条陈述。同一张图、同一种用途也可以有多种裁剪。",
+          "zh-Hant": "每種裁切各新增一筆陳述。同一張圖、同一種用途也可以有多種裁切。"
         }
       },
       "rezics:imageZoom": {
@@ -17330,6 +17336,39 @@
           "ko": "공개된 장과 정확히 일치하는 목차 항목입니다.",
           "zh-Hans": "与此已发布章节对应的具体目录条目。",
           "zh-Hant": "與此已發布章節對應的確切目錄項目。"
+        }
+      },
+      "rezics:imageAspectRatio": {
+        "iri": "https://rezics.com/vocab/imageAspectRatio",
+        "labels": {
+          "de": "Seitenverhältnis",
+          "en": "image aspect ratio",
+          "es": "proporción de la imagen",
+          "fr": "proportions de l’image",
+          "ja": "画像の縦横比",
+          "ko": "이미지 가로세로 비율",
+          "zh-Hans": "图片比例",
+          "zh-Hant": "圖片比例"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^([1-9]|[1-5][0-9]|6[0-4]):([1-9]|[1-5][0-9]|6[0-4])$"
+        },
+        "descriptions": {
+          "de": "Ein Format wählen oder das ursprüngliche Seitenverhältnis beibehalten.",
+          "en": "Choose a frame or use the original proportions.",
+          "es": "Elige un formato o conserva las proporciones originales.",
+          "fr": "Choisissez un format ou conservez les proportions d’origine.",
+          "ja": "枠の比率を選ぶか、元の画像の比率を使います。",
+          "ko": "프레임 비율을 선택하거나 원본 비율을 유지하세요.",
+          "zh-Hans": "选择画框比例或保留原图比例。",
+          "zh-Hant": "選擇外框比例或保留原圖比例。"
         }
       }
     },

@@ -26,6 +26,10 @@ function nativeCover(value: unknown): boolean {
   if (
     !isRecord(value) ||
     !nativeId(value.media) ||
+    (value.statement !== undefined && !nativeId(value.statement)) ||
+    (value.aspectRatio !== undefined &&
+      !(typeof value.aspectRatio === 'number' && value.aspectRatio >= 1 / 64 && value.aspectRatio <= 64)) ||
+    (value.zoom !== undefined && !(positiveInteger(value.zoom) && value.zoom >= 100 && value.zoom <= 300)) ||
     !positiveInteger(value.width) ||
     !positiveInteger(value.height) ||
     !isRecord(value.placeholder) ||

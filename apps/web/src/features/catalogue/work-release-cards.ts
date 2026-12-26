@@ -1,3 +1,4 @@
+import { validCoverCrop } from '../../media/cover-crop';
 import type { SubjectRead, WorkReleaseCard, WorkReleaseCardField, WorkReleaseCards } from '@rezics/client';
 import { encodedBytes } from './release-fidelity/encoding';
 
@@ -65,6 +66,7 @@ function comparisonSummary(value: unknown, id: string): value is WorkReleaseCard
   if (cover === null) return true;
   return (
     record(cover) &&
+    validCoverCrop(cover) &&
     typeof cover.media === 'string' &&
     Number.isInteger(cover.width) &&
     Number.isInteger(cover.height) &&

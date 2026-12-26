@@ -1,3 +1,4 @@
+import { validCoverCrop } from '../../media/cover-crop';
 import type { PageRead } from '@rezics/composition';
 import { canonicalQuantityDecimal } from '@rezics/filter';
 import type { Section } from './overview';
@@ -25,6 +26,7 @@ function nativeCover(value: unknown): boolean {
   if (
     !isRecord(value) ||
     !nativeId(value.media) ||
+    !validCoverCrop(value) ||
     !positiveInteger(value.width) ||
     !positiveInteger(value.height) ||
     !isRecord(value.placeholder) ||

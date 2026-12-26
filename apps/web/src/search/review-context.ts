@@ -1,3 +1,4 @@
+import { coverCrop } from '../media/cover-crop';
 import * as v from 'valibot';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -15,6 +16,7 @@ const cover = v.strictObject({
     v.array(v.strictObject({ format: v.picklist(['avif', 'webp']), width: v.number() })),
     v.maxLength(16),
   ),
+  ...coverCrop,
   focalPoint: v.nullable(v.strictObject({ x: v.number(), y: v.number() })),
   credit: v.strictObject({
     rightsHolder: text(512),

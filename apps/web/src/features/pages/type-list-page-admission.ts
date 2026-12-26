@@ -1,3 +1,4 @@
+import { validCoverCrop } from '../../media/cover-crop';
 import type { SubjectSummary } from '../../media/summary';
 import { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from '@rezics/composition';
 import { isRecord } from './shared';
@@ -37,6 +38,7 @@ function nativeCover(value: unknown): value is NonNullable<Exclude<SubjectSummar
   if (
     !isRecord(value) ||
     !nativeId(value.media) ||
+    !validCoverCrop(value) ||
     !positiveInteger(value.width) ||
     !positiveInteger(value.height) ||
     !isRecord(value.placeholder) ||

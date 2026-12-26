@@ -16,8 +16,8 @@ export function createPublicSummaryAdapter(
   dependencies: Omit<SummaryReaderDependencies, 'deadline' | 'actor'>,
 ): PublicSummaryAdapter {
   return {
-    async read(actor, { ids, languages, deadline }) {
-      const summaries = await readSubjectSummaries({ ...dependencies, actor, deadline }, ids, { languages });
+    async read(actor, { ids, deadline, ...options }) {
+      const summaries = await readSubjectSummaries({ ...dependencies, actor, deadline }, ids, options);
       const disclosed = new Map<string, SubjectSummary>();
       for (const [id, summary] of summaries) if (summary) disclosed.set(id, summary);
       return disclosed;
