@@ -11,6 +11,8 @@ import {
   type SubjectHomePositionObservation,
 } from '../../src/search/discovery-current.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
+import { compareDiscoveryTuple } from '../../src/search/discovery-query.ts';
+import type { SearchSortValue } from '../../src/search/cursor.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
@@ -1217,39 +1219,21 @@ test('each catalogue nomination retains its own kind and revision in one current
   expect(releaseReads).toBe(2);
 });
 
-test('mixed title results refill past earlier Editions and retain unrelated namesakes in native order', async () => {
-  const title = 'The Lantern Ferry';
-  const labels = [{ language: 'en', value: title }];
-  const edition = (n: number) => book(n, { type: 'bf:Instance', labels });
-  const rows = [
-    ...[1, 2, 3, 4, 5].map(edition),
-    book(6, { labels }),
-    book(7, { type: 'schema:Movie', labels }),
-    book(8, { aliases: labels }),
-    edition(9),
-    edition(10),
-  ];
-  const candidates = rows.map((row, index): DiscoveryEngineHit => ({
-    ...hit(index + 1),
-    key: { owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id },
-    sort: [100 - index, row.id, row.type, row.id],
-  }));
-  const mounted = registry(rows);
-  const semantic = mounted.get('bf:Instance');
-  if (semantic.owner !== 'semantic') throw new Error('Missing Edition owner');
-  semantic.source.readCompleteWorkLinks = async (_, ids) =>
-    new Map(ids.map((key) => [key, { complete: true, values: [{ kind: 'work', id: id(8) }] }] as const));
+function mixedWindows(
+  candidates: readonly DiscoveryEngineHit[],
+  seek: (after?: readonly SearchSortValue[]) => number = () => 0,
+) {
   const queried = {
     consumer: {
       catalogue: null,
       physicalTarget: candidates[0]!.index,
-      incarnation: 'titles',
+      incarnation: 'mixed',
       consumerGeneration: '1',
       projectionGeneration: '1',
       meaningDigest: bundledDigest,
-      readDefinition: 'titles',
+      readDefinition: 'mixed',
     },
-    snapshot: { kind: 'pit' as const, observation: 'title-observation', pit: 'title-pit' },
+    snapshot: { kind: 'pit' as const, observation: 'mixed-observation', pit: 'mixed-pit' },
   };
   const cost = emptyScopePublicCost();
   const operations: PublicDiscoveryConsumerOperations = {
@@ -1263,15 +1247,17 @@ test('mixed title results refill past earlier Editions and retain unrelated name
     async closeObservation() {},
   };
   const consumed: number[] = [];
+  let offset = 0;
   const probes: string[][] = [];
   installPublicFilterCoveragePage(operations, () => ({
-    async capture() {
+    async capture(plan) {
+      offset = seek(plan.after);
       return { status: 'captured', queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
     },
     query: unused,
     async queryDiscovery(observation, refill) {
       expect(observation).toEqual(queried);
-      const start = refill ? Number(refill.execution) + refill.consumed : 0;
+      const start = refill ? Number(refill.execution) + refill.consumed : offset;
       const hits = candidates.slice(start, start + (refill?.size ?? 5));
       return {
         status: 'queried',
@@ -1298,15 +1284,118 @@ test('mixed title results refill past earlier Editions and retain unrelated name
     async dispose() {},
     failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
   }));
-  const search = createDiscoverySearch({
+  const config = {
     consumer: operations,
     source: {} as PublicFilterSource,
     keys: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) },
-    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
     now: Date.now,
+    asOf: async () => '2026-11-02T00:00:00.000Z',
+  };
+  return { config, consumed, probes };
+}
+
+test.each([false, true])(
+  'guest Home returns past four pages of arrivals and rechecks the selected Post (published %s)',
+  async (published) => {
+    const entries = Array.from({ length: 13 }, (_, index) => 13 - index);
+    const mounted = registry(entries.map((n) => book(n)));
+    const ordered = entries.map((n): DiscoveryEngineHit => ({
+      ...hit(n),
+      sort: [id(n), 'schema:Book', 'semantic:' + id(n)],
+    }));
+    const candidates = ordered.slice(8);
+    const reads: number[] = [];
+    const seek = (after?: readonly SearchSortValue[]) => {
+      const offset = after ? candidates.findIndex((row) => compareDiscoveryTuple(row.sort, after, 'id', true) > 0) : 0;
+      reads.push(offset);
+      return offset;
+    };
+    const { config } = mixedWindows(candidates, seek);
+    let digest = bundledDigest;
+    const search = createDiscoverySearch({
+      ...config,
+      resolve: async () => ({ registry: mounted, release: bundledRelease, digest }),
+      async openHomeOrder() {
+        if (!published) return;
+        return {
+          cutAt: Date.now(),
+          async read(after, size) {
+            const offset = seek(after);
+            return candidates.slice(offset, offset + size);
+          },
+          owner: (_, read) => read(),
+          cursor: async () => 'published-next',
+          async finish() {},
+        };
+      },
+    });
+    let withheld: string | undefined;
+    let first: string | undefined;
+    const serve = async (after?: string) => {
+      const page = await search(
+        'anonymous',
+        { representation: 'discovery-v1', sort: 'id', limit: 2 },
+        {
+          ...context,
+          deadline: Date.now() + 30_000,
+          publishedHomeOrder: true,
+          feedIntroductions: {
+            scope: 'subjects',
+            opening: after
+              ? { after }
+              : {
+                  onFirst(address) {
+                    first ??= address;
+                  },
+                },
+            select: async (ids) => new Set(ids.filter((value) => value !== withheld)),
+          },
+        },
+      );
+      expect(page.next).toBeTruthy();
+      return page.hits.map(({ key }) => key.id);
+    };
+    expect(await serve()).toEqual([id(5), id(4)]);
+    expect(first).toBeTruthy();
+    candidates.unshift(...ordered.slice(0, 8));
+    expect(await serve()).toEqual([id(13), id(12)]);
+    expect(await serve(first)).toEqual([id(5), id(4)]);
+    withheld = id(5);
+    expect(await serve(first)).toEqual([id(4), id(3)]);
+    digest = '0'.repeat(64);
+    await expect(serve(first)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(reads).toEqual([0, 0, 8, 8]);
+  },
+);
+
+test('mixed title results refill past earlier Editions and retain unrelated namesakes in native order', async () => {
+  const title = 'The Lantern Ferry';
+  const labels = [{ language: 'en', value: title }];
+  const edition = (n: number) => book(n, { type: 'bf:Instance', labels });
+  const rows = [
+    ...[1, 2, 3, 4, 5].map(edition),
+    book(6, { labels }),
+    book(7, { type: 'schema:Movie', labels }),
+    book(8, { aliases: labels }),
+    edition(9),
+    edition(10),
+  ];
+  const candidates = rows.map((row, index): DiscoveryEngineHit => ({
+    ...hit(index + 1),
+    key: { owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id },
+    sort: [100 - index, row.id, row.type, row.id],
+  }));
+  const mounted = registry(rows);
+  const semantic = mounted.get('bf:Instance');
+  if (semantic.owner !== 'semantic') throw new Error('Missing Edition owner');
+  semantic.source.readCompleteWorkLinks = async (_, ids) =>
+    new Map(ids.map((key) => [key, { complete: true, values: [{ kind: 'work', id: id(8) }] }] as const));
+  const { config, probes, consumed } = mixedWindows(candidates);
+  const search = createDiscoverySearch({
+    ...config,
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
     currentTextMatches: async (_, subject) =>
       [...subject.labels, ...subject.aliases].some(({ value }) => value === title),
-    asOf: async () => '2026-11-02T00:00:00.000Z',
   });
   const serve = (cursor?: string) =>
     search(
