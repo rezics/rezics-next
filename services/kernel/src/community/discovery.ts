@@ -1,8 +1,7 @@
 import type { RealmPresentationImage } from '../content/realm-media.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, type CursorBinding } from '../tokens/cursor.ts';
-import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
+import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
 export const DISCOVERY_DEFINITION_VERSION = 1;
@@ -51,20 +50,17 @@ export type DiscoveryCursorContext = {
   publicationEpoch: string;
 };
 
-function rankBinding(context: DiscoveryCursorContext): CursorBinding {
+function rankBinding(context: DiscoveryCursorContext): ListCursorBinding {
   if (context.sort !== 'popular' && context.sort !== 'trending') throw new ProblemError('invalid_request');
   return {
-    operation: 'community.realms.discovery',
-    parameters: {
+    route: 'GET /v1/realms/discovery',
+    viewer: null,
+    query: {
       sort: context.sort,
       limit: discoveryLimit(context.limit).limit,
       definition: DISCOVERY_DEFINITION_VERSION,
     },
   };
-}
-
-function rankListBinding({ parameters }: CursorBinding) {
-  return { route: 'GET /v1/realms/discovery', viewer: null, query: parameters };
 }
 
 function validPosition(position: DiscoveryPosition): boolean {
@@ -102,7 +98,7 @@ export function encodeDiscoveryCursor(
   if (!validPosition(position)) throw new TypeError('Invalid discovery rank position');
   return encodeListCursor(
     tokens,
-    rankListBinding(rankBinding(context)),
+    rankBinding(context),
     {
       epoch: context.partitionEpoch,
       after: [context.cutoff, context.publicationEpoch, position.count, position.realmId, now],
@@ -118,12 +114,8 @@ export async function decodeDiscoveryCursor(
   now: number,
 ): Promise<DiscoveryPosition> {
   assertContext(context);
-  const binding = rankBinding(context);
-  const legacy = token.includes('.');
-  const decoded = legacy
-    ? decodeCursor(tokens, binding, token, now)
-    : await decodeListCursor(tokens, rankListBinding(binding), token, new Date(now));
-  if (!decoded.ok || decoded.after.length !== (legacy ? 4 : 5)) throw new ProblemError('invalid_cursor');
+  const decoded = await decodeListCursor(tokens, rankBinding(context), token, new Date(now));
+  if (!decoded.ok || decoded.after.length !== 5) throw new ProblemError('invalid_cursor');
   const [cutoff, publicationEpoch, count, realmId, issuedAt] = decoded.after;
   if (
     typeof cutoff !== 'string' ||
@@ -131,7 +123,9 @@ export async function decodeDiscoveryCursor(
     typeof count !== 'string' ||
     typeof realmId !== 'string' ||
     !validPosition({ count, realmId }) ||
-    (!legacy && (typeof issuedAt !== 'number' || issuedAt - now > 60_000 || now - issuedAt > DISCOVERY_CURSOR_LIFETIME))
+    typeof issuedAt !== 'number' ||
+    issuedAt - now > 60_000 ||
+    now - issuedAt > DISCOVERY_CURSOR_LIFETIME
   ) {
     throw new ProblemError('invalid_cursor');
   }

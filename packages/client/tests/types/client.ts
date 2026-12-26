@@ -23,11 +23,7 @@ export async function subjectRoutes(client: KernelClient) {
   await client.things.get();
   // Every mounted root group remains present in the client representation.
   const complete: Record<keyof Kernel['~Routes']['v1'], object> = client;
-  // This released native group is bound while whole-Kernel declaration publication is pending.
-  const noExtraGroups: Exclude<
-    keyof KernelClient,
-    keyof Kernel['~Routes']['v1'] | 'subjectIdentityOperations' | '~path'
-  > extends never
+  const noExtraGroups: Exclude<keyof KernelClient, keyof Kernel['~Routes']['v1'] | '~path'> extends never
     ? true
     : false = true;
   const path: string = client['~path'];
@@ -36,6 +32,19 @@ export async function subjectRoutes(client: KernelClient) {
   await client.libraryImports.anilist({ importId: ID }).get();
   await client.libraryImports.mal({ id: ID }).get();
   await client.libraryImports.bangumi({ uploadId: ID }).get();
+  const reviewed = await client.libraryImports.vndb({ uploadId: ID }).$review.post(
+    {
+      ordinal: 0,
+      action: 'progress',
+      progress: { occurrence: { kind: 'existing', sessionId: ID }, measures: [{ field: 'time', action: 'adopt' }] },
+    },
+    { headers: { 'idempotency-key': '"review-1"' } },
+  );
+  type Review = NonNullable<typeof reviewed.data>;
+  expectTypeOf<Extract<Review, { nativeAdmission: 'conditional' }>['action']>().toEqualTypeOf<'vote' | 'clear'>();
+  const following = await client.follows.get({ query: { view: 'FULL', targetType: 'subject', accountKind: 'actor' } });
+  type Target = NonNullable<typeof following.data>['follows'][number]['target'];
+  expectTypeOf<Extract<Target, { kind: string }>['kind']>().toEqualTypeOf<'actor' | 'organization'>();
   const bangumiChoice: BangumiChoice = { ordinal: 0, reviewToken: ID, state: 'omit', skip: true };
   const bangumiScore: BangumiScoreSelection = { action: 'preserve' };
   const bangumiTag: BangumiTag = { index: 0, value: 'tag', status: 'supported', proposedName: null };

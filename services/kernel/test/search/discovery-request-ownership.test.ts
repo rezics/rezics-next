@@ -827,9 +827,9 @@ test('default Book Discovery finishes current authority before closing an exhaus
     expect(finalDispositions).toEqual(['close-exhausted']);
     expect(captures).toEqual(['selected']);
 
-    const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
-    expect(first.kinds.omitted).toEqual([...legacy.omittedKinds!]);
-    const directory = { ...registry(legacy.ownerAdapters), omittedKinds: legacy.omittedKinds };
+    const owners = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
+    expect(first.kinds.omitted).toEqual([...owners.omittedKinds!]);
+    const directory = { ...registry(owners.ownerAdapters), omittedKinds: owners.omittedKinds };
     const admitted = admitDiscoveryRequest({ ...request, languages: ['en'] }, directory, bundledRelease);
     const binding = {
       operation: 'subjects.search.discovery-v1',
@@ -843,7 +843,6 @@ test('default Book Discovery finishes current authority before closing an exhaus
       ok: true,
       after: kindFrontier,
     });
-    const legacyKindCursor = await encodeSearchCursor(keys, kindBinding, { generation: 1, after: kindFrontier }, now);
     const retained = {
       release: bundledDigest,
       registry: digest,
@@ -853,36 +852,38 @@ test('default Book Discovery finishes current authority before closing an exhaus
     };
     const continuations = [
       { ...request, cursor: await encodeDiscoveryCursor(keys, binding, retained, now) },
-      { ...request, kindPage: { limit: 1, cursor: legacyKindCursor } },
+      { ...request, kindPage: { limit: 1, cursor: first.kinds.next! } },
     ];
     for (const next of continuations) {
       const continuation = await open(next);
-      expect(await continuation.search()).toMatchObject({ kinds: { omitted: legacy.omittedKinds }, next: null });
+      expect(await continuation.search()).toMatchObject({ kinds: { omitted: owners.omittedKinds }, next: null });
       await continuation.finish();
       await continuation.close();
     }
     expect(finalDispositions).toEqual(['close-exhausted', 'close-exhausted', undefined]);
     expect(captures).toEqual(['selected', 'ordinary']);
 
-    const { properties: formerCardProperties } = searchCardProperties(bundledRelease, ['schema:Book']);
-    const previous = { ...binding, request: { ...binding.request, properties: formerCardProperties } };
-    const explicitHitCursor = await encodeDiscoveryCursor(keys, previous, retained, now);
+    const { properties } = searchCardProperties(bundledRelease, ['schema:Book']);
+    const explicit = { ...binding, request: { ...binding.request, properties } };
+    const explicitHitCursor = await encodeDiscoveryCursor(keys, explicit, retained, now);
     const explicitKindCursor = await encodeSearchCursor(
       keys,
-      { ...previous, operation: kindBinding.operation },
+      { ...explicit, operation: kindBinding.operation },
       { generation: 1, after: kindFrontier },
       now,
     );
     const explicitContinuations = [
-      { ...request, cursor: explicitHitCursor },
-      { ...request, kindPage: { limit: 1, cursor: explicitKindCursor } },
+      { ...request, properties, cursor: explicitHitCursor },
+      { ...request, properties, kindPage: { limit: 1, cursor: explicitKindCursor } },
     ];
     for (const next of explicitContinuations) {
       const continuation = await open(next);
-      expect((await continuation.search()).kinds.omitted).toEqual([...legacy.omittedKinds!]);
+      expect((await continuation.search()).kinds.omitted).toEqual([...owners.omittedKinds!]);
       await continuation.finish();
       await continuation.close();
-      await expect(open({ ...next, properties: [...formerCardProperties].reverse() })).rejects.toMatchObject({
+      const { properties: selected, ...withoutProperties } = next;
+      await expect(open(withoutProperties)).rejects.toMatchObject({ code: 'invalid_request' });
+      await expect(open({ ...next, properties: [...selected].reverse() })).rejects.toMatchObject({
         code: 'invalid_request',
       });
       await expect(open({ ...next, text: 'a different book' })).rejects.toMatchObject({ code: 'invalid_request' });
@@ -939,7 +940,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const previousReviewReads = reviewReads;
     for (const languages of [['en'], ['fr', 'en'], ['fr', 'en']]) {
       const repeated = await open({ ...request, languages });
-      expect((await repeated.search()).kinds.omitted).toEqual([...legacy.omittedKinds!]);
+      expect((await repeated.search()).kinds.omitted).toEqual([...owners.omittedKinds!]);
       await repeated.finish();
       await repeated.close();
     }
@@ -1083,9 +1084,9 @@ test('default Book Discovery finishes current authority before closing an exhaus
       'close-exhausted',
     ]);
     figureReads = 0;
-    const oldPage = await discovery.search('anonymous', { ...request, properties: formerCardProperties }, readContext);
-    expect(oldPage.hits).toEqual(result.hits);
-    expect(oldPage.next).toBe(result.next);
+    const explicitPage = await discovery.search('anonymous', { ...request, properties }, readContext);
+    expect(explicitPage.hits).toEqual(result.hits);
+    expect(explicitPage.next).toBe(result.next);
 
     calls.length = 0;
     figureReads = 0;
