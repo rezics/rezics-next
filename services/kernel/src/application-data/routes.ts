@@ -32,72 +32,6 @@ type RequestContext = {
   set: { headers: Record<string, unknown> };
 };
 type LauncherValue = NonNullable<ApplicationDataRecord['value']>;
-const launcherStore = createApplicationDataStore<ApplicationDataKey['kind'], LauncherValue>({
-  name: applicationDataNamespace,
-  isKey: isApplicationDataKey,
-  isValue: isApplicationDataValue,
-});
-const closed = { additionalProperties: false } as const;
-const gameRecord = t.Object({ kind: t.Literal('game'), id: gameSaveKeySchema }, closed);
-const saveStore = createApplicationDataStore<'game', GameSaveValue>({
-  name: 'game_saves',
-  isKey: (key): key is { kind: 'game'; id: string } => Value.Check(gameRecord, key),
-  isValue: (_kind, input): input is GameSaveValue => isGameSaveValue(input),
-});
-const base = '/v1/accounts/:accountId/application-data';
-const path = `${base}/launcher`;
-const recordPath = `${path}/:kind/:id`;
-const gamePath = `${base}/game-saves/:gameKey`;
-const accountId = t.String({ format: 'uuid' });
-const gameParams = t.Object({ accountId, gameKey: gameSaveKeySchema }, closed);
-const gameValue = t.Union([gameSaveValueSchema, t.Null()]);
-const kind = t.Unsafe<ApplicationDataKey['kind']>(
-  t.Union(Object.keys(applicationDataSchemas).map((k) => t.Literal(k))),
-);
-const id = t.String({ minLength: 1, maxLength: 36 });
-const account = t.Object({ accountId }, closed);
-const recordParams = t.Object({ accountId, kind, id }, closed);
-const headers = t.Object({ 'idempotency-key': t.String({ minLength: 3, maxLength: 1024 }) });
-const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
-const expectedRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
-const cursor = t.String({ minLength: 1, maxLength: 4096 });
-const query = t.Object(
-  {
-    cursor: t.Optional(cursor),
-    limit: t.Optional(t.Integer({ minimum: 1, maximum: limits.page })),
-  },
-  closed,
-);
-const value = t.Unsafe<ApplicationDataRecord['value']>(t.Union([...Object.values(applicationDataSchemas), t.Null()]));
-const fields = { kind, id, revision, generation: revision, value };
-const record = t.Object(fields, closed);
-const page = t.Object(
-  {
-    items: t.Array(record, { maxItems: limits.page }),
-    cursor,
-    hasMore: t.Boolean(),
-    generation: revision,
-    writable: t.Boolean(),
-  },
-  closed,
-);
-
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
-  409: problemSchema('conflict', 'stale_cursor'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('idempotency_conflict'),
-  503: problemSchema(
-    'overloaded',
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
 type Operation = 'read' | 'write' | 'list' | 'export' | 'clear';
 function detail(product: ApplicationAccess, verb: Operation) {
   const write = verb === 'write' || verb === 'clear';
@@ -207,6 +141,72 @@ function operations<K extends string, V>(
 }
 
 export function applicationDataRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const launcherStore = createApplicationDataStore<ApplicationDataKey['kind'], LauncherValue>({
+    name: applicationDataNamespace,
+    isKey: isApplicationDataKey,
+    isValue: isApplicationDataValue,
+  });
+  const closed = { additionalProperties: false } as const;
+  const gameRecord = t.Object({ kind: t.Literal('game'), id: gameSaveKeySchema }, closed);
+  const saveStore = createApplicationDataStore<'game', GameSaveValue>({
+    name: 'game_saves',
+    isKey: (key): key is { kind: 'game'; id: string } => Value.Check(gameRecord, key),
+    isValue: (_kind, input): input is GameSaveValue => isGameSaveValue(input),
+  });
+  const base = '/v1/accounts/:accountId/application-data';
+  const path = `${base}/launcher`;
+  const recordPath = `${path}/:kind/:id`;
+  const gamePath = `${base}/game-saves/:gameKey`;
+  const accountId = t.String({ format: 'uuid' });
+  const gameParams = t.Object({ accountId, gameKey: gameSaveKeySchema }, closed);
+  const gameValue = t.Union([gameSaveValueSchema, t.Null()]);
+  const kind = t.Unsafe<ApplicationDataKey['kind']>(
+    t.Union(Object.keys(applicationDataSchemas).map((k) => t.Literal(k))),
+  );
+  const id = t.String({ minLength: 1, maxLength: 36 });
+  const account = t.Object({ accountId }, closed);
+  const recordParams = t.Object({ accountId, kind, id }, closed);
+  const headers = t.Object({ 'idempotency-key': t.String({ minLength: 3, maxLength: 1024 }) });
+  const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
+  const expectedRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const query = t.Object(
+    {
+      cursor: t.Optional(cursor),
+      limit: t.Optional(t.Integer({ minimum: 1, maximum: limits.page })),
+    },
+    closed,
+  );
+  const value = t.Unsafe<ApplicationDataRecord['value']>(t.Union([...Object.values(applicationDataSchemas), t.Null()]));
+  const fields = { kind, id, revision, generation: revision, value };
+  const record = t.Object(fields, closed);
+  const page = t.Object(
+    {
+      items: t.Array(record, { maxItems: limits.page }),
+      cursor,
+      hasMore: t.Boolean(),
+      generation: revision,
+      writable: t.Boolean(),
+    },
+    closed,
+  );
+
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
+    409: problemSchema('conflict', 'stale_cursor'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict'),
+    503: problemSchema(
+      'overloaded',
+      'deadline_exceeded',
+      'dependency_unavailable',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
   const launcher = operations(config, launcherAccess, launcherStore);
   const games = operations(config, gameSaveAccess, saveStore);
   return app

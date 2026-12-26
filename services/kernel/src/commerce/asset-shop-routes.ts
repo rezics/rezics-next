@@ -59,8 +59,8 @@ function detail(operation: string, scope: string, selling = false) {
     security: [{ bearerAuth: [] }],
   };
 }
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
 export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool; shop?: AssetShopPort }) {
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
   async function visit<T>(ctx: Scope, work: (shop: AssetShopPort, request: ShopRequest) => Promise<T>) {
     ctx.set.headers['cache-control'] = 'private, no-store';
     const { actor, authorize, admission, job } = ctx;

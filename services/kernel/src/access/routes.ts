@@ -499,7 +499,9 @@ function editorPreferenceSchema(patch = false) {
   );
 }
 
-const sidebarSettings = nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema));
+function sidebarSettings() {
+  return memoizedValue(sidebarSettings, () => nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema)));
+}
 
 function preferences() {
   return memoizedValue(preferences, () =>
@@ -508,7 +510,7 @@ function preferences() {
         ...preferenceValues,
         shelf: shelf(),
         editor: editorPreferenceSchema(),
-        sidebar: sidebarSettings,
+        sidebar: sidebarSettings(),
         notifications: notifications(),
         version: t.Integer({ minimum: 0 }),
         page: preferencePage,
@@ -1259,7 +1261,7 @@ export function accessRoutes(
               suitability: t.Optional(preferenceValues.suitability),
               shelf: t.Optional(nullable(shelfPatch())),
               editor: t.Optional(nullable(editorPreferenceSchema(true))),
-              sidebar: t.Optional(sidebarSettings),
+              sidebar: t.Optional(sidebarSettings()),
               notifications: t.Optional(nullable(notificationsPatch())),
             },
             closed,
