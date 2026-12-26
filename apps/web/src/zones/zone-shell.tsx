@@ -20,13 +20,7 @@ import {
   type SubjectPageData,
 } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
-import {
-  RoutePage,
-  withSubjectVisitReturn,
-  type LinkProps,
-  type PageLink,
-  type RoutePageData,
-} from '../features/pages/showcase-work';
+import { RoutePage, withSubjectVisitReturn, type PageLink, type RoutePageData } from '../features/pages/showcase-work';
 import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
@@ -643,14 +637,6 @@ export function ZonePageSurface({
   );
 }
 
-function ZoneMemberLink({ href, lang, className, children }: LinkProps) {
-  return (
-    <a href={href} lang={lang} className={className}>
-      {children}
-    </a>
-  );
-}
-
 export function zonePageHeading(page: ReceivedZonePage, visit: ZoneVisit): string {
   if (visit.target.kind === 'subject') return zonePageTitle(page.zone, '', visit.locale);
   return visit.target.route === ''
@@ -707,11 +693,12 @@ export function ZoneComposedPage({
   const books = bookPageContext(page, visit);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
-  const memberLink: PageLink = (props) => {
+  // Keep the shared link's accessible name and keyboard controls in the current Zone tab.
+  const memberLink: PageLink = ({ target: _target, rel: _rel, ...props }) => {
     const href = props.href.startsWith(`/${visit.locale}/subjects/`)
       ? withSubjectVisitReturn(props.href, returnTo, visit.locale)
       : props.href;
-    return <ZoneMemberLink {...props} href={href} />;
+    return <a {...props} href={href} />;
   };
   const memberHref = (subject: { id: string; label: string }) => slots.memberHref(subject);
   const listHref =
