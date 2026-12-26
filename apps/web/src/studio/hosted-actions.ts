@@ -25,6 +25,7 @@ import {
   hostedRevise,
   hostedBindLanguage,
   hostedDraftLanguageRequest,
+  hostedDraftBodyRequest,
   hostedSelection,
   hostedOutlineWindowRequest,
   hostedRootAppendRequest,
@@ -179,9 +180,21 @@ async function admittedOwner<T>(
   }
 }
 
-/** The language page and single-language review both belong to the current private outline. */
+export const readHostedDraftBody = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(v.strictObject({ ...hostedDraftBodyRequest.entries, locale: uiLocale }), input),
+  )
+  .handler(({ data: { locale, ...input } }) =>
+    admittedOwner(locale, (native, accountId, signal) =>
+      input.expectedViewer.accountId === accountId
+        ? native.readDraftBody(input, signal)
+        : Promise.resolve(hostedFailure('denied', m.studio_book_account({}, { locale: locale ?? getLocale() }))),
+    ),
+  );
 export const readHostedDraftLanguages = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => v.parse(v.strictObject({ ...hostedDraftLanguageRequest.entries, locale: uiLocale }), input))
+  .validator((input: unknown) =>
+    v.parse(v.strictObject({ ...hostedDraftLanguageRequest.entries, locale: uiLocale }), input),
+  )
   .handler(({ data: { locale, ...input } }) =>
     admittedOwner(locale, (native, accountId, signal) =>
       input.expectedViewer.accountId === accountId
