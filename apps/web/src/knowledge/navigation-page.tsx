@@ -1,3 +1,4 @@
+import { placementLabels } from './placement-labels';
 import { notebookChoices, NotebookInformation } from './notebook-identity';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -612,6 +613,7 @@ function KnowledgeOutlineBranchRows({
     },
   );
   const actions = reading.actions(parent, branch);
+  const placementTitle = placementLabels(branch.rows.map(({ placement }) => placement));
   const RowHeading = embedded ? 'h3' : 'h2';
   return (
     <section
@@ -673,7 +675,7 @@ function KnowledgeOutlineBranchRows({
                       {expanded
                         ? m.knowledge_navigation_collapse({}, options)
                         : m.knowledge_navigation_children({}, options)}
-                      : {row.title}
+                      : {placementTitle(row)}
                     </span>
                   </Button>
                   <RowHeading className="min-w-0 flex-1 font-medium leading-snug">
@@ -706,7 +708,7 @@ function KnowledgeOutlineBranchRows({
                       }}
                     >
                       <span className="sr-only">{m.knowledge_navigation_open_document({}, options)}: </span>
-                      {row.title}
+                      {placementTitle(row)}
                     </Link>
                   </RowHeading>
                   {canCreateChild &&
@@ -730,7 +732,7 @@ function KnowledgeOutlineBranchRows({
                     >
                       <Plus aria-hidden className="size-4" />
                       <span className="sr-only">
-                        {m.knowledge_navigation_create_child({}, options)}: {row.title}
+                        {m.knowledge_navigation_create_child({}, options)}: {placementTitle(row)}
                       </span>
                     </Link>
                   ) : null}

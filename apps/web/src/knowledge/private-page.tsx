@@ -1,3 +1,6 @@
+import { privateDocumentHref } from './private-knowledge';
+import { placementLabels } from './placement-labels';
+import { ResourceIdentifier } from '../resource-identifier';
 import './writing.css';
 import { citationSource } from './reference-paste';
 import { appendChapter, chapterSource, containsChapter } from './chapter-source';
@@ -8,7 +11,15 @@ import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-medi
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
 import { useKnowledgeImageRenderer } from './media-view';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeSummary } from './workspace';
+import {
+  KnowledgeDetails,
+  KnowledgeSubjectIds,
+  KnowledgeIdentity,
+  KnowledgeValue,
+  knowledgeActionLink,
+  knowledgeControl,
+  knowledgeSummary,
+} from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { LocalReferenceSource } from './reference-local';
@@ -133,12 +144,20 @@ const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
 
 export type KnowledgePrivateNewAddress =
-  | Readonly<{ kind: 'create'; subjectId: string; chapter?: string; citation?: string; child?: never; rootNotebookId?: never }>
+  | Readonly<{
+      kind: 'create';
+      subjectId: string;
+      chapter?: string;
+      citation?: string;
+      child?: never;
+      rootNotebookId?: never;
+    }>
   | Readonly<{ kind: 'create'; subjectId?: never; child?: never; rootNotebookId: string }>
   | Readonly<{ kind: 'create'; subjectId?: never; rootNotebookId?: never; child: KnowledgeChildNoteAddress }>;
 
 function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress): string {
-  if (address.rootNotebookId !== undefined) return path + '?' + new URLSearchParams({ rootNotebookId: address.rootNotebookId });
+  if (address.rootNotebookId !== undefined)
+    return path + '?' + new URLSearchParams({ rootNotebookId: address.rootNotebookId });
   const search = address.child
     ? new URLSearchParams(address.child)
     : new URLSearchParams({ subjectId: address.subjectId });
@@ -158,7 +177,10 @@ function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLoca
   const citation = citationSource(search.citation);
   return subject
     ? knowledgeNewNotePath(pathname, {
-        kind: 'create', ...subject, ...(chapter ? { chapter } : {}), ...(citation ? { citation } : {}),
+        kind: 'create',
+        ...subject,
+        ...(chapter ? { chapter } : {}),
+        ...(citation ? { citation } : {}),
       })
     : pathname;
 }
@@ -249,8 +271,10 @@ export type KnowledgePrivateOperations = KnowledgePublicationOperations &
       input: Parameters<ReferenceInspector>[0],
       expected: Pick<Binding, 'viewer' | 'csrfToken'>,
     ) => ReturnType<ReferenceInspector>;
-    readNotebook?: (notebookId: string, expected: Pick<Binding, 'viewer' | 'csrfToken'>) =>
-      Promise<import('./notebook-rename-panel').NotebookRenameReadResult>;
+    readNotebook?: (
+      notebookId: string,
+      expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+    ) => Promise<import('./notebook-rename-panel').NotebookRenameReadResult>;
     prepare: (subjectId: string, expectedViewer: string) => Promise<KnowledgePrivatePreparation>;
     createNotebook: (intent: NotebookIntent) => Promise<PrivateOperationResult<KnowledgeNotebookReceipt>>;
     listNotebooks: (
@@ -452,10 +476,6 @@ function knowledgeEditorLabels(): RichTextEditorLabels {
   };
 }
 
-function privateDocumentHref(locale: string, notebookId: string, documentId: string): string {
-  return `/${encodeURIComponent(locale)}/knowledge/notebooks/${encodeURIComponent(notebookId)}/documents/${encodeURIComponent(documentId)}`;
-}
-
 function immutable<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value;
   for (const nested of Object.values(value)) immutable(nested);
@@ -598,8 +618,6 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     </div>
   );
 }
-
-const IdentityValue = KnowledgeValue;
 
 function NoteSubjectReturn({ id, locale }: { id: string; locale: string }) {
   const label = useSubjectLabels([id]).get(id);
@@ -758,16 +776,20 @@ function PrivateKnowledgeEditor({
   const childAddress = address.kind === 'create' ? address.child : undefined;
   const rootNotebookId = address.kind === 'create' ? address.rootNotebookId : undefined;
   const fixedNotebookId = rootNotebookId ?? childAddress?.notebookId;
-  const chapter = address.kind === 'create' && address.subjectId !== undefined ? chapterSource(address.chapter) : undefined;
-  const citation = address.kind === 'create' && address.subjectId !== undefined ? citationSource(address.citation) : undefined;
+  const chapter =
+    address.kind === 'create' && address.subjectId !== undefined ? chapterSource(address.chapter) : undefined;
+  const citation =
+    address.kind === 'create' && address.subjectId !== undefined ? citationSource(address.citation) : undefined;
   const sourceReturn = citation ? (
     <a href={citation} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
       {m.knowledge_history_source({}, options)}
     </a>
-  ) : chapter && (
-    <a href={chapter} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
-      {m.book_reader_return_chapter({}, options)}
-    </a>
+  ) : (
+    chapter && (
+      <a href={chapter} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
+        {m.book_reader_return_chapter({}, options)}
+      </a>
+    )
   );
   const [notebookTitle, setNotebookTitle] = useState<string>(copy.notebookTitle);
   const [notebookIntent, setNotebookIntent] = useState<NotebookIntent | null>(null);
@@ -874,7 +896,8 @@ function PrivateKnowledgeEditor({
   }, [transferSelection]);
   const [retirementState, setRetirementState] = useState<'retired' | 'denied' | 'signed-out'>('retired');
   const canChooseExisting = access.listNotebooks === 'available' && access.readOutline === 'available';
-  const existingOnly = canChooseExisting && (access.createNotebook === 'denied' || access.createNotebook === 'unavailable');
+  const existingOnly =
+    canChooseExisting && (access.createNotebook === 'denied' || access.createNotebook === 'unavailable');
   const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>(
     fixedNotebookId || existingOnly ? 'existing-notebook' : 'new-notebook',
   );
@@ -882,7 +905,9 @@ function PrivateKnowledgeEditor({
   const [notebooksState, setNotebooksState] = useState('idle');
   const [notebooksBusy, setNotebooksBusy] = useState(false);
   const [notebooksCursor, setNotebooksCursor] = useState<string | null>(null);
-  const [selectedNotebook, setSelectedNotebook] = useState<KnowledgeOwnedNotebook | null>(null);
+  const [selectedNotebook, setSelectedNotebook] = useState<
+    (KnowledgeOwnedNotebook & { detail?: string | undefined }) | null
+  >(null);
   const [outlinePage, setOutlinePage] = useState<KnowledgeOutlinePage | null>(null);
   const [outlineState, setOutlineState] = useState('idle');
   const [outlineBusy, setOutlineBusy] = useState(false);
@@ -1151,16 +1176,25 @@ function PrivateKnowledgeEditor({
       let root: KnowledgeAuthoringDestination | null = null;
       if (address.rootNotebookId !== undefined) {
         const notebookId = address.rootNotebookId;
-        if (access.metadata !== 'available' || access.readOutline !== 'available' ||
-          access.createDocument !== 'available' || access.read !== 'available' || !operations.readNotebook) {
-          setPreparationState([access.metadata, access.readOutline, access.createDocument, access.read]
-            .find((grant) => grant !== 'available') ?? 'unavailable');
+        if (
+          access.metadata !== 'available' ||
+          access.readOutline !== 'available' ||
+          access.createDocument !== 'available' ||
+          access.read !== 'available' ||
+          !operations.readNotebook
+        ) {
+          setPreparationState(
+            [access.metadata, access.readOutline, access.createDocument, access.read].find(
+              (grant) => grant !== 'available',
+            ) ?? 'unavailable',
+          );
           return;
         }
         const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
         const info = await operations.readNotebook(notebookId, expected);
         if (!current()) return;
-        if (info.state === 'denied' || info.state === 'retired' || info.state === 'signed-out') return retire(info.state);
+        if (info.state === 'denied' || info.state === 'retired' || info.state === 'signed-out')
+          return retire(info.state);
         if (info.state !== 'ready' || info.metadata.notebookId !== notebookId) {
           setPreparationState(info.state === 'ready' ? 'unavailable' : info.state);
           return;
@@ -1169,7 +1203,11 @@ function PrivateKnowledgeEditor({
         if (!current()) return;
         if (outline.state === 'denied' || outline.state === 'retired' || outline.state === 'signed-out')
           return retire(outline.state);
-        if (outline.state !== 'ready' || outline.page.notebookId !== notebookId || outline.page.parentPlacementId !== null) {
+        if (
+          outline.state !== 'ready' ||
+          outline.page.notebookId !== notebookId ||
+          outline.page.parentPlacementId !== null
+        ) {
           setPreparationState(outline.state === 'ready' ? 'unavailable' : outline.state);
           return;
         }
@@ -1328,7 +1366,14 @@ function PrivateKnowledgeEditor({
   }
 
   useEffect(() => {
-    if (address.kind === 'create' && !retired && !fixedNotebookId && binding && existingOnly && notebooksState === 'idle')
+    if (
+      address.kind === 'create' &&
+      !retired &&
+      !fixedNotebookId &&
+      binding &&
+      existingOnly &&
+      notebooksState === 'idle'
+    )
       void loadNotebooks(null);
   }, [binding, existingOnly, fixedNotebookId, address.kind, notebooksState, retired]);
 
@@ -1365,7 +1410,11 @@ function PrivateKnowledgeEditor({
         { viewer: access.viewer, csrfToken: access.csrfToken },
       );
       if (!active.current || outlineSequence.current !== sequence) return;
-      if (result.state === 'ready' && result.page.notebookId === notebook.notebookId && result.page.parentPlacementId === parentPlacementId) {
+      if (
+        result.state === 'ready' &&
+        result.page.notebookId === notebook.notebookId &&
+        result.page.parentPlacementId === parentPlacementId
+      ) {
         setOutlinePage(result.page);
         setOutlineState('ready');
         setDestination(null);
@@ -1403,10 +1452,10 @@ function PrivateKnowledgeEditor({
     else void loadNotebooks(null);
   }
 
-  function selectExistingNotebook(row: KnowledgeOwnedNotebook) {
+  function selectExistingNotebook(row: KnowledgeOwnedNotebook, detail?: string) {
     if (documentIntent || documentReceipt) return;
     outlineSequence.current += 1;
-    setSelectedNotebook(knowledgeAuthoringNotebookSelection(row));
+    setSelectedNotebook({ ...knowledgeAuthoringNotebookSelection(row), detail });
     setOutlinePage(null);
     setOutlineState('idle');
     setOutlineBusy(false);
@@ -1429,7 +1478,10 @@ function PrivateKnowledgeEditor({
   function openNestedParent(placement: KnowledgeOutlinePlacement) {
     if (!selectedNotebook || documentIntent || documentReceipt) return;
     setBreadcrumbs(
-      pushKnowledgeBreadcrumb(breadcrumbs, { placementId: placement.placementId, title: placement.title }),
+      pushKnowledgeBreadcrumb(breadcrumbs, {
+        placementId: placement.placementId,
+        title: placementLabels(outlinePage?.placements ?? [])(placement),
+      }),
     );
     setDestination(null);
     setDestinationReviewed(false);
@@ -1464,7 +1516,13 @@ function PrivateKnowledgeEditor({
 
   function startNotebookIntent(): NotebookIntent | null {
     if (notebookIntentRef.current) return notebookIntentRef.current;
-    if (address.kind !== 'create' || address.subjectId === undefined || !binding || access.createNotebook !== 'available') return null;
+    if (
+      address.kind !== 'create' ||
+      address.subjectId === undefined ||
+      !binding ||
+      access.createNotebook !== 'available'
+    )
+      return null;
     const next = immutable({
       subjectId: address.subjectId,
       title: notebookTitle,
@@ -1778,8 +1836,7 @@ function PrivateKnowledgeEditor({
     pending,
     transferPending,
   ]);
-  const commandUnresolved =
-    unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
+  const commandUnresolved = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   useAuthoringDeparture(
     createDirty || resumeDirty || commandUnresolved,
     commandUnresolved,
@@ -1814,7 +1871,10 @@ function PrivateKnowledgeEditor({
       onCancel={cancelLifecycle}
     />
   );
-  function localReferences(notebookId: string | undefined, documentId: string | null): LocalReferenceSource | undefined {
+  function localReferences(
+    notebookId: string | undefined,
+    documentId: string | null,
+  ): LocalReferenceSource | undefined {
     if (
       !notebookId ||
       !binding ||
@@ -1936,15 +1996,21 @@ function PrivateKnowledgeEditor({
             </p>
             <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
               <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <IdentityValue
+                <KnowledgeIdentity
+                  locale={locale}
                   label={m.knowledge_private_document_id({}, options)}
                   value={documentReceipt.documentId}
                 />
-                <IdentityValue
+                <KnowledgeIdentity
+                  locale={locale}
                   label={m.knowledge_private_placement_id({}, options)}
                   value={documentReceipt.placementId}
                 />
-                <IdentityValue label={m.knowledge_private_revision({}, options)} value={documentReceipt.revisionId} />
+                <KnowledgeIdentity
+                  locale={locale}
+                  label={m.knowledge_private_revision({}, options)}
+                  value={documentReceipt.revisionId}
+                />
               </dl>
             </KnowledgeDetails>
             {lifecycle.enabled && !lifecycle.editing ? (
@@ -2006,7 +2072,12 @@ function PrivateKnowledgeEditor({
             {(destination || notebookReceipt) && (
               <p className="text-sm text-muted-foreground">
                 <bdi>{destination?.notebookTitle ?? notebookTitle}</bdi>
-                {destination?.parentTitle && <> / <bdi>{destination.parentTitle}</bdi></>}
+                {destination?.parentTitle && (
+                  <>
+                    {' '}
+                    / <bdi>{destination.parentTitle}</bdi>
+                  </>
+                )}
               </p>
             )}
             <h2 className="text-3xl font-semibold tracking-tight" dir="auto">
@@ -2077,7 +2148,12 @@ function PrivateKnowledgeEditor({
             />
           ) : null}
           {existing && destination && binding && preparationState === 'ready' && (
-            <KnowledgeDestinationReview locale={locale} destination={destination} subjectIds={subjectIds} />
+            <KnowledgeDestinationReview
+              locale={locale}
+              destination={destination}
+              detail={selectedNotebook?.detail}
+              subjectIds={subjectIds}
+            />
           )}
           {address.subjectId === undefined ? (
             <div className="min-w-0 space-y-5 empty:hidden">
@@ -2127,17 +2203,20 @@ function PrivateKnowledgeEditor({
                     {m.knowledge_private_creating_at({}, options)}
                   </p>
                   <h2 className="text-lg font-semibold">{selectedNotebook.title}</h2>
+                  {selectedNotebook.detail && (
+                    <p className="text-sm text-muted-foreground">{selectedNotebook.detail}</p>
+                  )}
                   <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-                      <IdentityValue
+                      <KnowledgeIdentity
+                        locale={locale}
                         label={m.knowledge_private_notebook_id({}, options)}
                         value={selectedNotebook.notebookId}
-                        exact
                       />
-                      <IdentityValue
+                      <KnowledgeIdentity
+                        locale={locale}
                         label={m.knowledge_private_subject({}, options)}
                         value={selectedNotebook.subjectId}
-                        exact
                       />
                     </dl>
                   </KnowledgeDetails>
@@ -2192,7 +2271,11 @@ function PrivateKnowledgeEditor({
                   </Button>
                   <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl>
-                      <IdentityValue label={m.knowledge_private_subject({}, options)} value={address.subjectId} exact />
+                      <KnowledgeIdentity
+                        locale={locale}
+                        label={m.knowledge_private_subject({}, options)}
+                        value={address.subjectId}
+                      />
                     </dl>
                   </KnowledgeDetails>
                 </form>
@@ -2207,12 +2290,18 @@ function PrivateKnowledgeEditor({
                   </p>
                   <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-                      <IdentityValue label={m.knowledge_private_subject({}, options)} value={address.subjectId} exact />
-                      <IdentityValue
+                      <KnowledgeIdentity
+                        locale={locale}
+                        label={m.knowledge_private_subject({}, options)}
+                        value={address.subjectId}
+                      />
+                      <KnowledgeIdentity
+                        locale={locale}
                         label={m.knowledge_private_notebook_id({}, options)}
                         value={notebookReceipt.notebookId}
                       />
-                      <IdentityValue
+                      <KnowledgeIdentity
+                        locale={locale}
                         label={m.knowledge_private_structure_revision({}, options)}
                         value={notebookReceipt.structureRevisionId}
                       />
@@ -2626,10 +2715,10 @@ function PrivateKnowledgeEditor({
               </p>
               <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
                 <dl>
-                  <IdentityValue
+                  <KnowledgeIdentity
+                    locale={locale}
                     label={m.knowledge_private_revision({}, options)}
                     value={revisionReceipt.revisionId}
-                    exact
                   />
                 </dl>
               </KnowledgeDetails>
@@ -2724,7 +2813,9 @@ function PrivateKnowledgeEditor({
               className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
               lang={draft.language ?? undefined}
             >
-              <PageHeading tabIndex={-1}>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
+              <PageHeading tabIndex={-1}>
+                {draft.title || m.knowledge_private_default_document({}, options)}
+              </PageHeading>
               <KnowledgeReferenceBody
                 openInNewTab
                 inspectable={false}
@@ -2786,9 +2877,21 @@ function PrivateKnowledgeEditor({
             </a>
           )}
           <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <IdentityValue label={m.knowledge_private_notebook_id({}, options)} value={head.notebookId} exact />
-            <IdentityValue label={m.knowledge_private_document_id({}, options)} value={head.documentId} exact />
-            <IdentityValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_private_notebook_id({}, options)}
+              value={head.notebookId}
+            />
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_private_document_id({}, options)}
+              value={head.documentId}
+            />
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_private_revision({}, options)}
+              value={head.revisionId}
+            />
           </dl>
         </KnowledgeDetails>
         {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
@@ -2867,7 +2970,12 @@ function PrivateKnowledgeEditor({
                       <p role="status">{m.knowledge_transfer_selected({}, options)}</p>
                       {transferBlocked && (
                         <p>
-                          {transferSelection.title} · <bdi dir="ltr">{transferSelection.revisionId}</bdi>
+                          {transferSelection.title}{' '}
+                          <ResourceIdentifier
+                            value={transferSelection.revisionId}
+                            label={m.knowledge_private_revision({}, options)}
+                            locale={locale}
+                          />
                         </p>
                       )}
                     </>
@@ -2949,6 +3057,7 @@ function DocumentDraftFields({
   const [pendingSnapshot, setPendingSnapshot] = useState(false);
   const [referencePending, setReferencePending] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
+  const [openedMetadata, setOpenedMetadata] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
   const pending = useRef({ snapshot: false, reference: false, image: false });
@@ -3099,7 +3208,7 @@ function DocumentDraftFields({
           </Button>
         </div>
       ) : null}
-      <KnowledgeDetails label={m.knowledge_workspace_metadata({}, options)}>
+      <KnowledgeDetails label={m.knowledge_workspace_metadata({}, options)} onReveal={() => setOpenedMetadata(true)}>
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <Field id={ids.language} label={m.knowledge_private_language({}, options)}>
             <Input
@@ -3126,10 +3235,15 @@ function DocumentDraftFields({
         </div>
         {anchorSubjectId ? (
           <dl>
-            <IdentityValue label={m.knowledge_private_subject({}, options)} value={anchorSubjectId} exact />
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_private_subject({}, options)}
+              value={anchorSubjectId}
+            />
           </dl>
         ) : null}
         <KnowledgeSubjectPicker
+          resolve={openedMetadata}
           ids={draft.subjectIds}
           anchorId={anchorSubjectId}
           label={m.knowledge_private_subject({}, options)}
@@ -3169,10 +3283,12 @@ function ReviewMetadata({
   const options = localeOptions(locale);
   return (
     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-      <IdentityValue label={m.knowledge_private_language({}, options)} value={draft.language ?? '—'} />
-      <IdentityValue label={m.knowledge_private_licence({}, options)} value={draft.licence || '—'} />
-      <IdentityValue label={m.knowledge_private_subject_ids({}, options)} value={subjectIds.join(', ')} />
-      {revisionId && <IdentityValue label={m.knowledge_private_revision({}, options)} value={revisionId} exact />}
+      <KnowledgeValue label={m.knowledge_private_language({}, options)} value={draft.language ?? '—'} />
+      <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={draft.licence || '—'} />
+      <KnowledgeSubjectIds label={m.knowledge_private_subject_ids({}, options)} ids={subjectIds} locale={locale} />
+      {revisionId && (
+        <KnowledgeIdentity locale={locale} label={m.knowledge_private_revision({}, options)} value={revisionId} />
+      )}
     </dl>
   );
 }
