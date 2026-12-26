@@ -246,10 +246,18 @@ and byte validation, distinguishes current empty actions from unavailable admiss
 action state when final action currentness is not proven. Home receives the callable as
 `FeedDependencies.viewerPersonalActions`; its Content caller retains feed disclosure and rechecks source membership
 after the helper's foreign work. The separate Collection continuation composes the same seam under its own fence.
-Actions come from current mounted bindings for Entry update/delete, progress-session create/update, and manual score
-operations. Score operations are limited to `rating.vote_put` and `rating.vote_delete` while the standard question
+Only Entry put/delete, progress create/record and manual vote put/delete belong to the row. Each pair must be
+mounted under the expected authority and gate. Progress uses the account. A vote requires a current account
+with the rating scope and personal Library exposure. A hidden question leaves unrelated Entry controls intact.
+Score operations are limited to `rating.vote_put` and `rating.vote_delete` while the standard question
 meaning is current. Entry and vote command writers remain unchanged.
 The helper adds no HTTP route or generated client DTO; shared response publication remains with Content.
+
+The mounted Kernel can compare the exact identity evidence for a page on one physical pool. The opening
+and both closing visits must use that same pool. Independently routed consumers keep the separate home
+reads. Each action visit admits only mounted operations this page can expose, including the current
+standard-question restriction. It packs generic and typed Subject references into mixed batches of at
+most 100 keys. Both resource decisions must still be current for each original occurrence.
 
 The [owning wire and complete caller cost](../../../../docs/library-and-collections.md) preserve zero and
 unavailable disclosure/meaning. Native clear and true absence retain distinct private row/fingerprint evidence;

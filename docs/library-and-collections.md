@@ -495,41 +495,14 @@ Library facts and mounted Access actions, not the caller's source membership.
 Each returned row keeps its existing Entry and vote facts and adds `actions`. `actions: {state: "current", allowed: []}`
 means the admitted resource is readable and Access currently offers no supported action. An unavailable action state
 is explicit (`admission`, `currentness` or `dependency`) and never changes an unreadable Entry or vote into absence.
-Allowed action names and operation IDs come from the mounted `ViewerActionBindings` and `readViewerActions`, preserving
-the distinct own-account Library/progress authority and Subject-resource rating authority. The projection includes
-mounted Entry update/delete and progress-session create/update actions. Manual score operations are included only for
-the current standard question `00000000-0000-7000-8000-000000000001`, revision 1, scale 0–20 step 1, and only for the
-mounted `rating.vote_put` / `rating.vote_delete` operations. Imported conditional vote effects remain unavailable.
-The action projection is an observation; Entry commands and `createVoteCommands.putVoteOutcome` remain the only score
-and Entry writers. Web still owns unsettled-write state and the controls that consume this response.
-
-`viewer-personal-actions.ts` exports `readViewerPersonalActionsPage` and the matching `ViewerPersonalActionsReader`
-callable. Each input row adds the exact disclosed `resourceType` to its `rowKey` and original `subjectId`; the helper
-never replaces that identity with a terminal or sibling. The Home feed receives this callable from Kernel as
-`FeedDependencies.viewerPersonalActions`. Content owns candidate disclosure and source admission. Its caller must
-recheck its feed or Collection source/membership fence after this helper finishes foreign work; the helper proves
-Library facts and mounted Access actions, not the caller's source membership.
-
-Each returned row keeps its existing Entry and vote facts and adds `actions`. `actions: {state: "current", allowed: []}`
-means the admitted resource is readable and Access currently offers no mounted action. An unavailable action state
-is explicit (`admission`, `currentness` or `dependency`) and never changes an unreadable Entry or vote into absence.
-Allowed actions and operation IDs come from the mounted `ViewerActionBindings` and `readViewerActions`, preserving the
-distinct own-account Library authority and Subject-resource rating authority. Manual score operations are included
-only for the current standard question `00000000-0000-7000-8000-000000000001`, revision 1, scale 0–20 step 1, and
-only for the mounted `rating.vote_put` / `rating.vote_delete` operations. Imported conditional vote effects remain
-unavailable. The action projection is an observation; Entry commands and `createVoteCommands.putVoteOutcome` remain
-the only writers. Web still owns unsettled-write state and the controls that consume this response.
-
-The action helper validates raw multiplicity and the full typed input before deduplicating `(resourceType, subjectId)`
-references. It retains the 100-row, 16,384-byte input and 65,536-byte complete-response caps. It releases the Library
-home read before Access preparation, then reads the generic Subject and disclosed resource-type batches, rechecks
-Library facts, repeats both action batches and rechecks facts again. A changed action projection or mounted binding
-is unavailable, never a stale positive. The full caller cost therefore includes four bounded Access preparations
-and action reads plus two complete `viewerFactsCurrent` finishes; each batch contains at most 100 distinct resource
-references and the existing 64-action/256-operation per-type Access caps still apply. The batches use the same
-request deadline, contain no per-row network calls, and perform no internal retry. This is an internal callable seam,
-not a new HTTP route or generated client response; shared client publication remains with Content's existing
-publisher.
+The Kernel compiles six operation pairs from the live mounts for these rows. Entry put/delete keep their typed
+own-account bindings. Progress create/record require current account authority and the reading progress gate.
+Manual vote put/delete require the authenticated rating scope, personal Library gate and a readable current
+standard question (`00000000-0000-7000-8000-000000000001`, revision 1, scale 0–20 step 1). Missing question
+authority leaves the Entry usable and supplies no score advice. The caller also checks both the generic Subject
+and its disclosed type. Operations such as imports and archive maintenance do not belong to a card even when
+they share its write scope. These observations grant no command authority. The native writers recheck their
+operands, exposure, identity and authorization at execution.
 
 For N admitted rows, U distinct requested IDs and T distinct counted destinations, U,T <= N <= 100. A successful
 nonempty standard call pays the following complete composition in addition to its caller's existing admission:
@@ -558,13 +531,13 @@ nonempty standard call pays the following complete composition in addition to it
   errors propagate through existing rollback/release paths. A same-input retry pays preparation and snapshots
   again, with no hidden refill or internal retry loop.
 
-- The personal-action overlay adds four bounded Access preparations and action reads over at most U distinct
-  disclosed `(resourceType, SubjectID)` references, split into generic Subject and exact resource-type batches for
-  each of two passes. It runs the existing full Library/Content finish after each pass, so a page with Entry access
-  pays three Entry statements total: the initial snapshot and one selected-row recheck per pass. Each batch has at most 100
-  references; the exact candidate operation count is bounded by Access's 64 actions and 256 bindings per resource
-  type. The 65,536-byte response limit includes every repeated occurrence's action list. The helper retains no
-  Library home connection during Access preparation and starts no per-row request or retry.
+- The personal-action overlay validates each occurrence before deduplicating generic and exact type references.
+  Each of two passes uses one Access read per 100 distinct references, at most two reads per pass. Each pass
+  rechecks Library and Content after releasing the read connection. A page with Entry access pays one initial
+  Entry query and two selected-row rechecks. On one physical pool, the caller can retain exact identity evidence
+  for both visits. A changed action list, mount, identity, account or Entry never yields a stale positive.
+  The 65,536-byte response limit includes each repeated occurrence and its actions. No batch starts a per-row
+  request or retries inside the deadline.
 
 Source bounds do not establish executed native growth. The controller retains independent unrelated owner/vote
 history growth with fixed admitted identities, page size and bytes, plus frozen full acceptance. Closest reference
