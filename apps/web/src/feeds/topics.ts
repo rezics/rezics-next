@@ -7,11 +7,24 @@ export type Interest = NonNullable<SidebarSettings['interests']>[number];
 export type DiscoveryTerm = NonNullable<SidebarSettings['hiddenBookInterests']>[number];
 export type BookFacet = Omit<Interest, 'scheme'>;
 export type TopicFeed = NonNullable<SidebarSettings['topicFeeds']>[number];
+export type ZoneFeed = NonNullable<SidebarSettings['zoneFeeds']>[number];
+export type ZoneList = Pick<ZoneFeed, 'zone'>;
+export type SavedList = TopicFeed | ZoneFeed;
+export type ListSelection = Topic | ZoneList;
 export type TopicZone = NonNullable<TopicFeed['zone']>;
 export type Topic = Pick<TopicFeed, 'terms' | 'zone'>;
 type Predicate = Omit<Interest, 'label'>;
 export type TopicQuery = Pick<TopicFeed, 'zone'> & { terms: Predicate[] };
-export type TopicBook = { id: string; title: string; language?: string; author?: string; summary: SubjectSummary };
+export type TopicBook = {
+  id: string;
+  type?: string;
+  withheldTarget?: true;
+  medium?: string;
+  title: string;
+  language?: string;
+  author?: string;
+  summary: SubjectSummary;
+};
 export type TopicPage =
   | { state: 'ready'; books: TopicBook[]; next: string | null; source?: string; primaryRoute?: string }
   | { state: 'preparing'; cursor?: string }
@@ -21,8 +34,10 @@ export function interestKey({ property, scheme, concept }: Omit<DiscoveryTerm, '
   return [property, scheme, concept].join('/');
 }
 
-export function topicKey({ terms, zone }: TopicQuery) {
-  return JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, terms.map(interestKey).sort()]);
+export function topicKey(input: TopicQuery | ZoneList) {
+  const { zone } = input;
+  const terms = 'terms' in input ? input.terms.map(interestKey).sort() : null;
+  return JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, terms]);
 }
 
 // Keep the editable name, private feed ID and display labels out of source requests.
@@ -33,9 +48,13 @@ export function topicQuery({ terms, zone }: Topic): TopicQuery {
   };
 }
 
+export function zoneListSelection(zone: TopicZone): BookSelection | undefined {
+  return zone.group ? { tabs: { [zone.group]: zone.node } } : undefined;
+}
+
 export function topicSelection(zone: TopicZone, terms: Predicate[]): BookSelection {
   return {
-    ...(zone.group ? { tabs: { [zone.group]: zone.node } } : {}),
+    ...zoneListSelection(zone),
     filters: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept, node: zone.node })),
   };
 }

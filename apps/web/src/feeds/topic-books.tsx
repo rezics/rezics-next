@@ -12,12 +12,12 @@ import { topicName } from './interest-label';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { TopicAction } from './topic-editor';
 import { Books, topicHref } from './topic-items';
-import { topicKey, topicQuery, type TopicFeed, type TopicPage } from './topics';
+import { topicKey, topicQuery, type SavedList, type TopicPage } from './topics';
 
 const operations = ['follow.list'] as const;
 const returns = new WeakMap<AnyRouter, { key: string; owner: string; position: Position }>();
 
-export function TopicReader({ feed }: { feed: TopicFeed }) {
+export function TopicReader({ feed }: { feed: SavedList }) {
   const address = JSON.stringify([getLocale(), feed.id, topicKey(feed)]);
   const origin = useReaderCurrentOrigin(address, operations);
   if (
@@ -29,7 +29,7 @@ export function TopicReader({ feed }: { feed: TopicFeed }) {
   )
     return null;
   const owner = JSON.stringify([origin.admissionKey(0), address]);
-  const scope = JSON.stringify(['topic', origin.subject, address]);
+  const scope = JSON.stringify(['terms' in feed ? 'topic' : 'zone-list', origin.subject, address]);
   return <TopicPageReader key={owner} {...{ feed, origin, owner, scope }} />;
 }
 
@@ -39,7 +39,7 @@ function TopicPageReader({
   owner,
   scope,
 }: {
-  feed: TopicFeed;
+  feed: SavedList;
   origin: ReturnType<typeof useReaderCurrentOrigin>;
   owner: string;
   scope: string;
@@ -60,7 +60,12 @@ function TopicPageReader({
     assertReaderCurrent(() => origin.current(0), signal);
     if (!token || !origin.subject) return { state: 'denied' };
     const page = await loadTopic({
-      data: { locale, subject: origin.subject, ...topicQuery(feed), ...(cursor ? { cursor } : {}) },
+      data: {
+        locale,
+        subject: origin.subject,
+        ...('terms' in feed ? topicQuery(feed) : { zone: feed.zone }),
+        ...(cursor ? { cursor } : {}),
+      },
       headers: { 'X-CSRF-Token': token },
       signal,
     });
@@ -122,9 +127,13 @@ function TopicPageReader({
     if (!root.current || busy || !ready || !resume || returns.get(router) !== resume) return;
     returns.delete(router);
     const element = root.current;
-    restoreHistoryReturnFocus(router, 'home-feed', element, owner, (key) =>
-      [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find((a) => a.getAttribute('href') === key),
-    );
+    restoreHistoryReturnFocus(router, 'home-feed', element, owner, (key) => {
+      const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
+        (a) => a.getAttribute('href') === key,
+      );
+      // Return to the card without activating its keyboard preview.
+      return link?.closest<HTMLElement>('[data-feed-id]') ?? link;
+    });
   }, [busy, router, ready, owner, resume]);
   function remember(event: MouseEvent<HTMLAnchorElement>) {
     const link = event.currentTarget;
@@ -137,6 +146,7 @@ function TopicPageReader({
     }
   }
 
+  const list = !('terms' in feed);
   const source = ready?.source || (feed.zone ? m.feeds_topic_zone() : m.feeds_topic_catalogue());
   // A saved alias must still be authorized on every read. Links use the current primary route.
   const destination =
@@ -147,21 +157,30 @@ function TopicPageReader({
   return (
     <div
       ref={root}
-      data-slot="book-topic-feed"
+      data-slot={list ? 'zone-list-feed' : 'book-topic-feed'}
       tabIndex={-1}
       className="min-w-0 scroll-mt-24 space-y-4 px-3 py-3 sm:px-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
           {ready ? (
-            <a className="underline underline-offset-4" href={topicHref(destination, getLocale())} onClick={remember}>
-              {source}
+            <a
+              className="underline underline-offset-4"
+              title={source}
+              href={topicHref(destination, locale)}
+              onClick={remember}
+            >
+              {list && source === feed.title ? m.feeds_zone_open() : source}
             </a>
           ) : (
             source
           )}
-          {' · '}
-          <bdi>{topicName(feed)}</bdi>
+          {'terms' in feed && (
+            <>
+              {' '}
+              · <bdi>{topicName(feed)}</bdi>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <TopicAction topic={feed} source={source} edit={feed} />
@@ -176,10 +195,14 @@ function TopicPageReader({
             : page?.state === 'denied'
               ? m.public_account_denied()
               : page?.state === 'preparing'
-                ? m.feeds_topic_preparing()
+                ? list
+                  ? m.zone_preparing_heading()
+                  : m.feeds_topic_preparing()
                 : page?.state === 'restart'
                   ? m.feeds_changed()
-                  : m.feeds_topic_unavailable()}
+                  : list
+                    ? m.feeds_zone_unavailable()
+                    : m.feeds_topic_unavailable()}
           {!busy && page?.state !== 'denied' && (
             <Button
               variant="outline"
@@ -200,7 +223,11 @@ function TopicPageReader({
             <Books books={ready.books} topic={destination} remember={remember} />
           ) : (
             <p role="status" className="text-muted-foreground">
-              {ready.next || position.cursor ? m.concept_explore_page_empty() : m.feeds_topic_empty()}
+              {ready.next || position.cursor
+                ? m.concept_explore_page_empty()
+                : list
+                  ? m.feeds_zone_empty()
+                  : m.feeds_topic_empty()}
             </p>
           )}
           <VisitedPageNavigation

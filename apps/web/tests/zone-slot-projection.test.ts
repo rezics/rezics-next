@@ -19,6 +19,7 @@ import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { zoneTopicPage } = await import('../src/feeds/topic-read');
 const { readZonePage } = await import('../src/zones/zone-read');
 const { ZoneComposedPage } = await import('../src/zones/page');
 
@@ -61,6 +62,25 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   expect(html.match(new RegExp(subjectId, 'g'))?.length).toBeGreaterThan(0);
 });
 
+test('a complete saved Zone feed follows only its current native list and never fills a sparse page from another source', () => {
+  const zone = { id: zoneId, route: '', node: 'books' };
+  const page = receiveZonePage(composedZoneMembersFake)!;
+  const ready = zoneTopicPage(page, zone, undefined, 'en');
+  expect(ready).toMatchObject({ state: 'ready', next: 'next_members-2' });
+  if (ready.state === 'ready') expect(ready.books.map((row) => row.id)).toEqual([subjectId]);
+  for (const source of [composedZoneSparseFake, composedZoneEmptyFake]) {
+    const saved = { ...zone, id: source.zone.id };
+    expect(zoneTopicPage(receiveZonePage(source)!, saved, undefined, 'en')).toMatchObject({
+      state: 'ready',
+      books: [],
+      next: source.reads.r0.body.next,
+    });
+  }
+  for (const changed of [{ node: 'retired' }, { group: 'shelves' }, { route: 'elsewhere' }, { id: privateId }])
+    expect(zoneTopicPage(page, { ...zone, ...changed }, undefined, 'en').state).toBe('denied');
+  expect(zoneTopicPage(page, zone, [], 'en').state).toBe('unavailable');
+});
+
 test('a failed Zone TypeList continuation retries the same routed window', () => {
   const page = receiveZonePage({
     ...composedZoneMembersFake,
@@ -87,6 +107,9 @@ test('routed Zone TypeList honors withheld context and invalid targets without l
       ...fixture,
       reads: { r0: { status: 200, body: { subjects: [subject], next: null } } },
     })!;
+    const feed = zoneTopicPage(page, { id: zoneId, route: '', node: 'books' }, undefined, 'en');
+    if (feed.state !== 'ready') throw new Error('Expected the named Zone list');
+    expect(!!feed.books[0]?.withheldTarget).toBe(catalogueContext !== undefined);
     return renderToStaticMarkup(
       createElement(ZoneComposedPage, {
         page,

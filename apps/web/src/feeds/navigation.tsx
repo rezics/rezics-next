@@ -41,6 +41,7 @@ export function FeedNavigation({
     { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
     ...(settings.feedMixes ?? []),
     ...(settings.topicFeeds ?? []),
+    ...(settings.zoneFeeds ?? []),
     ...(settings.searchFeeds ?? []),
     ...feedsFor(settings),
   ];

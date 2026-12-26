@@ -7,6 +7,7 @@ export function sidebarFeeds(settings: SidebarSettings) {
     ...feedsFor(settings),
     ...(settings.feedMixes ?? []),
     ...(settings.topicFeeds ?? []),
+    ...(settings.zoneFeeds ?? []),
     ...(settings.searchFeeds ?? []),
   ];
   return new Map(feeds.map((feed) => [placement(feed), feed]));

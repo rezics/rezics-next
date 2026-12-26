@@ -6,6 +6,7 @@ type Pin =
   | Source
   | NonNullable<SidebarSettings['feedMixes']>[number]
   | NonNullable<SidebarSettings['topicFeeds']>[number]
+  | NonNullable<SidebarSettings['zoneFeeds']>[number]
   | NonNullable<SidebarSettings['searchFeeds']>[number];
 
 export const sidebarPinLimit = 24;

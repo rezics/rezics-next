@@ -46,6 +46,7 @@ export function useHomeTab(locale: string, member: boolean) {
       (isPreset(id) ||
         settings.feeds?.some((feed) => feed.id === id) ||
         settings.topicFeeds?.some((feed) => feed.id === id) ||
+        settings.zoneFeeds?.some((feed) => feed.id === id) ||
         settings.searchFeeds?.some((feed) => feed.id === id))
     ) {
       const href = `/${locale}${feedPath(id)}`;
