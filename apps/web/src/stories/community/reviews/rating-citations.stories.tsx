@@ -1,3 +1,4 @@
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -469,8 +470,7 @@ export const IncludeRealmScores: Story = {
     const other = await ui.findByRole('button', { name: m.review_rating_cite_others() });
     for (const question of questions) {
       await userEvent.click(other);
-      await ui.findByRole('option', { name: question.realmLabel });
-      await userEvent.selectOptions(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmId);
+      await selectSharedOption(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmLabel);
       await ui.findByText(question.label, { exact: true });
       await expect(ui.queryByRole('combobox', { name: m.home_question_label() })).not.toBeInTheDocument();
       const cite = await ui.findByRole('button', { name: m.review_rating_cite({ units: `${question.units}/10` }) });
@@ -585,31 +585,38 @@ export const LargeRatingDirectoryPagination: Story = {
     const question = view.getByRole('combobox', { name: m.home_question_label() });
     const firstRealm = manyRealms[0]!;
     const firstQuestion = manyQuestions[0]!;
-    await within(source).findByRole('option', { name: firstRealm.name });
-    await within(question).findByRole('option', { name: firstQuestion.label });
-    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
-    await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
-
-    await userEvent.selectOptions(question, firstQuestion.id);
+    const openOptions = async (trigger: HTMLElement, label: string, size: number) => {
+      await userEvent.click(trigger);
+      const list = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
+      const option = await list.findByRole('option', { name: label });
+      await expect(list.getAllByRole('option')).toHaveLength(size);
+      return { list, option };
+    };
+    const firstPage = directoryPageSize + 1;
+    const offered = await openOptions(question, firstQuestion.label, firstPage);
+    await userEvent.click(offered.option);
     const questionControls = within(view.getByRole('group', { name: m.home_question_label() }));
     await expect(questionControls.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull();
     await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
-    await within(question).findByRole('option', { name: manyQuestions[directoryPageSize]!.label });
-    await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 2);
-    await expect(question).toHaveValue(firstQuestion.id);
-    await expect(within(question).queryByRole('option', { name: manyQuestions[1]!.label })).toBeNull();
+    const moreQuestions = await openOptions(question, manyQuestions[directoryPageSize]!.label, firstPage + 1);
+    await expect(moreQuestions.list.queryByRole('option', { name: manyQuestions[1]!.label })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(question).toHaveFocus());
+    await expect(question).toHaveTextContent(firstQuestion.label);
 
-    await userEvent.selectOptions(source, firstRealm.realmId);
+    const realms = await openOptions(source, firstRealm.name, firstPage);
+    await userEvent.click(realms.option);
     await view.findByText(questions[0].label, { exact: true });
     const sourceControls = within(view.getByRole('group', { name: m.review_rating_source() }));
     await userEvent.click(sourceControls.getByRole('button', { name: m.threads_next_page() }));
-    await within(source).findByRole('option', { name: manyRealms[directoryPageSize]!.name });
-    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 2);
-    await expect(source).toHaveValue(firstRealm.realmId);
-    await expect(within(source).queryByRole('option', { name: manyRealms[1]!.name })).toBeNull();
+    const moreRealms = await openOptions(source, manyRealms[directoryPageSize]!.name, firstPage + 1);
+    await expect(moreRealms.list.queryByRole('option', { name: manyRealms[1]!.name })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(source).toHaveFocus());
+    await expect(source).toHaveTextContent(firstRealm.name);
 
     await userEvent.click(sourceControls.getByRole('button', { name: m.public_account_previous_page() }));
-    await within(source).findByRole('option', { name: manyRealms[1]!.name });
-    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
+    await openOptions(source, manyRealms[1]!.name, firstPage);
+    await userEvent.keyboard('{Escape}');
   },
 };

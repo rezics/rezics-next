@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
@@ -30,7 +30,6 @@ export function NarrataStudioReview() {
   const language = languageOverride ?? interfaceLanguage;
   const labels = navigation[interfaceLanguage];
   const [prepared, setPrepared] = useState<{ key: string; workspace: StudioWorkspaceProps | null }>();
-  const id = useId();
   const key = `${chapter}:${language}`;
   const district = Math.floor((chapter - 1) / chaptersPerDistrict);
   const section = Math.floor(((chapter - 1) % chaptersPerDistrict) / chaptersPerSection);
@@ -62,88 +61,54 @@ export function NarrataStudioReview() {
               }
             >
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="min-w-0 space-y-1">
-                  <label htmlFor={`${id}-district`} className="text-sm">
-                    {labels.district}
-                  </label>
-                  <NativeSelect
-                    id={`${id}-district`}
-                    className="w-full"
-                    value={district}
-                    onChange={(event) => setChapter(Number(event.currentTarget.value) * chaptersPerDistrict + 1)}
-                  >
-                    {stormLedgerDistricts.map((name, index) => (
-                      <NativeSelectOption key={name.en} value={index}>
-                        {name[language]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label htmlFor={`${id}-section`} className="text-sm">
-                    {labels.section}
-                  </label>
-                  <NativeSelect
-                    id={`${id}-section`}
-                    className="w-full"
-                    value={section}
-                    onChange={(event) =>
-                      setChapter(
-                        district * chaptersPerDistrict + Number(event.currentTarget.value) * chaptersPerSection + 1,
-                      )
-                    }
-                  >
-                    {Array.from({ length: sectionsPerDistrict }, (_, index) => (
-                      <NativeSelectOption key={index} value={index}>
-                        {index === 0 && district === 0
-                          ? language === 'en'
-                            ? 'The First Warning'
-                            : '第一次警报'
-                          : language === 'en'
-                            ? `Survey section ${index + 1}`
-                            : `勘测分区 ${index + 1}`}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label htmlFor={`${id}-chapter`} className="text-sm">
-                    {labels.chapter}
-                  </label>
-                  <NativeSelect
-                    id={`${id}-chapter`}
-                    className="w-full"
-                    value={chapter}
-                    onChange={(event) => setChapter(Number(event.currentTarget.value))}
-                  >
-                    {Array.from({ length: chaptersPerSection }, (_, index) => {
-                      const number = firstChapter + index;
-                      return (
-                        <NativeSelectOption key={number} value={number}>
-                          {stormLedgerChapter(number, language)}
-                        </NativeSelectOption>
-                      );
-                    })}
-                  </NativeSelect>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label htmlFor={`${id}-language`} className="text-sm">
-                    {labels.language}
-                  </label>
-                  <NativeSelect
-                    id={`${id}-language`}
-                    className="w-full"
-                    value={language}
-                    onChange={(event) => setLanguage(event.currentTarget.value === 'zh-Hans' ? 'zh-Hans' : 'en')}
-                  >
-                    <NativeSelectOption value="en" lang="en">
-                      English
-                    </NativeSelectOption>
-                    <NativeSelectOption value="zh-Hans" lang="zh-Hans">
-                      简体中文
-                    </NativeSelectOption>
-                  </NativeSelect>
-                </div>
+                <ChoiceField
+                  label={labels.district}
+                  value={String(district)}
+                  onValueChange={(value) => setChapter(Number(value) * chaptersPerDistrict + 1)}
+                  items={stormLedgerDistricts.map((name, index) => ({
+                    value: String(index),
+                    label: name[language],
+                    lang: language,
+                  }))}
+                />
+                <ChoiceField
+                  label={labels.section}
+                  value={String(section)}
+                  onValueChange={(value) =>
+                    setChapter(district * chaptersPerDistrict + Number(value) * chaptersPerSection + 1)
+                  }
+                  items={Array.from({ length: sectionsPerDistrict }, (_, index) => ({
+                    value: String(index),
+                    lang: language,
+                    label:
+                      index === 0 && district === 0
+                        ? language === 'en'
+                          ? 'The First Warning'
+                          : '第一次警报'
+                        : language === 'en'
+                          ? `Survey section ${index + 1}`
+                          : `勘测分区 ${index + 1}`,
+                  }))}
+                />
+                <ChoiceField
+                  label={labels.chapter}
+                  value={String(chapter)}
+                  onValueChange={(value) => setChapter(Number(value))}
+                  items={Array.from({ length: chaptersPerSection }, (_, index) => ({
+                    value: String(firstChapter + index),
+                    label: stormLedgerChapter(firstChapter + index, language),
+                    lang: language,
+                  }))}
+                />
+                <ChoiceField
+                  label={labels.language}
+                  value={language}
+                  onValueChange={setLanguage}
+                  items={[
+                    { value: 'en', lang: 'en', label: 'English' },
+                    { value: 'zh-Hans', lang: 'zh-Hans', label: '简体中文' },
+                  ]}
+                />
               </div>
             </NativeDisclosure>
           </header>

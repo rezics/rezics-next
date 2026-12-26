@@ -1,7 +1,7 @@
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useMemo, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -147,24 +147,17 @@ export function useConversationFilters(
     reset: () => choose({ ...unfiltered, until }),
     select: (reply: ReplyFilter) => choose({ ...filters, date, reply }),
     control: (dated || date !== 'all') && (
-      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div role="group" aria-controls={results} className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <FieldLabel htmlFor={label}>{m.rwcreatedate_filter({}, o)}</FieldLabel>
-        <NativeSelect
+        <ChoiceField
           id={label}
-          aria-controls={results}
           value={date}
-          className="w-fit max-w-full"
-          onChange={(event) => {
-            const option = options.find(([value]) => value === event.currentTarget.value);
-            if (current() && option) choose({ ...filters, date: option[0] });
+          className="w-fit"
+          onValueChange={(date) => {
+            if (current()) choose({ ...filters, date });
           }}
-        >
-          {options.map(([value, name]) => (
-            <NativeSelectOption key={value} value={value}>
-              {name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          items={options.map(([value, label]) => ({ value, label }))}
+        />
         {range && date !== 'today' && (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 text-sm" role="status">
             <span className="font-medium tabular-nums">{dates(range, locale)} UTC</span>

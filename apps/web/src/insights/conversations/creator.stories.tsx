@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../stories/support/select-option';
 import { fromPlainText } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -412,21 +413,21 @@ export const PublicationWindows: Story = {
       await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
     }
 
-    await expect(date).toHaveValue('all');
+    await expectSelectValue(date, 'all');
     await visible(...openings);
-    await userEvent.selectOptions(date, 'today');
+    await chooseSelectValue(date, 'today');
     await visible(today);
-    await userEvent.selectOptions(date, 'current7');
-    await expect(date).toHaveFocus();
+    await chooseSelectValue(date, 'current7');
+    await waitFor(() => expect(date).toHaveFocus());
     await visible(first);
-    await userEvent.selectOptions(date, 'previous7');
+    await chooseSelectValue(date, 'previous7');
     await visible(zero);
-    await userEvent.selectOptions(date, 'previous28');
+    await chooseSelectValue(date, 'previous28');
     await visible(withheld);
-    await userEvent.selectOptions(date, 'undated');
+    await chooseSelectValue(date, 'undated');
     await visible(older);
     await expect(page.getByText(m.rwreplies_unconfirmed())).toBeVisible();
-    await userEvent.selectOptions(date, 'current28');
+    await chooseSelectValue(date, 'current28');
     await visible(first, zero, missing);
     await userEvent.click(choice(page, m.rwreplies_with()));
     await visible(first);
@@ -434,10 +435,10 @@ export const PublicationWindows: Story = {
     await visible(zero);
     await userEvent.click(choice(page, m.rwreplies_unknown()));
     await visible(missing);
-    await expect(date).toHaveValue('current28');
+    await expectSelectValue(date, 'current28');
     await userEvent.click(choice(page, m.rwreplies_all()));
     await visible(first, zero, missing);
-    await userEvent.selectOptions(date, 'all');
+    await chooseSelectValue(date, 'all');
     await visible(...openings);
   },
 };
@@ -449,7 +450,7 @@ export const ReadReplies: Story = {
     const page = await creator(canvasElement);
     const source = loaded.source as Fixture;
     const date = { name: m.rwcreatedate_filter() };
-    await userEvent.selectOptions(await page.findByRole('combobox', date), 'current28');
+    await chooseSelectValue(await page.findByRole('combobox', date), 'current28');
     await userEvent.click(choice(page, m.rwreplies_with()));
     const title = await destination(page, first);
     const replies = await replyDestination(page, answered);
@@ -467,7 +468,7 @@ export const ReadReplies: Story = {
     const returned = await creator(canvasElement);
     const shortcut = await replyDestination(returned, answered);
     await waitFor(() => expect(shortcut).toHaveFocus());
-    await expect(returned.getByRole('combobox', date)).toHaveValue('current28');
+    await expectSelectValue(returned.getByRole('combobox', date), 'current28');
     await expect(choice(returned, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
     await destination(returned, first);
   },
@@ -610,7 +611,7 @@ export const ArchiveReturn: Story = {
     await page.findByRole('combobox', date);
     const title = await canvas.findByLabelText(m.rwcreatorreply_find(), { selector: 'input' });
     await userEvent.type(title, 'translation{Enter}');
-    await userEvent.selectOptions(page.getByRole('combobox', date), 'current28');
+    await chooseSelectValue(page.getByRole('combobox', date), 'current28');
     await userEvent.click(choice(page, m.rwreplies_with()));
     async function next() {
       page.getByRole('link', { name: m.threads_next_page() }).focus();
@@ -644,7 +645,7 @@ export const ArchiveReturn: Story = {
     const returned = await creator(canvasElement);
     const count = await returned.findByRole('link', replies);
     await waitFor(() => expect(count).toHaveFocus());
-    await expect(returned.getByRole('combobox', date)).toHaveValue('current28');
+    await expectSelectValue(returned.getByRole('combobox', date), 'current28');
     await expect(returned.getByRole('button', { name: m.rwcreatorreply_activity() })).toHaveAttribute(
       'aria-pressed',
       'true',

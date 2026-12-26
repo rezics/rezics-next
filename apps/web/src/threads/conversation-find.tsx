@@ -2,7 +2,7 @@ import { documentTextOutsideSpoilers } from '@rezics/document';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
@@ -109,23 +109,19 @@ export function ConversationFind({
         {participants.size > 0 ? (
           <Field className="min-w-0 flex-[1_1_12rem] gap-1">
             <FieldLabel htmlFor={`${id}-participant`}>{m.thread_find_participant()}</FieldLabel>
-            <NativeSelect
+            <ChoiceField
               id={`${id}-participant`}
-              className="w-full max-w-full"
               value={participant}
-              onChange={(event) => {
-                const selected = [...participants].find(([, person]) => person.value === event.currentTarget.value);
+              onValueChange={(value) => {
+                const selected = [...participants].find(([, person]) => person.value === value);
                 setParticipantId(selected?.[0] ?? '');
                 setLastJump(null);
               }}
-            >
-              <NativeSelectOption value="">{m.thread_find_any()}</NativeSelectOption>
-              {[...participants.values()].map(({ value, label }) => (
-                <NativeSelectOption key={value} value={value}>
-                  {label} · #{value}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={[
+                { value: '', label: m.thread_find_any() },
+                ...[...participants.values()].map(({ value, label }) => ({ value, label: label + ' · #' + value })),
+              ]}
+            />
           </Field>
         ) : null}
         {text || participant ? (

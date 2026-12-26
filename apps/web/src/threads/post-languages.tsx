@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useQueryClient } from '@tanstack/react-query';
 import { canonicalLanguageKey, MAX_LANGUAGE_PREFERENCES } from '@rezics/definitions/language';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -225,27 +226,26 @@ function Visit({
   const controls = showControls && !editing && (
     <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       {languages && (
-        <label className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5">
+        <div className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5">
           <Languages className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <select
+          <ChoiceField
             aria-label={m.authored_language()}
-            className="min-h-10 min-w-0 max-w-full cursor-pointer rounded-md bg-background py-1 font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            className="w-fit font-medium"
             value={pin?.revisionId ?? ''}
-            onChange={(e) => select(choices.find((row) => row.revisionId === e.target.value) ?? null)}
-          >
-            <option value="">
-              {copy.original} · {name(languages.sourceLanguage)}
-            </option>
-            {choices.map((row) => (
-              <option key={row.revisionId} value={row.revisionId}>
-                {name(row.language)}
-                {row.sourceRevisionId !== languages.sourceRevisionId || !choiceList.includes(row)
-                  ? ' · ' + copy.earlier
-                  : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={(value) => select(choices.find((row) => row.revisionId === value) ?? null)}
+            items={[
+              { value: '', label: copy.original + ' · ' + name(languages.sourceLanguage) },
+              ...choices.map((row) => ({
+                value: row.revisionId,
+                label:
+                  name(row.language) +
+                  (row.sourceRevisionId !== languages.sourceRevisionId || !choiceList.includes(row)
+                    ? ' · ' + copy.earlier
+                    : ''),
+              })),
+            ]}
+          />
+        </div>
       )}
       {(pin || missing) && (
         <Button variant="ghost" size="sm" className="ui-control" onClick={() => select(null)}>

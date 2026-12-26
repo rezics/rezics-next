@@ -1,3 +1,4 @@
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -191,7 +192,7 @@ export const AnsweredQuestions: Story = {
     await userEvent.click(filter);
     const status = canvas.getByRole('combobox', { name: m.board_question_filter() });
     await waitFor(() => expect(status).toBeVisible());
-    await expect(status).toHaveValue('answered');
+    await expect(status).toHaveTextContent(m.board_question_answered());
     await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await userEvent.click(filter);
   },
@@ -377,8 +378,8 @@ export const SortAndReturnInteraction: Story = {
     await expect(pages().getByText(m.library_window_number({ page: 2 }))).toBeVisible();
     await userEvent.click(pages().getByRole('link', { name: m.board_directory_next() }));
     const choice = await canvas.findByRole('combobox', { name: m.library_shelf_address_cursor() });
-    await expect(choice).toHaveValue('3');
-    await userEvent.selectOptions(choice, '1');
+    await expect(choice).toHaveTextContent(m.library_window_number({ page: 3 }));
+    await selectSharedOption(choice, m.library_window_number({ page: 1 }));
     await canvas.findByRole('region', { name: m.board_pin_section_heading() });
     await expect(pages().getByText(m.library_window_number({ page: 1 }))).toBeVisible();
     await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();

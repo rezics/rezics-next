@@ -65,7 +65,14 @@ function Model({
     <div className="grid min-w-0 content-start gap-4">
       {detail.mode === 'arena' && <h3 className="text-base font-semibold">{prefix}</h3>}
       {options ? (
-        <Select name={prefix} label={m.conversation_release()} required options={options} defaultValue="" />
+        <Select
+          name={prefix}
+          label={m.conversation_release()}
+          required
+          disabled={locked}
+          options={options}
+          defaultValue=""
+        />
       ) : (
         <>
           <SubjectField
@@ -188,6 +195,7 @@ export function Participate({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked) return;
     const form = new FormData(event.currentTarget);
     const id = detail.id;
     function target(prefix: string) {
@@ -220,7 +228,7 @@ export function Participate({
             <Select
               label={m.benchmark_action()}
               value={action}
-              onChange={(e) => setAction(e.currentTarget.value)}
+              onValueChange={setAction}
               disabled={locked}
               options={{
                 ...(pair && available.length >= 2 ? { match: m.benchmark_match() } : {}),

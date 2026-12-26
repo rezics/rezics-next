@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
@@ -172,16 +173,12 @@ export function StudioRevisionConflict({
           ) : passage ? (
             <>
               {passages.length > 1 ? (
-                <label>
-                  {copy.changedBlocks}{' '}
-                  <select value={passage.id} onChange={(event) => selectBlock(event.currentTarget.value)}>
-                    {passages.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.number.toLocaleString(locale)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <ChoiceField
+                  label={copy.changedBlocks}
+                  value={passage.id}
+                  onValueChange={selectBlock}
+                  items={passages.map(({ id, number }) => ({ value: id, label: number.toLocaleString(locale) }))}
+                />
               ) : null}
               <div className="grid min-w-0 gap-4 md:grid-cols-2">
                 {passage.saved ? (

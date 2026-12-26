@@ -18,9 +18,9 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Plus, Trash2 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AccountChoiceLabel, AccountPicker, type AccountChoice } from '../accounts/account-picker';
 import { coverSrc } from '../media/cover-src';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -29,7 +29,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { familyName, TargetIdentity } from './shared';
 import { pathHref } from './address';
-import { OtherTarget, policyName } from './target-fields';
+import { OtherTarget, policyName, type EditorChoice } from './target-fields';
 import type { PathCommand } from './server';
 
 type Edit =
@@ -82,7 +82,13 @@ const helpClass = 'text-sm font-normal text-muted-foreground';
 
 type AccountContext = { viewer: string; accounts: Record<string, AccountChoice> };
 
-function NamespaceFields({ namespace, viewer, accounts }: AccountContext & { namespace?: PathNamespace }) {
+function NamespaceFields({
+  namespace,
+  viewer,
+  accounts,
+  choice,
+}: AccountContext & { namespace?: PathNamespace; choice: EditorChoice }) {
+  const hint = useId();
   const [grants, setGrants] = useState<
     (PathGrant & { key: number; existing: boolean; selected?: AccountChoice | null })[]
   >(() => namespace?.grants.map((grant, i) => ({ ...grant, key: i, existing: true })) ?? []);
@@ -102,26 +108,35 @@ function NamespaceFields({ namespace, viewer, accounts }: AccountContext & { nam
         />
       </label>
       {!namespace && (
-        <label className={labelClass}>
-          {m.paths_policy()}
-          <NativeSelect className="w-full min-w-0" name="policy">
-            {PATH_POLICIES.map((value) => (
-              <NativeSelectOption key={value} value={value}>
-                {policyName(value)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <span className={helpClass}>{m.paths_policy_hint()}</span>
-        </label>
+        <div className={labelClass}>
+          <ChoiceField
+            {...choice}
+            name="policy"
+            label={m.paths_policy()}
+            aria-describedby={hint + '-policy'}
+            items={PATH_POLICIES.map((value) => ({ value, label: policyName(value) }))}
+          />
+          <span id={hint + '-policy'} className={helpClass}>
+            {m.paths_policy_hint()}
+          </span>
+        </div>
       )}
-      <label className={labelClass}>
-        {m.settings_privacy_visibility_label()}
-        <NativeSelect className="w-full min-w-0" name="visibility" defaultValue={namespace?.visibility ?? 'private'}>
-          <NativeSelectOption value="private">{m.settings_privacy_private()}</NativeSelectOption>
-          <NativeSelectOption value="public">{m.settings_privacy_public()}</NativeSelectOption>
-        </NativeSelect>
-        <span className={helpClass}>{m.paths_visibility_hint()}</span>
-      </label>
+      <div className={labelClass}>
+        <ChoiceField
+          {...choice}
+          label={m.settings_privacy_visibility_label()}
+          name="visibility"
+          defaultValue={namespace?.visibility ?? 'private'}
+          aria-describedby={hint + '-visibility'}
+          items={[
+            { value: 'private', label: m.settings_privacy_private() },
+            { value: 'public', label: m.settings_privacy_public() },
+          ]}
+        />
+        <span id={hint + '-visibility'} className={helpClass}>
+          {m.paths_visibility_hint()}
+        </span>
+      </div>
       {namespace && (
         <FormSection title={m.orders_entitlement_label()} description={m.paths_grants_hint()} headingLevel={3}>
           {grants.map(({ key, accountId, role, existing, selected }, i) => {
@@ -159,15 +174,16 @@ function NamespaceFields({ namespace, viewer, accounts }: AccountContext & { nam
                     />
                   )}
                 </div>
-                <NativeSelect
+                <ChoiceField
+                  {...choice}
                   name="role"
-                  className="w-full"
                   defaultValue={role}
                   aria-label={m.orders_entitlement_label() + ' ' + name}
-                >
-                  <NativeSelectOption value="reader">{accessName('reader')}</NativeSelectOption>
-                  <NativeSelectOption value="editor">{accessName('editor')}</NativeSelectOption>
-                </NativeSelect>
+                  items={[
+                    { value: 'reader', label: accessName('reader') },
+                    { value: 'editor', label: accessName('editor') },
+                  ]}
+                />
                 <Button
                   type="button"
                   variant="ghost"
@@ -218,31 +234,27 @@ function SubjectTarget() {
   );
 }
 
-function TargetFields({ viewer }: { viewer: string }) {
+function TargetFields({ viewer, choice }: { viewer: string; choice: EditorChoice }) {
   const [family, setFamily] = useState<PathFamily>('subject');
   return (
     <>
-      <label className={labelClass}>
-        {m.access_resource()}
-        <NativeSelect
-          className="w-full min-w-0"
-          name="family"
-          value={family}
-          onChange={(event) => setFamily(event.currentTarget.value as PathFamily)}
-        >
-          {PATH_FAMILIES.map((value) => (
-            <NativeSelectOption key={value} value={value}>
-              {familyName(value)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
+      <ChoiceField
+        name="family"
+        label={m.access_resource()}
+        disabled={choice.disabled}
+        value={family}
+        onValueChange={(value) => {
+          choice.onValueChange();
+          setFamily(value);
+        }}
+        items={PATH_FAMILIES.map((value) => ({ value, label: familyName(value) }))}
+      />
       {family === 'account' ? (
         <AccountPicker name="targetId" label={m.access_account()} viewer={viewer} />
       ) : family === 'subject' ? (
         <SubjectTarget />
       ) : (
-        <OtherTarget key={family + ':' + viewer} family={family} viewer={viewer} />
+        <OtherTarget key={family + ':' + viewer} family={family} viewer={viewer} choice={choice} />
       )}
     </>
   );
@@ -256,7 +268,7 @@ function acceptedName(edit: NameEdit, raw: string) {
   return rootPathFamily(value) === family ? value : null;
 }
 
-function AddressFields({ edit, viewer }: { edit: NameEdit; viewer: string }) {
+function AddressFields({ edit, viewer, choice }: { edit: NameEdit; viewer: string; choice: EditorChoice }) {
   const binding = 'binding' in edit ? edit.binding : null;
   const target = 'target' in edit ? edit.target : edit.binding.target;
   const [name, setName] = useState(binding?.path ?? (!edit.namespace && target?.family === 'zone' ? 'z/' : ''));
@@ -269,7 +281,7 @@ function AddressFields({ edit, viewer }: { edit: NameEdit; viewer: string }) {
   const display = edit.root ? edit.root + '/' + value : value;
   return (
     <>
-      {target ? <TargetIdentity target={target} /> : <TargetFields viewer={viewer} />}
+      {target ? <TargetIdentity target={target} /> : <TargetFields viewer={viewer} choice={choice} />}
       {(edit.action === 'claim' || edit.action === 'rename') && (
         <label className={labelClass}>
           {m.library_label_name()}
@@ -377,6 +389,7 @@ export function PathEditor({
     if (status < 500) attempt.current = null;
     setFailure(status);
   }
+  const choice = { disabled: busy, onValueChange: () => setFailure(undefined) };
   const title = editTitle(edit);
   const context = 'binding' in edit ? edit.binding.path : 'namespace' in edit ? edit.namespace?.title : undefined;
   return (
@@ -407,14 +420,14 @@ export function PathEditor({
         )
       }
     >
-      <form className="grid min-w-0 gap-4" onSubmit={submit} onChange={() => setFailure(undefined)}>
+      <form className="grid min-w-0 gap-4" onSubmit={submit} onChange={choice.onValueChange}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {edit.action === 'create' ? (
-            <NamespaceFields accounts={accounts} viewer={viewer} />
+            <NamespaceFields choice={choice} accounts={accounts} viewer={viewer} />
           ) : edit.action === 'update' ? (
-            <NamespaceFields namespace={edit.namespace} accounts={accounts} viewer={viewer} />
+            <NamespaceFields choice={choice} namespace={edit.namespace} accounts={accounts} viewer={viewer} />
           ) : (
-            <AddressFields edit={edit} viewer={viewer} />
+            <AddressFields choice={choice} edit={edit} viewer={viewer} />
           )}
         </fieldset>
         {failure && (

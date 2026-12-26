@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
@@ -276,20 +276,16 @@ export function ShopOffers({
             onChange={(event) => setFilter({ ...filter, query: event.currentTarget.value })}
           />
         </div>
-        <div className="space-y-1">
-          <FieldLabel htmlFor={id + '-kind'}>{m.home_kind_label()}</FieldLabel>
-          <NativeSelect
-            id={id + '-kind'}
+        <div className="min-w-0">
+          <ChoiceField<ShopFilter['kind']>
+            label={m.home_kind_label()}
             value={filter.kind}
-            onChange={(event) => setFilter({ ...filter, kind: event.currentTarget.value as ShopFilter['kind'] })}
-          >
-            <NativeSelectOption value="">{m.home_kind_all()}</NativeSelectOption>
-            {(Object.keys(kinds) as Offer['kind'][]).map((kind) => (
-              <NativeSelectOption key={kind} value={kind}>
-                {kinds[kind]()}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={(kind) => setFilter({ ...filter, kind })}
+            items={[
+              { value: '', label: m.home_kind_all() },
+              ...(Object.keys(kinds) as Offer['kind'][]).map((value) => ({ value, label: kinds[value]() })),
+            ]}
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

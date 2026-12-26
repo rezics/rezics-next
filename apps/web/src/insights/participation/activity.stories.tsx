@@ -1,3 +1,8 @@
+import {
+  chooseSelectValue,
+  expectSelectValue,
+  expectSelectOptionAvailability,
+} from '../../stories/support/select-option';
 import type { PublicationThreadsResponse } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
@@ -210,8 +215,8 @@ export const PeriodQuestions: Story = {
       ['unaccepted', previous],
       ['no-public-replies', first],
     ] as const) {
-      await userEvent.selectOptions(filter(), status);
-      await expect(filter()).toHaveFocus();
+      await chooseSelectValue(filter(), status);
+      await waitFor(() => expect(filter()).toHaveFocus());
       await expect(results().getAllByRole('listitem')).toHaveLength(1);
       await expect(results().getByRole('link', { name: row.title })).toHaveAttribute(
         'href',
@@ -222,9 +227,9 @@ export const PeriodQuestions: Story = {
     }
     await expect(source.href()).toBe(origin);
     await expect(source.reads()).toBe(reads);
-    await userEvent.selectOptions(filter(), '');
+    await chooseSelectValue(filter(), '');
     await expect(results().getAllByRole('listitem')).toHaveLength(4);
-    await userEvent.selectOptions(filter(), 'no-public-replies');
+    await chooseSelectValue(filter(), 'no-public-replies');
     await userEvent.tab();
     await expect(opener()).toHaveFocus();
     const inspect = async () => {
@@ -234,20 +239,20 @@ export const PeriodQuestions: Story = {
     await inspect();
     source.back();
     await waitFor(() => expect(opener()).toHaveFocus());
-    await expect(filter()).toHaveValue('no-public-replies');
+    await expectSelectValue(filter(), 'no-public-replies');
     await expect(source.href()).toBe(origin);
     await inspect();
     source.answer();
     source.back();
     await waitFor(() => expect(opener()).toHaveFocus());
-    await expect(filter()).toHaveValue('');
-    await expect(within(filter()).queryByRole('option', { name: m.board_question_no_public_replies() })).toBeNull();
+    await expectSelectValue(filter(), '');
+    await expectSelectOptionAvailability(filter(), 'no-public-replies', false);
     await expect(results().getByText(m.rw_activity_partial())).toBeVisible();
-    await userEvent.selectOptions(filter(), 'answered');
+    await chooseSelectValue(filter(), 'answered');
     const earlier = within(periods()).getByRole('button', { pressed: false });
     await userEvent.click(earlier);
     await waitFor(() => expect(earlier).toHaveAttribute('aria-pressed', 'true'));
-    await expect(filter()).toHaveValue('');
+    await expectSelectValue(filter(), '');
     await expect(results().getByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
   },
 };
@@ -398,7 +403,7 @@ export const PreviousWindow: Story = {
     const question = { name: m.gapresponse_filter() };
     const reads = source.reads();
     await expect(page.queryByRole('link', prior)).toBeNull();
-    await userEvent.selectOptions(page.getByRole('combobox', question), 'answered');
+    await chooseSelectValue(page.getByRole('combobox', question), 'answered');
     await userEvent.click(page.getByRole('link', { name: m.threads_next_page() }));
     await expect(await page.findByText(m.rw_activity_empty_page())).toBeVisible();
     await expect(page.queryByRole('combobox', question)).toBeNull();
@@ -417,7 +422,7 @@ export const PreviousWindow: Story = {
     await expect(link).toHaveFocus();
     source.resume();
     await expect(await page.findByRole('link', { name: previous.title })).toBeVisible();
-    await expect(page.getByRole('combobox', question)).toHaveValue('');
+    await expectSelectValue(page.getByRole('combobox', question), '');
     await expect(page.getByRole('heading', { level: 1, name: m.rw_activity_title() })).toHaveFocus();
     await expect(page.queryByRole('link', prior)).toBeNull();
     await expect(page.getByRole('link', { name: m.realms_first_page() })).toBeVisible();

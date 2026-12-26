@@ -26,6 +26,11 @@ import {
   type Send,
 } from './shared';
 
+function formats(method: string): Record<string, string> {
+  const all = outputTypes();
+  return method === 'arena' || method === 'reported' ? all : { text: all.text, code: all.code };
+}
+
 export function Publish({
   subjectId,
   providers,
@@ -38,6 +43,7 @@ export function Publish({
   locked: boolean;
 }) {
   const [mode, setMode] = useState<BenchmarkDetail['mode']>('judgment');
+  const [outputType, setOutputType] = useState<BenchmarkDetail['outputType']>('text');
   const [tasks, setTasks] = useState([0]);
   const serial = useRef(1);
   const [dirty, setDirty] = useState(false);
@@ -49,7 +55,14 @@ export function Publish({
   ]);
   const departure = useAuthoringDeparture(dirty || locked, locked, 'publish');
   const judgment = mode === 'judgment';
-  const media = mode === 'arena' || mode === 'reported';
+
+  function changeMode(value: string) {
+    setDirty(true);
+    setMode(value as BenchmarkDetail['mode']);
+    if (value === 'judgment' || !(outputType in formats(value))) {
+      setOutputType('text');
+    }
+  }
 
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,11 +122,15 @@ export function Publish({
             label={m.benchmark_method()}
             value={mode}
             options={modes()}
-            onChange={(e) => setMode(e.currentTarget.value as BenchmarkDetail['mode'])}
+            onValueChange={changeMode}
+            disabled={locked}
           />
           <Select
             key={mode === 'arena' ? 'public' : 'choice'}
             name="visibility"
+            defaultValue={mode === 'arena' ? 'public' : 'private'}
+            disabled={locked}
+            onValueChange={() => setDirty(true)}
             label={m.collection_review_visibility()}
             options={
               mode === 'arena'
@@ -124,15 +141,14 @@ export function Publish({
           {!judgment && (
             <Select
               name="outputType"
+              disabled={locked}
+              value={outputType}
+              onValueChange={(value) => {
+                setDirty(true);
+                setOutputType(value as BenchmarkDetail['outputType']);
+              }}
               label={m.benchmark_output_type()}
-              options={
-                media
-                  ? outputTypes()
-                  : {
-                      text: outputTypes().text,
-                      code: outputTypes().code,
-                    }
-              }
+              options={formats(mode)}
             />
           )}
         </div>
@@ -147,7 +163,14 @@ export function Publish({
           <>
             <Multiline name="rubric" label={m.benchmark_rubric()} required maxLength={4000} />
             {judges.length ? (
-              <Select label={m.benchmark_judge_model()} name="judge" required options={modelOptions(judges, labels)} />
+              <Select
+                label={m.benchmark_judge_model()}
+                name="judge"
+                required
+                disabled={locked}
+                onValueChange={() => setDirty(true)}
+                options={modelOptions(judges, labels)}
+              />
             ) : (
               <p role="alert">{m.benchmark_no_provider()}</p>
             )}
@@ -158,6 +181,8 @@ export function Publish({
             <Text name="metric" label={m.benchmark_metric()} maxLength={80} required />
             <Select
               name="direction"
+              disabled={locked}
+              onValueChange={() => setDirty(true)}
               label={m.benchmark_direction()}
               options={{ higher: m.benchmark_higher(), lower: m.benchmark_lower() }}
             />

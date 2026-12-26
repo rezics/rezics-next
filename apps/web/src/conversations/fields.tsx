@@ -3,7 +3,7 @@ import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { coverSrc } from '../media/cover-src';
 import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
 import { useSubjectLabels } from './common';
@@ -33,24 +33,22 @@ export function SelectField({
   value,
   change,
   options,
+  disabled,
 }: {
   label: string;
   value: string;
   change: (key: string) => void;
   options: [string, string][];
+  disabled?: boolean;
 }) {
-  const id = useId();
   return (
-    <Field className="gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect className="w-full" id={id} value={value} onChange={(e) => change(e.currentTarget.value)}>
-        {options.map(([key, name]) => (
-          <NativeSelectOption key={key} value={key}>
-            {name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </Field>
+    <ChoiceField
+      label={label}
+      value={value}
+      onValueChange={change}
+      disabled={disabled}
+      items={options.map(([value, label]) => ({ value, label }))}
+    />
   );
 }
 
