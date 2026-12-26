@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { bodySearch, hostedBookHref } from '../books/reader/address';
 import { sameBookDocument, type BookDocument, type PublicationRecord } from './contract';
 import { hostedBookDocument, hostedChapterFor, sameHostedSource, sameHostedTarget } from './hosted-contract';
@@ -100,6 +101,13 @@ export function HostedReleaseReaderLink({
         ))}
       </ol>
     ) : null;
+  const namesakes = receipt
+    ? identityPeers(
+        entries,
+        (entry) => entry.occurrenceId ?? '',
+        (entry) => [entry.title],
+      )
+    : undefined;
   const chapter = receipt
     ? null
     : point
@@ -116,9 +124,15 @@ export function HostedReleaseReaderLink({
       </div>
       {receipt && entries.length > 0 ? (
         <ol className="max-w-prose list-decimal ps-5 wrap-anywhere">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li key={entry.occurrenceId}>
-              <ReaderChapter chapter={entry} address={address} locale={locale} row />
+              <ReaderChapter
+                chapter={entry}
+                address={address}
+                locale={locale}
+                row
+                position={entry.occurrenceId && namesakes?.has(entry.occurrenceId) ? index + 1 : undefined}
+              />
             </li>
           ))}
         </ol>
@@ -133,9 +147,11 @@ function ReaderChapter({
   address,
   locale,
   row,
+  position,
 }: {
   chapter: Chapter;
   row?: boolean;
+  position?: number | undefined;
   address: HostedReleaseReaderAddress;
   locale: Locale;
 }) {
@@ -160,6 +176,7 @@ function ReaderChapter({
       target="_blank"
       rel="noopener"
     >
+      {position && <span className="sr-only">{position.toLocaleString(locale)}. </span>}
       {m.rw_studio_read_chapter({ title: chapter.title }, { locale })}
       <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
     </a>

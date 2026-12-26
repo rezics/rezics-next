@@ -216,8 +216,13 @@ Open the Book by title. For a Book with a release, **Prepare and publish** opens
 table of contents. Its numbered chapters refer to placements, even when two titles match. Choose
 **Inspect version** to read the saved version used here. When an original chapter differs from the
 current release, **Compare versions** shows both texts at that placement. The latest private draft
-may differ from both. **Pinned version** shows the exact revision and digest. Inspection leaves
-the checkboxes unchanged.
+may differ from both. **Pinned version** shows the exact revision and digest.
+
+For repeated titles, a later chapter identifies the earlier placement with the same text, another
+version of the same source, or a different source. **Compare chapters** shows just the two different
+versions used in the table of contents. Inspection and comparison leave the checkboxes unchanged.
+In a partial review, a comparison with an excluded chapter uses the table of contents numbers and
+identifies the chapter outside this release.
 
 Select every chapter to include and choose **Review publication**. Studio checks the current release
 again. Review numbers follow the proposed reading order. When they differ, the table of contents
@@ -228,12 +233,13 @@ To publish a Gamebook, include the chapter where readers should start and every 
 by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
 same document twice and choose either placement. The starting chapter needs at least one choice.
 With all counters at zero, enough options must be visible and enabled to meet the first decision’s
-minimum. Check the starting chapter and reading order again in **Review publication**.
+minimum. **Play starts here** marks the chosen placement in the list and in **Review publication**.
 
 A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
 chapter visible even when you leave it out. Include it again, pick another selected chapter, or
-explicitly choose reading only to end play in the new release. Earlier releases retain their own
-starting chapters. Replacing or adding a single chapter preserves the current starting chapter.
+explicitly choose reading only to end play in the new release. Check the current starting chapter
+beside the confirmation. Earlier releases retain their own starting chapters and saved progress.
+Replacing or adding a single chapter preserves the current starting chapter.
 
 For a long Book, confirm the draft and publication versions in **Prepare the whole Book**. Enable
 **Let readers play this book** and choose the starting chapter from the draft pages before starting

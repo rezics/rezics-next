@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
   sameBookDocument,
+  sameBookSource,
   type BookDocument,
   type BookStructure,
   type PublicationReview,
   type PublicationRecord,
 } from './contract';
 import { ShellPathLink } from '../shell/path-link';
-import { manuscriptPlacementLink } from './book-toc';
+import { manuscriptPlacementLink, type BookTocRow } from './book-toc';
 import type { StudioController } from './controller';
 import type { HostedOwnedBook } from './hosted-contract';
 import { readPointVersion, type PointVersion } from './hosted-draft-point-version';
@@ -38,6 +40,156 @@ export function canCompare(previous: Chapter | undefined, document: BookDocument
   );
 }
 
+type Peer = {
+  occurrenceId: string;
+  document: BookDocument;
+  position: number;
+  title: string;
+  outside?: boolean;
+};
+
+/** Match the visible title, then prefer a reused exact pin over an earlier version or a namesake. */
+export function publicationPeers(rows: readonly BookTocRow[], includeFirst = false) {
+  const names = identityPeers(
+    rows,
+    ({ placement }) => placement.occurrenceId,
+    ({ placement }) => [placement.target.kind, placement.title],
+  );
+  const titles = new Map<string, Peer>();
+  const sources = new Map<string, Peer>();
+  const pins = new Map<string, Peer>();
+  const peers = new Map<string, Peer>();
+  let position = 0;
+  for (const { placement } of rows) {
+    const { occurrenceId, target, title } = placement;
+    if (target.kind !== 'chapter') continue;
+    const { document } = target;
+    position++;
+    const name = names.get(occurrenceId)?.[0];
+    if (!name) continue;
+    const source = JSON.stringify(
+      'documentId' in document ? [name, document.catalogueId, document.documentId] : [name, document.postId],
+    );
+    const pin = JSON.stringify([source, document.revisionId, document.sha256]);
+    const peer = pins.get(pin) ?? sources.get(source) ?? titles.get(name);
+    const item = { occurrenceId, document, position, title };
+    if (peer) {
+      peers.set(occurrenceId, peer);
+      if (includeFirst && !peers.has(peer.occurrenceId)) peers.set(peer.occurrenceId, item);
+    }
+    if (!titles.has(name)) titles.set(name, item);
+    if (!sources.has(source)) sources.set(source, item);
+    if (!pins.has(pin)) pins.set(pin, item);
+  }
+  return peers;
+}
+
+type Preview = 'version' | 'pair';
+type Inspection = { scope: BookStructure | PublicationReview; id: string; preview: Preview };
+
+export function useChapterInspection(scope: BookStructure | PublicationReview | null) {
+  const [open, setOpen] = useState<Inspection | null>(null);
+  const row = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    if (open && open.scope !== scope) setOpen(null);
+    else if (open) row.current?.scrollIntoView?.({ block: 'start' });
+  }, [open, scope]);
+  return (id: string) => {
+    const preview = open?.scope === scope && open.id === id ? open.preview : undefined;
+    return {
+      row: preview ? row : undefined,
+      preview,
+      toggle(next: Preview) {
+        if (scope) setOpen(preview === next ? null : { scope, id, preview: next });
+      },
+    };
+  };
+}
+
+export function ChapterNotes({
+  document,
+  peer,
+  start,
+  version,
+}: {
+  document: BookDocument;
+  peer: Peer | undefined;
+  start: string | undefined;
+  version: string | undefined;
+}) {
+  const locale = getLocale();
+  const copy = bookReleaseCopy[locale];
+  if (!start && !peer && !version) return null;
+  return (
+    <span className="studio-help block wrap-anywhere">
+      {start && <strong className="block text-foreground">{start}</strong>}
+      {peer && (
+        <span className="block">
+          {(sameBookDocument(peer.document, document)
+            ? copy.sameText
+            : sameBookSource(peer.document, document)
+              ? copy.otherVersion
+              : copy.otherSource
+          ).replace('{n}', peer.position.toLocaleString(locale))}
+          {peer.outside && <> ({copy.excluded})</>}
+        </span>
+      )}
+      {version}
+    </span>
+  );
+}
+
+export function ChapterActions({
+  document,
+  previous,
+  peer,
+  inspection,
+  disabled,
+  description,
+}: {
+  document: BookDocument;
+  previous: Chapter | undefined;
+  peer: Peer | undefined;
+  inspection: { preview: Preview | undefined; toggle: (next: Preview) => void };
+  disabled: boolean;
+  description: string;
+}) {
+  const locale = getLocale();
+  const copy = bookReleaseCopy[locale];
+  const common = { type: 'button' as const, disabled, 'aria-describedby': description };
+  const close = m.studio_workspace_preview_close({}, { locale });
+  const inspect = (
+    <Button
+      {...common}
+      variant="outline"
+      className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
+      aria-expanded={inspection.preview === 'version'}
+      onClick={() => inspection.toggle('version')}
+    >
+      {inspection.preview === 'version'
+        ? close
+        : canCompare(previous, document)
+          ? copy.compare
+          : m.studio_book_history_inspect({}, { locale })}
+    </Button>
+  );
+  if (!peer || sameBookDocument(peer.document, document)) return inspect;
+  return (
+    <div className="studio-chapter-actions flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+      {inspect}
+      <Button
+        {...common}
+        variant="link"
+        className="ui-control h-auto max-w-full px-0 text-start whitespace-normal underline wrap-anywhere"
+        aria-expanded={inspection.preview === 'pair'}
+        onClick={() => inspection.toggle('pair')}
+      >
+        {inspection.preview === 'pair' ? close : copy.compareChapters}
+      </Button>
+    </div>
+  );
+}
+
 type ChapterProps = {
   owner: HostedOwnedBook;
   controller: StudioController;
@@ -47,7 +199,40 @@ type ChapterProps = {
   document: BookDocument;
 };
 
-export function PublicationChapter({ previous, ...props }: ChapterProps & { previous?: Chapter | undefined }) {
+export function PublicationChapter({
+  previous,
+  comparison,
+  ...props
+}: ChapterProps & {
+  previous?: Chapter | undefined;
+  comparison?: { peer: Peer; position: number; title: string } | undefined;
+}) {
+  if (comparison) {
+    const locale = getLocale();
+    const { peer, position, title } = comparison;
+    const chapter = { position, title, occurrenceId: props.occurrenceId, document: props.document };
+    const items: Peer[] = peer.position < position ? [peer, chapter] : [chapter, peer];
+    return (
+      <div className="mt-2 grid min-w-0 gap-4 md:grid-cols-2">
+        {peer.outside && <h4 className="studio-help col-span-full">{m.studio_book_outline_heading({}, { locale })}</h4>}
+        {items.map((item) => (
+          <section className="min-w-0" key={item.occurrenceId}>
+            <h5 className="mb-2 font-semibold wrap-anywhere">
+              {item.position.toLocaleString(locale)}. <bdi>{item.title}</bdi>
+              {item.outside && <span className="studio-help block">{bookReleaseCopy[locale].excluded}</span>}
+            </h5>
+            <Version
+              {...props}
+              occurrenceId={item.occurrenceId}
+              document={item.document}
+              comparison="next"
+              manuscriptHref={undefined}
+            />
+          </section>
+        ))}
+      </div>
+    );
+  }
   if (!canCompare(previous, props.document)) return <Version {...props} />;
   const outline = 'bookOutline' in props.scope ? props.scope.bookOutline : props.scope;
   const title = outline?.placements.find((entry) => entry.occurrenceId === props.occurrenceId)?.title;
@@ -80,6 +265,7 @@ function Version({
 }: ChapterProps & { comparison?: 'current' | 'next' }) {
   const locale = getLocale();
   const options = { locale };
+  const preview = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [version, setVersion] = useState<PointVersion | null | 'failed'>(null);
   const current = useCallback(() => {
@@ -112,9 +298,10 @@ function Version({
   }, [attempt, controller, current, document, locale, owner]);
 
   const outline = 'bookOutline' in scope ? scope.bookOutline : scope;
-  if (!version) return <p role="status">{m.studio_book_history_exact_loading({}, options)}</p>;
-  if (version === 'failed')
-    return (
+  let content: ReactNode;
+  if (!version) content = <p role="status">{m.studio_book_history_exact_loading({}, options)}</p>;
+  else if (version === 'failed')
+    content = (
       <div className="studio-stack">
         <p role="alert">{m.studio_book_chapter_unavailable({}, options)}</p>
         <ExactVersionDetails exact={document} />
@@ -122,6 +309,7 @@ function Version({
           type="button"
           variant="outline"
           onClick={() => {
+            preview.current?.focus({ preventScroll: true });
             setVersion(null);
             setAttempt((value) => value + 1);
           }}
@@ -130,20 +318,26 @@ function Version({
         </Button>
       </div>
     );
+  else
+    content = (
+      <div className="studio-stack min-w-0 max-w-prose border-s ps-3 wrap-anywhere">
+        <HostedPointVersion version={version} locale={locale} current={current} comparison={comparison} />
+        {manuscriptHref && outline && 'documentId' in document ? (
+          <div>
+            <ShellPathLink
+              className="studio-skip min-h-11 font-medium"
+              {...manuscriptPlacementLink(manuscriptHref, occurrenceId, outline.revision)}
+            >
+              {m.studio_release_edit_draft({}, options)}
+            </ShellPathLink>
+            <p className="studio-help">{m.studio_release_edit_help({}, options)}</p>
+          </div>
+        ) : null}
+      </div>
+    );
   return (
-    <div className="studio-stack min-w-0 max-w-prose border-s ps-3 wrap-anywhere">
-      <HostedPointVersion version={version} locale={locale} current={current} comparison={comparison} />
-      {manuscriptHref && outline && 'documentId' in document ? (
-        <div>
-          <ShellPathLink
-            className="studio-skip min-h-11 font-medium"
-            {...manuscriptPlacementLink(manuscriptHref, occurrenceId, outline.revision)}
-          >
-            {m.studio_release_edit_draft({}, options)}
-          </ShellPathLink>
-          <p className="studio-help">{m.studio_release_edit_help({}, options)}</p>
-        </div>
-      ) : null}
+    <div tabIndex={-1} ref={preview} className="min-w-0 outline-offset-4">
+      {content}
     </div>
   );
 }

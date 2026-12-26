@@ -417,16 +417,17 @@ export const SameTitleDifferentEndings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await click(canvas, workbenchCopy[getLocale()].publication);
-    const inspect = await canvas.findAllByRole('button', { name: m.studio_book_history_inspect() });
-    await expect(inspect).toHaveLength(2);
-    await userEvent.click(inspect[1]!);
+    const labels = bookReleaseCopy[getLocale()];
+    await userEvent.click(await canvas.findByRole('button', { name: labels.compareChapters }));
+    await expect(await canvas.findByText(chapter.text)).toBeVisible();
     await expect(await canvas.findByText(/We boarded together/)).toBeVisible();
-    const chapters = canvas.getAllByRole('checkbox', {
-      name: m.studio_book_release_chapter({ title: chapter.title }),
-    });
-    await userEvent.click(chapters[1]!);
-    await expect(chapters[0]).not.toBeChecked();
-    await expect(chapters[1]).toBeChecked();
+    const placement = (number: number) =>
+      canvas.getByRole('checkbox', {
+        name: m.studio_book_release_chapter({ title: number.toLocaleString(getLocale()) + '. ' + chapter.title }),
+      });
+    await userEvent.click(placement(2));
+    await expect(placement(1)).not.toBeChecked();
+    await expect(placement(2)).toBeChecked();
   },
 };
 
