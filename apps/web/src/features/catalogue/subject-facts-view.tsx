@@ -1,4 +1,14 @@
 import { ArtworkProposal, ArtworkStatementPreview, ArtworkCredit } from '../../subject/artwork-editor';
+import {
+  canSaveCounts,
+  countConflict,
+  countIsCurrent,
+  isBookCount,
+  sendCountDrafts,
+  type CountReceipt,
+} from './book-counts';
+import { editorRequest } from './editor-request';
+import { csrfHeaders } from '../../threads/composer';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { useCorrectionFieldReturn, useCorrectionFieldTarget } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';
@@ -512,6 +522,7 @@ function FactField({
   const canEdit = canStage && !busy && (sourceSelected || (!selected.length && !sourceUnavailable));
   const sourceIndex = draft?.source ? selected.findIndex((item) => item.id === draft.source) : -1;
   const locked = !!draft && factLocked(draft);
+  const conflict = draft && !locked && countConflict(read, draft);
   const invalidResult = draft?.result?.ok === false && draft.result.reason === 'invalid' ? draft.result : undefined;
   // Result and statement travel in the same draft; editing any part clears this positional feedback.
   const feedback: StatementFeedback | undefined =
@@ -770,8 +781,8 @@ function FactField({
               level={4}
               className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {draft.result?.ok ? label : m.facts_private({}, o)}
-              {draft.source && (sourceIndex < 0 || selected.length > 1) && (
+              {draft.result?.ok ? label : draft.countChange ? m.book_count_draft({}, o) : m.facts_private({}, o)}
+              {!draft.countChange && draft.source && (sourceIndex < 0 || selected.length > 1) && (
                 <>
                   {' '}
                   ·{' '}
@@ -784,21 +795,75 @@ function FactField({
             {fieldId && !draft.result?.ok && <FactReviewIdentity read={read} locale={locale} />}
             {!draft.result?.ok && (
               <fieldset disabled={busy || locked} className="space-y-5">
-                <StatementFields
-                  heading={newField ? 'parent' : 'h4'}
-                  draft={draft.statement}
-                  readReports={readReports}
-                  current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
-                  locale={locale}
-                  feedback={feedback}
-                  change={(statement) =>
-                    onChange({ ...draft, statement, command: undefined, result: undefined }, draft)
-                  }
-                  guideReturn={`${href}/edit`}
-                  {...(editorHref ? { guideReturn: editorHref } : {})}
-                  reuse={onReuse && factWritable(draft) ? { disabled: busy || locked, onReuse } : undefined}
-                  focusReference={focusReference}
-                />
+                {draft.countChange === 'clear' ? (
+                  <p>{m.book_count_removal({}, o)}</p>
+                ) : (
+                  <StatementFields
+                    directCount={!!draft.countChange}
+                    localDraft={!!draft.countChange}
+                    heading={newField ? 'parent' : 'h4'}
+                    draft={draft.statement}
+                    readReports={readReports}
+                    current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
+                    locale={locale}
+                    feedback={feedback}
+                    change={(statement) =>
+                      onChange({ ...draft, statement, command: undefined, result: undefined }, draft)
+                    }
+                    guideReturn={`${href}/edit`}
+                    {...(editorHref ? { guideReturn: editorHref } : {})}
+                    reuse={onReuse && factWritable(draft) ? { disabled: busy || locked, onReuse } : undefined}
+                    focusReference={focusReference}
+                  />
+                )}
+                {draft.countChange && draft.source && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={factActionClassName}
+                    onClick={() =>
+                      onChange(
+                        {
+                          ...draft,
+                          countChange: draft.countChange === 'clear' ? 'set' : 'clear',
+                          command: undefined,
+                          result: undefined,
+                        },
+                        draft,
+                      )
+                    }
+                  >
+                    {draft.countChange === 'clear' ? m.editor_undo({}, o) : m.book_count_clear({}, o)}
+                  </Button>
+                )}
+                {conflict && (
+                  <div role="alert" className="space-y-2">
+                    <p>{m.book_count_conflict({}, o)}</p>
+                    {selected.length <= 1 && (draft.countChange !== 'clear' || selected.length > 0) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={factActionClassName}
+                        onClick={() => {
+                          const latest = stageFact(read, property, selected[0]?.id ?? null);
+                          if (latest)
+                            onChange(
+                              {
+                                ...draft,
+                                source: latest.source,
+                                baseline: latest.baseline,
+                                command: undefined,
+                                result: undefined,
+                              },
+                              draft,
+                            );
+                        }}
+                      >
+                        {m.book_count_recompare({}, o)}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </fieldset>
             )}
             {!draft.result?.ok && (
@@ -838,7 +903,7 @@ function FactField({
                 {m.facts_review_title({}, o)}
               </a>
             )}
-            {draft.result && (
+            {draft.result && !conflict && (
               <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4" role="status">
                 {draft.result.ok ? (
                   <>
@@ -895,7 +960,7 @@ function FactField({
                   <>
                     {draft.result.reason === 'uncertain' ? (
                       <p>{m.facts_uncertain({}, o)}</p>
-                    ) : (
+                    ) : conflict || (draft.countChange && invalidResult && feedback?.errors.length) ? null : (
                       <EditorFailure reason={draft.result.reason} locale={locale} />
                     )}
                     {draft.result.reason === 'invalid' && (
@@ -1059,6 +1124,7 @@ function SubjectFactsLive({
     setRead(initial);
   }
   const [drafts, setDrafts] = useState<FactDraft[]>([]);
+  const [receipts, setReceipts] = useState<CountReceipt[]>([]);
   const [busy, setBusy] = useState(false);
   const feedback = useCatalogueOutcomeFocus(busy);
   const [repairFailure, setRepairFailure] = useState<CandidateFailure['reason']>();
@@ -1153,10 +1219,26 @@ function SubjectFactsLive({
     if (!editable()) return;
     setDrafts((previous) => previous.filter((item) => item !== original || !!item.command || factLocked(item)));
   }
+  const direct = !guestTarget && !!current && canSaveCounts(current);
+  // All three entry points share this editor and its original reader, including the generic Subject route.
+  const saveCounts: NonNullable<FactsTransport['saveCounts']> =
+    transport.saveCounts ??
+    (async (command) => {
+      const { submitBookCounts } = await import('./subject-facts-actions');
+      if (!lifetime.active() || !lifetime.live() || command.id !== current?.public.subject.id)
+        return { results: command.changes.map(() => ({ ok: false, reason: 'denied' }) as const) };
+      return submitBookCounts({ data: editorRequest(command, lifetime), headers: csrfHeaders() });
+    });
+  const directField = (property: string) => direct && !!current && isBookCount(current, property);
   function stage(property: string, source: string | null) {
     if (!current || !editable() || !admitted.has(property) || staleDraft) return;
     const draft = stageFact(current, property, source);
     if (!draft) return;
+    if (directField(property)) {
+      draft.countChange = 'set';
+      if (countConflict(current, draft)) return;
+      setReceipts((previous) => previous.filter((receipt) => receipt.property !== property));
+    }
     draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
     setDrafts((previous) =>
       previous.length < factLimit && !previous.some((item) => item.property === property)
@@ -1168,6 +1250,13 @@ function SubjectFactsLive({
   const fingerprint = changedSetFingerprint(drafts);
   const proposalAvailability = correctionProposalAvailability(current?.actions);
   const inspectionAvailability = correctionInspectionAvailability(current?.actions);
+  const countBlocked = changed.some(
+    (draft) =>
+      draft.countChange &&
+      (!directField(draft.property) || (!draft.command && current && countConflict(current, draft))),
+  );
+  const canSubmit =
+    !countBlocked && (proposalAvailability === 'allowed' || changed.every((draft) => draft.countChange));
   // Live edits update the open comparison. A new reading replaces the selection it was based on.
   // Repaired Edition dates have their own exact comparison immediately before sealing.
   const [comparisonRead, setComparisonRead] = useState(read);
@@ -1218,6 +1307,10 @@ function SubjectFactsLive({
   );
   function change(next: FactDraft, original: FactDraft) {
     if (!editable()) return;
+    if (next.countChange && (next.source !== original.source || next.countChange !== original.countChange))
+      setChangedReview({ status: 'stale', fingerprint });
+    if (next.countChange === 'set' && next.statement.value.type !== 'value' && next.statement !== original.statement)
+      next = { ...next, statement: { ...next.statement, value: { type: 'value', content: '' } } };
     setDrafts((previous) =>
       editable() && discardState.current.admitted.has(original.property)
         ? previous.map((item) => (item === original && !factLocked(item) ? next : item))
@@ -1382,9 +1475,9 @@ function SubjectFactsLive({
   async function submit() {
     if (!lifetime.active()) return;
     if (!current || !editable() || discardState.current.drafts !== drafts || !changed.length) return;
-    if (staleDraft) return;
-    if (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') return;
-    if (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length) return;
+    if (staleDraft || countBlocked) return;
+    if (unsealed && canSubmit && changedReview.status !== 'current') return;
+    if (unsealed && !canSubmit && !preparedRetries.length) return;
     running.current = true;
     feedback.expectResult(lifetime.active);
     setBusy(true);
@@ -1396,10 +1489,9 @@ function SubjectFactsLive({
       const basis = repairedDraft ? await refreshRepairBeforeSubmit(current, repairedDraft) : current;
       if (!basis || !lifetime.active()) return;
       const sealed =
-        unsealed && proposalAvailability !== 'allowed'
-          ? preparedRetries
-          : sealFacts(basis.public.subject.id, basis.release, drafts);
-      if (proposalAvailability === 'allowed') setDrafts(sealed);
+        unsealed && !canSubmit ? preparedRetries : sealFacts(basis.public.subject.id, basis.release, drafts);
+      if (canSubmit) setDrafts(sealed);
+      const counts = sendCountDrafts(basis, sealed, saveCounts);
       await sendFacts(
         sealed,
         (command) => {
@@ -1412,7 +1504,14 @@ function SubjectFactsLive({
             previous.map((draft) => (draft.property === property ? { ...draft, result } : draft)),
           ),
       );
-      if (!lifetime.active()) return;
+      const outcome = await counts;
+      if (!lifetime.active() || !outcome) return;
+      setDrafts(outcome.apply);
+      setReceipts((previous) => [...previous, ...outcome.receipts]);
+      if (outcome.read && discardState.current.current === current) {
+        setRead(outcome.read);
+        transport.observeCounts?.(outcome.read);
+      }
     } finally {
       if (!lifetime.active()) return;
       running.current = false;
@@ -1469,7 +1568,7 @@ function SubjectFactsLive({
         )
       : [];
   const canAdd =
-    !guestTarget && !busy && !staleDraft && drafts.length < factLimit && proposalAvailability === 'allowed';
+    !guestTarget && !busy && !staleDraft && drafts.length < factLimit && (direct || proposalAvailability === 'allowed');
   if (!visible || !workspace.active()) return null;
   const reviewFirst = !embedded && !profile && !!reviewing;
   const editorIntro = (
@@ -1481,7 +1580,9 @@ function SubjectFactsLive({
             <NativeDisclosureSummary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-medium underline underline-offset-4">
               {m.rw_works_scope({}, o)}
             </NativeDisclosureSummary>
-            <p className="max-w-prose text-muted-foreground">{profile?.intro ?? m.facts_intro({}, o)}</p>
+            <p className="max-w-prose text-muted-foreground">
+              {direct ? m.book_count_intro({}, o) : (profile?.intro ?? m.facts_intro({}, o))}
+            </p>
             <DefinitionGuideLink
               locale={locale}
               address={{
@@ -1498,7 +1599,7 @@ function SubjectFactsLive({
       {!guestTarget && proposalAvailability === 'unavailable' && (
         <p role="status">{m.correction_actions_unavailable({}, o)}</p>
       )}
-      {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
+      {!direct && proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </>
   );
   const editor = (
@@ -1537,6 +1638,7 @@ function SubjectFactsLive({
       {!read.ok && (
         <>
           <EditorFailure reason={read.reason} locale={locale} />
+          {!!receipts.length && <p role="status">{m.book_count_unconfirmed({}, o)}</p>}
           {reviewFirst &&
             reviewing?.returnHref?.startsWith('/') &&
             !reviewing.returnHref.startsWith('//') &&
@@ -1604,7 +1706,7 @@ function SubjectFactsLive({
                 onChoose={(property) => {
                   if (!lifetime.active() || !optional.has(property)) return;
                   setRevealed((previous) => new Set([...previous, property]));
-                  if (canAdd) stage(property, null);
+                  if (canAdd && (directField(property) || proposalAvailability === 'allowed')) stage(property, null);
                 }}
               />
             )}
@@ -1646,7 +1748,7 @@ function SubjectFactsLive({
               </nav>
             </details>
           </div>
-          {embedded && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
+          {embedded && !direct && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
             <p role="status">
               {proposalAvailability === 'denied'
                 ? m.credit_correction_denied({}, o)
@@ -1699,7 +1801,11 @@ function SubjectFactsLive({
                     <FactField
                       readReports={transport.readReports}
                       guestTarget={guestTarget}
-                      key={property}
+                      key={
+                        directField(property)
+                          ? JSON.stringify([property, subject?.statements[property]?.[0]?.id])
+                          : property
+                      }
                       fieldId={indexed ? `${sectionId}-${group}-${index}` : undefined}
                       summaryId={indexed ? `${sectionId}-summary` : undefined}
                       reviewPath={indexed && !staleDraft ? reviewPath : undefined}
@@ -1711,7 +1817,10 @@ function SubjectFactsLive({
                       busy={busy}
                       inspectionAvailability={inspectionAvailability}
                       canStage={
-                        drafts.length < factLimit && (profile?.path !== 'release' || proposalAvailability === 'allowed')
+                        drafts.length < factLimit &&
+                        (directField(property)
+                          ? (subject?.statements[property]?.length ?? 0) <= 1
+                          : profile?.path !== 'release' || proposalAvailability === 'allowed')
                       }
                       draft={drafts.find((draft) => draft.property === property)}
                       onChange={change}
@@ -1782,6 +1891,19 @@ function SubjectFactsLive({
                   tabIndex={-1}
                   className="empty:hidden scroll-my-24 focus-visible:outline-2 focus-visible:outline-ring"
                 >
+                  {receipts.map((receipt) => (
+                    <p key={receipt.property} role="status">
+                      {pageText(current.release.properties[receipt.property]?.labels, locale).text}
+                      {' · '}
+                      {countIsCurrent(current, receipt)
+                        ? receipt.candidate === null
+                          ? m.book_count_cleared({}, o)
+                          : m.book_count_saved({}, o)
+                        : current.public.subject.revision > receipt.revision
+                          ? m.book_count_replaced({}, o)
+                          : m.book_count_unconfirmed({}, o)}
+                    </p>
+                  ))}
                   <FactsResultBoard
                     drafts={drafts}
                     read={current}
@@ -1829,11 +1951,14 @@ function SubjectFactsLive({
                           disabled={
                             busy ||
                             !changed.length ||
-                            (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') ||
-                            (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length)
+                            countBlocked ||
+                            (unsealed && canSubmit && changedReview.status !== 'current') ||
+                            (unsealed && !canSubmit && !preparedRetries.length)
                           }
                         >
-                          {m.facts_submit({}, o)}
+                          {changed.length > 0 && changed.every((draft) => draft.countChange)
+                            ? m.book_count_save({}, o)
+                            : m.facts_submit({}, o)}
                         </Button>
                       </div>
                     )}

@@ -1156,6 +1156,10 @@ export async function createReleasedDiscoveryFixture(
               facts.push(
                 await adopt(subject, discoveryStatement(fixture.meaning.words, { amount: `+${words}`, unit: '1' })),
               );
+            if (name === 'B-characters')
+              facts.push(
+                await adopt(subject, discoveryStatement('rezics:characterCount', { amount: '+1400000', unit: '1' })),
+              );
             if (form)
               facts.push(
                 await adopt(
@@ -1176,7 +1180,7 @@ export async function createReleasedDiscoveryFixture(
             facts,
             characterMeasurement: pending(
               'semantic',
-              'Release a separate local character-count property (1400000 on B-characters), without an invented external exact mapping.',
+              'Independently establish a text scope and method before treating an ordinary character count as measured.',
             ),
             measurementAssociation: pending(
               'semantic',

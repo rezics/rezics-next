@@ -11,6 +11,7 @@
     "screenshots": "bun scripts/screenshots.ts",
     "record": "bun scripts/record.ts",
     "books:coverage": "bun scripts/book-coverage.ts",
+    "books:pilot": "bun scripts/book-pilot.ts",
     "build": "bun scripts/check-placement.ts --returns apps/web/.cloudflare/output -- node node_modules/vite/bin/vite.js build --config vite.config.ts",
     "check": "bun scripts/check.ts --test-command 'bun run test'",
     "check:release": "bun scripts/check.ts --release",

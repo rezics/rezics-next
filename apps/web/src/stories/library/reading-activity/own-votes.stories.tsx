@@ -23,6 +23,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 type Mode =
   | 'rich'
   | 'similar'
+  | 'similar-read-only'
   | 'uncertain-current'
   | 'uncertain-audience'
   | 'ready'
@@ -95,14 +96,47 @@ function entry(
 
 function fixture(mode: Mode): OwnVotesPage {
   const editableA = entry(targetA, questionA);
-  if (mode === 'similar') {
+  if (mode === 'similar' || mode === 'similar-read-only') {
+    const common = {
+      ...editableA.question,
+      realmId: '019a1b2c-3d4e-7f00-8a00-5ab1ec702001',
+      canonicalLabel: editableA.question.label,
+      labelRevision: 1,
+      lifecycle: { state: 'active' as const, revision: 1 },
+      meaning: 'Consider the scenes you remember a month later.',
+    };
+    editableA.question = common;
+    const other = entry(targetA, questionB);
+    other.question = {
+      ...common,
+      id: questionB,
+      meaning: 'Consider how much the final chapter changed your view of the book.',
+    };
+    other.own.units = 14;
     const differentBook = entry(targetB, questionA);
+    differentBook.question = common;
     differentBook.subject.label = { value: 'Snow Country', language: 'en' };
-    const otherQuestion = entry(targetA, questionC);
-    otherQuestion.question.label = 'Would you read this work again?';
+    const path = `/v1/subjects/${targetA}/ratings/${questionC}/vote`;
+    const retired = entry(targetA, questionC, {
+      state: 'retired',
+      reason: 'question_retired',
+      clear: path,
+      readback: path,
+    });
+    retired.question = {
+      ...common,
+      id: questionC,
+      meaning: 'Rate how often you still think about the narrator.',
+      lifecycle: { state: 'retired', revision: 2 },
+      scale: { min: 0, max: 4, displayStep: 1 },
+    };
+    retired.own.units = 3;
+    const votes = [editableA, differentBook, other, retired];
+    if (mode === 'similar-read-only')
+      for (const vote of votes) vote.actions = { state: 'unavailable', reason: 'read_only' };
     return {
       viewer: { accountId: subjectId },
-      votes: [editableA, entry(targetA, questionB), differentBook, otherQuestion],
+      votes,
       next: null,
     };
   }
@@ -117,25 +151,25 @@ function fixture(mode: Mode): OwnVotesPage {
       scale: { min: 0, max: 4, displayStep: 1 },
     };
     narration.own = { ...narration.own, units: 4 };
-    const readOnly = entry(targetB, questionA, { state: 'unavailable', reason: 'read_only' });
-    readOnly.subject = { ...readOnly.subject, id: targetB, label: { value: 'The Tale of Genji', language: 'en' } };
-    readOnly.own = { ...readOnly.own, units: 18 };
+    const pending = entry(targetB, questionA, { state: 'unavailable', reason: 'identity_pending' });
+    pending.subject = { ...pending.subject, id: targetB, label: { value: 'The Tale of Genji', language: 'en' } };
+    pending.own = { ...pending.own, units: 18 };
     const retired = entry(targetB, questionC, {
       state: 'retired',
       reason: 'question_retired',
       clear: `/v1/subjects/${targetB}/ratings/${questionC}/vote`,
       readback: `/v1/subjects/${targetB}/ratings/${questionC}/vote`,
     });
-    retired.subject = readOnly.subject;
+    retired.subject = pending.subject;
     retired.question = {
       ...retired.question,
-      label: 'How well does this edition read?',
+      label: 'How convincing is the ending of this work?',
       scale: { min: 1, max: 5, displayStep: 1 },
     };
     retired.own = { ...retired.own, units: 3 };
     return {
       viewer: { accountId: subjectId },
-      votes: [standard, readOnly, narration, retired],
+      votes: [standard, pending, narration, retired],
       next: 'sealed-continuation',
     };
   }
@@ -305,6 +339,57 @@ export const SimilarQuestions: StoryType = {
     await expect(canvas.getAllByText(shortenIdentifier(questionA))).toHaveLength(1);
     await expect(canvas.getByText(shortenIdentifier(questionB))).toBeVisible();
     await expect(canvas.queryByText(shortenIdentifier(targetA))).toBeNull();
+    await expect(canvas.getAllByText(/Consider the scenes/)).toHaveLength(1);
+    await expect(canvas.getByText(/the final chapter/)).toBeVisible();
+    await expect(canvas.getByText(m.library_my_ratings_clear_only())).toBeVisible();
+  },
+};
+
+export const ReadOnlyMatchingAnswers: StoryType = {
+  render: () => <Story mode="similar-read-only" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const view = m.library_my_ratings_view();
+    const read = await canvas.findByRole('button', { name: view, description: /think about the narrator/ });
+    await userEvent.click(read);
+    await waitFor(() => expect(read).toHaveFocus());
+    await expect(canvas.getByText(m.library_my_ratings_retired_label())).toBeVisible();
+    await expect(canvas.queryByText(m.library_my_ratings_clear_only())).toBeNull();
+    await expect(canvas.getByText(m.library_my_ratings_read_only())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_inspect() })).toBeNull();
+  },
+};
+
+export const InspectMatchingAnswers: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="similar" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const edit = await canvas.findByRole('button', {
+      name: m.library_my_ratings_inspect(),
+      description: /the final chapter/,
+    });
+    await userEvent.click(edit);
+    await waitFor(() => expect(edit).toHaveFocus());
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
+    await expect(canvas.getByRole('spinbutton')).toHaveValue(14);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
+    const retired = canvas.getByRole('button', {
+      name: m.library_my_ratings_view(),
+      description: /think about the narrator/,
+    });
+    await userEvent.click(retired);
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.action_cancel() })).toHaveFocus());
+    await expect(dialog.getByText(/think about the narrator/)).toBeVisible();
+    await expect(dialog.getByText(shortenIdentifier(questionC))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await waitFor(() => expect(retired).not.toBeInTheDocument());
+    await expect(edit).toBeInTheDocument();
+    await expect(canvas.getByText(shortenIdentifier(questionA))).toBeVisible();
   },
 };
 export const RichInventory: StoryType = { render: () => <Story mode="rich" /> };
@@ -313,7 +398,11 @@ const requestAnotherAnswer = async (canvasElement: HTMLElement) => {
   await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
   await userEvent.clear(canvas.getByRole('spinbutton'));
   await userEvent.type(canvas.getByRole('spinbutton'), '2');
-  await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[2]!);
+  await userEvent.click(
+    within(canvasElement.querySelector<HTMLElement>(`[data-own-vote-question="${questionB}"]`)!).getByRole('button', {
+      name: m.library_my_ratings_inspect(),
+    }),
+  );
   return { canvas, dialog: within(canvasElement.ownerDocument.body) };
 };
 export const UnsavedSelectionDecision: StoryType = {
@@ -335,7 +424,11 @@ export const SelectionStayAndDiscard: StoryType = {
     await expect(canvas.getByRole('spinbutton')).toHaveValue(2);
     await expect(canvas.getByRole('spinbutton')).toHaveFocus();
     await expect(dialog.queryByRole('alertdialog')).toBeNull();
-    await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[2]!);
+    await userEvent.click(
+      within(canvasElement.querySelector<HTMLElement>(`[data-own-vote-question="${questionB}"]`)!).getByRole('button', {
+        name: m.library_my_ratings_inspect(),
+      }),
+    );
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_leave() }));
     const selected = canvasElement.querySelector<HTMLElement>('[data-selected]')!;
     await expect(selected).toHaveAttribute('data-own-vote-target', targetA);
@@ -394,7 +487,7 @@ export const SparseContinuation: StoryType = { render: () => <Story mode="sparse
 export const RetiredQuestion: StoryType = {
   render: () => <Story mode="retired" />,
   play: async ({ canvasElement }) => {
-    const canvas = await inspectFirst(canvasElement);
+    const canvas = await inspectFirst(canvasElement, m.library_my_ratings_view());
     await expect(canvas.getByText(m.library_my_ratings_retired())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.library_my_ratings_clear() })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
@@ -403,7 +496,7 @@ export const RetiredQuestion: StoryType = {
 export const MergedSource: StoryType = {
   render: () => <Story mode="merged" />,
   play: async ({ canvasElement }) => {
-    const canvas = await inspectFirst(canvasElement);
+    const canvas = await inspectFirst(canvasElement, m.library_my_ratings_view());
     await expect(canvas.getByText(m.library_my_ratings_merged())).toBeVisible();
     for (const target of [targetA, targetB]) {
       await expect(canvas.getByText(shortenIdentifier(target))).toBeVisible();
@@ -423,7 +516,7 @@ export const Denied: StoryType = { render: () => <Story mode="denied" /> };
 export const LongLocalizedQuestion: StoryType = {
   render: () => <Story mode="long" locale="de" />,
   play: async ({ canvasElement }) => {
-    await inspectFirst(canvasElement);
+    await inspectFirst(canvasElement, m.library_my_ratings_view());
   },
 };
 export const UncertainCommand: StoryType = {
@@ -445,15 +538,15 @@ export const UncertainCommand: StoryType = {
   },
 };
 
-const inspectFirst = async (canvasElement: HTMLElement) => {
+const inspectFirst = async (canvasElement: HTMLElement, name = m.library_my_ratings_inspect()) => {
   const canvas = within(canvasElement);
-  await userEvent.click((await canvas.findAllByRole('button', { name: m.library_my_ratings_inspect() }))[0]!);
+  await userEvent.click((await canvas.findAllByRole('button', { name }))[0]!);
   return canvas;
 };
 export const ReadOnly: StoryType = {
   render: () => <Story mode="read-only" />,
   play: async ({ canvasElement }) => {
-    const canvas = await inspectFirst(canvasElement);
+    const canvas = await inspectFirst(canvasElement, m.library_my_ratings_view());
     await expect(canvas.getByText(m.library_my_ratings_read_only())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
@@ -468,7 +561,7 @@ export const EditingBecomesReadOnly: StoryType = {
     await userEvent.type(canvas.getByRole('spinbutton'), '2');
     await userEvent.click(canvas.getByRole('button', { name: 'Receive current read-only advice' }));
     await expect(canvas.queryByRole('spinbutton')).toBeNull();
-    await inspectFirst(canvasElement);
+    await inspectFirst(canvasElement, m.library_my_ratings_view());
     await expect(canvas.getByText(m.library_my_ratings_read_only())).toBeVisible();
   },
 };

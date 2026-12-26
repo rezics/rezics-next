@@ -146,7 +146,11 @@ import { BookContentsFormats } from './book-contents-formats';
 import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
-import { bookContentsChaptersFragment, bookContentsFragment } from '../../books/reader/book-link';
+import {
+  bookContentsChaptersFragment,
+  bookContentsFragment,
+  editionReadingFragment,
+} from '../../books/reader/book-link';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -1774,6 +1778,7 @@ export function SubjectPage({
   const literaryFocus = bookOverview && literarySubject && selected === 'overview' && (
     <LiteraryOverviewFocus
       restoreCredit={restoreBookCredit}
+      returnToReading={bookEdition && currentAddress.endsWith(editionReadingFragment)}
       series={literarySubject.type === 'schema:BookSeries'}
       preferencesPending={readerPreferencesPending}
       reader={page.requestedReader ?? undefined}
@@ -3220,12 +3225,16 @@ export function SubjectPage({
       </SubjectArtworkSession>
     </DefaultReaderProvider>
   );
+  const readingReturn =
+    bookEdition && bookTop && !selectedNode && literaryReturn
+      ? literaryReturn.replace(/#literary-reader$/, editionReadingFragment)
+      : literaryReturn ?? mangaReturn;
   const readingSurface =
     contents && read && actions ? (
       <BookReadActionProvider
         subjectId={read.subject.id}
         locale={locale}
-        workReturn={seriesOrigin?.href ?? literaryReturn ?? mangaReturn}
+        workReturn={seriesOrigin?.href ?? readingReturn}
         contents={contents + bookContentsChaptersFragment}
         openContents={() => {
           select('chapters');
