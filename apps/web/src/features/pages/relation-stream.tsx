@@ -13,6 +13,8 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
+import { useGameArcVisit } from '../catalogue/game-reader/reading/navigation';
+import { storyArcType } from '../catalogue/story-arc-profile';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
@@ -551,8 +553,21 @@ function StreamState({
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
     : undefined;
+  const game = gameReaderEntry(value.subjectType ?? '');
+  const software = view === 'editions' && game;
+  const arcs =
+    game &&
+    view === 'contents' &&
+    value.readingView === 'contents' &&
+    visiblePage?.ok &&
+    visiblePage.read.kind === 'links' &&
+    visiblePage.read.property === 'wdt:P361' &&
+    items.length > 0 &&
+    items.every((item) => !item.gated && (item.summary?.type ?? item.type) === storyArcType);
   const relationHref = evidenceHref && value.currentHref ? evidenceHref(value.currentHref) : value.currentHref;
-  let returnTo = subjectVisitReturn(relationHref, value.locale);
+  // The Overview shortcut can enter on the add-on heading. Preserve the stream window
+  // before attaching the exact arc row in place of that fragment.
+  let returnTo = subjectVisitReturn(arcs ? relationHref?.split('#', 1)[0] : relationHref, value.locale);
   if (returnTo && pageCursor !== null && pageCursor !== currentCursor(section, routeHref)) {
     // In-place pagination changes the stream window without changing the browser address.
     const source = new URL(returnTo, 'https://rezics.invalid');
@@ -752,6 +767,8 @@ function StreamState({
     }
   }
 
+  const itemVisit = useGameArcVisit(arcs ? items : undefined, anchor, value, returnTo) ?? evidenceVisit;
+
   // Missing summaries do not prove that the source role is empty.
   const creditRows = view === 'credits' && visiblePage?.ok ? visiblePage.body[visiblePage.read.kind] : undefined;
   if (
@@ -783,16 +800,19 @@ function StreamState({
     visiblePage?.ok &&
     visiblePage.read.kind === 'relations' &&
     visiblePage.read.property === 'schema:contributor';
-  const software = view === 'editions' && gameReaderEntry(value.subjectType ?? '');
-  const sectionTitle = software ? m.subject_releases({}, options) : title;
+  const sectionTitle = software ? m.subject_releases({}, options) : arcs ? m.arc_reader_title({}, options) : title;
   const heading = (
     <StreamHeading
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
-      lang={software ? undefined : titleLang}
+      lang={software || arcs ? undefined : titleLang}
       className={
-        directory ? undefined : view === 'credits' ? 'text-base font-semibold' : 'text-2xl font-semibold tracking-tight'
+        directory
+          ? undefined
+          : view === 'credits' || arcs
+            ? 'text-base font-semibold'
+            : 'text-2xl font-semibold tracking-tight'
       }
     >
       {sectionTitle}
@@ -810,6 +830,7 @@ function StreamState({
       className={cn(
         'min-w-0 scroll-mt-32',
         directory ? '@container' : 'space-y-4',
+        arcs && '[&_a]:scroll-mt-32',
         view === 'credits' && !directory && 'border-t border-border py-4',
       )}
     >
@@ -883,10 +904,10 @@ function StreamState({
           }
           items={items}
           value={value}
-          label={title}
+          label={sectionTitle}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
-          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+          {...(itemVisit ? { itemVisit } : {})}
         />
       ) : !visibleError ? (
         section.ok ? (
