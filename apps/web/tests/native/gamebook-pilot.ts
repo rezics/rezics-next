@@ -224,6 +224,9 @@ export async function reviewStory(
       .filter((r) => !r.fixtureRequest && new URL(r.url, 'https://reader.invalid').pathname.endsWith(':reviewGamebook'))
       .map((r) => ({
         status: r.responseStatus ?? r.failure?.status,
+        unavailable: r.failure?.body.match(
+          /"code"\s*:\s*"(deadline_exceeded|overloaded|partition_unavailable|transaction_retry_exhausted|dependency_unavailable)"/,
+        )?.[1],
         missing: r.failure?.body.includes('"missing_destination"') ?? false,
       }));
   try {

@@ -130,17 +130,18 @@ async function prepareCatalogue(
   if (!post && opening.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   if (context.expectedOpeningRevisionId !== undefined && context.expectedOpeningRevisionId !== opening.value.revisionId)
     throw new ContentNotFoundError();
-  const revise =
-    post && privateRead
-      ? await accessCheck(
-          deps.access,
-          context.actor,
-          'post:revise',
-          { route, id: catalogueId },
-          { pool: deps.pool, deadline: context.deadline },
-        )
-      : null;
   const finish = async (verify?: (client: AccessClient, row: HostedCatalogueRow) => Promise<void>) => {
+    // Recheck the same Post opening with current revision permission after any chapter work.
+    const revise =
+      post && privateRead
+        ? await accessCheck(
+            deps.access,
+            context.actor,
+            'post:revise',
+            { route, id: catalogueId },
+            { pool: deps.pool, deadline: context.deadline },
+          )
+        : null;
     let publicationChanged = false;
     const result = await opening.current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();

@@ -71,6 +71,10 @@ Studio sends the direct selection with a required `gamebookEntryId` to
 `POST /v1/hostedCatalogues/{id}:reviewGamebook` (`hosted_catalogue.review_gamebook`).
 This private author read needs no idempotency key. It compares the draft and publication
 pointers before returning the catalogue and draft revision IDs or a source diagnostic.
+Review keeps the original opening and partition epoch. Chapter work can outlast the
+[permission evidence](../access/authorization-contract.md). Prepare fresh owner or Post
+revision checks immediately before the closing snapshot, under the same request deadline.
+An intervening authority or opening change can still withhold the result.
 It creates no stage, receipt or public edition. Review and direct publication each
 [resolve and check the pins](hosted-direct-publication.ts) under the same 512-item budget.
 Publication independently checks authority, eligibility and both heads at write time.
