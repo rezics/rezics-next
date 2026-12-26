@@ -9,7 +9,7 @@ export const choiceLimits = Object.freeze({
   rules: 32,
   label: 512,
   reply: 2048,
-  key: 64,
+  key: 96,
   integer: 2147483647,
 });
 const closed = { additionalProperties: false } as const;
@@ -39,6 +39,7 @@ const option = t.Object(
   {
     id: t.String({ pattern: '^option:[0-9a-f]{32}$' }),
     label,
+    remember: t.Optional(t.Boolean()),
     outcome,
     reply: t.Optional(t.String({ minLength: 1, maxLength: choiceLimits.reply, pattern: '\\S' })),
     visibleIf: conditions,
@@ -64,8 +65,17 @@ export type Outcome = t.Static<typeof outcome>;
 export type Effect = t.Static<typeof effect>;
 export type Condition = t.Static<typeof condition>;
 
+// A reused source can be placed more than once in the book. A memory belongs to that placement.
+export function choiceMemoryKey(occurrenceId: string, optionId: string) {
+  return 'picked:' + occurrenceId + '/' + optionId;
+}
+
 export const newChoiceId = () => 'choice-point:' + crypto.randomUUID().replaceAll('-', '');
 export const newOptionId = () => 'option:' + crypto.randomUUID().replaceAll('-', '');
+
+function validKey(rule: Condition | Effect) {
+  return rule.key.trim() === rule.key && rule.key.length <= choiceLimits.key;
+}
 
 export function isChoice(value: unknown): value is Choice {
   if (!Check(choiceSchema, value)) return false;
@@ -74,9 +84,8 @@ export function isChoice(value: unknown): value is Choice {
   return options.every(
     (o) =>
       (max === 1 || o.outcome.kind === 'continue') &&
-      [o.visibleIf, o.enabledIf, o.effects].every(
-        (rules) => rules?.every((r) => r.key.trim() === r.key && r.key.length <= choiceLimits.key) ?? true,
-      ),
+      !o.effects?.some((effect) => effect.key.startsWith('picked:')) &&
+      [o.visibleIf, o.enabledIf, o.effects].every((rules) => rules?.every(validKey) ?? true),
   );
 }
 
@@ -100,36 +109,132 @@ export function readChoice(block: DocumentNode): Choice | null {
     : null;
 }
 
+export const variantDefinition = 'narrata-variant';
+export const variantLimits = Object.freeze({ groups: 64, alternatives: 16, text: 8192 });
+const prose = t.String({ minLength: 1, maxLength: variantLimits.text, pattern: '\\S' });
+export const variantSchema = t.Object(
+  {
+    variantId: t.String({ pattern: '^variant:[0-9a-f]{32}$' }),
+    alternatives: t.Array(
+      t.Object(
+        {
+          id: t.String({ pattern: '^alternative:[0-9a-f]{32}$' }),
+          when: t.Array(condition, { minItems: 1, maxItems: choiceLimits.rules }),
+          text: prose,
+        },
+        closed,
+      ),
+      { minItems: 1, maxItems: variantLimits.alternatives },
+    ),
+  },
+  closed,
+);
+export type Variant = t.Static<typeof variantSchema>;
+export const newVariantId = () => 'variant:' + crypto.randomUUID().replaceAll('-', '');
+export const newAlternativeId = () => 'alternative:' + crypto.randomUUID().replaceAll('-', '');
+
+export function isVariant(value: unknown): value is Variant {
+  if (!Check(variantSchema, value)) return false;
+  const { alternatives } = value as Variant;
+  return (
+    new Set(alternatives.map((row) => row.id)).size === alternatives.length &&
+    alternatives.every((row) => row.when.every(validKey) && row.text.length <= variantLimits.text)
+  );
+}
+
+export function variantBlock(markerId: string, variant: Variant, fallback: string): DocumentNode {
+  if (
+    !markerId ||
+    markerId.length > 256 ||
+    !isVariant(variant) ||
+    !Check(prose, fallback) ||
+    fallback.length > variantLimits.text
+  )
+    throw new Error('Invalid conditional passage');
+  return {
+    type: 'extensionBlock',
+    attrs: { id: markerId, definition: variantDefinition, version: '1', fallback, payload: variant },
+  };
+}
+
+export function readVariant(block: DocumentNode): Variant | null {
+  const { definition, version, payload, id, fallback } = block.attrs ?? {};
+  return block.type === 'extensionBlock' &&
+    definition === variantDefinition &&
+    version === '1' &&
+    typeof id === 'string' &&
+    id &&
+    typeof fallback === 'string' &&
+    fallback.length <= variantLimits.text &&
+    Check(prose, fallback) &&
+    isVariant(payload)
+    ? payload
+    : null;
+}
+
+export type StoryLocation = {
+  markerId?: string;
+  choicePointId?: string;
+  optionId?: string;
+  variantId?: string;
+};
+
+export class InvalidStoryBlock extends Error {
+  readonly location: StoryLocation;
+  constructor(block: DocumentNode) {
+    super('Missing, repeated or invalid Gamebook block');
+    const id = block.attrs?.id;
+    this.location = typeof id === 'string' && id.length <= 256 ? { markerId: id } : {};
+  }
+}
+
 /** Offsets are local to this body language. A saved position refers to a choice, never a translated block index. */
-export type Chapter = { blocks: readonly DocumentNode[]; choices: Choice[]; offsets: number[] };
+export type VariantPlacement = { point: number; variant: Variant };
+export type Chapter = {
+  blocks: readonly DocumentNode[];
+  choices: Choice[];
+  offsets: number[];
+  variants: VariantPlacement[];
+};
 
 export function compileChapter(document: DocumentSnapshot): Chapter {
   const blocks = document.doc.content ?? [];
   const choices: Choice[] = [];
   const offsets: number[] = [];
+  const variants: VariantPlacement[] = [];
   const occupied = new Set<string>();
-  function claim(id: string) {
-    if (occupied.has(id)) throw new Error('Repeated Gamebook identity');
+  function claim(block: DocumentNode, id: string) {
+    if (occupied.has(id)) throw new InvalidStoryBlock(block);
     occupied.add(id);
   }
   function rejectNested(block: DocumentNode) {
     for (const child of block.content ?? []) {
-      if (child.attrs?.definition === choiceDefinition) throw new Error('Choices must be top-level blocks');
+      if (child.attrs?.definition === choiceDefinition || child.attrs?.definition === variantDefinition)
+        throw new InvalidStoryBlock(child);
       rejectNested(child);
     }
   }
   for (const [index, block] of blocks.entries()) {
     rejectNested(block);
+    if (block.attrs?.definition === variantDefinition) {
+      const variant = readVariant(block);
+      if (!variant || variants.length >= variantLimits.groups || document.profile !== 'blocks')
+        throw new InvalidStoryBlock(block);
+      claim(block, variant.variantId);
+      for (const alternative of variant.alternatives) claim(block, alternative.id);
+      variants.push({ point: choices.length, variant });
+      continue;
+    }
     if (block.attrs?.definition !== choiceDefinition) continue;
     const point = readChoice(block);
     if (!point || choices.length >= choiceLimits.points || document.profile !== 'blocks')
-      throw new Error('Invalid Gamebook choice');
-    claim(point.choicePointId);
-    for (const option of point.options) claim(option.id);
+      throw new InvalidStoryBlock(block);
+    claim(block, point.choicePointId);
+    for (const option of point.options) claim(block, option.id);
     choices.push(point);
     offsets.push(index);
   }
-  return { blocks, choices, offsets };
+  return { blocks, choices, offsets, variants };
 }
 
 // Project the executable fields in a fixed order. Translated text, block IDs and object key order may differ.
@@ -142,6 +247,7 @@ function logic(points: readonly Choice[]) {
     p.options.map((o) => [
       o.id,
       o.outcome.kind,
+      !!o.remember,
       'occurrenceId' in o.outcome ? o.outcome.occurrenceId : null,
       rules(o.visibleIf),
       rules(o.enabledIf),
@@ -152,4 +258,43 @@ function logic(points: readonly Choice[]) {
 
 export function sameChoices(a: readonly Choice[], b: readonly Choice[]): boolean {
   return a.length === b.length && JSON.stringify(logic(a)) === JSON.stringify(logic(b));
+}
+
+export type StoryProgram = Pick<Chapter, 'choices' | 'variants'>;
+
+/** Point at the translated decision when possible. Prose can move within a decision, never across it. */
+export function storyMismatch(source: StoryProgram, target: StoryProgram): StoryLocation | null {
+  for (let i = 0; i < Math.max(source.choices.length, target.choices.length); i++) {
+    const a = source.choices[i],
+      b = target.choices[i];
+    const choicePointId = (b ?? a)!.choicePointId;
+    if (
+      !a ||
+      !b ||
+      a.choicePointId !== b.choicePointId ||
+      (a.min ?? 1) !== (b.min ?? 1) ||
+      (a.max ?? 1) !== (b.max ?? 1)
+    )
+      return { choicePointId };
+    if (sameChoices([a], [b])) continue;
+    for (let j = 0; j < Math.max(a.options.length, b.options.length); j++) {
+      const x = a.options[j],
+        y = b.options[j];
+      if (!x || !y || !sameChoices([{ ...a, options: [x] }], [{ ...b, options: [y] }]))
+        return { choicePointId, optionId: (y ?? x)!.id };
+    }
+    return { choicePointId };
+  }
+  const plan = ({ point, variant }: VariantPlacement) =>
+    JSON.stringify([
+      point,
+      variant.variantId,
+      variant.alternatives.map((alt) => [alt.id, alt.when.map((rule) => [rule.key, rule.op, rule.value])]),
+    ]);
+  for (let i = 0; i < Math.max(source.variants.length, target.variants.length); i++) {
+    const a = source.variants[i],
+      b = target.variants[i];
+    if (!a || !b || plan(a) !== plan(b)) return { variantId: (b ?? a)!.variant.variantId };
+  }
+  return null;
 }
