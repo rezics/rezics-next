@@ -65,35 +65,6 @@ const closed = { additionalProperties: false } as const;
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
 
-const reviewBody = t.Union([
-  t.Null(),
-  t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
-]);
-const comparisonResponse = t.Object(
-  {
-    catalogueId: HostedIdSchema,
-    stageId: HostedIdSchema,
-    candidateGenerationId: HostedIdSchema,
-    sourceRevisionId: HostedIdSchema,
-    expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
-    items: t.Array(
-      t.Object(
-        {
-          occurrenceId: HostedIdSchema,
-          language: t.Union([t.String(), t.Null()]),
-          change: t.Union([t.Literal('added'), t.Literal('replaced'), t.Literal('removed'), t.Literal('unavailable')]),
-          before: reviewBody,
-          after: reviewBody,
-        },
-        closed,
-      ),
-      { maxItems: 20 },
-    ),
-    nextCursor: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
-
 function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, closed));
 }
@@ -178,6 +149,39 @@ export function hostedPublicationPreparationRoutes(
   app: ReturnType<typeof contentRoutes>,
   deps: HostedPublicationPreparationDependencies,
 ) {
+  const reviewBody = t.Union([
+    t.Null(),
+    t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
+  ]);
+  const comparisonResponse = t.Object(
+    {
+      catalogueId: HostedIdSchema,
+      stageId: HostedIdSchema,
+      candidateGenerationId: HostedIdSchema,
+      sourceRevisionId: HostedIdSchema,
+      expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
+      items: t.Array(
+        t.Object(
+          {
+            occurrenceId: HostedIdSchema,
+            language: t.Union([t.String(), t.Null()]),
+            change: t.Union([
+              t.Literal('added'),
+              t.Literal('replaced'),
+              t.Literal('removed'),
+              t.Literal('unavailable'),
+            ]),
+            before: reviewBody,
+            after: reviewBody,
+          },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
+      nextCursor: t.Union([t.String(), t.Null()]),
+    },
+    closed,
+  );
   return app
     .get(
       '/v1/hostedCatalogues/:id/publicationPreparations/:stageId/comparison',
