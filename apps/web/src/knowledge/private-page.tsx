@@ -174,7 +174,7 @@ function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLoca
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
   const chapter = chapterSource(search.chapter);
-  const citation = citationSource(search.citation);
+  const citation = citationSource(search.citation, search.subjectId);
   return subject
     ? knowledgeNewNotePath(pathname, {
         kind: 'create',
@@ -779,8 +779,10 @@ function PrivateKnowledgeEditor({
   const chapter =
     address.kind === 'create' && address.subjectId !== undefined ? chapterSource(address.chapter) : undefined;
   const citation =
-    address.kind === 'create' && address.subjectId !== undefined ? citationSource(address.citation) : undefined;
-  const sourceReturn = citation ? (
+    address.kind === 'create' && address.subjectId !== undefined
+      ? citationSource(address.citation, address.subjectId)
+      : undefined;
+  const sourceReturn = citation?.startsWith('/') ? (
     <a href={citation} target="_blank" rel="noreferrer" className={knowledgeActionLink}>
       {m.knowledge_history_source({}, options)}
     </a>
@@ -2085,7 +2087,7 @@ function PrivateKnowledgeEditor({
             </h2>
             <KnowledgeReferenceBody
               openInNewTab
-              inspectable={false}
+              inspectable="facts"
               document={documentDraft.body}
               references={documentDraft.references}
               locale={locale}
@@ -2411,7 +2413,7 @@ function PrivateKnowledgeEditor({
       >
         <article className="mx-auto min-w-0 max-w-prose text-lg leading-relaxed" lang={head.language ?? undefined}>
           <KnowledgeReferenceBody
-            inspectable={false}
+            inspectable="facts"
             document={head.body}
             references={head.references}
             locale={locale}
@@ -2818,7 +2820,7 @@ function PrivateKnowledgeEditor({
               </PageHeading>
               <KnowledgeReferenceBody
                 openInNewTab
-                inspectable={false}
+                inspectable="facts"
                 document={draft.body}
                 references={draft.references}
                 locale={locale}

@@ -102,6 +102,16 @@ conveniences are omitted, including a BookSeries author field when only contribu
 Initial authored text and relations are entered after creation through the existing integrated editors. These
 ordinary forms submit no ingestion Source envelope and infer no prose, cover or rights permission.
 
+Choose the reported chapter count on a book or edition, enter digits such as `100` and
+[cite that total](../../packages/definitions/docs/evidence.md#cite-a-published-chapter-total)
+on the same fact. The editor supplies the sign and unit. For “at least 100”, use
+`{"statement":{"property":"rezics:chapterCount","range":{"type":"quantity","unit":"1","gte":"100"}}}`.
+Books reporting 99, 100 and 101 chapters match at 100 and 101 only. Public tag conditions
+apply to the same Book. A Book with no report stays out even if its English edition reports
+101 chapters. An explicit edition search finds that edition. If a French edition reports
+99, neither edition satisfies both French and at least 100 chapters. A missing report also
+fails an exact zero filter. These counts say nothing about access, progress or completion.
+
 ### Literary drafts and current reading
 
 Literary keyboard Add focuses the exact new assertion's value-state control; pointer additions, rejected
