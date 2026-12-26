@@ -566,6 +566,16 @@ export function withMediaViews(extensions: Extensions, getPorts: () => EditorMed
     ),
     Extension.create({
       name: 'documentMediaViews',
+      // ProseMirror can rebuild plugin views while the editor and its node views are still live.
+      // Retire their ports and listeners only with the owning editor.
+      onDestroy() {
+        const runtime = editorMediaRuntime(this.editor);
+        runtime.generation++;
+        runtime.listeners.clear();
+        runtime.properties.clear();
+        runtime.ports = null;
+        clearEditorImagePreviews(this.editor);
+      },
       addProseMirrorPlugins() {
         const editor = this.editor;
         const runtime = editorMediaRuntime(editor);
@@ -582,13 +592,6 @@ export function withMediaViews(extensions: Extensions, getPorts: () => EditorMed
                     runtime.revision++;
                     for (const listener of runtime.listeners) listener();
                   }
-                },
-                destroy() {
-                  runtime.generation++;
-                  runtime.listeners.clear();
-                  runtime.properties.clear();
-                  runtime.ports = null;
-                  clearEditorImagePreviews(editor);
                 },
               };
             },

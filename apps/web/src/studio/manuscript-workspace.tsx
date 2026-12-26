@@ -69,6 +69,7 @@ export function ManuscriptOutlineEditor({
       placement: {
         occurrenceId,
         title: row.title,
+        language: row.defaultLanguage,
         target,
         revisionId: revision,
         chapterNumber: chapterNumbers(bookTocRows(structure)).get(occurrenceId),
@@ -136,6 +137,7 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
             placement: {
               occurrenceId: chapter.item.occurrenceId,
               title: chapter.item.title,
+              language: chapter.item.selectedLanguage,
               revisionId: chapter.revisionId,
               target,
             },

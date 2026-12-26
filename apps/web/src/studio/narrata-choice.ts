@@ -1,119 +1,117 @@
-import { documentText, type DocumentNode, type DocumentSnapshot, type JsonValue } from '@rezics/document';
-import type { ExactDocument, StudioResult } from './contract';
+import { documentText, type DocumentSnapshot } from '@rezics/document';
+import type { DocumentExtensionOccurrence } from '@rezics/editor';
+import {
+  choiceDefinition,
+  isChoice,
+  newChoiceId,
+  newOptionId,
+  readChoice,
+  type Choice,
+  type ChoiceOption,
+} from '@rezics/narrata';
+import { bookTocRows } from './book-toc';
+import type { BookStructure } from './contract';
+import type { HostedOutlineWindowNative, HostedOutlineWindowPage } from './hosted-contract';
 
-const definition = 'narrata-choice';
-const version = '1';
-const choicePointPattern = /^choice-point:[0-9a-f]{32}$/;
-const optionPattern = /^option:[0-9a-f]{32}$/;
+export type ChoiceOutline =
+  | BookStructure
+  | {
+      catalogueId: string;
+      revision: string;
+      native: HostedOutlineWindowNative;
+    };
 
-export type NarrataChoiceContext = Readonly<{
-  projectId: string;
-  chapterOccurrenceId: string;
-  document: ExactDocument;
-  language: string;
-}>;
-
-export type NarrataChoiceOption = Readonly<{
-  id?: string;
-  label: string;
-  destinationId: string;
-  visibleIf?: JsonValue;
-  enabledIf?: JsonValue;
-  effects?: JsonValue[];
-}>;
-
-export type NarrataChoice = Readonly<{
-  id: string;
-  markerId: string;
-  options: readonly NarrataChoiceOption[];
-}>;
-
-export type NarrataChoiceSource = Readonly<{
-  revision: string;
-  destinations: readonly { id: string; label: string }[];
-  choices: readonly NarrataChoice[];
-}>;
-
-export type NarrataChoiceCommand = Readonly<{
-  context: NarrataChoiceContext;
-  expectedAuthorRevision: string;
-  commandId: string;
-  markerId: string;
-  choicePointId?: string;
-  afterBlockId?: string;
-  options: readonly NarrataChoiceOption[];
-}>;
-
-/**
- * The owner admits the exact native chapter and language on every request.
- * A save checks the complete record using Narrata and commits it under the supplied author revision and command ID.
- * A newly created point remains staged until a native draft carrying that marker is saved.
- */
-export type NarrataChoicePort = Readonly<{
-  load: (context: NarrataChoiceContext, signal: AbortSignal) => Promise<StudioResult<NarrataChoiceSource>>;
-  save: (
-    command: NarrataChoiceCommand,
-    signal: AbortSignal,
-  ) => Promise<StudioResult<{ revision: string; choice: NarrataChoice }>>;
-}>;
-
-export type NarrataChoiceBinding = Readonly<{
-  chapterOccurrenceId: string;
-  language: string;
-  port: NarrataChoicePort;
-}>;
-
-function pointId(block: DocumentNode): string | undefined {
-  const { definition: blockDefinition, version: blockVersion, payload } = block.attrs ?? {};
-  if (block.type !== 'extensionBlock' || blockDefinition !== definition || blockVersion !== version) return undefined;
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length !== 1)
-    return undefined;
-  const id = payload.choicePointId;
-  return typeof id === 'string' && choicePointPattern.test(id) ? id : undefined;
+export function editorChoice({ inline, id, definition, version, payload }: DocumentExtensionOccurrence) {
+  return !inline && id && definition === choiceDefinition && version === '1' && isChoice(payload) ? payload : null;
 }
 
-export function chapterChoiceMarkers(body: DocumentSnapshot): ReadonlyMap<string, string> {
-  const markers = new Map<string, string>();
-  for (const block of body.doc.content ?? []) {
-    const id = pointId(block);
-    const marker = block.attrs?.id;
-    if (id && typeof marker === 'string') markers.set(marker, id);
-  }
-  return markers;
+export function newOption(): ChoiceOption {
+  return { id: newOptionId(), label: '', outcome: { kind: 'continue' } };
 }
 
-export function chapterChoiceAnchors(body: DocumentSnapshot) {
-  return (body.doc.content ?? []).flatMap((block, index) => {
-    const id = block.attrs?.id;
-    if (typeof id !== 'string' || pointId(block)) return [];
-    const label = documentText({ ...body, doc: { type: 'doc', content: [block] } })
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 100);
-    return [{ id, label, position: index + 1 }];
-  });
+export function newChoice(): Choice {
+  return { choicePointId: newChoiceId(), options: [newOption(), newOption()] };
 }
 
-export function choiceMarkerBlock(markerId: string, choicePointId: string, fallback: string): DocumentNode | null {
-  if (!markerId || !choicePointPattern.test(choicePointId)) return null;
+/** Optional text lives only in this body language. Changing it keeps the original executable identities. */
+export function choiceValue(choice: Choice): Choice {
   return {
-    type: 'extensionBlock',
-    attrs: { id: markerId, definition, version, payload: { choicePointId }, fallback },
+    ...choice,
+    options: choice.options.map(({ label, reply, disabledReason, ...option }) => ({
+      ...option,
+      label: label.trim(),
+      ...(reply?.trim() ? { reply: reply.trim() } : {}),
+      ...(disabledReason?.trim() ? { disabledReason: disabledReason.trim() } : {}),
+    })),
   };
 }
 
-export function savedChoiceMatches(command: NarrataChoiceCommand, choice: NarrataChoice): boolean {
-  return (
-    choice.markerId === command.markerId &&
-    choicePointPattern.test(choice.id) &&
-    (command.choicePointId === undefined || command.choicePointId === choice.id) &&
-    choice.options.length === command.options.length &&
-    new Set(choice.options.map((option) => option.id)).size === choice.options.length &&
-    choice.options.every(
-      (option, index) =>
-        typeof option.id === 'string' &&
-        optionPattern.test(option.id) &&
-        (command.options[index]?.id === undefined || command.options[index]?.id === option.id),
-    )
-  );
+export function choiceAnchors(body: DocumentSnapshot, markerId: string) {
+  const blocks = body.doc.content ?? [];
+  const index = blocks.findIndex((node) => node.attrs?.id === markerId);
+  if (index < 0) return null;
+  return {
+    after: String(blocks[index - 1]?.attrs?.id ?? ''),
+    anchors: blocks.flatMap((node, position) => {
+      const id = node.attrs?.id;
+      if (typeof id !== 'string' || id === markerId) return [];
+      const text =
+        readChoice(node)
+          ?.options.map((o) => o.label)
+          .join(' / ') ?? documentText({ ...body, doc: { type: 'doc', content: [node] } });
+      return [{ id, position: position + 1, text: text.trim().replace(/\s+/g, ' ').slice(0, 90) }];
+    }),
+  };
+}
+
+export type Destination = { id: string; number: number; title: string; path: string };
+export type ChapterIndex = {
+  chapters: Destination[];
+  parts: Map<string, string>;
+  count: number;
+  next: string | null;
+  cursors: Set<string>;
+};
+
+/** A partial author stream never becomes a replacement outline. Keep only titles and stable addresses. */
+export function chapterIndex(outline: ChoiceOutline): ChapterIndex {
+  const index: ChapterIndex = { chapters: [], parts: new Map(), count: 0, next: null, cursors: new Set() };
+  if ('placements' in outline) {
+    for (const { placement } of bookTocRows(outline)) {
+      const { occurrenceId, parentOccurrenceId, title, target } = placement;
+      append(index, target.kind, occurrenceId, parentOccurrenceId, title);
+    }
+  }
+  return index;
+}
+
+function append(index: ChapterIndex, kind: 'part' | 'chapter', id: string, parentId: string | null, title?: string) {
+  const path = (parentId && index.parts.get(parentId)) || '';
+  if (kind === 'part') {
+    if (title) index.parts.set(id, path ? path + ' / ' + title : title);
+  } else {
+    index.count++;
+    if (title) index.chapters.push({ id, number: index.count, path, title });
+  }
+}
+
+export function appendChapterPage(previous: ChapterIndex, page: HostedOutlineWindowPage): ChapterIndex {
+  const index = {
+    ...previous,
+    chapters: [...previous.chapters],
+    parts: new Map(previous.parts),
+    next: page.nextCursor,
+    cursors: new Set(previous.cursors),
+  };
+  if (index.next) index.cursors.add(index.next);
+  for (const item of page.items) {
+    append(
+      index,
+      item.kind,
+      item.occurrenceId,
+      item.parentId,
+      item.availability === 'available' ? item.title : undefined,
+    );
+  }
+  return index;
 }

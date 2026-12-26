@@ -41,6 +41,9 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
+For a Gamebook, add a [reader choice](README.md#interactive-chapter-choices) at the caret with **Reader choice**
+or `/choice`. Edit it directly in the passage. The chapter draft stores the options and their rules.
+
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.

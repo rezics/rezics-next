@@ -11,7 +11,7 @@ import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draf
 import { createPostDocumentPort } from './post-document-port';
 import { StudioWorkspace } from './workspace';
 import { workbenchCopy } from './workbench-copy';
-import type { NarrataChoiceBinding } from './narrata-choice';
+import { hostedOutlineWindowNative } from './hosted-actions';
 
 type ChapterRead =
   | { kind: 'loading' }
@@ -26,7 +26,6 @@ type HostedChapterStudioProps = {
   csrfToken: string;
   locale: Locale;
   onBack: () => void;
-  narrataChoices?: NarrataChoiceBinding | undefined;
 };
 
 /** An observed chapter opens only its own source editor. */
@@ -48,7 +47,6 @@ function HostedChapterStudioVisit({
   csrfToken,
   locale,
   onBack,
-  narrataChoices,
   target,
 }: HostedChapterStudioProps & { target: HostedPostTarget }) {
   const [read, setRead] = useState<ChapterRead>({ kind: 'loading' });
@@ -156,9 +154,8 @@ function HostedChapterStudioVisit({
           }}
           port={read.port}
           deviceDraftViewer={owner.viewer}
-          narrataChoices={
-            narrataChoices?.chapterOccurrenceId === chapter.item.occurrenceId ? narrataChoices : undefined
-          }
+          presentation={{ editor: () => ({ lang: chapter.item.selectedLanguage ?? locale }) }}
+          chapterOutline={{ catalogueId, revision: chapter.revisionId, native: hostedOutlineWindowNative }}
         />
       ) : null}
     </div>

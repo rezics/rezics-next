@@ -6,14 +6,8 @@ import {
   type StudioRevision,
   type StudioSelection,
 } from '../../../studio/contract';
-import {
-  choiceMarkerBlock,
-  type NarrataChoice,
-  type NarrataChoiceBinding,
-  type NarrataChoiceCommand,
-  type NarrataChoiceContext,
-  type NarrataChoiceOption,
-} from '../../../studio/narrata-choice';
+import { choiceBlock, type Choice, type ChoiceOption } from '@rezics/narrata';
+import type { HostedOutlineWindowPage } from '../../../studio/hosted-contract';
 import type { StudioWorkspaceProps } from '../../../studio/workspace';
 
 export type StormLedgerLanguage = 'en' | 'zh-Hans';
@@ -35,7 +29,10 @@ export const stormLedgerChapterCount = 1000;
 export const chaptersPerSection = 25;
 export const sectionsPerDistrict = 5;
 export const chaptersPerDistrict = chaptersPerSection * sectionsPerDistrict;
-const projectId = 'storm-ledger-demo';
+const id = (number: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(number).padStart(12, '0');
+const projectId = id(1);
+const outlineRevision = id(2);
+export const destinationId = (chapter: number) => id(10_000 + chapter);
 const savedAt = '2026-12-02T09:00:00.000Z';
 const ok = <T>(value: T): StudioResult<T> => ({ ok: true, value });
 const unavailable = async (): Promise<StudioResult<never>> => ({
@@ -44,7 +41,7 @@ const unavailable = async (): Promise<StudioResult<never>> => ({
 });
 const stale: StudioResult<never> = {
   ok: false,
-  error: { kind: 'stale', message: 'Reopen Choices to load the updated draft.' },
+  error: { kind: 'stale', message: 'Reopen this chapter to load the current draft.' },
 };
 const uid = (prefix: string, number: number) => `${prefix}:${number.toString(16).padStart(32, '0')}`;
 
@@ -79,56 +76,83 @@ const options = [
   both('Keep the ledger dry and retreat', '护住账簿并撤退'),
 ] as const;
 
-type StoredOption = Omit<NarrataChoiceOption, 'id' | 'label'> & { id: string; labels: Bilingual };
-type StoredChoice = Omit<NarrataChoice, 'options'> & { options: readonly StoredOption[] };
-function destinationId(chapter: number) {
-  const index = chapter - 1;
-  const district = Math.floor(index / chaptersPerDistrict) + 1;
-  const section = Math.floor((index % chaptersPerDistrict) / chaptersPerSection) + 1;
-  return `storm-${district}-${section}-${(index % chaptersPerSection) + 1}`;
+function chapterPage(language: StormLedgerLanguage, start: number) {
+  const items: HostedOutlineWindowPage['items'] = [];
+  for (let number = start; number <= stormLedgerChapterCount; number++) {
+    const district = Math.floor((number - 1) / chaptersPerDistrict);
+    const section = Math.floor((number - 1) / chaptersPerSection);
+    const position = (number - 1) % chaptersPerSection;
+    const newDistrict = (number - 1) % chaptersPerDistrict === 0;
+    if (items.length + 1 + Number(newDistrict) + Number(position === 0) > 20)
+      return { items, nextCursor: String(number) };
+    if (newDistrict)
+      items.push({
+        kind: 'part',
+        availability: 'available',
+        occurrenceId: id(20_000 + district),
+        parentId: null,
+        position: district,
+        title: stormLedgerDistricts[district]![language],
+        target: null,
+      });
+    if (position === 0)
+      items.push({
+        kind: 'part',
+        availability: 'available',
+        occurrenceId: id(30_000 + section),
+        parentId: id(20_000 + district),
+        position: section % sectionsPerDistrict,
+        title:
+          section === 0
+            ? both('The First Warning', '第一次警报')[language]
+            : both('Survey section ', '勘测分区 ')[language] + ((section % sectionsPerDistrict) + 1),
+        target: null,
+      });
+    items.push({
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: destinationId(number),
+      parentId: id(30_000 + section),
+      position,
+      title: stormLedgerChapter(number, language),
+      target: {
+        threadId: id(40_000 + number),
+        postId: id(50_000 + number),
+        revisionId: id(60_000 + number),
+        sha256: 'a'.repeat(64),
+      },
+    });
+  }
+  return { items, nextCursor: null };
 }
 
-function targets(chapter: number) {
-  const districtEnd = Math.ceil(chapter / chaptersPerDistrict) * chaptersPerDistrict;
-  const districtStart = districtEnd - chaptersPerDistrict + 1;
-  return [
-    ...new Set([
-      ...(chapter === 1 ? [6, 7, 8, 9, 13] : chapter === 6 ? [11, 13] : chapter === 9 ? [12, 13] : []),
-      ...Array.from({ length: 10 }, (_, index) => chapter + index + 1).filter(
-        (number) => number <= stormLedgerChapterCount,
-      ),
-      districtStart,
-      districtEnd,
-      Math.max(1, chapter - 1),
-      501,
-      stormLedgerChapterCount,
-    ]),
-  ].filter((number) => number !== chapter);
-}
-
-function seedChoices(chapter: number): StoredChoice[] {
-  const destinations = targets(chapter);
-  return [4, 3, 3].map((size, point) => ({
-    id: uid('choice-point', chapter * 10 + point),
-    markerId: `choice-marker-${point + 1}`,
-    options: Array.from({ length: size }, (_, index) => {
+function chapterBody(chapter: number, language: StormLedgerLanguage) {
+  const choices: Choice[] = [
+    [6, 7, 8, 9],
+    [13, 1, 12],
+    [11, 21, 22],
+  ].map((destinations, point) => ({
+    choicePointId: uid('choice-point', chapter * 10 + point),
+    options: destinations.map((destination, index): ChoiceOption => {
       const position = [0, 4, 7][point]! + index;
-      const stateVariable = ['runnerRescued', 'tideIsLow', 'pilotTrustsYou', 'heardTheOldSignal'][index % 4]!;
       return {
         id: uid('option', chapter * 100 + position),
-        labels: options[position]!,
-        destinationId: destinationId(destinations[position % destinations.length]!),
-        ...(index === 1 ? { visibleIf: { kind: 'read', scope: 'shared', name: 'hasStormLedger' } } : {}),
-        ...(index === 2 ? { enabledIf: { kind: 'read', scope: 'shared', name: 'tideIsLow' } } : {}),
-        ...(index === 0
-          ? { effects: [{ target: { scope: 'shared', name: stateVariable }, value: { kind: 'literal', value: true } }] }
+        label: options[position]![language],
+        outcome:
+          point === 0 && index === 0
+            ? { kind: 'call', occurrenceId: destinationId(destination) }
+            : { kind: 'goto', occurrenceId: destinationId(destination) },
+        ...(index === 1 ? { visibleIf: [{ key: 'tide', op: 'lt' as const, value: 3 }] } : {}),
+        ...(index === 2
+          ? {
+              enabledIf: [{ key: 'trust', op: 'ge' as const, value: 1 }],
+              disabledReason: both('The pilot does not know you yet.', '领航员还不认识你。')[language],
+            }
           : {}),
+        ...(index === 0 ? { effects: [{ key: 'trust', op: 'add' as const, value: 1 }] } : {}),
       };
     }),
   }));
-}
-
-function chapterBody(chapter: number, language: StormLedgerLanguage, choices: readonly StoredChoice[]) {
   const prose = [
     chapter === 1
       ? both(
@@ -154,7 +178,11 @@ function chapterBody(chapter: number, language: StormLedgerLanguage, choices: re
       attrs: { id: `passage-${index + 1}` },
       content: [{ type: 'text', text: paragraph[language] }],
     },
-    choiceMarkerBlock(choices[index]!.markerId, choices[index]!.id, both('Interactive choice', '互动选择')[language])!,
+    choiceBlock(
+      'choice-marker-' + (index + 1),
+      choices[index]!,
+      choices[index]!.options.map(({ label }) => label).join(' / '),
+    ),
   ]);
   return normalizeDocument({ version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content } });
 }
@@ -164,20 +192,10 @@ async function bodyDigest(body: DocumentSnapshot) {
   return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
-function localize(choice: StoredChoice, language: StormLedgerLanguage): NarrataChoice {
-  return {
-    id: choice.id,
-    markerId: choice.markerId,
-    options: choice.options.map(({ labels, ...option }) => ({ ...option, label: labels[language] })),
-  };
-}
-
 /** The story owns only its local data; the view and native editing transaction are the installed Studio. */
 export function createStormLedgerStudio() {
   const drafts = new Map<string, StudioSelection>();
   const histories = new Map<string, StudioRevision[]>();
-  const authorRows = new Map<number, { revision: number; choices: StoredChoice[] }>();
-  const authorReceipts = new Map<string, { request: string; revision: string; choice: NarrataChoice }>();
   const draftReceipts = new Map<string, { request: string; value: StudioSelection }>();
   let identity = 1_000_000;
 
@@ -186,15 +204,12 @@ export function createStormLedgerStudio() {
     language: StormLedgerLanguage,
     signal: AbortSignal,
   ): Promise<StudioWorkspaceProps> {
-    const postId = `storm-ledger-${chapter}-${language}`;
-    const chapterOccurrenceId = destinationId(chapter);
-    const author = authorRows.get(chapter) ?? { revision: 1, choices: seedChoices(chapter) };
-    authorRows.set(chapter, author);
+    const postId = id((language === 'en' ? 50_000 : 70_000) + chapter);
     const current = drafts.get(postId);
-    const body = current?.revision.body ?? chapterBody(chapter, language, seedChoices(chapter));
+    const body = current?.revision.body ?? chapterBody(chapter, language);
     const selected: StudioSelection = current ?? {
       revision: {
-        exact: { postId, revisionId: `${postId}-initial`, sha256: await bodyDigest(body) },
+        exact: { postId, revisionId: id(60_000 + chapter), sha256: await bodyDigest(body) },
         title: stormLedgerChapter(chapter, language),
         body,
         mediaIds: [],
@@ -207,73 +222,6 @@ export function createStormLedgerStudio() {
       drafts.set(postId, selected);
       histories.set(postId, [selected.revision]);
     }
-    function isCurrent(context: NarrataChoiceContext) {
-      const draft = drafts.get(postId);
-      return (
-        !signal.aborted &&
-        context.projectId === projectId &&
-        context.chapterOccurrenceId === chapterOccurrenceId &&
-        context.language === language &&
-        draft &&
-        sameExact(context.document, draft.revision.exact)
-      );
-    }
-    const destinations = targets(chapter).map((number) => ({
-      id: destinationId(number),
-      label: stormLedgerChapter(number, language),
-    }));
-    const narrataChoices: NarrataChoiceBinding = {
-      chapterOccurrenceId,
-      language,
-      port: {
-        async load(context, request) {
-          if (request.aborted || !isCurrent(context)) return stale;
-          return ok({
-            revision: String(author.revision),
-            destinations,
-            choices: author.choices.map((choice) => localize(choice, language)),
-          });
-        },
-        async save(command: NarrataChoiceCommand, request) {
-          if (request.aborted || !isCurrent(command.context)) return stale;
-          const requestKey = JSON.stringify(command);
-          const receipt = authorReceipts.get(command.commandId);
-          if (receipt) return receipt.request === requestKey ? ok(receipt) : stale;
-          if (command.expectedAuthorRevision !== String(author.revision)) return stale;
-          const previous = author.choices.find((choice) => choice.id === command.choicePointId);
-          if (
-            (command.choicePointId && previous?.markerId !== command.markerId) ||
-            (!previous && author.choices.some((choice) => choice.markerId === command.markerId)) ||
-            command.options.some(
-              (option) => !destinations.some((destination) => destination.id === option.destinationId),
-            )
-          )
-            return stale;
-          const choice: StoredChoice = {
-            id: previous?.id ?? uid('choice-point', identity++),
-            markerId: command.markerId,
-            options: command.options.map(({ label, ...option }) => {
-              const retained = previous?.options.find((item) => item.id === option.id);
-              return {
-                ...option,
-                id: retained?.id ?? uid('option', identity++),
-                labels: { ...(retained?.labels ?? both(label, label)), [language]: label },
-              };
-            }),
-          };
-          author.choices = previous
-            ? author.choices.map((item) => (item === previous ? choice : item))
-            : [...author.choices, choice];
-          const result = {
-            request: requestKey,
-            revision: String(++author.revision),
-            choice: localize(choice, language),
-          };
-          authorReceipts.set(command.commandId, result);
-          return ok(result);
-        },
-      },
-    };
     const port: StudioPort = {
       isCurrent: () => !signal.aborted,
       documents: async () => ok({ items: [], nextCursor: null }),
@@ -290,7 +238,7 @@ export function createStormLedgerStudio() {
         if (request.aborted || signal.aborted || draft?.revision.exact.revisionId !== command.expectedRevisionId)
           return stale;
         const revision: StudioRevision = {
-          exact: { postId, revisionId: `${postId}-${identity++}`, sha256 },
+          exact: { postId, revisionId: id(identity++), sha256 },
           title: command.title,
           body: command.body,
           mediaIds: command.mediaIds,
@@ -330,7 +278,24 @@ export function createStormLedgerStudio() {
         canPublish: false,
       },
       port,
-      narrataChoices,
+      chapterOutline: {
+        catalogueId: projectId,
+        revision: outlineRevision,
+        native: {
+          async readOutlineWindow({ revision, cursor }, request) {
+            if (
+              request.aborted ||
+              signal.aborted ||
+              revision.catalogueId !== projectId ||
+              revision.revisionId !== outlineRevision
+            )
+              return stale;
+            const start = cursor ? Number(cursor) : 1;
+            if (!Number.isSafeInteger(start) || start < 1 || start > stormLedgerChapterCount) return stale;
+            return ok({ ...revision, ...chapterPage(language, start) });
+          },
+        },
+      },
       presentation: { editor: () => ({ lang: language }) },
     };
   }
