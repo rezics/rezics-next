@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -611,12 +612,12 @@ export const ReaderStatus: Story = {
     const disclosure = canvas.getByText(m.collection_reading_bulk_actions());
     await userEvent.click(disclosure);
     await waitFor(() => expect(picker()).toBeVisible());
-    await userEvent.selectOptions(picker(), 'planned');
+    await chooseSelectValue(picker(), 'planned');
     await userEvent.click(disclosure);
     await userEvent.click(disclosure);
-    await expect(picker()).toHaveValue('planned');
+    await expectSelectValue(picker(), 'planned');
     await expect(canvas.getByRole('button', { name: m.library_filtered_status_prepare() })).toBeEnabled();
-    await userEvent.selectOptions(picker(), '');
+    await chooseSelectValue(picker(), '');
   },
   render: () => (
     <PageStory

@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { useMemo } from 'react';
 import { EditorialContextWorkspace } from '../../../features/catalogue/editorial-context-view';
 import { editorialContextFixture } from '../../../kernel/fake/editorial-context';
@@ -286,8 +287,8 @@ async function independentWorkspaceJourney(canvasElement: HTMLElement) {
   const longName = '読者の選択 — Gemeinschaft für gemeinsame Lektüre et les récits partagés '.repeat(3);
   await userEvent.type(inputs[0]!, longName);
   await expect(inputs[1]!).toHaveValue('');
-  await userEvent.selectOptions(within(first!).getByRole('combobox', { name: m.catalogue_create_language() }), 'ja');
-  await expect(second!.querySelector('select')).toHaveValue(getLocale());
+  await chooseSelectValue(within(first!).getByRole('combobox', { name: m.catalogue_create_language() }), 'ja');
+  await expectSelectValue(within(second!).getByRole('combobox', { name: m.catalogue_create_language() }), getLocale());
   await userEvent.click(within(first!).getByRole('button', { name: m.editorial_create() }));
   await within(first!).findByText(m.editorial_created());
   await expect(within(first!).getByRole('heading', { level: 2 })).toHaveTextContent(longName.trim());

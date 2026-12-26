@@ -4,7 +4,7 @@ import type { CataloguePlan } from '@rezics/distribution/catalogue';
 import type { SolveIssue } from '@rezics/distribution/solver';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useRef, useState } from 'react';
 import { Download, GitFork } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
@@ -198,15 +198,18 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
       <p className="text-sm text-muted-foreground">{m.package_plan_note({}, o)}</p>
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
-          <NativeSelect
+          <ChoiceField<PlanChoices['optional']>
             aria-label={m.package_plan_title({}, o)}
+            className="w-fit"
             value={choices.optional}
-            onChange={(event) => change({ optional: event.target.value as PlanChoices['optional'] })}
-          >
-            <NativeSelectOption value="none">{m.package_plan_required({}, o)}</NativeSelectOption>
-            <NativeSelectOption value="recommended">{m.package_plan_recommended({}, o)}</NativeSelectOption>
-            <NativeSelectOption value="all">{m.package_plan_all({}, o)}</NativeSelectOption>
-          </NativeSelect>
+            disabled={busy}
+            onValueChange={(optional) => change({ optional })}
+            items={[
+              { value: 'none', label: m.package_plan_required({}, o) },
+              { value: 'recommended', label: m.package_plan_recommended({}, o) },
+              { value: 'all', label: m.package_plan_all({}, o) },
+            ]}
+          />
           <label className="flex gap-2 items-center text-sm">
             <input
               type="checkbox"
@@ -246,27 +249,25 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         {pins.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium">{m.package_plan_pins({}, o)}</legend>
-            {pins.map((id) => (
-              <label className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere" key={id}>
-                <bdi>{optionName(id)}</bdi>
-                <NativeSelect
-                  value={choices.pins[id] ?? ''}
-                  onChange={(event) => choose('pins', id, event.target.value || undefined)}
-                >
-                  <NativeSelectOption value="">{m.package_plan_auto({}, o)}</NativeSelectOption>
-                  {previous?.candidates
-                    .filter((item) => item.packageId === id)
-                    .map((row) => (
-                      <NativeSelectOption key={row.releaseId} value={row.releaseId}>
-                        {optionName(row.releaseId)}
-                      </NativeSelectOption>
-                    ))}
-                  {choices.pins[id] && !previous?.candidates.some((item) => item.releaseId === choices.pins[id]) && (
-                    <NativeSelectOption value={choices.pins[id]}>{optionName(choices.pins[id]!)}</NativeSelectOption>
-                  )}
-                </NativeSelect>
-              </label>
-            ))}
+            {pins.map((id) => {
+              const pin = choices.pins[id];
+              const releases =
+                previous?.candidates.filter((item) => item.packageId === id).map((item) => item.releaseId) ?? [];
+              if (pin && !releases.includes(pin)) releases.push(pin);
+              return (
+                <ChoiceField
+                  key={id}
+                  label={<bdi className="wrap-anywhere">{optionName(id)}</bdi>}
+                  value={pin ?? ''}
+                  disabled={busy}
+                  onValueChange={(value) => choose('pins', id, value || undefined)}
+                  items={[
+                    { value: '', label: m.package_plan_auto({}, o) },
+                    ...releases.map((value) => ({ value, label: optionName(value) })),
+                  ]}
+                />
+              );
+            })}
           </fieldset>
         )}
       </fieldset>

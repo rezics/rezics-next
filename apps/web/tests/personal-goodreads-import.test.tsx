@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { afterEach, expect, mock, test } from 'bun:test';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { createKernelClient } from '@rezics/client';
@@ -16,7 +17,11 @@ for (const [key, value] of Object.entries({
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
-  HTMLSelectElement: window.HTMLSelectElement,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  ResizeObserver: window.ResizeObserver,
   Element: window.Element,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
@@ -141,12 +146,6 @@ async function chooseEdition(row: HTMLElement, id: string) {
   await act(async () => control.click());
 }
 
-async function select(element: HTMLSelectElement, value: string) {
-  await act(async () => {
-    element.value = value;
-    element.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
 async function upload(file = new window.File([csv], 'example.csv', { type: 'text/csv' })) {
   const input = host().querySelector<HTMLInputElement>('input[type=file]')!;
   await act(async () => {
@@ -257,14 +256,14 @@ test('preview and pagination read only, then one exact edition and independently
     options.map((id) => 'Quiet Orbit · ' + shortenIdentifier(id, options)),
   );
   await chooseEdition(rows[0], editionOne);
-  await select(rows[0].querySelector('select')!, 'reading');
+  await chooseSelect(selectTrigger(rows[0]), 'reading');
   await chooseEdition(rows[0], editionTwo);
   const details = rows[0].querySelector<HTMLAnchorElement>(`a[href*="${editionTwo}"]`)!;
   expect(details.getAttribute('href')).toContain(editionTwo);
   expect(details.target).toBe('_blank');
-  const status = rows[0].querySelector('select')!;
-  expect(status.value).toBe('');
-  await select(status, 'reading');
+  const status = selectTrigger(rows[0]);
+  expect(selectValue(status)).toBe('');
+  await chooseSelect(status, 'reading');
   await click(m.library_goodreads_review_choice(), rows[0]);
   expect(review.mock.calls[0]?.[0]).toEqual({ rowToken: 'first-row', targetId: editionTwo, state: 'reading' });
   expect(apply).not.toHaveBeenCalled();
@@ -288,7 +287,7 @@ test('an uncertain confirmation freezes the original command until the same retr
   await upload();
   const row = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
   await chooseEdition(row, editionTwo);
-  await select(row.querySelector('select')!, 'reading');
+  await chooseSelect(selectTrigger(row), 'reading');
   await click(m.library_goodreads_review_choice(), row);
   await click(m.library_anilist_continue_confirm());
   await click(m.library_goodreads_apply());
@@ -336,7 +335,7 @@ test('two source rows cannot confirm the same exact edition together', async () 
 
   for (const row of host().querySelectorAll<HTMLElement>('li[aria-labelledby]')) {
     await chooseEdition(row, editionTwo);
-    await select(row.querySelector('select')!, 'reading');
+    await chooseSelect(selectTrigger(row), 'reading');
     await click(m.library_goodreads_review_choice(), row);
   }
   expect(review).toHaveBeenCalledTimes(1);
@@ -368,7 +367,7 @@ test('a conflict on retry requires a fresh preview of the same page before revie
   await upload();
   const row = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
   await chooseEdition(row, editionTwo);
-  await select(row.querySelector('select')!, 'reading');
+  await chooseSelect(selectTrigger(row), 'reading');
   await click(m.library_goodreads_review_choice(), row);
   await click(m.library_anilist_continue_confirm());
   await click(m.library_goodreads_apply());
@@ -384,7 +383,7 @@ test('a conflict on retry requires a fresh preview of the same page before revie
   const observed = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
   await chooseEdition(observed, editionTwo);
   expect(observed.textContent).toContain(m.library_goodreads_existing({ state: 'Reading' }));
-  expect(observed.querySelectorAll('select')).toHaveLength(0);
+  expect(observed.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(0);
   expect(button(m.library_anilist_continue_confirm()).disabled).toBe(true);
   expect(apply).toHaveBeenCalledTimes(2);
 });
@@ -460,7 +459,7 @@ test('only a complete matching receipt settles a confirmation and a failed retur
   await upload();
   const row = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
   await chooseEdition(row, editionTwo);
-  await select(row.querySelector('select')!, 'reading');
+  await chooseSelect(selectTrigger(row), 'reading');
   await click(m.library_goodreads_review_choice(), row);
   expect(host().textContent).toContain(m.rw_portability_reviewed({ count: 1 }));
   await click(m.library_anilist_continue_confirm());

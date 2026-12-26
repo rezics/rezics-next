@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -205,19 +205,16 @@ export function CopyInventoryFilters({
         <div className="min-w-0 space-y-2 sm:col-span-2 @min-[42rem]/copies:col-span-1">
           <Field>
             <FieldLabel htmlFor={modeId}>{m.library_copy_location()}</FieldLabel>
-            <NativeSelect
+            <ChoiceField<'all' | 'exact' | 'unassigned'>
               id={modeId}
               value={mode}
-              className="w-full min-w-0"
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (next === 'all' || next === 'exact' || next === 'unassigned') setMode(next);
-              }}
-            >
-              <NativeSelectOption value="all">{m.library_copy_filter_any()}</NativeSelectOption>
-              <NativeSelectOption value="exact">{exactMatch[getLocale()]}</NativeSelectOption>
-              <NativeSelectOption value="unassigned">{m.catalogue_terms_absent()}</NativeSelectOption>
-            </NativeSelect>
+              onValueChange={setMode}
+              items={[
+                { value: 'all', label: m.library_copy_filter_any() },
+                { value: 'exact', label: exactMatch[getLocale()] },
+                { value: 'unassigned', label: m.catalogue_terms_absent() },
+              ]}
+            />
           </Field>
           {mode === 'unassigned' ? <input type="hidden" name="locationState" value="unassigned" /> : null}
           {mode === 'exact' ? (

@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { lazy, Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -338,7 +339,7 @@ export const SettingsReadingJourney: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Back to settings' }));
 
     await userEvent.click(await canvas.findByRole('tab', { name: 'Pages' }));
-    await userEvent.selectOptions(
+    await chooseSelectValue(
       canvas.getByRole('combobox', { name: 'Page to configure or preview' }),
       'guides/read-classics',
     );

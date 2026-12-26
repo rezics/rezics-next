@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -376,18 +376,17 @@ function ScreenFactSources({
       <div className="min-w-0 space-y-3 py-3">
         {selected && (
           <>
-            <NativeSelect
-              className="w-full sm:max-w-sm"
+            <ChoiceField
+              className="sm:max-w-sm"
               aria-label={m.sources_by_fact({}, o)}
               value={selected.field.property}
-              onChange={(event) => setProperty(event.currentTarget.value)}
-            >
-              {fields.map(({ field }) => (
-                <NativeSelectOption key={field.property} value={field.property} lang={field.label.lang ?? undefined}>
-                  {fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={setProperty}
+              items={fields.map(({ field }) => ({
+                value: field.property,
+                lang: field.label.lang ?? undefined,
+                label: fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text,
+              }))}
+            />
             <ul role="list" className="grid min-w-0 gap-3">
               {selected.statements.map((statement) => (
                 <li key={statement.id}>{render(selected.field, statement)}</li>

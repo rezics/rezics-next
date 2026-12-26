@@ -31,7 +31,7 @@ export function PageChoice({
       <ChoiceField
         ref={trigger}
         aria-label={m.library_shelf_address_cursor()}
-        className="ui-control-sm w-fit border-transparent bg-transparent px-1.5 font-medium tabular-nums hover:bg-muted max-[23rem]:text-[13px]"
+        className="ui-control-sm w-fit border-transparent bg-transparent px-1.5 font-medium tabular-nums hover:bg-muted max-sm:gap-0.5 max-sm:px-0.5 max-[23rem]:text-[13px]"
         value={String(current)}
         disabled={disabled}
         items={pages.map((page) => ({ value: String(page), label: label(page) }))}
