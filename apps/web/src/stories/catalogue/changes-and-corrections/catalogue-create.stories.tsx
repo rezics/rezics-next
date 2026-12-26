@@ -4,8 +4,9 @@ import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useMemo } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { useEffect, useMemo } from 'react';
+import { imageFile, modelFile } from './asset-intake-files';
 import { RelatedWorkCreate } from '../../../features/catalogue/related-work-handoff-view';
 import { catalogueIntakeFixture } from './catalogue-create-fixture';
 import { clearMangaStory, selectMangaStory } from '../../../kernel/fake/catalogue-manga-profile';
@@ -19,18 +20,22 @@ import { PageStory, PatternStory } from '../../page';
 function CreateStory({
   scenario = 'ready',
   refreshUnavailable = false,
+  onFixture,
   guard,
 }: {
+  onFixture?: (fixture: ReturnType<typeof catalogueIntakeFixture>) => void;
   scenario?: CreateScenario;
   refreshUnavailable?: boolean;
   guard?: 'gate' | 'outage' | 'long' | 'matches' | 'series';
   editor?: string;
+  example?: 'model' | 'sprite' | 'art';
 }) {
   const locale = getLocale();
   const fixture = useMemo(
     () => catalogueIntakeFixture(scenario, locale, refreshUnavailable, guard),
     [scenario, locale, refreshUnavailable, guard],
   );
+  useEffect(() => onFixture?.(fixture), [fixture, onFixture]);
   return (
     <PatternStory path="/catalogue/new" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <AppShell>
@@ -119,6 +124,137 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   return canvas;
 }
+
+const observeCreation = () => fn<(fixture: ReturnType<typeof catalogueIntakeFixture>) => void>();
+
+async function assetDraft(canvasElement: HTMLElement, kind: 'model' | 'sprite' | 'art') {
+  const canvas = within(canvasElement);
+  const page = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await canvas.findByRole('button', { name: m.rw_catalogue_asset_version() }));
+  const name = kind === 'model' ? 'Tide surface' : kind === 'sprite' ? 'Beacon frames' : 'Beacon illustration';
+  await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), name + ' 1.2');
+  await checkIdentity(canvas);
+
+  const file = await canvas.findByLabelText(m.asset_intake_choose());
+  const open = async (example: File) => {
+    await userEvent.upload(file, example);
+    const panel = await page.findByRole('dialog', { name: m.asset_intake_review() });
+    const form = within(panel);
+    await form.findByRole('button', { name: m.asset_intake_apply() });
+    await expect(panel).not.toHaveTextContent('private');
+    return form;
+  };
+  const closed = () => waitFor(() => expect(page.queryByRole('dialog', { name: m.asset_intake_review() })).toBeNull());
+  if (kind === 'model') {
+    const warning = await open(modelFile(true));
+    await expect(warning.getByRole('alert')).toHaveTextContent(m.asset_intake_outside());
+    await expect(warning.getByRole('alert')).toHaveTextContent(m.asset_intake_extension());
+    await userEvent.click(warning.getByRole('button', { name: m.action_cancel() }));
+    await closed();
+    await expect(canvas.queryByRole('textbox', { name: m.correction_amount() })).toBeNull();
+  }
+  const panel = await open(kind === 'model' ? modelFile() : imageFile(kind === 'sprite'));
+  await expect(panel.queryByRole('alert')).toBeNull();
+  if (kind === 'model') {
+    await expect(panel.getByText(m.asset_intake_model())).toBeVisible();
+    await expect(panel.getByText('30048')).toBeVisible();
+  }
+  await userEvent.type(panel.getByRole('textbox', { name: m.asset_intake_version() }), '1.2');
+  await expect(panel.queryByRole('textbox', { name: m.asset_media_cols() })).toBeNull();
+  if (kind === 'sprite') {
+    const type = panel.getAllByRole('combobox').find((item) => item.textContent?.includes(m.rw_catalogue_code_art()))!;
+    await chooseSelectOptionByName(type, m.rw_catalogue_code_sprite());
+    await userEvent.type(panel.getByRole('textbox', { name: m.asset_media_cols() }), '4');
+    await expect(panel.getByRole('button', { name: m.asset_intake_apply() })).toBeDisabled();
+    await userEvent.type(panel.getByRole('textbox', { name: m.asset_media_rows() }), '2');
+    await expect(panel.getByRole('status')).toHaveTextContent(m.asset_search_cell({ width: 32, height: 32 }));
+    await chooseSelectOptionByName(panel.getByRole('combobox', { name: m.asset_search_format() }), 'PNG');
+  }
+  return { canvas, panel, closed, open, name };
+}
+
+export const AssetFileDetails: Story = {
+  name: 'Review local model or image details',
+  args: { example: 'sprite' },
+  argTypes: { example: { control: 'select', options: ['sprite', 'model', 'art'] } },
+  play: async ({ canvasElement, args }) => {
+    await assetDraft(canvasElement, args.example ?? 'sprite');
+  },
+};
+
+function assetJourney(kind: 'model' | 'sprite' | 'art'): Story {
+  return {
+    tags: ['!dev', 'interaction'],
+    args: { onFixture: observeCreation() },
+    play: async ({ canvasElement, args }) => {
+      const { canvas, panel, closed, open, name } = await assetDraft(canvasElement, kind);
+      const observed = args.onFixture as ReturnType<typeof observeCreation>;
+      const posts = () => observed.mock.calls.at(-1)![0].calls.filter((call) => call.method === 'POST');
+      await userEvent.click(panel.getByRole('button', { name: m.asset_intake_apply() }));
+      await closed();
+      const amounts = canvas.getAllByRole('textbox', { name: m.correction_amount() });
+      const digits = kind === 'model' ? ['30048'] : kind === 'sprite' ? ['128', '64', '4', '2'] : ['128', '64'];
+      await expect(amounts.map((input) => (input as HTMLInputElement).value)).toEqual(digits);
+      for (const [index, amount] of amounts.entries()) {
+        await expect(amount).toHaveAttribute('inputmode', 'numeric');
+        await userEvent.clear(amount);
+        await userEvent.type(amount, digits[index]!);
+      }
+      if (kind === 'model') {
+        const conflict = await open(imageFile(true));
+        await expect(conflict.getByRole('alert')).toHaveTextContent(m.asset_intake_blocked());
+        await expect(conflict.getByRole('button', { name: m.asset_intake_apply() })).toBeDisabled();
+        await userEvent.click(conflict.getByRole('button', { name: m.action_cancel() }));
+        await closed();
+      }
+      await reviewDraft(canvas);
+      const review = canvas.getByRole('region', { name: m.catalogue_create_review_title() });
+      await expect(review).not.toHaveTextContent('private');
+      await expect(review).toHaveTextContent(
+        kind === 'model' ? 'GLB (glTF) · model/gltf-binary' : kind === 'sprite' ? 'PNG' : 'PNG · image/png',
+      );
+      await expect(posts()).toHaveLength(0);
+      await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      const statement = (id: string, content: unknown) => [
+        { property: { id }, value: { type: 'value', content }, qualifiers: [], references: [], rank: 'normal' },
+      ];
+      const count = (id: string, amount: string, unit = '1') => statement(id, { amount, unit });
+      const pixel = 'https://rezics.com/vocab/pixel';
+      const body = posts()[0]!.body;
+      await expect(body).toEqual({
+        type: 'rezics:AssetVersion',
+        labels: { en: name + ' 1.2' },
+        descriptions: {},
+        aliases: {},
+        statements: {
+          'rezics:assetKind': statement('rezics:assetKind', kind),
+          'schema:encodingFormat': statement(
+            'schema:encodingFormat',
+            kind === 'model' ? 'model/gltf-binary' : kind === 'sprite' ? 'PNG' : 'image/png',
+          ),
+          'rezics:versionLabel': statement('rezics:versionLabel', '1.2'),
+          ...(kind === 'model'
+            ? { 'rezics:triangleCount': count('rezics:triangleCount', '+30048') }
+            : {
+                'rezics:pixelWidth': count('rezics:pixelWidth', '+128', pixel),
+                'rezics:pixelHeight': count('rezics:pixelHeight', '+64', pixel),
+              }),
+          ...(kind === 'sprite'
+            ? {
+                'rezics:spriteColumns': count('rezics:spriteColumns', '+4'),
+                'rezics:spriteRows': count('rezics:spriteRows', '+2'),
+              }
+            : {}),
+        },
+      });
+    },
+  };
+}
+export const LocalModel = assetJourney('model');
+export const LocalSprite = assetJourney('sprite');
+export const LocalIllustration = assetJourney('art');
 
 export const Ready: Story = {
   render: () => (
