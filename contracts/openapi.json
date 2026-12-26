@@ -172477,6 +172477,16 @@
           },
           {
             "in": "query",
+            "name": "titleContains",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "titlePrefix",
             "required": false,
             "schema": {
