@@ -2,24 +2,49 @@
 
 import { Button } from '@rezics/ui/shadcn/button';
 import { LocateFixed } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { RichTextEditorLabels } from './editor-labels.ts';
 import { imageTypes, type UploadAttachment, type UploadAttachmentActions } from './editor-uploads.ts';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
+
+export function EditorUploadLocation({
+  label,
+  editable,
+  onLocate,
+}: {
+  label: string;
+  editable: boolean;
+  onLocate: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="pointer-coarse:size-11"
+      title={label}
+      aria-label={label}
+      disabled={!editable}
+      onClick={onLocate}
+    >
+      <LocateFixed aria-hidden="true" />
+    </Button>
+  );
+}
 
 export function EditorUploadControls({
   entry,
   labels,
   editable,
   actions,
-  onLocate,
+  location,
   onReturn,
 }: {
   entry: UploadAttachment;
   labels: RichTextEditorLabels;
   editable: boolean;
   actions: UploadAttachmentActions;
-  onLocate: () => void;
+  location: ReactNode;
   onReturn: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -39,18 +64,7 @@ export function EditorUploadControls({
       <p role={failed ? 'alert' : 'status'} aria-label={status} className="min-w-0 flex-1 wrap-break-word text-sm">
         {status} <bdi>{entry.file.name}</bdi>
       </p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="pointer-coarse:size-11"
-        title={labels.uploadLocation ?? productControlLabels.uploadLocation}
-        aria-label={labels.uploadLocation ?? productControlLabels.uploadLocation}
-        disabled={!editable}
-        onClick={onLocate}
-      >
-        <LocateFixed aria-hidden="true" />
-      </Button>
+      {location}
       {failed ? (
         <div className="col-span-full flex min-w-0 flex-wrap gap-1">
           <Button

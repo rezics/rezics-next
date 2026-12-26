@@ -321,7 +321,7 @@ export function ExtensionRollbackAction({
   return (
     <div className="grid gap-2 justify-items-start">
       <Button
-        variant="outline"
+        variant={extension.revocation ? 'default' : 'outline'}
         size="sm"
         disabled={disabled}
         ref={trigger}
@@ -341,10 +341,9 @@ export function ExtensionRollbackAction({
             Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Launcher profile?
           </h4>
           <p>
-            This replaces {manifest.name} {manifest.version} and its settings with the saved copy. It keeps the
-            extension
-            {extension.enabled ? ' enabled' : ' disabled'} and leaves games and mods alone. This uses the only saved
-            copy.
+            This replaces {manifest.name} {manifest.version} and its settings with {rollback.version} and its saved
+            settings. Your preference stays {extension.enabled ? 'enabled' : 'disabled'}. This uses the only saved copy
+            and leaves games and mods alone.
           </p>
           <Origin source={rollback.source} />
           <Permissions review={rollback.permissions} comparing />

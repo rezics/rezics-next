@@ -11,7 +11,7 @@ import {
   violations,
 } from './statement-edit-application';
 import type { EditorRead, StatementInput } from './statement-editor-contract';
-import type { FactDraft, FactResult, FactsCurrent } from './subject-facts';
+import { stageFact, type FactDraft, type FactResult, type FactsCurrent } from './subject-facts';
 
 export type CountChange = {
   property: string;
@@ -40,6 +40,33 @@ export function isBookCount(read: FactsCurrent, property: string) {
     read.release.types[read.public.subject.type]?.properties.includes(property) === true &&
     bookCountDefinition(property, read.release.properties[property])
   );
+}
+
+// Start from the visible selection so ordinary review and expectedCandidate still apply.
+// A different figure does not inherit citations for the previous one.
+export function stageCountEstimate(read: FactsCurrent, property: string, amount: number) {
+  if (!isBookCount(read, property) || !Number.isSafeInteger(amount) || amount < 0) return null;
+  const selected = read.public.subject.statements[property] ?? [];
+  if (selected.length > 1) return null;
+  const draft = stageFact(read, property, selected[0]?.id ?? null);
+  if (!draft) return null;
+  draft.countChange = 'set';
+  const value = draft.statement.value;
+  const current = value.type === 'value' ? value.content : undefined;
+  if (
+    current &&
+    typeof current === 'object' &&
+    'unit' in current &&
+    current.unit === '1' &&
+    'amount' in current &&
+    typeof current.amount === 'string' &&
+    /^\+?\d+$/.test(current.amount) &&
+    Number(current.amount) === amount
+  )
+    return draft;
+  draft.statement.value = { type: 'value', content: { amount: `+${amount}`, unit: '1' } };
+  draft.statement.references = [];
+  return draft;
 }
 
 /** An absent field and a zero-valued statement have different preconditions. Never rebase silently. */
