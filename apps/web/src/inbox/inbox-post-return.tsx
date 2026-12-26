@@ -40,7 +40,7 @@ export function useInboxPostReturn() {
       }}
     >
       <ArrowLeft aria-hidden="true" className="shrink-0 rtl:rotate-180" />
-      {origin === 'detail' ? m.inbox_notice_detail_heading() : m.inbox_notice_back()}
+      {origin === 'detail' ? m.inbox_notice_back_to_detail() : m.inbox_notice_back()}
     </Button>
   );
 }

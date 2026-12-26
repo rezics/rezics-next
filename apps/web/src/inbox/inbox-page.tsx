@@ -317,7 +317,7 @@ export function InboxRows({
                 href={noticeDetailHref(item.id)}
               >
                 <Info aria-hidden="true" className="size-4 shrink-0" />
-                {m.inbox_notice_detail_link()}
+                {m.inbox_notice_detail_heading()}
               </a>
             ) : null;
           const options = reason || details;
@@ -1880,7 +1880,7 @@ export function ViewerInboxPage({
                         id={`${boundaryId}-cutoff`}
                         className="w-full text-sm text-muted-foreground wrap-anywhere sm:w-auto sm:max-w-sm"
                       >
-                        {m.inbox_triage_mark_help()}
+                        {cursor === undefined ? m.inbox_triage_mark_help() : m.inbox_triage_mark_older_help()}
                       </span>
                     </>
                   ) : null}

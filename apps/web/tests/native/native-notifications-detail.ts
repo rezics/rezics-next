@@ -30,7 +30,7 @@ export async function followAcknowledgedMention(
   const options = row.locator('details[data-inbox-reason] > summary');
   await options.focus();
   await page.keyboard.press('Enter');
-  const details = row.getByRole('link', { name: 'Details', exact: true });
+  const details = row.getByRole('link', { name: 'Notification details', exact: true });
   await browserExpect(details).toBeVisible();
   await details.focus();
   await page.keyboard.press('Enter');

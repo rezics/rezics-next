@@ -87,14 +87,14 @@ export const Mixed: Story = {
     const disclosure = reason.querySelector('summary')!;
     await userEvent.click(disclosure);
     await expect(reason.open).toBe(true);
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveAttribute(
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveAttribute(
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
     await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
     disclosure.focus();
     await userEvent.tab();
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveFocus();
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus();
     await userEvent.tab();
     await expect(
       entry.getByRole('link', {
@@ -267,7 +267,7 @@ export const UnreadReturn: Story = {
     const first = list.querySelector<HTMLElement>('[data-unread="true"]')!;
     await userEvent.click(view.getByRole('button', { name: m.rwtriage_first() }));
     await expect(first).toHaveFocus();
-    const details = { name: m.inbox_notice_detail_link() };
+    const details = { name: m.inbox_notice_detail_heading() };
     await userEvent.click(first.querySelector('details[data-inbox-reason] summary')!);
     await userEvent.click(within(first).getByRole('link', details));
     await view.findByRole('heading', { level: 1, name: recordedThread.thread.title });
