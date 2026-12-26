@@ -5104,6 +5104,8 @@
   "following_mix_hide_pins": "Als angeheftet markierte Diskussionen ausblenden",
   "following_mix_no_match": "Keine Diskussion auf dieser Seite entspricht deinen Filtern.",
   "following_mix_rule": "Filter für {realm}",
+  "following_navigation_more": "In „{kind}“ gibt es eine weitere Seite.",
+  "following_navigation_next_kind": "Nächste Seite · {kind}",
   "following_navigation_previous": "Vorherige Seite",
   "following_navigation_recover_removal": "Schließe die aktuelle Änderung ab oder versuche es erneut, bevor du die Seite wechselst.",
   "following_navigation_unavailable": "Die nächste Following-Seite ist nicht verfügbar, weil dieser Seitenlink nicht mehr gültig ist.",
