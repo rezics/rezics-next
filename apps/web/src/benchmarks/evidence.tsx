@@ -1,5 +1,5 @@
 import { websiteSignInHref } from '../session/return-target';
-import { cohortKey } from '@rezics/document/benchmarks';
+import { cohortKey } from '@rezics/document/benchmark-tasks';
 import { ExportAnswers } from './conversation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import type {
@@ -8,19 +8,9 @@ import type {
   BenchmarkEvidence,
   BenchmarkRanking,
   BenchmarkRun,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { originName, Remove, SourceLink } from './evidence-controls';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { useState } from 'react';
@@ -29,55 +19,6 @@ import { SubjectLink, type Labels } from '../subject/public-labels';
 import { columns, date, help, href, link, number, prose, row, type Send } from './shared';
 
 type Model = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
-type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string; report?: boolean };
-export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
-  const [open, setOpen] = useState(false);
-  const title = report ? m.benchmark_withdraw_report() : entryId ? m.benchmark_retract() : m.benchmark_withdraw();
-  return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={locked} />}>{title}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {report
-              ? m.benchmark_withdraw_report_help()
-              : entryId
-                ? m.benchmark_retract_help()
-                : m.benchmark_withdraw_help()}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={locked}
-            onClick={() => {
-              setOpen(false);
-              send(
-                report
-                  ? { kind: 'withdrawReport', id }
-                  : entryId
-                    ? { kind: 'retract', id, entryId }
-                    : { kind: 'withdraw', id },
-              );
-            }}
-          >
-            {title}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-export function originName(origin: Model['origin']) {
-  return origin === 'platform'
-    ? m.benchmark_platform()
-    : origin === 'external'
-      ? m.benchmark_external()
-      : m.benchmark_declared();
-}
 export function conditions({ settings }: Model) {
   return (
     m.benchmark_temperature() +
@@ -149,19 +90,6 @@ function Output({ text, type }: { text: string; type: BenchmarkDetail['outputTyp
       )}
     </div>
   );
-}
-
-export function SourceLink({ url }: { url: string | undefined }) {
-  const source = catalogueWebUrl(url);
-  return source?.protocol === 'https:' ? (
-    <a className={link + ' min-w-0 justify-self-start'} target="_blank" rel="noopener noreferrer" href={source.href}>
-      {m.candidate_source()} ·{' '}
-      <bdi className="min-w-0 wrap-anywhere" dir="ltr">
-        {source.href}
-      </bdi>{' '}
-      ↗
-    </a>
-  ) : null;
 }
 
 function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?: Labels }) {

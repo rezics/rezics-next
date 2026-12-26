@@ -178,8 +178,12 @@ export function parseCanonicalChapterHref(href: string) {
   if (!visit.success) return;
   const { catalogueId, locale, search } = visit.output;
   const chapter = exactChapter(search);
-  if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search))
-    return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
+  if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search)) {
+    // Rebuilding a reader address must preserve canonical parameter order
+    // before appending the private return trail.
+    const input: HostedBookVisitInput = { catalogueId, locale, search: chapter.search };
+    return { input, release: chapter.search.release, selection: chapter.selection };
+  }
 }
 
 /** Only the Reader's public, exact link can be copied into Knowledge or a catalogue statement. */

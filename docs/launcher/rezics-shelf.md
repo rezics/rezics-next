@@ -56,7 +56,7 @@ Subject has its own button. **Request next page** keeps the account and uses its
 
 **Use browser only** opens the Web Library without authorizing a desktop session. In that mode or
 with a development mock, **Request access** starts a separate, short-lived shelf approval for one page.
-Each additional page needs its own code. The [headless host](../../apps/launcher/README.md#headless-launcher-host)
+Each additional page needs its own code. The [headless host](../../apps/launcher/host.md)
 also keeps its own one-command credential.
 
 **Cancel request** stops a pending read. **Clear shelf**, leaving the view, disconnecting or changing
@@ -73,7 +73,7 @@ both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main
 issuer `/device` address. Neither code travels in that URL.
 
 An access token lasts up to five minutes and stays in memory. Each device grant has a new P-256 key.
-Launcher signs a fresh [DPoP proof](../../services/auth/README.md#device-authorization) for each issuer request
+Launcher signs a fresh [DPoP proof](../../services/auth/device-authorization.md#device-authorization) for each issuer request
 and protected API call. Only an explicitly remembered device stores its private signing key and rotating
 refresh credential in the profile's `rezics-device.vault`. The whole record is protected by Electron
 safeStorage and bound to the profile, issuer and API origins. Linux requires a supported protected

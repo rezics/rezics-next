@@ -29,7 +29,6 @@ import { startTrail, type PageMove, type PageTrail } from '../../search/visited-
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
-import { admittedFeedWorkId } from '../feed/home-work-library/contract';
 import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -44,6 +43,7 @@ import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
 import { positionKey } from '../../feeds/position-key';
 import { SidebarContext } from '../../shell/sidebar-controls';
 import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
+import { graphemePrefix } from '../../threads/prose-prefix';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -67,6 +67,7 @@ import {
   followingEntryForReader,
   previousFeedPage,
   homeReplay,
+  incompleteHomeSource,
   type FeedBatch,
   type FeedPosition,
   HOME_FEED_BATCHES,
@@ -81,6 +82,10 @@ import {
   type FeedWindow,
   type HomeFeedResult,
 } from './home-feed-read';
+
+function idleHome() {
+  return !document.hidden && !globalThis.window.scrollY && document.activeElement === document.body;
+}
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
@@ -387,7 +392,7 @@ export function HomeFeed({
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
         '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
-        '[data-slot="post-image-gallery"] a, a[data-collection-return-key]',
+        'a[data-slot="feed-open-subject"], [data-feed-work-authors] a, .feed-passage a, a[data-collection-return-key]',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
@@ -403,7 +408,8 @@ export function HomeFeed({
       : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
-    if (link.dataset.contentItemLink === 'home-activity') tuning.learn(item);
+    if (link.dataset.contentItemLink === 'home-activity' || link.dataset.slot === 'feed-open-subject')
+      tuning.learn(item);
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
       returnReading.set(router, {
@@ -461,9 +467,7 @@ export function HomeFeed({
   );
   const replay =
     bindings?.snapshot.replay ?? (batches[0] && !batches[0].input.cursor ? homeReplay(batches[0].result) : undefined);
-  const incomplete = batches.find((batch) =>
-    Object.values(batch.result.page.sources).some((state) => state === 'preparing' || state === 'unavailable'),
-  );
+  const incomplete = batches.find((batch) => incompleteHomeSource(batch.result.page));
   const sources = incomplete?.result.page.sources ?? page?.sources;
 
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
@@ -516,12 +520,7 @@ export function HomeFeed({
         'label' in summary
           ? (summary.authors?.map(({ label }) => label.value) ?? [])
           : [author?.displayName || (author?.handle ? '@' + author.handle : '')].filter(Boolean);
-      const source =
-        item.source === 'following'
-          ? m.home_card_source_following({}, options)
-          : item.source === 'continue'
-            ? m.home_card_source_continue({}, options)
-            : m.home_card_source_discovery({}, options);
+      const progress = item.source === 'continue' ? m.home_card_source_continue({}, options) : undefined;
       return {
         id: item.id,
         title: homeFeedTitle(item, locale),
@@ -529,8 +528,8 @@ export function HomeFeed({
         group: item.source + ':' + (bylines[0] || item.key.kind),
         bylines,
         ...(bylines[0] && { topic: bylines[0] }),
-        reason: [source, label, bylines[0]].filter(Boolean).join(' · '),
-        detail: (feedTuningText(item) ?? '').slice(0, 500),
+        reason: [progress, bylines[0]].filter(Boolean).join(' · ') || label,
+        detail: graphemePrefix(feedTuningText(item) ?? '', 500),
       };
     },
   });
@@ -577,9 +576,11 @@ export function HomeFeed({
   });
   const readingSession = useFeedContinuity({
     scope:
-      mounted && displayed && bindings && (signedIn ? reader : signedOut)
+      mounted && displayed && bindings && (signedIn ? reader : signedOut || incomplete)
         ? readingScope(locale, reader, tabId, displayed)
         : undefined,
+    // The public route can recover even when session discovery is down. Do not touch a reader's saved places.
+    persist: signedIn || signedOut,
     root: boundary,
     position: { cursor: displayed?.cursor, trail },
     rowAttribute: 'data-feed-id',
@@ -598,15 +599,15 @@ export function HomeFeed({
     })),
     order: selection,
     onOrder: setOrder,
-    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (signedIn ? readerReady : signedOut),
-    paused: filtersOpen || !!incomplete,
+    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
+    paused: filtersOpen,
     returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
     busy: busy || appending || !!refreshing || !!retryBatch,
     denied: result.state === 'denied' || result.state === 'auth' || result.state === 'closed',
-    readHead: async (signal) => {
+    readHead: async (signal, unseen) => {
       if (!bindings || !input) return;
       const head = await bindings.read(atPosition(input), signal);
-      if (signal.aborted || bindings.window.snapshot() !== bindings.snapshot) return;
+      if (signal.aborted || document.hidden || bindings.window.snapshot() !== bindings.snapshot) return;
       if (head.state !== 'ready') {
         if (head.state === 'auth' || head.state === 'denied' || head.state === 'closed' || head.code === 'not_found') {
           bindings.window.retire(head, input);
@@ -614,7 +615,9 @@ export function HomeFeed({
         }
         return;
       }
-      if (Object.values(head.page.sources).some((state) => state === 'preparing' || state === 'unavailable')) return;
+      const pending = incompleteHomeSource(head.page);
+      if (pending) return pending === 'preparing' ? 'unchanged' : undefined;
+      if (unseen && idleHome() && bindings.window.recoverHead(bindings.snapshot, head)) return 'unchanged';
       return tuning.visibleIds(head.page.feedItems);
     },
     move: (place, latest) => onVisit?.(place, latest),
@@ -716,7 +719,6 @@ export function HomeFeed({
     resultMessages.sparse = m.feeds_tune_filtered();
   }
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
     if (!displayed || !onPage || advancing.current || stale || appending || refreshing || retryBatch) return;
     advancing.current = { button, selection: requestKey, previous: new Set() };
@@ -908,7 +910,6 @@ export function HomeFeed({
               key={requestIdentity(batch.input)}
               batch={batch}
               items={group}
-              lead={lead}
               signedIn={signedIn}
               signedOut={signedOut}
               stale={
@@ -1513,7 +1514,7 @@ export function HomeFeedConsumer({
   useEffect(() => {
     if (seed.current === initial) return;
     seed.current = initial;
-    if (!signedIn) window.adoptSeed(initial);
+    if (!signedIn) window.adoptSeed(initial, idleHome());
   }, [initial, signedIn, window]);
   useEffect(() => {
     if (tabs.waiting) return;
@@ -1612,7 +1613,12 @@ export function HomeFeedConsumer({
           return;
         }
         if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {
-          if (snapshot.refreshFailure || result.state !== 'ready') retry();
+          if (
+            snapshot.refreshFailure ||
+            result.state !== 'ready' ||
+            (!result.page.feedItems.length && incompleteHomeSource(result.page))
+          )
+            retry();
           return;
         }
         const { cursor: _cursor, ...selection } = snapshot.input;

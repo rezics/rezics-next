@@ -40,7 +40,7 @@ own `GET /v1/realms/{id}/members/me`. An accepted request alone cannot establish
 
 If startup fails before the driver, record the first diagnostic and that no persona was provisioned.
 Distinguish [shared admission](../../development/stack/walks.md#walk-stacks) from
-[Auth startup](../../../services/auth/README.md#cost-complete-stack-startup-coordination). If the
+[Auth startup](../../../services/auth/website.md#complete-stack-startup-coordination). If the
 website bearer receives `401 invalid_credentials` from Kernel, mark J05, J10, J11, J15, J16, J17 and J19
 unreached where they depend on that bearer. Continue Auth-only and anonymous reads. Record the ending cause for every unobserved
 case after an interruption.
@@ -97,14 +97,14 @@ revocation response caused the uncertainty, the capture attributes it to revocat
 The admitted ordinary Auth walk can record the last native revocation stage and allowlisted provider result from
 that exact response. Its loopback diagnostic does not enter the public response contract or carry request values.
 
-[Guarded recovery](../../../services/auth/README.md#guarded-human-recovery),
-[trusted account effects](../../../services/auth/README.md#trusted-account-effects),
-[website endpoints](../../../services/auth/README.md#endpoints) and
-[source diagnostics](../../../services/auth/README.md#source-diagnostic-emission) retain native behaviour and authority.
+[Guarded recovery](../../../services/auth/recovery.md#guarded-human-recovery),
+[trusted account effects](../../../services/auth/effects.md#trusted-account-effects),
+[website endpoints](../../../services/auth/website.md#endpoints) and
+[source diagnostics](../../../services/auth/diagnostics.md#source-diagnostic-emission) retain native behaviour and authority.
 
 Use real Auth and Access recovery with private initial fencing and delivery. Measure setup,
 registration, request, delivery and restart under the individual
-[guarded recovery budgets](../../../services/auth/README.md#guarded-human-recovery).
+[guarded recovery budgets](../../../services/auth/recovery.md#guarded-human-recovery).
 Bind the command pool and restart children to the same dedicated
 [receipt ring](../../../services/kernel/README.md) before registration. A generic five-second
 timeout by itself cannot determine a recovery result. Collect independent failures using the

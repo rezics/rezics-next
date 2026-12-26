@@ -43,34 +43,61 @@ const image = (id: string, containerId: string): DocumentImagePresentation => ({
 test('opening and reply choose only their current attached photos in visible document order, once per page', async () => {
   const opening = entry(
     'opening',
-    ['A', 'B', 'C', 'F'],
-    [photo('B'), photo('D'), photo('A'), { ...photo('C'), marks: [{ type: 'spoiler' }] }, photo('A')],
+    ['A', 'B', 'C', 'F', 'decoration', 'quote', 'audio', 'hidden'],
+    [
+      { type: 'image', attrs: { src: 'A', alt: '' } },
+      { type: 'blockquote', content: [photo('quote'), photo('A')] },
+      photo('B'),
+      { type: 'paragraph', content: [{ type: 'text', text: 'The second day' }] },
+      photo('D'),
+      photo('A'),
+      { ...photo('C'), marks: [{ type: 'spoiler' }] },
+      { type: 'image', attrs: { src: 'hidden', conceal: true, alt: 'Hidden' } },
+      { type: 'image', attrs: { src: 'decoration', alt: '' } },
+      { type: 'media', attrs: { src: 'audio', kind: 'audio' } },
+      photo('A'),
+    ],
   );
   const reply = entry('reply', ['E'], [photo('E')]);
-  let calls = 0;
-  const results = await readFeedPostPhotos([opening, opening, reply], async (ids) => {
-    calls++;
-    expect(ids).toEqual(['B', 'A', 'F', 'E']);
-    return { images: [image('E', 'thread'), image('A', 'thread'), image('F', 'thread'), image('B', 'thread')] };
+  const pinned = { ...entry('opening', ['P'], [photo('P')]), revisionId: 'pinned-rev' };
+  const calls: string[][] = [];
+  const results = await readFeedPostPhotos([opening, opening, reply, pinned], async (ids) => {
+    calls.push([...ids]);
+    return { images: ['E', 'A', 'P', 'F', 'B'].map((id) => image(id, 'thread')) };
   });
-  expect(calls).toBe(1);
+  expect(calls).toEqual([['B', 'E', 'P', 'A', 'F']]);
   expect(results.get('opening-rev')?.map((p) => [p.image.id, p.alt])).toEqual([
     ['B', 'Caption B'],
     ['A', 'Caption A'],
     ['F', ''],
   ]);
   expect(results.get('reply-rev')?.[0]?.image.id).toBe('E');
+  expect(results.get('pinned-rev')?.[0]?.alt).toBe('Caption P');
 });
 
-test('unavailable, duplicate and foreign-thread media leave a text card, and blank pages make no reads', async () => {
-  const post = entry('post', ['A', 'B'], [photo('A'), photo('B')]);
-  for (const images of [
-    [image('A', 'thread')],
-    [image('A', 'thread'), image('B', 'other')],
-    [image('A', 'thread'), image('A', 'thread')],
-  ]) {
-    expect((await readFeedPostPhotos([post], async () => ({ images }))).size).toBe(0);
+test('two adjacent 20-photo posts share bounded reads and keep their full, independent order', async () => {
+  const posts = ['opening', 'reply'].map((name) => {
+    const ids = Array.from({ length: 20 }, (_, i) => name + i);
+    return entry(name, ids, ids.map(photo));
+  });
+  const calls: string[][] = [];
+  const result = await readFeedPostPhotos(posts, async (ids) => {
+    calls.push([...ids]);
+    return { images: ids.toReversed().map((id) => image(id, 'thread')) };
+  });
+  expect(calls.map((batch) => batch.length)).toEqual([32, 8]);
+  for (const post of posts) {
+    expect(calls[0]).toContain(post.mediaIds[0]!);
+    expect(result.get(post.revisionId)?.map(({ image }) => image.id)).toEqual(post.mediaIds);
   }
+});
+
+test('optional failures, ambiguous or foreign media never replace or suppress admitted siblings', async () => {
+  const post = entry('post', ['A', 'B', 'C', 'D'], []);
+  const result = await readFeedPostPhotos([post], async () => ({
+    images: [image('B', 'other'), image('C', 'thread'), image('C', 'thread'), image('A', 'thread')],
+  }));
+  expect(result.get(post.revisionId)?.map(({ image }) => image.id)).toEqual(['A']);
   expect(
     (
       await readFeedPostPhotos([post], async () => {
@@ -78,6 +105,9 @@ test('unavailable, duplicate and foreign-thread media leave a text card, and bla
       })
     ).size,
   ).toBe(0);
+});
+
+test('blank and oversized posts make no reads', async () => {
   let calls = 0;
   const ids = Array.from({ length: 33 }, (_, i) => String(i));
   const empty = await readFeedPostPhotos([entry('empty', [], []), entry('overflow', ids, ids.map(photo))], async () => {

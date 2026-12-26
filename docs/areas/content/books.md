@@ -30,7 +30,7 @@ a separate Post author, a guest, a member and a moderator.
    continue from another visit. Check exact return after a move and release change. A stale
    personal position cannot reveal an unavailable chapter or a different reader’s progress.
 
-Check explicit [chapter language associations](../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+Check explicit [chapter language associations](../../../services/kernel/src/content/hosted-authoring.md#chapter-body-languages).
 Offer two actual authored alternatives. Opening one by preference must identify the selected
 language. A pinned link retains the selected revision despite later language preferences.
 Changing language deliberately makes a new exact selection. A mismatched digest, translation,
@@ -61,7 +61,7 @@ independently.
 ## Release a large serial
 
 Start from published A, prepare B and keep a later working draft C. Repeat before the first
-release. Check the [release candidate](../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-acceptance)
+release. Check the [release candidate](../../../services/kernel/src/content/hosted-preparation.md#release-candidate-disposition-and-acceptance)
 in Studio and through native reads on the same revision.
 
 | Situation | Decisive observation |

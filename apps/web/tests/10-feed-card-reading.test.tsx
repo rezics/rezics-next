@@ -7,11 +7,9 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { storyPostPhotos } = await import('../src/stories/community/post-photo-fixtures');
-const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
-const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
+const { homeFeedDestination, homeFeedTitle } = await import('../src/features/pages/home-feed-destination');
 const { homeFeedStoryPage } = await import('../src/kernel/fake/home-feed-stories');
 const { conversationDiscussion, conversationDiscussionReplies } = await import('../src/kernel/fake/board-conversation');
 const preparedFeedCardReading = (long = false) => [
@@ -29,8 +27,6 @@ function render(items: FeedItem[], locale = 'en', now?: string) {
     <ol>
       {items.map((item) => {
         const props = homeFeedItemPresentation(item, locale, undefined, {
-          leadWork: false,
-          mixed: true,
           ...(now ? { now } : {}),
         });
         return (
@@ -164,8 +160,11 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     );
     expect(automated.document.body.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
-    expect(followedWork.document.querySelector('[data-feed-card-source]')?.textContent).toBe(
-      m.home_card_source_following({}, { locale }),
+    const activity = followedWork.document.querySelector('li')!;
+    expect(activity.getAttribute('data-feed-source')).toBe('following');
+    expect(activity.querySelector('[data-feed-card-source]')).toBeNull();
+    expect(activity.querySelector('[data-content-item-slot="context"]')?.textContent).not.toContain(
+      m.library_bangumi_medium_book({}, { locale }),
     );
     followedWork.happyDOM.abort();
     expect(automated.document.querySelector('[data-feed-card-account] a')?.getAttribute('href')).toContain(
@@ -182,7 +181,7 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       '[data-feed-card-parent]',
     ])
       expect(postRow.querySelectorAll(selector)).toHaveLength(1);
-    expect(postRow.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('reply');
+    expect(postRow.getAttribute('data-feed-card-kind')).toBe('reply');
     expect(postRow.querySelector('[data-feed-card-reviewed-subject] a')?.getAttribute('href')).toContain(
       `/${locale}/subjects/`,
     );
@@ -242,6 +241,33 @@ test('only the creation date appears beside the author, with no feed or missing 
   for (const page of [window, missing, deleted, withheld]) page.happyDOM.abort();
 });
 
+test('an unnamed non-work opens with its introduction and keeps prose out of the canonical address', () => {
+  const subject = homeFeedStoryPage('en', true, 'postcards').feedItems.find(
+    (item) => item.key.kind === 'schema:Organization',
+  )!;
+  const summary = subject.summary;
+  if (!('label' in summary) || !summary.about?.text) throw new Error('Expected a selected introduction');
+  const title = homeFeedTitle(subject, 'en');
+  const destination = homeFeedDestination(subject, 'en')!;
+  expect(title.startsWith(summary.about.text.slice(0, 10))).toBe(true);
+  expect(title.length).toBeLessThanOrEqual(81);
+  expect(decodeURIComponent(destination)).not.toContain(title.slice(0, 10));
+  const window = render([subject]);
+  const row = window.document.querySelector('li[data-feed-id]')!;
+  expect(row.querySelector('[data-feed-card-preview]')?.textContent).toBe(summary.about.text);
+  expect(row.querySelector('[data-slot="feed-open-subject"]')?.getAttribute('href')).toBe(destination);
+  expect(row.querySelector('[data-feed-work-authors], [data-content-item-slot="visual"]')).toBeNull();
+  const { revision, language } = summary.about;
+  summary.about = { revision, language };
+  const withoutPreview = render([subject]);
+  expect(withoutPreview.document.querySelector('[data-slot="feed-open-introduction"]')?.getAttribute('href')).toContain(
+    `/posts/${revision.postId}/revisions/${revision.revisionId}`,
+  );
+  expect(homeFeedDestination(subject, 'en')).toBe(destination);
+  withoutPreview.happyDOM.abort();
+  window.happyDOM.abort();
+});
+
 test('missing account and reviewed-Subject targets stay unlinked while native Realm keeps its address', () => {
   const items = preparedFeedCardReading();
   const account = items[5]!;
@@ -265,7 +291,7 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[2]!.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
-  expect(rows[3]!.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('subject');
+  expect(rows[3]!.getAttribute('data-feed-card-kind')).toBe('subject');
   expect(rows[1]!.textContent).toContain('Little Prince Readers');
   window.happyDOM.abort();
 });
@@ -341,13 +367,18 @@ test('independent card controls survive long names, row retirement and review-po
     for (const width of [390, 1280]) {
       window.innerWidth = width;
       const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
-      const workLinks = [...rows[0]!.querySelectorAll('a')];
-      workLinks[0]!.focus();
+      const work = rows[0]!;
+      const primary = work.querySelector('a')!;
+      const authors = [...work.querySelectorAll('a')].filter((link) => link.closest('[data-feed-work-authors]'));
+      expect(authors).toHaveLength(2);
+      primary.focus();
+      for (const author of authors) {
+        await user.tab();
+        expect(window.document.activeElement).toBe(author);
+        expect(author.getAttribute('href')).not.toBe(primary.getAttribute('href'));
+      }
       await user.tab();
-      expect(window.document.activeElement).toBe(workLinks[1]);
-      expect(workLinks[1]!.getAttribute('href')).toBe(workLinks[0]!.getAttribute('href'));
-      await user.tab();
-      expect(window.document.activeElement).toBe(rows[0]!.querySelector('button'));
+      expect(window.document.activeElement).toBe(work.querySelector('.feed-passage summary'));
       const discussionLinks = [...rows[1]!.querySelectorAll('a')];
       discussionLinks[0]!.focus();
       await user.tab();
@@ -484,33 +515,4 @@ test('independent card controls survive long names, row retirement and review-po
     restoreDomGlobals();
     await window.happyDOM.abort();
   }
-});
-
-test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to the original post', (count) => {
-  const window = new Window({ url: 'https://rezics.example/en' });
-  const href = '/en/threads/original?post=reply#post-reply';
-  const photos = storyPostPhotos('0192f3a0-6c1e-7b2a-9d4e-000000000042');
-  const images = Array.from({ length: count }, (_, index) => {
-    const { alt, image } = photos[index % photos.length]!;
-    return {
-      alt,
-      image: {
-        ...image,
-        id: `0193e100-0000-7000-8000-00000000001${index}`,
-        focalPoint: { x: 0.75, y: 0.5 },
-      },
-    };
-  });
-  window.document.body.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" href={href} />);
-  const gallery = window.document.querySelector('[data-slot="post-image-gallery"]')!;
-  expect(gallery.querySelectorAll('a')).toHaveLength(Math.min(4, count));
-  for (const [index, link] of Array.from(gallery.querySelectorAll('a')).entries()) {
-    expect(link.getAttribute('href')).toBe(href);
-    const img = link.querySelector('img')!;
-    expect(img.alt).toBe(images[index]!.alt);
-    expect(img.getAttribute('src')).toContain(images[index]!.image.id);
-    if (count > 1) expect(img.style.objectPosition).toBe('75% 50%');
-  }
-  expect(gallery.textContent).toBe(count > 4 ? `+${count - 4}` : '');
-  window.close();
 });

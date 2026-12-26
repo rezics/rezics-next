@@ -71,7 +71,7 @@ admitted artwork by the title and menu and the avatar for tab and scope identity
 image belongs to its Zone and slot. Each public image describes an available derivative.
 [Media](../../services/kernel/src/content/realm-contract.md#zone-presentation-media) rechecks the
 selection and reader authority on download. Disclosed routes can provide
-[search presets](../../apps/web/src/search/README.md#page-presets).
+[search presets](../../apps/web/src/search/header.md#page-presets).
 
 ## Static configured-page runtime and Cost
 

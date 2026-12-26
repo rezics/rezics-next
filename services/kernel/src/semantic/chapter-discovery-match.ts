@@ -1,4 +1,9 @@
-import type { ChapterFacetQuery, ChapterQuery, ChapterSearchPage } from '@rezics/composition/chapter-discovery';
+import {
+  chapterPlacementMatch,
+  type ChapterFacetQuery,
+  type ChapterQuery,
+  type ChapterSearchPage,
+} from '@rezics/composition/chapter-discovery';
 import { chapterSelection, publishedChapter } from '../content/chapter-discovery.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -75,21 +80,23 @@ async function linkPublication(reader: DiscoveryReader, item: Placement, facts: 
   const { chapter, placement } = item.row;
   const members =
     facts.get(placement.holder)?.filter((s) => s.property.id === chapters && value(s) === chapter.id) ?? [];
+  const unique = members.length === 1 && members[0]?.id === placement.statement;
   const links = (facts.get(chapter.id) ?? []).flatMap((statement) => {
-    if (statement.property.id !== reading) return [];
-    const chosen = qualifiers(statement, 'rezics:chapterPlacement');
-    if (
-      chosen.length
-        ? chosen.length !== 1 || chosen[0] !== placement.statement
-        : members.length !== 1 || members[0]?.id !== placement.statement
-    )
-      return [];
+    if (statement.property.id !== reading || statement.property.data_type !== 'string') return [];
+    const match = chapterPlacementMatch(statement.qualifiers, { statement: placement.statement, unique });
+    if (!match) return [];
     const href = value(statement);
     if (!href) return [];
     const selection = chapterSelection(href, scope);
     if (!selection) return [];
     const language = selection.language ? reader.query.languages.indexOf(selection.language) : -1;
-    return [{ href, explicit: chosen.length, priority: language < 0 ? reader.query.languages.length : language }];
+    return [
+      {
+        href,
+        explicit: Number(match === 'explicit'),
+        priority: language < 0 ? reader.query.languages.length : language,
+      },
+    ];
   });
   // Prefer an explicit placement, then the selected language. Storage order cannot choose a reading.
   links.sort((a, b) => b.explicit - a.explicit || a.priority - b.priority || a.href.localeCompare(b.href));

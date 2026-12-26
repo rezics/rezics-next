@@ -1,28 +1,17 @@
-import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
-import { trustedAccessPorts } from './support/trusted-access.ts';
 import { expect, test } from 'bun:test';
-import { exportJWK, generateKeyPair } from 'jose';
 import { testDatabase } from '../scripts/database.ts';
-import { createAuthService } from '../src/index.ts';
-import { capture, checkGrowth, costOf, seed, type GrowthDatabase, type Row } from '../../kernel/test/support/growth.ts';
-
-// Other suites can remove an exited fixture between the shared helper's list and inspect.
-// Retry only that cleanup race; database creation, migration and operation failures still fail.
-function isolatedDatabase(): ReturnType<typeof testDatabase> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return testDatabase();
-    } catch (error) {
-      if (
-        attempt >= 4 ||
-        !(error instanceof Error) ||
-        !/^docker (?:inspect -f|rm -f) /.test(error.message) ||
-        !/(?:no such object:|removal of container .* is already in progress)/.test(error.message)
-      )
-        throw error;
-    }
-  }
-}
+import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
+import { ERASURE_PAGE_SIZE, nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
+import { NATIVE_PHASE_END } from '../src/erasure-role-upgrade.ts';
+import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
+import { consumableGrowth } from './support/consumable-growth.ts';
+import {
+  assertGrowthAccessPaths,
+  checkGrowth,
+  seed,
+  type GrowthDatabase,
+  type Row,
+} from '../../kernel/test/support/growth.ts';
 
 const base = 1024;
 const fixedFanout = 2;
@@ -42,7 +31,7 @@ const references = [
 ] as const;
 
 // One native seed for unrelated owners, measured owners and the separate own-fanout experiment.
-// Each owner has a credential, retained consent, and five cascading reference kinds.
+// Each owner has a credential, retained consent, and five kinds of references to drain before user deletion.
 function nativeRows(owner: string, fanout: number): Record<string, readonly Row[]> {
   const each = (row: (index: number) => Row) => Array.from({ length: fanout }, (_, index) => row(index));
   return {
@@ -102,7 +91,7 @@ function nativeRows(owner: string, fanout: number): Record<string, readonly Row[
 }
 
 async function retainedRows(db: GrowthDatabase) {
-  const tables = [...references, ['auth_client', 'client_id']] as const;
+  const tables = [...references, ['auth_client', 'client_id'], ['auth_provisioning_receipt', 'account_id']] as const;
   return Promise.all(
     tables.map(async ([table, column]) => ({
       table,
@@ -116,217 +105,141 @@ async function retainedRows(db: GrowthDatabase) {
   );
 }
 
-type PlanNode = {
-  'Node Type': string;
-  'Relation Name'?: string;
-  'Index Name'?: string;
-  'Actual Rows': number;
-  'Actual Loops': number;
-  'Rows Removed by Filter'?: number;
-  'Rows Removed by Index Recheck'?: number;
-  'Shared Hit Blocks': number;
-  'Shared Read Blocks': number;
-  Plans?: PlanNode[];
-};
-type PlanDocument = { Plan: PlanNode; 'Query Text': string };
-function nodes(plan: PlanNode): PlanNode[] {
-  return [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+// Access source transfer and live proof consumers have their own integration fixtures.
+// Exercise only native inventory through the durable user-deletion checkpoint here.
+async function prepare(db: GrowthDatabase, owner: string, fanout: number) {
+  await seed(
+    db,
+    { name: 'erasure-target', hotPartition: 0, rows: () => nativeRows(owner, fanout) },
+    { from: 0, to: 1 },
+    { maintenance: false },
+  );
+  return startNativeErasure(db.admin, owner, 2);
 }
 
-test('checkGrowth measures native eraseAccount cascades at 1x/8x/64x with fixed owner references', async () => {
-  const fixture = isolatedDatabase();
+async function drain(db: GrowthDatabase, owner: string, id: string, fanout: number) {
+  // An empty phase advances in one page. Allow even a single reference per nonempty
+  // page, but fail on a stalled cursor or a pending obligation in this closed fixture.
+  for (let pages = 1; pages <= NATIVE_PHASE_END + 1 + 5 * fanout; pages++) {
+    const page = await nativeErasurePage(db.pool, id);
+    if (page.state === 'more') continue;
+    expect(page).toEqual({ id, state: 'consent', code: 'consent' });
+    for (const [table, column] of references) {
+      const result = await db.admin.query(`SELECT 1 FROM "${table}" WHERE "${column}"=$1`, [owner]);
+      expect(result.rowCount).toBe(table === 'auth_consent' ? 1 : 0);
+    }
+    expect(
+      (
+        await db.admin.query(
+          `SELECT 1 FROM auth_erasure e JOIN auth_consent_erasure s USING (account_id)
+         WHERE e.id=$1 AND e.user_deleted_at IS NOT NULL AND s.due_at=e.consent_due_at`,
+          [id],
+        )
+      ).rowCount,
+    ).toBe(1);
+    return pages;
+  }
+  throw new Error('Native erasure stopped advancing');
+}
+
+test('native erasure seeks owner references and provisioning keys as unrelated accounts grow', async () => {
+  const fixture = testDatabase();
   let db: GrowthDatabase | undefined;
   try {
     db = await openAuthGrowthDatabase(fixture.url);
-    const database = db;
-    const key = await generateKeyPair('ES256', { extractable: true });
-    const jwk = { ...(await exportJWK(key.privateKey)), kid: 'growth-erasure-signing', alg: 'ES256' };
-    const accessReads: string[] = [];
-    const service = await createAuthService({
-      database: db.pool,
-      issuer: 'https://erasure-growth.auth.test',
-      audience: 'https://erasure-growth.api.test',
-      secret: 'native-erasure-growth-secret-at-least-32-bytes',
-      signing: { activeKid: jwk.kid, privateKeys: [jwk] },
-      trustedAccess: trustedAccessPorts({
-        async readFencedAccount(id) {
-          return this.readAccount(id);
-        },
-        async readAccount(id) {
-          accessReads.push(id);
-          return { accountId: id, kind: 'actor', state: 'deleted', fenced: true, automated: false, authnEpoch: 2 };
-        },
-        async authorizeProvisioning() {
-          throw new Error('Not a provisioning experiment');
-        },
-      }),
+    installNativeRoleProducer(db.pool);
+    const targets = consumableGrowth({
+      name: 'measured',
+      setup: (current, _scale, owner) => prepare(current, owner, fixedFanout),
+      run: (current, _scale, owner, id) => drain(current, owner, id, fixedFanout),
     });
-    const population = {
-      name: 'native-erasure-references',
-      hotPartition: 0,
-      rows: ({ ordinal }: { ordinal: number }) => nativeRows(`other-${ordinal}`, fixedFanout),
-    };
     let retained: Awaited<ReturnType<typeof retainedRows>>;
     const report = await checkGrowth(db, {
       name: 'native account erasure with unrelated owners growing',
       repetitions,
       warmups: 1,
+      warmupSettlementOnly: true,
+      captureMode: 'cost-folded',
+      retainForegroundPlan: (sql) => sql.includes('auth_provisioning_receipt'),
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       async grow(current, scale, previous) {
-        await seed(current, population, { from: base * previous, to: base * scale });
         await seed(
           current,
           {
-            name: 'measured-erasure-owners',
+            name: 'native-erasure-references',
             hotPartition: 0,
-            rows: ({ ordinal }) => nativeRows(`measured-${ordinal}`, fixedFanout),
+            rows: ({ ordinal }) => {
+              const owner = `other-${ordinal}`;
+              return {
+                ...nativeRows(owner, fixedFanout),
+                'public.auth_provisioning_receipt': [
+                  {
+                    idempotency_key: owner,
+                    account_id: owner,
+                    digest: 'digest',
+                    registration_id: owner,
+                    reservation_id: owner,
+                    authn_epoch: 1,
+                    expires_at: expiry,
+                    owner_id: owner,
+                    credential_id: owner,
+                    provisioning_kind: 'password',
+                  },
+                ],
+              };
+            },
           },
-          { from: accessReads.length, to: accessReads.length + repetitions + 1 },
+          { from: base * previous, to: base * scale },
         );
         retained = await retainedRows(current);
-        expect(retained.map(({ count }) => count)).toEqual([
-          base * scale,
-          base * scale,
-          base * scale * fixedFanout,
-          base * scale,
-          base * scale * fixedFanout,
-          base * scale * fixedFanout,
-          base * scale * fixedFanout,
-          base * scale * fixedFanout,
-          base * scale,
-        ]);
+        expect(retained.map(({ count }) => count)).toEqual(
+          [1, 1, fixedFanout, 1, fixedFanout, fixedFanout, fixedFanout, fixedFanout, 1, 1].map((n) => n * base * scale),
+        );
       },
-      async operation(current, _scale, repetition) {
-        const owner = `measured-${repetition}`;
-        const before = accessReads.length;
-        await service.internal.eraseAccount(owner);
-        expect(accessReads.slice(before)).toEqual([owner]);
-        for (const [table, column] of references) {
-          expect(
-            (
-              await current.admin.query(`SELECT count(*)::integer AS count FROM "${table}" WHERE "${column}"=$1`, [
-                owner,
-              ])
-            ).rows,
-          ).toEqual([{ count: table === 'auth_consent' ? 1 : 0 }]);
-        }
-        // Assertions use the plain admin pool and do not enter the measured statement stream.
+      ...targets.hooks,
+      async verify(current) {
         expect(await retainedRows(current)).toEqual(retained);
       },
     });
-    // Consent has no account foreign key, so the DELETE does not examine it.
-    const examined = 2 + 5 * fixedFanout; // owner, credential; sessions/keys/assertions/recovery/openings
     expect(report.samples.map(({ scale }) => scale)).toEqual([1, 8, 64]);
-    for (const { cost } of report.samples) {
-      expect(cost.statements).toBe(2);
-      expect(cost.controlStatements).toBe(2);
-      expect(cost.rows).toBe(examined);
-      expect(cost.blocks).toBeGreaterThan(0);
-      expect(cost.relations?.['public.auth_consent']).toBeUndefined();
-      for (const [table] of references) {
-        if (table === 'auth_consent') continue;
-        expect(cost.relations?.[`public.${table}`]?.rows).toBe(
-          table === 'user' || table === 'account' ? 1 : fixedFanout,
-        );
-        expect(cost.relations?.[`public.${table}`]?.blocks).toBeGreaterThan(0);
+    expect(targets.invocations.every(({ outcome }) => outcome === 'succeeded')).toBe(true);
+    const relations = ['public.auth_recovery', 'public.auth_session_opening', 'public.auth_provisioning_receipt'];
+    assertGrowthAccessPaths(report.name, report.samples, relations);
+    for (const sample of report.samples) {
+      for (const cost of sample.repetitions) {
+        for (const relation of relations) expect(cost.relations[relation]?.blocks).toBeGreaterThan(0);
+      }
+      // Include nested FK probes. The credential check alone cannot cover the
+      // independent lookup by owner when the user is finally removed.
+      for (const run of sample.occurrenceRepetitions) {
+        const indexes = run.retainedForegroundPlans.flatMap(({ document }) => indexNames(document));
+        expect(indexes).toContain('auth_provisioning_receipt_owner_idx');
+        expect(indexes).toContain('auth_provisioning_receipt_credential_idx');
       }
     }
-    console.info('Native account erasure, unrelated growth:', JSON.stringify(report.samples));
 
-    // Inspect plans emitted by the actual deletion, including nested RI cascade statements.
-    // EXPLAIN of just the top-level DELETE would hide the expensive cascade scans.
-    await seed(
-      database,
-      { name: 'erasure-plan-owner', hotPartition: 0, rows: () => nativeRows('plan-owner', fixedFanout) },
-      { from: 0, to: 1 },
-    );
-    const { capture: raw } = await capture(database, () => service.internal.eraseAccount('plan-owner'));
-    expect(raw.statements).toEqual([
-      'BEGIN',
-      'DELETE FROM "user" WHERE id=$1',
-      `INSERT INTO auth_consent_erasure (account_id,due_at)
-             VALUES ($1,clock_timestamp()+interval '5 minutes 10 seconds')
-             ON CONFLICT (account_id) DO NOTHING`,
-      'COMMIT',
-    ]);
-    const documents = raw.plans as PlanDocument[];
-    // Owner DELETE, all native FK cascades (including both provisioning receipt
-    // references), and the delayed schedule INSERT; consent itself is untouched.
-    expect(documents.map((entry) => entry.Plan['Relation Name']).sort()).toEqual([
-      'account',
-      'auth_barrier_proof',
-      'auth_client',
-      'auth_consent_erasure',
-      'auth_key_assertion',
-      'auth_provisioning_receipt',
-      'auth_provisioning_receipt',
-      'auth_public_key',
-      'auth_recovery',
-      'auth_session_opening',
-      'oauthAccessToken',
-      'oauthRefreshToken',
-      'passkey',
-      'session',
-      'user',
-    ]);
-    for (const [table, column, index] of [
-      ['auth_recovery', 'account_id', 'auth_recovery_account_id_idx'],
-      ['auth_session_opening', 'subject_account_id', 'auth_session_opening_subject_account_id_idx'],
-    ]) {
-      const document = documents.find((entry) => entry.Plan['Relation Name'] === table)!;
-      expect(document['Query Text']).toContain('DELETE FROM');
-      expect(document['Query Text']).toContain(column!);
-      const scans = nodes(document.Plan).filter(
-        (node) => node['Relation Name'] === table && node['Node Type'] !== 'ModifyTable',
-      );
-      expect(scans).toHaveLength(1);
-      expect(scans[0]!['Node Type']).toMatch(/^(Index Scan|Bitmap Heap Scan)$/);
-      expect(nodes(document.Plan).some((node) => node['Index Name'] === index)).toBe(true);
-      expect(
-        scans.reduce(
-          (sum, node) =>
-            sum +
-            (node['Actual Rows'] +
-              (node['Rows Removed by Filter'] ?? 0) +
-              (node['Rows Removed by Index Recheck'] ?? 0)) *
-              node['Actual Loops'],
-          0,
-        ),
-      ).toBe(fixedFanout);
-      expect(scans[0]!['Shared Hit Blocks'] + scans[0]!['Shared Read Blocks']).toBeGreaterThan(0);
-    }
-    expect(costOf(raw).rows).toBe(examined);
-
-    // Own-account fanout is uncapped. Report its real work separately; index presence
-    // does not make cascading thousands of this owner's references constant cost.
-    const fanoutCosts = [];
+    // More of this owner's references cost more pages. Even the session table
+    // alone cannot be drained in one page when it exceeds the page key budget.
+    const pages = [];
     for (const fanout of [1, 8, 64]) {
       const owner = `fanout-${fanout}`;
-      await seed(
-        database,
-        { name: 'own-erasure-fanout', hotPartition: 0, rows: () => nativeRows(owner, fanout) },
-        { from: 0, to: 1 },
-      );
-      const { capture: fanoutCapture } = await capture(database, () => service.internal.eraseAccount(owner));
-      const cost = costOf(fanoutCapture);
-      expect(cost.statements).toBe(2);
-      expect(cost.controlStatements).toBe(2);
-      expect(cost.rows).toBe(2 + 5 * fanout);
-      expect(cost.relations['public.auth_consent']).toBeUndefined();
-      expect(cost.relations['public.auth_recovery']?.rows).toBe(fanout);
-      expect(cost.relations['public.auth_session_opening']?.rows).toBe(fanout);
-      fanoutCosts.push({
-        fanout,
-        references: 1 + 5 * fanout,
-        rows: cost.rows,
-        blocks: cost.blocks,
-        statements: cost.statements,
-      });
+      pages.push(await drain(db, owner, await prepare(db, owner, fanout), fanout));
     }
-    console.info('Native account erasure, own fanout:', JSON.stringify(fanoutCosts));
-    expect(await retainedRows(database)).toEqual(retained!);
+    expect(pages[1]!).toBeGreaterThan(pages[0]!);
+    expect(pages[2]! - pages[0]!).toBeGreaterThanOrEqual(5 * (Math.ceil(64 / ERASURE_PAGE_SIZE) - 1));
+    expect(await retainedRows(db)).toEqual(retained!);
   } finally {
     await db?.close();
     fixture.close();
   }
 }, 240_000);
+
+function indexNames(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(indexNames);
+  if (!value || typeof value !== 'object') return [];
+  const plan = value as Record<string, unknown>;
+  return [
+    ...(typeof plan['Index Name'] === 'string' ? [plan['Index Name']] : []),
+    ...Object.values(plan).flatMap(indexNames),
+  ];
+}

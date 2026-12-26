@@ -77,7 +77,13 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   const { settings, feedSession, pending, failed } = useContext(SidebarContext);
   const session = useMemo(() => (feedSession ? sessionFor(feedSession) : undefined), [feedSession]);
   const available = !!session && enabled && !pending && !failed;
-  const [edit, setEdit] = useState<{ key: symbol; id: string; item?: string }>();
+  const [edit, setEdit] = useState<{
+    key: symbol;
+    id: string;
+    item?: string;
+    reservation?: string;
+    revision?: number;
+  }>();
   const [, invalidate] = useState(0);
   const temporary = available && session.temporary.get(id);
   const saved = settings.feedTuning?.find((rule) => rule.id === id);
@@ -145,6 +151,15 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     rememberCaps(checkpoints);
   });
   const opened = available && edit?.key === session.key && edit.id === id;
+  // An overlap can return when this tab's trial ends. Open that saved phrase without ending the trial on Cancel.
+  const reviewSaved =
+    opened &&
+    temporary &&
+    edit.reservation &&
+    !temporary.homeOnly?.includes(edit.reservation) &&
+    saved?.homeOnly?.includes(edit.reservation)
+      ? saved
+      : undefined;
   const target =
     opened && edit.item
       ? groups.find((g) => g.items.some((item) => item.id === edit.item))
@@ -200,14 +215,21 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
         </Button>
         {opened && (!edit.item || selected) && (
           <TuneFeed
-            key={id}
-            rule={rule}
-            temporary={!!temporary}
+            key={edit.revision ?? 0}
+            rule={reviewSaved ?? rule}
+            trial={reviewSaved ? 'saved' : temporary ? 'active' : undefined}
             items={candidates}
-            previous={target ? preceding.get(target) : undefined}
-            initialOrder={!manual && target ? orders?.get(response(target)) : undefined}
+            previous={!reviewSaved && target ? preceding.get(target) : undefined}
+            initialOrder={!reviewSaved && !manual && target ? orders?.get(response(target)) : undefined}
             manual={!!manual}
             elsewhere={elsewhere}
+            reservation={edit.reservation}
+            editReservation={(owner, phrase) => {
+              if (home?.stream !== 'home' || busy) return;
+              // Reopen from the owner's own rule, including when returning from a draft copy.
+              setEdit({ key: session.key, id: owner, reservation: phrase, revision: (edit.revision ?? 0) + 1 });
+              if (owner !== id) home.select(owner);
+            }}
             selected={selected && describe(selected)}
             home={home}
             busy={busy}

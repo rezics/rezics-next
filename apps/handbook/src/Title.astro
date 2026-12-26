@@ -62,8 +62,8 @@ else if (engineering) {
   </nav>
 )}
 <div
-  data-pagefind-weight={engineering ? 4 : 10}
-  data-pagefind-meta={engineering ? `title:${data.title} · ${scope}` : undefined}
+  data-pagefind-weight={engineering ? 10 : 4}
+  data-pagefind-meta={`title:${data.title} · ${engineering || id === 'engineering' || id === 'index' ? scope : 'Product guide'}`}
 >
   <PageTitle />
 </div>

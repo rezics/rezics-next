@@ -64,7 +64,7 @@ for previously signed tokens. Product gates, scopes and resource grants remain i
 
 Provision `rezics-launcher` through trusted Auth `registerClient` using `create-or-match`, the first-party flag
 and `LAUNCHER_DEVICE_SCOPES` from `@rezics/auth-contract`. Each verified Launcher JWT requires one bounded
-[issuer status check](../../../../auth/README.md#grant-lifetime-and-enforcement) even on a signature cache hit.
+[issuer status check](../../../../auth/device-authorization.md#grant-lifetime-and-enforcement) even on a signature cache hit.
 No live decision is cached. Removing or narrowing one device leaves the account floor and other devices intact.
 
 [Application Data](../../application-data/README.md) requires the direct `gate:application_data`
@@ -188,7 +188,7 @@ separate direct grant to use hosted Vault.
      bun services/kernel/scripts/vault-grant.ts revoke "$ACCOUNT_ID" "$KEY" --governor "$GOVERNOR_ID"
    ```
 
-3. The command calls [Auth](../../../../auth/README.md#public-http-contract) at `POST /signin`, completes
+3. The command calls [Auth](../../../../auth/protocol.md#public-http-contract) at `POST /signin`, completes
    any `/signin/authenticator` challenge and sends the session cookie with JSON `{}` to `POST /token`.
    It uses the resulting bearer in memory and signs out in cleanup. If sign-out fails, revoke the grantor
    session from Account settings. To use another supported sign-in method, omit `--governor` and pipe the

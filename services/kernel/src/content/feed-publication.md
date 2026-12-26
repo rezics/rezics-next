@@ -182,7 +182,7 @@ question's current revision, the complete selection and current viewer authority
 or unreadable selection cannot resume the old page. Qualification consumes no votes or
 aggregates and never widens a lane's candidate or frontier budget. Failed source lanes
 remain omitted. A ready lane with a native frontier enables continuation. Retry may
-retry a failed lane. The available default sources are bibliographic discovery, recent Following and Continue.
+retry a failed lane. The default sources are Subject introductions, recent Following and Continue.
 Public Collection, review and Realm discovery use the native producers above.
 
 Home Realm choice reads retain the resolved Realm identity on point-read failure so a failed

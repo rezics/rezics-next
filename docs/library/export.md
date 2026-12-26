@@ -188,7 +188,7 @@ existing source cleanup payer (at most four VNDB parents and 20,000 children in 
 is never an export artifact and has no independent lifetime. No new server artifact, scheduler, payer, automatic
 retry or runtime refill is introduced. Total work is the existing capture/status/cancel costs plus K bounded page
 callers, returned native rows/bytes, source projection write/cleanup work and explicit retries. Native growth and
-whole-caller budget measurements remain unmeasured here and belong to controller acceptance.
+whole-caller budget measurements remain outstanding.
 
 References inspected: `legacy-final:packages/model/src/native-export.ts` (bounded continuation and revision binding),
 `legacy-final:services/main/src/modules/library-import/formats/vndb.ts` (private identifiers and precision), installed

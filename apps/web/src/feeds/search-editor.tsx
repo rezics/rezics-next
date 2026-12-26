@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Pencil, Rss } from 'lucide-react';
-import { useContext, useState } from 'react';
+import { useContext, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isGeneralSearchPath } from '../search/search-address';
 import type { SearchLoaderDeps } from '../search/search-params';
@@ -34,9 +34,10 @@ type SaveProps = {
   title?: string | undefined;
   compact?: boolean;
   signInHref?: string | undefined;
+  onOpen?: ((target: MouseEvent<HTMLAnchorElement> | string) => void) | undefined;
 };
 
-export function SaveSearchFeed({ locale, state, title, compact, signInHref }: SaveProps) {
+export function SaveSearchFeed({ locale, state, title, compact, signInHref, onOpen }: SaveProps) {
   const { settings, save, pending, failed, feedSession } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
   const query = searchFeedQuery(state);
@@ -58,7 +59,7 @@ export function SaveSearchFeed({ locale, state, title, compact, signInHref }: Sa
   };
   if (saved)
     return (
-      <ShellPathLink {...action} path={feedPath(saved.id)} href={'/' + locale + feedPath(saved.id)}>
+      <ShellPathLink {...action} onClick={onOpen} path={feedPath(saved.id)} href={'/' + locale + feedPath(saved.id)}>
         {content}
       </ShellPathLink>
     );
@@ -71,6 +72,7 @@ export function SaveSearchFeed({ locale, state, title, compact, signInHref }: Sa
   return (
     <SearchDialog
       key={query}
+      onOpen={onOpen}
       locale={locale}
       edit={edit}
       query={query}
@@ -109,7 +111,12 @@ export function ManageSearchFeed({ feed, locale }: { feed: SearchFeed; locale: s
   );
 }
 
-type EditorProps = { locale: string; edit?: SearchFeed | undefined; query: string; name?: string };
+type EditorProps = Pick<SaveProps, 'onOpen'> & {
+  locale: string;
+  edit?: SearchFeed | undefined;
+  query: string;
+  name?: string;
+};
 
 function SearchDialog({ trigger, ...props }: EditorProps & { trigger: React.ReactElement }) {
   const [open, setOpen] = useState(false);
@@ -122,7 +129,7 @@ function SearchDialog({ trigger, ...props }: EditorProps & { trigger: React.Reac
   );
 }
 
-function SearchForm({ locale, edit, query, name, close }: EditorProps & { close(): void }) {
+function SearchForm({ locale, edit, query, name, close, onOpen }: EditorProps & { close(): void }) {
   const router = useRouter();
   const { settings, busy, save } = useContext(SidebarContext);
   const [id] = useState(() => edit?.id ?? crypto.randomUUID());
@@ -152,7 +159,11 @@ function SearchForm({ locale, edit, query, name, close }: EditorProps & { close(
     if (router.state.location !== visit) return;
     close();
     if (remove) void router.navigate({ href: '/' + locale + '/feeds', replace: true });
-    else if (!edit || update) void router.navigate({ href: '/' + locale + feedPath(id) });
+    else if (!edit || update) {
+      const href = '/' + locale + feedPath(id);
+      onOpen?.(href);
+      void router.navigate({ href });
+    }
   }
 
   return (

@@ -31,6 +31,7 @@ export function ReviewedSubjectLink({
   locale,
   type,
   typeLabel,
+  compact,
   hrefFor,
 }: {
   id: string;
@@ -38,6 +39,7 @@ export function ReviewedSubjectLink({
   language?: string | null | undefined;
   locale: string;
   type?: string | undefined;
+  compact?: boolean;
   typeLabel?: { text: string; lang?: string | undefined } | undefined;
   hrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
 }) {
@@ -47,7 +49,10 @@ export function ReviewedSubjectLink({
   const medium = released?.text || knownMedium(type, options.locale);
   return (
     <span className="flex min-w-0 items-baseline gap-2" data-feed-card-reviewed-subject>
-      <span lang={released?.lang} className="max-w-[45%] shrink-0 text-muted-foreground [overflow-wrap:anywhere]">
+      <span
+        lang={released?.lang}
+        className={compact ? 'sr-only' : 'max-w-[45%] shrink-0 text-muted-foreground [overflow-wrap:anywhere]'}
+      >
         {medium || m.home_card_review_subject({}, options)}
       </span>
       <a

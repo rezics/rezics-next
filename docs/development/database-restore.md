@@ -5,7 +5,7 @@ WAL replay and isolation. This procedure governs the recovered application's aut
 The full admission process still needs a rehearsal. Backup freshness alone cannot establish admission.
 
 The policy owners are [architecture](../architecture.md), [deletion](../deletion.md#account-erasure),
-[Auth admission](../../services/auth/README.md#restored-database-admission),
+[Auth admission](../../services/auth/restore.md#restored-database-admission),
 [Access replay](../../services/kernel/src/access/auth-erasure-contract.md#auth-obligation-discovery) and
 [external copies](../../services/auth/src/external-custody-contract.md#restore-admission-and-replay).
 
@@ -113,6 +113,14 @@ missing operations: retain isolation until real composition and operator verific
 contract describes required interfaces; its delivered native ports are detailed in the newer module README.
 `external-owner-pending`, `receiving-closure-pending` and other pending states are stop conditions. A restored done
 marker, callback, TTL or final coordinator status cannot establish external cleanup or backup expiry.
+
+### Verify the restored Subject census
+
+For a restored Kernel, stop writers on the isolated target after native erasure replay. Run
+`bun run --cwd services/kernel search subject-census` against that database. Follow
+[Search census recovery](../../services/kernel/src/search/discovery-index.md#restoring-an-imported-subject-census)
+for confirmed drift, then verify a clean audit before starting isolated Search publication. A repaired count alone
+cannot establish native identity, erasure, replay or current disclosure.
 
 ## 5. Verify, release or recover
 

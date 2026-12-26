@@ -445,6 +445,7 @@ export function subjectSource(
       ids: readonly string[],
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit?: boolean,
+      indexing?: boolean,
     ): Promise<SubjectSnapshot>;
     readBookIndexSources(
       ids: readonly string[],
@@ -629,6 +630,7 @@ export function subjectSource(
       ids: readonly string[],
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit = false,
+      indexing = false,
     ): Promise<SubjectSnapshot> {
       assertPartition(partition);
       if (ids.length > SEARCH_SOURCE_SUBJECT_BATCH) throw new TypeError('A subject snapshot accepts at most 256 ids');
@@ -717,7 +719,29 @@ export function subjectSource(
                   revision: titleRevision,
                 }
               : undefined;
-          const relation = await relations.prepare(client, rows, releases, partition, noActiveStatements);
+          // The same external version must have one body even when population, replay
+          // and reconciliation group the IDs differently. A saturated multi-key probe
+          // cannot tell which siblings lost their final relation or keyword proof.
+          const relation: PreparedRelations[] = [];
+          const prepare = async (group: SubjectRow[]): Promise<void> => {
+            const page = await relations.prepare(
+              client,
+              group,
+              releases,
+              partition,
+              noActiveStatements,
+              undefined,
+              indexing,
+            );
+            if (!page.saturated) {
+              relation.push(page);
+              return;
+            }
+            const middle = Math.floor(group.length / 2);
+            await prepare(group.slice(0, middle));
+            await prepare(group.slice(middle));
+          };
+          await prepare(rows);
           const emptyBookCredit =
             captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
               ? await emptyBookCreditOpening(pool, client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
@@ -750,10 +774,12 @@ export function subjectSource(
         }
       }
       // Release the source owner before independently anchoring foreign identities or tuples.
-      const preparedRelation = 'relation' in snapshot ? snapshot.relation : undefined;
-      const relation = preparedRelation
-        ? await withRequestDeadline(deadline, () => relations.finish(preparedRelation))
-        : new Map();
+      const pages = 'relation' in snapshot ? snapshot.relation : undefined;
+      const relation = new Map<string, SearchSourceRelations>();
+      for (const page of pages ?? []) {
+        const disclosed = await withRequestDeadline(deadline, () => relations.finish(page));
+        for (const [id, values] of disclosed) relation.set(id, values);
+      }
       requireAccessDeadline(deadline);
       for (const subject of snapshot.subjects) appendSearchSourceRelations(subject, relation.get(subject.id));
       requireAccessDeadline(deadline);

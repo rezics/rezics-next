@@ -281,8 +281,8 @@ export const ReviewExcerpt: Story = {
     const row = heading.closest('article')!;
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
-    const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
-    const more = content.getByText(m.disclosure_show_more(), { exact: true });
+    const preview = row.querySelector('[data-slot="content-preview-disclosure"] [data-disclosure-preview]');
+    const more = content.getByText(m.home_card_expand(), { exact: true });
     const toggle = more.closest('summary')!;
     const ending = () =>
       within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
@@ -290,15 +290,9 @@ export const ReviewExcerpt: Story = {
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
     await userEvent.click(more);
-    const collapse = await content.findByRole('button', { name: m.disclosure_show_less() });
+    const collapse = await content.findByText(m.disclosure_show_less(), { exact: true });
     await expect(collapse).toBeVisible();
-    await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
-    await userEvent.hover(collapse);
-    const page = within(canvasElement.ownerDocument.body);
-    await expect(
-      await page.findByText(m.disclosure_show_less(), { selector: '[data-slot="tooltip-content"]' }),
-    ).toBeVisible();
-    await userEvent.unhover(collapse);
+    await expect(collapse.closest('summary')).toBe(toggle);
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
     await userEvent.click(collapse);

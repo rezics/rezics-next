@@ -4,6 +4,7 @@ import type { EffectSlot } from '../events/effects.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import {
   CANONICAL_GENERATION_DELIVERED,
+  IDENTITY_EPOCH_PROGRESS,
   LINKS_CHANGED,
   LINKS_PROJECTED,
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
@@ -14,7 +15,12 @@ const effect = 'semantic_erasure_locator';
 const created = 'com.rezics.subject.created.v1';
 // These notices describe a projection step. They can have real roles, including
 // roles captured by deferred triggers. Only a post-commit empty seek can close one.
-const progress = new Set<string>([CANONICAL_GENERATION_DELIVERED, LINKS_PROJECTED, SUBJECT_PAGE_WORK_COMMITTED]);
+const progress = new Set<string>([
+  CANONICAL_GENERATION_DELIVERED,
+  IDENTITY_EPOCH_PROGRESS,
+  LINKS_PROJECTED,
+  SUBJECT_PAGE_WORK_COMMITTED,
+]);
 
 /** Only the deferred native role closure can install this immutable receipt.
  * An open workflow keeps custody even if the role set is already complete. */

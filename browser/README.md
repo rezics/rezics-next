@@ -1,7 +1,7 @@
 # REZICS Browser
 
 REZICS Browser builds Chromium with a local [workspace](docs/workspace.md),
-[REZICS Account and Vault](../apps/vault/README.md#rezics-browser), [remote tabs](docs/remote.md)
+[REZICS Account and Vault](../apps/vault/development.md#rezics-browser), [remote tabs](docs/remote.md)
 and a [page assistant and local agent bridge](docs/agents.md). The [product contract](../docs/areas/rezics-browser.md)
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.

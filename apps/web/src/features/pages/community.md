@@ -65,9 +65,9 @@ facts. An optional historical `thread.card` requires
   Only an explicit native null citation permits `absent`; withheld provenance contains no partial facts.
 - `activity` is null or native `{replyCount,lastActivityAt}`. Zero replies remain zero; creation time and loaded
   window length cannot stand in for activity.
-- `media` contains at most two `{alt,image}` entries in native order. Each image uses the existing
-  `DocumentImagePresentation` shape and must name this thread's container and an image actually referenced and
-  declared by the exact first-post document. The renderer uses `NativeDocumentImage`, including its failure,
+- `media` holds up to 32 `{alt,image}` entries in document order, followed by other declared attachments.
+  Each `DocumentImagePresentation` must match the thread's container and the exact Post's attachment list.
+  The [shared photo reader](../../threads/reading.md#post-photo-previews) applies the document's visibility rules. The renderer uses `NativeDocumentImage`, including its failure,
   retry, credits and inspection. Web performs no media hydration. `RevisionProvenance` owns citation disclosure;
   the surrounding card shows its historical scale, question revision, retirement and original-target provenance.
 
@@ -113,18 +113,18 @@ card returns focus to the stable region heading; replacing the source remounts i
 - **Bound:** Admission limits each source row to 2 MiB + 64 KiB of serialized UTF-8 JSON, the whole page to
   `limit * rowBytes + 64 KiB` (43,319,296 bytes at twenty), each closed extension to 32 KiB and each normalized
   thread to 48 KiB. These are enforced admission limits, not promises about unaccepted transport input.
-  Titles, historical labels and image alt text have at most 4096 UTF-16 units each; excerpts 280; licences 128;
+  Titles, historical labels and image alt text have at most 4096 UTF-16 units each; review summaries 280, discussion openings 2048, licences 128,
   language tags 64; timestamps 40; source/freshness decimal positions 20. Realm titles admit at most 2048 UTF-16
   units and 4096 UTF-8 bytes. Each image has at most twelve distinct format/width derivatives, dimensions 1–65536,
   placeholder strings 128/64 units, and four unique credit obligations; each credit text is at most 1024 units
-  and its licence at most 80 ASCII characters. There are at most forty images, 480 derivative entries and 140
+  and its licence at most 80 ASCII characters. There are at most 640 images, 7,680 derivative entries and 140
   reaction counters per full region. Native ids are UUIDs; question/vote/lifecycle revisions are positive int32,
   scale units 0–4096, and counts nonnegative safe integers. One card's inspected action advice is at most 512 KiB
   of JSON, with at most two references and 256 operations per reference; action and operation-id strings are each
   at most 64 UTF-16 units. A twenty-row page admits at most 10 MiB of inspected advice. Web retains only four
   control states, at most 128 JSON bytes per row or 2560 bytes per full region; it never retains the operation list.
   Cursors are opaque, nonempty and at most 4096 UTF-16 units (at most 12,288 UTF-8 or 24,576 escaped JSON bytes).
-  Native media admission inspects at most 32 supplied images within 32 KiB, retaining the first two in native order. Native authors retain only display name/handle (each ≤4096 units), presentation language ≤256 units, and one public count/source pair. One local observation UUID uses 36 ASCII characters. These maxima compose under the stricter JSON byte caps.
+  Native media admission inspects at most 32 supplied images within 32 KiB. Native authors retain only display name/handle (each ≤4096 units), presentation language ≤256 units, and one public count/source pair. One local observation UUID uses 36 ASCII characters. These maxima compose under the stricter JSON byte caps.
 - **Retained memory:** One raw accepted native window (at most 43,319,296 JSON bytes), one normalized window
   (at most twenty × 48 KiB), one context/cursor, at most twenty distinct author keys, and at most 2560 JSON bytes
   of normalized action advice per region. Up to twenty pending reaction intents and twenty pending watch commands

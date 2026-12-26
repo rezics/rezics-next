@@ -20,6 +20,15 @@ export class IndexWriteError extends Error {
   }
 }
 
+/** A complete visible winner has this key and immutable external version, but a different body. */
+export class DiscoveryVersionCollision extends IndexWriteError {
+  constructor() {
+    // Never attach the indexed document to a maintenance error.
+    super([]);
+    this.name = 'DiscoveryVersionCollision';
+  }
+}
+
 type BulkItem = Record<string, unknown>;
 type BulkResponse = { errors?: unknown; items?: unknown };
 type RefreshResponse = { _shards?: unknown };
@@ -435,13 +444,12 @@ export async function writeDiscoveryActions(
   }
   for (const action of conflicts) {
     const winner = winners.get(action.id);
-    if (
-      action.op !== 'index' ||
-      !winner ||
-      String(winner._version) !== action.version.toString() ||
-      !isDeepStrictEqual(validateDiscoveryDocumentFormat(registry, winner._source), action.document)
-    )
+    if (action.op !== 'index' || !winner || String(winner._version) !== action.version.toString())
       return writeError([winner]);
+    const document = validateDiscoveryDocumentFormat(registry, winner._source);
+    if (document.identity !== action.id || document.source_position !== action.version.toString())
+      return writeError([winner]);
+    if (!isDeepStrictEqual(document, action.document)) throw new DiscoveryVersionCollision();
   }
   return { bulk: response, recoveryRefresh: refreshed.body };
 }

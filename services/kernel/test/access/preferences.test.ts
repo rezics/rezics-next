@@ -172,11 +172,12 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     pinned: false,
     query: `f.schema%3Akeywords=${keyword.concept}&language=en&type=schema%3ABook`,
   };
+  const text = { ...catalogue, id: Bun.randomUUIDv7(), query: 'language=en&q=history&type=schema%3ABook' };
   const sidebar: SidebarSettings = {
     interests: [keyword, genre],
     topicFeeds: [topic, local],
     zoneFeeds: [list],
-    searchFeeds: [catalogue],
+    searchFeeds: [catalogue, text],
     bookShelfPins: [topic.id, catalogue.id],
     feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id, list.id],
     feedMixes: [mix],
@@ -215,7 +216,10 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { bookShelfPins: [topic.id, local.id, catalogue.id] },
     { bookShelfPins: [Bun.randomUUIDv7()] },
     { searchFeeds: [] },
-    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=+history&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=' + 'a'.repeat(49) + '&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&syntax=advanced&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&sort=rating&type=schema%3ABook' }] },
     { searchFeeds: [{ ...catalogue, query: 'language=en&type=schema%3AMovie' }] },
     { feedTabs: [mix.id, mix.id] },
     { feedTabs: [Bun.randomUUIDv7()] },
@@ -252,7 +256,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     expect(invalid.response.status).toBe(400);
   }
   expect((await call(accountId, bearer)).value).toEqual(saved.value);
-  const cleared = { ...sidebar, directories: {} };
+  const cleared = { ...sidebar, directories: {}, bookShelfPins: [topic.id, text.id] };
   await call(accountId, bearer, { expectedVersion: 1, sidebar: cleared });
   expect((await call(accountId, bearer)).value).toEqual(shown({ version: 2, sidebar: cleared }));
   const reset = await call(accountId, bearer, { expectedVersion: 2, sidebar: null });

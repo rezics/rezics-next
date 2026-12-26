@@ -25,33 +25,30 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-Start from the change a caller needs. `bun run guide --path <file>` finds nearby documents and task
-examples in the same directory, even when the file is new. For example, try
-`bun run guide --path services/kernel/src/search/discovery.ts`. The [architecture map](../architecture/README.md)
-supplies engineering owners and public entries for covered paths. The [product area](../areas/README.md)
-can differ, as in [Library](../../apps/web/src/library/README.md). For an interface, add the task
-or search by it alone, such as `bun run guide pagination`. Read the owning rule, follow the public
-entry to a real caller and check what assumption makes the example fit. A popular pattern can be stale.
-If the rule and the implementation disagree, resolve that difference with the owner. When the assumptions
-change, update the rule and affected examples together. Distinguish what you observed from what you inferred.
+`bun run guide --path <file>` finds nearby documents and examples, even for a new file.
+Try `bun run guide --path services/kernel/src/search/discovery.ts`. The
+[architecture map](../architecture/README.md) names engineering owners and public entries.
+The [product area](../areas/README.md) can differ, as in [Library](../../apps/web/src/library/README.md).
+Add an interface task or search by task alone, for example `bun run guide pagination`.
 
-When agents repeat a mistake, trace the first plausible wrong turn. Search with the words in the brief.
-If the right entry is hard to find, improve its name or the existing guide. If the caller must reconstruct
-the same behavior from parts, move that behavior behind the public API and make the usual case easy to
-express. Keep product decisions with their owners. Put a necessary exception where its constraint applies.
-Remove misleading exports, examples and checks in the same change. Reserve mechanical enforcement for
-boundaries that can be recognized without guessing the user's intent.
+Read the rule and follow a real caller. State the assumption that makes the example fit.
+Resolve contradictions with the owner. When assumptions change, update rules and examples
+together. Separate observations from inferences.
 
-For a recurring mistake, try an ordinary case with the original task wording and no solution hints.
-When independent work is warranted, give a fresh owner the outcome and look at the first approach before
-diagnostics or review steer it. If the approach is still wrong, improve the source that directed it there.
-Reuse the result across callers. This is a way to investigate the cause, with no standing review stage.
+When agents repeat a mistake, search with the words in the brief. Fix the first misleading
+step. Improve a hard-to-find entry, expose common behavior through a public API or explain
+a necessary exception at its owner. Remove misleading examples, exports and checks.
+Enforce mechanically only what a tool can recognize without inferring intent.
 
-Keep the smallest useful record. A constraint or [focused behavior test](verification.md#test-value)
-can carry the result. For example, the [Collection test](../../services/kernel/test/library/collections.test.ts)
-removes one of two entries for the same Subject and checks which survives. Keep a non-obvious reason beside
-the code or, for a cross-product choice, in the owning document with the condition that would change it.
-Link to that source. Skip extra records when the change explains itself.
+Try the original wording without solution hints. For independent work, observe a fresh
+owner's first approach before diagnostics or review. Improve the source that misled them
+and reuse the result. No standing review stage is needed.
+
+Keep the smallest useful record. The [Collection test](../../services/kernel/test/library/collections.test.ts)
+removes one of two entries for the same Subject and checks which survives.
+Preserve a non-obvious reason near the code or in the cross-product owner document,
+including what would change the decision. Link to the rule or
+[focused test](verification.md#test-value) when one is needed.
 
 ## Before assigning work
 
@@ -188,23 +185,20 @@ the pinned release independently. Behind platform grants, choose evidence by imp
 
 ## Implementation and acceptance
 
-Before allocating an increment, name its observable source outcome and acceptance owner.
-Record feature and interface requirements in the [capability evidence](verification.md#capability-evidence).
-A source assignment ends after integration and a handoff of outstanding evidence to its owner.
-A worker waiting on a remote check takes ready independent work or returns the
-slot. Track [release qualification](release.md) separately from source integration.
+Name the observable outcome and acceptance owner before assigning work. Record requirements
+in [capability evidence](verification.md#capability-evidence). Integrate the change and hand
+remaining evidence to its owner. A worker waiting on a remote check takes independent work or
+returns the slot. Track [release qualification](release.md) separately.
 
-Verification reports reached assertions, unavailable evidence and the first actionable failure on an identified
-revision. Route product, fixture and runner defects to their owners. Preserve usable source and evidence on either
-side of a failure. The integrating manager resolves genuine cross-owner decisions.
+Identify the revision, reached assertions, missing evidence and first actionable failure.
+Send defects to the product, fixture or runner owner. Preserve usable work and resolve
+cross-owner decisions through the manager.
 
-A workaround can restore service but does not close a repair. Confirm the cause against the failing path, fix it
-at the owning boundary, and preserve the smallest reusable regression check in that owner’s repository module.
-The check must distinguish the failing behavior from the corrected behavior; reuse a matching baseline receipt
-instead of rerunning it. For a delivery or test-runner failure, fix the owning tool or procedure and verify the
-next comparable run, following the [incident method](efficiency.md#incident-method). Put any durable explanation
-in the existing owner contract, not just a task transcript. If cause, preventive change, or proof is missing,
-keep that part open with its owner and next decisive check. This is an acceptance rule, not a new premerge gate.
+A workaround can restore service. Closing the repair requires a demonstrated cause, an owner
+fix and evidence that distinguishes the failing and corrected behavior. Reuse a matching
+baseline receipt. For tool failures follow the [incident method](efficiency.md#incident-method)
+through the next comparable run. Record lasting guidance at the owner and keep any missing
+proof open with its next check. This acceptance work adds no pre-merge gate.
 
 ## Brief preflight
 

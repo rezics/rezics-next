@@ -1,7 +1,7 @@
 # Registration, sign-in and recovery
 
 [Account rules](../accounts.md) · [Create an account](../products/platform/accounts.md#create-an-account) ·
-[Security](../../apps/auth/README.md#security)
+[Security](../../apps/auth/security.md#security)
 
 The first decision is which account is signing in. The current protection level determines the
 proofs it must provide. An approved device, a passkey and a Vault key serve different purposes.
@@ -68,7 +68,7 @@ Keep installation signing, interactive approval and Vault decryption keys separa
 the approval signing key. A synchronized primary passkey or user-verification credential still needs the
 enrolled installation’s independent signature over each decision. Hardware assurance requires verified
 provenance, non-exportability and user verification. A credential ID, backup flag or client claim alone
-cannot establish it. Advanced requires a spare hardware key. [Native key enrollment](../../services/auth/README.md#installation-and-approval)
+cannot establish it. Advanced requires a spare hardware key. [Native key enrollment](../../services/auth/sign-in.md#installation-and-approval)
 
 Hold the attempt after primary verification. No session, OAuth code or refresh grant may issue yet.
 A returning installation proves possession silently where supported. For a new device show a QR code
@@ -76,7 +76,7 @@ for a trusted phone. Before biometric or device-lock confirmation show the targe
 powers. Allow cancellation and denial. Bind the one-use challenge to the pending sign-in, issuer, subject,
 client, installation public key, current authorization generation and exact action.
 
-The policy ceiling is ten minutes. The [current browser flow](../../apps/auth/README.md#account-protection)
+The policy ceiling is ten minutes. The [current browser flow](../../apps/auth/security.md#account-protection)
 uses a five-minute attempt. A shared computer can request temporary Account-only access for at most
 ten minutes without renewal or enrollment. A combined [Vault transfer](../vault.md#device-unlock)
 requires independent proof even when presented in one review. Account approval cannot release a Vault key.
@@ -180,7 +180,7 @@ transition defeats a stale email review. Deletion and later protective fences st
 continuation reuses the exact native receipt after admission expiry, without renewing proof or granting a
 new operation. Auth blocks delayed old-address sign-in and recovery at its own locked admission boundaries.
 Addresses, mailbox tokens and delivery stay in Auth. [Native Auth barriers][auth-barriers-owner] ·
-[Verified email change](../../services/auth/README.md#verified-login-and-recovery-email-change)
+[Verified email change](../../services/auth/sign-in.md#verified-login-and-recovery-email-change)
 
 [Sessions and revocation](sessions.md) · [Protection acceptance](../areas/accounts.capabilities.md#passwordless-access)
 
@@ -196,9 +196,9 @@ Addresses, mailbox tokens and delivery stay in Auth. [Native Auth barriers][auth
 [auth-schema]: ../../services/auth/db/schema.sql
 [registration-proof]: ../../services/kernel/src/access/registration-proof.ts
 [workflows]: ../../services/auth/src/workflows.ts
-[auth-passkeys]: ../../services/auth/README.md#passkeys-and-credential-freshness
-[auth-claims]: ../../services/auth/README.md#kernel-claim-and-verification-contract
-[auth-recovery]: ../../services/auth/README.md#guarded-human-recovery
-[auth-boundary]: ../../services/auth/README.md#application-boundary-and-configuration
-[auth-workflows]: ../../services/auth/README.md#durable-account-workflow-host
+[auth-passkeys]: ../../services/auth/sign-in.md#passkeys-and-credential-freshness
+[auth-claims]: ../../services/auth/protocol.md#kernel-claim-and-verification-contract
+[auth-recovery]: ../../services/auth/recovery.md#guarded-human-recovery
+[auth-boundary]: ../../services/auth/configuration.md#application-boundary-and-configuration
+[auth-workflows]: ../../services/auth/workflows.md#durable-account-workflow-host
 [auth-barriers-owner]: ../../services/kernel/src/access/authentication-contract.md#native-auth-barriers

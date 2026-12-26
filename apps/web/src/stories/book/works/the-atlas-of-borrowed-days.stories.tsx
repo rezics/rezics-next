@@ -695,6 +695,12 @@ export const EditionsComparisonInteraction: Story = {
     await expect(await withheld.findByText(m.literary_edition_compare_unavailable())).toBeVisible();
     await expect(stale.querySelector('dl')).toBeNull();
     await expect(withheld.queryByRole('link', { name: staleTitle })).toBeNull();
+    await userEvent.click(results.getByRole('tab', { name: m.book_contents_chapters() }));
+    const table = within(await results.findByRole('table', { name: m.book_contents_chapters() }));
+    await expect(table.getByRole('link', { name: editions[0]!.labels.en! })).toBeVisible();
+    const staleIndex = table.getByRole('heading', { name: staleTitle }).closest('th')!;
+    await expect(within(staleIndex).getByText(m.literary_edition_compare_unavailable())).toBeVisible();
+    await expect(region.querySelector(`a[data-holder="${staleComparisonEdition.id}"]`)).toBeNull();
     await userEvent.click(picker.getByRole('button', { name: m.literary_edition_compare_change() }));
     await expect(picker.getAllByRole('checkbox', { checked: true })).toHaveLength(3);
     await userEvent.click(picker.getByRole('button', { name: m.collection_workbench_clear_selection() }));

@@ -5,6 +5,18 @@ import { pageHead, type HeadContext } from './head';
 
 type ErrorMatch = { status: string; error?: unknown; _notFound?: boolean };
 
+/** Browser import errors can stay cached for the lifetime of the document. */
+export const moduleLoadFailure =
+  /(?:Failed to fetch dynamically imported module|error loading dynamically imported module): \S+|Importing a module script failed\.?/i;
+
+export function needsModuleReload(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    !('status' in error || 'statusCode' in error || 'problem' in error) &&
+    moduleLoadFailure.exec(error.message)?.[0] === error.message
+  );
+}
+
 function failureStatus(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && (value === 202 || (value >= 400 && value <= 599))
     ? value

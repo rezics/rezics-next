@@ -1,6 +1,6 @@
 # Review developer clients
 
-A trusted Auth operator can approve one [Sign in with REZICS client](README.md#developer-clients-and-sign-in-with-rezics)
+A trusted Auth operator can approve one [Sign in with REZICS client](connect.md#developer-clients-and-sign-in-with-rezics)
 at a time. The command uses the operator’s existing `AUTH_DATABASE_URL` for the separate Auth database.
 Run it from the repository root in a private terminal. Keep connection credentials and inspection files out of
 logs, shared directories and Git. The command never opens application URLs or contacts a publisher.

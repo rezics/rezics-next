@@ -33,6 +33,12 @@ export type FeedFailure = 'request' | 'auth' | 'denied' | 'closed' | 'cursor' | 
 export type HomeFeedResult = { state: 'ready'; page: FeedPage } | { state: FeedFailure | 'loading'; code: string };
 export const HOME_FEED_LIMIT = 20;
 
+export function incompleteHomeSource(page: FeedPage) {
+  const states = Object.values(page.sources);
+  if (states.includes('unavailable')) return 'unavailable';
+  if (states.includes('preparing')) return 'preparing';
+}
+
 function failure(status: number, value: unknown): HomeFeedResult {
   const code =
     value && typeof value === 'object' && 'code' in value && typeof value.code === 'string'
@@ -237,8 +243,30 @@ export function createHomeFeedWindow(
   const refused = (result: HomeFeedResult) =>
     result.state !== 'ready' &&
     (result.state === 'auth' || result.state === 'denied' || result.state === 'closed' || result.code === 'not_found');
+  // Only the empty first response can be filled without displacing a reading.
+  const recoverHead = (before: FeedWindow, result: FeedBatch['result']) => {
+    if (
+      snapshot !== before ||
+      before.busy ||
+      before.appending ||
+      before.refreshing ||
+      before.refreshFailure ||
+      before.retryBatches?.length ||
+      before.input.cursor ||
+      before.applied ||
+      before.earlier?.length ||
+      before.result.state !== 'ready' ||
+      before.result.page.feedItems.length ||
+      !incompleteHomeSource(before.result.page) ||
+      incompleteHomeSource(result.page)
+    )
+      return false;
+    replace(result, before.input);
+    return true;
+  };
   return {
     snapshot: () => snapshot,
+    recoverHead,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -409,12 +437,12 @@ export function createHomeFeedWindow(
       publish(pending);
       await completion;
     },
-    adoptSeed(result: HomeFeedResult) {
+    adoptSeed(result: HomeFeedResult, idle = false) {
       seed = result;
       if (hashKey([snapshot.input]) !== hashKey([head])) return false;
       // A public route revalidation can update the next seed. A reader already on this
       // page chooses when to admit newer rows through the same notice as private feeds.
-      if (snapshot.result.state === 'ready' && result.state === 'ready') return false;
+      if (snapshot.result.state === 'ready' && result.state === 'ready') return idle && recoverHead(snapshot, result);
       const failure = refreshFailure(result);
       if (failure && snapshot.result.state === 'ready') {
         if (!snapshot.busy && !snapshot.appending && !snapshot.refreshing)

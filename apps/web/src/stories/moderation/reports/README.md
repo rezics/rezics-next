@@ -57,5 +57,4 @@ these exercise the same page states inside AppShell. Recovery is an explicit pre
 Session retirement uses the production composition and real session query-cache replacement with a withheld target. The default-composition
 regression in `reporter-status.test.ts` covers prepared session reads, transient recovery, concealed native denial,
 pending route/read and retry retirement, logout, account and same-account session replacement, and obsolete clipboard
-settlement. It is authored **UNRUN** under the implementation worker's typing-only policy; controller acceptance,
-native, Storybook and browser verification remain deferred.
+settlement. Verify the native request and mounted behavior separately.

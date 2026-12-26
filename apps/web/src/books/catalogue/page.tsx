@@ -1,5 +1,5 @@
 import { BookInterests } from '../../feeds/book-discovery';
-import type { BooksZone } from '../../zones/directory/server';
+import type { BooksZone } from '../../zones/directory/role';
 import { BooksZoneBar } from './zone-bar';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';

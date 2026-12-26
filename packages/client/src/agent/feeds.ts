@@ -34,9 +34,20 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
     throw invalidPage();
   const author = 'author' in summary ? summary.author : undefined;
   const target = 'reviewContext' in summary ? summary.reviewContext?.target : undefined;
+  const about = source !== 'continue' && 'label' in summary ? summary.about : undefined;
+  if (
+    destination.kind === 'subject' &&
+    source === 'discovery' &&
+    (key.owner !== 'semantic' || !('type' in summary) || summary.type !== key.kind || !about?.revision)
+  )
+    throw invalidPage();
   const excerpt =
     'label' in summary
-      ? (summary.about?.text ?? summary.description?.value)
+      ? about
+        ? about.text
+        : source === 'following'
+          ? summary.description?.value
+          : undefined
       : 'excerpt' in summary
         ? summary.excerpt
         : 'description' in summary
@@ -44,6 +55,8 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
           : 'summary' in summary
             ? summary.summary
             : undefined;
+  const revision = about?.revision ?? ('revision' in summary ? summary.revision : undefined);
+  const photos = about?.photos ?? ('photos' in summary ? summary.photos : undefined);
   return {
     id,
     source,
@@ -70,6 +83,16 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
         }
       : {}),
     ...(excerpt != null ? { excerpt: preview(excerpt) } : {}),
+    ...(revision
+      ? {
+          post: {
+            postId: revision.postId,
+            revisionId: revision.revisionId,
+            ...(about && { language: about.language }),
+          },
+        }
+      : {}),
+    ...(photos?.length ? { imageCount: photos.length } : {}),
     ...(target?.state === 'available'
       ? { reviewedSubject: { id: target.subject.id, title: preview(target.subject.label?.value, 160) } }
       : {}),
