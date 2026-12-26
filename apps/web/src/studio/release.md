@@ -28,6 +28,13 @@ outline replaces the picker. Each selected placement carries its own exact versi
 title. Cancelling returns to the selection. Withdrawal shows the current release and its consequences,
 and refreshing a withdrawal requests another withdrawal review.
 
+When the author selects a Gamebook entry, **Review publication** sends just the selected
+occurrence IDs, their required ancestors, the starting chapter and both revision pointers for a
+[private check](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases).
+The author can include an omitted destination or open the mismatched translation before
+confirming publication. A timeout leaves no pending command. After editing, attach the saved
+version and review again. Entering whole-Book preparation reads the current owner and pins.
+
 Book and article release review uses distinct `studio_release_*` messages in all eight launch locales,
 locale-selected plural chapter/article counts and complete messages around exact revisions and expiry timestamps.
 Visible copy and accessible names share the mounted locale. Existing withdrawal and account approval messages,

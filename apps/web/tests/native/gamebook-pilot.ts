@@ -206,7 +206,17 @@ export async function reviewPilot(page: Page, entry: string) {
   const opening = page.getByRole('option', { name: '1. The seventeenth coat', exact: true });
   expect(await opening.getAttribute('data-value')).toBe(entry);
   await opening.click();
-  await region.getByRole('button', { name: 'Review publication…', exact: true }).click();
+  // The writer can discover and repair an omission without risking a release.
+  const review = region.getByRole('button', { name: 'Review publication…', exact: true });
+  const missing = 'The signal desk at high tide';
+  await region.getByRole('checkbox', { name: 'Include ' + missing + ' in the next release', exact: true }).uncheck();
+  await review.click();
+  const repair = region.getByRole('button', { name: 'Include 3. ' + missing + ' in the next release', exact: true });
+  await repair.waitFor();
+  expect(await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count()).toBe(0);
+  await repair.click();
+  await region.getByText('16 of 16 chapters selected', { exact: true }).waitFor();
+  await review.click();
   await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
   return region;
 }

@@ -380,7 +380,9 @@ nativeTest(
       await page.reload({ waitUntil: 'domcontentloaded' });
       await hydrate(page);
       await publishOpening(page, catalogueId);
-      await publish(await reviewPilot(page, pilot.gamebookEntryId));
+      const reviewed = await reviewPilot(page, pilot.gamebookEntryId);
+      expect((await stack.kernel(catalogue(catalogueId), {}, 'anonymous')).status, 'Review stays private').toBe(404);
+      await publish(reviewed);
       const first = await pilot.read(true);
       expect(first.gamebookEntryId).toBe(pilot.gamebookEntryId);
       await readAcrossDevices(fixture, catalogueId, pilot, first.revisionId);

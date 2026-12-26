@@ -57,7 +57,7 @@ export function GamebookReleaseField({
       />
       {entryId || required ? (
         <p id={help} className={unavailable ? 'text-destructive' : 'studio-help'}>
-          {unavailable ? copy.missing_entry : copy.help}
+          {unavailable ? copy.missing_entry : required ? copy.help : copy.reviewHelp}
         </p>
       ) : null}
     </div>

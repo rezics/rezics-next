@@ -105,6 +105,7 @@ export const hostedPublish = v.strictObject({
     v.check((ids) => new Set(ids).size === ids.length),
   ),
 });
+export const hostedGamebookReview = v.strictObject({ ...hostedPublish.entries, gamebookEntryId: hostedId });
 export const hostedCommand = v.strictObject({ catalogueId: hostedId, revisionId: hostedId });
 export const hostedRootAppend = v.strictObject({
   expectedRevisionId: hostedId,
@@ -481,6 +482,12 @@ export function sameHostedViewer(left: HostedOwnerViewer, right: HostedOwnerView
 
 /** Reads admit the complete bounded tree or fail; redacted slots never become editable empty chapters. */
 export interface HostedBookNative {
+  reviewGamebook?(
+    catalogueId: string,
+    selection: v.InferOutput<typeof hostedGamebookReview>,
+    signal: AbortSignal,
+    expectedViewer: HostedOwnerViewer,
+  ): Promise<StudioResult<true>>;
   bindLanguage?(
     catalogueId: string,
     occurrenceId: string,

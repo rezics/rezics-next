@@ -22,6 +22,7 @@ import {
   type HostedOwnerViewer,
   hostedKey,
   hostedPublish,
+  hostedGamebookReview,
   hostedRevise,
   hostedBindLanguage,
   hostedDraftLanguageRequest,
@@ -75,10 +76,11 @@ export const createHostedBook = createServerFn({ method: 'POST' })
     admitted(data.locale, (native, signal) => native.create(data.body, data.idempotencyKey, signal), true),
   );
 
-/** Bind full-outline mutations to the same fresh owner session as point commands, including retries. */
+/** Bind outline reviews and mutations to the same fresh owner session as point commands. */
 function admittedEdit<T>(
   input: { catalogueId: string; expectedViewer: HostedOwnerViewer; locale?: Locale | undefined },
   run: (native: ReturnType<typeof createHostedBookNative>, signal: AbortSignal) => Promise<StudioResult<T>>,
+  mutation = true,
 ): Promise<StudioResult<T>> {
   return admittedOwner(
     input.locale,
@@ -89,7 +91,7 @@ function admittedEdit<T>(
       if (!owner.ok) return owner;
       return run(native, signal);
     },
-    true,
+    mutation,
   );
 }
 
@@ -129,6 +131,26 @@ export const bindHostedChapterLanguage = createServerFn({ method: 'POST' })
       native.bindLanguage
         ? native.bindLanguage(data.catalogueId, data.occurrenceId, data.body, data.idempotencyKey, signal)
         : Promise.resolve(hostedFailure('unavailable', 'Chapter language association is unavailable.')),
+    ),
+  );
+
+export const reviewHostedGamebook = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        catalogueId: hostedId,
+        expectedViewer: hostedOwnerViewer,
+        body: hostedGamebookReview,
+        locale: uiLocale,
+      }),
+      input,
+    ),
+  )
+  .handler(({ data }) =>
+    admittedEdit(
+      data,
+      (native, signal) => native.reviewGamebook(data.catalogueId, data.body, signal, data.expectedViewer),
+      false,
     ),
   );
 
@@ -338,10 +360,10 @@ export const readOwnedHostedBook = createServerFn({ method: 'GET' })
   );
 
 /** Browser callers receive admitted data only. Credentials remain inside the ordinary BFF session boundary. */
-async function hostedBrowserMutation(
+async function hostedBrowserPost<T>(
   locale: Locale,
-  run: (headers: HeadersInit) => Promise<StudioResult<HostedBook>>,
-): Promise<StudioResult<HostedBook>> {
+  run: (headers: HeadersInit) => Promise<StudioResult<T>>,
+): Promise<StudioResult<T>> {
   const csrfToken = sessionCsrfToken();
   if (!csrfToken) return hostedFailure('denied', m.studio_sign_in({}, { locale }));
   return run({ 'X-CSRF-Token': csrfToken });
@@ -356,14 +378,14 @@ export const hostedBookNative: HostedBookNative = {
     readOwnedHostedBook({ data: { accountId, catalogueId, expectedViewer, locale: getLocale() }, signal }),
   create: (body, idempotencyKey, signal) => {
     const locale = getLocale();
-    return hostedBrowserMutation(locale, (headers) =>
+    return hostedBrowserPost(locale, (headers) =>
       createHostedBook({ data: { body, idempotencyKey, locale }, signal, headers }),
     );
   },
   bindLanguage: (catalogueId, occurrenceId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
     if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
-    return hostedBrowserMutation(locale, (headers) =>
+    return hostedBrowserPost(locale, (headers) =>
       bindHostedChapterLanguage({
         data: { catalogueId, occurrenceId, body, idempotencyKey, expectedViewer, locale },
         signal,
@@ -374,14 +396,20 @@ export const hostedBookNative: HostedBookNative = {
   revise: (catalogueId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
     if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
-    return hostedBrowserMutation(locale, (headers) =>
+    return hostedBrowserPost(locale, (headers) =>
       reviseHostedBook({ data: { catalogueId, body, idempotencyKey, expectedViewer, locale }, signal, headers }),
+    );
+  },
+  reviewGamebook: (catalogueId, body, signal, expectedViewer) => {
+    const locale = getLocale();
+    return hostedBrowserPost(locale, (headers) =>
+      reviewHostedGamebook({ data: { catalogueId, body, expectedViewer, locale }, signal, headers }),
     );
   },
   publish: (catalogueId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
     if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
-    return hostedBrowserMutation(locale, (headers) =>
+    return hostedBrowserPost(locale, (headers) =>
       publishHostedBook({ data: { catalogueId, body, idempotencyKey, expectedViewer, locale }, signal, headers }),
     );
   },

@@ -41,6 +41,7 @@ import {
   type HostedOutlineWindowRequest,
   type HostedOutlineWindowPage,
   hostedPublish,
+  hostedGamebookReview,
   hostedRevise,
   hostedRevision,
   hostedSelection,
@@ -62,6 +63,7 @@ export function createHostedBookNative(
   client: KernelClient,
   locale = getLocale(),
 ): HostedBookNative &
+  Required<Pick<HostedBookNative, 'reviewGamebook'>> &
   HostedOutlineWindowNative &
   HostedRootAppendNative &
   HostedDraftPointNative &
@@ -565,6 +567,23 @@ export function createHostedBookNative(
       return command(catalogueId, 'structure', null, signal, () =>
         client.hostedCatalogues({ id: catalogueId }).$revise.post(body.output, commandOptions(signal, key)),
       );
+    },
+    async reviewGamebook(catalogueId, input, signal) {
+      const body = v.safeParse(hostedGamebookReview, input);
+      if (!body.success || signal.aborted) return unavailable();
+      try {
+        const response = await client
+          .hostedCatalogues({ id: catalogueId })
+          .$reviewGamebook.post(body.output, { fetch: fetchOptions(signal) });
+        if (signal.aborted) return unavailable();
+        if (response.status === 400) return gamebookFailure(response.error, locale) ?? failure(400, false);
+        if (response.error || response.status !== 200) return failure(response.status, false);
+        const result = v.parse(hostedCommand, response.data);
+        if (result.catalogueId !== catalogueId || result.revisionId !== input.expectedRevisionId) return unavailable();
+        return { ok: true, value: true };
+      } catch {
+        return unavailable();
+      }
     },
     async publish(catalogueId, input, key, signal) {
       const body = v.safeParse(hostedPublish, input);
