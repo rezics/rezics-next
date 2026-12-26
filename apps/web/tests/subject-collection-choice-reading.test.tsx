@@ -150,7 +150,7 @@ test('received destination: exact supplied facts, missing projections and delibe
   expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_visibility_unlisted());
   expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_subject_add_occurrence());
   expect(props.onConfirm).not.toHaveBeenCalled();
-  await click(button(m.library_subject_add_confirm()));
+  await click(button(m.library_subject_add_unlisted()));
   expect(props.onConfirm).toHaveBeenCalledWith('two');
   expect(props.readPage).not.toHaveBeenCalled();
   for (const visibility of ['public', 'private'] as const) {
@@ -170,6 +170,30 @@ test('received destination: exact supplied facts, missing projections and delibe
     collections: [legacy, row('dynamic', { membershipKind: 'dynamic' }), row('builtin', { builtinKind: 'inbox' })],
   });
   expect(host.querySelectorAll('button[data-collection-inspect]')).toHaveLength(1);
+});
+
+test('a visibility conflict only explains the refreshed ID and never accepts its namesake', async () => {
+  const source = row('one', { visibility: 'public' });
+  const namesake = row('two', { visibility: 'unlisted' });
+  await paint({ collections: [source, namesake] });
+  await click(host.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!);
+  const review = () => host.querySelector<HTMLElement>('[data-add-collection-review]')!;
+  expect(review().textContent).toContain(m.library_visibility_public_note());
+  await paint({
+    destinationChanged: true,
+    readPage: mock(async () => ({ collections: [namesake], next: null, state: 'loaded' as const })),
+  });
+  expect(review().textContent).toContain(m.library_destination_visibility_unknown());
+  expect(review().textContent).not.toContain(m.library_visibility_public_note());
+  expect(review().textContent).not.toContain(m.library_visibility_unlisted_note());
+  const refreshed = row('one', { visibility: 'private' });
+  await paint({ collections: [namesake, refreshed] });
+  expect(review().textContent).toContain(m.library_visibility_private_note());
+  expect(button(m.library_subject_add_confirm(), review()).disabled).toBe(true);
+  expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
+  await click(button(m.action_cancel(), review()));
+  expect(host.querySelector('[data-add-collection-review]')).toBeNull();
+  expect(props.onConfirm).not.toHaveBeenCalled();
 });
 
 test('cancelling a repeat after refresh keeps the accepted occurrence beyond the preview', async () => {
@@ -217,7 +241,7 @@ test('lifetime: page-local inspection retires while captured add target survives
   expect(window.document.activeElement).toBe(host.querySelector('h3'));
   await act(async () => detached());
   expect(props.onSelect).toHaveBeenCalledTimes(1);
-  await click(button(m.library_subject_add_confirm()));
+  await click(button(m.library_subject_add_private()));
   expect(props.onConfirm).toHaveBeenLastCalledWith('one');
   await act(async () => pending.resolve({ state: 'loaded', collections: [row('replacement')], next: null }));
   expect(details()).toBeNull();

@@ -8,13 +8,15 @@ export const PRESET_PREVIEW_NODES = 16;
 export const PRESET_TEXT = 160;
 export const presetText = (text: string) => (text.length > PRESET_TEXT ? `${text.slice(0, PRESET_TEXT)}…` : text);
 
+export function releasedPresetName(metadata: ConditionMetadata | undefined, locale: string, id: string) {
+  const label = localizedLabel(metadata?.filters?.[id]?.labels ?? {}, locale);
+  return { text: label.text.trim() || id, lang: label.lang };
+}
+
 /** One accepted public release snapshot; expansion and its limits belong to the shared construction. */
 export function conditionPresetCatalogue(metadata: ConditionMetadata, locale: string) {
   const construction = createFilterConstruction(metadata);
-  const name = (id: string) => {
-    const label = localizedLabel(metadata.filters?.[id]?.labels ?? {}, locale);
-    return { text: label.text || id, lang: label.lang };
-  };
+  const name = (id: string) => releasedPresetName(metadata, locale, id);
   const choices = Object.keys(metadata.filters ?? {}).map((id) => ({ id, ...name(id) }));
   const peers = identityPeers(
     choices,

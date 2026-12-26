@@ -9,6 +9,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { privateReaderFingerprint } from '../moderation/private-reader-origin';
 import { visibilityLabel } from '../library/collection-visibility-field';
+import { CollectionAddReview, collectionAddLabel } from '../library/collection-add-review';
 import { useOperationAdmission } from '../kernel/exposure';
 import { useFavoritesReader, type FavoritesReader } from './current';
 import { useSaveDestinations } from './destinations';
@@ -131,15 +133,15 @@ export function SaveDialog({
     >
       <DialogContent
         finalFocus={triggerRef}
-        className="max-h-[90dvh] min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto"
+        className="flex max-h-[94dvh] min-w-0 flex-col gap-2 overflow-y-auto p-4 sm:p-6"
         showCloseButton={false}
       >
         <DialogTitle>{editing ? m.library_manage_likes() : m.favorites_save_to()}</DialogTitle>
-        <DialogDescription className="wrap-anywhere">
+        <DialogDescription className="wrap-anywhere [@media(max-height:700px)]:text-xs">
           {source && <bdi className="line-clamp-3 font-medium text-foreground">{source}</bdi>}
           {!editing && m.favorites_choose_destination()}
         </DialogDescription>
-        <div hidden={editing}>
+        <div className={editing ? 'hidden' : 'contents'}>
           {open &&
             (preview ? (
               <Choices
@@ -171,7 +173,7 @@ export function SaveDialog({
               />
             ))}
         </div>
-        {!busy && like}
+        {!busy && like && <div className={editing ? undefined : 'border-t pt-2'}>{like}</div>}
       </DialogContent>
     </Dialog>
   );
@@ -282,6 +284,8 @@ function Choices({
   submit: (list: Choice) => void;
 }) {
   const [choice, select] = useState<List>();
+  const reviewId = useId();
+  const reviewedRadio = useRef<HTMLInputElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLDivElement>(null);
   const enabled = !busy && error !== 'uncertain' && !page.failed && !page.loading;
@@ -320,19 +324,28 @@ function Choices({
   }
   const included = (list: List) => list.included || confirmed?.has(list.id);
   const selected = page.destinations.find((row) => row === choice);
+  // A replacement page can explain a conflict. Only a new choice can confirm it.
+  const changed = error === 'changed' && !selected;
+  const reviewed = changed ? page.destinations.find((row) => row.id === choice?.id) : selected;
+  const destination = reviewed ?? (changed ? choice : undefined);
   return (
-    <div className="grid min-w-0 gap-3 text-sm">
-      <fieldset disabled={busy || error === 'uncertain'} className="min-w-0">
-        <legend className="sr-only">{m.library_subject_chooser_heading()}</legend>
-        <div ref={region} onScroll={append} className="max-h-[35dvh] overflow-y-auto">
+    <>
+      <div
+        ref={region}
+        onScroll={append}
+        className="max-h-[35dvh] min-w-0 overflow-y-auto overscroll-contain has-[input]:min-h-24"
+      >
+        <fieldset disabled={busy || error === 'uncertain'} className="min-w-0">
+          <legend className="sr-only">{m.library_subject_chooser_heading()}</legend>
           {page.destinations.map((list) => (
             <label
               data-list-id={list.id}
               key={list.id}
-              className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted has-checked:bg-accent has-focus-visible:inset-ring-2"
+              className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted has-checked:bg-accent has-checked:font-semibold has-checked:inset-ring has-checked:inset-ring-primary has-focus-visible:inset-ring-2"
             >
               <input
                 type="radio"
+                ref={reviewed === list ? reviewedRadio : undefined}
                 name="collection"
                 checked={selected === list}
                 onChange={() => select(list)}
@@ -351,35 +364,53 @@ function Choices({
             </label>
           ))}
           <div ref={edge} aria-hidden className="h-px" />
-        </div>
-        {page.loading ? (
-          <p role="status">{m.favorites_checking_content()}</p>
-        ) : page.failed ? (
-          <p role="alert">
-            {m.library_collections_read_failed()}{' '}
-            <Button variant="link" onClick={page.retry}>
-              {m.status_retry()}
-            </Button>
-          </p>
-        ) : !page.next && !page.destinations.length ? (
-          <p>{m.favorites_destinations_empty()}</p>
-        ) : null}
-      </fieldset>
-      {selected && (
-        <p role="status" className="border-t pt-3 wrap-anywhere">
-          <strong>
-            <bdi>{selected.title}</bdi>
-            {identifier(selected)} · {visibilityLabel(selected.visibility)}
-          </strong>
-          <br />
-          {selected.visibility === 'public'
-            ? m.library_visibility_public_note()
-            : selected.visibility === 'unlisted'
-              ? m.library_visibility_unlisted_note()
-              : m.library_visibility_private_note()}
+        </fieldset>
+      </div>
+      {page.loading ? (
+        <p role="status">{m.favorites_checking_content()}</p>
+      ) : page.failed ? (
+        <p role="alert">
+          {m.library_collections_read_failed()}{' '}
+          <Button variant="link" disabled={busy || error === 'uncertain'} onClick={page.retry}>
+            {m.status_retry()}
+          </Button>
+        </p>
+      ) : !page.next && !page.destinations.length ? (
+        <p>{m.favorites_destinations_empty()}</p>
+      ) : null}
+      {destination && (
+        <p role="status" className="border-t pt-2">
+          <CollectionAddReview
+            descriptionId={reviewId}
+            changed={changed}
+            title={
+              <>
+                <bdi>{destination.title}</bdi>
+                {identifier(destination)}
+              </>
+            }
+            visibility={reviewed?.visibility}
+            action={
+              reviewed &&
+              !busy &&
+              error !== 'uncertain' && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="min-h-11 px-0 underline"
+                  onClick={() => {
+                    reviewedRadio.current?.focus({ preventScroll: true });
+                    reviewedRadio.current?.closest('label')?.scrollIntoView({ block: 'nearest' });
+                  }}
+                >
+                  {changed ? m.library_subject_show_in_list() : m.library_subject_show_selected()}
+                </Button>
+              )
+            }
+          />
         </p>
       )}
-      {error && (
+      {error && (error !== 'changed' || changed) && (
         <p role="alert">
           {error === 'full'
             ? m.library_collection_full()
@@ -388,24 +419,26 @@ function Choices({
               : m.favorites_action_failed()}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
         {!selected && create && (
           <a
             href={'/' + getLocale() + '/collections/new'}
             onClick={create}
             target="_blank"
             rel="noopener noreferrer"
-            className="me-auto underline"
+            className="me-auto wrap-anywhere underline"
           >
             {m.library_collection_new()}
             <span className="sr-only">{m.books_catalogue_new_tab()}</span>
           </a>
         )}
-        <Button variant="ghost" disabled={busy} onClick={cancel}>
+        <Button className="min-h-11" variant="ghost" disabled={busy} onClick={cancel}>
           {m.action_cancel()}
         </Button>
         {selected && (
           <Button
+            className="h-auto min-h-11 min-w-0 shrink whitespace-normal wrap-anywhere"
+            aria-describedby={reviewId}
             disabled={busy}
             onClick={() => {
               const label = distinction(selected);
@@ -416,10 +449,10 @@ function Choices({
               ? m.library_collection_add_retry_action()
               : included(selected)
                 ? m.library_subject_chooser_repeat()
-                : m.library_subject_add_confirm()}
+                : collectionAddLabel(selected.visibility)}
           </Button>
         )}
       </div>
-    </div>
+    </>
   );
 }

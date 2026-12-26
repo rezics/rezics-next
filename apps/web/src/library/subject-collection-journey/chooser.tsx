@@ -5,10 +5,20 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { collectionFindHref } from '../../subject/collection-return';
 import { compareCollectionTitles } from '../collection-comparison';
 import { mineCollectionsTitleLimit } from '../mine-collections-address';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+  type ReactNode,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { visibilityLabel } from '../collection-visibility-field';
-import { Check, ChevronRight, Info, Search, X } from 'lucide-react';
+import { CollectionAddReview, collectionAddLabel } from '../collection-add-review';
+import { Check, ChevronRight, Circle, CircleCheck, Info, Search, X } from 'lucide-react';
 import type { SubjectReference } from '../subject-ref';
 import { ReceivedCollectionDetails } from '../subject-collection-choice-reading/details';
 import {
@@ -28,7 +38,7 @@ import {
 } from './model';
 
 const rowClass =
-  'ui-control h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-1 py-2 text-start whitespace-normal aria-pressed:bg-accent';
+  'ui-control h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2 text-start whitespace-normal aria-pressed:bg-accent aria-pressed:inset-ring aria-pressed:inset-ring-primary';
 
 function audience(visibility: ChooserCollectionRow['visibility']) {
   return visibility ? visibilityLabel(visibility) : m.library_destination_visibility_unknown();
@@ -216,6 +226,7 @@ function ChooserVisit({
   const [prefix, setPrefix] = useState('');
   const [draft, setDraft] = useState('');
   const review = useRef<HTMLParagraphElement>(null);
+  const reviewId = useId();
   const focusReview = useRef(!!receipt?.created);
   const [selected, setSelected] = useState<CapturedChooserTarget | null>(addedId ? null : (receipt ?? null));
   const selectionTrigger = useRef<HTMLButtonElement | null>(null);
@@ -525,6 +536,9 @@ function ChooserVisit({
     );
   }
   const comparisons = compareCollectionTitles(destinations.map((item) => item.row));
+  const refreshed =
+    destinationChanged && !pending && !busy ? destinations.find(({ row }) => row.id === selected?.id)?.row : undefined;
+  const pressedId = !addedId && !destinationChanged ? selected?.id : undefined;
   const searchable = hydrated && (prefix || page.next || page.visit.page > 1 || destinations.length > 4);
   const collapsed = hydrated && !prefix && !expanded && destinations.length > 5;
   const visible = collapsed ? destinations.slice(0, 4) : destinations;
@@ -545,23 +559,27 @@ function ChooserVisit({
           data-add-collection-review
           className="flex min-w-0 flex-wrap items-center gap-2 border-b bg-background pt-2 pb-3"
         >
-          <p ref={review} tabIndex={-1} role="status" className="w-full min-w-0 text-sm wrap-anywhere">
+          <p
+            id={reviewId}
+            ref={review}
+            tabIndex={-1}
+            role="status"
+            className="grid w-full min-w-0 gap-1 text-sm wrap-anywhere"
+          >
             {selected.created && <span className="block">{m.library_subject_chooser_created()}</span>}
-            <span className="block max-h-20 overflow-y-auto font-medium">
-              {subject.label} → {selected.distinction ?? selected.title}
-            </span>
-            {!destinationChanged && (
-              <>
-                <span className="font-medium">{audience(selected.visibility)}</span>
-                <span className="text-muted-foreground"> · {m.library_subject_add_occurrence()}</span>
-                {selected.visibility === 'public' && (
-                  <span className="block">{m.library_visibility_public_note()}</span>
-                )}
-                {selected.visibility === 'unlisted' && (
-                  <span className="block">{m.library_visibility_unlisted_note()}</span>
-                )}
-              </>
-            )}
+            <bdi className="block max-h-20 overflow-y-auto font-medium">{subject.label}</bdi>
+            <CollectionAddReview
+              title={
+                <bdi>
+                  {refreshed
+                    ? (comparisons.get(refreshed.id)?.label ?? refreshed.title)
+                    : (selected.distinction ?? selected.title)}
+                </bdi>
+              }
+              changed={destinationChanged}
+              visibility={destinationChanged ? refreshed?.visibility : selected.visibility}
+            />
+            {!destinationChanged && <span className="text-muted-foreground">{m.library_subject_add_occurrence()}</span>}
           </p>
           {notice && (
             <p role="alert" className="w-full text-sm">
@@ -585,8 +603,9 @@ function ChooserVisit({
             </Button>
           )}
           <Button
-            className="ui-control min-h-11"
+            className="ui-control h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
             type="button"
+            aria-describedby={reviewId}
             disabled={!hydrated || !csrfToken || !admitted || pending || !selected.visibility || destinationChanged}
             aria-busy={pending || undefined}
             onClick={(event) => {
@@ -602,9 +621,11 @@ function ChooserVisit({
               ? m.library_collection_save_pending()
               : retry
                 ? m.library_selection_retry()
-                : selected.included
-                  ? m.library_subject_chooser_repeat()
-                  : m.library_subject_add_confirm()}
+                : destinationChanged || !selected.visibility
+                  ? m.library_subject_add_confirm()
+                  : selected.included
+                    ? m.library_subject_chooser_repeat()
+                    : collectionAddLabel(selected.visibility)}
           </Button>
         </div>
       ) : null}
@@ -725,7 +746,7 @@ function ChooserVisit({
                       variant="ghost"
                       className={rowClass}
                       type="button"
-                      aria-pressed={!addedId && !destinationChanged && selected?.id === collection.id}
+                      aria-pressed={pressedId === collection.id}
                       disabled={!canChoose || !collection.visibility}
                       // Effect replay can advance the episode without replacing the received page.
                       onClick={(event) => {
@@ -735,6 +756,11 @@ function ChooserVisit({
                         choose(collection, page, version.current);
                       }}
                     >
+                      {pressedId === collection.id ? (
+                        <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" />
+                      ) : (
+                        <Circle aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      )}
                       <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
                         <span data-collection-title className="text-base">
                           {collection.title}

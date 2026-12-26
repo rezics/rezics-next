@@ -49,11 +49,17 @@ available actions. `readRegistrationPage` owns one five-second private-read dead
 loading through server-function/BFF completion, even when transport ignores cancellation. Its optional caller signal
 retires browser ownership; an already aborted caller starts no work. Rejection, timeout or cancellation returns
 dependency unavailable, without retrying or cancelling native work. Each deliberate read has its own lifetime and
-no shared advice cache. For an existing session on Website registration, Choose an account opens the
-sign-in chooser with the original request. Registration advice has no recognizable account label.
-Other sign-ups retain Continue through `signInTarget` and the Sign in link. A failed read or missing Turnstile
-configuration shows an unavailable state before the form. This read is advice only; `POST /signup` repeats native
-validation and verification.
+no shared advice cache.
+
+An existing session shows **You’re already signed in**. Registration advice has no recognizable account label.
+For Website registration, **Choose an account** opens the sign-in chooser with the original request.
+Other entries retain **Continue** through `signInTarget` and the **Sign in** link. To create another account,
+open [Devices and sessions](security.md#review-sessions-and-devices) in a new tab and review sign-out for
+**This device**. The registration tab keeps its original query. On return, its existing focus read must
+allow registration before the form appears.
+
+A failed read or missing Turnstile configuration shows an unavailable state before the form.
+This read is advice only. `POST /signup` repeats native validation and verification.
 The read costs one existing Turnstile configuration read and one BFF/native `GET /registration-page`, with zero
 additional Auth or Kernel calls or commands; the native issuer keeps its own deadline, origin/cookie and no-store rules.
 The BFF admits issuer reads with the Auth or issuer Origin. Without Origin, only `Sec-Fetch-Site`

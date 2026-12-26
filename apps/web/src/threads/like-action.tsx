@@ -221,7 +221,7 @@ function LikeControl({
   const note = display === 'public' ? m.like_public_note() : m.like_private_note();
   const hint = display ? (saved && collectionPanel ? m.like_remove() : note) : undefined;
   const visibility = display && (
-    <span className="flex items-center gap-1 text-sm font-normal">
+    <span className={savePanel ? 'inline-flex items-center gap-1' : 'flex items-center gap-1 text-sm font-normal'}>
       {display === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
       {audienceLabel(display)}
     </span>
@@ -260,10 +260,18 @@ function LikeControl({
           ) : (
             <HeartIcon aria-hidden className={saved ? 'fill-current text-red-600 dark:text-red-400' : undefined} />
           )}
-          <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+          <span className={savePanel ? 'min-w-0 flex-1 text-sm wrap-anywhere' : 'min-w-0 flex-1 wrap-anywhere'}>
+            {label}
+            {savePanel && !editing && display && (
+              <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-normal text-muted-foreground">
+                {m.like_visibility()}
+                {visibility}
+              </span>
+            )}
+          </span>
         </>
       )}
-      {!collectionPanel && !(savePanel && editing) && visibility}
+      {!collectionPanel && !savePanel && visibility}
       {savePanel && !editing && ready && <ChevronRight aria-hidden className="rtl:rotate-180" />}
     </Button>
   );
