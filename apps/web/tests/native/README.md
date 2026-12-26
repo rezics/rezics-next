@@ -323,8 +323,9 @@ NATIVE_WEB_BUNDLED_CLIENT=prebuild bun scripts/check.ts --host --test-name-patte
 ```
 
 In the [private trial](gamebook-author.ts) the writer creates a destination from a choice, follows
-both paths, breaks a condition and jumps from the failed replay to the exact control. The opening
-placement keeps its original version and the trial makes no public reading or progress request.
+both paths, breaks a condition and jumps from the failed replay to the exact control. Saving
+the repair leaves the first placement alone. Reviewing it pins the repaired rule on the new
+outline and keeps the second placement intact. The trial makes no public reading or progress request.
 
 The [bilingual pilot](gamebook-pilot.ts) starts with a new Studio Book. Author commands place thirty
 manuscripts, including two placements of the same register in each language. Studio reviews and

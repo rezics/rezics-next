@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
+import { compileChapter } from '@rezics/narrata';
 import type { Locator, Page } from 'playwright';
 import type { ManuscriptPage, ManuscriptReceipt, ManuscriptView } from '../../src/studio/manuscript-contract.ts';
 import { startBookCatalogueJourneyFixture, type BookShelfBoundaryFixture } from './book-catalogue-journey-fixture.ts';
@@ -150,9 +151,9 @@ async function linkWork(opening: ManuscriptView) {
   return (await response.json()) as ManuscriptReceipt;
 }
 
-type Outline = {
+type Outline<Target = unknown> = {
   revisionId: string;
-  items: { title: string; occurrenceId: string; target: unknown }[];
+  items: { title: string; occurrenceId: string; target: Target }[];
 };
 
 nativeTest(
@@ -320,7 +321,7 @@ nativeTest(
       const first = 'The square empties as the first bell rings.';
       await newChapter(page, title, [first]);
       await append(page, title);
-      const outline = () => read<Outline>(catalogue(id) + '/children?kind=structure');
+      const outline = () => read<Outline<ManuscriptReceipt>>(catalogue(id) + '/children?kind=structure');
       const pinned = (await outline()).items[0]!;
       await editor(page).getByRole('link', { name: 'Edit outline', exact: true }).click();
       await button(page, 'Edit chapter “' + title + '”').click();
@@ -334,6 +335,23 @@ nativeTest(
       const { items } = await outline();
       expect(items.map((row) => row.title)).toEqual([title, 'The tower']);
       expect(items[0]).toEqual(pinned);
+      // Creating the destination advanced the outline while this editor stayed open.
+      // Only an explicit review may replace the source, and it must keep the new destination.
+      await button(editor(page), 'Save draft').click();
+      await button(editor(page), 'Review outline change').click();
+      expect((await outline()).items).toEqual(items);
+      const { documentId } = pinned.target;
+      const saved = await read<ManuscriptView>(documents(id) + '/' + documentId);
+      expect(compileChapter(saved.body).choices[0]?.options[0]).toMatchObject({
+        outcome: { kind: 'goto', occurrenceId: items[1]!.occurrenceId },
+        enabledIf: [{ key: 'curfew', op: 'eq', value: 0 }],
+      });
+      await button(editor(page), 'Use this version in the outline').click();
+      await openBook(page).waitFor();
+      expect((await outline()).items).toEqual([
+        { ...pinned, target: { catalogueId: id, documentId, revisionId: saved.revisionId, sha256: saved.sha256 } },
+        items[1],
+      ]);
       expect(playRequests).toBe(0);
       expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status).toBe(404);
       console.info('Gamebook journey', 'Private draft reached both endings and replayed the repaired route');
