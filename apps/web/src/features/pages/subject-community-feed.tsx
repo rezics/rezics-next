@@ -1,4 +1,3 @@
-import { TextContentPreview } from '../feed/content-preview';
 import { useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -9,14 +8,13 @@ import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { websiteSignInHref } from '../../session/return-target';
-import { PostImageGallery } from '../../threads/post-image-gallery';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
 import { FeedCardHeader } from '../feed/thread-card-menu';
 import { reviewFilterNavigation } from './followed-reviews';
 import { linkClass, linkColor, type LinkProps } from './shared';
 import type { CommunityEntry } from './subject-community';
-import { CommunityByline, CommunityNativePresentation } from './subject-community-card-view';
+import { CommunityByline, CommunityPostPreview } from './subject-community-card-view';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import { communityRegionAnchor, followReviewLink, subjectPublicationHref } from './subject-community-navigation';
 import { SubjectCommunityPreview } from './subject-community-preview';
@@ -483,35 +481,13 @@ export function CommunityFeed({
                       }
                       preview={
                         <div className="min-w-0 space-y-3">
-                          {thread.nativeCard ? (
-                            <CommunityNativePresentation
-                              key={thread.postRevisionId}
-                              card={thread.nativeCard}
-                              summary={thread.summary}
-                              spoilerPreview={thread.spoilerPreview}
-                              continuation={thread.continuation}
-                              locale={locale}
-                              now={now}
-                              href={threadHref}
-                              retryHref={retryHref}
-                            />
-                          ) : (
-                            (thread.summary || thread.continuation) && (
-                              <TextContentPreview
-                                key={thread.postRevisionId}
-                                text={thread.summary}
-                                locale={locale}
-                                revision={thread.continuation}
-                              />
-                            )
-                          )}
-                          {thread.card ? (
-                            <PostImageGallery
-                              key={thread.card.postRevisionId}
-                              images={thread.card.media}
-                              locale={locale}
-                            />
-                          ) : null}
+                          <CommunityPostPreview
+                            thread={thread}
+                            locale={locale}
+                            now={now}
+                            href={threadHref}
+                            retryHref={retryHref}
+                          />
                           <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
                         </div>
                       }

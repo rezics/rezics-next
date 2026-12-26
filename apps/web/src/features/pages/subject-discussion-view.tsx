@@ -1,4 +1,3 @@
-import { TextContentPreview } from '../feed/content-preview';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -17,7 +16,7 @@ import type { VerificationConfig } from '../../report/turnstile';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import { FeedActionBar } from '../feed/action-bar';
 import { FeedRows } from '../feed/feed-results';
-import { CommunityByline, CommunityNativePresentation } from './subject-community-card-view';
+import { CommunityByline, CommunityPostPreview } from './subject-community-card-view';
 import { subjectPublicationHref, subjectQuestionAnchor, subjectRepliesAnchor } from './subject-community-navigation';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { SubjectReviewRow } from './subject-review-row';
@@ -329,27 +328,7 @@ function DiscussionRow({
       }
       preview={
         <>
-          {thread.nativeCard ? (
-            <CommunityNativePresentation
-              key={actionScope}
-              card={thread.nativeCard}
-              summary={thread.summary}
-              spoilerPreview={thread.spoilerPreview}
-              continuation={thread.continuation}
-              locale={locale}
-              now={now}
-              href={href}
-            />
-          ) : (
-            (thread.summary || thread.continuation) && (
-              <TextContentPreview
-                key={thread.postRevisionId}
-                text={thread.summary}
-                locale={locale}
-                revision={thread.continuation}
-              />
-            )
-          )}
+          <CommunityPostPreview thread={thread} locale={locale} now={now} key={actionScope} href={href} />
           <SubjectCommunityPreview kind="discussion" thread={thread} locale={locale} />
         </>
       }

@@ -43,6 +43,7 @@ import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
 import { positionKey } from '../../feeds/position-key';
 import { SidebarContext } from '../../shell/sidebar-controls';
 import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
+import { graphemePrefix } from '../../threads/prose-prefix';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -519,16 +520,13 @@ export function HomeFeed({
       const progress = item.source === 'continue' ? m.home_card_source_continue({}, options) : undefined;
       return {
         id: item.id,
-        title:
-          'label' in summary && !summary.label?.value.trim()
-            ? summary.about?.text?.split('\n', 1)[0]?.slice(0, 80) || m.inbox_notice_open_subject({}, options)
-            : homeFeedTitle(item, locale),
+        title: homeFeedTitle(item, locale),
         label,
         group: item.source + ':' + (bylines[0] || item.key.kind),
         bylines,
         ...(bylines[0] && { topic: bylines[0] }),
         reason: [progress, bylines[0]].filter(Boolean).join(' · ') || label,
-        detail: (feedTuningText(item) ?? '').slice(0, 500),
+        detail: graphemePrefix(feedTuningText(item) ?? '', 500),
       };
     },
   });

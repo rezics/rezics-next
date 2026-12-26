@@ -17,8 +17,8 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { feedPostByline } from '../feed/card-attribution';
-import { feedCardLabel, feedSubjectAbout } from '../feed/card-presentation';
-import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
+import { feedCardLabel } from '../feed/card-presentation';
+import { homeFeedDestination, homeFeedTitle, homeSubjectTitleLanguage } from './home-feed-destination';
 import type { FeedItem } from './home-feed-read';
 
 /** Keep discovery and personal source management in the same responsive navigation slot. */
@@ -113,14 +113,8 @@ export function HomePageOutline({
       <h2 className="px-3 pb-2 text-sm font-semibold">{heading}</h2>
       <ul className="grid min-w-0 gap-1">
         {entries.map((item) => {
-          const about = feedSubjectAbout(item);
-          const unnamed = about && 'label' in item.summary && !item.summary.label?.value.trim();
-          const title = unnamed ? about.text || m.inbox_notice_open_subject({}, options) : homeFeedTitle(item, locale);
-          const language = unnamed
-            ? about.language
-            : 'label' in item.summary
-              ? item.summary.label?.language
-              : undefined;
+          const title = homeFeedTitle(item, locale);
+          const language = homeSubjectTitleLanguage(item);
           return (
             <li key={item.id} className="min-w-0">
               <Button

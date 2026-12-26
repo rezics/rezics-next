@@ -15,6 +15,8 @@ function Reading({ long = false }: { long?: boolean }) {
     <PageStory
       visitor="Signed In"
       path={pagePaths.home}
+      credentialMode="session"
+      accountId={discussionReaderId}
       homeFeedFixture={long ? 'long-cards' : 'cards'}
       prepareFixture={prepareStoryServerRequests}
     />
@@ -40,6 +42,12 @@ const journey: Story['play'] = async ({ canvasElement }) => {
     within(item).getByRole('button', { name: `${m.report_more()}: ${within(item).getByRole('heading').textContent}` });
   const primary = within(work).getByRole('link', { name: within(work).getByRole('heading').textContent! });
   primary.focus();
+  for (const credit of within(work)
+    .getAllByRole('link')
+    .filter((link) => link.closest('[data-feed-work-authors]'))) {
+    await userEvent.tab();
+    await expect(credit).toHaveFocus();
+  }
   await userEvent.tab();
   await expect(menuFor(work)).toHaveFocus();
   const discussion = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="discussion"]')!.closest('li')!;
@@ -49,16 +57,20 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(discussionLinks[1]).toHaveFocus();
   await expect(discussionLinks[1]).toHaveAttribute('href', `/${getLocale()}/@mira`);
   await userEvent.tab();
+  await expect(discussion.querySelector('time')!.closest('button')).toHaveFocus();
+  await userEvent.tab();
   await expect(menuFor(discussion)).toHaveFocus();
   const reply = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="reply"]')!.closest('li')!;
   const byline = reply.querySelector('[data-feed-card-author] bdi')!.textContent;
-  const date = reply.querySelector('time')!.textContent;
   const replyTitle = within(reply).getByRole('heading').textContent;
-  const postByline = `${m.home_card_kind_reply()} · ${byline} · ${date}`;
-  await expect(within(reply).getByRole('link', { name: `${replyTitle} · ${postByline}` })).toBeVisible();
+  const postByline = `${m.home_card_kind_reply()} · ${byline} · `;
+  const primaryReply = within(reply).getByRole('link', {
+    name: (value) => value.startsWith(`${replyTitle} · ${postByline}`) && value.endsWith('UTC'),
+  });
+  await expect(primaryReply).toBeVisible();
   await expect(
     within(reply).getByRole('button', {
-      name: `${m.report_more()}: ${postByline} · ${replyTitle}`,
+      name: (value) => value.startsWith(`${m.report_more()}: ${postByline}`) && value.endsWith(`UTC · ${replyTitle}`),
     }),
   ).toBeVisible();
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();

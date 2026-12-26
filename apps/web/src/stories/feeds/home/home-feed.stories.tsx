@@ -419,9 +419,10 @@ export const ReadRecommendation: Story = {
     });
     const row = heading.closest('li')!;
     const scope = within(row);
+    const credits = row.querySelector('[data-feed-work-authors]')!;
     for (const author of [bookAuthor, bookCoauthor]) {
-      const link = scope.getByRole('link', { name: bookSummary(author.id, locale).label.value });
-      await expect(link).toHaveAttribute('href', expect.stringContaining(author.id));
+      const link = within(credits as HTMLElement).getByText(bookSummary(author.id, locale).label.value);
+      await expect(link.closest('a')).toHaveAttribute('href', expect.stringContaining(author.id));
     }
     const toggle = row.querySelector<HTMLElement>('[data-slot="content-preview-disclosure"] summary')!;
     await expect(row.querySelector('[data-content-item-slot="context"] [data-ratio]')).toBeVisible();

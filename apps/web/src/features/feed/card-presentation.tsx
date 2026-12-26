@@ -7,7 +7,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
-import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
+import { feedSubjectAbout, homeFollowingCollectionCover } from '../pages/home-feed-destination';
 import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
 import { accountHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
@@ -70,22 +70,6 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
 
 export function feedCardLabel(item: FeedItem, locale: string) {
   return feedCardKindLabel(feedCardKind(item), locale);
-}
-
-/** A selected Post belongs to one Subject, independently of its catalogue type and Library capabilities. */
-export function feedSubjectAbout({ source, destination, key, summary }: FeedItem) {
-  if (
-    source === 'continue' ||
-    destination.kind !== 'subject' ||
-    key.owner !== 'semantic' ||
-    key.id !== destination.id ||
-    summary.id !== destination.id ||
-    !('type' in summary) ||
-    key.kind !== summary.type ||
-    !summary.about?.revision
-  )
-    return;
-  return summary.about;
 }
 
 export function feedPostRevision(item: FeedItem) {

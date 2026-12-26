@@ -37,6 +37,48 @@ export function CommunityByline({
   );
 }
 
+export function CommunityPostPreview({
+  thread,
+  locale,
+  href,
+  now,
+  retryHref,
+}: {
+  thread: CommunityThread;
+  locale: string;
+  href: string;
+  now: string;
+  retryHref?: string;
+}) {
+  if (thread.nativeCard)
+    return (
+      <CommunityNativePresentation
+        key={thread.postRevisionId}
+        card={thread.nativeCard}
+        summary={thread.summary}
+        spoilerPreview={thread.spoilerPreview}
+        continuation={thread.continuation}
+        locale={locale}
+        now={now}
+        href={href}
+        {...(retryHref && { retryHref })}
+      />
+    );
+  return (
+    <div className="min-w-0 space-y-2">
+      {(thread.summary || thread.continuation) && (
+        <TextContentPreview
+          key={thread.postRevisionId}
+          text={thread.summary}
+          locale={locale}
+          revision={thread.continuation}
+        />
+      )}
+      {thread.card && <PostImageGallery key={thread.card.postRevisionId} images={thread.card.media} locale={locale} />}
+    </div>
+  );
+}
+
 /** The native public activity coverage is independent of presentation and recorded rating provenance. */
 export function CommunityNativePresentation({
   card,

@@ -133,7 +133,7 @@ function PostPhotos({ images, locale }: GalleryProps) {
           className={
             single
               ? 'w-full max-h-[min(68svh,32rem)]'
-              : 'flex snap-x snap-mandatory gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-xl [scrollbar-width:none]'
+              : 'isolate flex snap-x snap-mandatory gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-xl [scrollbar-width:none]'
           }
           style={single ? { aspectRatio: ratios[0] } : { height }}
         >
@@ -154,7 +154,7 @@ function PostPhotos({ images, locale }: GalleryProps) {
         {overflow && (
           <span
             aria-hidden
-            className="pointer-events-none absolute end-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white tabular-nums"
+            className="pointer-events-none absolute end-2 bottom-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white tabular-nums"
             dir="ltr"
           >
             {position.index + 1} / {images.length}

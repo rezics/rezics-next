@@ -1,4 +1,5 @@
 import { checkDocument, documentProse, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { graphemePrefix } from '../../threads/prose-prefix';
 
 function concealed(node: DocumentNode): boolean {
   return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
@@ -9,8 +10,6 @@ export function publicPostText(post: { availability?: string; body?: unknown }):
   if (post.availability !== 'available' || !checkDocument(post.body)) return '';
   return authoredText(post.body);
 }
-
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** A bounded opening comes from the admitted Post, with a separate version inside a spoiler gate. */
 export function discussionOpening(body: DocumentSnapshot, reveal = false) {
@@ -30,16 +29,6 @@ export function discussionOpening(body: DocumentSnapshot, reveal = false) {
   if (!visible) return { text: '', complete: !omitted };
   const excerpt = graphemePrefix(text, 2048);
   return { text: excerpt.trim(), complete: excerpt.length === text.length && !omitted };
-}
-
-function graphemePrefix(text: string, limit: number) {
-  if (text.length <= limit) return text;
-  let end = 0;
-  for (const { index, segment } of graphemes.segment(text)) {
-    if (index + segment.length > limit) break;
-    end = index + segment.length;
-  }
-  return text.slice(0, end);
 }
 
 function authoredText(body: DocumentSnapshot): string {

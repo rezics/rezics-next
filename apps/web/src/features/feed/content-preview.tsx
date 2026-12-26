@@ -4,12 +4,16 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentProps,
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ExactRevisionIdentity } from '../../threads/exact-revision';
+import { graphemes, readingBoundary } from '../../threads/prose-prefix';
 import { PostProseText } from '../../threads/post-prose-text';
 
 const ExactPostProse = lazy(() =>
   import('../../threads/exact-post-prose').then(({ ExactPostProse }) => ({ default: ExactPostProse })),
 );
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+function overflowMark(prefix: string) {
+  return prefix.endsWith('…') || prefix.endsWith('...') ? '' : '…';
+}
 
 /** Measure with the actual typeface, writing direction, column and localized control. */
 function fitOpening(host: HTMLElement, text: string, more: string, continued: boolean, language?: string) {
@@ -33,11 +37,12 @@ function fitOpening(host: HTMLElement, text: string, more: string, continued: bo
     let end = ends.length;
     while (end - start > 1) {
       const mid = (start + end) >> 1;
-      copy.textContent = text.slice(0, ends[mid]).trimEnd() + '…';
+      const prefix = text.slice(0, ends[mid]).trimEnd();
+      copy.textContent = prefix + overflowMark(prefix);
       if (fits()) start = mid;
       else end = mid;
     }
-    return ends[start]!;
+    return readingBoundary(text, ends[start]!);
   } finally {
     sample.remove();
   }
@@ -169,7 +174,7 @@ export function TextContentPreview({
         <span data-disclosure-preview data-feed-card-preview lang={language}>
           <bdi>
             {prose(prefix)}
-            {expandable && end !== undefined && '…'}
+            {expandable && end !== undefined && overflowMark(prefix)}
           </bdi>
         </span>
       )}

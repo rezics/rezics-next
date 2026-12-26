@@ -8,7 +8,12 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import { feedConversationActivity, formatConversationReplyCount } from '../../threads/activity';
-import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
+import {
+  feedSubjectAbout,
+  homeFeedDestination,
+  homeFeedTitle,
+  homeSubjectTitleLanguage,
+} from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
 import { FeedCardAccount, FeedCardByline, feedPostByline, WorkByline } from './card-attribution';
@@ -18,7 +23,6 @@ import {
   FeedCardSubjectContext,
   feedCardVisual,
   feedCardText,
-  feedSubjectAbout,
   feedPostRevision,
   feedCardKind,
   feedCardKindLabel,
@@ -47,6 +51,7 @@ export function homeFeedItemPresentation(
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
+  const titleLang = homeSubjectTitleLanguage(item);
   const details = homeFeedDestination(item, locale);
   const summary = item.summary;
   const workId = admittedFeedWorkId(item);
@@ -109,7 +114,7 @@ export function homeFeedItemPresentation(
         ? { primaryLinkLabel: `${title} · ${byline}` }
         : {}),
     linkPreview,
-    ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
+    ...(titleLang && { titleLang }),
     railPlacement: 'below',
     density: 'compact',
     className: cn(

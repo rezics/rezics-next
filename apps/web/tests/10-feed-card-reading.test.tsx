@@ -9,7 +9,7 @@ import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-r
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
-const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
+const { homeFeedDestination, homeFeedTitle } = await import('../src/features/pages/home-feed-destination');
 const { homeFeedStoryPage } = await import('../src/kernel/fake/home-feed-stories');
 const { conversationDiscussion, conversationDiscussionReplies } = await import('../src/kernel/fake/board-conversation');
 const preparedFeedCardReading = (long = false) => [
@@ -241,6 +241,25 @@ test('only the creation date appears beside the author, with no feed or missing 
   for (const page of [window, missing, deleted, withheld]) page.happyDOM.abort();
 });
 
+test('an unnamed non-work opens with its introduction and keeps prose out of the canonical address', () => {
+  const subject = homeFeedStoryPage('en', true, 'postcards').feedItems.find(
+    (item) => item.key.kind === 'schema:Organization',
+  )!;
+  const summary = subject.summary;
+  if (!('label' in summary) || !summary.about?.text) throw new Error('Expected a selected introduction');
+  const title = homeFeedTitle(subject, 'en');
+  const destination = homeFeedDestination(subject, 'en')!;
+  expect(title.startsWith(summary.about.text.slice(0, 10))).toBe(true);
+  expect(title.length).toBeLessThanOrEqual(81);
+  expect(decodeURIComponent(destination)).not.toContain(title.slice(0, 10));
+  const window = render([subject]);
+  const row = window.document.querySelector('li[data-feed-id]')!;
+  expect(row.querySelector('[data-feed-card-preview]')?.textContent).toBe(summary.about.text);
+  expect(row.querySelector('[data-slot="feed-open-subject"]')?.getAttribute('href')).toBe(destination);
+  expect(row.querySelector('[data-feed-work-authors], [data-content-item-slot="visual"]')).toBeNull();
+  window.happyDOM.abort();
+});
+
 test('missing account and reviewed-Subject targets stay unlinked while native Realm keeps its address', () => {
   const items = preparedFeedCardReading();
   const account = items[5]!;
@@ -340,13 +359,18 @@ test('independent card controls survive long names, row retirement and review-po
     for (const width of [390, 1280]) {
       window.innerWidth = width;
       const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
-      const workLinks = [...rows[0]!.querySelectorAll('a')];
-      workLinks[0]!.focus();
+      const work = rows[0]!;
+      const primary = work.querySelector('a')!;
+      const authors = [...work.querySelectorAll('a')].filter((link) => link.closest('[data-feed-work-authors]'));
+      expect(authors).toHaveLength(2);
+      primary.focus();
+      for (const author of authors) {
+        await user.tab();
+        expect(window.document.activeElement).toBe(author);
+        expect(author.getAttribute('href')).not.toBe(primary.getAttribute('href'));
+      }
       await user.tab();
-      expect(window.document.activeElement).toBe(workLinks[1]);
-      expect(workLinks[1]!.getAttribute('href')).toBe(workLinks[0]!.getAttribute('href'));
-      await user.tab();
-      expect(window.document.activeElement).toBe(rows[0]!.querySelector('button'));
+      expect(window.document.activeElement).toBe(work.querySelector('.feed-passage summary'));
       const discussionLinks = [...rows[1]!.querySelectorAll('a')];
       discussionLinks[0]!.focus();
       await user.tab();
