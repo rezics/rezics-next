@@ -116,7 +116,6 @@ invoked. A retained body cannot renew a permission or restore a principal.
 
 ## List presentation cost
 
-See [the runtime contract](#current-list-presentation-facts).
 
 - Touches: at most 100 raw originals, native current identity/control points, original and terminal
   Access/source headers, active Type metadata, at most four configured properties and three output
