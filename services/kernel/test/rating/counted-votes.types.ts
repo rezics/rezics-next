@@ -1,4 +1,3 @@
-import type { Assert, Equal } from './assert.ts';
 import type { PoolClient } from 'pg';
 import type {
   OwnCountedVoteMeasurement,
@@ -9,9 +8,11 @@ import type {
   OwnCountedVoteReadResult,
   OwnCountedVoteRequest,
   OwnCountedVoteResult,
-} from '../../src/index.ts';
+} from '../../src/rating/register.ts';
 
-// Workspace typecheck resolves these through the installed generated module and public root.
+export type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+export type Assert<T extends true> = T;
+
 export type Prepare = Assert<
   Equal<
     OwnCountedVoteReader['prepare'],

@@ -38,7 +38,7 @@ import {
   SubjectSourceDisclosureChangedError,
 } from '../semantic/contract/subject-errors.ts';
 
-import { FIELD_ERROR_CODES } from '@rezics/operations/problem';
+import { FIELD_ERROR_CODES, problemEffects } from '@rezics/operations/problem';
 import { extensionMembers } from './problem-schema.ts';
 export { problemSchema } from './problem-schema.ts';
 
@@ -101,8 +101,9 @@ function effectStatus(
   error: unknown,
   applied: boolean,
 ): 'not_applicable' | 'not_applied' | 'applied' | 'unknown' {
-  if (code === 'realm_last_owner') return 'not_applied';
-  if (applied || code === 'command_result_erased') return 'applied';
+  const effects = problemEffects(code);
+  if (effects.length === 1) return effects[0];
+  if (applied) return 'applied';
   if (
     error instanceof ProblemError &&
     (error.effectStatus === 'not_applicable' || error.effectStatus === 'not_applied')

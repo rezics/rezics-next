@@ -1,12 +1,13 @@
 /** Problem response vocabulary and schemas, independent of request error handling. */
 import { t } from 'elysia';
-import type { TSchema, TLiteral, TUnion } from 'typebox';
+import type { TSchema, TLiteral, TUnion, TObject, TUnsafe, Static } from 'typebox';
 import {
   FIELD_ERROR_CODES,
   PROBLEM_TYPE_BASE,
   PROBLEMS,
   problemEffects,
   type ProblemCode,
+  type ProblemDocument,
 } from '@rezics/operations/problem';
 
 function literals<const Values extends readonly string[]>(
@@ -51,7 +52,7 @@ export function extensionMembers<T extends Readonly<Record<string, unknown>>>(
 
 // A code fixes its title, retry policy and possible effects. Keep those fields together
 // even when one status has several outcomes with different extension members.
-function variant<C extends ProblemCode, Extensions extends Record<string, TSchema>>(code: C, extensions: Extensions) {
+export function problemObject(code: ProblemCode, extensions: Record<string, TSchema> = {}) {
   const definition = PROBLEMS[code];
   const effects = problemEffects(code);
   return t.Object(
@@ -76,16 +77,16 @@ function variant<C extends ProblemCode, Extensions extends Record<string, TSchem
 }
 
 type Codes = readonly [ProblemCode, ...ProblemCode[]];
-type ProblemSchema<Keys extends Codes, Extensions extends Record<string, TSchema>> = Keys extends readonly [
-  infer C extends ProblemCode,
-]
-  ? ReturnType<typeof variant<C, Extensions>>
-  : TUnion<{ -readonly [K in keyof Keys]: ReturnType<typeof variant<Keys[K], Extensions>> }>;
+// Keep the full validators at runtime without expanding a separate TypeBox tree in
+// each emitted route declaration. Only operation-owned extensions need inference.
+type ExtendedProblem<C extends ProblemCode, E extends Record<string, TSchema>> = C extends 'realm_last_owner'
+  ? ProblemDocument<C>
+  : ProblemDocument<C> & Static<TObject<Omit<E, keyof typeof reservedMembers>>>;
 
-export function problemSchema<const Keys extends Codes>(...codes: Keys): ProblemSchema<Keys, {}>;
+export function problemSchema<const Keys extends Codes>(...codes: Keys): TUnsafe<ProblemDocument<Keys[number]>>;
 export function problemSchema<const Keys extends Codes, const Extensions extends Record<string, TSchema>>(
   ...codesAndExtensions: [...Keys, Extensions]
-): ProblemSchema<Keys, Extensions>;
+): TUnsafe<ExtendedProblem<Keys[number], Extensions>>;
 export function problemSchema(...args: (ProblemCode | Record<string, TSchema>)[]): TSchema {
   const last = args.at(-1);
   const extensions = typeof last === 'object' ? last : {};
@@ -93,6 +94,6 @@ export function problemSchema(...args: (ProblemCode | Record<string, TSchema>)[]
   if (!codes.length) throw new TypeError('Problem response requires a code');
   if (new Set(codes.map((code) => PROBLEMS[code].status)).size !== 1)
     throw new TypeError('Problem response alternatives must share one status');
-  const schemas = codes.map((code) => variant(code, extensions));
-  return schemas.length === 1 ? schemas[0]! : t.Union(schemas);
+  const schemas = codes.map((code) => problemObject(code, extensions));
+  return t.Unsafe(schemas.length === 1 ? schemas[0]! : t.Union(schemas));
 }

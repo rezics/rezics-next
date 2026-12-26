@@ -4,7 +4,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -21,7 +20,7 @@ function sorted(entries: Map<string, string>): Map<string, string> {
   return new Map([...entries].sort(([left], [right]) => left.localeCompare(right)));
 }
 
-function declarationFiles(directory: string, prefix = ''): Map<string, string> {
+export function declarationFiles(directory: string, prefix = ''): Map<string, string> {
   const result = new Map<string, string>();
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = resolve(directory, entry.name);
@@ -71,34 +70,14 @@ export function assertNoServiceImports(declarations: Map<string, string>, root =
     for (const specifier of declarationSpecifiers(content)) {
       const bare = specifier.split(/[?#]/)[0]!;
       const packageName = bare.startsWith('@') ? bare.split('/').slice(0, 2).join('/') : bare.split('/')[0]!;
+      if (
+        ['pg', '@types/pg', 'reylo', '@dbos-inc/dbos-sdk'].includes(packageName) ||
+        /(?:^|\/)node_modules\/|\.sql(?:\.|$)|^([A-Za-z]:|\/)/.test(bare)
+      )
+        throw new Error(`Client declaration ${file} imports server dependency ${bare}`);
       if (services.has(packageName))
         throw new Error(`Client declaration ${file} imports service package ${packageName}`);
     }
-  }
-}
-
-/**
- * Installed consumers resolve SQL through `.sql.d.ts`. A `.sql` specifier would invoke the consumer's Reylo mapper
- * and look for Kernel SQL sources that are not in the package.
- */
-export function rewriteSqlDeclarationSpecifiers(content: string): string {
-  return content.replace(
-    /(['"])(\.\.?\/[^'"]+)\.sql\1/g,
-    (_match, quote: string, stem: string) => `${quote}${stem}.sql.d.ts${quote}`,
-  );
-}
-
-/** TypeScript 7 writes a content-mapped `.sql` module as `name.d.sql.ts`. Resolution also accepts `name.sql.d.ts`, which is the name this closure walks. */
-function publishSqlDeclarations(directory: string): void {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) {
-      publishSqlDeclarations(path);
-      continue;
-    }
-    if (!entry.isFile() || !entry.name.endsWith('.d.sql.ts')) continue;
-    const stem = entry.name.slice(0, -'.d.sql.ts'.length);
-    renameSync(path, resolve(directory, `${stem}.sql.d.ts`));
   }
 }
 
@@ -128,18 +107,10 @@ export function clientDeclarationCacheDirectory(repositoryRoot = ROOT, kernelDir
   return resolve(repositoryRoot, '.temp', `kernel-client-${key}`);
 }
 
-function declarationPath(sourcePath: string, specifier: string): string {
-  const path = resolve(dirname(sourcePath), specifier);
-  if (path.endsWith('.d.ts')) return path;
-  if (path.endsWith('.ts')) return `${path.slice(0, -3)}.d.ts`;
-  if (path.endsWith('.js')) return `${path.slice(0, -3)}.d.ts`;
-  return `${path}.d.ts`;
-}
-
-export function clientDeclarations(
+export function emitClientSource(
   kernelDirectory = KERNEL,
   options: { repositoryRoot?: string; cacheDirectory?: string; compiler?: string } = {},
-): Map<string, string> {
+): string {
   const repositoryRoot = resolve(options.repositoryRoot ?? ROOT);
   const cacheDirectory = resolve(
     options.cacheDirectory ?? clientDeclarationCacheDirectory(repositoryRoot, kernelDirectory),
@@ -186,47 +157,15 @@ export function clientDeclarations(
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${result.stdout}${result.stderr}`);
 
-  const sourceRoot = resolve(outputDirectory, relative(repositoryRoot, kernelDirectory), 'src');
-  publishSqlDeclarations(sourceRoot);
-  const pending = ['http/kernel.d.ts', 'http/request.d.ts'];
-  // Each public entry can depend on declarations outside the mounted routes.
-  const clientManifest = resolve(repositoryRoot, 'packages/client/package.json');
-  const entries: Record<string, string> = existsSync(clientManifest)
-    ? JSON.parse(readFileSync(clientManifest, 'utf8')).exports
-    : {};
-  for (const entry of Object.values(entries)) {
-    const source = readFileSync(resolve(dirname(clientManifest), entry), 'utf8');
-    for (const specifier of declarationSpecifiers(source)) {
-      if (specifier.startsWith('./kernel/')) {
-        const path = declarationPath(resolve(sourceRoot, 'index.d.ts'), specifier.slice('./kernel/'.length));
-        if (!existsSync(path))
-          throw new Error(
-            `Client public entry imports ${specifier}, but ${relative(sourceRoot, path)} was not emitted.`,
-          );
-        pending.push(relative(sourceRoot, path).split(sep).join('/'));
-      }
-    }
-  }
-  const declarations = new Map<string, string>();
-  while (pending.length) {
-    const key = pending.pop()!;
-    if (declarations.has(key)) continue;
-    const sourcePath = resolve(sourceRoot, key);
-    const content = rewriteSqlDeclarationSpecifiers(readFileSync(sourcePath, 'utf8'));
-    declarations.set(key, content);
-    for (const specifier of declarationSpecifiers(content).filter((value) => /^\.{1,2}\//.test(value))) {
-      const target = declarationPath(sourcePath, specifier);
-      const targetKey = relative(sourceRoot, target).split(sep).join('/');
-      if (!targetKey.startsWith('../') && !declarations.has(targetKey)) {
-        if (!existsSync(target)) {
-          const line = content.split('\n').find((line) => line.includes(specifier));
-          throw new Error(`Client declaration ${key} imports ${specifier}, but ${targetKey} was not emitted.\n${line}`);
-        }
-        pending.push(targetKey);
-      }
-    }
-  }
-  assertNoServiceImports(declarations, repositoryRoot);
+  return resolve(outputDirectory, relative(repositoryRoot, kernelDirectory), 'src');
+}
+
+export async function clientDeclarations(options: { cacheDirectory?: string } = {}) {
+  const root = emitClientSource(KERNEL, options);
+  const { kernelDocument } = await import('./openapi.ts');
+  const { projectClientDeclarations } = await import('./client-projection.ts');
+  const declarations = await projectClientDeclarations(root, await kernelDocument());
+  assertNoServiceImports(declarations);
   return sorted(declarations);
 }
 
@@ -285,7 +224,7 @@ export function runtimeClosure(
 }
 
 if (import.meta.main) {
-  const declarations = clientDeclarations();
+  const declarations = await clientDeclarations();
   console.log(`Kernel client declaration closure: ${declarations.size} members`);
   rmSync(CLIENT_DECLARATIONS, { recursive: true, force: true });
   mkdirSync(CLIENT_DECLARATIONS, { recursive: true });

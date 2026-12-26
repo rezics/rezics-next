@@ -53,7 +53,7 @@ import { RealmLastOwnerError } from '../access/resource-access-errors.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
-import { PROBLEMS, ProblemError, type ProblemCode } from '../http/problem-error.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessClient } from '../request/access.ts';
 import { SitemapRealmPageSchema } from './schemas.ts';
 import { InvalidCommunitySitemapCursorError, listSitemapRealms } from './sitemap.ts';
@@ -638,65 +638,57 @@ function memberPageResponse() {
 }
 function memberPageNotFound() {
   return memoizedValue(memberPageNotFound, () =>
-    t.Object(
-      { ...problemSchema('not_found').properties },
-      {
-        additionalProperties: false,
-        examples: [
-          {
-            type: 'https://rezics.com/problems/not_found',
-            title: 'Not Found',
-            status: 404,
-            code: 'not_found',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000001',
-          },
-          {
-            type: 'https://rezics.com/problems/not_found',
-            title: 'Not Found',
-            status: 404,
-            code: 'not_found',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000002',
-          },
-        ],
-      },
-    ),
+    Object.assign(problemSchema('not_found'), {
+      examples: [
+        {
+          type: 'https://rezics.com/problems/not_found',
+          title: 'Not Found',
+          status: 404,
+          code: 'not_found',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000001',
+        },
+        {
+          type: 'https://rezics.com/problems/not_found',
+          title: 'Not Found',
+          status: 404,
+          code: 'not_found',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000002',
+        },
+      ],
+    }),
   );
 }
 function memberPageForbidden() {
   return memoizedValue(memberPageForbidden, () =>
-    t.Object(
-      { ...problemSchema('forbidden').properties },
-      {
-        additionalProperties: false,
-        examples: [
-          {
-            type: 'https://rezics.com/problems/forbidden',
-            title: 'Forbidden',
-            status: 403,
-            code: 'forbidden',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000003',
-          },
-        ],
-      },
-    ),
+    Object.assign(problemSchema('forbidden'), {
+      examples: [
+        {
+          type: 'https://rezics.com/problems/forbidden',
+          title: 'Forbidden',
+          status: 403,
+          code: 'forbidden',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000003',
+        },
+      ],
+    }),
   );
 }
 function memberPageUnavailable() {
   return memoizedValue(memberPageUnavailable, () =>
-    t.Union(
+    Object.assign(
       problemSchema(
         'overloaded',
         'deadline_exceeded',
         'partition_unavailable',
         'transaction_retry_exhausted',
         'dependency_unavailable',
-      ).anyOf,
+      ),
       {
         examples: [
           {
@@ -755,15 +747,8 @@ function writeFailures() {
     ),
   }));
 }
-// Bind only the original problem catalogue. Until Access delivers its discriminator,
-// its native refusal stays generic; Community never manufactures the specific error.
 function realmLeaveConflict() {
-  return memoizedValue(realmLeaveConflict, () =>
-    problemSchema(
-      'conflict',
-      ...Object.keys(PROBLEMS).filter((code): code is ProblemCode => code === 'realm_last_owner'),
-    ),
-  );
+  return memoizedValue(realmLeaveConflict, () => problemSchema('conflict', 'realm_last_owner'));
 }
 function sessionHeader() {
   return memoizedValue(sessionHeader, () => ({ [SESSION_HEADER]: t.String() }));

@@ -170,7 +170,6 @@ function overlayAuthoredResponses(operation: Operation, detail: RouteDetail | un
   if (!isRecord(authored)) return;
 
   const responses = (operation.responses ??= {});
-  const declared = new Set(Object.keys(responses));
   for (const [status, value] of Object.entries(authored)) {
     if (!isRecord(value)) continue;
     responses[status] = { ...responses[status], ...value };
@@ -288,6 +287,7 @@ function publishProblemHeaders(response: Response, codes: readonly ProblemCode[]
 
 function publishErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
   const responses = (operation.responses ??= {});
+  const declared = new Set(Object.keys(responses));
   const common = new Map<number, ProblemCode[]>();
   for (const code of commonProblems(operation, method)) {
     const { status } = PROBLEMS[code];

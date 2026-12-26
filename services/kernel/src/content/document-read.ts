@@ -13,7 +13,7 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { CONTENT_DOCUMENT_BYTES } from './contract/index.ts';
 import { admitDocumentRead, deadlineElapsed } from './core/index.ts';
 import { MAX_DOCUMENT_BYTES } from './document.ts';
-import { tupleRoute } from './imported-contract.ts';
+import { tupleRoute, type ImportedSource, type Rights } from './imported-contract.ts';
 import { readImportedField, readImportedFieldBounded, type ImportedFieldView } from './imported-fields.ts';
 import { readAuthoredField, readAuthoredFieldBounded, type AuthoredFieldView } from './authored-fields.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
@@ -38,7 +38,7 @@ type AvailableDocument = Readonly<{ availability: 'available'; body: DocumentSna
 type ErasedDocument = Readonly<{ availability: 'erased'; body: null }>;
 export type DocumentView =
   | (DocumentMetadata &
-      Readonly<{ origin: 'import'; source: ImportedFieldView['source']; rights: ImportedFieldView['rights'] }> &
+      Readonly<{ origin: 'import'; source: ImportedSource; rights: Rights }> &
       (AvailableDocument | ErasedDocument))
   | (DocumentMetadata & Readonly<{ origin: 'account'; author: string; licence: string }> & AvailableDocument);
 

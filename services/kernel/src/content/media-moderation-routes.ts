@@ -29,9 +29,9 @@ function body() {
     ),
   );
 }
-export interface MediaTakedownResponse {
+export type MediaTakedownResponse = {
   readonly securityRevision: string;
-}
+};
 
 function response() {
   return memoizedValue(response, () =>

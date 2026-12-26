@@ -139,6 +139,8 @@ const ordinary = ['not_applicable', 'not_applied', 'applied'] as const;
 const uncertain = [...ordinary, 'unknown'] as const;
 const effects = {
   realm_last_owner: ['not_applied'],
+  acquisition_pending: ['not_applied'],
+  benefit_already_owned: ['not_applied'],
   command_result_erased: ['applied'],
   internal_error: uncertain,
   deadline_exceeded: uncertain,
