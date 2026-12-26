@@ -74,6 +74,7 @@ import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
+import pristineBooksSQL from './list-pristine-books.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
 
 type Dependencies = CopyWorkListPresentationDependencies;
@@ -490,22 +491,31 @@ async function observeSubjects(
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
           const relationSubjects = new Set(relations.map(({ id }) => id));
           const behind = new Map<number, ProjectionSuffix>();
+          const unbased: string[] = [];
           for (const { header } of visible.values()) {
             if (!relationSubjects.has(header.id)) continue;
             const home = partitionOf(routeOf(header.id)!);
             const epoch = partitions.get(home)!.epoch;
             const checkpoint = byHome.get(home);
-            if (
-              !checkpoint ||
-              checkpoint.epoch !== epoch ||
-              header.source_epoch !== epoch ||
-              header.source_position === null
-            )
-              unready();
+            if (!checkpoint || checkpoint.epoch !== epoch) unready();
+            if (header.source_epoch === null && header.source_position === null) {
+              if (header.type !== 'schema:Book' || header.revision !== 1 || !absent.has(header.id)) unready();
+              unbased.push(header.id);
+              continue;
+            }
+            if (header.source_epoch !== epoch || header.source_position === null) unready();
             const after = BigInt(checkpoint.position);
             const through = BigInt(header.source_position);
             if (through > (behind.get(home)?.through ?? after))
               behind.set(home, { partition: home, epoch, after, through });
+          }
+          if (unbased.length) {
+            const verified = await nativeSourceQuery(client, pristineBooksSQL, {
+              routes: unbased.map((id) => routeOf(id)!),
+              ids: unbased,
+            });
+            const pristine = new Set(verified.map(({ id }) => id));
+            if (unbased.some((id) => !pristine.has(id))) unready();
           }
           if (behind.size) preparedHeads = undefined;
           if (behind.size && !(await readUnaffectingProjectionSuffixes(client, [...behind.values()], linksUnaffected)))
