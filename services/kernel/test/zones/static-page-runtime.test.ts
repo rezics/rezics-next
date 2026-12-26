@@ -76,7 +76,7 @@ test('a published alias and stable page ID follow the current page and its visib
   expect(await reverse()).toBeNull();
   expect(await lookup('read')).toBeNull();
   const revision = await publish(zone.id, zone.revision, 'unlisted');
-  const target = { id: guide.id, route: guide.route };
+  const target = { id: guide.id, route: guide.route, title: input.configuration.labels.en };
   expect(await lookup('guide')).toBeNull();
   expect(await lookup('read')).toEqual(target);
   expect(await reverse()).toEqual(target);
@@ -99,9 +99,9 @@ test('a published alias and stable page ID follow the current page and its visib
   expect(await lookup('read')).toBeNull();
   expect((await read(zone.id, 'anonymous', 'read')).status).toBe(404);
   for (const spelling of ['guide/start', 'tips', 'learn']) {
-    expect(await lookup(spelling)).toEqual({ id: guide.id, route: 'learn' });
+    expect(await lookup(spelling)).toEqual({ ...target, route: 'learn' });
   }
-  expect(await reverse()).toEqual({ id: guide.id, route: 'learn' });
+  expect(await reverse()).toEqual({ ...target, route: 'learn' });
   await publish(zone.id, saved.body.zone.revision, 'private');
   expect(await lookup('tips')).toBeNull();
   expect(await reverse()).toBeNull();
@@ -258,7 +258,8 @@ test('static Zone reads preserve withheld route concealment and fresh authorizat
     visibility: 'private',
   });
   expect(source.status, JSON.stringify(source.body)).toBe(201);
-  const input = createBody();
+  const base = createBody();
+  const input = { ...base, configuration: { ...base.configuration, primaryLanguage: 'en' as const } };
   input.configuration.scope = [];
   input.configuration.pages = [
     {
@@ -333,6 +334,18 @@ test('static Zone reads preserve withheld route concealment and fresh authorizat
   expect(safe.document.root.props.appearance).toEqual({ density: 'compact' });
   expect(safe.zone.appearance).toEqual({ density: 'compact' });
   expect(safe.zone.labels).not.toHaveProperty('en');
+  const resolved = await f.call(
+    'anonymous',
+    'GET',
+    `/v1/paths/resolve?namespaceKind=zone&namespaceId=${zone.id}&path=empty`,
+  );
+  expect(resolved.body.target).toMatchObject({ family: 'zone-page', route: 'empty', title: null });
+  const concealed = await f.call(
+    'anonymous',
+    'GET',
+    `/v1/paths/resolve?namespaceKind=zone&namespaceId=${zone.id}&path=about`,
+  );
+  expect(concealed.status).toBe(404);
   expect(safe.zone.navigation).toEqual([{ route: '' }, { route: 'empty' }]);
   expect(JSON.stringify(safe)).not.toContain('Covered home text');
   expect(JSON.stringify(safe)).not.toContain('Hidden document');
