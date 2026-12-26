@@ -688,7 +688,7 @@ only publication, checkpoint and first-window metadata before the reader opens a
 content, lead with the shelf-state control. Keep the progress link beside the selector in either case.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
-and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
+and synopsis without changing the interface locale. Book Overview shows the first three admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. The compact public score and the link after the review window open the canonical Reviews view.
 Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place.

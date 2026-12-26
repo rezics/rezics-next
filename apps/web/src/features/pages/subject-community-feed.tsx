@@ -4,6 +4,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { cn } from '@rezics/ui/utils';
+import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { websiteSignInHref } from '../../session/return-target';
@@ -530,8 +531,13 @@ export function CommunityFeed({
         </Button>
       )}
       {subjectReviews && !following.active && !paged && (next || rows.length < threads.length) && (
-        <a className={actionClass} href={href} onClick={(event) => followReviewLink(router, true, event)}>
+        <a
+          className={cn(actionClass, 'ui-touch-target gap-1')}
+          href={href}
+          onClick={(event) => followReviewLink(router, true, event)}
+        >
           {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
         </a>
       )}
       {next && !following.active && (paged || (empty && !subjectReviews)) && (
