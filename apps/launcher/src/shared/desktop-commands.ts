@@ -37,6 +37,7 @@ export const hostDesktopCommands = [
   'listWorkbenchExtensions',
   'listExtensionActivity',
   'clearExtensionActivity',
+  'copyExtensionDiagnostic',
   'chooseWorkbenchExtension',
   'previewGitHubExtension',
   'installWorkbenchExtension',

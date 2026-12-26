@@ -294,6 +294,12 @@ test('a reviewed WebAssembly command runs on the selected game and rejects impli
   };
   await writeFile(source.file, JSON.stringify({ ...candidate, version: '1.1.0' }));
   await expect(core.workbench.preview(source)).rejects.toThrow('Invalid WebAssembly provider');
+  expect((await core.workbench.listActivity())[0]).toEqual({
+    at: expect.any(Number),
+    action: 'review',
+    outcome: 'wasm',
+    target: null,
+  });
 });
 
 test('script errors and interrupts cover serialization and leave the next provider usable', async () => {

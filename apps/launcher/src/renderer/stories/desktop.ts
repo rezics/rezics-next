@@ -155,6 +155,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],

@@ -37,6 +37,7 @@ function fixture(...dependencies: ResolvedDependency[]) {
   };
   const api = {
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
