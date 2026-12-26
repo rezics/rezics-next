@@ -265,6 +265,9 @@ export function createCommerceCommands(config: {
   // Never written to a receipt or workflow result. Only this physical invocation's
   // committed admission may reach a provider call, once and inside its sale lifetime.
   const liveCreations = new WeakMap<CheckoutCreationAdmission, { orderId: string; deadline: number }>();
+  // Only the issuing executor may apply a committed claim. Keep an immutable copy
+  // across native retries so caller-owned receipt data cannot advance a stale revision.
+  const liveRefreshes = new WeakMap<CheckoutRefreshClaim, CheckoutRefreshClaim>();
   if (!Number.isInteger(royaltyBasisPoints) || royaltyBasisPoints < 0 || royaltyBasisPoints > 10000)
     throw new RangeError('Invalid configured royalty rate');
   // Access's request identity has bounded cached account evidence. On commands
@@ -844,16 +847,22 @@ export function createCommerceCommands(config: {
       );
     } catch (error) {
       if (upgradeBinding !== undefined || !(error instanceof IdempotencyConflictError)) throw error;
-      const legacy = admission().authorization;
+      return recoverOrderReceipt(error);
+    }
+
+    // A retained order receipt may predate consent bound to the offer revision.
+    // Only an existing response can satisfy that digest, under the current policy.
+    async function recoverOrderReceipt(error: IdempotencyConflictError) {
+      const current = admission().authorization;
       const replay = await runCommand<CapturedOrderResult>(
         pool,
         {
           ...options(actor, r, 'commerce.order.create', requestKey, { offerId }),
           authorization: {
-            ...legacy,
+            ...current,
             async authorize(tx, attempt, evidence) {
               // Retain the full current policy, then remove fresh execution capability.
-              await legacy.authorize(tx, attempt, evidence);
+              await current.authorize(tx, attempt, evidence);
               return 'receipt-only';
             },
             // Only Core's missing-receipt branch uses this denial. Current policy
@@ -1145,7 +1154,6 @@ export function createCommerceCommands(config: {
     throw new CommandUnavailableError('deadline', partitionOf(r));
   }
   // The trusted internal apply port is restricted to one recorded order/Session/intent.
-  // Buyer attribution names its receipt owner, not an AccountActor or an Access grant.
   // The buyer supplies only the receipt namespace for this maintenance command.
   async function buyerBenefits(tx: CommandTransaction, accountId: string): Promise<boolean> {
     try {
@@ -1194,7 +1202,8 @@ export function createCommerceCommands(config: {
     const attemptId = Bun.randomUUIDv7(); // Stable only within this physical invocation's native retries.
     const r = route(orderId);
     const order = await store.readOrder(pool, r, orderId);
-    if (!order || order.workBuyout || !sessionId || order.checkoutSessionId !== sessionId) throw new GrantDeniedError();
+    if (!order || (order.workBuyout && !work) || !sessionId || order.checkoutSessionId !== sessionId)
+      throw new GrantDeniedError();
     const intent = applyIntent(order, workflowId);
     try {
       const command = await runCommand<CheckoutRefreshClaim>(
@@ -1223,49 +1232,42 @@ export function createCommerceCommands(config: {
             transactionId: command.transactionId,
             time: authoritativeTimeValue(command.time),
           });
-          return { value: { order: claimed, workflowId, attemptId }, events: [updated(orderId, claimed.revision)] };
+          return {
+            value: { order: claimed, workflowId, attemptId },
+            events: [updated(orderId, claimed.revision, claimed.workBuyout)],
+          };
         },
       );
       // No authority escapes if native commit acknowledgement fails; abandon that invocation.
+      liveRefreshes.set(command.value, structuredClone(command.value));
       return { kind: 'claimed', command };
     } catch (error) {
       if (error instanceof CompletedRefresh) return { kind: 'completed' };
       throw error;
     }
   }
-  /** Legacy trusted split-read apply; terminal benefits share the native fence. */
-  function applyCheckoutSnapshot(body: CheckoutSnapshot, workflowId: string) {
-    return applySnapshot(body, workflowId);
-  }
-  /** New trusted native port: use only bytes read after this invocation's committed admission. */
-  function applyClaimedCheckoutSnapshot(
+  /** Use only evidence read after this invocation's committed refresh admission. */
+  async function applyClaimedCheckoutSnapshot(
     body: CheckoutSnapshot,
-    claim: CheckoutRefreshClaim,
+    admission: CheckoutRefreshClaim,
   ): Promise<CheckoutRefreshApplication> {
-    return applySnapshot(body, claim.workflowId, structuredClone(claim));
-  }
-  async function applySnapshot(body: CheckoutSnapshot, workflowId: string, claim?: CheckoutRefreshClaim) {
+    const claim = liveRefreshes.get(admission);
+    if (!claim) throw new GrantDeniedError();
     assertTransactionBound(body.transactions);
     const snapshot = structuredClone(body),
       id = snapshot.clientReferenceId;
     if (
-      claim &&
-      (id !== claim.order.id || snapshot.sessionId !== claim.order.checkoutSessionId || snapshot.metadataOrderId !== id)
+      id !== claim.order.id ||
+      snapshot.sessionId !== claim.order.checkoutSessionId ||
+      snapshot.metadataOrderId !== id
     )
       throw new GrantDeniedError();
-    const r = id === null ? null : routeOf(id);
-    if (r === null || id === null) return unchanged;
+    const r = route(id);
     const order = await store.readOrder(pool, r, id);
     if (!order || order.checkoutSessionId !== snapshot.sessionId) return unchanged;
     if (order.workBuyout && (!work || snapshot.livemode || !isLoopbackCheckoutSnapshot(body))) return unchanged;
-    const intent = claim
-      ? applyIntent(claim.order, workflowId)
-      : {
-          kind: 'commerce.checkout.apply',
-          key: key(stepCommandKey(workflowId, 'apply')),
-          digest: digest({ orderId: id }),
-        };
-    const authorization = refreshAuthorization(claim?.order ?? order, snapshot.sessionId, intent);
+    const intent = applyIntent(claim.order, claim.workflowId);
+    const authorization = refreshAuthorization(claim.order, snapshot.sessionId, intent);
     // Provider evidence was already read on released connections. A missing target
     // forbids only new/restored benefit; financial truth and revocation still apply.
     const sale = withSalePreparation(authorization, async (attempt, deadline) => {
@@ -1305,7 +1307,7 @@ export function createCommerceCommands(config: {
           if (permitsBenefits) await lockBenefitAcquisition(tx, order);
           const locked = await store.lockOrder(tx, r, id);
           if (!locked || locked.checkoutSessionId !== snapshot.sessionId) throw new Unchanged();
-          if (claim && locked.revision !== claim.order.revision) throw new SupersededRefresh();
+          if (locked.revision !== claim.order.revision) throw new SupersededRefresh();
           const state = await store.readSettlementState(
             tx,
             r,
@@ -1316,11 +1318,7 @@ export function createCommerceCommands(config: {
           // Receipt replay and claim fencing precede evidence validation. Unavailable evidence rolls back
           // this apply, retaining the committed admission and durable work's retry/reconciliation debt.
           assertCheckoutEvidence(snapshot, state.order.settlement === 'paid' || snapshot.paymentStatus === 'paid');
-          const checkout = decideCheckoutWithPaidDisposition(
-            state,
-            snapshot,
-            claim ? 'admitted-revision' : 'legacy-time',
-          );
+          const checkout = decideCheckoutWithPaidDisposition(state, snapshot);
           let { decision } = checkout;
           if (
             decision.changed &&
@@ -1368,19 +1366,6 @@ export function createCommerceCommands(config: {
             decision.newTransactions.length === 0
           )
             decision = { changed: false };
-          if (
-            !claim &&
-            state.order.observedAt !== null &&
-            Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
-          )
-            throw new Unchanged();
-          // An equal-clock loopback replay can fill missing disposition evidence without repeating money effects.
-          const repeatedWorkObservation =
-            order.workBuyout !== undefined &&
-            !decision.changed &&
-            state.order.observedAt !== null &&
-            Date.parse(snapshot.observedAt) === Date.parse(state.order.observedAt);
-          if (repeatedWorkObservation && checkout.paidDisposition === null) throw new Unchanged();
           const businessChanged = decision.changed;
           let applied: Extract<store.AppliedCheckoutDecision, { changed: true }>;
           if (decision.changed) {
@@ -1392,7 +1377,6 @@ export function createCommerceCommands(config: {
               // The paid receipt's original observation survives later delivery or reconciliation.
               recordFirstPaid: snapshot.status === 'complete' && snapshot.paymentStatus === 'paid',
               paidDisposition: checkout.paidDisposition,
-              claimedRefresh: claim !== undefined,
             });
             if (!result.changed) throw new Unchanged();
             applied = result;
@@ -1405,9 +1389,8 @@ export function createCommerceCommands(config: {
               newTransactions: [],
             };
           }
-          const release = repeatedWorkObservation ? null : verifiedAcquisitionRelease(applied.order, snapshot);
-          const dispositionChanged =
-            !repeatedWorkObservation && (await recordAcquisitionDisposition(tx, applied.order, release));
+          const release = verifiedAcquisitionRelease(applied.order, snapshot);
+          const dispositionChanged = await recordAcquisitionDisposition(tx, applied.order, release);
           if (applied.order.workBuyout) {
             if (release !== null && dispositionChanged)
               await finalizeWorkUpgradeCredit(tx, applied.order.buyerAccountId, id, 'released');
@@ -1424,13 +1407,12 @@ export function createCommerceCommands(config: {
               }
             }
           }
-          const observations =
-            permitsBenefits && !repeatedWorkObservation
-              ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
-                  transactionId: command.transactionId,
-                  time: authoritativeTimeValue(command.time),
-                })
-              : [];
+          const observations = permitsBenefits
+            ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
+                transactionId: command.transactionId,
+                time: authoritativeTimeValue(command.time),
+              })
+            : [];
           if (!businessChanged) {
             const hasOtherMetadata = observations.length > 0 || dispositionChanged;
             if (!hasOtherMetadata && checkout.paidDisposition === null) throw new Unchanged();
@@ -1442,7 +1424,6 @@ export function createCommerceCommands(config: {
               at: authoritativeTimeValue(command.time),
               transaction_id: command.transactionId,
               paid_disposition: checkout.paidDisposition ?? '',
-              claimed_refresh: claim !== undefined,
               has_other_metadata: hasOtherMetadata,
             });
             if (!row) {
@@ -1541,7 +1522,6 @@ export function createCommerceCommands(config: {
     recordCheckout,
     beginCheckoutCreation,
     consumeCheckoutCreationAdmission,
-    applyCheckoutSnapshot,
     beginCheckoutRefresh,
     applyClaimedCheckoutSnapshot,
     readOffer,

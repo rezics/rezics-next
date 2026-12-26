@@ -1046,10 +1046,14 @@ async function recordCommerce(input: {
     };
     const session = await sessionOf(toPay);
     stripeFixture.pay(session);
-    await createCommerceCommands({ pool: database, access }).applyCheckoutSnapshot(
-      await stripe.readCheckout(session),
-      Bun.randomUUIDv7(),
-    );
+    const commands = createCommerceCommands({ pool: database, access, clock: () => new Date() });
+    const admission = await commands.beginCheckoutRefresh({
+      orderId: toPay,
+      sessionId: session,
+      workflowId: Bun.randomUUIDv7(),
+    });
+    if (admission.kind !== 'claimed') throw new Error('Recording expected a fresh checkout admission.');
+    await commands.applyClaimedCheckoutSnapshot(await stripe.readCheckout(session), admission.command.value);
     stripeFixture.nextCreateFault = 'rejected';
     const failed = idOf(await order(offers.offer), 'order');
 

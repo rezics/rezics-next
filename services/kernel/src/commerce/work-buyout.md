@@ -7,6 +7,10 @@ It uses the existing selling and purchases gate authorities, exact caller scopes
 Semantic must recognize the offered identity as the current readable Creative Work. The seller chooses the price,
 and the buyer accepts the returned offer revision with the recorded currency, unit, tax terms and programme.
 
+Only that private composition can claim a Work checkout refresh. Claim the order revision before reading fresh
+loopback provider evidence. The issuing executor requires the original test-mode snapshot to apply it and marks
+order updates as test-only. Ordinary workers cannot claim these orders.
+
 - The buyer acquires an account-bound benefit for a specific Work and immutable sale programme,
   not a locale, catalogue, chapter, or edition. Use the same acquisition scope as a programme
   graduates from Early Access to complete. Preserve phase and terms in the exact offer revision

@@ -1,3 +1,4 @@
+import { applyFixtureCheckout, claimCheckout, refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import * as model from '../../src/commerce/model.ts';
@@ -96,33 +97,42 @@ test('an order at the 256 transaction cap records every transaction and replay c
   transactionCount = 256;
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
+  const claim = await claimCheckout(fixture.commands, order.id, session.id, 'bounds:cap');
   const snapshot = await stripe.readCheckout(session.id);
   expect(snapshot.transactions).toHaveLength(256);
-  await fixture.commands.applyCheckoutSnapshot(snapshot, 'bounds:cap');
+  await fixture.commands.applyClaimedCheckoutSnapshot(snapshot, claim);
   expect(await readOrderTransactions(fixture.pool, routeOf(order.id)!, order.id)).toHaveLength(256);
+  const repeated = await claimCheckout(fixture.commands, order.id, session.id, 'bounds:replay');
   const before = await contents(order.id);
-  expect(await fixture.commands.applyCheckoutSnapshot(snapshot, 'bounds:replay')).toMatchObject({ changed: false });
+  expect(
+    await fixture.commands.applyClaimedCheckoutSnapshot(await stripe.readCheckout(session.id), repeated),
+  ).toMatchObject({ changed: false });
   expect(await contents(order.id)).toEqual(before);
 });
 
-test('one over the cap is a visible adapter and workflow failure and writes nothing', async () => {
+test('one over the cap fails visibly and retains only committed refresh admissions', async () => {
   transactionCount = 257;
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
   const before = await contents(order.id);
-  // Commerce README's physical provider limits classify an incomplete over-cap read as unavailable.
-  // Keep the native trusted-snapshot mismatch assertion below and every no-write/workflow assertion.
   await expect(stripe.readCheckout(session.id)).rejects.toBeInstanceOf(model.StripeUnavailableError);
+  expect(await contents(order.id)).toEqual(before);
   const event = await fixture.deliver('checkout.session.completed', session.id);
   await expect(fixture.finish(event.id)).rejects.toThrow();
   expect(await fixture.client.getWorkflow(event.id)).toMatchObject({ status: 'ERROR' });
-  expect(await contents(order.id)).toEqual(before);
+  const current = await contents(order.id);
+  expect(current[0]).toMatchObject([{ settlement: 'pending', observed_at: null }]);
+  expect(current.slice(1, 3)).toEqual(before.slice(1, 3));
+  const financial = (receipts: unknown) =>
+    (receipts as { command_kind: string }[]).filter((row) => row.command_kind !== 'commerce.checkout.refresh');
+  expect(financial(current[4])).toEqual(financial(before[4]));
 });
 
 test('the trusted snapshot command also rejects an over-cap snapshot before any SQL', async () => {
   transactionCount = 256;
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
+  const claim = await claimCheckout(fixture.commands, order.id, session.id, 'bounds:command');
   const snapshot = await stripe.readCheckout(session.id);
   snapshot.transactions.push({ ...snapshot.transactions[0]!, id: 'txn_overcap' });
   const before = await contents(order.id);
@@ -133,7 +143,7 @@ test('the trusted snapshot command also rejects an over-cap snapshot before any 
     return Reflect.apply(original, fixture.pool, args);
   }) as typeof original;
   try {
-    await expect(fixture.commands.applyCheckoutSnapshot(snapshot, 'bounds:command')).rejects.toBeInstanceOf(
+    await expect(fixture.commands.applyClaimedCheckoutSnapshot(snapshot, claim)).rejects.toBeInstanceOf(
       CheckoutMismatchError,
     );
     expect(queries).toBe(0);
@@ -147,6 +157,12 @@ test('stored order transactions stay within the cap across snapshots with differ
   transactionCount = 200;
   const rejectedOrder = await fixture.checkout();
   fixture.transport.fake.pay(rejectedOrder.session.id);
+  const claim = await claimCheckout(
+    fixture.commands,
+    rejectedOrder.order.id,
+    rejectedOrder.session.id,
+    'bounds:seed-rejected',
+  );
   const rawInitial = await stripe.readCheckout(rejectedOrder.session.id);
   const initial = {
     ...rawInitial,
@@ -155,7 +171,7 @@ test('stored order transactions stay within the cap across snapshots with differ
       id: `txn_${transaction.id.slice(4)}${rejectedOrder.order.id.replaceAll('-', '')}`,
     })),
   };
-  await fixture.commands.applyCheckoutSnapshot(initial, 'bounds:seed-rejected');
+  await fixture.commands.applyClaimedCheckoutSnapshot(initial, claim);
   const extra = (count: number) =>
     Array.from({ length: count }, (_, n) => ({
       ...initial.transactions[0]!,
@@ -166,14 +182,26 @@ test('stored order transactions stay within the cap across snapshots with differ
     observedAt: new Date(Date.parse(initial.observedAt) + 1_000).toISOString(),
     transactions: extra(57),
   };
+  const failed = await claimCheckout(
+    fixture.commands,
+    rejectedOrder.order.id,
+    rejectedOrder.session.id,
+    'bounds:stored-over-cap',
+  );
   const before = await contents(rejectedOrder.order.id);
-  await expect(fixture.commands.applyCheckoutSnapshot(tooMany, 'bounds:stored-over-cap')).rejects.toBeInstanceOf(
+  await expect(fixture.commands.applyClaimedCheckoutSnapshot(tooMany, failed)).rejects.toBeInstanceOf(
     CheckoutMismatchError,
   );
   expect(await contents(rejectedOrder.order.id)).toEqual(before);
 
   const acceptedOrder = await fixture.checkout();
   fixture.transport.fake.pay(acceptedOrder.session.id);
+  const accepted = await claimCheckout(
+    fixture.commands,
+    acceptedOrder.order.id,
+    acceptedOrder.session.id,
+    'bounds:seed-accepted',
+  );
   const rawAcceptedInitial = await stripe.readCheckout(acceptedOrder.session.id);
   const acceptedInitial = {
     ...rawAcceptedInitial,
@@ -182,7 +210,7 @@ test('stored order transactions stay within the cap across snapshots with differ
       id: `txn_${transaction.id.slice(4)}${acceptedOrder.order.id.replaceAll('-', '')}`,
     })),
   };
-  await fixture.commands.applyCheckoutSnapshot(acceptedInitial, 'bounds:seed-accepted');
+  await fixture.commands.applyClaimedCheckoutSnapshot(acceptedInitial, accepted);
   const acceptedSnapshot = {
     ...acceptedInitial,
     observedAt: new Date(Date.parse(acceptedInitial.observedAt) + 1_000).toISOString(),
@@ -191,7 +219,7 @@ test('stored order transactions stay within the cap across snapshots with differ
       id: `txn_boundsaccepted${acceptedOrder.order.id.replaceAll('-', '')}${n}`,
     })),
   };
-  await fixture.commands.applyCheckoutSnapshot(acceptedSnapshot, 'bounds:stored-at-cap');
+  await applyFixtureCheckout(fixture.commands, acceptedSnapshot, 'bounds:stored-at-cap');
   expect(
     await readOrderTransactions(fixture.pool, routeOf(acceptedOrder.order.id)!, acceptedOrder.order.id),
   ).toHaveLength(256);
@@ -201,6 +229,7 @@ test('fulfilment without new transactions does not add a transaction-count state
   transactionCount = 2;
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
+  const claim = await claimCheckout(fixture.commands, order.id, session.id, 'bounds:statement-seed');
   const rawSnapshot = await stripe.readCheckout(session.id);
   const snapshot = {
     ...rawSnapshot,
@@ -209,30 +238,33 @@ test('fulfilment without new transactions does not add a transaction-count state
       id: `txn_${transaction.id.slice(4)}${order.id.replaceAll('-', '')}`,
     })),
   };
-  await fixture.commands.applyCheckoutSnapshot(snapshot, 'bounds:statement-seed');
+  await fixture.commands.applyClaimedCheckoutSnapshot(snapshot, claim);
   const later = {
     ...snapshot,
     observedAt: new Date(Date.parse(snapshot.observedAt) + 1_000).toISOString(),
     disputes: [{ ...snapshot.disputes[0]!, status: 'lost' }],
   };
-  let queries = 0;
+  const next = await claimCheckout(fixture.commands, order.id, session.id, 'bounds:no-new-transaction');
+  const queries: string[] = [];
   const tracked = new WeakSet<object>();
   const onAcquire = (client: PoolClient) => {
     if (tracked.has(client)) return;
     tracked.add(client);
     const originalQuery = client.query.bind(client);
-    client.query = ((...queryArgs: Parameters<typeof originalQuery>) => {
-      queries++;
+    client.query = ((...queryArgs: [string | { text: string }, ...unknown[]]) => {
+      const query = queryArgs[0];
+      queries.push(typeof query === 'string' ? query : query.text);
       return Reflect.apply(originalQuery, client, queryArgs);
     }) as typeof client.query;
   };
   fixture.pool.on('acquire', onAcquire);
   try {
-    await fixture.commands.applyCheckoutSnapshot(later, 'bounds:no-new-transaction');
+    await fixture.commands.applyClaimedCheckoutSnapshot(later, next);
   } finally {
     fixture.pool.removeListener('acquire', onAcquire);
   }
-  expect(queries).toBe(17);
+  expect(queries.some((sql) => /FROM commerce\.order_transaction\b/i.test(sql))).toBe(true);
+  expect(queries.some((sql) => /FROM commerce\.order_transaction\b[\s\S]*LIMIT\s+257\b/i.test(sql))).toBe(false);
   expect(await readOrderTransactions(fixture.pool, routeOf(order.id)!, order.id)).toHaveLength(
     snapshot.transactions.length,
   );
@@ -255,7 +287,7 @@ test('grant uses the target captured at order creation when the creator offer is
     order.offerId,
   ]);
   fixture.transport.fake.pay(session.id);
-  await fixture.commands.applyCheckoutSnapshot(await stripe.readCheckout(session.id), 'bounds:missing-offer');
+  await refreshCheckout(fixture.commands, { ...order, checkoutSessionId: session.id }, stripe, 'bounds:missing-offer');
   expect(await fixture.entitlements(order.id)).toMatchObject([
     { target_subject_id: offer.target_subject_id, revoked_at: null },
   ]);

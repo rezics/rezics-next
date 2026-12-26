@@ -1,3 +1,4 @@
+import { refreshCheckout } from './checkout-refresh.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createAccess } from '../../../src/access/index.ts';
 import { createCommerceCommands } from '../../../src/commerce/commands.ts';
@@ -68,7 +69,14 @@ const worker = await composeWork(
         const apply = DBOS.registerStep(
           async (snapshot: CheckoutSnapshot, workflowId: string) => {
             await boundary('order-lock'); // Old full read has already checkpointed when apply is entered.
-            await commands.applyCheckoutSnapshot(snapshot, `wf:${workflowId}`);
+            // Seed a committed receipt at the historical step position, without applying checkpointed bytes.
+            if (!snapshot.clientReferenceId) throw new Error('Expected a native order locator');
+            await refreshCheckout(
+              commands,
+              { id: snapshot.clientReferenceId, checkoutSessionId: snapshot.sessionId },
+              stripe,
+              `wf:${workflowId}`,
+            );
             await boundary('commit'); // Native receipt committed; DBOS acknowledgement deliberately pending.
           },
           { name: 'commerce.applyCheckout' },

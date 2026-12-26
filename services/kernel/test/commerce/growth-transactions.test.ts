@@ -1,3 +1,4 @@
+import { claimCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { PoolClient, QueryConfig } from 'pg';
 import { createPayouts } from '../../src/commerce/payouts.ts';
@@ -203,12 +204,13 @@ function classify(values: readonly { readonly scale: number; readonly value: num
 async function seed(length: number) {
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
+  const claim = await claimCheckout(fixture.commands, order.id, session.id, `growth:seed:${length}`);
   const snapshot = await fixture.stripe.readCheckout(session.id);
   snapshot.transactions = [
     snapshot.transactions[0]!,
     ...Array.from({ length: length - 1 }, (_, n) => transaction(`txn_seed${length}n${n}`)),
   ];
-  await fixture.commands.applyCheckoutSnapshot(snapshot, `growth:seed:${length}`);
+  await fixture.commands.applyClaimedCheckoutSnapshot(snapshot, claim);
   const payouts = createPayouts({ pool: fixture.pool });
   await payouts.recordTransactions(
     order.id,
@@ -312,13 +314,14 @@ test('settlement and royalty read only named keys with equal statements and retu
     client.release();
     for (const connection of connections) instrument(connection);
     fixture.pool.on('connect', instrument);
+    const claim = await claimCheckout(fixture.commands, order.id, snapshot.sessionId, `growth:settle:${length}`);
     const measured: { statements: number; returnedRows: number }[] = [];
     try {
       for (const { phase, attemptId, run } of [
         {
           phase: 'settlement' as const,
           attemptId: `growth:settle:${length}`,
-          run: () => fixture.commands.applyCheckoutSnapshot(snapshot, `growth:settle:${length}`),
+          run: () => fixture.commands.applyClaimedCheckoutSnapshot(snapshot, claim),
         },
         {
           phase: 'royalty' as const,
@@ -383,9 +386,10 @@ test('settlement and royalty read only named keys with equal statements and retu
         routeOf(order.creatorAccountId),
       ])
     ).rows;
+    const repeated = await claimCheckout(fixture.commands, order.id, snapshot.sessionId, `growth:replay:${length}`);
     const replay = await record(
       { attemptId: `growth:replay:${length}`, phase: 'settlement', scale: length, repetition: 1 },
-      () => fixture.commands.applyCheckoutSnapshot(snapshot, `growth:replay:${length}`),
+      () => fixture.commands.applyClaimedCheckoutSnapshot(snapshot, repeated),
     );
     expect(replay.value).toMatchObject({ changed: false });
     await record({ attemptId: `growth:royalty:${length}`, phase: 'royalty', scale: length, repetition: 1 }, () =>
@@ -481,14 +485,15 @@ for (const axis of ['transactions', 'orders', 'receipts'] as const) {
           const sessionId = order.checkoutSessionId;
           if (!sessionId) throw new Error('Commerce growth order has no Checkout Session');
           native.fake.pay(sessionId);
-          const snapshot = await native.stripe.readCheckout(sessionId);
           const tag = crypto.randomUUID().replaceAll('-', '');
+          const seed = await claimCheckout(native.commands, order.id, sessionId, `growth:seed:${tag}`);
+          const snapshot = await native.stripe.readCheckout(sessionId);
           snapshot.transactions = [
             snapshot.transactions[0]!,
             ...Array.from({ length: perOrderHistoryLimit - 1 }, (_, index) => transaction(`txn_seed${tag}n${index}`)),
           ];
           const seedIds = snapshot.transactions.map(({ id }) => id);
-          expect(await native.commands.applyCheckoutSnapshot(snapshot, `growth:seed:${tag}`)).toMatchObject({
+          expect(await native.commands.applyClaimedCheckoutSnapshot(snapshot, seed)).toMatchObject({
             changed: true,
           });
           expect(await payouts.recordTransactions(order.id, seedIds, `growth:royalty:seed:${tag}`)).toMatchObject({
@@ -499,13 +504,13 @@ for (const axis of ['transactions', 'orders', 'receipts'] as const) {
           const delta = structuredClone(snapshot);
           delta.transactions = [next];
           delta.observedAt = new Date(Date.parse(snapshot.observedAt) + 1000).toISOString();
-          const applyKey = `growth:settle:${tag}`;
+          const claim = await claimCheckout(native.commands, order.id, sessionId, `growth:settle:${tag}`);
           const royaltyKey = `growth:royalty:${tag}`;
           if (operation !== 'settlement-first-apply')
-            expect(await native.commands.applyCheckoutSnapshot(delta, applyKey)).toMatchObject({
+            expect(await native.commands.applyClaimedCheckoutSnapshot(delta, claim)).toMatchObject({
               changed: true,
             });
-          return { order, delta, next, applyKey, royaltyKey };
+          return { order, delta, next, claim, royaltyKey };
         }
 
         async function runScenario(scenario: Awaited<ReturnType<typeof prepareScenario>>) {
@@ -514,8 +519,8 @@ for (const axis of ['transactions', 'orders', 'receipts'] as const) {
             expect(result).toMatchObject({ changed: true });
             return result;
           }
-          const result = await native.commands.applyCheckoutSnapshot(scenario.delta, scenario.applyKey);
-          expect(result).toMatchObject({ changed: operation === 'settlement-first-apply' });
+          const result = await native.commands.applyClaimedCheckoutSnapshot(scenario.delta, scenario.claim);
+          expect(result).toMatchObject({ changed: true, replayed: operation === 'settlement-replay' });
           return result;
         }
 
