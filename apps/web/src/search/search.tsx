@@ -139,6 +139,9 @@ import { searchSessionOwner, searchSessionSubject } from './search-session-owner
 import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
+import { presetText, releasedPresetName } from './condition-preset-model';
+import { appliedFilterExpression } from './search-context/predicate';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
@@ -700,6 +703,7 @@ export function SearchPage({
   const constraints: {
     key: string;
     text: string;
+    chip?: ReactNode;
     state: SearchLoaderDeps;
     details?: unknown;
     lang?: string;
@@ -708,7 +712,7 @@ export function SearchPage({
   }[] = [];
   const add = (
     key: string,
-    text: string,
+    label: string | { text: string; chip: ReactNode },
     state: SearchLoaderDeps,
     details?: unknown,
     lang?: string,
@@ -717,7 +721,7 @@ export function SearchPage({
   ) =>
     constraints.push({
       key,
-      text,
+      ...(typeof label === 'string' ? { text: label } : label),
       state: { ...state, cursor: undefined },
       details,
       ...(lang ? { lang } : {}),
@@ -821,6 +825,31 @@ export function SearchPage({
         facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
       });
 
+  const addExpression = (key: 'filter' | 'condition', value: DiscoveryFilterDocument, remaining: SearchLoaderDeps) => {
+    const details = { [key]: value };
+    if ('saved' in value) {
+      const name = releasedPresetName(data?.conditionMetadata, locale, value.saved);
+      const title = presetText(name.text);
+      const identity =
+        title === value.saved
+          ? value.saved
+          : {
+              text: `${title} · ${value.saved}`,
+              chip: (
+                <>
+                  {title} <bdi className="inline-block max-w-full text-xs text-muted-foreground">{value.saved}</bdi>
+                </>
+              ),
+            };
+      add(key, identity, remaining, details, name.lang);
+      return;
+    }
+    // A group is one removal target even when one of its children has a released name.
+    const operator =
+      'and' in value ? m.condition_and : 'or' in value ? m.condition_or : 'not' in value ? m.condition_not : undefined;
+    const label = m.search_constraint_expression({}, options);
+    add(key, operator ? `${label} · ${operator({}, options)}` : label, remaining, details);
+  };
   if (appliedBookTags.tags.length) {
     const tagLabel = tagLabels(appliedBookTags.tags, tagNames, options);
     for (const tag of appliedBookTags.tags) {
@@ -831,8 +860,8 @@ export function SearchPage({
         tag.clause,
       );
     }
-    if (appliedBookTags.other.length) {
-      add('condition', m.condition_heading({}, options), { ...committedState, condition: appliedBookTags.onlyTags });
+    if (appliedBookTags.other) {
+      addExpression('condition', appliedBookTags.other, { ...committedState, condition: appliedBookTags.onlyTags });
     }
   } else if (simpleConditions.length) {
     simpleConditions.forEach(({ property, value }, index) => {
@@ -843,7 +872,7 @@ export function SearchPage({
       });
     });
   } else if (committedState.condition)
-    add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
+    addExpression('condition', committedState.condition, { ...committedState, condition: undefined });
   for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
     const remaining = {
       ...committedState,
@@ -889,14 +918,16 @@ export function SearchPage({
       searchStateWithoutScope(committedState),
       currentScope,
     );
-  const filterWithoutScope = committedState.resourceScope
-    ? removeSearchResourceScope(committedState.filter)
-    : committedState.filter;
-  if (filterWithoutScope)
-    add('filter', m.search_existing_filter({}, options), {
+  const filterWithoutScope = currentScope ? removeSearchResourceScope(committedState.filter) : committedState.filter;
+  if (filterWithoutScope) {
+    const expression = appliedFilterExpression(filterWithoutScope);
+    const remaining = {
       ...committedState,
-      filter: committedState.resourceScope ? searchFilterWithScope(undefined, committedState.resourceScope) : undefined,
-    });
+      filter: searchFilterWithScope(undefined, currentScope),
+    };
+    if (expression) addExpression('filter', expression, remaining);
+    else add('filter', m.search_constraint_expression({}, options), remaining);
+  }
   const showScope = !standalone && !fixedResourceScope ? currentScope : undefined;
   const activeFilterCount = constraints.length;
   const filterTitle =
@@ -1281,7 +1312,7 @@ export function SearchPage({
     : standalone || (hasSubjectType && committedState.kinds?.length === 1)
       ? 3
       : 2;
-  const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
+  const filterChips = constraints.map(({ key, text, chip, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
         className={cn(
@@ -1299,7 +1330,7 @@ export function SearchPage({
         href={hrefFor(state)}
       >
         <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-          {chipLabel(text, index)}
+          {chip && labelCounts.get(text) === 1 ? chip : chipLabel(text, index)}
         </span>
         <XIcon aria-hidden="true" />
       </a>

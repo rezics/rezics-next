@@ -114,7 +114,10 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
     if (['conflict', 'validation', 'saved', 'validation-long', 'unknown', 'stale-target'].includes(mode))
       void session.save();
     if (mode === 'source') void session.preview('');
-    if (mode === 'published') void session.publish('unlisted');
+    if (mode === 'published') {
+      session.selectVisibility('unlisted');
+      void session.publish();
+    }
   }, [mode, session]);
   return (
     <PatternStory visitor="Signed In" path="/my/zones/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11/edit">

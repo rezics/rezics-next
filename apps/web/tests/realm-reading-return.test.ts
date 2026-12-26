@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 import { realmCataloguePageSearch } from '../src/community/realm-catalogue-entry';
 import { realmVisit } from '../src/community/realm-community/views';
-import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from '../src/community/realm-reading-return';
+import {
+  compareWorksHref,
+  realmReadingReturn,
+  realmReadingSelection,
+  realmShelfReturn,
+  subjectShelfReturn,
+} from '../src/community/realm-reading-return';
 
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
@@ -34,6 +40,27 @@ test('both Realm routes distinguish the category directory, a selected shelf and
       expect(realmReadingReturn(href, 'en')).toBeUndefined();
     }
   }
+});
+
+test('comparing a work preserves one independent window per Realm and only for that work', () => {
+  const other = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const focus = `realm-work-${subject}`;
+  const from = `/fr/realms/by-address/east?node=works&cursor=next%2F%2Bwindow%3D#${focus}`;
+  const first = subjectShelfReturn(from, 'fr', subject, realm, 'east')!;
+  expect(first).toBe(from.replace('by-address/east', realm));
+  expect(subjectShelfReturn(from, 'fr', subject, realm)).toBeUndefined();
+  expect(subjectShelfReturn(from, 'fr', subject, realm, 'west')).toBeUndefined();
+  expect(subjectShelfReturn(first, 'fr', subject, other)).toBeUndefined();
+  const next = compareWorksHref(first, 'fr', subject, other)!;
+  expect(realmReadingSelection(next)).toEqual({ node: 'works', focus, compare: first });
+  const supplying = { href: next, locale: 'fr', node: 'works' as const, cursor: 'west-window' };
+  const second = realmShelfReturn({ ...supplying, id: subject });
+  expect(realmReadingSelection(second)).toEqual({ node: 'works', focus, cursor: 'west-window', compare: first });
+  expect(compareWorksHref(second, 'fr', subject, realm)).toBeUndefined();
+  expect(realmReadingSelection(realmShelfReturn({ ...supplying, id: other })).compare).toBeUndefined();
+  expect(realmReadingReturn(next.replace('#' + focus, '#realm-work-' + other))).toBeUndefined();
+  expect(realmReadingReturn(next.replace('/fr/', '/en/'))).toBeUndefined();
+  expect(realmReadingReturn(next.replace('%3Fnode', '%3Ftoken%3Dprivate%26node'))).toBeUndefined();
 });
 
 test('rows require their own shelf and cannot move focus or a continuation across categories', () => {

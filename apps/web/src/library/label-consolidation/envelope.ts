@@ -10,9 +10,16 @@ export function consolidationEnvelope(
   subscribeReader: (notify: () => void) => () => void,
 ): ConsolidationEnvelope {
   return {
-    capture() {
-      // Native consolidation operations all use personal_library. Capture anew for every dispatch.
-      const admitted = origin.capture('personal_library', 'library_label.assignment_list');
+    capture(operation) {
+      const admitted =
+        operation === 'restore'
+          ? origin.capture(
+              'personal_library',
+              'reading_progress',
+              'library_label.assignment_list',
+              'library_label.unassign',
+            )
+          : origin.capture('personal_library', 'library_label.assignment_list');
       const current = () => isCurrent() && admitted();
       const token = origin.read().csrfToken;
       if (!current() || !token.trim()) return null;

@@ -141,17 +141,26 @@ test('a separate editor reloads ordered choices while a stale session keeps its 
 
   choices.props.entries = [first];
   stale.edit(draft);
+  stale.selectVisibility('unlisted');
   await stale.save();
   expect(stale.snapshot().failure?.status).toBe(412);
   expect(stale.snapshot().draft).toEqual(draft);
-  await stale.publish('unlisted');
+  await stale.publish();
   expect(calls.some((request) => request.url.endsWith(':publish'))).toBe(false);
-  await reloaded.publish('unlisted');
-  expect((await open()).snapshot().saved?.zone.visibility).toBe('unlisted');
-  expect((await open()).snapshot().draft?.configuration.pages[0]!.document.content[0]!.props.entries).toEqual([
-    second,
-    first,
-  ]);
+  reloaded.selectVisibility('unlisted');
+  await reloaded.publish();
+  const latest = await open();
+  expect(latest.snapshot().saved?.zone.visibility).toBe('unlisted');
+  expect(latest.snapshot().draft?.configuration.pages[0]!.document.content[0]!.props.entries).toEqual([second, first]);
+
+  // The earlier selection did not authorize saving the private draft to the wider audience.
+  await stale.refresh();
+  stale.resolve('reapply');
+  expect(stale.snapshot().saved?.zone.visibility).toBe('unlisted');
+  expect(stale.snapshot().draft).toEqual(draft);
+  const before = calls.length;
+  await stale.save();
+  expect(calls).toHaveLength(before);
 });
 
 test('overlap in nested daily slots is rejected before a Zone write', async () => {

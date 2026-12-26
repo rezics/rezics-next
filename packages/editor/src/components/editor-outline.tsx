@@ -1,5 +1,6 @@
 'use client';
 
+import { countDocumentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Editor } from '@tiptap/core';
 import type { Node as DocumentNode } from '@tiptap/pm/model';
@@ -8,7 +9,7 @@ import { useEditorState } from '@tiptap/react';
 import { ChevronDown, X } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
-import { unspacedScript, wordSegmenter } from './editor-text-segmentation.ts';
+import { wordSegmenter } from './editor-text-segmentation.ts';
 
 const headingLimit = 256;
 
@@ -62,14 +63,12 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
     }
     if (!node.isTextblock) return;
     const text = node.textBetween(0, node.content.size, '', ' ');
-    for (const character of text) {
-      if (!/^\s$/u.test(character)) characters += 1;
-    }
-    if (segmenter && unspacedScript.test(text)) {
+    const counts = countDocumentText(text);
+    characters += counts.characters;
+    if (segmenter && counts.needsSegmentation) {
       for (const segment of segmenter.segment(text)) if (segment.isWordLike) words += 1;
     } else {
-      const matches = text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu);
-      words += matches?.length ?? 0;
+      words += counts.runs;
     }
     return false;
   });

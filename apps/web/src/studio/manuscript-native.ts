@@ -268,7 +268,14 @@ export function createManuscriptNative(
         client
           .manuscripts({ catalogueId: data.catalogueId })
           .documents({ documentId: data.documentId })
-          .put(documentBody(data.body), conditionalOptions(signal, data.idempotencyKey, data.expectedRevisionId)),
+          .put(
+            {
+              ...documentBody(data.body),
+              ...(data.titleFromRevisionId ? { titleFromRevisionId: data.titleFromRevisionId } : {}),
+              ...(data.replaceErasedTitle ? { replaceErasedTitle: true as const } : {}),
+            },
+            conditionalOptions(signal, data.idempotencyKey, data.expectedRevisionId),
+          ),
       );
     },
     async eraseDocument(data, signal) {
