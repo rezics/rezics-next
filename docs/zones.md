@@ -680,9 +680,10 @@ The optional `primaryLanguage` filter accepts an exact supported UI locale. It m
 disclosed primary language stored in the published configuration. A translated name, a legacy name
 fallback or a withheld language does not produce a match. The Web directory offers all languages
 and individual primary languages. Choosing a language or clearing the filter starts at the first page.
-The filter sits beside the results on both directory routes. Before hydration a native select and GET
-submit the same language to the localized directory address. The hydrated shared selector applies on
-selection. Neither path reuses the previous listing cursor. A configured home can retain its independent
+The filter sits beside the results on both directory routes. The [GET field](../apps/web/src/search/get-choice-field.tsx)
+offers the same languages before and after hydration. Without scripts, Apply submits the localized directory
+address. A selection made while scripts load is applied when the field attaches. Later selections apply
+immediately. Neither path reuses the previous listing cursor. A configured home can retain its independent
 composition cursor. An empty language result offers all Zones. A sparse window keeps its continuation.
 
 Owners can save optional `configuration.introductions` in the native create and configure commands.
