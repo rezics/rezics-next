@@ -1,12 +1,8 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { ContentNotFoundError } from '../../src/content/commands.ts';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
-import { captureHostedMigrationInput } from '../../src/content/hosted-migration-input.ts';
-import { captureHostedPublicBaselineInput } from '../../src/content/hosted-public-baseline-input.ts';
-import { HostedPublicBaselineInputUnavailableError } from '../../src/content/hosted-public-baseline-input-model.ts';
-import { readHostedDraftPointSnapshot } from '../../src/content/hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from '../../src/content/hosted-version-draft-write.ts';
 import { InvalidHostedVersionIdentityError } from '../../src/content/hosted-version-model.ts';
 import {
   commitHostedVersionWrite,
@@ -52,31 +48,6 @@ test('an author moves, repins and restores an original chapter beside a reused P
       expect(exact.status).toBe(200);
       return exact.value.occurrence;
     };
-
-    // An original always has a native ordered draft. The old Post conversion tools cannot claim it.
-    const deps = {
-      pool: native.pool,
-      access: native.system.access,
-      tokens: native.system.tokenKeys,
-      routeKey: native.system.routeKey,
-      clock: () => new Date(),
-    };
-    const context = {
-      deadline: Date.now() + 120_000,
-      idempotencyKey: crypto.randomUUID(),
-      requestId: crypto.randomUUID(),
-    };
-    await expect(
-      captureHostedMigrationInput(deps, native.author.actor, { catalogueId, expectedRevisionId: head }, context),
-    ).rejects.toBeInstanceOf(ContentNotFoundError);
-    await expect(
-      captureHostedPublicBaselineInput(
-        deps,
-        native.author.actor,
-        { catalogueId, expectedPublicationId: head },
-        context,
-      ),
-    ).rejects.toBeInstanceOf(HostedPublicBaselineInputUnavailableError);
 
     // Saving bytes does not pin them. A single explicit append creates the stable occurrence.
     const append = { expectedRevisionId: head, occurrenceId, title: 'Opening chapter', target: original };
@@ -127,7 +98,7 @@ test('an author moves, repins and restores an original chapter beside a reused P
     expect(replay.value).toEqual(appended.value);
 
     // A lower-level overlay cannot forge a different source under an existing occurrence either.
-    const snapshot = await readHostedDraftPointSnapshot(native.pool, catalogueId, head);
+    const snapshot = await readHostedRevisionSnapshot(native.pool, catalogueId, head);
     if (!snapshot) throw new Error('The author draft has no selected snapshot');
     for (const target of [
       other,

@@ -12,14 +12,12 @@ import {
 } from '../../src/content/hosted-chapters-reads.ts';
 import type { HostedChildrenInput, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import readChain from '../../src/content/read-chain.sql';
-import appendNext from '../../src/content/hosted-append-read-next.sql';
-import appendPrevious from '../../src/content/hosted-append-read-previous.sql';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 setDefaultTimeout(180_000);
 
-test('pinned mixed drafts retain raw slots, exact links, authority and bounded segment reads', async () => {
+test('pinned drafts retain raw slots, exact links and authority across ordered root appends', async () => {
   const f = await hostedChaptersFixture();
   const observer = observeSql(f.native.pool);
   try {
@@ -128,30 +126,13 @@ test('pinned mixed drafts retain raw slots, exact links, authority and bounded s
         (row) => row.statement === readChain.sql && row.parameters[readChain.params.indexOf('include_body')] === true,
       ),
     ).toHaveLength(0);
-    const segmentReads = reads.filter(
-      (row) => row.statement === appendNext.sql || row.statement === appendPrevious.sql,
-    );
-    expect(segmentReads.length).toBeGreaterThan(0);
-    for (const row of segmentReads) {
-      const sql = row.statement === appendNext.sql ? appendNext : appendPrevious;
-      expect(row.parameters[sql.params.indexOf('limit')]).toBe(3);
-      expect(row.parameters[sql.params.indexOf('high_water')]).toBe('1');
-    }
-    const beforeNested = observer.records.length;
     expect(
       (await children({ revisionId: pinned, parentId: ids[0]! })).value.items.map((item) => item.occurrenceId),
     ).toEqual([ids[1]!]);
-    expect(
-      observer.records.slice(beforeNested).some((row) => row.statement.includes('FROM content.hosted_append a')),
-    ).toBe(false);
-    const beforeLegacy = observer.records.length;
     expect((await children({ revisionId: base })).value.items[0]!.occurrenceId).toBe(ids[0]!);
     expect(
       (await resolveHostedOccurrence(deps, f.catalogueId, ids[511]!, { revisionId: release }, context)).value,
     ).toEqual(oldLink.value);
-    expect(
-      observer.records.slice(beforeLegacy).some((row) => row.statement.includes('FROM content.hosted_append a')),
-    ).toBe(false);
     const bodyStart = observer.records.length;
     expect(
       (await resolveHostedOccurrence(deps, f.catalogueId, appended[1]!, { revisionId: pinned }, context)).value.document

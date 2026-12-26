@@ -1,7 +1,7 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import {
-  readHostedDraftPointSnapshot,
+  readHostedRevisionSnapshot,
   type HostedVersionPointValue,
 } from '../../src/content/hosted-version-draft-write.ts';
 import { InvalidHostedVersionIdentityError } from '../../src/content/hosted-version-model.ts';
@@ -69,7 +69,7 @@ test('a physically erased chapter stays withheld while the author appends and po
     // Neither the current author nor a lower-level overlay can select an erased pin.
     await book.append(pinned.revisionId, f.id(), revised, { status: 404 });
     await book.pin(pinned.revisionId, first, original, { status: 404 });
-    const snapshot = await readHostedDraftPointSnapshot(pool, catalogueId, pinned.revisionId);
+    const snapshot = await readHostedRevisionSnapshot(pool, catalogueId, pinned.revisionId);
     if (!snapshot) throw new Error('Missing selected draft');
     const prior = await readHostedVersionOccurrence<HostedVersionPointValue>(pool, snapshot, first);
     if (!prior) throw new Error('Missing selected chapter');
@@ -121,7 +121,7 @@ test('a physically erased chapter stays withheld while the author appends and po
       expectedRevisionId: appended.revisionId,
       occurrenceId: first,
     });
-    const current = await readHostedDraftPointSnapshot(pool, catalogueId, removed.revisionId);
+    const current = await readHostedRevisionSnapshot(pool, catalogueId, removed.revisionId);
     if (!current) throw new Error('Missing selected draft after removal');
     const restore = createHostedVersionWrite<HostedVersionPointValue>(pool, current);
     stageHostedVersionOccurrence(restore, first, prior);

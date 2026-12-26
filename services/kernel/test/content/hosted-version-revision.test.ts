@@ -171,26 +171,29 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
       [routeOf(fixture.catalogueId), fixture.catalogueId],
     );
     expect(after.rows).toEqual(pointers.rows);
+    for (const mismatchedDescriptor of [false, true]) {
+      let partialResolution: Awaited<ReturnType<typeof resolveHostedVersionRevision>> | undefined;
 
-    await expect(
-      fixture.serializable(async (tx) => {
-        await tx.query(
-          `INSERT INTO content.hosted_structure_revision
+      await expect(
+        fixture.serializable(async (tx) => {
+          await tx.query(
+            `INSERT INTO content.hosted_structure_revision
              (route,catalogue_id,revision_id,kind,source_revision_id,recorded_transaction_id,created_at)
            VALUES ($1,$2,$3,'structure',NULL,$4,$5)`,
-          [routeOf(fixture.catalogueId), fixture.catalogueId, staleRevisionId, fixture.newOccurrenceId(), new Date()],
-        );
-        expect(await resolveHostedVersionRevision(tx, fixture.catalogueId, staleRevisionId)).toEqual({
-          kind: 'missing',
-        });
-        await tx.query(
-          `INSERT INTO content.hosted_version_revision
+            [routeOf(fixture.catalogueId), fixture.catalogueId, staleRevisionId, fixture.newOccurrenceId(), new Date()],
+          );
+          partialResolution = await resolveHostedVersionRevision(tx, fixture.catalogueId, staleRevisionId);
+          if (!mismatchedDescriptor) return;
+          await tx.query(
+            `INSERT INTO content.hosted_version_revision
              (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence)
            VALUES ($1,$2,$3,'structure',$4,'draft',1)`,
-          [routeOf(fixture.catalogueId), fixture.catalogueId, staleRevisionId, publicationGenerationId],
-        );
-      }),
-    ).rejects.toThrow();
+            [routeOf(fixture.catalogueId), fixture.catalogueId, staleRevisionId, publicationGenerationId],
+          );
+        }),
+      ).rejects.toMatchObject({ code: '23503' });
+      expect(partialResolution).toEqual({ kind: 'missing' });
+    }
   } finally {
     await fixture.close();
   }
