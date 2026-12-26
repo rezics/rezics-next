@@ -136,8 +136,8 @@ author posts before accepting requests. A composed page can use all three. Each 
 response, including unknown fields. Other strict schemas compile on first validation and supplied custom
 validators keep their own checks. Worker catalogue composition exposes shapes without compiling validators.
 
-Decision: hosted conversion, preparation and exact-disclosure schemas memoize shared IDs, targets and staging limits
-when requested; route parameters and rate metadata are built at mount, and candidate cleanup resolves its phase SQL
+Hosted preparation and exact-disclosure schemas memoize shared IDs, targets and staging limits when requested.
+Route parameters and rate metadata are built at mount, and candidate cleanup resolves its phase SQL
 table on first use, preserving the published bounds and HTTP contracts. Activation response construction is a
 memoized getter used by the unmounted activation route factory, so importing its route module defers the imported
 progress and problem schema calls while retaining response and schema identity.
