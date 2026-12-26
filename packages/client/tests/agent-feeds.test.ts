@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { json } from './recording-client.ts';
+import { defaultSidebar } from '@rezics/client';
 import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 
-function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accountId' | 'token'> = {}) {
+function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accountId' | 'token' | 'access'> = {}) {
   const sent: Request[] = [];
   const agent = rezicsAgent({
     ...credentials,
@@ -166,4 +167,190 @@ test('private Following advances a sparse page once and preserves the exact repl
   }
   await expect(agent.call('feed_read', { ...input, cursor })).rejects.toThrow('Restart');
   expect(sent).toHaveLength(3);
+});
+
+const account = { accountId: crypto.randomUUID(), token: 'test-only' };
+
+test('Explore carries only explicit literal focus and keeps the opening replay separate from next', async () => {
+  const selection = { stream: 'home', mix: 'explore', limit: 2, focus: 'urban design,建築' };
+  const page = {
+    asOf,
+    sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+    feedItems: [],
+    next: 'next',
+  };
+  const { agent, sent } = host([Response.json({ ...page, replay: 'first' }), Response.json(page)], account);
+  await expect(host([]).agent.call('feed_read', selection)).rejects.toThrow('Invalid arguments');
+  await expect(agent.call('feed_read', { ...selection, stream: 'following' })).rejects.toThrow('Home');
+  await expect(agent.call('feed_read', { stream: 'home', focus: 'travel' })).rejects.toThrow('explore');
+  for (const focus of ['maps, maps', 'books,books', '日本語'.repeat(17), '', 'maps;books']) {
+    await expect(agent.call('feed_read', { ...selection, focus })).rejects.toThrow();
+  }
+  expect(sent).toHaveLength(0);
+  expect(await agent.call('feed_read', selection)).toMatchObject({ replay: 'first', next: 'next' });
+  expect(await agent.call('feed_read', { ...selection, cursor: 'first' })).toMatchObject({ next: 'next' });
+  expect(Object.fromEntries(new URL(sent[1]!.url).searchParams)).toEqual({ ...selection, limit: '2', cursor: 'first' });
+});
+
+function preferences(sidebar: unknown, version = 5, editable = true) {
+  return Response.json({
+    version,
+    sidebar,
+    spoilerLevel: 1,
+    suitability: 'blur',
+    viewerState: 'current',
+    notifications: { private: 'private-notifications' },
+    editor: { private: 'editor-data' },
+    allowedActions: {
+      read: { allowed: true },
+      update: editable ? { allowed: true } : { allowed: false, reason: 'not_authorized' },
+    },
+    reading: {
+      supported: { spoilerLevels: [0, 1, 2], suitability: ['blur', 'show'] },
+      effective: { spoilerLevel: 1, suitability: 'blur' },
+      defaults: { spoilerLevel: 0, suitability: 'blur' },
+    },
+  });
+}
+
+test('a local preview explains hard filters and carries rolling caps without a Kernel or account', async () => {
+  const agent = rezicsAgent({ topics: ['feeds'] });
+  const rule = { more: ['architecture'], exclude: ['spoiler'], caps: [{ phrase: 'travel', percent: 50 }] };
+  const rows = [
+    { id: 'a', title: 'Travel architecture' },
+    { id: 'b', title: 'Local reviews' },
+    { id: 'c', title: 'Travel spoiler' },
+    { id: 'd', title: 'More travel' },
+  ];
+  const preview = { rule, rows };
+  expect(await agent.call('feed_tuning_preview', preview)).toMatchObject({
+    order: ['b', 'a'],
+    omitted: ['c', 'd'],
+    filtered: 1,
+    limited: 1,
+    proposedFocus: 'architecture',
+    tail: [0, 1],
+  });
+  const next = { rule, rows: [rows[0]], previous: [0, 1] };
+  expect(await agent.call('feed_tuning_preview', next)).toMatchObject({ order: [], limited: 1 });
+  await expect(agent.call('feed_tuning_preview', { ...next, previous: [2] })).rejects.toThrow('tail');
+  await expect(agent.call('feed_tuning_preview', { rule, rows: [rows[0], rows[0]] })).rejects.toThrow('distinct');
+  await expect(agent.call('feed_configuration_read', {})).rejects.toThrow('disabled');
+});
+
+test('a private tuning patch preserves advanced controls, pins and other records through confirmed write and retry', async () => {
+  const rule = {
+    id: 'home',
+    more: [],
+    less: ['anime'],
+    keep: [],
+    variety: true,
+    learning: 'private',
+    caps: [{ phrase: 'travel', percent: 25 }],
+  };
+  const bookId = crypto.randomUUID();
+  const current = {
+    ...defaultSidebar,
+    favorites: ['link:Map:/map'],
+    feedTuning: [{ ...rule, pause: { phrases: ['video'], until: 1800000000000 } }],
+    searchFeeds: [{ id: bookId, title: 'Books', pinned: true, query: 'language=en&type=schema%3ABook' }],
+    bookShelfPins: [bookId],
+  };
+  const changes = { feedTuning: [{ id: 'home', more: ['architecture'], pause: null }] };
+  const expected = { ...current, feedTuning: [{ ...rule, more: ['architecture'] }] };
+  const write = { changes, key: crypto.randomUUID(), expectedVersion: 5 };
+  const { agent, sent } = host(
+    [
+      preferences(current),
+      preferences(current),
+      preferences(current),
+      preferences(expected, 6),
+      preferences(expected, 6),
+      preferences(expected, 6),
+    ],
+    { ...account, access: 'draft' },
+  );
+  const view = await agent.call('feed_configuration_read', {});
+  expect(view).toMatchObject({ editable: true, version: 5, configuration: { searchFeeds: current.searchFeeds } });
+  expect(JSON.stringify(view)).not.toMatch(/private-notifications|editor-data|link:Map/);
+  expect(await agent.call('feed_configuration_preview', { expectedVersion: 5, changes })).toMatchObject({
+    changed: ['feedTuning'],
+    proposed: { feedTuning: expected.feedTuning },
+  });
+  expect(await agent.call('feed_configuration_save', write)).toEqual({
+    status: 'confirmed',
+    version: 6,
+    changed: ['feedTuning'],
+  });
+  expect(await agent.call('feed_configuration_save', write)).toEqual({ status: 'already_current', version: 6 });
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'GET', 'PATCH', 'GET', 'GET']);
+  const patch = sent[3]!;
+  expect(new URL(patch.url).pathname).toBe('/v1/accounts/' + account.accountId + '/preferences');
+  expect(patch.headers.get('idempotency-key')).toBe(JSON.stringify(write.key));
+  expect(await patch.json()).toEqual({ expectedVersion: 5, sidebar: expected });
+});
+
+test('a Search edit retires shelf membership on a changed predicate unless explicitly retained', async () => {
+  const book = { id: crypto.randomUUID(), title: 'Books', pinned: true, query: 'language=en&type=schema%3ABook' };
+  const shelf = { ...defaultSidebar, searchFeeds: [book], bookShelfPins: [book.id] };
+  const { agent } = host([preferences(shelf), preferences(shelf), preferences(shelf)], account);
+  const update = { ...book, query: 'language=en&sort=rating&type=schema%3ABook' };
+  const preview = (changes: unknown) => agent.call('feed_configuration_preview', { expectedVersion: 5, changes });
+  expect(await preview({ searchFeeds: [{ ...book, title: 'New label' }] })).toMatchObject({ changed: ['searchFeeds'] });
+  expect(await preview({ searchFeeds: [update] })).toMatchObject({ proposed: { bookShelfPins: [] } });
+  expect(await preview({ searchFeeds: [update], bookShelfPins: [book.id] })).toMatchObject({
+    changed: ['searchFeeds'],
+  });
+});
+
+test('explicit pin placement coalesces native groups and rejects updates without the current grant or version', async () => {
+  const edit = {
+    expectedVersion: 5,
+    changes: {
+      feeds: [{ id: 'subjects', title: 'My subjects', sources: ['subjects'], events: ['discussions'], pinned: true }],
+      sections: [{ id: 'subjects', collapsed: true }],
+      sectionOrder: ['subjects', 'zones'],
+    },
+  };
+  const write = { ...edit, key: crypto.randomUUID() };
+  const readonly = host([preferences(null)], account);
+  const proposed = await readonly.agent.call('feed_configuration_preview', edit);
+  expect(proposed).toMatchObject({
+    proposed: {
+      sections: [
+        { ...defaultSidebar.sections.find((s) => s.id === 'subjects'), visible: true, collapsed: true },
+        defaultSidebar.sections.find((s) => s.id === 'zones'),
+        ...defaultSidebar.sections.filter((s) => s.id !== 'subjects' && s.id !== 'zones'),
+      ],
+    },
+  });
+  await expect(readonly.agent.call('feed_configuration_save', write)).rejects.toThrow('disabled');
+  const { agent, sent } = host(
+    [preferences(null, 5, false), preferences(null, 6), preferences(null), preferences(null)],
+    { ...account, access: 'draft' },
+  );
+  await expect(agent.call('feed_configuration_save', write)).rejects.toThrow('cannot change');
+  await expect(agent.call('feed_configuration_save', write)).rejects.toThrow('changed');
+  await expect(
+    agent.call('feed_configuration_save', { ...write, changes: { sections: [{ id: 'realms', visible: false }] } }),
+  ).rejects.toThrow('pinned');
+  await expect(
+    agent.call('feed_configuration_save', { ...write, changes: { feedTabs: [crypto.randomUUID()] } }),
+  ).rejects.toThrow('configuration');
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'GET', 'GET']);
+});
+
+test('a command receipt cannot confirm a superseded layout', async () => {
+  const { agent, sent } = host(
+    [preferences(null), preferences({ ...defaultSidebar, feedTabs: ['following'] }, 6), preferences(null, 7)],
+    { ...account, access: 'draft' },
+  );
+  await expect(
+    agent.call('feed_configuration_save', {
+      expectedVersion: 5,
+      key: crypto.randomUUID(),
+      changes: { feedTabs: ['following'] },
+    }),
+  ).rejects.toThrow('changed');
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'PATCH', 'GET']);
 });
