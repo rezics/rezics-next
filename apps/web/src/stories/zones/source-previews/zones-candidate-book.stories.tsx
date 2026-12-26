@@ -103,7 +103,7 @@ export const CreateFirstCollection: Story = {
     await userEvent.click(await body.findByRole('link', { name: m.library_collection_new() }));
     await userEvent.type(await body.findByRole('textbox', { name: m.library_collection_title() }), title);
     await userEvent.click(await body.findByRole('button', { name: m.library_collection_create() }));
-    const confirm = await body.findByRole('button', { name: m.library_subject_add_confirm() });
+    const confirm = await body.findByRole('button', { name: m.library_subject_add_private() });
     const panel = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
     await expect(confirm.closest('[role="dialog"]')).toHaveTextContent(title);
     await userEvent.click(confirm);

@@ -14,8 +14,9 @@ The private report route reuses `ReporterStatusPage` and `ReporterStatusView`. T
 pending, actioned, withdrawn or dismissed disposition and a Submitted/Reviewed timeline using the native timestamps. Submitted
 reason and evidence have separate readable sections. Pending means a null native outcome. Actioned stays actioned
 after an appeal. Available and unavailable are current annotations; neither creates a target link or another read.
-The unavailable item retains the reporter's evidence. Missing evidence is stated explicitly. IDs and any submitted
-revision sit in expandable reference details, with native clipboard copying and an honest copy failure message.
+The unavailable item retains the reporter's evidence. Missing evidence is stated explicitly. The target ID and
+report ID are separately copyable above the submission. Expand the references to copy the group including
+any submitted revision or see the fallback if clipboard access fails.
 A direct receipt links to My reports with the admitted selection. History entry preserves its return coordinates.
 The receipt supplies no authorized target destination. History links available targets independently and keeps
 references for selected rows, revisions and items without a reader link. Submission evidence stays on the receipt.
@@ -29,6 +30,13 @@ Follow Report from a Post through Lost Response. Close and reopen recovery, veri
 Match the receipt in Reporter History → Similar Reports. Both posts are unavailable with the same timestamps
 and reason. Open the matching receipt and return to the focused report.
 The report remains actioned independently of later appeals or availability.
+
+In [Reporter History](./reporter-history.stories.tsx) open **Two spam reports in the same minute**
+(`pages-moderation-reporter-history--same-minute-reports`). Both submissions lack evidence. Compare Mira and
+Ren in turn. The full account and report IDs differ only in the middle of each pair. Open Withdraw report and
+compare the current handle and both IDs with the receipt. Press Escape or choose Keep report. Refresh Ren's
+receipt to lose the public handle and keep both IDs. Return to history to see the unavailable row without
+its account identity or link. Confirming a withdrawal in this fixture changes only the selected report.
 
 Start in My reports. Compare a pending discussion and a dismissed post in that discussion. Opening the post receipt
 changes its target availability. The submitted rule is still readable. Returning to the same row removes the

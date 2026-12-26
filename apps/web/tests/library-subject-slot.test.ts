@@ -531,7 +531,7 @@ test(
       const menu = page.getByRole('dialog', { name: 'Collections', exact: true });
       await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
-      await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
+      await menu.getByRole('button', { name: 'Add to private collection', exact: true }).click();
       await eventually(() => members.has(shelfId));
       const write = calls.find(
         (call) => call.method === 'POST' && call.path.endsWith(`/collections/${shelfId}/members`),
@@ -540,7 +540,7 @@ test(
       expect(write.body).toEqual({ target: { family: 'subject', id: subjectId }, expectedVisibility: 'private' });
       await menu.getByRole('button', { name: /^Inspect full shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
-      await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
+      await menu.getByRole('button', { name: 'Add to private collection', exact: true }).click();
       await eventually(async () => /5,?000/.test(await page.getByRole('alert').innerText()));
     } finally {
       await closeContext(page.context());

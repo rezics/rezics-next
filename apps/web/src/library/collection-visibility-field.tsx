@@ -54,7 +54,7 @@ export function VisibilityField({
   );
 }
 
-function visibilityNote(visibility: CollectionVisibility): string {
+export function visibilityNote(visibility: CollectionVisibility): string {
   if (visibility === 'public') return m.library_visibility_public_note();
   if (visibility === 'unlisted') return m.library_visibility_unlisted_note();
   return m.library_visibility_private_note();

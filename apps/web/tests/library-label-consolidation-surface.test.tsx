@@ -183,8 +183,10 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
           isCurrent={() => true}
           transport={() => transport}
           refreshAssignments={(...ids) => refreshes.push(ids)}
-          canUndo={() => true}
-          csrfToken={() => 'csrf'}
+          restoreSource={async ({ data, headers }) => {
+            calls.push(['restore', data, headers.get('x-csrf-token')]);
+            return { ok: false, reason: 'restore-expired' };
+          }}
           catalogue={async ({ data }) => {
             catalogueCalls.push(structuredClone(data));
             const provenance = { viewer: 'owner', csrfToken: 'csrf', ...data };
@@ -251,6 +253,24 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   expect(undo.querySelector('input[name="assignmentId"]')!.getAttribute('value')).toBe('assignment-0');
   expect(undo.querySelector('input[name="revision"]')!.getAttribute('value')).toBe('4');
   expect(undo.querySelector('input[name="csrf_token"]')!.getAttribute('value')).toBe('csrf');
+  const key = undo.querySelector('input[name="idempotencyKey"]')!.getAttribute('value');
+  await click(m.library_consolidation_restore({ source: label.name }));
+  expect(calls.at(-1)).toEqual([
+    'restore',
+    {
+      intent: 'restore',
+      labelId: 'source',
+      subjectId: 'subject-0',
+      assignmentId: 'assignment-0',
+      revision: 4,
+      idempotencyKey: key,
+    },
+    'csrf',
+  ]);
+  expect(window.document.querySelector('input[name="intent"][value="restore"]')).toBeNull();
+  const moved = window.document.querySelector('[data-consolidation-result="moved"]')!;
+  expect(moved.textContent).toContain(m.library_consolidation_restore_ended({ source: label.name }));
+  expect(moved.textContent).toContain(m.library_consolidation_keep_target({ target: target.name }));
   await act(async () => root.render(<div />));
   queryClient.clear();
 });
@@ -281,6 +301,7 @@ test('the concrete private-reader envelope synchronously retires A → B → A a
       ),
     );
     expect(bound!.capture('apply')).not.toBeNull();
+    expect(bound!.capture('restore')).toBeNull();
     const visit = new ConsolidationVisit(
       new ConsolidationReview('source', 'target', [selected(0)]),
       bound!,

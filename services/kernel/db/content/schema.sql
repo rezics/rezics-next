@@ -83,6 +83,43 @@ $$;
 
 
 --
+-- Name: advance_manuscript_estimate(integer, uuid, uuid, uuid, uuid, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.advance_manuscript_estimate(home integer, book uuid, previous_publication uuid, publication uuid, doc uuid, previous_revision uuid, revision uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  selection uuid;
+BEGIN
+  UPDATE content.hosted_manuscript_estimate SET publication_id=publication
+  WHERE route=home AND catalogue_id=book AND publication_id=previous_publication
+  RETURNING selection_id INTO selection;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF previous_revision=revision THEN RETURN true; END IF;
+
+  IF previous_revision IS NOT NULL THEN
+    UPDATE content.hosted_manuscript_pin SET uses=uses-1
+    WHERE route=home AND catalogue_id=book AND document_id=doc AND revision_id=previous_revision
+      AND selection_id=selection AND uses>0;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Missing previous canonical manuscript pin' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  INSERT INTO content.hosted_manuscript_pin AS p
+    (route,catalogue_id,document_id,revision_id,selection_id,uses,restricted,counted)
+  VALUES (home,book,doc,revision,selection,1,false,false)
+  ON CONFLICT (route,catalogue_id,document_id,revision_id) DO UPDATE SET
+    selection_id=selection,
+    uses=CASE WHEN p.selection_id=selection THEN p.uses+1 ELSE 1 END,
+    counted=(p.selection_id=selection AND p.counted), restricted=false;
+  PERFORM content.refresh_hosted_manuscript_count(home,book,doc);
+  RETURN true;
+END;
+$$;
+
+
+--
 -- Name: advance_review_census_source_frontier(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -1197,8 +1234,12 @@ BEGIN
           WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
             AND a.revision_id=OLD.head_revision_id AND b.revision_id=NEW.head_revision_id
             AND a.availability='available' AND b.availability='available'
-            AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-                = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+            AND ROW(a.body_sha256,a.licence,a.subject_ids,a.media_ids)
+                = ROW(b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+            AND ((a.title=b.title AND a.title_editor_id IS NOT DISTINCT FROM b.title_editor_id
+                    AND (b.title<>'' OR NEW.visibility='draft'))
+              OR (NEW.visibility='draft' AND b.title='' AND b.title_editor_id IS NULL
+                  AND content.manuscript_title_terminal(a.route,a.title_editor_id)))
        ) THEN
       RAISE EXCEPTION 'Opening publication requires a fresh copy of the reviewed draft' USING ERRCODE='23514';
     END IF;
@@ -1285,6 +1326,12 @@ BEGIN
      WHERE d.route=NEW.route AND d.catalogue_id=NEW.catalogue_id AND d.document_id=NEW.document_id
        AND o.document_id=NEW.catalogue_id AND d.availability='available' AND o.availability='available'
        AND NOT d.author_erased AND NOT o.author_erased AND 'taken_down' NOT IN (d.visibility,o.visibility)
+       AND (NEW.title<>'' OR (d.document_id=d.catalogue_id AND EXISTS (
+         SELECT FROM content.manuscript_revision h
+         WHERE h.route=d.route AND h.catalogue_id=d.catalogue_id AND h.document_id=d.document_id
+           AND h.revision_id=d.head_revision_id AND h.availability='available'
+           AND (h.title='' OR content.manuscript_title_terminal(h.route,h.title_editor_id))
+       )))
      FOR SHARE OF d,o;
     IF FOUND THEN RETURN NEW; END IF;
   ELSIF TG_OP='UPDATE' AND OLD.availability='available' AND NEW.availability='erased'
@@ -1296,6 +1343,25 @@ BEGIN
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
                    AND d.availability='erased') THEN
+    NEW.title_editor_id := NULL;
+    RETURN NEW;
+  ELSIF TG_OP='UPDATE' AND OLD.title_editor_id IS NOT NULL AND NEW.title_editor_id IS NULL
+    AND OLD.availability='available' AND NEW.availability='available'
+    AND ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.revision_id,NEW.base_security_revision,
+            NEW.body,NEW.body_sha256,NEW.licence,NEW.subject_ids,NEW.media_ids,
+            NEW.recorded_transaction_id,NEW.recorded_at)
+        IS NOT DISTINCT FROM
+        ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.revision_id,OLD.base_security_revision,
+            OLD.body,OLD.body_sha256,OLD.licence,OLD.subject_ids,OLD.media_ids,
+            OLD.recorded_transaction_id,OLD.recorded_at)
+    AND content.manuscript_title_terminal(OLD.route,OLD.title_editor_id)
+    AND EXISTS (
+      SELECT FROM access.erasure e JOIN content.erasure_fence f USING(route,account_id)
+      WHERE e.route=get_byte(uuid_send(OLD.title_editor_id),10)*256+get_byte(uuid_send(OLD.title_editor_id),11)
+        AND e.account_id=OLD.title_editor_id AND f.closed_at IS NOT NULL
+    )
+    AND NEW.title=(CASE WHEN content.retain_manuscript_title(OLD.route,OLD.catalogue_id,OLD.revision_id)
+                       THEN OLD.title ELSE '' END) THEN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'A manuscript revision is immutable until explicit erasure' USING ERRCODE='23514';
@@ -1929,6 +1995,46 @@ $$;
 
 
 --
+-- Name: manuscript_title_terminal(integer, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.manuscript_title_terminal(p_route integer, p_editor uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE STRICT
+    AS $$
+DECLARE editor_route integer := get_byte(uuid_send(p_editor),10)*256 + get_byte(uuid_send(p_editor),11);
+        terminal boolean;
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM core.partition a,core.partition b
+    WHERE a.partition_no=p_route/16 AND b.partition_no=editor_route/16
+      AND a.node COLLATE "C"=b.node COLLATE "C" AND a.write_state='active' AND b.write_state='active'
+      AND a.moved_to IS NULL AND b.moved_to IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Manuscript title home unavailable' USING ERRCODE='40001';
+  END IF;
+  SELECT state='deleted' AND authn_fenced INTO terminal
+    FROM access.account WHERE route=editor_route AND account_id=p_editor AND kind='actor';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Missing manuscript title contributor' USING ERRCODE='40001';
+  END IF;
+  RETURN terminal;
+END;
+$$;
+
+
+--
+-- Name: manuscript_title_value(integer, uuid, uuid, text, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.manuscript_title_value(p_route integer, p_catalogue uuid, p_revision uuid, p_title text, p_editor uuid) RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT CASE WHEN p_editor IS NULL OR NOT content.manuscript_title_terminal(p_route,p_editor)
+    OR content.retain_manuscript_title(p_route,p_catalogue,p_revision) THEN p_title ELSE '' END
+$$;
+
+
+--
 -- Name: mark_hosted_locator_pending(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -2091,6 +2197,109 @@ $$;
 
 
 --
+-- Name: refresh_hosted_manuscript_count(integer, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.refresh_hosted_manuscript_count(home integer, book uuid, doc uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  selection uuid;
+  previous_pin uuid;
+  next_pin uuid;
+  previous_characters integer;
+  next_characters integer;
+  previous_words integer;
+  next_words integer;
+BEGIN
+  SELECT e.selection_id INTO selection
+  FROM content.hosted_manuscript_estimate e
+  WHERE e.route=home AND e.catalogue_id=book FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+
+  SELECT p.revision_id,r.character_count_v1,r.word_count_v1
+  INTO previous_pin,previous_characters,previous_words
+  FROM content.hosted_manuscript_pin p
+  JOIN content.manuscript_revision r USING (route,catalogue_id,document_id,revision_id)
+  WHERE p.route=home AND p.catalogue_id=book AND p.selection_id=selection
+    AND p.document_id=doc AND p.counted;
+
+  -- A hold on the working head gates every released pin of that chapter.
+  -- Exact holds are reflected in the eligible index by the trigger below.
+  SELECT pin.revision_id,r.character_count_v1,r.word_count_v1
+  INTO next_pin,next_characters,next_words
+  FROM content.manuscript m
+  JOIN content.manuscript_revision h ON (h.route,h.catalogue_id,h.document_id,h.revision_id)
+    =(m.route,m.catalogue_id,m.document_id,m.head_revision_id)
+  CROSS JOIN LATERAL (
+    SELECT p.revision_id FROM content.hosted_manuscript_pin p
+    WHERE p.route=home AND p.catalogue_id=book AND p.selection_id=selection
+      AND p.document_id=doc AND p.uses>0 AND NOT p.restricted
+    ORDER BY p.revision_id LIMIT 1
+  ) pin
+  JOIN content.manuscript_revision r ON (r.route,r.catalogue_id,r.document_id,r.revision_id)
+    =(m.route,m.catalogue_id,m.document_id,pin.revision_id)
+  WHERE m.route=home AND m.catalogue_id=book AND m.document_id=doc AND m.visibility='draft'
+    AND NOT m.author_erased AND m.availability='available'
+    AND h.availability='available' AND r.availability='available'
+    AND NOT EXISTS (SELECT FROM content.manuscript_revision_restriction x
+      WHERE x.route=home AND x.revision_id=m.head_revision_id AND x.lifted_at IS NULL);
+
+  IF previous_pin IS NOT DISTINCT FROM next_pin THEN RETURN; END IF;
+  UPDATE content.hosted_manuscript_pin SET counted=false
+  WHERE route=home AND catalogue_id=book AND document_id=doc AND revision_id=previous_pin;
+  UPDATE content.hosted_manuscript_pin SET counted=true
+  WHERE route=home AND catalogue_id=book AND document_id=doc AND revision_id=next_pin;
+  UPDATE content.hosted_manuscript_estimate
+  SET chapter_count=chapter_count+(next_pin IS NOT NULL)::integer-(previous_pin IS NOT NULL)::integer,
+      character_count=character_count+coalesce(next_characters,0)-coalesce(previous_characters,0),
+      word_count=word_count+coalesce(next_words,0)-coalesce(previous_words,0),
+      missing_character_count=missing_character_count
+        +(next_pin IS NOT NULL AND next_characters IS NULL)::integer
+        -(previous_pin IS NOT NULL AND previous_characters IS NULL)::integer,
+      missing_word_count=missing_word_count
+        +(next_pin IS NOT NULL AND next_words IS NULL)::integer
+        -(previous_pin IS NOT NULL AND previous_words IS NULL)::integer
+  WHERE route=home AND catalogue_id=book;
+END;
+$$;
+
+
+--
+-- Name: refresh_manuscript_disclosure_count(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.refresh_manuscript_disclosure_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.document_id=NEW.catalogue_id THEN
+    IF NEW.availability='erased' OR NEW.author_erased THEN
+      DELETE FROM content.hosted_manuscript_estimate
+      WHERE route=NEW.route AND catalogue_id=NEW.catalogue_id;
+    END IF;
+    RETURN NULL;
+  END IF;
+  IF TG_TABLE_NAME='manuscript_revision_restriction' THEN
+    UPDATE content.hosted_manuscript_pin SET restricted=(NEW.lifted_at IS NULL)
+    WHERE route=NEW.route AND catalogue_id=NEW.catalogue_id
+      AND document_id=NEW.document_id AND revision_id=NEW.revision_id;
+  ELSIF OLD.visibility=NEW.visibility AND OLD.availability=NEW.availability
+    AND OLD.author_erased=NEW.author_erased AND NOT EXISTS (
+      SELECT FROM content.manuscript_revision_restriction x
+      WHERE x.route=NEW.route AND x.revision_id IN (OLD.head_revision_id,NEW.head_revision_id)
+        AND x.lifted_at IS NULL
+    ) THEN
+    -- Ordinary private saves never repin a public chapter.
+    RETURN NULL;
+  END IF;
+  PERFORM content.refresh_hosted_manuscript_count(NEW.route,NEW.catalogue_id,NEW.document_id);
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: register_hosted_publication_retention_pending(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -2129,6 +2338,30 @@ BEGIN
   UPDATE content.moderation_directory_install SET generation=generation+1 WHERE singleton;
   RETURN NULL;
 END;
+$$;
+
+
+--
+-- Name: retain_manuscript_title(integer, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.retain_manuscript_title(p_route integer, p_catalogue uuid, p_revision uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT EXISTS (
+    SELECT FROM content.manuscript m
+    JOIN content.hosted_catalogue c ON c.route=m.route AND c.catalogue_id=m.catalogue_id
+      AND c.manuscript_id=m.document_id AND c.thread_id IS NULL
+    JOIN access.account author ON author.route=m.route AND author.account_id=m.author_account_id
+    WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
+      AND m.published_revision_id=p_revision AND m.visibility='published'
+      AND m.availability='available' AND NOT m.author_erased
+      AND author.state='active' AND NOT author.authn_fenced
+      AND NOT EXISTS (SELECT FROM content.erasure_fence f
+        WHERE f.route=p_route AND f.account_id=m.author_account_id AND f.closed_at IS NOT NULL)
+      AND NOT EXISTS (SELECT FROM content.manuscript_revision_restriction h
+        WHERE h.route=p_route AND h.revision_id=p_revision AND h.lifted_at IS NULL)
+  )
 $$;
 
 
@@ -3035,6 +3268,45 @@ CREATE TABLE content.hosted_chapter_release (
     CONSTRAINT hosted_chapter_release_check2 CHECK (((released_at IS NOT NULL) OR (candidate_generation_id IS NOT NULL) OR (namespace_id IS NOT NULL))),
     CONSTRAINT hosted_chapter_release_language_check CHECK ((length(language) <= 63)),
     CONSTRAINT hosted_chapter_release_released_at_check CHECK (isfinite(released_at))
+);
+
+
+--
+-- Name: hosted_manuscript_estimate; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.hosted_manuscript_estimate (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    selection_id uuid NOT NULL,
+    publication_id uuid NOT NULL,
+    chapter_count bigint NOT NULL,
+    character_count bigint NOT NULL,
+    word_count bigint NOT NULL,
+    missing_word_count bigint NOT NULL,
+    missing_character_count bigint NOT NULL,
+    CONSTRAINT hosted_manuscript_estimate_chapter_count_check CHECK ((chapter_count >= 0)),
+    CONSTRAINT hosted_manuscript_estimate_character_count_check CHECK ((character_count >= 0)),
+    CONSTRAINT hosted_manuscript_estimate_check CHECK (((missing_word_count >= 0) AND (missing_word_count <= chapter_count))),
+    CONSTRAINT hosted_manuscript_estimate_check1 CHECK (((missing_character_count >= 0) AND (missing_character_count <= chapter_count))),
+    CONSTRAINT hosted_manuscript_estimate_word_count_check CHECK ((word_count >= 0))
+);
+
+
+--
+-- Name: hosted_manuscript_pin; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.hosted_manuscript_pin (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    selection_id uuid NOT NULL,
+    uses bigint NOT NULL,
+    restricted boolean NOT NULL,
+    counted boolean NOT NULL,
+    CONSTRAINT hosted_manuscript_pin_uses_check CHECK ((uses >= 0))
 );
 
 
@@ -4259,17 +4531,23 @@ CREATE TABLE content.manuscript_revision (
     availability text DEFAULT 'available'::text NOT NULL,
     recorded_transaction_id uuid NOT NULL,
     recorded_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
+    character_count_v1 integer,
+    word_count_v1 integer,
+    title_editor_id uuid,
     CONSTRAINT manuscript_revision_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT manuscript_revision_base_security_revision_check CHECK ((base_security_revision > 0)),
     CONSTRAINT manuscript_revision_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 2097152))),
     CONSTRAINT manuscript_revision_check CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
     CONSTRAINT manuscript_revision_check1 CHECK ((NOT (body_sha256 IS DISTINCT FROM sha256(body)))),
     CONSTRAINT manuscript_revision_check2 CHECK ((((availability = 'available'::text) AND (title IS NOT NULL) AND (body IS NOT NULL) AND (licence IS NOT NULL)) OR ((availability = 'erased'::text) AND (title IS NULL) AND (body IS NULL) AND (licence IS NULL) AND (cardinality(subject_ids) = 0) AND (cardinality(media_ids) = 0)))),
+    CONSTRAINT manuscript_revision_check3 CHECK (((character_count_v1 IS NULL) OR ((character_count_v1 >= 0) AND (document_id <> catalogue_id) AND (availability = 'available'::text)))),
+    CONSTRAINT manuscript_revision_check4 CHECK (((word_count_v1 IS NULL) OR ((word_count_v1 >= 0) AND (document_id <> catalogue_id) AND (availability = 'available'::text)))),
     CONSTRAINT manuscript_revision_licence_check CHECK ((((char_length(licence) >= 1) AND (char_length(licence) <= 128)) AND (licence ~ '^[A-Za-z0-9.+-]+$'::text))),
     CONSTRAINT manuscript_revision_media_ids_check CHECK (((cardinality(media_ids) <= 32) AND (array_position(media_ids, NULL::uuid) IS NULL))),
     CONSTRAINT manuscript_revision_recorded_at_check CHECK (isfinite(recorded_at)),
     CONSTRAINT manuscript_revision_subject_ids_check CHECK (((cardinality(subject_ids) <= 128) AND (array_position(subject_ids, NULL::uuid) IS NULL))),
-    CONSTRAINT manuscript_revision_title_check CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 256)) AND (btrim(title) <> ''::text)))
+    CONSTRAINT manuscript_revision_title_check CHECK (((((char_length(title) >= 1) AND (char_length(title) <= 256)) AND (btrim(title) <> ''::text)) OR ((catalogue_id = document_id) AND (title = ''::text) AND (title_editor_id IS NULL)))),
+    CONSTRAINT manuscript_title_editor_check CHECK (((title_editor_id IS NULL) OR ((catalogue_id = document_id) AND (availability = 'available'::text))))
 );
 ALTER TABLE ONLY content.manuscript_revision ALTER COLUMN body SET COMPRESSION lz4;
 
@@ -4292,6 +4570,33 @@ CREATE TABLE content.manuscript_revision_restriction (
     CONSTRAINT manuscript_revision_restriction_mode_check CHECK ((mode = ANY (ARRAY['public'::text, 'hard'::text]))),
     CONSTRAINT manuscript_revision_restriction_restricted_at_check CHECK (isfinite(restricted_at)),
     CONSTRAINT manuscript_revision_restriction_security_revision_check CHECK ((security_revision > 0))
+);
+
+
+--
+-- Name: manuscript_title_locator; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.manuscript_title_locator (
+    route integer NOT NULL,
+    editor_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    CONSTRAINT manuscript_title_locator_check CHECK ((route = ((get_byte(uuid_send(editor_id), 10) * 256) + get_byte(uuid_send(editor_id), 11)))),
+    CONSTRAINT manuscript_title_locator_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: manuscript_title_locator_home; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.manuscript_title_locator_home (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    editor_partition integer NOT NULL,
+    CONSTRAINT manuscript_title_locator_home_check CHECK ((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11)))),
+    CONSTRAINT manuscript_title_locator_home_editor_partition_check CHECK (((editor_partition >= 0) AND (editor_partition <= 4095))),
+    CONSTRAINT manuscript_title_locator_home_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -6652,6 +6957,22 @@ ALTER TABLE ONLY content.hosted_chapter_release
 
 
 --
+-- Name: hosted_manuscript_estimate hosted_manuscript_estimate_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_manuscript_estimate
+    ADD CONSTRAINT hosted_manuscript_estimate_pkey PRIMARY KEY (route, catalogue_id);
+
+
+--
+-- Name: hosted_manuscript_pin hosted_manuscript_pin_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_manuscript_pin
+    ADD CONSTRAINT hosted_manuscript_pin_pkey PRIMARY KEY (route, catalogue_id, document_id, revision_id);
+
+
+--
 -- Name: hosted_occurrence hosted_occurrence_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -7185,6 +7506,22 @@ ALTER TABLE ONLY content.manuscript_revision
 
 ALTER TABLE ONLY content.manuscript
     ADD CONSTRAINT manuscript_route_document_id_key UNIQUE (route, document_id);
+
+
+--
+-- Name: manuscript_title_locator_home manuscript_title_locator_home_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.manuscript_title_locator_home
+    ADD CONSTRAINT manuscript_title_locator_home_pkey PRIMARY KEY (route, catalogue_id, editor_partition);
+
+
+--
+-- Name: manuscript_title_locator manuscript_title_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.manuscript_title_locator
+    ADD CONSTRAINT manuscript_title_locator_pkey PRIMARY KEY (route, editor_id, catalogue_id);
 
 
 --
@@ -8341,6 +8678,20 @@ CREATE INDEX hosted_chapter_language_target ON content.hosted_chapter_language_b
 
 
 --
+-- Name: hosted_manuscript_counted; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX hosted_manuscript_counted ON content.hosted_manuscript_pin USING btree (route, catalogue_id, selection_id, document_id) WHERE counted;
+
+
+--
+-- Name: hosted_manuscript_eligible; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX hosted_manuscript_eligible ON content.hosted_manuscript_pin USING btree (route, catalogue_id, selection_id, document_id, revision_id) WHERE ((uses > 0) AND (NOT restricted));
+
+
+--
 -- Name: hosted_occurrence_child_depth_asof; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -8653,6 +9004,20 @@ CREATE INDEX manuscript_revision_pending_erasure ON content.manuscript_revision 
 --
 
 CREATE UNIQUE INDEX manuscript_revision_restriction_live ON content.manuscript_revision_restriction USING btree (route, revision_id) WHERE (lifted_at IS NULL);
+
+
+--
+-- Name: manuscript_title_editor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX manuscript_title_editor ON content.manuscript_revision USING btree (route, catalogue_id, title_editor_id, revision_id) WHERE (title_editor_id IS NOT NULL);
+
+
+--
+-- Name: manuscript_title_locator_book; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX manuscript_title_locator_book ON content.manuscript_title_locator USING btree (catalogue_id, route, editor_id);
 
 
 --
@@ -9616,6 +9981,20 @@ CREATE TRIGGER knowledge_structure_root_terminal_insert BEFORE INSERT ON content
 
 
 --
+-- Name: manuscript manuscript_estimate_disclosure; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER manuscript_estimate_disclosure AFTER UPDATE OF visibility, availability, author_erased, head_revision_id ON content.manuscript FOR EACH ROW WHEN (((old.visibility IS DISTINCT FROM new.visibility) OR (old.availability IS DISTINCT FROM new.availability) OR (old.author_erased IS DISTINCT FROM new.author_erased) OR (old.head_revision_id IS DISTINCT FROM new.head_revision_id))) EXECUTE FUNCTION content.refresh_manuscript_disclosure_count();
+
+
+--
+-- Name: manuscript_revision_restriction manuscript_estimate_restriction; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER manuscript_estimate_restriction AFTER INSERT OR UPDATE OF lifted_at ON content.manuscript_revision_restriction FOR EACH ROW WHEN ((new.document_id <> new.catalogue_id)) EXECUTE FUNCTION content.refresh_manuscript_disclosure_count();
+
+
+--
 -- Name: manuscript manuscript_lifecycle; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -10123,6 +10502,22 @@ ALTER TABLE ONLY content.hosted_chapter_language_snapshot
 
 ALTER TABLE ONLY content.hosted_chapter_language_snapshot
     ADD CONSTRAINT hosted_chapter_language_snaps_route_catalogue_id_occurrenc_fkey FOREIGN KEY (route, catalogue_id, occurrence_id) REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
+
+
+--
+-- Name: hosted_manuscript_estimate hosted_manuscript_estimate_route_catalogue_id_publication__fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_manuscript_estimate
+    ADD CONSTRAINT hosted_manuscript_estimate_route_catalogue_id_publication__fkey FOREIGN KEY (route, catalogue_id, publication_id) REFERENCES content.hosted_version_revision(route, catalogue_id, revision_id);
+
+
+--
+-- Name: hosted_manuscript_pin hosted_manuscript_pin_route_catalogue_id_document_id_revis_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_manuscript_pin
+    ADD CONSTRAINT hosted_manuscript_pin_route_catalogue_id_document_id_revis_fkey FOREIGN KEY (route, catalogue_id, document_id, revision_id) REFERENCES content.manuscript_revision(route, catalogue_id, document_id, revision_id);
 
 
 --
