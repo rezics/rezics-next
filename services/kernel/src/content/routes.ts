@@ -205,25 +205,6 @@ export type Dependencies = ContentCommandDependencies &
   }>;
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
 const positionCursor = t.String({ minLength: 1, maxLength: 4096 });
-const positionItem = t.Object(
-  {
-    threadId: ContentIdSchema,
-    title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-    position: t.Union([
-      t.Object({ state: t.Literal('saved'), postId: ContentIdSchema }, { additionalProperties: false }),
-      t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
-    ]),
-  },
-  { additionalProperties: false },
-);
-const positionPage = t.Object(
-  {
-    items: t.Array(positionItem, { maxItems: THREAD_POSITION_PAGE_SIZE }),
-    next: t.Union([positionCursor, t.Null()]),
-  },
-  { additionalProperties: false },
-);
 const replyLockVersion = t.Union([t.String({ format: 'uuid' }), t.Null()]);
 const replyLockReason = t.Union([t.Literal('off_topic'), t.Literal('safety'), t.Literal('concluded'), t.Null()]);
 const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
@@ -292,7 +273,6 @@ const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
 function reactionInput() {
   return memoizedValue(reactionInput, () => strictContentSchema(ReactionInputSchema()));
 }
@@ -540,6 +520,25 @@ function sessionComponent(anchor: AnchoredPosition) {
 }
 
 export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const positionItem = t.Object(
+    {
+      threadId: ContentIdSchema,
+      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+      kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+      position: t.Union([
+        t.Object({ state: t.Literal('saved'), postId: ContentIdSchema }, { additionalProperties: false }),
+        t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
+      ]),
+    },
+    { additionalProperties: false },
+  );
+  const positionPage = t.Object(
+    {
+      items: t.Array(positionItem, { maxItems: THREAD_POSITION_PAGE_SIZE }),
+      next: t.Union([positionCursor, t.Null()]),
+    },
+    { additionalProperties: false },
+  );
   const placeControls = publicationPlaceControlRoutes(app, dependencies);
   const oversized = new WeakSet<Request>();
   const parseBody = (context: { request: Request; contentType: string }) => parseContentBody(context, oversized);
@@ -2547,6 +2546,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
 }
 
 export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
   return routes
     .put(
       '/v1/subjects/:id/reaction',

@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { shareAccount } from './access-port.ts';
 import {
@@ -613,14 +614,21 @@ async function registerLibraryIdentityNativeEffect(
   });
 }
 
-const foreignControlPrices = new Map<string, readonly [number, number]>([
-  [receivingLookup.sql, [8, 16_384]],
-  [receivingStatements.lookupGate, [1, 256]],
-  [registerForeign.sql, [12, 8192]],
-  [settleForeign.sql, [9, 1024]],
-]);
+function foreignControlPrices() {
+  return memoizedValue(
+    foreignControlPrices,
+    () =>
+      new Map<string, readonly [number, number]>([
+        [receivingLookup.sql, [8, 16_384]],
+        [receivingStatements.lookupGate, [1, 256]],
+        [registerForeign.sql, [12, 8192]],
+        [settleForeign.sql, [9, 1024]],
+      ]),
+  );
+}
+
 const foreignControlFootprint = (sql: string, values: readonly unknown[]): WorkDimensions | undefined => {
-  const price = foreignControlPrices.get(sql);
+  const price = foreignControlPrices().get(sql);
   if (!price) return undefined;
   const [points, resultBytes] = price;
   return {

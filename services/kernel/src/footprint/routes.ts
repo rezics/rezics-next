@@ -77,29 +77,6 @@ const detailPath = `${path}/:id`;
 const providersPath = '/v1/footprintProviderTotals';
 const pageSize = 20;
 const nilId = '00000000-0000-0000-0000-000000000000';
-const params = t.Object({ id: subjectId }, closed);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) });
-const idResponse = t.Object({ id: subjectId }, closed);
-const readFailures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden'),
-  404: problemSchema('not_found'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
-const writeFailures = {
-  ...readFailures,
-  409: problemSchema('conflict'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('idempotency_conflict'),
-};
 
 function metadata(verb: string, write = false) {
   return {
@@ -231,6 +208,29 @@ async function validateProgressLink(
 }
 
 export function footprintRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const params = t.Object({ id: subjectId }, closed);
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) });
+  const idResponse = t.Object({ id: subjectId }, closed);
+  const readFailures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden'),
+    404: problemSchema('not_found'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
+  const writeFailures = {
+    ...readFailures,
+    409: problemSchema('conflict'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict'),
+  };
   return app
     .get(
       path,

@@ -37,66 +37,7 @@ const failures = {
   ),
 };
 
-const preview = t.Object(
-  {
-    after,
-    next: t.Nullable(ordinal),
-    total: t.Integer({ minimum: 0, maximum: GOODREADS_CSV_MAX_ROWS }),
-    rows: t.Array(
-      t.Object(
-        {
-          ordinal,
-          title: t.String({ minLength: 1, maxLength: 1024 }),
-          author: sourceField,
-          isbn: sourceField,
-          isbn13: sourceField,
-          exclusiveShelf: sourceField,
-          match: t.Union([
-            t.Literal('exact'),
-            t.Literal('multiple'),
-            t.Literal('unmatched'),
-            t.Literal('duplicate'),
-            t.Literal('incomplete'),
-          ]),
-          candidates: t.Array(
-            t.Object(
-              {
-                id: uuid,
-                label: t.String(),
-                states: t.Array(t.Object({ id: state, label: t.String() }, closed)),
-                existingState: t.Nullable(state),
-              },
-              closed,
-            ),
-            { maxItems: GOODREADS_CANDIDATE_LIMIT },
-          ),
-          rowToken: t.Nullable(token),
-        },
-        closed,
-      ),
-      { maxItems: GOODREADS_PAGE_SIZE },
-    ),
-  },
-  closed,
-);
 const review = t.Object({ ordinal, targetId: uuid, state, reviewToken: token }, closed);
-const appliedRows = t.Object(
-  {
-    rows: t.Array(
-      t.Object(
-        {
-          ordinal,
-          targetId: uuid,
-          state,
-          outcome: t.Union([t.Literal('applied'), t.Literal('stale')]),
-        },
-        closed,
-      ),
-      { minItems: 1, maxItems: GOODREADS_PAGE_SIZE },
-    ),
-  },
-  closed,
-);
 
 const detail = (operation: string, write = false) => ({
   operationId: `library_import_goodreads.${operation}`,
@@ -135,6 +76,65 @@ export function goodreadsImportRoutes(
     match: (access: Access) => Parameters<typeof createGoodreadsImport>[0]['match'];
   },
 ) {
+  const preview = t.Object(
+    {
+      after,
+      next: t.Nullable(ordinal),
+      total: t.Integer({ minimum: 0, maximum: GOODREADS_CSV_MAX_ROWS }),
+      rows: t.Array(
+        t.Object(
+          {
+            ordinal,
+            title: t.String({ minLength: 1, maxLength: 1024 }),
+            author: sourceField,
+            isbn: sourceField,
+            isbn13: sourceField,
+            exclusiveShelf: sourceField,
+            match: t.Union([
+              t.Literal('exact'),
+              t.Literal('multiple'),
+              t.Literal('unmatched'),
+              t.Literal('duplicate'),
+              t.Literal('incomplete'),
+            ]),
+            candidates: t.Array(
+              t.Object(
+                {
+                  id: uuid,
+                  label: t.String(),
+                  states: t.Array(t.Object({ id: state, label: t.String() }, closed)),
+                  existingState: t.Nullable(state),
+                },
+                closed,
+              ),
+              { maxItems: GOODREADS_CANDIDATE_LIMIT },
+            ),
+            rowToken: t.Nullable(token),
+          },
+          closed,
+        ),
+        { maxItems: GOODREADS_PAGE_SIZE },
+      ),
+    },
+    closed,
+  );
+  const appliedRows = t.Object(
+    {
+      rows: t.Array(
+        t.Object(
+          {
+            ordinal,
+            targetId: uuid,
+            state,
+            outcome: t.Union([t.Literal('applied'), t.Literal('stale')]),
+          },
+          closed,
+        ),
+        { minItems: 1, maxItems: GOODREADS_PAGE_SIZE },
+      ),
+    },
+    closed,
+  );
   const imports = () => {
     const access = dependencies.access();
     return createGoodreadsImport({ ...dependencies, access, match: dependencies.match(access) });
