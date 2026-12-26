@@ -139,7 +139,9 @@ async function addSubjectFromSubjectPage(
     await browserExpect(review).toContainText(collectionTitle);
     await Promise.all([
       page.getByText('Added to collection.', { exact: true }).waitFor({ state: 'visible' }),
-      review.getByRole('button', { name: index ? 'Add another entry' : 'Add to this collection', exact: true }).click(),
+      review
+        .getByRole('button', { name: index ? 'Add another entry' : 'Add to private collection', exact: true })
+        .click(),
     ]);
   }
   await fixture.stack.syncKernelRequests();

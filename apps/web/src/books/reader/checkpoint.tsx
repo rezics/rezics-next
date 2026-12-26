@@ -6,7 +6,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
 import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
 import { withBookCatalogueReturn, type BookCatalogueReturn } from './catalogue-navigation';
-import { HostedBookCheckpointControls } from './checkpoint-controls';
+import { HostedBookCheckpointControls, type CheckpointDestination } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
   writeNativeHostedCheckpoint,
@@ -15,6 +15,7 @@ import {
 import {
   checkpointBody,
   sameCheckpointPosition,
+  type CheckpointAddress,
   type CheckpointCommand,
   type CheckpointView,
   type CheckpointWrite,
@@ -56,6 +57,11 @@ type Reading = {
 
 function retryDeadline(seconds?: number) {
   return seconds ? Date.now() + seconds * 1000 : undefined;
+}
+
+// Keep an authored heading intact before its subtitle. Never derive a number from catalogue order.
+function chapterHeading(title: string) {
+  return title.split(' · ', 1)[0]?.trim() || title;
 }
 
 function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
@@ -336,7 +342,9 @@ export function HostedBookCheckpoint({
       },
     );
   };
-  const describe = (title: string, catalogue: string, release: string, language?: string) => {
+  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
+  const describe = (title: string, address: CheckpointAddress, language = address.bodyLanguage) => {
+    const { catalogueId: catalogue, publicationRevisionId: release, occurrenceId } = address;
     const other =
       release !== page.address.publication.releaseRevisionId &&
       release !== page.currentReleaseRevisionId &&
@@ -349,8 +357,31 @@ export function HostedBookCheckpoint({
           : page.currentReleaseRevisionId === release
             ? m.book_reader_current_publication({}, options)
             : m.book_reader_earlier_published_version({}, options);
-    const identity = [version, language && (languageName(language, locale) ?? language)].filter(Boolean).join(' · ');
+    const languageLabel = language && (languageName(language, locale) ?? language);
+    let destination: CheckpointDestination | null = null;
+    if (page.kind === 'chapter' && !sameChapter) {
+      if (catalogue !== page.address.publication.id || release !== page.address.publication.releaseRevisionId) {
+        destination = { kind: 'publication', cue: version ?? m.book_reader_other_publication({}, options) };
+      } else if (occurrenceId === page.address.selection.occurrenceId) {
+        destination = { kind: 'body', cue: languageLabel || title };
+      } else if (chapterHeading(title) !== chapterHeading(page.title)) {
+        destination = { kind: 'heading', cue: chapterHeading(title) };
+      } else {
+        // Only an admitted neighbour can establish direction. A title or body can recur.
+        const cue =
+          page.previous.state === 'available' && page.previous.address.selection.occurrenceId === occurrenceId
+            ? m.book_reader_previous({}, options)
+            : page.next.state === 'available' && page.next.address.selection.occurrenceId === occurrenceId
+              ? m.book_reader_next({}, options)
+              : m.book_reader_checkpoint_other_chapter({}, options);
+        destination = { kind: 'relative', cue };
+      }
+    }
+    const identity = [destination?.kind === 'relative' && destination.cue, version, languageLabel]
+      .filter(Boolean)
+      .join(' · ');
     return {
+      destination,
       description: identity ? title + ' · ' + identity : title,
       details: (
         <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
@@ -362,7 +393,6 @@ export function HostedBookCheckpoint({
       ),
     };
   };
-  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
   const resume =
     value?.state === 'saved' && value.resume.availability === 'available'
       ? {
@@ -379,19 +409,13 @@ export function HostedBookCheckpoint({
             }),
             catalogueReturn ?? null,
           ),
-          sameChapter,
           reveal: (keyboard: boolean) =>
             !comparison &&
             sameChapter &&
             !!value.address.documentPosition &&
             position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
-          ...describe(
-            value.resume.title,
-            value.address.catalogueId,
-            value.address.publicationRevisionId,
-            value.address.bodyLanguage ?? value.resume.canonicalLanguage,
-          ),
+          ...describe(value.resume.title, value.address, value.address.bodyLanguage ?? value.resume.canonicalLanguage),
         }
       : null;
   const keepServer = async (discard: (signal: AbortSignal) => Promise<boolean>) => {
@@ -541,12 +565,7 @@ export function HostedBookCheckpoint({
       {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
         ? {
             replacement: {
-              next: describe(
-                page.title,
-                replacement.address.catalogueId,
-                replacement.address.publicationRevisionId,
-                replacement.address.bodyLanguage,
-              ).details,
+              next: describe(page.title, replacement.address).details,
               chapterOnly: !replacement.address.documentPosition,
               resolve: (accept: boolean) => {
                 if (!owner.current()) return;

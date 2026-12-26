@@ -259,7 +259,7 @@ export const ChangedCollectionVisibility: Story = {
     const target = await view.findByRole('button', { name: /To read this winter/, pressed: false });
     await expect(target).toHaveTextContent(m.library_visibility_private());
     await userEvent.click(target);
-    const add = await view.findByRole('button', { name: m.library_subject_add_confirm() });
+    const add = await view.findByRole('button', { name: m.library_subject_add_private() });
     await userEvent.click(add);
     await expect(await view.findByRole('alert')).toHaveTextContent(m.library_subject_add_destination_changed());
     await expect(add).toBeDisabled();
@@ -385,7 +385,7 @@ export const ConfirmCollectionByKeyboard: Story = {
     const empty = await choices.findByRole('button', destination);
     empty.focus();
     await userEvent.keyboard('{Enter}');
-    const confirm = await choices.findByRole('button', { name: m.library_subject_add_confirm() });
+    const confirm = await choices.findByRole('button', { name: m.library_subject_add_private() });
     await userEvent.tab();
     await userEvent.tab();
     await expect(confirm).toHaveFocus();

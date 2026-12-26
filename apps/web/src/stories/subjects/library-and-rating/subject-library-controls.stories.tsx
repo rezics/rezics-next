@@ -131,7 +131,7 @@ export const LoadedCollectionChoices: Story = {
     await expect(choices[1]).toHaveTextContent(m.library_visibility_public());
     await keyboardReach(choices[1]!);
     await userEvent.keyboard('{Enter}');
-    const confirm = await chooser.findByRole('button', { name: m.library_subject_add_confirm() });
+    const confirm = await chooser.findByRole('button', { name: m.library_subject_add_public() });
     await expect(confirm.parentElement).toHaveTextContent(collections.collections[1]!.title);
     await expect(confirm.parentElement).toHaveTextContent(m.library_visibility_public());
     await targetsFit([confirm]);
