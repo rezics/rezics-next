@@ -12,7 +12,7 @@ import {
   classificationSearch,
   indexOwnClassifications,
 } from './inventory';
-import type { ClassificationCommands } from './editor';
+import type { ClassificationCommands, ClassificationReceipt } from './editor';
 import { ClassificationInspection, ClassificationAvailability, OwnState, classificationControl } from './inspection';
 import { classificationActionAllowed } from './intent';
 import type { ClassificationFrontier, OwnClassificationsPage, OwnClassificationsState } from './types';
@@ -55,7 +55,16 @@ export function OwnClassificationsWorkspace({
   }
   const active = isCurrent();
   const address = classificationAddressKey(frontier);
-  const latest = useRef({ page, state, active, locale, address, generation: 0 });
+  // Closing a row retires its request. Keep only the outcome until the next page read.
+  const latest = useRef({
+    page,
+    state,
+    active,
+    locale,
+    address,
+    generation: 0,
+    receipts: new Map<string, ClassificationReceipt>(),
+  });
   const mounted = useRef(true);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -71,8 +80,16 @@ export function OwnClassificationsWorkspace({
     latest.current.locale !== locale ||
     latest.current.address !== address
   )
-    latest.current = { page, state, active, locale, address, generation: latest.current.generation + 1 };
-  const generation = latest.current.generation;
+    latest.current = {
+      page,
+      state,
+      active,
+      locale,
+      address,
+      generation: latest.current.generation + 1,
+      receipts: new Map(),
+    };
+  const { generation, receipts } = latest.current;
   const current = () =>
     mounted.current && latest.current.generation === generation && latest.current.active && isCurrent();
   let admitted: OwnClassificationsPage | null = state === 'ready' && current() ? page : null;
@@ -267,10 +284,7 @@ export function OwnClassificationsWorkspace({
                         </>
                       )}
                     </h2>
-                    {expanded ? (
-                      <p className="text-xs text-muted-foreground">{m.own_classifications_snapshot({}, options)}</p>
-                    ) : null}
-                    <OwnState row={row} locale={locale} />
+                    <OwnState row={row} locale={locale} snapshot={expanded || receipts.has(pair)} />
                     <div className="text-sm text-muted-foreground empty:hidden">
                       <ClassificationAvailability row={row} locale={locale} />
                     </div>
@@ -294,7 +308,9 @@ export function OwnClassificationsWorkspace({
                         void changeSelection(expanded ? null : pair);
                       }}
                     >
-                      {m.subject_classification_assessment_inspect({}, options)}
+                      {expanded
+                        ? m.own_classifications_close({}, options)
+                        : m.subject_classification_assessment_inspect({}, options)}
                     </Button>
                   ) : null}
                   {expanded ? (
@@ -304,6 +320,7 @@ export function OwnClassificationsWorkspace({
                       titleId={titleId}
                       row={row}
                       commands={commands}
+                      receipts={{ previous: receipts.get(pair), record: (kind) => receipts.set(pair, kind) }}
                       locale={locale}
                       isCurrent={selectionCurrent}
                       refresh={() => {

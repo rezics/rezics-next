@@ -153,8 +153,8 @@ entry with the rating evidence. Only the selected disclosed Global association c
 expresses whether that tag fits. Catalogue correction stays with the original statement review, while
 whole-work provider scores stay with Ratings.
 
-Show a short Concept reference when different Concepts have the same name. A repeated Concept on the
-same property keeps a separate assertion reference for each occurrence. The name opens the full Concept.
+Label short references **Concept** for different Concepts with the same name and **Association** for
+separate assertions of one Concept on the same property. The name opens the full Concept.
 During assessment, **Definition and schemes** reads only the selected original Concept on request. It shows
 the supplied definition and readable scheme names after checking each membership against the current
 spoiler preference. The [Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md)
@@ -167,8 +167,14 @@ and provenance.
 
 Association identity binds subject, candidate (`associationId`), released property, concept target, Global
 context, qualifier key (including spoiler) and supplied statement release and revision. Wait for the reader's
-own answer before enabling changes. Leave an empty ballot unselected. After a successful request, read the
-current slot and aggregate once. Withdrawing removes the whole answer, including its independent flag.
+own answer before enabling changes. Leave an empty ballot unselected.
+
+The work page and private inventory share [assessment controls](../../apps/web/src/ratings/classification-ballot.tsx).
+Show the saved vote and flag together. Changing Support to Oppose or vice versa keeps the independent
+false-positive flag. Show both draft values before saving. Discarding restores both saved values.
+Confirm withdrawal of the whole answer. Keep an interrupted request distinct from the last read and
+retry only the original request. After a successful request on the work page, read the current slot
+and aggregate once.
 A disclosed retained answer links to My classification assessments when the private inventory is available.
 
 Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
