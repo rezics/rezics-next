@@ -172,8 +172,10 @@ These rules [leave Book views and terminal search unchanged](../../test/semantic
 
 ### Empty Book projections
 
-Mixed Discovery and the original Subject publication with ordinary enrollment and acknowledgement
-can prove up to 128 consecutive Books in a home have no public filter records to write. The
+Mixed Discovery, a prepared statement facet and the original Subject publication with ordinary
+enrollment and acknowledgement can prove up to 128 consecutive Books in a home have no public
+filter records to write. A facet's original definition must carry the exact property dependency.
+It gains no hit window, publication privilege or permission to skip the creation bridge. The
 [Source query](public-filter-unselected-books.sql) starts at the first raw route and ID with one
 lookahead. It requires the active release, owner, enrollment and privacy cut, a visible first
 revision, ready selection, no active selections or redirects and a direct local identity with no
