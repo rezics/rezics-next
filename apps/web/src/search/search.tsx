@@ -103,6 +103,7 @@ import type { BookSearchPresentation, SearchPageData } from './search-query-cont
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
 import { searchStateWithoutScope } from './search-scope-restart';
+import { namedKinds } from './kind-choice';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
@@ -692,22 +693,22 @@ export function SearchPage({
       },
       { geo: committedState.geo },
     );
+  const kindLabels = namedKinds(
+    discovery?.status === 'ready' ? discovery.page.kinds : undefined,
+    committedState.kinds ?? [],
+    locale,
+  );
   for (const kind of committedState.kinds ?? []) {
-    const choice =
-      discovery?.status === 'ready' ? discovery.page.kinds.values.find((entry) => entry.id === kind) : undefined;
-    const kindLabel = choice ? localizedLabel(choice.labels, locale) : undefined;
+    const kindLabel = kindLabels.get(kind)!;
     const description = pickText(bundledTypeDescriptions(kind) ?? {}, locale);
     add(
       `kind:${kind}`,
-      kind === type && committedState.kinds?.length === 1 && kindLabel?.lang === locale && kindLabel.text.trim()
-        ? m.search_kind_navigation_only({ type: kindLabel.text }, options)
-        : `${m.search_result_kind({}, options)}: ${label(
-            choice?.labels,
-            m.search_constraint_identity_kind_unavailable({}, options),
-          )}`,
+      kind === type && committedState.kinds?.length === 1 && kindLabel.lang === locale && !kindLabel.unnamed
+        ? m.search_kind_navigation_only({ type: kindLabel.name }, options)
+        : m.search_result_kind({}, options) + ': ' + (kindLabel.unnamed ? kindLabel.text : kindLabel.name),
       { ...committedState, kinds: committedState.kinds?.filter((value) => value !== kind) },
       { kind },
-      kindLabel?.lang,
+      kindLabel.lang,
       description.text,
       description.lang ?? undefined,
     );
@@ -1533,13 +1534,20 @@ export function SearchPage({
       ))}
       {(!kindDirectory || !data?.queryState) && (
         <RetainedKindSelections
-          selected={draft.kinds ?? []}
-          loaded={[]}
-          known={[
-            ...(kindDirectory?.initial.values ?? []),
-            ...(kindDirectory?.initial.omitted ?? []),
-            ...(result?.kinds?.values ?? []),
-            ...(result?.kinds?.omitted ?? []),
+          rows={[
+            ...namedKinds(
+              {
+                values: [],
+                omitted: [
+                  ...(kindDirectory?.initial.values ?? []),
+                  ...(kindDirectory?.initial.omitted ?? []),
+                  ...(result?.kinds?.values ?? []),
+                  ...(result?.kinds?.omitted ?? []),
+                ],
+              },
+              draft.kinds ?? [],
+              locale,
+            ).values(),
           ]}
           locale={locale}
           hydrated={hydrated}

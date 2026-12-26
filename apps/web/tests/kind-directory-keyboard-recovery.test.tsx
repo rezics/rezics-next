@@ -14,6 +14,7 @@ const restoreDomGlobals = installDomGlobals({
 
 const { createRoot } = await import('react-dom/client');
 const { DiscoveryKinds } = await import('../src/search/discovery-kinds');
+const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
@@ -99,8 +100,8 @@ test('keyboard focus follows More through a surviving page, final page and local
   await act(async () => settle(ready(1, 'cursor-2')));
   expect(document.activeElement).toBe(button('More types'));
   await activate(button('More types'));
-  expect(document.activeElement).toBe(button('Return to the directory start'));
-  await activate(button('Return to the directory start'));
+  expect(document.activeElement).toBe(button(m.result_kind_window_restart()));
+  await activate(button(m.result_kind_window_restart()));
   expect(document.activeElement).toBe(button('More types'));
 });
 
