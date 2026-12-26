@@ -77,6 +77,15 @@ export function content(v: unknown): asserts v is Content {
     throw invalid();
   for (const field of ['username', 'secret', 'notes', 'url', 'otpSecret'])
     if (v[field] !== undefined && !text(v[field])) throw invalid();
+  if (v.kind === 'login' && [v.secret, v.otp, v.localOtp, v.otpSecret, v.spent].some((f) => f !== undefined))
+    throw invalid();
+  if (v.account && (v.kind === 'password' || v.kind === 'passkey' || v.kind === 'totp')) {
+    const extra = v.kind === 'totp' ? ['otp', 'localOtp', 'secret'] : v.kind === 'passkey' ? ['passkey'] : ['secret'];
+    const allowed = new Set(['title', 'kind', 'url', 'account', 'username', ...extra]);
+    if (Object.keys(v).some((k) => v[k] !== undefined && !allowed.has(k))) throw invalid();
+    if (v.kind === 'password' && !v.secret) throw Error('Enter a password.');
+    if (v.kind === 'totp' && !v.otp) throw invalid();
+  }
   if (v.links !== undefined && (!Array.isArray(v.links) || !v.links.every(identifier))) throw invalid();
   if (v.kind === 'passkey') {
     if (

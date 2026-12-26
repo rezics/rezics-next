@@ -216,7 +216,7 @@ export class Timeline {
           for (const code of e.value.spent) codes.add(code);
         }
         e = summary(e);
-        if (e.hasSecret && (e.value.kind === 'password' || e.value.kind === 'login')) {
+        if (e.hasSecret && e.value.kind === 'password') {
           const parent = e.parents.length === 1 ? e.parents[0] : undefined;
           e = indexVersion(e, parent ? (recent.get(parent) ?? (await this.describe(parent))) : undefined);
         }

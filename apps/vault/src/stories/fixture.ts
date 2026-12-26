@@ -11,6 +11,7 @@ import {
   indexVersion,
   passwordPage,
   safeContent,
+  splitLogin,
   summary,
 } from '@rezics/vault/view';
 
@@ -73,6 +74,7 @@ const owner: Member = { ...identity(profile), item: null, write: true, history: 
 const folder = id(10),
   tag = id(11),
   mail = id(12),
+  mailPassword = id(25),
   otp = id(13),
   old = id(14);
 const stamp = (hour: number) => new Date(Date.UTC(2026, 10, 12, hour)).toISOString();
@@ -81,25 +83,43 @@ function revision(n: number, item: string, value: Content, previous?: number): E
   return { item, id: id(100 + n), value, parents: previous ? [id(100 + previous)] : [], deleted: false };
 }
 
+// Deterministic IDs keep chooser labels and selections stable across preview rerenders.
+function exampleMethods(entry: Entry, methodOnly = false) {
+  if (entry.value.kind !== 'login' || !entry.value.secret) return [entry];
+  const base = Number.parseInt(entry.item.slice(0, 8), 16);
+  const [root, ...methods] = splitLogin({ item: entry.item, parents: [], value: entry.value });
+  return [
+    ...(methodOnly ? [] : [{ ...entry, value: root!.value }]),
+    ...methods.map((edit, i) => revision(100000 + base * 10 + i, id(200000 + base * 10 + i), edit.value)),
+  ];
+}
+
 function studio(scenario: Scenario): View {
   const mailbox: Content = {
     kind: 'login',
     title: 'Studio mail',
     username: 'mina@example.invalid',
     url: 'https://mail.example.invalid',
-    secret: 'fictional-mailbox',
     notes: 'Use the studio address for client deliveries.',
+  };
+  const password: Content = {
+    kind: 'password',
+    account: mail,
+    username: mailbox.username,
+    url: mailbox.url,
+    title: mailbox.title,
+    secret: 'fictional-mailbox',
   };
   const retired = { kind: 'note', title: 'Old printer setup', notes: 'Retired when the studio moved.' } as const;
   const edits = [
     revision(1, id(88), { kind: 'organization', title: 'Department', organization: { type: 'folder', vault } }),
     revision(2, id(89), { kind: 'organization', title: 'Production', organization: { type: 'tag', vault } }),
-    revision(3, mail, mailbox),
+    revision(3, mailPassword, password),
     revision(4, otp, {
       kind: 'totp',
       title: 'Studio verification',
       secret: 'DEMO',
-      links: [mail],
+      account: mail,
       otp: { algorithm: 'SHA1', digits: 6, period: 30 },
     }),
     revision(5, old, retired),
@@ -115,7 +135,7 @@ function studio(scenario: Scenario): View {
       title: 'Mail recovery codes',
       secret: 'sample-one\nsample-two\nsample-three',
       spent: ['sample-one'],
-      links: [mail],
+      account: mail,
     }),
     revision(8, id(17), {
       kind: 'api',
@@ -123,7 +143,7 @@ function studio(scenario: Scenario): View {
       fields: [{ name: 'Environment', value: 'Studio preview' }],
       secret: 'sample-build-token',
     }),
-    revision(9, mail, { ...mailbox, secret: 'fictional-new-password', links: [otp] }, 3),
+    revision(9, mailPassword, { ...password, secret: 'fictional-new-password' }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
   if (scenario === 'similar' || scenario === 'changingShare') {
@@ -150,31 +170,19 @@ function studio(scenario: Scenario): View {
     edits.splice(
       2,
       1,
-      revision(21, mail, mailbox),
-      revision(22, mail, { ...mailbox, username: 'old@example.invalid' }, 21),
-      revision(3, mail, mailbox, 22),
+      revision(21, mailPassword, password),
+      revision(22, mailPassword, { ...password, username: 'old@example.invalid' }, 21),
+      revision(3, mailPassword, password, 22),
     );
     edits.push(
-      revision(
-        23,
-        mail,
-        { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Keep the new note.' },
-        9,
-      ),
-      revision(24, id(19), { ...mailbox, username: 'other@example.invalid' }),
+      revision(23, mail, { ...mailbox, notes: 'Keep the new note.' }, 101),
+      revision(24, id(19), { ...mailbox, username: 'other@example.invalid', secret: 'other-mail' }),
     );
   }
   if (scenario === 'rejectedLogin') {
     let previous = 23;
     for (let i = 0; i < 55; i++) {
-      edits.push(
-        revision(
-          2000 + i,
-          mail,
-          { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Delivery instructions ' + (i + 1) },
-          previous,
-        ),
-      );
+      edits.push(revision(2000 + i, mail, { ...mailbox, notes: 'Delivery instructions ' + (i + 1) }, previous));
       previous = 2000 + i;
     }
   }
@@ -185,7 +193,9 @@ function studio(scenario: Scenario): View {
     );
   }
   if (scenario === 'conflict')
-    edits.push(revision(11, mail, { ...mailbox, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3));
+    edits.push(
+      revision(11, mailPassword, { ...password, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3),
+    );
   const restricted = scenario === 'reader';
   // Commit 9 on the laptop and commit 11 on the phone both descend from commit 3.
   const phoneCommits = new Set([3, 4, 7, 11]);
@@ -201,7 +211,10 @@ function studio(scenario: Scenario): View {
         created: stamp(i + 8),
         actor: profile,
         device: pending ? '' : phoneCommits.has(i + 1) ? phone : desktop,
-        entries: [entry],
+        entries: [
+          ...(entry.id === id(scenario === 'rejectedLogin' ? 121 : 103) ? [revision(101, mail, mailbox)] : []),
+          ...exampleMethods(entry, restricted),
+        ],
       },
     ];
   });
@@ -253,7 +266,7 @@ function studio(scenario: Scenario): View {
       epoch: 2,
       head: scenario === 'offline' ? 8 : edits.length,
       destroyKey: 'preview-only',
-      members: [owner, { ...identity(reader), item: id(15), write: false, history: false }],
+      members: [owner, { ...identity(reader), item: id(200150), write: false, history: false }],
     },
     history,
     heads: heads(history.flatMap((m) => m.entries)),
@@ -309,7 +322,7 @@ function codeVault(n: number, name: string, drafts: Example[], readOnly: boolean
       );
   }
   if (conflict) {
-    const first = entries.find((entry) => entry.value.kind === 'login')!;
+    const first = entries.find((entry) => entry.value.kind === 'login' && entry.value.otp)!;
     entries.push(
       revision(1000 * n + entries.length, first.item, { ...first.value, username: 'editor@example.invalid' }),
     );
@@ -321,9 +334,21 @@ function codeVault(n: number, name: string, drafts: Example[], readOnly: boolean
     created: stamp(i),
     actor: directory.owner,
     device: i % 3 ? desktop : phone,
-    entries: [entry],
+    entries: exampleMethods(entry),
   }));
-  return { name, directory: { ...directory, head: history.length }, heads: entries, history, personal: privateRows };
+  const seen = new Set<string>();
+  for (const m of history)
+    for (const row of m.entries) {
+      if (seen.has(row.id)) row.id = crypto.randomUUID();
+      seen.add(row.id);
+    }
+  return {
+    name,
+    directory: { ...directory, head: history.length },
+    heads: history.flatMap((m) => m.entries),
+    history,
+    personal: privateRows,
+  };
 }
 
 function siteAccounts() {
@@ -528,7 +553,7 @@ function initial(scenario: Scenario): State {
     const state = initial('studio');
     const current = state.vaults[0]!;
     if (scenario === 'laterReader') {
-      current.directory.members.push({ ...identity(id(18)), item: mail, write: false, history: false });
+      current.directory.members.push({ ...identity(id(18)), item: mailPassword, write: false, history: false });
       current.directory.standby = [
         { ...identity(id(19)), item: null, emergency: id(20), write: false, history: false },
       ];
@@ -638,8 +663,8 @@ function initial(scenario: Scenario): State {
     for (const view of vaults) {
       for (const [i, entry] of view.heads.entries()) {
         if (
-          entry.value.kind !== 'login' ||
-          (view === vaults[0] && organization(view).places.get(entry.item)?.folder === web)
+          entry.value.kind !== 'password' ||
+          (view === vaults[0] && organization(view).places.get(entry.value.account!)?.folder === web)
         )
           continue;
         const moment = { actor: view.directory.owner, recorded: stamp(32 + i) };
@@ -1012,7 +1037,7 @@ export function previewClient(scenario: Scenario): Client {
       if (edits.some((edit) => edit.attachment && !examples.has(edit.attachment))) return unavailable();
       append(
         key,
-        edits.map(({ attachment, ...edit }) => {
+        edits.flatMap(splitLogin).map(({ attachment, ...edit }) => {
           if (!attachment) return edit;
           const { name, type, size } = attachment;
           const file = {
@@ -1166,20 +1191,6 @@ export function previewClient(scenario: Scenario): Client {
       return { events, next: view(key).directory.head };
     },
     async person(key) {
-      if (scenario === 'rejectedLogin') {
-        let previous = 23;
-        for (let i = 0; i < 55; i++) {
-          edits.push(
-            revision(
-              2000 + i,
-              mail,
-              { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Delivery instructions ' + (i + 1) },
-              previous,
-            ),
-          );
-          previous = 2000 + i;
-        }
-      }
       if (scenario === 'changingShare') {
         const archive = view(vault).heads.find((row) => row.item === id(18));
         if (archive && archive.value.title === 'Studio mail')

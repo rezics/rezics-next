@@ -17,6 +17,10 @@ await fixture(async (ctx) => {
   await onboard(a);
   await save(a, 'Related account');
   await click(a, 'New item');
+  await dialog(a)
+    .locator('select')
+    .filter({ has: a.locator('option[value="password"]') })
+    .selectOption('password');
   await field(dialog(a), 'Title').fill('Shared login');
   await field(dialog(a), 'Secret').fill(secret);
   await dialog(a).getByText('Related items · 0', { exact: true }).click();

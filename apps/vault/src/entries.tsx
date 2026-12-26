@@ -86,9 +86,11 @@ export function ItemDetails({
   const missing = ids.some((id) => !rows?.has(id));
   return (
     <>
-      {password && password.login.item === item && password.login.vaultId === view.directory.id && (
-        <PasswordChange {...password} close={() => manage(undefined)} />
-      )}
+      {password &&
+        (password.login.item === item || password.login.account === item) &&
+        password.login.vaultId === view.directory.id && (
+          <PasswordChange {...password} close={() => manage(undefined)} />
+        )}
       {target && scope && (scope === 'personal' || writable(view, profile)) && (
         <Organize view={view} row={target} scope={scope} close={() => select(undefined)} />
       )}
@@ -100,6 +102,7 @@ export function ItemDetails({
             <ItemAudience view={view} audience={itemAudience(view, profile, item)} />
           </div>
           <Details
+            add={edit}
             manage={manage}
             organize={(scope) => select({ scope, vault: view.directory.id, item })}
             key={item}

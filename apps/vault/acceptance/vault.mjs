@@ -132,7 +132,7 @@ await fixture(async (ctx) => {
   await click(copy, 'Show codes');
   await shown(copy, '94287082');
 
-  // Add an embedded code under a nested folder in a second, independent vault.
+  // Save a grouped login and two methods under a nested folder in another vault.
   await click(copy, 'All items');
   await click(copy, 'Create vault');
   await field(dialog(copy), 'Vault name').fill('Archive');
@@ -151,7 +151,7 @@ await fixture(async (ctx) => {
   await click(dialog(copy), 'Add authenticator');
   await field(dialog(copy), 'Base32 setup key').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
   await click(dialog(copy), 'Save');
-  await click(copy, 'Reveal Secret');
+  await click(copy, 'Reveal Password');
   await shown(copy, secret);
   await click(copy, 'Authenticator');
   await shown(copy, '94287082');
@@ -182,7 +182,7 @@ await fixture(async (ctx) => {
   await click(dialog(copy), 'Cancel');
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await copy.context().close();
-  console.info('Passed · narrow layout, standalone and embedded codes, cross-vault search and nested folders');
+  console.info('Passed · narrow layout, standalone and linked codes, cross-vault search and nested folders');
   console.info('Passed · offline create, lock, reload, unlock, encrypted export and import');
   await a.context().setOffline(false);
   await pair(a, ctx, account);

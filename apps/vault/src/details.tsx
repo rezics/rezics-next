@@ -1,4 +1,7 @@
 import { RestoreDialog } from './restore-dialog';
+import type { Draft } from './editor';
+import { LinkedAccount, SignInMethods } from './sign-in-methods';
+import { SavedPasswords } from './password-history';
 import { passwordItem } from '@rezics/vault/view';
 import { ItemOrganization } from './organization';
 import { AttachmentName } from './attachment-field';
@@ -143,6 +146,7 @@ function AttachmentExport({ file }: { file: Attachment }) {
 }
 
 type FieldsProps = {
+  children?: import('react').ReactNode;
   view: View;
   row: Entry;
   groups: Groups;
@@ -151,7 +155,7 @@ type FieldsProps = {
   historical?: boolean;
 };
 
-export function Fields({ view, row, groups, follow, canSpend = false, historical = false }: FieldsProps) {
+export function Fields({ view, row, groups, follow, canSpend = false, historical = false, children }: FieldsProps) {
   if (row.redacted || row.destroyed) return <p>{items.redacted}</p>;
   const v = row.value;
   const file = v.file;
@@ -164,6 +168,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
     <div className="grid min-w-0 gap-4">
       {v.username && <Value label={items.account} value={v.username} />}
       {v.url && <Value label={items.address} value={v.url} />}
+      {children}
       {(v.kind === 'totp' || v.otpSecret || v.localOtp) && (
         <>
           <p className="text-sm text-muted-foreground">
@@ -210,6 +215,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
 }
 
 export function Details({
+  add,
   view,
   rows,
   manage,
@@ -220,6 +226,7 @@ export function Details({
   edit,
   follow,
 }: {
+  add: (draft: Draft) => void;
   view: View;
   rows: Entry[];
   manage: (action: PasswordAction) => void;
@@ -298,17 +305,28 @@ export function Details({
                 </Button>
               )}
             </div>
+            {!conflict && !row.deleted && row.value.account && <LinkedAccount view={view} row={row} follow={follow} />}
             <Fields
               view={view}
               row={row}
               groups={groups}
               follow={follow}
               canSpend={writable && !row.deleted && !conflict}
-            />
+            >
+              {!conflict && !row.deleted && row.value.kind === 'login' && (
+                <SignInMethods root={row} view={view} groups={groups} follow={follow} edit={add} manage={manage} />
+              )}
+            </Fields>
+            {!conflict &&
+              !row.deleted &&
+              row.value.kind === 'password' &&
+              view.heads.find((e) => e.id === row.id)?.previousVersion && (
+                <SavedPasswords key={row.id} view={view} current={row} writable={writable} />
+              )}
             {row === rows.find((r) => !r.deleted && !r.redacted && !r.invalid) && (
               <ItemOrganization view={view} row={row} open={organize} />
             )}
-            {writable && !conflict && passwordItem(row.value) && (
+            {writable && !conflict && !row.deleted && passwordItem(row.value) && (
               <ManagePassword view={view} row={row} manage={manage} />
             )}
             <NativeDisclosure label={items.details}>

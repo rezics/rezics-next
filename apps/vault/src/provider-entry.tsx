@@ -4,6 +4,7 @@ import { checkOrigin, passkeyRequest } from '@rezics/vault/passkey';
 import { ProviderReview } from './provider-review';
 import type { CredentialRequest } from './provider';
 import { browserClient, browserSync, readBrowserAccount } from './browser';
+import { unlockProvider } from './account-session';
 import './styles.css';
 
 type Native = {
@@ -109,7 +110,31 @@ export async function startProvider() {
       if (unlocked && state.locked) finish();
       if (!state.locked) unlocked = true;
     });
-    root.render(<ProviderReview system={!!native} client={local} request={request} active={active} finish={finish} />);
+    let verifyAccount: (() => Promise<void>) | undefined;
+    if (browserClient && local.snapshot().managed && !local.snapshot().deviceLock) {
+      const proxy = chrome.webAuthenticationProxy as typeof chrome.webAuthenticationProxy & {
+        verifyDevice?: () => Promise<boolean>;
+      };
+      const platform = await chrome.runtime.getPlatformInfo();
+      if (proxy?.verifyDevice && (platform.os === 'mac' || platform.os === 'win')) {
+        verifyAccount = async () => {
+          if (!active() || !(await proxy.verifyDevice!()) || !active())
+            throw Error('Device verification did not complete. Check your screen lock and try again.');
+          await unlockProvider(local, active);
+        };
+      }
+    }
+    if (!active()) return finish();
+    root.render(
+      <ProviderReview
+        system={!!native}
+        verifyAccount={verifyAccount}
+        client={local}
+        request={request}
+        active={active}
+        finish={finish}
+      />,
+    );
   } catch {
     finish();
   }

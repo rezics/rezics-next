@@ -33,7 +33,8 @@ export function ManagePassword({
       <Button variant="outline" onClick={() => manage({ login })}>
         Update password
       </Button>
-      {login.prior &&
+      {row.moment?.actor === client.snapshot().profileId &&
+        login.prior &&
         !login.audience.readers &&
         !login.audience.standby &&
         view.directory.owner === client.snapshot().profileId && (

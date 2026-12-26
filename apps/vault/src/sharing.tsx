@@ -11,19 +11,22 @@ import { CancelPrompt, Failure, Field, Prompt, useClient, useFieldError, useTask
 import { access, emergency, items, kinds, security, text } from './messages';
 import { folderPath, organization, type OrganizationView } from '@rezics/vault/view';
 import { group, type Groups } from './model';
+import { itemAddress } from './item-list';
 
 function context(row: Entry, org: OrganizationView) {
-  const { username, url, kind } = row.value;
+  const { username, kind } = row.value;
+  const url = itemAddress(row.value);
   const path = folderPath(org, org.places.get(row.item)?.folder)
     .map((part) => part.title)
     .join(' / ');
-  return [url, username, path, !url && !username && kinds[kind], row.deleted && items.deleted]
+  return [kind === 'login' ? 'Account details' : kinds[kind], url, username, path, row.deleted && items.deleted]
     .filter(Boolean)
     .join(' · ');
 }
 
 function shareOptions(groups: Groups, org: OrganizationView) {
   const candidates = [...groups.values()]
+    .filter((versions) => versions.length === 1 && !versions[0]!.invalid)
     .map((versions) => versions.find((row) => !row.deleted && !row.redacted && !row.destroyed))
     .filter((row): row is Entry => !!row);
   const titles = new Set<string>();
@@ -35,7 +38,10 @@ function shareOptions(groups: Groups, org: OrganizationView) {
   const labels = candidates
     .map((row) => {
       const title = row.value.title;
-      const label = duplicates.has(title) ? title + ' · ' + context(row, org) : title;
+      const label =
+        duplicates.has(title) || row.value.account || row.value.kind === 'login'
+          ? title + ' · ' + context(row, org)
+          : title;
       return [row.item, label] as const;
     })
     .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
@@ -79,6 +85,16 @@ function Target({
             <bdi>{row.value.title}</bdi>
           </strong>
           <bdi className="block text-sm text-muted-foreground">{context(row, org)}</bdi>
+          {row.value.kind === 'login' && (
+            <p>Includes account fields, notes and attachments. Sign-in methods are separate.</p>
+          )}
+          {row.value.account && (
+            <p>Only this method and its saved details are included. Other methods stay separate.</p>
+          )}
+          {row.value.kind === 'passkey' && (
+            <p>The recipient can sign in with this passkey. Remove it at the website to stop future use.</p>
+          )}
+          {row.value.localOtp && <p>The setup key stays on this device.</p>}
         </div>
       ))}
       {match && (

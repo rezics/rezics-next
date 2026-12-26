@@ -8,7 +8,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { AuthenticatorCode } from './authenticator-code';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderChoices, folderPath, organization } from '@rezics/vault/view';
+import { folderChoices, folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { hasCode, inFolder } from './folders';
 import { LabelEditor } from './organization';
 import { searchIndex, useItemList } from './item-list';
@@ -55,7 +55,7 @@ function accounts(vaults: View[], scope: string, folder: string) {
     const org = mode === 'shared' ? shared : personal;
     const words = searchIndex(groups, personal, shared);
     for (const row of view.heads) {
-      const location = org.places.get(row.item)?.folder;
+      const location = itemFolder(org, row);
       if (!hasCode(row)) continue;
       if (folder === 'none') {
         if (location) continue;

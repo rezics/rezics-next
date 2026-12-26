@@ -102,6 +102,14 @@ export function organization(view: View, scope: Scope = 'personal') {
 }
 export type OrganizationView = ReturnType<typeof organization>;
 
+// A grouped method follows the login for site and authenticator lookup until
+// the user gives the method a location, including an explicit move to root.
+export function itemFolder(org: OrganizationView, row: Pick<Entry, 'item' | 'value'>) {
+  const place = org.places.get(row.item);
+  if (place && ('folder' in place || place.conflict)) return place.folder;
+  return row.value.account ? org.places.get(row.value.account)?.folder : undefined;
+}
+
 export function liveItem(entry: Entry) {
   return !entry.deleted && !entry.invalid && !entry.destroyed && !entry.redacted && entry.value.kind !== 'organization';
 }

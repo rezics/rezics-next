@@ -72,7 +72,7 @@ test('cached history preserves branches, erased edges and offline spending witho
     return commit;
   }
   const base = revision(item, [], {
-    kind: 'login',
+    kind: 'password',
     title: 'Initial',
     secret: 'private',
     otpSecret: 'private-seed',
@@ -80,9 +80,9 @@ test('cached history preserves branches, erased edges and offline spending witho
   });
   const codes = revision(recovery, [], list);
   const start = append(base, codes);
-  const live = revision(item, [base.id], { kind: 'login', title: 'Current', secret: 'new' });
+  const live = revision(item, [base.id], { kind: 'password', title: 'Current', secret: 'new' });
   append(live);
-  const sibling = revision(item, [base.id], { kind: 'login', title: 'Sibling' });
+  const sibling = revision(item, [base.id], { kind: 'password', title: 'Sibling' });
   const fork = append(sibling);
   const broken = { ...revision(item, [live.id], liveValue()), ciphertext: 'invalid' };
   const invalid = append(broken);
@@ -97,7 +97,7 @@ test('cached history preserves branches, erased edges and offline spending witho
     id: crypto.randomUUID(),
     created: new Date(500).toISOString(),
     revisions: [
-      revision(item, [live.id], { kind: 'login', title: 'Offline' }),
+      revision(item, [live.id], { kind: 'password', title: 'Offline' }),
       revision(recovery, [codes.id], { ...list, spent: ['beta'] }),
     ],
   };

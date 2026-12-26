@@ -1,8 +1,11 @@
 # Use Vault for website passkeys
 
 Connect the same Vault profile on each device. Select a private vault for registration.
-For an account-managed profile, enable device unlock on each installation. A provider
-cannot use an account sign-in in place of local verification.
+For an account-managed profile in REZICS Browser on Windows or macOS, click
+**Verify on this device**. The bundled picker checks your screen lock and the matching
+REZICS Account session. An existing device binding takes priority. On mobile or a
+desktop without the built-in system prompt, enable device unlock or set a backup
+password in Vault. Account sign-in alone cannot authorize a signature.
 
 ## Choose a provider
 

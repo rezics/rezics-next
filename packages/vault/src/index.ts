@@ -21,7 +21,7 @@ import { Timeline, type Summaries } from './projection';
 import { readAttachment } from './objects';
 import { encryptEdits, makeGrant, purgeLocal } from './operations';
 import { prepareRestore, restoreWrites } from './restore';
-import { passwordPage, validateLinks } from './credentials';
+import { passwordPage, splitLogin, validateLinks } from './credentials';
 import type { Review } from './protocol';
 import { identifier } from './content';
 import { organizationEdits } from './organization';
@@ -808,7 +808,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       if (checkLock() || entered !== generation) throw Error('Vault locked.');
       if (store.state !== source && store.state !== next) throw Error('Vault changed. Unlock again.');
       unlocked = true;
-      rememberLock(false);
+      if (!provider) rememberLock(false);
       await render();
       if (entered !== generation) throw Error('Vault locked.');
       if (resumed) watch(resumed);
@@ -857,7 +857,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       if (entered !== generation || attempt !== pairing || store.state !== initial) throw Error('Vault locked.');
       pairing = undefined;
       unlocked = true;
-      rememberLock(false);
+      if (!provider) rememberLock(false);
       await render();
       if (entered !== generation) throw Error('Vault locked.');
       watch(server);
@@ -1142,7 +1142,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     },
     async lock(scope) {
       automaticLogin = false;
-      if (scope !== 'page') rememberLock(true);
+      if (!provider && scope !== 'page') rememberLock(true);
       if (scope === 'profile') announceLock();
       generation++;
       if (temporary) {
@@ -1455,25 +1455,28 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         for await (const batch of reader.batches(group.batches)) {
           for (const row of batch.revisions) {
             const entry = await decrypt(host, p.id, group.directory, batch, row, true);
-            const value = entry.deleted
+            let value: import('./client').Content = entry.deleted
               ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
               : entry.value.organization
                 ? { kind: 'note' as const, title: entry.value.title, notes: JSON.stringify(entry.value.organization) }
                 : await openCode(host, reader, group.directory.id, entry.item, entry.value);
+            // A private review copy is outside the original login and its
+            // permissions. Never offer an unpublished password to a site.
+            if (!value.passkey) value = { ...value, account: undefined, links: undefined };
+            const edits: import('./client').Edit[] = [];
+            if (value.passkey) {
+              // A locally registered credential may be the only usable copy.
+              // Preserve it with a fresh, private root, never a dangling link.
+              const account = crypto.randomUUID();
+              const { title, username, url } = value;
+              edits.push({ item: account, parents: [], value: { kind: 'login', title, username, url } });
+              value = { ...value, account };
+            }
+            edits.push({ item: crypto.randomUUID(), parents: [], value });
             if (entry.value.localOtp?.id === entry.id)
               remove.push(localCodeKey(group.directory.id, entry.item, entry.id));
             await reader.append(pending, [
-              await encryptEdits(
-                host,
-                p.id,
-                directory,
-                [{ item: crypto.randomUUID(), parents: [], value }],
-                undefined,
-                undefined,
-                rows,
-                reader,
-                check,
-              ),
+              await encryptEdits(host, p.id, directory, edits, undefined, undefined, rows, reader, check),
             ]);
           }
         }
@@ -1569,7 +1572,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       const deleted = new Set(current.heads.filter((row) => row.deleted).map((row) => row.id));
       if (edits.some((change) => !change.deleted && change.parents.length === 1 && deleted.has(change.parents[0]!)))
         throw Error('Review the readers before restoring a trashed item.');
-      const shared = [...edits],
+      const shared = edits.flatMap(splitLogin),
         personal: import('./client').Edit[] = [];
       for (const edit of edits) {
         if (edit.value.organization || current.heads.some((e) => e.item === edit.item && e.value.organization))
@@ -1697,8 +1700,11 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     async grant(id, member) {
       const r = owned(id);
       if (!r.published) throw Error('Sync this vault first.');
-      if (member.item && view(id).heads.some((e) => e.item === member.item && e.value.organization))
-        throw Error('Shared organization belongs to the whole vault.');
+      if (member.item) {
+        const rows = view(id).heads.filter((e) => e.item === member.item);
+        if (rows.length !== 1 || rows[0]!.deleted || rows[0]!.redacted || rows[0]!.value.organization)
+          throw Error('Choose one available item without unresolved changes.');
+      }
       if (await timeline(id).invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
       const grant = await makeGrant(host, r, member, timeline(id));
       await remote().request(path(id) + '/grants', 'POST', grant);

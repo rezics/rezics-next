@@ -1,5 +1,5 @@
 import { ledger } from './ledger';
-import { audience } from '../src/protocol';
+import { audience, profileAddress } from '../src/protocol';
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
 import { syncPassword } from '../src/password';
@@ -175,6 +175,9 @@ test('a changed audience isolates an offline restore and its descendants before 
   const pending = log();
   const created = new Date().toISOString();
   await store.reader().append(pending, [
+    // The same access race on another device can affect an ordinary
+    // offline password before it reaches Sync.
+    { id: crypto.randomUUID(), created, revisions: [{ ...row, id: crypto.randomUUID() }] },
     { id: crypto.randomUUID(), created, review, revisions: [row] },
     { id: crypto.randomUUID(), created, revisions: [{ ...row, id: crypto.randomUUID(), parents: [id] }] },
   ]);
@@ -189,7 +192,7 @@ test('a changed audience isolates an offline restore and its descendants before 
     members: [
       ...directory.members,
       {
-        id: crypto.randomUUID(),
+        id: await profileAddress('independent', 'later', 'key'),
         item,
         write: false,
         history: false,
@@ -202,10 +205,16 @@ test('a changed audience isolates an offline restore and its descendants before 
   const api = new (class extends Remote {
     override async request<T>(path: string): Promise<T> {
       if (path !== '/sync') throw Error('Unexpected network request ' + path);
-      return { profile: { ...profile, account: 'owner' }, directories: [updated], devices: [], emergency: [] } as T;
+      return {
+        profile: { ...profile, account: 'owner' },
+        directories: [updated],
+        devices: [],
+        emergency: [],
+        recovery: { trusted: [] },
+      } as T;
     }
   })('https://sync.example.org', store.state.device);
   const { next } = await synchronize(host, api, store.state, true, store.reader());
-  expect(next.unsent?.[0]?.batches.length).toBe(2);
+  expect(next.unsent?.[0]?.batches.length).toBe(3);
   expect(next.replicas[0]?.pending.length).toBe(0);
 });

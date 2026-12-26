@@ -63,13 +63,14 @@ function Account({
 
 type Props = {
   system?: boolean;
+  verifyAccount?: () => Promise<void>;
   client: Client;
   request: CredentialRequest;
   active: () => boolean;
   finish: (result?: object) => void;
 };
 
-export function ProviderReview({ client, request, active, finish, system }: Props) {
+export function ProviderReview({ client, request, active, finish, system, verifyAccount }: Props) {
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [selected, select] = useState<string>();
   const { run, pending, error, clearError } = useTask();
@@ -83,11 +84,12 @@ export function ProviderReview({ client, request, active, finish, system }: Prop
     title.current?.focus();
   }, [selected, state.locked]);
   const locked = state.locked;
-  const ready = !!state.profileId && !state.delegation && (state.passwordProtected || state.deviceLock);
+  const systemCheck = state.deviceLock || (!!verifyAccount && state.managed);
+  const ready = systemCheck || state.passwordProtected || (state.managed && state.archivePassword);
   function unavailable() {
     if (state.delegation) return 'Open your own profile in Vault.';
-    if (!state.profileId) return 'Set up Vault on this device first.';
-    if (!ready) return 'Enable device unlock in Vault to verify your identity.';
+    if (!state.profileId && !systemCheck) return 'Open Vault on this device first.';
+    if (!ready) return 'Enable device unlock or set a backup password in Vault to verify requests on this device.';
     if (!locked && blocked(state, request.origin)) return 'This site is blocked. Review blocked sites in Vault.';
     if (state.status === 'account-paused') return 'Open Vault and check the signed-in account.';
     if (selected && !choice) return 'This account changed. Choose again.';
@@ -145,18 +147,25 @@ export function ProviderReview({ client, request, active, finish, system }: Prop
             run(async () => {
               if (!active()) throw Error('This request has expired.');
               if (state.deviceLock) await client.unlockDevice();
+              else if (state.managed && verifyAccount) await verifyAccount();
               else await client.unlock(password);
               if (!active()) finish();
             });
           }}
         >
-          {state.deviceLock ? (
+          {systemCheck ? (
             <p>Verify on this device to see matching accounts.</p>
           ) : (
-            <Field label="Vault master password" type="password" name="password" autoComplete="off" required />
+            <Field
+              label={state.managed ? 'Vault backup password' : 'Vault master password'}
+              type="password"
+              name="password"
+              autoComplete="off"
+              required
+            />
           )}
           <Button type="submit" disabled={pending}>
-            {state.deviceLock ? 'Verify on this device' : 'Unlock Vault'}
+            {systemCheck ? 'Verify on this device' : 'Unlock Vault'}
           </Button>
         </form>
       ) : !choice ? (

@@ -15,44 +15,13 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
 import { text, recovery as words } from './messages';
 
-export { hostedSync };
-type Viewer = { account: string; csrf: string };
+import { connectBrowser, fetchViewer, trustedUrl, vaultWebsite, type Viewer } from './account-session';
 
-const vaultWebsite = 'https://vault.rezics.com';
-async function connectBrowser(viewer: Viewer, code: string, bundled: boolean) {
-  const response = await fetch((bundled ? vaultWebsite : '') + '/auth/vault', {
-    credentials: 'include',
-    method: 'POST',
-    headers: { accept: 'application/json' },
-    body: new URLSearchParams({ csrf_token: viewer.csrf, code, account: viewer.account }),
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (response.status === 400 || response.status === 403) throw Error(text.sessionChanged);
-  if (response.status === 202) {
-    const url = trustedUrl((await response.json()).confirmation);
-    if (new URL(url).pathname !== '/vault-pair') throw Error(text.connectFailed);
-    return url;
-  }
-  if (!response.ok || (await response.json()).approved !== true) throw Error(text.connectFailed);
-}
+export { hostedSync };
 
 type Challenge = { url: string; code: string; expires: number };
 const lifetime = 10 * 60 * 1000;
 const pollInterval = 3000;
-
-function trustedUrl(raw: string) {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw Error(text.invalidUrl);
-  }
-  const development = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if ((url.protocol !== 'https:' && !development) || url.username || url.password) throw Error(text.invalidUrl);
-  return url.href;
-}
 
 function retryable(error: unknown) {
   if (error instanceof Refused) return error.status === 408 || error.status === 429 || error.status >= 500;
@@ -246,17 +215,8 @@ export function SignIn({
     if (!hosted && !bundled) return;
     const abort = new AbortController();
     setMissingViewer(false);
-    void fetch((bundled ? vaultWebsite : '') + '/auth/session', {
-      credentials: 'include',
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(6500)]),
-    })
-      .then(async (response) => {
-        if (!response.ok) throw Error();
-        const info = (await response.json()) as Viewer;
-        if (!info.account || !info.csrf) throw Error();
-        if (bundled && (await readBrowserAccount(abort.signal)) !== info.account) throw Error();
+    void fetchViewer(!!bundled, abort.signal)
+      .then((info) => {
         if (!abort.signal.aborted) setViewer(info);
       })
       .catch(() => {

@@ -16,7 +16,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
 import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { ReadStatus, useEntries } from './entries';
-import { folderChoices, organization } from '@rezics/vault/view';
+import { folderChoices, liveItem, matchesAccount, organization, passwordItem } from '@rezics/vault/view';
 import { Fields } from './details';
 import { itemAudience, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
@@ -226,9 +226,26 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const secretLabel = kind === 'recovery' ? items.multi : items.secret;
   const standalone = kind === 'totp';
   const attached = !standalone && value.otp !== undefined;
-  const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
+  const accountEdit = kind === 'login' && !!draft.parents.length;
+  const method = !!value.account && (kind === 'password' || standalone);
+  const supportsOtp =
+    !method && !accountEdit && (attached || ['login', 'password', 'server', 'website', 'database'].includes(kind));
   const { site } = draft;
-  const login = !site && kind === 'login' ? loginFields(value.url, value.username, !!value.secret) : undefined;
+  const login =
+    !site && !accountEdit && (kind === 'login' || passwordItem(value)) && !!value.secret
+      ? loginFields(value.url, value.username, !!value.secret)
+      : undefined;
+  const canGroup =
+    !site &&
+    !destinations &&
+    ['password', 'totp', 'recovery', 'api', 'key', 'ssh', 'certificate'].includes(kind) &&
+    (!(kind === 'password' || standalone) ||
+      (!attached && !value.notes && !value.file && !upload.file && !value.links?.length && !fields.length));
+  const accounts = canGroup
+    ? options.filter((e) => liveItem(e) && e.value.kind === 'login' && groups.get(e.item)?.length === 1)
+    : [];
+  const parent = accounts.find((e) => e.item === value.account);
+  const accountChanged = accountEdit && !matchesAccount(draft.value, value);
   const missing = login && missingFields(login);
   // Only a live site request can open another saved login from this draft.
   const ended = site && !editExisting;
@@ -243,7 +260,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   );
   const compact = Boolean(destinations || site);
   const chooseVault = destinations && destinations.views.length > 1 ? destinations : undefined;
-  const chooseKind = !compact && !draft.parents.length;
+  const chooseKind = !compact && !draft.parents.length && !draft.value.account;
   const merging = draft.parents.length > 1;
   const title = merging ? items.merge : draft.parents.length ? items.editItem : destinations ? codes.add : items.new;
   const current = groups.get(draft.item) ?? [];
@@ -340,7 +357,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               )
                 throw Error('Vault access changed. Open the site again to save a login.');
               if (
-                content.kind !== 'login' ||
+                (content.kind !== 'login' && !passwordItem(content)) ||
                 content.url !== draft.value.url ||
                 !content.username?.trim() ||
                 !content.secret
@@ -431,6 +448,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   setShow(false);
                   change({
                     kind: next,
+                    account: undefined,
                     secret: standalone || next === 'totp' ? undefined : value.secret,
                     otp: undefined,
                     otpSecret: undefined,
@@ -449,6 +467,44 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             </Label>
           )}
         </FormFields>
+        {canGroup && (!!accounts.length || value.account) && (
+          <div className="grid gap-2">
+            <Label className="grid gap-2">
+              Login account
+              <NativeSelect
+                className="w-full"
+                value={value.account ?? ''}
+                disabled={importing}
+                onChange={(e) => {
+                  const account = e.target.value || undefined;
+                  change({
+                    account,
+                    ...(account && (kind === 'password' || standalone)
+                      ? { notes: undefined, links: undefined, fields: undefined }
+                      : {}),
+                  });
+                }}
+              >
+                <option value="">Standalone</option>
+                {value.account && !parent && <option value={value.account}>Account unavailable</option>}
+                {accounts.map((row) => (
+                  <option key={row.id} value={row.item}>
+                    {[row.value.title, row.value.username, row.item.slice(0, 8)].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Label>
+            {value.account && (
+              <p className="text-sm text-muted-foreground">
+                Linking keeps this item's own readers and website.
+                {kind === 'password' &&
+                  parent &&
+                  !matchesAccount(value, parent.value) &&
+                  ' Match the account username and HTTPS address to use this password on the site.'}
+              </p>
+            )}
+          </div>
+        )}
         {kind === 'attachment' && upload.field}
         {!simple && (
           <>
@@ -472,7 +528,13 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                 onChange={(e) => change({ url: e.target.value })}
               />
             )}
-            {standalone ? null : kind === 'certificate' ? (
+            {accountEdit ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                {accountChanged
+                  ? 'Existing methods keep their username and website. Review them separately before filling a password.'
+                  : 'Manage passwords, passkeys and verification codes under Sign-in methods.'}
+              </p>
+            ) : standalone ? null : kind === 'certificate' ? (
               <CertificateEditor value={value} options={options} change={change} replacing={draft.parents.length > 0} />
             ) : multiline ? (
               <Label className="grid gap-2">
@@ -490,7 +552,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   label={secretLabel}
                   hint={!site ? items.warning : undefined}
                   type={show ? 'text' : 'password'}
-                  required={!!site}
+                  required={!!site || passwordItem(value)}
                   value={value.secret ?? ''}
                   onChange={(event) => {
                     setGenerated(false);
@@ -566,67 +628,69 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             </NativeSelect>
           </Label>
         )}
-        <ExtraFields compact={compact}>
-          {destinations && (
-            <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
-          )}
-          <Label className="grid gap-2">
-            {items.notes}
-            <Textarea
-              autoComplete="off"
-              value={value.notes ?? ''}
-              onChange={(e) => change({ notes: e.target.value })}
+        {!method && (
+          <ExtraFields compact={compact}>
+            {destinations && (
+              <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
+            )}
+            <Label className="grid gap-2">
+              {items.notes}
+              <Textarea
+                autoComplete="off"
+                value={value.notes ?? ''}
+                onChange={(e) => change({ notes: e.target.value })}
+              />
+            </Label>
+            <Relations
+              label={items.links}
+              options={options}
+              selected={value.links ?? []}
+              change={(links) => change({ links })}
             />
-          </Label>
-          <Relations
-            label={items.links}
-            options={options}
-            selected={value.links ?? []}
-            change={(links) => change({ links })}
-          />
-          <div className="grid gap-3">
-            {fields.map((field, i) => (
-              <div key={i} className="flex items-end gap-2">
-                <Field
-                  label={items.key}
-                  required
-                  value={field.name}
-                  onChange={(e) =>
-                    change({ fields: fields.map((f, n) => (n === i ? { ...f, name: e.target.value } : f)) })
-                  }
-                />
-                <Field
-                  label={items.value}
-                  type="password"
-                  value={field.value}
-                  onChange={(e) =>
-                    change({ fields: fields.map((f, n) => (n === i ? { ...f, value: e.target.value } : f)) })
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  type="button"
-                  size="icon"
-                  className="ui-touch-target"
-                  aria-label={items.remove + ' ' + field.name}
-                  onClick={() => change({ fields: fields.filter((_, n) => n !== i) })}
-                >
-                  <X />
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => change({ fields: [...fields, { name: '', value: '' }] })}
-            >
-              <Plus />
-              {items.addField}
-            </Button>
-          </div>
-          {kind !== 'attachment' && upload.field}
-        </ExtraFields>
+            <div className="grid gap-3">
+              {fields.map((field, i) => (
+                <div key={i} className="flex items-end gap-2">
+                  <Field
+                    label={items.key}
+                    required
+                    value={field.name}
+                    onChange={(e) =>
+                      change({ fields: fields.map((f, n) => (n === i ? { ...f, name: e.target.value } : f)) })
+                    }
+                  />
+                  <Field
+                    label={items.value}
+                    type="password"
+                    value={field.value}
+                    onChange={(e) =>
+                      change({ fields: fields.map((f, n) => (n === i ? { ...f, value: e.target.value } : f)) })
+                    }
+                  />
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    size="icon"
+                    className="ui-touch-target"
+                    aria-label={items.remove + ' ' + field.name}
+                    onClick={() => change({ fields: fields.filter((_, n) => n !== i) })}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => change({ fields: [...fields, { name: '', value: '' }] })}
+              >
+                <Plus />
+                {items.addField}
+              </Button>
+            </div>
+            {kind !== 'attachment' && upload.field}
+          </ExtraFields>
+        )}
         {identity.review}
         {readersChanged && (
           <div className="grid gap-2">

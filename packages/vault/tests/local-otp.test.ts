@@ -72,7 +72,7 @@ test('editing an attached local key never publishes it and a portable restore ca
   const otp = { algorithm: 'SHA1', digits: 6, period: 30 } as const;
   const seed = 'ONXW2ZLTMVRXEZLU';
   const localOtp = { id: crypto.randomUUID(), seed };
-  const login: Content = { kind: 'login', title: 'Mail', secret: 'login-password', otp, localOtp };
+  const login: Content = { kind: 'password', title: 'Mail', secret: 'login-password', otp, localOtp };
   const standalone: Content = { kind: 'totp', title: 'Studio', otp, localOtp };
   const ordinary: Content = { kind: 'totp', title: 'Portable', otp, secret: 'portable-seed' };
   const timeline = (s: Store) => new Timeline(s.reader(), host, s.state.replicas[0]!, () => true);

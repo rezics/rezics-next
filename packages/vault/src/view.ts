@@ -3,5 +3,5 @@ export { at, heads, safeContent, summary } from './history';
 export { restorable, prepareRestore, previewSource, restoreWrites, discloses, type RestoreSource } from './restore';
 export { credentialVersion, indexVersion, passwordPage } from './credentials';
 export { Refused } from './sync';
-export { accountRoot, credentialsFor, passwordItem, credentialOrigin } from './credentials';
+export { accountRoot, credentialsFor, passwordItem, credentialOrigin, matchesAccount, splitLogin } from './credentials';
 export * from './organization';

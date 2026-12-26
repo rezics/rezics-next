@@ -10,8 +10,32 @@ export function credentialOrigin(value?: string) {
   }
 }
 
-export const passwordItem = (value: Content) =>
-  value.kind === 'login' || (value.kind === 'password' && !!value.account);
+export const passwordItem = (value: Content) => value.kind === 'password' && !!value.account;
+
+// A single create form is one atomic action. Each method has its own parents,
+// grant and disclosure boundary. Keep paths, notes and files on the account.
+export function splitLogin(edit: Edit): Edit[] {
+  if (edit.value.kind !== 'login' || edit.deleted) return [edit];
+  const { secret, otp, otpSecret, localOtp, ...account } = edit.value;
+  if (edit.parents.length && (secret || otp || otpSecret || localOtp))
+    throw Error('Add a sign-in method to this login separately.');
+  if (!otp && (otpSecret || localOtp)) throw Error('Review the authenticator settings.');
+  const result: Edit[] = [{ ...edit, value: account }];
+  const common = {
+    title: account.title,
+    username: account.username,
+    url: credentialOrigin(account.url),
+    account: edit.item,
+  };
+  if (secret) result.push({ item: crypto.randomUUID(), parents: [], value: { ...common, kind: 'password', secret } });
+  if (otp)
+    result.push({
+      item: crypto.randomUUID(),
+      parents: [],
+      value: { ...common, kind: 'totp', otp, secret: otpSecret, localOtp },
+    });
+  return result;
+}
 
 export const available = (row: Entry) => !row.deleted && !row.invalid && !row.destroyed && !row.redacted;
 
@@ -24,6 +48,10 @@ export function accountRoot(view: View, row: Entry) {
 
 export function credentialsFor(view: View, item: string) {
   return view.heads.filter((e) => available(e) && e.value.account === item);
+}
+
+export function matchesAccount(method: Content, root: Content) {
+  return method.username === root.username && credentialOrigin(method.url) === credentialOrigin(root.url);
 }
 
 // Only a local association is created. A credential never inherits the
@@ -55,6 +83,8 @@ export function validateLinks(view: View, edits: Edit[]) {
       ('id' in roots[0]! && !available(roots[0]! as Entry))
     )
       throw Error('Choose an available login in this vault.');
+    if (passwordItem(edit.value) && !matchesAccount(edit.value, roots[0]!.value))
+      throw Error('The password must match the username and website of the selected login.');
   }
 }
 
@@ -90,7 +120,7 @@ function password(row: Entry | undefined): row is Entry {
   return (
     !!row &&
     available(row) &&
-    (passwordItem(row.value) || row.value.kind === 'password') &&
+    row.value.kind === 'password' &&
     !!(row.hasSecret ?? row.value.secret) &&
     row.parents.length <= 1
   );

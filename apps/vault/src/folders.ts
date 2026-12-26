@@ -1,5 +1,5 @@
 import type { Entry, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault';
-import { folderPath, liveItem, organization, type Label, type OrganizationView } from '@rezics/vault/view';
+import { folderPath, itemFolder, liveItem, organization, type Label, type OrganizationView } from '@rezics/vault/view';
 import { group } from './model';
 import { searchIndex } from './item-list';
 
@@ -70,7 +70,7 @@ export function hasCode(row: Entry) {
 }
 
 export function inFolder(org: OrganizationView, row: Entry, folder: string) {
-  return folderPath(org, org.places.get(row.item)?.folder).some((ancestor) => ancestor.item === folder);
+  return folderPath(org, itemFolder(org, row)).some((ancestor) => ancestor.item === folder);
 }
 
 export function categoryMatches(row: Entry, category: LibraryFilter['category']) {

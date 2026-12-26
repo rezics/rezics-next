@@ -1,13 +1,71 @@
 import { expect, test } from 'bun:test';
 import { at, heads, safeContent, type PreviewView } from '../src/history';
 import { discloses, prepareRestore, previewSource, restoreWrites } from '../src/restore';
-import { passwordPage } from '../src/credentials';
+import { passwordPage, splitLogin, validateLinks } from '../src/credentials';
 import { ledger } from './ledger';
 import type { Entry } from '../src/client';
 import { organization, organizationEdits, folderPath } from '../src/organization';
 import { content } from '../src/content';
 
 const item = crypto.randomUUID();
+
+test('sharing a password from one save cannot reveal the account notes, path, file or authenticator', async () => {
+  const { write, timeline, directory } = await ledger();
+  const otp = { algorithm: 'SHA1', digits: 6, period: 30 } as const;
+  const username = 'member';
+  const drafts = splitLogin({
+    item,
+    parents: [],
+    attachment: new File(['invoice'], 'invoice.txt'),
+    value: {
+      kind: 'login',
+      title: 'Shop',
+      username,
+      url: 'https://shop.example/invite?key=private',
+      secret: 'password',
+      notes: 'private note',
+      fields: [{ name: 'personal', value: 'private' }],
+      otpSecret: 'setup',
+      otp,
+    },
+  });
+  const [root, password, code] = drafts;
+  expect(new Set(drafts.map((e) => e.item)).size).toBe(3);
+  expect(root!.value.secret).toBeUndefined();
+  expect(root!.value.otpSecret).toBeUndefined();
+  expect(password!.value).toEqual({
+    kind: 'password',
+    title: 'Shop',
+    account: item,
+    username,
+    url: 'https://shop.example',
+    secret: 'password',
+  });
+  expect(code!.value).toEqual({
+    kind: 'totp',
+    title: 'Shop',
+    account: item,
+    username,
+    url: 'https://shop.example',
+    otp,
+    secret: 'setup',
+  });
+  expect(() => content({ ...password!.value, notes: 'leak' })).toThrow();
+  const view = await timeline().project();
+  expect(() => validateLinks(view, [password!])).toThrow();
+  validateLinks(view, drafts);
+  const singleReader = {
+    ...directory.members[0]!,
+    id: crypto.randomUUID(),
+    item: password!.item,
+    write: false,
+    history: false,
+  };
+  directory.members.push(singleReader);
+  const batch = await write(...drafts);
+  expect(batch.revisions.map((r) => r.keys.some((k) => k.recipient === singleReader.id))).toEqual([false, true, false]);
+  expect(batch.revisions.map((r) => !!r.chunks)).toEqual([true, false, false]);
+});
 function entry(title: string, parents: Entry[] = [], id = item): Entry {
   return {
     item: id,
@@ -122,7 +180,13 @@ test('reader replacement without changing the number of grants invalidates a res
 
 test('a password shortcut reaches past a full page of notes without opening secret payloads', async () => {
   const { timeline, write, profile, reads } = await ledger();
-  const value = { kind: 'login' as const, title: 'Shop', username: 'mina', url: 'https://shop.example', secret: 'one' };
+  const value = {
+    kind: 'password' as const,
+    title: 'Shop',
+    username: 'mina',
+    url: 'https://shop.example',
+    secret: 'one',
+  };
   const first = (await write({ item, parents: [], value })).revisions[0]!;
   let latest = first;
   for (let i = 0; i < 56; i++) {
@@ -142,7 +206,7 @@ test('a password shortcut reaches past a full page of notes without opening secr
 });
 
 test('independent folder moves can form a cycle after sync, then one repair preserves every credential', () => {
-  const login = { ...entry('Mail'), value: { kind: 'login' as const, title: 'Mail', secret: 'unchanged' } };
+  const login = { ...entry('Mail'), value: { kind: 'password' as const, title: 'Mail', secret: 'unchanged' } };
   const view = timeline([login]);
   const work = crypto.randomUUID(),
     home = crypto.randomUUID(),

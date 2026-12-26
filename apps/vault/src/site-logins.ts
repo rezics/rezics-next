@@ -1,9 +1,8 @@
 import type { Entry, State, View } from '@rezics/vault';
-import { passwordItem } from '@rezics/vault/view';
+import { passwordItem, folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { group, itemAudience, writable } from './model';
 import { loginFields, origin } from './site-origin';
 import { blocked } from './site-exceptions';
-import { folderPath, organization } from '@rezics/vault/view';
 
 export type Login = ReturnType<typeof logins>[number];
 
@@ -117,7 +116,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
       // A trash summary can identify an account without a recoverable password.
       const { username, hasSecret, site: address } = loginFields(url, current.value.username, current.hasSecret);
       if (!username || (!deleted && !hasSecret) || address !== site) return [];
-      const path = folderPath(org, org.places.get(current.item)?.folder)
+      const path = folderPath(org, itemFolder(org, current))
         .map((row) => row.title)
         .join(' / ');
       const audience = itemAudience(view, profile, current.item);
@@ -132,6 +131,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
           id: JSON.stringify([current.id, current.item, view.directory.epoch, audience.key, label]),
           deleted,
           item: current.item,
+          account: current.value.account,
           epoch: view.directory.epoch,
           title,
           username,
