@@ -25,6 +25,11 @@ async function authorize(host: Platform, vault: string, owner: Member, member: M
 // covered by a grant that owner signed, including recipients added on another device.
 export async function verifyDirectory(host: Platform, profile: Profile, d: Directory, previous?: Directory) {
   const owner = ownerOf(d);
+  if (
+    (d.id === profile.id || d.id === d.owner) &&
+    (d.owner !== profile.id || d.members.length !== 1 || d.standby?.length)
+  )
+    throw Error('Private organization cannot have additional readers.');
   const prior = previous && ownerOf(previous);
   if (prior && (prior.id !== owner.id || prior.publicKey !== owner.publicKey || prior.signingKey !== owner.signingKey))
     throw Error('The owner changed. Local history retained.');
@@ -50,7 +55,9 @@ export async function signContent(
   context: string,
   payload: string,
 ) {
-  const writer = d.members.find((m) => m.id === author && m.write && (m.item === null || m.item === item));
+  const writer =
+    d.members.find((m) => m.id === author && m.write && m.item === null) ??
+    d.members.find((m) => m.id === author && m.write && m.item === item);
   if (!writer || writer.signingKey !== (await host.signingKey())) throw Error('This profile cannot write the item.');
   const signature = await host.attest(record(context, author, payload));
   return JSON.stringify({ writer, payload, signature });
@@ -68,5 +75,7 @@ export async function readContent(
     throw Error('Incorrect author.');
   await authorize(host, d.id, ownerOf(d), writer);
   await host.verify(writer.signingKey, record(context, author, payload), signature);
+  if (writer.item !== null && JSON.parse(payload).value?.kind === 'organization')
+    throw Error('A vault-wide writer is required to organize shared items.');
   return payload as string;
 }

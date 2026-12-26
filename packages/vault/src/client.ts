@@ -26,15 +26,45 @@ export const itemKinds = [
   'database',
   'website',
   'note',
-  'folder',
-  'tag',
-  'collection',
-  'binding',
   'attachment',
 ] as const;
 export type Kind = (typeof itemKinds)[number];
+export const categories = [
+  'all',
+  'logins',
+  'passkeys',
+  'authenticators',
+  'notes',
+  'identities',
+  'developer',
+  'files',
+] as const;
+export type LibraryFilter = {
+  category: (typeof categories)[number];
+  query?: string;
+  tag?: string;
+  favorite?: boolean;
+  withoutPasskey?: boolean;
+};
+export type Scope = 'personal' | 'shared';
+export type LabelKind = 'folder' | 'tag' | 'filter';
+// Each edge is a separate encrypted record. Labels are addressed by ID across renames.
+export type Organization = { vault: string } & (
+  | { type: 'folder' | 'tag'; removed?: boolean }
+  | { type: 'filter'; filter: LibraryFilter; removed?: boolean }
+  | { type: 'location'; target: string; folder?: string }
+  | { type: 'membership'; target: string; tag: string; active: boolean }
+  | { type: 'favorite'; target: string; active: boolean }
+);
+export type OrganizationChange =
+  | { type: LabelKind; item: string; title: string; filter?: LibraryFilter; removed?: boolean }
+  | { type: 'location'; target: string; folder?: string }
+  | { type: 'membership'; target: string; tag: string; active: boolean }
+  | { type: 'favorite'; target: string; active: boolean };
 export type Content = {
-  kind: Kind;
+  kind: Kind | 'organization';
+  organization?: Organization;
+  account?: string;
   title: string;
   username?: string;
   secret?: string;
@@ -42,8 +72,6 @@ export type Content = {
   notes?: string;
   fields?: { name: string; value: string }[];
   links?: string[];
-  folder?: string;
-  tags?: string[];
   otp?: { algorithm: 'SHA1' | 'SHA256' | 'SHA512'; digits: 6 | 8; period: number };
   otpSecret?: string;
   // Only the opaque ID is portable. The optional seed exists on selected
@@ -55,6 +83,7 @@ export type Content = {
 export type Entry = {
   moment?: Pick<Moment, 'actor' | 'recorded'>;
   hasSecret?: boolean;
+  hasFile?: boolean;
   redacted?: boolean;
   invalid?: boolean;
   destroyed?: boolean;
@@ -80,6 +109,8 @@ export type View = {
   latest?: string;
   total?: number;
   heads: Entry[];
+  // Current owner's private records for this vault. Never part of its shared timeline.
+  personal?: Entry[];
 };
 export type KnownDevice = Omit<Device, 'label'> & { name?: string };
 export type Transfer = { phase: 'download' | 'upload'; completed: number; total: number };
@@ -96,6 +127,7 @@ export type State = {
   passwordProtected: boolean;
   profileId?: string;
   profileName?: string | null;
+  hasOrganizationCode?: boolean;
   publicKey?: string;
   signingKey?: string;
   device: string;
@@ -126,7 +158,14 @@ export type State = {
 export type PairingAccount = { subject: string; current: (signal?: AbortSignal) => Promise<string | null> };
 export type BrowserAccount = Pick<PairingAccount, 'current'> & { server: string };
 
-export type Edit = { attachment?: File; item: string; value: Content; deleted?: boolean; parents: string[] };
+export type Edit = {
+  initialFolder?: { scope: Scope; id: string };
+  attachment?: File;
+  item: string;
+  value: Content;
+  deleted?: boolean;
+  parents: string[];
+};
 export type HistoryQuery = {
   item?: string;
   device?: string;
@@ -189,6 +228,8 @@ export interface Client {
   setSiteException(origin: string, blocked: boolean): Promise<void>;
   // generated crypto.randomUUID() for new item, parents:[]; edits name observed head(s)
   save(vault: string, edits: Edit[]): Promise<void>;
+  organizationDestruction(): Promise<string>;
+  organize(view: View, scope: Scope, changes: OrganizationChange[]): Promise<void>;
   entries(vault: string, ids: string[]): Promise<Entry[]>;
   history(vault: string, query: HistoryQuery): Promise<HistoryPage>;
   choices(vault: string): Promise<HistoryChoices>;

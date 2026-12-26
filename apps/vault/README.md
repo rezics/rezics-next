@@ -49,6 +49,34 @@ from a saved login without visiting the website.
 When [creating an account](AUTOFILL.md#create-an-account-on-a-website), save the login and
 review the separate sign-up action before filling the new password and confirmation.
 
+## Organize a vault
+
+Choose **All items** and narrow the list by type. A login can have several credentials. Search,
+folder and tag results keep matching credentials accessible individually. **Files** includes
+items with attached files. Choose **Save filter** to keep the search and optionally require
+a personal tag, a favorite or a login without a visible passkey. Results reflect current access
+in this vault. An absent passkey says nothing about the site’s support for passkeys.
+
+Open any readable item and choose **Organize** to mark it as a favorite, assign a personal
+folder or apply several tags. This works with read-only shares and offline. **Folders** and
+**Tags** open your personal lists first. To change a label for the team, choose **Shared**.
+Choose **Organize for everyone** on an item to change its shared folder or tags. Only
+vault-wide editors can publish these changes. A label never grants access.
+
+Each profile keeps its personal organization in a separate, owner-only encrypted log. Personal
+changes sync with that profile and remain outside the shared vault’s history. Adding a tag
+never updates the password or uploads an attachment. Concurrent moves can produce a
+**Location conflict**. In **Conflicts**, open the item or folder, choose **Repair** or
+**Repair location**, then choose an available parent or **No folder**.
+
+Editing a tag changes its name everywhere in that list. Deleting the tag keeps the items.
+A saved filter referencing a deleted tag stays empty until you change its criteria.
+To permanently erase a label’s earlier versions too, select that option when deleting it.
+For personal labels, save the **Personal organization destruction code** from **Settings**
+on the installation that created the private log. If two devices organize offline before the
+first sync, only the first published log’s code applies after sync. Keep a separate copy.
+Shared labels require the vault owner’s destruction code. Earlier exports may retain the old names.
+
 ## Open Authenticator
 
 Choose **Authenticator** or bookmark the web app with `#authenticator` appended to its address.
@@ -290,7 +318,7 @@ when your host does not report screen lock.
    Create a vault. Check its name before storing the separate **DV1-** destruction code.
    This code authorizes permanent erasure of that vault and cannot unlock it.
    Lock from the header when leaving. Vault also locks after five minutes without interaction.
-2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
+2. Add items. Use [folders and tags](#organize-a-vault) or link related items. For an authenticator, enter the Base32
    key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
    recovery codes one per line and mark each used code. The count tracks the codes you have

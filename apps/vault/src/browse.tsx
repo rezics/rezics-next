@@ -7,13 +7,17 @@ import {
   FolderOpen,
   FolderPlus,
   GitMerge,
-  Info,
   KeyRound,
+  ListFilter,
   NotebookPen,
+  Pencil,
   Plus,
+  Star,
+  Tag,
   Trash2,
 } from 'lucide-react';
-import type { Entry, Kind, View } from '@rezics/vault';
+import type { Content, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault';
+import { folderPath, type Label } from '@rezics/vault/view';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from '@rezics/ui/shadcn/breadcrumb';
@@ -21,44 +25,34 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderCounts, folderPath, hasCode, inFolder, liveFolder } from './folders';
-import { itemAddress, searchIndex, useItemList } from './item-list';
-import { group, writable } from './model';
+import { browse, hasCode, inFolder, location, pageFor, type Filter, type Library } from './folders';
+import { itemAddress, useItemList } from './item-list';
+import { writable } from './model';
 import { date, kinds } from './ui';
 import { codes, items } from './messages';
+import { Category, describeFilter, LabelEditor } from './organization';
 
-export type Filter = 'all' | 'trash' | 'conflicts' | 'folders' | `folder:${string}`;
+export type { Filter };
+const newLabel = { folder: items.newFolder, tag: 'New tag', filter: 'New saved filter' };
+const labelTitles = { folder: items.folders, tag: items.tags, filter: 'Saved filters' };
+const labelIcons = { folder: Folder, tag: Tag, filter: ListFilter };
 
-function match(rows: Entry[], filter: Filter, query: string, words: ReturnType<typeof searchIndex>) {
-  if (filter === 'conflicts' && rows.length < 2) return;
-  return rows.find((row) => {
-    const { deleted, value } = row;
-    if (filter !== 'conflicts' && (filter === 'trash') !== deleted) return false;
-    if (filter === 'folders' && value.kind !== 'folder') return false;
-    if (filter.startsWith('folder:') && filter.slice(7) !== value.folder) return false;
-    return (
-      !query || words(row).includes(query) || (filter === 'trash' && query.length >= 8 && row.item.startsWith(query))
-    );
-  });
-}
-
-function icon(kind: Kind, conflict: boolean) {
-  if (conflict) return GitMerge;
-  if (kind === 'folder') return Folder;
+function icon(kind: Content['kind']) {
   if (kind === 'totp') return Clock3;
   if (kind === 'note') return NotebookPen;
   return KeyRound;
 }
 
-function FolderTrail({ path, open }: { path: Entry[]; open: (id?: string) => void }) {
+function Trail({ path, kind, open }: { path: Label[]; kind: LabelKind; open: (id?: string) => void }) {
   const parent = path.at(-2);
+  const Icon = labelIcons[kind];
   return (
-    <Breadcrumb aria-label={items.folderLocation}>
+    <Breadcrumb aria-label={labelTitles[kind]}>
       <BreadcrumbList className="gap-1">
         <BreadcrumbItem>
           <Button type="button" size="sm" variant="ghost" className="ui-control-sm px-1" onClick={() => open()}>
-            <FolderOpen />
-            {items.folders}
+            <Icon />
+            {labelTitles[kind]}
           </Button>
         </BreadcrumbItem>
         {parent && (
@@ -72,13 +66,13 @@ function FolderTrail({ path, open }: { path: Entry[]; open: (id?: string) => voi
                 className="ui-control-sm min-w-0 px-1"
                 title={path
                   .slice(0, -1)
-                  .map((row) => row.value.title)
+                  .map((p) => p.title)
                   .join(' / ')}
                 onClick={() => open(parent.item)}
               >
                 <span className="truncate">
                   {path.length > 2 && '… / '}
-                  {parent.value.title}
+                  {parent.title}
                 </span>
               </Button>
             </BreadcrumbItem>
@@ -94,85 +88,114 @@ export function Browse({
   profile,
   filter,
   title,
-  openFolder,
+  lib,
+  navigate,
   showCodes,
 }: {
   view: View;
   profile: string;
   filter: Filter;
   title: string;
-  openFolder: (id?: string) => void;
-  showCodes: (id: string) => void;
+  lib: Library;
+  navigate: (filter: Filter) => void;
+  showCodes: (id: string, scope: Scope) => void;
 }) {
   const list = useItemList(50);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Draft>();
+  const [editing, edit] = useState<{ kind: LabelKind; label?: Label }>();
+  const [category, changeCategory] = useState<LibraryFilter['category']>('all');
   const origin = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLElement>(null);
-  const groups = useMemo(() => group(view.heads), [view.heads]);
-  const words = useMemo(() => searchIndex(groups), [groups]);
-  const counts = useMemo(() => folderCounts(groups), [groups]);
-  const folder = filter.startsWith('folder:') ? filter.slice(7) : undefined;
-  const index = filter === 'folders';
+  const { groups, personal } = lib;
+  const { scope, index, label } = location(lib, filter);
+  const org = lib[scope];
+  const folder = label?.type === 'folder' ? label.item : undefined;
   const codeCount = useMemo(
-    () => (folder ? view.heads.filter((row) => hasCode(row) && inFolder(groups, row, folder)).length : 0),
-    [view.heads, groups, folder],
+    () => (folder ? view.heads.filter((row) => hasCode(row) && inFolder(org, row, folder)).length : 0),
+    [view.heads, org, folder],
   );
   const rows = groups.get(selected);
   useEffect(() => {
     if (draft && !writable(view, profile, draft.item)) setDraft(undefined);
   }, [draft, view, profile]);
-  const canAdd = writable(view, profile) && filter !== 'trash' && filter !== 'conflicts';
-  const results = useMemo(() => {
-    const matches: Entry[] = [];
-    for (const versions of groups.values()) {
-      const row = match(versions, filter, list.query, words);
-      if (row) matches.push(row);
-    }
-    return matches.sort(
-      (a, b) =>
-        (folder ? Number(b.value.kind === 'folder') - Number(a.value.kind === 'folder') : 0) ||
-        a.value.title.localeCompare(b.value.title) ||
-        a.item.localeCompare(b.item),
-    );
-  }, [groups, filter, folder, list.query, words]);
-
+  const canAdd = writable(view, profile) && (filter === 'all' || !!folder);
+  const canOrganize = scope === 'personal' || writable(view, profile);
+  const { results, counts } = useMemo(
+    () => browse(lib, filter, category, list.query),
+    [lib, filter, category, list.query],
+  );
   const repeated = useMemo(() => {
     const seen = new Set<string>();
     const duplicates = new Set<string>();
-    for (const { value } of results) {
-      if (seen.has(value.title)) duplicates.add(value.title);
-      seen.add(value.title);
+    for (const row of results) {
+      if (seen.has(row.title)) duplicates.add(row.title);
+      seen.add(row.title);
     }
     return duplicates;
   }, [results]);
 
-  function create(kind: Kind) {
-    setDraft({ item: crypto.randomUUID(), parents: [], value: { kind, title: '', folder } });
-  }
-  function follow(id: string) {
-    if (liveFolder(groups.get(id))) openFolder(id);
-    else setSelected(id);
-  }
   useEffect(() => {
     if (selected) {
       detail.current?.scrollTo(0, 0);
       detail.current?.focus();
     }
   }, [selected]);
-
-  const empty = list.query
-    ? items.noResults
-    : filter === 'trash'
-      ? items.noTrash
-      : filter === 'conflicts'
-        ? items.noConflicts
-        : index
-          ? items.noFolders
-          : folder
-            ? items.folderEmpty
-            : items.noItems;
-
+  const empty =
+    list.query || category !== 'all' || label?.filter
+      ? items.noResults
+      : filter === 'trash'
+        ? items.noTrash
+        : filter === 'conflicts'
+          ? items.noConflicts
+          : filter === 'favorites'
+            ? 'No favorites yet'
+            : index
+              ? 'No ' + labelTitles[index].toLowerCase() + ' yet'
+              : folder
+                ? items.folderEmpty
+                : label
+                  ? 'No items with this tag'
+                  : items.noItems;
+  const EmptyIcon = index ? labelIcons[index] : folder ? FolderOpen : filter === 'trash' ? Trash2 : undefined;
+  const labelConflict = label && (label.versions || org.places.get(label.item)?.conflict);
+  const createItem = () =>
+    setDraft({
+      item: crypto.randomUUID(),
+      parents: [],
+      value: { kind: 'login', title: '' },
+      initialFolder: folder ? { scope, id: folder } : undefined,
+    });
+  const editLabel = label && canOrganize && (
+    <Button variant="outline" className="ui-control" onClick={() => edit({ kind: label.type, label })}>
+      <Pencil />
+      {labelConflict ? 'Repair' : 'Edit ' + (label.type === 'filter' ? 'filter' : label.type)}
+    </Button>
+  );
+  const openCodes = folder && !!codeCount && (
+    <Button variant="outline" className="ui-control" onClick={() => showCodes(folder, scope)}>
+      <Clock3 />
+      {codes.count(codeCount)}
+    </Button>
+  );
+  const newFolder = (filter === 'all' || !!folder) && canOrganize && (
+    <Button
+      size="icon"
+      variant="ghost"
+      aria-label={items.newFolder}
+      title={items.newFolder}
+      className="ui-touch-target"
+      onClick={() => edit({ kind: 'folder' })}
+    >
+      <FolderPlus />
+    </Button>
+  );
+  const newItem = canAdd && (
+    <Button className="ui-control" onClick={createItem}>
+      <Plus />
+      {items.new}
+    </Button>
+  );
   return (
     <div
       className={cn(
@@ -184,131 +207,196 @@ export function Browse({
         <div className={cn('sticky top-0 z-10 grid gap-3 bg-background px-4 pt-5 pb-3', index && 'sm:px-8 sm:pt-8')}>
           <p className="text-sm font-semibold text-muted-foreground">
             <bdi>{view.name}</bdi>
+            {label && (scope === 'personal' ? ' · Personal' : ' · Shared')}
           </p>
-          {folder && <FolderTrail path={folderPath(groups, folder)} open={openFolder} />}
+          {label && (
+            <Trail
+              path={folderPath(org, folder)}
+              kind={label.type}
+              open={(id) => navigate(pageFor(label.type, scope, id))}
+            />
+          )}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h1
+              data-library-title
+              tabIndex={-1}
               className={cn(
                 'min-w-0 flex-1 text-xl font-bold tracking-tight',
                 index && 'text-2xl sm:text-3xl',
-                folder && 'basis-full',
+                label && 'lg:basis-full',
               )}
             >
               {title}
             </h1>
-            {folder && (
+            {label && !labelConflict && canOrganize && (
               <Button
-                variant="outline"
-                className={cn('ui-control mr-auto', !rows && 'lg:hidden')}
-                title={items.folderDetails}
-                aria-pressed={selected === folder}
-                onClick={() => setSelected(folder)}
+                variant="ghost"
+                size="icon"
+                className="ui-touch-target lg:hidden"
+                aria-label={'Edit ' + label.type}
+                onClick={() => edit({ kind: label.type, label })}
               >
-                <Info />
-                {items.folderDetails}
+                <Pencil />
               </Button>
             )}
-            {folder && codeCount > 0 && (
-              <Button variant="outline" className="ui-control lg:hidden" onClick={() => showCodes(folder)}>
-                <Clock3 />
-                {codes.count(codeCount)}
+            {index && canOrganize && (
+              <Button className="ui-control" onClick={() => edit({ kind: index })}>
+                <Plus />
+                {newLabel[index]}
               </Button>
             )}
-            {canAdd && (
-              <>
-                {!index && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title={items.newFolder}
-                    aria-label={items.newFolder}
-                    className={cn('ui-touch-target', folder && !rows && 'lg:hidden')}
-                    onClick={() => create('folder')}
-                  >
-                    <FolderPlus />
-                  </Button>
-                )}
-                <Button
-                  className={cn('ui-control', folder && !rows && 'lg:hidden')}
-                  onClick={() => create(index ? 'folder' : 'login')}
-                >
-                  <Plus />
-                  {index ? items.newFolder : items.new}
-                </Button>
-              </>
+            {!index && (
+              <div className={cn('flex flex-wrap gap-2', label && 'basis-full', label && !rows && 'lg:hidden')}>
+                {editLabel && <span className="hidden lg:block">{editLabel}</span>}
+                {openCodes}
+                {newFolder}
+                {newItem}
+              </div>
             )}
           </div>
+          {label?.filter && <p className="text-sm text-muted-foreground">{describeFilter(label.filter, org)}</p>}
+          {label && labelConflict && (
+            <p role="alert" className="text-sm font-semibold">
+              {label.versions ? 'Conflicting edits' : 'Location conflict'}
+              {canOrganize && (
+                <Button variant="link" className="lg:hidden" onClick={() => edit({ kind: label.type, label })}>
+                  Repair
+                </Button>
+              )}
+            </p>
+          )}
+          {index && index !== 'filter' && (
+            <div className="flex gap-2">
+              {(['personal', 'shared'] as const).map((mode) => (
+                <Button
+                  key={mode}
+                  variant={scope === mode ? 'secondary' : 'ghost'}
+                  className="ui-control"
+                  aria-pressed={scope === mode}
+                  onClick={() => navigate(pageFor(index, mode))}
+                >
+                  {mode === 'personal' ? 'Personal' : 'Shared'}
+                </Button>
+              ))}
+            </div>
+          )}
           {list.input(
             items.search,
-            index ? items.searchFolders : filter === 'trash' ? 'Search trash or enter an item ID' : items.searchHint,
+            index
+              ? 'Search ' + labelTitles[index].toLowerCase()
+              : filter === 'trash'
+                ? 'Search trash or enter an item ID'
+                : items.searchHint,
             () => setSelected(''),
+          )}
+          {filter === 'all' && (
+            <div className="flex items-center gap-2">
+              <Category
+                value={category}
+                change={(category) => {
+                  changeCategory(category);
+                  setSelected('');
+                  list.first();
+                }}
+              />
+              <Button variant="ghost" className="ui-control" onClick={() => edit({ kind: 'filter' })}>
+                <ListFilter />
+                Save filter
+              </Button>
+            </div>
           )}
         </div>
         {results.length ? (
           <>
             <ul className={cn('grid gap-1 px-2 pb-4', index && 'gap-2 sm:grid-cols-2 sm:px-7 xl:grid-cols-3')}>
-              {list.slice(results).map((row) => {
-                const versions = groups.get(row.item)!;
-                const conflict = versions.length > 1;
-                const directory = row.value.kind === 'folder' && !row.deleted && filter !== 'conflicts';
-                const Icon = icon(row.value.kind, conflict);
-                const similar = repeated.has(row.value.title);
-                const address = itemAddress(row.value);
+              {list.slice(results).map(({ item, title, label, entry, scope, count }) => {
+                const conflict = label
+                  ? !!(label.versions || lib[scope].places.get(item)?.conflict)
+                  : lib.conflicts.has(item);
+                const Icon = conflict ? GitMerge : label ? labelIcons[label.type] : icon(entry!.value.kind);
+                const similar = repeated.has(title);
+                const address = entry && itemAddress(entry.value);
+                const where = label ? lib[scope] : personal;
                 const path =
                   index || similar || filter === 'trash'
-                    ? folderPath(groups, row.value.folder)
-                        .map((e) => e.value.title)
+                    ? folderPath(where, where.places.get(item)?.folder)
+                        .map((p) => p.title)
                         .join(' / ')
                     : '';
+                const linked = lib.children.get(item);
                 return (
-                  <ListRow key={row.item} forceOverlay={row.item === selected} className="min-w-0">
+                  <ListRow key={scope + item} forceOverlay={item === selected} className="min-w-0">
                     <Button
                       variant="ghost"
                       className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg p-3 text-left"
-                      aria-current={row.item === selected}
+                      aria-current={item === selected}
                       onClick={(event) => {
-                        if (directory) return openFolder(row.item);
+                        if (label) return navigate(pageFor(label.type, scope, item));
                         origin.current = event.currentTarget;
-                        setSelected(row.item);
+                        setSelected(item);
                       }}
                     >
                       <span
                         className={cn(
                           'grid size-10 shrink-0 place-items-center rounded-xl bg-muted',
-                          directory && 'bg-brand/10 text-brand',
+                          label && 'bg-brand/10 text-brand',
                         )}
                       >
                         <Icon className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
-                        <bdi className="block font-semibold">{row.value.title}</bdi>
+                        <bdi className="block font-semibold">{title}</bdi>
                         <span className="block text-xs text-muted-foreground">
-                          {conflict && <strong>{items.conflicts} · </strong>}
-                          {directory ? (
-                            [items.count(counts.get(row.item) ?? 0), path].filter(Boolean).join(' · ')
-                          ) : (
+                          {conflict && (
+                            <strong>
+                              {!label && groups.get(item)!.length > 1
+                                ? items.conflicts
+                                : label?.versions
+                                  ? 'Conflicting edits'
+                                  : 'Location conflict'}{' '}
+                              ·{' '}
+                            </strong>
+                          )}
+                          {label &&
+                            (filter === 'conflicts'
+                              ? scope === 'shared'
+                                ? 'Shared'
+                                : 'Personal'
+                              : label.filter
+                                ? describeFilter(label.filter, org)
+                                : [items.count(count ?? 0), path].filter(Boolean).join(' · '))}
+                          {entry && (
                             <>
-                              <bdi>{row.value.username || address || kinds[row.value.kind]}</bdi>
+                              <bdi>{entry.value.username || address || kinds[entry.value.kind]}</bdi>
                               {(similar || filter === 'trash') &&
-                                row.value.username &&
+                                entry.value.username &&
                                 address &&
-                                address !== row.value.title && <bdi className="block">{address}</bdi>}
+                                address !== title && <bdi className="block">{address}</bdi>}
                               {path && <bdi className="block">{path}</bdi>}
-                              {filter === 'trash' && row.moment && (
-                                <span className="block">{date(row.moment.recorded)}</span>
+                              {entry.value.account && <span className="block">{kinds[entry.value.kind]}</span>}
+                              {linked && (
+                                <span className="block">
+                                  {[...new Set(linked.map((child) => kinds[child.value.kind]))].join(' · ')}
+                                </span>
+                              )}
+                              {filter === 'trash' && entry.moment && (
+                                <span className="block">{date(entry.moment.recorded)}</span>
                               )}
                               {filter === 'trash' &&
-                                (similar || (list.query.length >= 8 && row.item.startsWith(list.query))) && (
+                                (similar || (list.query.length >= 8 && item.startsWith(list.query))) && (
                                   <span className="block">
-                                    {items.id} · <bdi className="font-mono">{row.item}</bdi>
+                                    {items.id} · <bdi className="font-mono">{item}</bdi>
                                   </span>
                                 )}
                             </>
                           )}
                         </span>
                       </span>
-                      {directory && <ChevronRight className="text-muted-foreground" />}
-                      {row.value.otp && row.value.kind !== 'totp' && (
+                      {label && <ChevronRight className="text-muted-foreground" />}
+                      {entry && personal.places.get(item)?.favorite && (
+                        <Star className="fill-current text-muted-foreground" aria-label="Favorite" />
+                      )}
+                      {entry?.value.otp && entry.value.kind !== 'totp' && (
                         <Clock3 className="text-muted-foreground" aria-label={items.otp} />
                       )}
                     </Button>
@@ -322,8 +410,18 @@ export function Browse({
           <EmptyState
             title={empty}
             density={index ? 'page' : 'compact'}
-            description={index && !list.query && canAdd ? items.organize : undefined}
-            icon={index || folder ? <FolderOpen /> : filter === 'trash' ? <Trash2 /> : undefined}
+            description={
+              list.query
+                ? undefined
+                : filter === 'favorites'
+                  ? 'Choose Organize on an item to mark it as a favorite.'
+                  : index && !canOrganize
+                    ? 'A vault editor can add shared folders and tags.'
+                    : index === 'folder'
+                      ? items.organize
+                      : undefined
+            }
+            icon={EmptyIcon && <EmptyIcon />}
             actions={
               list.query && (
                 <Button variant="outline" onClick={list.clear}>
@@ -368,59 +466,47 @@ export function Browse({
                 profile={profile}
                 groups={groups}
                 versions={rows}
-                follow={follow}
+                follow={setSelected}
                 edit={setDraft}
               />
             </>
-          ) : folder ? (
+          ) : label ? (
             <section className="w-full max-w-md self-start pt-6">
-              <span className="mb-5 grid size-14 place-items-center rounded-2xl bg-brand/10 text-brand">
-                <FolderOpen />
-              </span>
-              <div className="text-sm text-muted-foreground">{view.name}</div>
+              <div className="text-sm text-muted-foreground">
+                {scope === 'personal' ? 'Personal' : 'Shared'} · {labelTitles[label.type]}
+              </div>
               <h2 className="mt-1 text-2xl font-bold tracking-tight wrap-anywhere">
                 <bdi>{title}</bdi>
               </h2>
-              <div className="mt-6 divide-y border-y">
-                <Button
-                  className="h-auto w-full justify-start gap-3 rounded-none px-1 py-4"
-                  variant="ghost"
-                  aria-label={items.folderDetails}
-                  onClick={() => setSelected(folder)}
-                >
-                  <Info />
-                  {items.folderDetails}
-                  <span className="ml-auto text-muted-foreground">{items.count(counts.get(folder) ?? 0)}</span>
-                  <ChevronRight />
-                </Button>
-                <Button
-                  className="h-auto w-full justify-start gap-3 rounded-none px-1 py-4"
-                  variant="ghost"
-                  onClick={() => showCodes(folder)}
-                >
-                  <Clock3 />
-                  {items.otp}
-                  <span className="ml-auto text-muted-foreground">{codes.count(codeCount)}</span>
-                  <ChevronRight />
-                </Button>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {items.count(label.filter ? results.length : (counts.get(label.item) ?? 0))}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {editLabel}
+                {openCodes}
+                {newFolder}
+                {newItem}
               </div>
-              {canAdd && (
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => create('folder')}>
-                    <FolderPlus />
-                    {items.newFolder}
-                  </Button>
-                  <Button variant="outline" onClick={() => create('login')}>
-                    <Plus />
-                    {items.new}
-                  </Button>
-                </div>
-              )}
             </section>
           ) : (
             <EmptyState title={items.choose} icon={<KeyRound />} />
           )}
         </article>
+      )}
+      {editing && canOrganize && (
+        <LabelEditor
+          view={view}
+          scope={scope}
+          kind={editing.kind}
+          label={editing.label}
+          parent={editing.label ? undefined : folder}
+          initial={{ category, query: list.query }}
+          close={() => edit(undefined)}
+          done={(id) => {
+            edit(undefined);
+            navigate(pageFor(editing.kind, scope, id));
+          }}
+        />
       )}
       {draft && writable(view, profile, draft.item) && (
         <Editor
@@ -430,14 +516,13 @@ export function Browse({
           close={() => setDraft(undefined)}
           done={(id) => {
             setDraft(undefined);
-            if (!draft.parents.length && draft.value.kind === 'folder') openFolder(id);
-            else if (id === selected) {
+            if (id === selected)
               requestAnimationFrame(() => {
                 detail.current?.scrollTo(0, 0);
                 detail.current?.focus();
                 detail.current?.scrollIntoView({ block: 'nearest' });
               });
-            } else setSelected(id);
+            else setSelected(id);
           }}
         />
       )}

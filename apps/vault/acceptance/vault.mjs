@@ -163,13 +163,12 @@ await fixture(async (ctx) => {
   await field(copy, 'Filter codes by folder').selectOption({ label: 'Archive / Travel / Bookings' });
   await shown(copy, '287082');
   await click(copy, 'Add code');
-  const folder = dialog(copy).getByRole('combobox', { name: 'Folder', exact: true });
+  const folder = dialog(copy).getByRole('combobox', { name: 'Personal folder', exact: true });
   assert.equal(await folder.locator('option:checked').textContent(), 'Travel / Bookings');
   await click(dialog(copy), 'Cancel');
-  await click(copy, 'All items');
+  await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('folders');
   await copy.getByRole('button', { name: /^Travel/ }).click();
-  await click(copy, 'Folder details');
-  await click(copy, 'Edit');
+  await click(copy, 'Edit folder');
   const parent = dialog(copy).getByRole('combobox', { name: 'Parent folder' });
   await parent.waitFor();
   assert.equal(
@@ -179,8 +178,8 @@ await fixture(async (ctx) => {
       .count(),
     0,
   );
+  assert.ok(await button(dialog(copy), 'Delete folder').isDisabled());
   await click(dialog(copy), 'Cancel');
-  assert.ok(await button(copy, 'Move to trash').isDisabled());
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await copy.context().close();
   console.info('Passed · narrow layout, standalone and embedded codes, cross-vault search and nested folders');

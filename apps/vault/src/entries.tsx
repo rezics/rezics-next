@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { Entry, View } from '@rezics/vault';
+import type { Entry, Scope, View } from '@rezics/vault';
+import { liveItem } from '@rezics/vault/view';
+import { Organize } from './organization';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Details } from './details';
 import { PasswordChange, type PasswordAction } from './login-password';
@@ -73,6 +75,11 @@ export function ItemDetails({
   // Keep the confirmation and undo alive while a saved revision replaces the detail row.
   const [password, manage] = useState<PasswordAction>();
   const item = versions[0]!.item;
+  // Password revisions can arrive during a personal edit. Only access to
+  // the same live item is required to keep this dialog mounted.
+  const [selection, select] = useState<{ vault: string; item: string; scope: Scope }>();
+  const target = versions.find(liveItem);
+  const scope = selection?.vault === view.directory.id && selection.item === item ? selection.scope : undefined;
   const ids = versions.filter((row) => !row.redacted && !row.destroyed).map((row) => row.id);
   const { rows, failed, retry } = useEntries(view.directory.id, ids, view.heads);
   const loading = ids.length > 0 && !rows;
@@ -81,6 +88,9 @@ export function ItemDetails({
     <>
       {password && password.login.item === item && password.login.vaultId === view.directory.id && (
         <PasswordChange {...password} close={() => manage(undefined)} />
+      )}
+      {target && scope && (scope === 'personal' || writable(view, profile)) && (
+        <Organize view={view} row={target} scope={scope} close={() => select(undefined)} />
       )}
       {loading || missing ? (
         <ReadStatus retry={loading && !failed ? undefined : retry} />
@@ -91,6 +101,7 @@ export function ItemDetails({
           </div>
           <Details
             manage={manage}
+            organize={(scope) => select({ scope, vault: view.directory.id, item })}
             key={item}
             view={view}
             rows={versions.map((row) => rows?.get(row.id) ?? row)}

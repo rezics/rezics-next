@@ -197,6 +197,35 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
   );
 }
 
+function OrganizationCode() {
+  const client = useClient();
+  const [code, setCode] = useState('');
+  const { pending, error, run } = useTask();
+  const title = 'Personal organization destruction code';
+  return (
+    <div className="grid gap-2">
+      <Button
+        className="ui-control justify-self-start"
+        variant="outline"
+        disabled={pending}
+        onClick={() => run(async () => setCode(await client.organizationDestruction()))}
+      >
+        {title}
+      </Button>
+      <Failure message={error} />
+      {code && (
+        <Prompt
+          title={title}
+          description="Save a separate copy before removing this installation. This code permanently erases private folder, tag and filter names and their earlier versions. Account recovery and backups cannot retrieve the code."
+          close={() => setCode('')}
+        >
+          <Value label={text.destructionCode} value={code} secret />
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
 export function Settings({
   siteControls,
   state,
@@ -230,6 +259,7 @@ export function Settings({
         </Button>
       </div>
       {siteControls && <SiteExceptions state={state} />}
+      {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
       <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">

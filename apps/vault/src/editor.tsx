@@ -16,9 +16,9 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
 import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { ReadStatus, useEntries } from './entries';
-import { folderChoices } from './folders';
+import { folderChoices, organization } from '@rezics/vault/view';
 import { Fields } from './details';
-import { group, itemAudience, writable, type Groups } from './model';
+import { itemAudience, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
 import { loginFields, missingFields } from './site-origin';
 import { blocked } from './site-exceptions';
@@ -32,6 +32,7 @@ export type Draft = {
   item: string;
   value: Content;
   parents: string[];
+  initialFolder?: import('@rezics/vault').Edit['initialFolder'];
   startVersion?: number;
   site?: { origin: string; vault: string; epoch: number };
   showVaultId?: boolean;
@@ -216,9 +217,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const change = (patch: Partial<Content>) => setValue((current) => ({ ...current, ...patch }));
   const { kind, fields = [], otp = defaultOtp } = value;
   const upload = useAttachment(value.file, kind === 'attachment', pending || importing);
-  const options = view.heads.filter((row) => !row.deleted && row.item !== draft.item);
-  const folders = useMemo(() => folderChoices(groups, draft.item), [groups, draft.item]);
-  const simple = ['folder', 'tag', 'collection', 'binding', 'attachment', 'note'].includes(kind);
+  const options = view.heads.filter((row) => !row.deleted && !row.value.organization && row.item !== draft.item);
+  const [location, setLocation] = useState(draft.initialFolder?.id ?? '');
+  const scope = draft.initialFolder?.scope ?? 'personal';
+  const folders = useMemo(() => folderChoices(organization(view, scope)), [view, scope]);
+  const simple = ['attachment', 'note'].includes(kind);
   const multiline = ['recovery', 'ssh', 'key'].includes(kind);
   const secretLabel = kind === 'recovery' ? items.multi : items.secret;
   const standalone = kind === 'totp';
@@ -238,21 +241,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
     value.username,
     editExisting,
   );
-  const compact = Boolean(destinations || site || draft.value.kind === 'folder');
+  const compact = Boolean(destinations || site);
   const chooseVault = destinations && destinations.views.length > 1 ? destinations : undefined;
   const chooseKind = !compact && !draft.parents.length;
   const merging = draft.parents.length > 1;
-  const title = merging
-    ? items.merge
-    : kind === 'folder'
-      ? draft.parents.length
-        ? items.editFolder
-        : items.newFolder
-      : draft.parents.length
-        ? items.editItem
-        : destinations
-          ? codes.add
-          : items.new;
+  const title = merging ? items.merge : draft.parents.length ? items.editItem : destinations ? codes.add : items.new;
   const current = groups.get(draft.item) ?? [];
   const changed = !sameVersions(current, draft.parents);
   const versions = current.map((row) => row.id);
@@ -288,9 +281,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               ? changed
                 ? items.changed
                 : items.mergeDraft(draft.startVersion, draft.parents.length)
-              : kind === 'folder'
-                ? items.folderHelp
-                : undefined}
+              : undefined}
         </span>
       }
       close={close}
@@ -364,13 +355,10 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               )
             )
               throw Error(items.changed);
-            if (
-              content.folder &&
-              (!draft.parents.length || content.folder !== draft.value.folder || kind === 'folder') &&
-              !folderChoices(group(latest.heads), draft.item).has(content.folder)
-            )
-              throw Error(items.folderInvalid);
-            await client.save(view.directory.id, [{ item: draft.item, parents, value: content, attachment }]);
+            const initialFolder = location && !parents.length ? { scope, id: location } : undefined;
+            await client.save(view.directory.id, [
+              { item: draft.item, parents, value: content, attachment, initialFolder },
+            ]);
             if (mounted.current) done(draft.item);
           });
         }}
@@ -399,7 +387,8 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                 setChosen(itemAudience(destination, profile, draft.item).key);
                 setConfirmed(undefined);
                 clearError();
-                change({ folder: undefined, links: undefined, tags: undefined });
+                setLocation('');
+                change({ links: undefined });
                 chooseVault.choose(destination.directory.id);
               }}
             >
@@ -449,11 +438,13 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   });
                 }}
               >
-                {Object.entries(kinds).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(kinds)
+                  .filter(([id]) => id !== 'organization')
+                  .map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
               </NativeSelect>
             </Label>
           )}
@@ -561,22 +552,20 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             pending={pending}
           />
         )}
-        <Label className="grid gap-2">
-          {kind === 'folder' ? items.parent : items.folder}
-          <NativeSelect
-            className="w-full"
-            value={value.folder ?? ''}
-            onChange={(e) => change({ folder: e.target.value || undefined })}
-          >
-            <option value="">{items.noFolder}</option>
-            {value.folder && !folders.has(value.folder) && <option value={value.folder}>{items.missing}</option>}
-            {[...folders].map(([id, title]) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </NativeSelect>
-        </Label>
+        {!draft.parents.length && !!folders.size && (
+          <Label className="grid gap-2">
+            {scope === 'personal' ? 'Personal folder' : 'Shared folder'}
+            <NativeSelect className="w-full" value={location} onChange={(e) => setLocation(e.target.value)}>
+              <option value="">{items.noFolder}</option>
+              {location && !folders.has(location) && <option value={location}>{items.missing}</option>}
+              {[...folders].map(([id, title]) => (
+                <option key={id} value={id}>
+                  {title}
+                </option>
+              ))}
+            </NativeSelect>
+          </Label>
+        )}
         <ExtraFields compact={compact}>
           {destinations && (
             <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
@@ -589,12 +578,6 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               onChange={(e) => change({ notes: e.target.value })}
             />
           </Label>
-          <Relations
-            label={items.tags}
-            options={options.filter((row) => row.value.kind === 'tag')}
-            selected={value.tags ?? []}
-            change={(tags) => change({ tags })}
-          />
           <Relations
             label={items.links}
             options={options}

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { at, heads, safeContent, type PreviewView } from '../src/history';
 import { restorePlan } from '../src/operations';
 import type { Entry } from '../src/client';
+import { organization, organizationEdits, folderPath } from '../src/organization';
 import { content } from '../src/content';
 
 const item = crypto.randomUUID();
@@ -78,4 +79,41 @@ test('restoring an old recovery list preserves spending without copying discarde
   const rotated = { ...prior.value, secret: 'used\nnew', spent: [] };
   expect(safeContent(rotated, [prior]).spent).toEqual(['used']);
   expect(() => content({ ...rotated, links: {} })).toThrow();
+});
+
+test('independent folder moves can form a cycle after sync, then one repair preserves every credential', () => {
+  const login = { ...entry('Mail'), value: { kind: 'login' as const, title: 'Mail', secret: 'unchanged' } };
+  const view = timeline([login]);
+  const work = crypto.randomUUID(),
+    home = crypto.randomUUID(),
+    tag = crypto.randomUUID();
+  const change = (...changes: import('../src/client').OrganizationChange[]) =>
+    organizationEdits(view, 'personal', changes).map((e) => ({ ...e, id: crypto.randomUUID(), deleted: false }));
+  const labels = change(
+    { type: 'folder', item: work, title: 'Work' },
+    { type: 'folder', item: home, title: 'Home' },
+    { type: 'tag', item: tag, title: 'Important' },
+    { type: 'membership', target: item, tag, active: true },
+    { type: 'location', target: item, folder: work },
+  );
+  expect(labels.every((e) => e.item !== item && !e.value.secret && !e.value.file)).toBe(true);
+  view.personal = labels;
+  const first = change({ type: 'location', target: work, folder: home });
+  const other = change({ type: 'location', target: home, folder: work });
+  view.personal = [...labels, ...first, ...other];
+  let org = organization(view);
+  expect(org.places.get(work)?.conflict).toEqual([home]);
+  expect(org.places.get(home)?.conflict).toEqual([work]);
+  expect(org.places.get(item)?.folder).toBe(work);
+  expect(organization(view, 'shared').places.size).toBe(0);
+  const repair = change(
+    { type: 'location', target: home },
+    { type: 'tag', item: tag, title: 'Important', removed: true },
+  );
+  view.personal = heads([...view.personal, ...repair]);
+  org = organization(view);
+  expect(folderPath(org, work).map((label) => label.title)).toEqual(['Home', 'Work']);
+  expect(org.places.get(item)?.tags.size).toBe(0);
+  expect(organization({ ...view, heads: [] }).places.has(item)).toBe(false);
+  expect(view.heads).toEqual([login]);
 });

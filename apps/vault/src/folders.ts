@@ -1,75 +1,156 @@
-import type { Entry } from '@rezics/vault';
-import type { Groups } from './model';
+import type { Entry, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault';
+import { folderPath, liveItem, organization, type Label, type OrganizationView } from '@rezics/vault/view';
+import { group } from './model';
+import { searchIndex } from './item-list';
 
-export function liveFolder(rows: Entry[] | undefined) {
-  return rows?.find((row) => row.value.kind === 'folder' && !row.deleted && !row.redacted && !row.destroyed);
+export type Filter =
+  | 'all'
+  | 'trash'
+  | 'conflicts'
+  | 'favorites'
+  | 'folders'
+  | 'tags'
+  | 'filters'
+  | 'shared-folders'
+  | 'shared-tags'
+  | `${LabelKind | 'shared-folder' | 'shared-tag'}:${string}`;
+
+export function pageFor(kind: LabelKind, scope: Scope, id?: string): Filter {
+  return ((scope === 'shared' ? 'shared-' : '') + kind + (id ? ':' + id : 's')) as Filter;
 }
 
-// A share can omit ancestors, and two devices can concurrently move folders
-// into one another. Keep every visible folder reachable in either case.
-export function folderPath(groups: Groups, folder?: string) {
-  const path: Entry[] = [];
-  const seen = new Set<string>();
-  while (folder && !seen.has(folder)) {
-    seen.add(folder);
-    const row = liveFolder(groups.get(folder));
-    if (!row) break;
-    path.push(row);
-    folder = row.value.folder;
-  }
-  return path.reverse();
-}
-
-export function folderChoices(groups: Groups, item: string) {
-  // Include every parent edge of an unresolved folder when rejecting descendants.
-  const children = new Map<string, Set<string>>();
-  const choices: Entry[] = [];
-  for (const versions of groups.values()) {
-    const folder = liveFolder(versions);
-    if (!folder) continue;
-    choices.push(folder);
-    for (const { value, deleted } of versions) {
-      if (!deleted && value.folder) {
-        const ids = children.get(value.folder) ?? new Set<string>();
-        ids.add(folder.item);
-        children.set(value.folder, ids);
-      }
+export function library(view: View) {
+  const personal = organization(view);
+  const shared = organization(view, 'shared');
+  const groups = group(view.heads.filter((e) => !e.value.organization));
+  const conflicts = new Set<string>();
+  const passkeys = new Set<string>();
+  const children = new Map<string, Entry[]>();
+  for (const [item, versions] of groups) {
+    for (const e of versions) {
+      if (liveItem(e) && e.value.kind === 'passkey' && e.value.account) passkeys.add(e.value.account);
     }
+    if (versions.length !== 1) {
+      conflicts.add(item);
+      continue;
+    }
+    const entry = versions[0]!;
+    const account = entry.value.account;
+    if (!account || !liveItem(entry)) continue;
+    const parent = groups.get(account);
+    if (parent?.length !== 1 || !liveItem(parent[0]!) || parent[0]!.value.kind !== 'login') continue;
+    const rows = children.get(account) ?? [];
+    rows.push(entry);
+    children.set(account, rows);
   }
-  const excluded = new Set([item]);
-  for (const id of excluded) {
-    for (const child of children.get(id) ?? []) excluded.add(child);
+  const repairs: { label: Label; scope: Scope }[] = [];
+  for (const scope of ['personal', 'shared'] as const) {
+    const org = scope === 'personal' ? personal : shared;
+    for (const label of org.labels.values()) {
+      if (label.versions || org.places.get(label.item)?.conflict) repairs.push({ label, scope });
+    }
+    for (const [item, place] of org.places) if (place.conflict && groups.has(item)) conflicts.add(item);
   }
-  const names = choices
-    .filter((row) => !excluded.has(row.item))
-    .map(
-      ({ item }) =>
-        [
-          item,
-          folderPath(groups, item)
-            .map((row) => row.value.title)
-            .join(' / '),
-        ] as const,
-    )
-    .sort((a, b) => a[1].localeCompare(b[1]));
-  return new Map(names);
+  let search: ReturnType<typeof searchIndex> | undefined;
+  const words = (row: Entry) => (search ??= searchIndex(groups, personal, shared))(row);
+  return { personal, shared, groups, children, conflicts, repairs, passkeys, words };
 }
+export type Library = ReturnType<typeof library>;
 
-export function folderCounts(groups: Groups) {
-  const counts = new Map<string, number>();
-  for (const versions of groups.values()) {
-    const parents = new Set(versions.filter((row) => !row.deleted).map((row) => row.value.folder));
-    for (const id of parents) if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  return counts;
+export function location(lib: Library, filter: string) {
+  const scope = filter.startsWith('shared-') ? 'shared' : 'personal';
+  const [page, id] = filter.replace(/^shared-/, '').split(':');
+  const kind = (['folder', 'tag', 'filter'] as const).find((k) => k === page || k + 's' === page);
+  const label = id ? lib[scope].labels.get(id) : undefined;
+  return { scope, kind, label, index: kind && !id ? kind : undefined } as const;
 }
 
 export function hasCode(row: Entry) {
-  return (
-    !row.deleted && !row.redacted && !row.invalid && !row.destroyed && (row.value.kind === 'totp' || !!row.value.otp)
-  );
+  return liveItem(row) && (row.value.kind === 'totp' || !!row.value.otp);
 }
 
-export function inFolder(groups: Groups, row: Entry, folder: string) {
-  return folderPath(groups, row.value.folder).some((ancestor) => ancestor.item === folder);
+export function inFolder(org: OrganizationView, row: Entry, folder: string) {
+  return folderPath(org, org.places.get(row.item)?.folder).some((ancestor) => ancestor.item === folder);
+}
+
+export function categoryMatches(row: Entry, category: LibraryFilter['category']) {
+  const { kind } = row.value;
+  switch (category) {
+    case 'logins':
+      return ['login', 'password', 'website'].includes(kind);
+    case 'passkeys':
+      return kind === 'passkey';
+    case 'authenticators':
+      return hasCode(row);
+    case 'identities':
+      return kind === 'identity';
+    case 'developer':
+      return ['api', 'ssh', 'key', 'certificate', 'server', 'database'].includes(kind);
+    case 'notes':
+      return kind === 'note';
+    case 'files':
+      return kind === 'attachment' || !!row.hasFile;
+    default:
+      return true;
+  }
+}
+
+export type Result = { item: string; title: string; entry?: Entry; label?: Label; scope: Scope; count?: number };
+export function browse(lib: Library, filter: Filter, category: LibraryFilter['category'], query: string) {
+  const { groups, personal, conflicts, children } = lib;
+  const { scope, index, label } = location(lib, filter);
+  const org = lib[scope];
+  const f = label?.filter;
+  const type = f?.category ?? category;
+  const terms = [query, f?.query].filter(Boolean).join(' ').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const results: Result[] = [];
+  const counts = new Map<string, number>();
+  function count(id?: string) {
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  for (const place of org.places.values()) {
+    count(place.folder);
+    for (const tag of place.tags) count(tag);
+  }
+  if (filter === 'conflicts')
+    for (const { label, scope } of lib.repairs)
+      if (label.title.toLocaleLowerCase().includes(query))
+        results.push({ label, scope, item: label.item, title: label.title });
+  if (index || label?.type === 'folder') {
+    for (const candidate of org.labels.values()) {
+      const { type, item, title } = candidate;
+      if (index ? type !== index : type !== 'folder' || org.places.get(item)?.folder !== label?.item) continue;
+      if (!title.toLocaleLowerCase().includes(query)) continue;
+      results.push({ item, title, label: candidate, scope, count: counts.get(item) ?? 0 });
+    }
+  }
+  if (!index)
+    for (const [item, versions] of groups) {
+      if (filter === 'conflicts' && !conflicts.has(item)) continue;
+      const mine = personal.places.get(item);
+      if ((filter === 'favorites' || f?.favorite) && !mine?.favorite) continue;
+      if (f?.tag && !mine?.tags.has(f.tag)) continue;
+      if (label?.type === 'tag' && !org.places.get(item)?.tags.has(label.item)) continue;
+      if (label?.type === 'folder' && org.places.get(item)?.folder !== label.item) continue;
+      const entry = versions.find((row) => {
+        if (filter !== 'conflicts' && row.deleted !== (filter === 'trash')) return false;
+        if ((f && !liveItem(row)) || !categoryMatches(row, type)) return false;
+        if (f?.withoutPasskey && lib.passkeys.has(row.value.account ?? item)) return false;
+        if (
+          row.value.account &&
+          !terms.length &&
+          (filter === 'all' || (f && !f.tag && !f.favorite)) &&
+          (type === 'all' || type === 'logins') &&
+          children.get(row.value.account)?.includes(row)
+        )
+          return false;
+        if (filter === 'trash' && query.length >= 8 && item.startsWith(query)) return true;
+        return terms.every((term) => lib.words(row).includes(term));
+      });
+      if (entry) results.push({ item, title: entry.value.title, entry, scope });
+    }
+  results.sort(
+    (a, b) => Number(!!b.label) - Number(!!a.label) || a.title.localeCompare(b.title) || a.item.localeCompare(b.item),
+  );
+  return { results, counts };
 }

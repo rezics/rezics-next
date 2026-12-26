@@ -2,3 +2,4 @@
 export { at, heads, safeContent, summary } from './history';
 export { restorable, restorePlan } from './operations';
 export { Refused } from './sync';
+export * from './organization';

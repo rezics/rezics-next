@@ -1,10 +1,11 @@
+import { ItemOrganization } from './organization';
 import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
 import { useId, useRef, useState } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
 import { ArrowDown, ArrowUpRight, CircleCheck, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
-import type { Attachment, Entry, View } from '@rezics/vault';
+import type { Attachment, Entry, Scope, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { date, Failure, kinds, useClient, useTask, Value } from './ui';
@@ -191,15 +192,8 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
       ))}
       {v.notes && <Value secret label={items.notes} value={v.notes} />}
       {file && <AttachmentExport key={file.id} file={file} />}
-      <LinkList groups={groups} follow={follow} label={items.folder} ids={v.folder ? [v.folder] : []} />
-      <LinkList groups={groups} follow={follow} label={items.tags} ids={v.tags ?? []} />
       <LinkList groups={groups} follow={follow} label={items.links} ids={v.links ?? []} />
-      <LinkList
-        groups={groups}
-        follow={follow}
-        label={v.kind === 'folder' ? items.children : items.backLinks}
-        ids={backlinks}
-      />
+      <LinkList groups={groups} follow={follow} label={items.backLinks} ids={backlinks} />
     </div>
   );
 }
@@ -208,6 +202,7 @@ export function Details({
   view,
   rows,
   manage,
+  organize,
   groups,
   writable,
   owner,
@@ -217,6 +212,7 @@ export function Details({
   view: View;
   rows: Entry[];
   manage: (action: PasswordAction) => void;
+  organize: (scope: Scope) => void;
   groups: Groups;
   writable: boolean;
   owner: boolean;
@@ -228,8 +224,7 @@ export function Details({
   const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
-  const occupied =
-    rows.some((e) => e.value.kind === 'folder') && view.heads.some((e) => e.value.folder === first.item && !e.deleted);
+
   return (
     <div className="grid min-w-0 gap-6">
       {conflict && (
@@ -298,6 +293,9 @@ export function Details({
               follow={follow}
               canSpend={writable && !row.deleted && !conflict}
             />
+            {row === rows.find((r) => !r.deleted && !r.redacted && !r.invalid) && (
+              <ItemOrganization view={view} row={row} open={organize} />
+            )}
             {writable && !conflict && row.value.kind === 'login' && (
               <ManagePassword view={view} row={row} manage={manage} />
             )}
@@ -310,7 +308,7 @@ export function Details({
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
-                  disabled={pending || (occupied && (conflict || !row.deleted))}
+                  disabled={pending}
                   onClick={() =>
                     run(() =>
                       client.save(view.directory.id, [
@@ -333,8 +331,7 @@ export function Details({
         );
       })}
       <Failure message={error} />
-      {occupied && <p className="text-sm text-muted-foreground">{items.folderOccupied}</p>}
-      {owner && !occupied && (
+      {owner && (
         <NativeDisclosure label={items.trash}>
           <Destroy view={view} kind="item" target={first.item} name={first.value.title} />
         </NativeDisclosure>
