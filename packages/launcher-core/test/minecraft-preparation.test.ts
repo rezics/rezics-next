@@ -38,6 +38,7 @@ test('keeps cancellation active until the owning lock is released and retries in
   const create = () =>
     createMinecraftPreparation({
       directory: () => directory,
+      readDownloadSource: async () => 'official',
       prepare: (_id, job) =>
         lock.run('instance', async () => {
           if (job.mode === 'install') {
@@ -125,12 +126,15 @@ test('publishes preparation changes and cancels the exact queued job before shar
   });
   try {
     expect(await launcher.activeMinecraftPreparations()).toEqual([]);
+    await launcher.setMinecraftDownloadSource('official');
     const first = await launcher.startMinecraftPreparation(holder.id, 'install');
     await entered.promise;
+    await launcher.setMinecraftDownloadSource('bmclapi');
     const queued = await launcher.startMinecraftPreparation(waiting.id, 'install');
+    await launcher.setMinecraftDownloadSource('official');
     expect(await launcher.activeMinecraftPreparations()).toMatchObject([
-      { id: first.id, phase: 'libraries' },
-      { id: queued.id, phase: 'queued' },
+      { id: first.id, phase: 'libraries', downloads: { preferred: 'official' } },
+      { id: queued.id, phase: 'queued', downloads: { preferred: 'bmclapi' } },
     ]);
     await expect(launcher.launch(holder.id)).rejects.toThrow('Wait for Minecraft preparation');
     await expect(launcher.launch(waiting.id)).rejects.toThrow('Wait for Minecraft preparation');
@@ -144,6 +148,7 @@ test('publishes preparation changes and cancels the exact queued job before shar
     expect(prepare).toHaveBeenCalledTimes(1);
     const retry = await launcher.startMinecraftPreparation(waiting.id, 'install');
     expect(retry.id).not.toBe(queued.id);
+    expect(retry.downloads.preferred).toBe('official');
     expect(await launcher.cancelMinecraftPreparation(waiting.id, queued.id)).toMatchObject({ state: 'running' });
     release.resolve();
     await ready.promise;

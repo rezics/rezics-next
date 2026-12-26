@@ -10,6 +10,7 @@ import { Progress } from '@rezics/ui/shadcn/progress';
 import { useCallback, useEffect, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { useConnection } from '../../renderer/launcher-mode';
+import { DownloadSourceChoice, type DownloadSourceApi, useDownloadSource, VerifiedDownloads } from './download-source';
 import { MinecraftLaunchProfiles, type LaunchProfileApi } from './launch-profiles';
 import type { DesktopApi } from '../../shared/desktop';
 
@@ -25,17 +26,26 @@ const phaseLabel: Record<MinecraftPreparationPhase, string> = {
   verify: 'Verifying installation…',
 };
 
-export type ReadPreparationApi = Pick<DesktopApi, 'readMinecraftPreparation' | 'cancelMinecraftPreparation'>;
+export type ReadPreparationApi = DownloadSourceApi &
+  Pick<DesktopApi, 'readMinecraftPreparation' | 'cancelMinecraftPreparation'>;
 
 export function useMinecraftPreparation(
   api: ReadPreparationApi,
   instanceId: string,
   live: MinecraftPreparation | undefined,
 ) {
+  const source = useDownloadSource(api);
   const load = useCallback(() => api.readMinecraftPreparation(instanceId), [api, instanceId]);
   const { data, error, pending, reload } = useRemote(load);
   const attempt = live ?? (data?.instanceId === instanceId ? data : null);
-  return { attempt, active: isActiveMinecraftPreparation(attempt), error: live ? undefined : error, pending, reload };
+  return {
+    source,
+    attempt,
+    active: isActiveMinecraftPreparation(attempt),
+    error: live ? undefined : error,
+    pending,
+    reload,
+  };
 }
 
 export function useMinecraftPreparations(
@@ -86,6 +96,7 @@ export function PreparationProgress({ attempt }: { attempt: MinecraftPreparation
     <div className="grid min-w-0 gap-2">
       <Pending>{preparationStatus(attempt)}</Pending>
       <ResourceProgress attempt={attempt} />
+      <VerifiedDownloads attempt={attempt} />
     </div>
   );
 }
@@ -231,7 +242,7 @@ export function MinecraftPreparationPanel({
   running: boolean;
   preparation: MinecraftPreparation | undefined;
 }) {
-  const { attempt, active, error, pending, reload } = useMinecraftPreparation(api, instanceId, preparation);
+  const { source, attempt, active, error, pending, reload } = useMinecraftPreparation(api, instanceId, preparation);
   const action = useAction();
   const online = useConnection();
   const install = attempt?.mode !== 'upgrade' ? attempt : null;
@@ -271,6 +282,8 @@ export function MinecraftPreparationPanel({
       )}
       {!online && !active && <p className="muted">Reconnect to download or verify the full installation.</p>}
       {active && attempt && <PreparationProgress attempt={attempt} />}
+      {!active && install && <VerifiedDownloads attempt={install} />}
+      <Failure error={source.error} retry={source.reload} />
       <div className="flex flex-wrap items-center gap-2">
         {active ? (
           <Button
@@ -289,12 +302,13 @@ export function MinecraftPreparationPanel({
           <Button
             variant={prepared ? 'outline' : 'default'}
             size="sm"
-            disabled={!online || running || action.pending || (pending && !attempt)}
+            disabled={!online || running || action.pending || (pending && !attempt) || source.pending || !!source.error}
             onClick={() => void action.run(() => api.startMinecraftPreparation(instanceId, mode))}
           >
             {retry ? (mode === 'repair' ? 'Retry repair' : 'Retry preparation') : startLabel}
           </Button>
         )}
+        <DownloadSourceChoice source={source} active={active} />
         {running && !active && <p className="text-sm text-muted-foreground">Close Minecraft to check its files.</p>}
       </div>
     </section>

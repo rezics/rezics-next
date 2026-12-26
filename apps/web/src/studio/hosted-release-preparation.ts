@@ -50,6 +50,7 @@ export type ReleaseState =
       progress: ReleaseProgress | null;
       pending: ReleaseRequest | null;
       selection: ReleaseSelectionState | null;
+      gamebook: { entryId: string | null; title?: string } | null;
       busy: boolean;
       running: boolean;
       error: StudioFailure | null;
@@ -87,6 +88,7 @@ export class HostedReleasePreparationVisit {
       mode: null,
       progress: null,
       pending: null,
+      gamebook: null,
       selection: null,
       busy: false,
       running: false,
@@ -173,9 +175,41 @@ export class HostedReleasePreparationVisit {
       error: null,
     });
   };
+  canChooseEntry = () => Boolean(this.options.selectionNative);
+  enableGamebook = (enabled: boolean) => {
+    if (
+      !this.idle() ||
+      this.state.kind !== 'active' ||
+      this.state.phase !== 'reviewed' ||
+      !this.options.selectionNative
+    )
+      return;
+    this.closeSelection();
+    if (!enabled) {
+      this.update({ ...this.state, gamebook: null, selection: null });
+      return;
+    }
+    const window = this.openWindow(
+      this.options.selectionNative,
+      this.state.owner,
+      this.state.review!.expectedRevisionId,
+    );
+    this.update({ ...this.state, gamebook: { entryId: null }, selection: window.snapshot() });
+    void window.load();
+  };
+  chooseEntry = (entryId: string | null) => {
+    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'reviewed' || !this.state.gamebook) return;
+    const outline = this.state.selection?.outline;
+    if (outline?.kind !== 'ready') return;
+    const chapter = outline.page.items.find((item) => item.occurrenceId === entryId);
+    if (chapter?.kind !== 'chapter' || chapter.availability !== 'available') return;
+    this.update({ ...this.state, gamebook: { entryId: chapter.occurrenceId, title: chapter.title } });
+  };
   start = async (mode: ReleaseMode = 'whole') => {
     if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'reviewed') return;
-    this.update({ ...this.state, mode });
+    if (this.state.gamebook && !this.state.gamebook.entryId) return;
+    this.closeSelection();
+    this.update({ ...this.state, mode, selection: null });
     await this.perform('start');
   };
   retry = async () => {
@@ -189,7 +223,8 @@ export class HostedReleasePreparationVisit {
     if (this.collecting()) this.selectionWindow?.toggle(occurrenceId);
   };
   loadSelectionPage = async (direction: 'next' | 'first' | 'retry') => {
-    if (!this.collecting() || this.state.kind !== 'active' || this.state.selection?.occurrenceIds.length) return;
+    if (!this.idle() || this.state.kind !== 'active' || this.state.selection?.occurrenceIds.length) return;
+    if (!this.collecting() && !(this.state.phase === 'reviewed' && this.state.gamebook)) return;
     if (direction === 'next') await this.selectionWindow?.next();
     else if (direction === 'first') await this.selectionWindow?.first();
     else await this.selectionWindow?.load();
@@ -315,23 +350,7 @@ export class HostedReleasePreparationVisit {
         return;
       }
 
-      const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
-        this.options.selectionNative,
-        this.options.source,
-        owner.viewer.accountId,
-        {
-          catalogueId: stage.locator.catalogueId,
-          revisionId: stage.sourceRevisionId,
-          kind: 'structure',
-          sourceRevisionId: null,
-        },
-        () => this.isCurrent() && this.selectionWindow === window,
-        (selection) => {
-          if (this.state.kind === 'active' && this.selectionWindow === window)
-            this.update({ ...this.state, selection });
-        },
-      );
-      this.selectionWindow = window;
+      const window = this.openWindow(this.options.selectionNative, owner, stage.sourceRevisionId);
       this.update({ ...active, owner, busy: true, selection: window.snapshot() });
       await window.load();
       if (!this.current(request)) return;
@@ -340,6 +359,26 @@ export class HostedReleasePreparationVisit {
     } finally {
       if (this.request === request) this.request = null;
     }
+  }
+
+  private openWindow(native: HostedOutlineWindowNative, owner: HostedOwnedBook, revisionId: string) {
+    const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
+      native,
+      this.options.source,
+      owner.viewer.accountId,
+      {
+        catalogueId: owner.item.catalogueId,
+        revisionId,
+        kind: 'structure',
+        sourceRevisionId: null,
+      },
+      () => this.isCurrent() && this.selectionWindow === window,
+      (selection) => {
+        if (this.state.kind === 'active' && this.selectionWindow === window) this.update({ ...this.state, selection });
+      },
+    );
+    this.selectionWindow = window;
+    return window;
   }
 
   private async perform(kind: ReleaseRequest['kind'] | 'retry') {
@@ -371,6 +410,7 @@ export class HostedReleasePreparationVisit {
                 expectedRevisionId: state.review!.expectedRevisionId,
                 expectedPublicationId: state.review!.expectedPublicationId,
                 mode: state.mode!,
+                ...(state.gamebook?.entryId ? { gamebookEntryId: state.gamebook.entryId } : {}),
               },
             };
             break;
@@ -403,7 +443,18 @@ export class HostedReleasePreparationVisit {
         this.options.locate?.(frozen.stageId);
         if (!this.current(request)) return;
       }
-      const result = await this.options.native.command(frozen, request.signal, this.options.csrfToken);
+      let result = await this.options.native.command(frozen, request.signal, this.options.csrfToken);
+      // A changed entry would activate a different game from the reviewed or resumed stage.
+      if (
+        result.ok &&
+        (frozen.kind === 'start' || state.progress) &&
+        result.value.stage.gamebookEntryId !==
+          (frozen.kind === 'start' ? frozen.body.gamebookEntryId : state.progress?.stage.gamebookEntryId)
+      )
+        result = {
+          ok: false,
+          error: { kind: 'uncertain', message: 'Could not confirm the reviewed starting chapter.' },
+        };
       if (!this.current(request)) return;
       const active = this.state as Extract<ReleaseState, { kind: 'active' }>;
       if (!result.ok) {
@@ -495,6 +546,7 @@ export class HostedReleasePreparationVisit {
         ...state,
         owner: result.value,
         phase: 'review',
+        gamebook: null,
         stageId: null,
         mode: null,
         review: null,

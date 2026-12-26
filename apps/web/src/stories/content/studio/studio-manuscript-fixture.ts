@@ -1,5 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
+import { choiceBlock } from '@rezics/narrata';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -62,12 +63,15 @@ type Scenario =
   | 'conflict'
   | 'first-save-changed'
   | 'many'
+  | 'branching'
   | 'empty'
   | 'placed'
   | 'saved'
   | 'endings'
   | 'release'
   | 'replaced'
+  | 'gamebook'
+  | 'repeated-entry'
   | 'correction'
   | 'published'
   | 'changed-outline';
@@ -75,7 +79,8 @@ type Scenario =
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const correction = scenario === 'correction' || scenario === 'replaced';
+  const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
+  const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
   let advanceFirstSave = scenario === 'first-save-changed';
@@ -132,6 +137,63 @@ async function manuscriptResponses(scenario: Scenario) {
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
+  }
+
+  if (scenario === 'branching') {
+    const body = fromPlainText(chapter.text + '\nThe conductor held out a gloved hand. “Which bank?”', 'blocks');
+    const block = choiceBlock('crossing', {
+      choicePointId: 'choice-point:' + '1'.repeat(32),
+      options: [
+        {
+          id: 'option:' + '2'.repeat(32),
+          label: 'Ask about the return ticket',
+          outcome: { kind: 'call', occurrenceId: id(903) },
+          effects: [{ key: 'tickets', op: 'add', value: 1 }],
+        },
+        {
+          id: 'option:' + '3'.repeat(32),
+          label: 'Board the ferry alone',
+          outcome: { kind: 'goto', occurrenceId: id(904) },
+          enabledIf: [{ key: 'tickets', op: 'ge', value: 1 }],
+          disabledReason: 'The conductor needs to see your ticket.',
+        },
+        { id: 'option:' + '4'.repeat(32), label: 'Stay on the pier', outcome: { kind: 'continue' } },
+      ],
+    }, 'Ask about the return ticket / Board the ferry alone / Stay on the pier');
+    const ending = fromPlainText('The river took the shape of a road.', 'blocks');
+    await save(id(73), {
+      title: chapter.title,
+      body: { ...body, doc: { type: 'doc', content: [...body.doc.content!, block, ...ending.doc.content!] } },
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+    items.push({
+      kind: 'chapter', availability: 'available', occurrenceId: id(74), parentId: null,
+      position: 0, title: chapter.title, target: target(versions.get(id(73))![0]!),
+    });
+    for (const [position, title] of ['East bank', 'West bank'].entries()) {
+      const part = id(800 + position);
+      items.push({ kind: 'part', availability: 'available', occurrenceId: part, parentId: null, position: position + 1, title, target: null });
+      const section = id(810 + position);
+      items.push({
+        kind: 'part', availability: 'available', occurrenceId: section, parentId: part,
+        position: 0, title: 'The winter service', target: null,
+      });
+      for (let offset = 0; offset < 10; offset++) {
+        const number = position * 10 + offset;
+        const documentId = id(500 + offset);
+        const title = ['First light', 'The empty booth', 'An hour on the water', 'At the landing', 'Second crossing',
+          'A lantern at dusk', 'An unsigned letter', 'The winter timetable', 'Returning', 'The last bell'][offset]!;
+        if (!versions.has(documentId)) await save(documentId, {
+          title, body: fromPlainText(title + '. The river had gone quiet.', 'blocks'),
+          licence: 'LicenseRef-rezics-terms', subjectIds: [],
+        });
+        items.push({
+          kind: 'chapter', availability: 'available', occurrenceId: id(900 + number),
+          parentId: section, position: offset, title, target: target(versions.get(documentId)![0]!),
+        });
+      }
+    }
   }
 
   if (scenario === 'endings') {
@@ -195,8 +257,10 @@ async function manuscriptResponses(scenario: Scenario) {
 
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
-  function release(selected: string[]) {
+  const entries = new Map<string, string>();
+  function release(selected: string[], gamebookEntryId?: string) {
     publicationId = id(++sequence);
+    if (gamebookEntryId) entries.set(publicationId, gamebookEntryId);
     releases.set(publicationId, {
       catalogueId,
       revisionId: publicationId,
@@ -209,13 +273,30 @@ async function manuscriptResponses(scenario: Scenario) {
   }
   if (scenario === 'release') release([id(74)]);
   if (correction) {
-    const write = (document: number, title: string, text: string) =>
-      save(id(document), {
+    const write = (document: number, title: string, text: string, interactive = false) => {
+      const body = fromPlainText(text, 'blocks');
+      const choice = choiceBlock(
+        'tickets',
+        {
+          choicePointId: 'choice-point:' + '1'.repeat(32),
+          options: [
+            {
+              id: 'option:' + '2'.repeat(32),
+              label: 'Take the midnight boat',
+              outcome: { kind: 'goto', occurrenceId: id(77) },
+            },
+            { id: 'option:' + '3'.repeat(32), label: 'Leave the tickets for someone else', outcome: { kind: 'end' } },
+          ],
+        },
+        'Take the midnight boat or leave the tickets?',
+      );
+      return save(id(document), {
         title,
-        body: fromPlainText(text, 'blocks'),
+        body: interactive ? { ...body, doc: { ...body.doc, content: [...body.doc.content!, choice] } } : body,
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
       });
+    };
     const title = 'The other bank';
     await write(76, title, 'From the far bank, the lamps looked like a string of tiny moons.');
     items.push({
@@ -228,7 +309,7 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(76))![0]!),
     });
     release([id(74), id(77)]);
-    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.');
+    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.', gamebook);
     items[0] = {
       kind: 'chapter',
       availability: 'available',
@@ -239,6 +320,10 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(73))![0]!),
     };
     headRevisionId = id(++sequence);
+    if (scenario === 'repeated-entry') {
+      items.push({ ...items[0]!, occurrenceId: id(78), position: 2 });
+      release([id(74), id(77), id(78)], id(78));
+    }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
   let lostReceipt: { key: string; revisionId: string } | undefined;
@@ -273,6 +358,16 @@ async function manuscriptResponses(scenario: Scenario) {
       if (cursor === 'remaining') return page(rows.slice(20));
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
     }
+    if (scenario === 'branching' && method === 'GET' && pathname === `${catalogue}/outline` &&
+        searchParams.get('kind') === 'structure' && searchParams.get('revisionId') === headRevisionId) {
+      const cursor = searchParams.get('cursor');
+      if (cursor && cursor !== 'west-bank') return missing();
+      return Response.json({
+        catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null,
+        items: cursor ? items.slice(20) : items.slice(0, 20),
+        nextCursor: cursor ? null : 'west-bank',
+      });
+    }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)
       return Response.json({ ...binding, items: book ? [book] : [], nextCursor: null });
@@ -287,7 +382,11 @@ async function manuscriptResponses(scenario: Scenario) {
         const frozen = releases.get(selected ?? publicationId ?? '');
         if (!frozen) return missing();
         const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
-        return Response.json(pathname === catalogue ? { catalogueId, revisionId, kind, sourceRevisionId } : frozen);
+        return Response.json(
+          pathname === catalogue
+            ? { catalogueId, revisionId, kind, sourceRevisionId, gamebookEntryId: entries.get(revisionId) }
+            : frozen,
+        );
       }
       if (searchParams.get('kind') !== 'structure' || (selected && selected !== headRevisionId)) return missing();
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
@@ -309,8 +408,18 @@ async function manuscriptResponses(scenario: Scenario) {
         body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
-      const result = release(body.occurrenceIds);
-      if (correction && key && !lostReceipt && publicationId) {
+      if (body.gamebookEntryId) {
+        const occurrenceId = body.gamebookEntryId;
+        if (!gamebook || ![id(74), id(78)].includes(occurrenceId))
+          return Response.json({ gamebook: { reason: 'empty_entry', occurrenceId } }, { status: 400 });
+        if (!body.occurrenceIds.includes(id(77)))
+          return Response.json(
+            { gamebook: { reason: 'missing_destination', occurrenceId, destinationId: id(77) } },
+            { status: 400 },
+          );
+      }
+      const result = release(body.occurrenceIds, body.gamebookEntryId);
+      if (correction && scenario !== 'repeated-entry' && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
         // Another device releases its selection before the first device recovers the receipt.
         if (scenario === 'replaced') release([id(74)]);

@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readFile, readdir, symlink, unlink, writeFile } from 'node:fs/promises';
+import { thunderstoreRoots, thunderstoreSelection } from '@rezics/launcher-contract';
+import { Instances } from '../src/instances.ts';
+import { createThunderstorePlay } from '../src/thunderstore-play.ts';
+import { mkdir, readFile, readdir, rmdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
@@ -7,30 +10,10 @@ import { ManualModAcquisition } from '../src/manual-mod-acquisition.ts';
 import { ThunderstoreProfiles, type ThunderstoreRequest } from '../src/thunderstore.ts';
 import { readZipEntry, withZipFile } from '../src/zip-read.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
+import { writeThunderstoreArchive as archive } from './fixtures/thunderstore.ts';
 
 const directories = fixtureDirectories('thunderstore-');
 afterEach(directories.cleanup);
-
-async function archive(
-  root: string,
-  pin: string,
-  files: Record<string, string>,
-  dependencies: string[] = [],
-  overrides = {},
-) {
-  const file = join(root, pin + '.zip');
-  const name = pin.split('-').at(-2);
-  const version_number = pin.split('-').at(-1);
-  const manifest = { name, version_number, dependencies, description: '', website_url: '', ...overrides };
-  const zip = new ZipFile();
-  zip.addBuffer(Buffer.from(JSON.stringify(manifest)), 'manifest.json');
-  zip.addBuffer(Buffer.from('readme'), 'README.md');
-  zip.addBuffer(Buffer.from('icon'), 'icon.png');
-  for (const [path, content] of Object.entries(files)) zip.addBuffer(Buffer.from(content), path);
-  zip.end();
-  await writeFile(file, await buffer(zip.outputStream));
-  return { pin, file };
-}
 
 function portable(directory: string) {
   return withZipFile(join(directory, 'profile.r2z'), async (zip) => {
@@ -289,4 +272,131 @@ test('Even identical defaults, flattened aliases and file-directory conflicts st
   await symlink(elsewhere, join(root, 'thunderstore'), 'junction');
   await expect(profiles.review(request)).rejects.toThrow('without links');
   expect(await readdir(elsewhere)).toEqual([]);
+});
+
+test('selecting all downloaded ZIPs still permits removing the last consumer of a shared dependency or a cycle', () => {
+  const mods = [
+    { pin: 'loader', loaderRoot: '.', dependencies: [] },
+    { pin: 'lib', dependencies: ['loader'] },
+    { pin: 'one', dependencies: ['lib'] },
+    { pin: 'two', dependencies: ['lib'] },
+    { pin: 'a', dependencies: ['b'] },
+    { pin: 'b', dependencies: ['a'] },
+  ];
+  const roots = thunderstoreRoots(
+    mods,
+    mods.map((pkg) => pkg.pin),
+  );
+  expect(roots).toHaveLength(3);
+  expect(thunderstoreSelection(mods, roots).selected.size).toBe(6);
+  expect([...thunderstoreSelection(mods, ['two']).selected].sort()).toEqual(['lib', 'loader', 'two']);
+  expect([...thunderstoreSelection(mods, []).selected]).toEqual(['loader']);
+});
+
+async function playable() {
+  const root = await directories.create();
+  const folder = await directories.create();
+  const executable = join(folder, 'Harbor.exe');
+  await mkdir(join(folder, 'Harbor_Data'));
+  await writeFile(executable, 'game', { mode: 0o700 });
+  const instances = new Instances(root);
+  const { id } = await instances.local({ kind: 'local', name: 'Harbor', executable });
+  const profiles = new ThunderstoreProfiles(root);
+  const loader = await archive(root, 'Team-BepInExPack-5.4.0', {
+    'winhttp.dll': 'proxy',
+    'doorstop_config.ini': 'config',
+    'BepInEx/core/BepInEx.dll': 'core',
+    'start_game.sh': 'other platform',
+  });
+  const mod = await archive(root, 'Team-Fog-1.0.0', { 'fog.dll': 'mod' }, [loader.pin]);
+  const optional = await archive(root, 'Other-Radar-1.0.1', { 'radar.dll': 'radar' }, [loader.pin]);
+  const key = { community: 'harbor', profile: 'weekend' };
+  const input = { ...key, packages: [{ ...loader, loaderRoot: '.' }, mod, optional], roots: [mod.pin, optional.pin] };
+  const review = await profiles.review(input);
+  await profiles.apply(input, review.revision);
+  const restart = () => createThunderstorePlay(root, instances, async (id, run) => run(await instances.find(id)));
+  const play = restart();
+  const selection = { ...key, roots: [mod.pin] };
+  const check = await play.api.review(id, selection);
+  return { folder, executable, id, selection, check, play, instances, restart };
+}
+
+test('Play requires the reviewed executable and exact setup, and never overwrites an existing loader', async () => {
+  const { folder, executable, id, selection, check, play, instances } = await playable();
+  expect(check.selection?.enabled).toBe(2);
+  expect(check.skipped).toEqual(['start_game.sh']);
+  expect(check.files.some((file) => file.path.includes('radar.dll'))).toBe(false);
+  await writeFile(executable, 'new build');
+  await expect(play.api.apply(id, selection, check.revision)).rejects.toThrow('changed');
+  const fresh = await play.api.review(id, selection);
+  const game = await play.api.apply(id, selection, fresh.revision);
+  const instance = await instances.find(id);
+  await expect(play.beforePlay(instance, null)).rejects.toThrow('changed');
+  const foreign = join(folder, 'winhttp.dll');
+  await writeFile(foreign, 'another loader');
+  await expect(play.beforePlay(instance, game.modProfile!.revision)).rejects.toThrow('Mod profiles');
+  expect(await play.api.pending(id)).toBe(false);
+  const original = await play.api.review(id, null);
+  expect((await play.api.apply(id, null, original.revision)).modProfile).toBeUndefined();
+  expect(await readFile(foreign, 'utf8')).toBe('another loader');
+  // Protected play rejects private folders anywhere under the mapped game directory.
+  expect((await readdir(folder)).some((name) => name.startsWith('.rezics-'))).toBeFalse();
+});
+
+test('returning to original preserves the last choice for this installation without granting Play', async () => {
+  const { id, selection, check, play, instances, restart } = await playable();
+  await play.api.apply(id, selection, check.revision);
+  const original = await play.api.review(id, null);
+  await play.api.apply(id, null, original.revision);
+  const reopened = restart();
+  const key = { community: selection.community, profile: selection.profile };
+  expect((await reopened.api.profile(id, key)).previousRoots).toEqual(selection.roots);
+  const game = await instances.find(id);
+  expect(game.modProfile).toBeUndefined();
+  await reopened.beforePlay(game, null);
+  expect(await reopened.api.pending(id)).toBeFalse();
+  const executable = join(await directories.create(), 'another.exe');
+  await writeFile(executable, 'other');
+  const other = await instances.local({ kind: 'local', name: 'Other', executable });
+  expect((await reopened.api.profile(other.id, key)).previousRoots).toBeUndefined();
+});
+
+test('a missing save folder still belongs to its archived registration during setup', async () => {
+  const { folder, id, selection, check, play, instances } = await playable();
+  const saveDirectory = join(folder, 'BepInEx');
+  await mkdir(saveDirectory);
+  const executable = join(await directories.create(), 'other.exe');
+  await writeFile(executable, 'game');
+  const other = await instances.local({ kind: 'local', name: 'Other', executable, saveDirectory });
+  await instances.setLocalGameArchived(other.id, true, async () => {});
+  await rmdir(saveDirectory);
+  await expect(play.api.apply(id, selection, check.revision)).rejects.toThrow('Another game or save folder');
+  expect((await instances.find(id)).modProfile).toBeUndefined();
+});
+
+test('restart recovers the owned BepInEx directory and generated settings while preserving an unrelated replacement', async () => {
+  const { folder, id, selection, check, play, instances, restart } = await playable();
+  const game = await play.api.apply(id, selection, check.revision);
+  const instance = await instances.find(id);
+  await play.beforePlay(instance, game.modProfile!.revision);
+  const path = 'BepInEx/config/player.cfg';
+  await mkdir(join(folder, 'BepInEx/config'), { recursive: true });
+  await writeFile(join(folder, path), 'custom');
+  const loader = join(folder, 'winhttp.dll');
+  await unlink(loader);
+  await writeFile(loader, 'unrelated');
+  const after = restart();
+  await expect(after.api.recover(id)).rejects.toThrow('preserve');
+  expect(await readFile(loader, 'utf8')).toBe('unrelated');
+  expect(await after.api.pending(id)).toBe(true);
+  await unlink(loader);
+  expect(await after.api.recover(id)).toBe(true);
+  expect(await after.api.recover(id)).toBe(false);
+  const next = await after.api.review(id, selection);
+  expect(next.files.find((file) => file.path === path)?.action).toBe('session');
+  expect(await readFile(join(next.runtime!, path), 'utf8')).toBe('custom');
+  expect(await readdir(folder)).not.toContain('BepInEx');
+  await writeFile(join(next.runtime!, 'BepInEx/plugins/unreviewed.dll'), 'unknown');
+  await expect(after.beforePlay(instance, game.modProfile!.revision)).rejects.toThrow('Mod profiles');
+  expect(await readdir(folder)).not.toContain('winhttp.dll');
 });

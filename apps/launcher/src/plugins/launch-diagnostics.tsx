@@ -29,6 +29,7 @@ const recoveryPanels: Record<
   account: { panel: 'overview', label: 'Open Minecraft accounts', focus: 'minecraft-account' },
   settings: { panel: 'settings', label: 'Open instance settings', focus: 'minecraft-settings-heading' },
   mods: { panel: 'mods', label: 'Open mods', focus: 'minecraft-mods-target' },
+  thunderstore: { panel: 'thunderstore', label: 'Open mod profiles', focus: 'mod-profiles' },
   packs: { panel: 'packs', label: 'Open packs', focus: 'minecraft-packs-heading' },
   repair: { panel: 'overview', label: 'Open installation', focus: 'minecraft-preparation-heading' },
   'open-source-repair': { panel: 'logs', label: 'Go to game repair', focus: 'open-source-repair' },
@@ -60,6 +61,8 @@ function recoveryPanel(instance: Instance, action: LaunchIssue['action'] | undef
     if (destination === 'settings') return { panel: 'settings', label: 'Review settings', focus: 'vn-game-settings' };
   }
   if (!action || action === 'none' || action === 'presets') return;
+  if (action === 'thunderstore')
+    return instance.kind === 'local' && !instance.openSource ? recoveryPanels[action] : undefined;
   if (action === 'open-source-repair') return instance.openSource ? recoveryPanels[action] : undefined;
   if (action === 'saves' || instance.kind === 'minecraft') return recoveryPanels[action];
 }
@@ -71,6 +74,7 @@ const issueLabel: Record<LaunchIssue['kind'], string> = {
   installation: 'Installation',
   mods: 'Mods',
   modpack: 'Modpack',
+  thunderstore: 'BepInEx profile',
   saves: 'Save restore',
   executable: 'Game executable',
   'open-source-game': 'Open-source game files',

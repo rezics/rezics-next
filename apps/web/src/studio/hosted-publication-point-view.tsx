@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { GamebookReleaseError } from './gamebook-release-view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { HostedPointOccurrence, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
@@ -517,7 +518,13 @@ export function HostedPublicationPointView({
             </h2>
             {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
             {phase === 'uncertain' ? <p role="alert">{m.studio_workspace_failure_uncertain({}, options)}</p> : null}
-            {phase === 'rejected' ? (
+            {phase === 'rejected' && state.error?.gamebook ? (
+              <GamebookReleaseError
+                locale={locale}
+                problem={state.error.gamebook}
+                title={(id) => (state.chapter?.item.occurrenceId === id ? state.chapter.item.title : undefined)}
+              />
+            ) : phase === 'rejected' ? (
               <p role="alert">
                 {manuscript
                   ? m.studio_point_manuscript_unavailable({}, options)

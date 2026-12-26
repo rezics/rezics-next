@@ -1,6 +1,7 @@
 import { SteamShortcuts } from './steam-shortcuts.ts';
 import { InstallationLocks, type InstallationLease } from './installation-locks.ts';
 import { ManualModAcquisition } from './manual-mod-acquisition.ts';
+import { createThunderstorePlay } from './thunderstore-play.ts';
 import { ThunderstoreProfiles } from './thunderstore.ts';
 import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
@@ -135,6 +136,7 @@ export type Launcher = LauncherApi & {
   steamShortcuts: SteamShortcuts;
   manualMods: ManualModAcquisition;
   thunderstore: ThunderstoreProfiles;
+  thunderstorePlay: ReturnType<typeof createThunderstorePlay>['api'];
   localCloudHistory(id: string): ReturnType<Saves['localCloudHistory']>;
   checkLocalCloudFolder(id: string, revision: string): Promise<void>;
   exportLocalCloudSnapshot(
@@ -207,6 +209,7 @@ export type Launcher = LauncherApi & {
   waitForGameWork(): Promise<void>;
   waitForPreparationWork(): Promise<void>;
   subscribe(listener: (session: Session | null) => void): () => void;
+  subscribeMinecraftDownloadSource(listener: () => void): () => void;
   subscribeMinecraftSignIn(listener: () => void): () => void;
   subscribeMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
   subscribeAutomaticBackup(listener: (id: string, status: AutomaticBackupStatus) => void): () => void;
@@ -289,10 +292,11 @@ export {
   type GamePackRequest,
   type GamePackTarget,
 } from './game-packs.ts';
-export { packExtension, validateExtensionFile } from './extensions/registry.ts';
+export { packExtension, readBounded, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
 export type { SteamShortcutRequest, SteamShortcutPreview } from './steam-shortcuts.ts';
-export type { ManualModRequirement, ManualModStatus } from './manual-mod-acquisition.ts';
+export { thunderstorePage } from './thunderstore-share.ts';
+export { ManualModError, type ManualModRequirement, type ManualModStatus } from './manual-mod-acquisition.ts';
 export type { ThunderstoreRequest, ThunderstoreReview } from './thunderstore.ts';
 export type { LoaderRequest } from './extensions/mods.ts';
 
@@ -329,6 +333,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const {
     minecraft: {
       auth,
+      downloadSource,
       versions: minecraftVersions,
       game: minecraft,
       mods: minecraftMods,
@@ -413,6 +418,34 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const novelPresets = createVisualNovelPresets(root, instances, locks, closed);
   let contributedPanels: OverlayPanel[] = [];
   let loaderScripts = new AbortController();
+  function withClosedGame<T>(id: string, run: (game: StoredInstance) => Promise<T>) {
+    return locks.run('session', () =>
+      locks.run(instanceLock(id), () =>
+        locks.run('save-folders', async () => {
+          closed(id);
+          const game = await instances.find(id);
+          if (session && game.kind === 'local') {
+            const active = await instances.find(session.instanceId);
+            if (
+              active.kind !== 'minecraft' &&
+              pathOverlaps(resolve(active.executable, '..'), resolve(game.executable, '..'))
+            ) {
+              throw new Error('Close the game sharing this installation before managing mods.');
+            }
+          }
+          return reservations.use(game, await savePaths(game), () => run(game));
+        }),
+      ),
+    );
+  }
+
+  const profiles = createThunderstorePlay(
+    root,
+    instances,
+    withClosedGame,
+    options.linuxRenameDirectory,
+    (id) => session?.instanceId === id || automaticBackups.has(id),
+  );
   const workbench = new Workbench({
     catalogUrl: options.catalogUrl,
     profile: root,
@@ -421,6 +454,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     find: (id) => instances.find(id),
     // The workbench holds session, instance and save-folder locks through review and commit.
     async planSave(game, folder) {
+      if (game.modProfile) throw new Error('Choose Original game in Mod profiles before changing the save folder.');
       const settings = await localGames.settings(game.id);
       if (session) {
         const active = await lockedGameFolders(session);
@@ -441,24 +475,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
       };
     },
     withClosedGame: (id, run) =>
-      locks.run('session', () =>
-        locks.run(instanceLock(id), () =>
-          locks.run('save-folders', async () => {
-            closed(id);
-            const game = await instances.find(id);
-            if (session && game.kind === 'local') {
-              const active = await instances.find(session.instanceId);
-              if (
-                active.kind !== 'minecraft' &&
-                pathOverlaps(resolve(active.executable, '..'), resolve(game.executable, '..'))
-              ) {
-                throw new Error('Close the game sharing this installation before managing mods.');
-              }
-            }
-            return reservations.use(game, await savePaths(game), () => run(game));
-          }),
-        ),
-      ),
+      withClosedGame(id, async (game) => {
+        await profiles.requireRecovered(game);
+        return run(game);
+      }),
     refreshPanels: () =>
       locks.run('session', async () => {
         const current = session;
@@ -710,7 +730,18 @@ export function createLauncher(options: LauncherOptions): Launcher {
     loaderScripts = new AbortController();
     return trackGameWork(
       withLaunchLocks(id, async (instance) => {
-        const lease = await reservations.acquire(instance, await savePaths(instance), 'run');
+        const reservation = await reservations.acquire(instance, await savePaths(instance), 'run');
+        // Keep the installation reserved through process tracking, save backup and loader cleanup.
+        // A failed cleanup keeps its journal and the recovery claim for this instance.
+        const lease: InstallationLease = {
+          ...reservation,
+          async release() {
+            // An interrupted loader has its own journal and recovery UI. It does not change
+            // the outcome of the save backup or replace the original launch failure.
+            await profiles.recover(instance).catch(() => {});
+            await reservation.release();
+          },
+        };
         runningLease = lease;
         try {
           return await launch(instance);
@@ -978,6 +1009,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   }
 
   const preparation = createMinecraftPreparation({
+    readDownloadSource: downloadSource.read,
     directory: (id) => instances.directory(id),
     withInstance: (id, work) => locks.run(instanceLock(id), work),
     async recoverCommitted(status) {
@@ -1170,6 +1202,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       subscriptions.add(listener);
       return () => subscriptions.delete(listener);
     },
+    subscribeMinecraftDownloadSource: downloadSource.subscribe,
     subscribeMinecraftSignIn: (listener) => auth.subscribeSignIn(listener),
     subscribeMinecraftPreparation: preparation.subscribe,
     subscribeLaunchReport: diagnostics.subscribe,
@@ -1186,6 +1219,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     ),
     manualMods,
     thunderstore: new ThunderstoreProfiles(root, options.linuxRenameDirectory, manualMods),
+    thunderstorePlay: profiles.api,
     minecraftFolders: new MinecraftFolders(root, instances, minecraftVersions),
     visualNovelJournal: new VisualNovelJournalStore(
       root,
@@ -1251,6 +1285,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       locks.run(instanceLock(id), () =>
         instances.setLocalGameArchived(id, archived, async (instance) => {
           closed(id);
+          await profiles.requireRecovered(instance);
           await withSaveFolders(savesFor(instance), instance, true, async () => {});
         }),
       ),
@@ -1265,6 +1300,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
       locks.run(instanceLock(id), async () => {
         closed(id);
         const { current, next, pathsChanged } = await localGames.edit(id, patch, revision);
+        await profiles.requireRecovered(current);
+        if (current.modProfile && pathsChanged)
+          throw new Error('Choose Original game in Mod profiles before moving the game or its saves.');
         const persist = () => instances.write(next);
         return pathsChanged ? withSaveFolders(savesFor(current), current, true, persist) : persist();
       }),
@@ -1512,6 +1550,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return modrinthPacks.export(instances.directory(id), instances.gamePath(id), destination);
       });
     },
+    readMinecraftDownloadSource: downloadSource.read,
+    setMinecraftDownloadSource: downloadSource.set,
     async prepareMinecraft(id) {
       await editMinecraftInstance(id, () => preparation.start(id, 'install'));
       const result = await preparation.wait(id);
@@ -1610,8 +1650,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return Promise.reject(new Error('Choose a supported game tracking mode.'));
       }
       return startGame(id, async (instance) => {
-        if (setupRevision !== undefined && instance.kind !== 'visual-novel')
-          throw new Error('Choose a visual novel for this launch setup.');
+        if (
+          setupRevision !== undefined &&
+          (instance.kind === 'minecraft' ||
+            instance.openSource ||
+            (setupRevision === null && instance.kind !== 'local'))
+        )
+          throw new Error('Choose an imported game for this launch setup.');
         if (mode && (instance.kind === 'minecraft' || instance.openSource)) {
           throw new Error('Choose an imported local game or visual novel for launcher tracking.');
         }
@@ -1663,6 +1708,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
             .catch(() => {
               throw new LaunchFailure(launchIssues.saves);
             });
+          await profiles.recover(instance).catch(() => {
+            throw new LaunchFailure(launchIssues.thunderstore);
+          });
           await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
           if (instance.kind === 'minecraft' && !instance.installation) {
             throw new LaunchFailure({
@@ -1743,13 +1791,16 @@ export function createLauncher(options: LauncherOptions): Launcher {
             try {
               if (instance.openSource) await openSource.verify(instance);
               const preset =
-                instance.kind === 'visual-novel' ? await novelPresets.launch(instance, setupRevision) : undefined;
+                instance.kind === 'visual-novel'
+                  ? await novelPresets.launch(instance, setupRevision ?? undefined)
+                  : undefined;
               const args =
                 preset?.args ??
                 (instance.kind === 'local' && !instance.openSource ? await localGames.launchArguments(instance) : []);
               if (instance.kind === 'visual-novel') novelSession = preset?.session ?? { kind: 'direct' };
               const executable = preset?.executable ?? instance.executable;
               const cwd = preset?.workingDirectory ?? instance.workingDirectory;
+              await profiles.beforePlay(instance, setupRevision);
               await runningLease?.verify();
               if (mode) {
                 const observation = await handoff.start(
@@ -1823,6 +1874,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
       return withLaunchLocks(
         id,
         async (instance) => {
+          await profiles.requireRecovered(instance);
+          if (instance.modProfile)
+            throw protectedFailure('Choose Original game in Mod profiles before protected play.');
           await workbench.recoverModsForPlay(instance, () => instances.localGameLocations(signal), 'review');
           return reviewProtectedGame(root, instances, instance, signal);
         },
@@ -1846,6 +1900,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
               throw new LaunchFailure(launchIssues.saves);
             });
           await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
+          await profiles.requireRecovered(instance);
+          if (instance.modProfile)
+            throw protectedFailure('Choose Original game in Mod profiles before protected play.');
           const review = await confirmProtectedGame(root, instances, instance, revision);
           const plan = await prepareProtectedGame(review, network, sessionId);
           let observation: GameObservation;

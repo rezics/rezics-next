@@ -1,6 +1,8 @@
+import { steamShortcuts } from './steam';
+import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
-import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
+import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
 
@@ -20,7 +22,7 @@ function signal<T>() {
 }
 
 function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
-  let library = libraryFor(profile);
+  let library = structuredClone(libraryFor(profile));
   const installed = signal<readonly string[] | undefined>();
   const imports =
     profile === 'empty' || profile === 'welcome'
@@ -30,6 +32,8 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
         )
       : undefined;
   const sessions = signal<Session | null>();
+  const sourceChanged = signal<void>();
+  let source: MinecraftDownloadSource = 'official';
   const overlays = signal<OverlayStatus>();
   const preferences = signal<OverlayPreferences>();
   let overlay: OverlayPreferences = { enabled: true, shortcut: 'ctrl-shift-space' };
@@ -72,6 +76,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   const api: Partial<DesktopApi> = {
     ...journalsFor(() => library, false),
     ...presetFixture(),
+    ...steamShortcuts(instance, profile === 'steam-changed'),
     ...imports?.api,
     onInstalledChanged: installed.subscribe,
     listCreativeTools: async () => [],
@@ -124,9 +129,21 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
           : { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
+    ...modProfiles(
+      instance,
+      () => installed.publish(undefined),
+      profile === 'mod-profiles' ? 'ready' : profile === 'mod-recovery' ? 'recovery' : 'empty',
+    ),
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
+    readMinecraftDownloadSource: async () => source,
+    setMinecraftDownloadSource: async (value) => {
+      source = value;
+      sourceChanged.publish();
+      return value;
+    },
+    onMinecraftDownloadSourceChanged: sourceChanged.subscribe,
     readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
     minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
     readMinecraftSignIn: async () => ({ state: 'idle' }),
@@ -138,6 +155,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],

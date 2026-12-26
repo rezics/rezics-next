@@ -38,6 +38,7 @@ export type PublicationPointState =
   | Readonly<{
       kind: 'active';
       owner: HostedOwnerBook;
+      gamebookEntryId?: string | null;
       observation: number;
       phase: Phase;
       operation: 'publish' | 'replace';
@@ -446,7 +447,11 @@ export class HostedPublicationPointVisit {
             metadata.value,
             this.isCurrent,
           );
-          this.update({ ...(this.state as Active), publication });
+          this.update({
+            ...(this.state as Active),
+            publication,
+            gamebookEntryId: metadata.value.gamebookEntryId ?? null,
+          });
           await Promise.all([draft.load(), publication.load()]);
           if (this.current(request)) this.update({ ...(this.state as Active), phase: 'idle' });
           return;
@@ -567,6 +572,13 @@ export class HostedPublicationPointVisit {
         if (!this.current(request)) return;
         if (!metadata.ok) {
           this.update({ ...(this.state as Active), readbackError: metadata.error });
+          return;
+        }
+        if ((metadata.value.gamebookEntryId ?? null) !== (state.gamebookEntryId ?? null)) {
+          this.update({
+            ...state,
+            readbackError: { kind: 'unavailable', message: 'Could not confirm the published starting chapter.' },
+          });
           return;
         }
         publication = new HostedOutlineWindow(

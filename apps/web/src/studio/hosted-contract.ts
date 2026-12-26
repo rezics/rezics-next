@@ -98,6 +98,7 @@ export const hostedRevise = v.strictObject({ expectedRevisionId: hostedId, place
 export const hostedPublish = v.strictObject({
   expectedRevisionId: hostedId,
   expectedPublicationId: nullableId,
+  gamebookEntryId: v.exactOptional(hostedId),
   occurrenceIds: v.pipe(
     v.array(hostedId),
     v.maxLength(512),
@@ -119,7 +120,13 @@ const revision = {
   kind: v.picklist(['structure', 'publication']),
   sourceRevisionId: nullableId,
 };
-export const hostedRevision = v.strictObject(revision);
+export const hostedRevision = v.pipe(
+  v.strictObject({ ...revision, gamebookEntryId: v.exactOptional(hostedId) }),
+  v.check(
+    ({ catalogueId, kind, gamebookEntryId }) =>
+      !gamebookEntryId || (kind === 'publication' && routeBytes(catalogueId) === routeBytes(gamebookEntryId)),
+  ),
+);
 /** Shared body-free occurrence wire for children and the private author preorder stream. */
 function outlinePage(maxPosition: number) {
   const slot = { ...address, position: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(maxPosition)) };

@@ -103,6 +103,7 @@ export const HostedMoveDraftPointSchema = t.Object(
 );
 export const HostedPublishSchema = t.Object(
   {
+    gamebookEntryId: t.Optional(HostedIdSchema),
     expectedRevisionId: HostedIdSchema,
     expectedPublicationId: nullableId,
     occurrenceIds: t.Array(HostedIdSchema, { maxItems: HOSTED_PLACEMENT_LIMIT, uniqueItems: true }),
@@ -141,7 +142,10 @@ const revision = {
   kind: t.Union([t.Literal('structure'), t.Literal('publication')]),
   sourceRevisionId: nullableId,
 };
-export const HostedRevisionSchema = t.Object({ ...revision, title: t.Optional(t.String({ maxLength: 512 })) }, closed);
+export const HostedRevisionSchema = t.Object(
+  { ...revision, title: t.Optional(t.String({ maxLength: 512 })), gamebookEntryId: t.Optional(HostedIdSchema) },
+  closed,
+);
 const occurrence = t.Union([
   t.Object(
     { ...address, kind: t.Union([t.Literal('part'), t.Literal('chapter')]), availability: t.Literal('unavailable') },

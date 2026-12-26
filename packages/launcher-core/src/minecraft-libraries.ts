@@ -18,11 +18,9 @@ export async function installMinecraftLibraries(
     .filter(({ download }) => download.sha1)
     .map(({ download }) => {
       const artifact = download.path.split('/').map(encodeURIComponent).join('/');
-      return downloads.install(
-        download,
-        folder.getLibraryByPath(download.path),
-        centralRepositories.map((repository) => repository + artifact),
-      );
+      return downloads.install(download, folder.getLibraryByPath(download.path), {
+        fallbacks: centralRepositories.map((repository) => repository + artifact),
+      });
     });
   const legacy = libraries.filter(({ download }) => !download.sha1);
   if (legacy.length) work.push(downloads.installFiles(resolveLibraryInstallFiles(legacy, folder)));

@@ -1090,6 +1090,278 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             };
         };
     };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                "application-data": {
+                    "game-saves": {
+                        ":gameKey": {
+                            put: {
+                                body: {
+                                    expectedRevision: number;
+                                    generation: number;
+                                    value: {
+                                        slots: {
+                                            name: string;
+                                            data: string;
+                                        }[];
+                                    } | null;
+                                };
+                                params: {
+                                    accountId: string;
+                                    gameKey: string;
+                                };
+                                query: unknown;
+                                headers: {
+                                    'idempotency-key': string;
+                                };
+                                response: {
+                                    200: {
+                                        generation: number;
+                                        revision: number;
+                                    };
+                                    400: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    401: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    403: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    409: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    410: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                        effect_status: "applied";
+                                    };
+                                    413: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    422: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    503: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                };
+                                error: never;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                gamebooks: {
+                    ":catalogueId": {
+                        saves: {
+                            ":releaseId": {
+                                get: {
+                                    body: unknown;
+                                    params: {
+                                        accountId: string;
+                                        catalogueId: string;
+                                        releaseId: string;
+                                    };
+                                    query: {
+                                        step?: number;
+                                    };
+                                    headers: unknown;
+                                    response: {
+                                        200: {
+                                            count: number;
+                                            cursor: number;
+                                            generation: number;
+                                            revision: number;
+                                            writable: boolean;
+                                            lastRelease: string | null;
+                                            first: number;
+                                            visits: {
+                                                parent: number;
+                                                selected: string[];
+                                                position: {
+                                                    occurrenceId: string;
+                                                    point: number;
+                                                };
+                                                returns: {
+                                                    occurrenceId: string;
+                                                    point: number;
+                                                }[];
+                                                counters: {
+                                                    key: string;
+                                                    value: number;
+                                                }[];
+                                                ended: boolean;
+                                            }[];
+                                        };
+                                        400: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        401: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        403: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        409: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        410: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                            effect_status: "applied";
+                                        };
+                                        413: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        422: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        503: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                    };
+                                    error: never;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
@@ -1113,10 +1385,11 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     schemas: {};
     response: {};
     error: [];
-}, "put", "/v1/accounts/:accountId/application-data/game-saves/:gameKey", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+}, "put", "/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
     params: import("typebox").TObject<{
         accountId: import("typebox").TString;
-        gameKey: import("typebox").TString;
+        catalogueId: import("typebox").TString;
+        releaseId: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{
         'idempotency-key': import("typebox").TString;
@@ -1127,36 +1400,87 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             vendor: string;
             types: {
                 input: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
                 output: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
                 issues?: never;
             } | {
@@ -1166,25 +1490,59 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{
-                    expectedRevision: import("typebox").TInteger;
-                    generation: import("typebox").TInteger;
-                    value: import("typebox").TUnion<[import("typebox").TObject<{
-                        slots: import("typebox").TArray<import("typebox").TObject<{
-                            name: import("typebox").TString;
-                            data: import("typebox").TString;
-                        }>>;
-                    }>, import("typebox").TNull]>;
+                input: () => import("typebox").TUnsafe<{
+                    generation: number;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 }>;
-                output: () => import("typebox").TObject<{
-                    expectedRevision: import("typebox").TInteger;
-                    generation: import("typebox").TInteger;
-                    value: import("typebox").TUnion<[import("typebox").TObject<{
-                        slots: import("typebox").TArray<import("typebox").TObject<{
-                            name: import("typebox").TString;
-                            data: import("typebox").TString;
-                        }>>;
-                    }>, import("typebox").TNull]>;
+                output: () => import("typebox").TUnsafe<{
+                    generation: number;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 }>;
             };
         };
@@ -1302,14 +1660,14 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        200: import("typebox").TObject<{
-            generation: import("typebox").TInteger;
-            revision: import("typebox").TInteger;
+        200: import("typebox").TUnsafe<{
+            generation: number;
+            revision: number;
         }>;
     };
     detail: {
         operationId: string;
-        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
+        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write" | "progress_session:read" | "progress_session:update";
         'x-authority-anchor': string;
         'x-authority-resource-types': string[];
         'x-exposure': string;
@@ -1323,7 +1681,7 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         }>;
         'x-body-limit'?: number;
     };
-}, {}, "/v1/accounts/:accountId/application-data/game-saves/:gameKey">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (ctx: {
+}, {}, "/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (ctx: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -1523,7 +1881,8 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
             accountId: import("typebox").TString;
-            gameKey: import("typebox").TString;
+            catalogueId: import("typebox").TString;
+            releaseId: import("typebox").TString;
         }>;
         headers: import("typebox").TObject<{
             'idempotency-key': import("typebox").TString;
@@ -1534,36 +1893,87 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 vendor: string;
                 types: {
                     input: {
-                        expectedRevision: number;
                         generation: number;
-                        value: {
-                            slots: {
-                                name: string;
-                                data: string;
-                            }[];
-                        } | null;
+                        expectedRevision: number;
+                        change: {
+                            kind: "visit";
+                            visit: {
+                                parent: number;
+                                selected: string[];
+                                position: {
+                                    occurrenceId: string;
+                                    point: number;
+                                };
+                                returns: {
+                                    occurrenceId: string;
+                                    point: number;
+                                }[];
+                                counters: {
+                                    key: string;
+                                    value: number;
+                                }[];
+                                ended: boolean;
+                            };
+                        } | {
+                            kind: "revisit";
+                            step: number;
+                        };
                     };
                     output: {
-                        expectedRevision: number;
                         generation: number;
-                        value: {
-                            slots: {
-                                name: string;
-                                data: string;
-                            }[];
-                        } | null;
+                        expectedRevision: number;
+                        change: {
+                            kind: "visit";
+                            visit: {
+                                parent: number;
+                                selected: string[];
+                                position: {
+                                    occurrenceId: string;
+                                    point: number;
+                                };
+                                returns: {
+                                    occurrenceId: string;
+                                    point: number;
+                                }[];
+                                counters: {
+                                    key: string;
+                                    value: number;
+                                }[];
+                                ended: boolean;
+                            };
+                        } | {
+                            kind: "revisit";
+                            step: number;
+                        };
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        expectedRevision: number;
                         generation: number;
-                        value: {
-                            slots: {
-                                name: string;
-                                data: string;
-                            }[];
-                        } | null;
+                        expectedRevision: number;
+                        change: {
+                            kind: "visit";
+                            visit: {
+                                parent: number;
+                                selected: string[];
+                                position: {
+                                    occurrenceId: string;
+                                    point: number;
+                                };
+                                returns: {
+                                    occurrenceId: string;
+                                    point: number;
+                                }[];
+                                counters: {
+                                    key: string;
+                                    value: number;
+                                }[];
+                                ended: boolean;
+                            };
+                        } | {
+                            kind: "revisit";
+                            step: number;
+                        };
                     };
                     issues?: never;
                 } | {
@@ -1573,25 +1983,59 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                     }[];
                 };
                 jsonSchema: {
-                    input: () => import("typebox").TObject<{
-                        expectedRevision: import("typebox").TInteger;
-                        generation: import("typebox").TInteger;
-                        value: import("typebox").TUnion<[import("typebox").TObject<{
-                            slots: import("typebox").TArray<import("typebox").TObject<{
-                                name: import("typebox").TString;
-                                data: import("typebox").TString;
-                            }>>;
-                        }>, import("typebox").TNull]>;
+                    input: () => import("typebox").TUnsafe<{
+                        generation: number;
+                        expectedRevision: number;
+                        change: {
+                            kind: "visit";
+                            visit: {
+                                parent: number;
+                                selected: string[];
+                                position: {
+                                    occurrenceId: string;
+                                    point: number;
+                                };
+                                returns: {
+                                    occurrenceId: string;
+                                    point: number;
+                                }[];
+                                counters: {
+                                    key: string;
+                                    value: number;
+                                }[];
+                                ended: boolean;
+                            };
+                        } | {
+                            kind: "revisit";
+                            step: number;
+                        };
                     }>;
-                    output: () => import("typebox").TObject<{
-                        expectedRevision: import("typebox").TInteger;
-                        generation: import("typebox").TInteger;
-                        value: import("typebox").TUnion<[import("typebox").TObject<{
-                            slots: import("typebox").TArray<import("typebox").TObject<{
-                                name: import("typebox").TString;
-                                data: import("typebox").TString;
-                            }>>;
-                        }>, import("typebox").TNull]>;
+                    output: () => import("typebox").TUnsafe<{
+                        generation: number;
+                        expectedRevision: number;
+                        change: {
+                            kind: "visit";
+                            visit: {
+                                parent: number;
+                                selected: string[];
+                                position: {
+                                    occurrenceId: string;
+                                    point: number;
+                                };
+                                returns: {
+                                    occurrenceId: string;
+                                    point: number;
+                                }[];
+                                counters: {
+                                    key: string;
+                                    value: number;
+                                }[];
+                                ended: boolean;
+                            };
+                        } | {
+                            kind: "revisit";
+                            step: number;
+                        };
                     }>;
                 };
             };
@@ -1709,14 +2153,14 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                     code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
                 }>>>;
             }>;
-            200: import("typebox").TObject<{
-                generation: import("typebox").TInteger;
-                revision: import("typebox").TInteger;
+            200: import("typebox").TUnsafe<{
+                generation: number;
+                revision: number;
             }>;
         };
         detail: {
             operationId: string;
-            'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
+            'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write" | "progress_session:read" | "progress_session:update";
             'x-authority-anchor': string;
             'x-authority-resource-types': string[];
             'x-exposure': string;
@@ -1730,7 +2174,7 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             }>;
             'x-body-limit'?: number;
         };
-    }, {}, "/v1/accounts/:accountId/application-data/game-saves/:gameKey">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    }, {}, "/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
@@ -1756,19 +2200,37 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     request: Request;
     store: {};
     body: {
-        expectedRevision: number;
         generation: number;
-        value: {
-            slots: {
-                name: string;
-                data: string;
-            }[];
-        } | null;
+        expectedRevision: number;
+        change: {
+            kind: "visit";
+            visit: {
+                parent: number;
+                selected: string[];
+                position: {
+                    occurrenceId: string;
+                    point: number;
+                };
+                returns: {
+                    occurrenceId: string;
+                    point: number;
+                }[];
+                counters: {
+                    key: string;
+                    value: number;
+                }[];
+                ended: boolean;
+            };
+        } | {
+            kind: "revisit";
+            step: number;
+        };
     };
     query: Record<string, string | undefined>;
     params: {
         accountId: string;
-        gameKey: string;
+        catalogueId: string;
+        releaseId: string;
     };
     headers: {
         'idempotency-key': string;
@@ -1796,7 +2258,8 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
 }>, {
     params: import("typebox").TObject<{
         accountId: import("typebox").TString;
-        gameKey: import("typebox").TString;
+        catalogueId: import("typebox").TString;
+        releaseId: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{
         'idempotency-key': import("typebox").TString;
@@ -1807,36 +2270,87 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             vendor: string;
             types: {
                 input: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
                 output: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
-                    expectedRevision: number;
                     generation: number;
-                    value: {
-                        slots: {
-                            name: string;
-                            data: string;
-                        }[];
-                    } | null;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 };
                 issues?: never;
             } | {
@@ -1846,25 +2360,59 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{
-                    expectedRevision: import("typebox").TInteger;
-                    generation: import("typebox").TInteger;
-                    value: import("typebox").TUnion<[import("typebox").TObject<{
-                        slots: import("typebox").TArray<import("typebox").TObject<{
-                            name: import("typebox").TString;
-                            data: import("typebox").TString;
-                        }>>;
-                    }>, import("typebox").TNull]>;
+                input: () => import("typebox").TUnsafe<{
+                    generation: number;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 }>;
-                output: () => import("typebox").TObject<{
-                    expectedRevision: import("typebox").TInteger;
-                    generation: import("typebox").TInteger;
-                    value: import("typebox").TUnion<[import("typebox").TObject<{
-                        slots: import("typebox").TArray<import("typebox").TObject<{
-                            name: import("typebox").TString;
-                            data: import("typebox").TString;
-                        }>>;
-                    }>, import("typebox").TNull]>;
+                output: () => import("typebox").TUnsafe<{
+                    generation: number;
+                    expectedRevision: number;
+                    change: {
+                        kind: "visit";
+                        visit: {
+                            parent: number;
+                            selected: string[];
+                            position: {
+                                occurrenceId: string;
+                                point: number;
+                            };
+                            returns: {
+                                occurrenceId: string;
+                                point: number;
+                            }[];
+                            counters: {
+                                key: string;
+                                value: number;
+                            }[];
+                            ended: boolean;
+                        };
+                    } | {
+                        kind: "revisit";
+                        step: number;
+                    };
                 }>;
             };
         };
@@ -1982,14 +2530,14 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
             }>>>;
         }>;
-        200: import("typebox").TObject<{
-            generation: import("typebox").TInteger;
-            revision: import("typebox").TInteger;
+        200: import("typebox").TUnsafe<{
+            generation: number;
+            revision: number;
         }>;
     };
     detail: {
         operationId: string;
-        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
+        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write" | "progress_session:read" | "progress_session:update";
         'x-authority-anchor': string;
         'x-authority-resource-types': string[];
         'x-exposure': string;

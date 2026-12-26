@@ -59,6 +59,7 @@ export type StudioState = Readonly<{
   currentBookPublication: PublicationRecord | null;
   structure: BookStructure | null;
   selectedOccurrences: ReadonlySet<string>;
+  gamebookEntryId: string | null;
   selected: WorkingDocument | null;
   versions: StudioPage<VersionSummary> | null;
   versionNavigation: VersionNavigation;
@@ -91,6 +92,7 @@ function sameTarget(a: PublicationTarget, b: PublicationTarget): boolean {
     b.kind === 'book' &&
     a.catalogueId === b.catalogueId &&
     a.structureRevision === b.structureRevision &&
+    a.gamebookEntryId === b.gamebookEntryId &&
     a.chapters.length === b.chapters.length &&
     a.chapters.every((chapter, index) => {
       const other = b.chapters[index];
@@ -266,6 +268,7 @@ export class StudioController {
       currentBookPublication: input.currentBookPublication ?? null,
       structure: input.profile.kind === 'book' ? input.profile.structure : null,
       selectedOccurrences: new Set(),
+      gamebookEntryId: input.currentBookPublication?.gamebookEntryId ?? null,
       selected: input.initialSelection ? working(input.initialSelection) : null,
       versions: null,
       versionNavigation: initialVersionNavigation(),
@@ -1038,7 +1041,23 @@ export class StudioController {
       if (checked) next.add(id);
       else next.delete(id);
     }
-    if (next) this.patch({ selectedOccurrences: next, review: null, published: null });
+    if (next)
+      this.patch({
+        selectedOccurrences: next,
+        review: null,
+        published: null,
+        ...(this.state.issue?.gamebook ? { issue: null } : {}),
+      });
+  };
+  setGamebookEntry = (gamebookEntryId: string | null) => {
+    if (!this.canMutate() || !this.input.canPublish || !this.state.structure) return;
+    if (gamebookEntryId && !this.state.selectedOccurrences.has(gamebookEntryId)) return;
+    this.patch({
+      gamebookEntryId,
+      review: null,
+      published: null,
+      ...(this.state.issue?.gamebook ? { issue: null } : {}),
+    });
   };
   organize = async (change: BookStructureChange): Promise<boolean> => {
     const structure = this.state.structure;
@@ -1096,7 +1115,10 @@ export class StudioController {
     );
   };
   publicationTarget = (): PublicationTarget | null => {
-    if (this.state.structure) return bookPublicationTarget(this.state.structure, this.state.selectedOccurrences);
+    if (this.state.structure) {
+      const { structure, selectedOccurrences, gamebookEntryId } = this.state;
+      return bookPublicationTarget(structure, selectedOccurrences, gamebookEntryId ?? undefined);
+    }
     const selected = this.state.selected;
     return selected && selected.source.permissions.publish
       ? { kind: 'article', document: selected.source.revision.exact }
@@ -1244,7 +1266,12 @@ export class StudioController {
                 sameBookDocument(entry.document, reviewed.document)
               );
             });
-        if (result.value.state !== (attempt.review.withdrawal ? 'withdrawn' : 'published') || !validLocalReadback)
+        if (
+          result.value.state !== (attempt.review.withdrawal ? 'withdrawn' : 'published') ||
+          (attempt.review.target.kind === 'book' &&
+            result.value.gamebookEntryId !== attempt.review.target.gamebookEntryId) ||
+          !validLocalReadback
+        )
           return { ok: false, error: failure('uncertain') };
         return result;
       },
@@ -1264,7 +1291,7 @@ export class StudioController {
               : {}),
             published,
             ...(attempt.review.target.kind === 'book' ? { currentBookPublication: published } : {}),
-            ...(attempt.review.withdrawal ? { selectedOccurrences: new Set<string>() } : {}),
+            ...(attempt.review.withdrawal ? { selectedOccurrences: new Set<string>(), gamebookEntryId: null } : {}),
             review: null,
             documents: {
               ...this.state.documents,

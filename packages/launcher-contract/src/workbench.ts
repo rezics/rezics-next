@@ -260,6 +260,11 @@ export const extensionActions = [
 export const extensionOutcomes = [
   'completed',
   'failed',
+  'syntax',
+  'wasm',
+  'script',
+  'json',
+  'size',
   'timeout',
   'unavailable',
   'busy',
@@ -276,6 +281,7 @@ export type ExtensionActivity = {
 export interface WorkbenchDesktopApi {
   listExtensionActivity(): Promise<ExtensionActivity[]>;
   clearExtensionActivity(): Promise<void>;
+  copyExtensionDiagnostic(entry: ExtensionActivity): Promise<void>;
   listWorkbenchExtensions(): Promise<WorkbenchState>;
   chooseWorkbenchExtension(): Promise<ExtensionReview | null>;
   previewGitHubExtension(url: string, sha256?: string, updateId?: string): Promise<ExtensionReview>;

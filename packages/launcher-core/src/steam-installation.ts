@@ -17,7 +17,7 @@ export function steamLocation(game: StoredInstance) {
   }
 }
 
-async function steamRevision(steam: ReturnType<typeof steamLocation>) {
+async function steamRevision(steam: ReturnType<typeof steamLocation>, pinBuild = false) {
   if (!steam?.id) return;
   try {
     const path = join(steam.library, 'appmanifest_' + steam.id + '.acf');
@@ -42,10 +42,16 @@ async function steamRevision(steam: ReturnType<typeof steamLocation>) {
       basename(app.directory) !== app.directory
     )
       throw new Error();
+    // Play time can change between two sessions of exactly the same Steam build.
+    if (pinBuild && app.buildId && /^\d{1,20}$/u.test(app.buildId)) return steam.id + '/' + app.buildId;
     return createHash('sha256').update(bytes).digest('hex');
   } catch {
     throw new Error('The Steam installation changed. Check the installation and review it again.');
   }
+}
+
+export async function installedSteamBuild(game: StoredInstance) {
+  return steamRevision(steamLocation(game), true);
 }
 
 export async function steamBuild(game: StoredInstance) {

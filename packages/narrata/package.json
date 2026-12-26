@@ -1,0 +1,17 @@
+{
+  "name": "@rezics/narrata",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rezics/document": "workspace:*",
+    "typebox": "1.4.12"
+  }
+}

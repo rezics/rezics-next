@@ -29,6 +29,7 @@ import {
   footprintRecordingChangedChannel,
   installedChangedChannel,
   launchReportChangedChannel,
+  minecraftDownloadSourceChannel,
   minecraftPreparationChannel,
   minecraftSignInChannel,
   modFolderChangedChannel,
@@ -203,6 +204,9 @@ async function start() {
   const stopSignIn = core.subscribeMinecraftSignIn(() => {
     if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(minecraftSignInChannel);
   });
+  const stopDownloads = core.subscribeMinecraftDownloadSource(() => {
+    if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(minecraftDownloadSourceChannel);
+  });
   const stopPreparation = core.subscribeMinecraftPreparation((value) => {
     if (launcher && !launcher.webContents.isDestroyed()) {
       launcher.webContents.send(minecraftPreparationChannel, value);
@@ -294,6 +298,7 @@ async function start() {
     const packagesClosed = abandonRendererRequests();
     stopSession();
     stopSignIn();
+    stopDownloads();
     stopPreparation();
     stopBackup();
     stopTasks();

@@ -4,6 +4,10 @@ Use **Overview** and **Settings** on an imported game to keep the same [library 
 after moving its files. Both panels work offline. The bundled local-game plugin handles games imported
 as `local`. Visual novels and [Minecraft Java](minecraft.md) have their own settings.
 
+Use [Mod profiles](thunderstore.md) for an imported Windows Unity game. The selection shown beside
+**Play** also applies to a terminal launch or Steam shortcut. Finish any pending recovery and switch
+to the original game before moving the executable, changing save paths or using protected play.
+
 ## Locate a moved game
 
 1. Open the game in Library. **Overview** shows the saved executable, working folder, effective save

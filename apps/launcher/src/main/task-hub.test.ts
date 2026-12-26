@@ -114,6 +114,9 @@ test('retains bounded history without account secrets or filesystem errors', () 
         throw new Error('access-token-or-local-path');
       }),
     ).rejects.toThrow('access-token-or-local-path');
+    const retained = hub.snapshot().tasks;
+    await hub.run({ kind: 'mod-verify', instanceId: 'game-a' }, async () => {});
+    expect(hub.snapshot().tasks).toEqual(retained);
     expect(hub.snapshot().persistent).toBeTrue();
     expect(hub.snapshot().tasks).toHaveLength(50);
     const bytes = await readFile(join(dataDir, 'tasks.sqlite'));

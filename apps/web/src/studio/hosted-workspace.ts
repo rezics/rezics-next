@@ -71,6 +71,7 @@ function publicationRecord(id: string, book: HostedBook): PublicationRecord {
   );
   return {
     publicationId: id,
+    ...(book.revision.gamebookEntryId ? { gamebookEntryId: book.revision.gamebookEntryId } : {}),
     revision: book.revision.revisionId,
     publishedAt: null,
     state: book.placements.length === 0 ? 'withdrawn' : 'published',
@@ -107,6 +108,7 @@ function reviewFor(
     included.add(chapter.occurrenceId);
     row.ancestors.forEach((id) => included.add(id));
   }
+  if (target.gamebookEntryId && !selected.has(target.gamebookEntryId)) return null;
   const placements = rows.filter((row) => included.has(row.placement.occurrenceId)).map((row) => row.placement);
   const entries = rows.flatMap((row) =>
     selected.has(row.placement.occurrenceId) && row.placement.target.kind === 'chapter'
@@ -402,6 +404,15 @@ export async function openHostedStudio(
       );
       if (!result.ok) {
         if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') pendingPublication = null;
+        if (result.error.gamebook && currentPublication && current() && !requestSignal.aborted) {
+          // A rejected edit leaves the previous release intact, but another device
+          // may have changed it. Recheck the pointer before restoring its links.
+          const known = await readOwner(requestSignal, viewer);
+          if (!current() || requestSignal.aborted) return ended();
+          if (known.ok && known.value.item.publicationId === currentPublication.revision)
+            await releaseReader.confirm(known.value.item, currentPublication, requestSignal);
+          if (!current() || requestSignal.aborted) return ended();
+        }
         return result;
       }
       const freshOwner = await readOwner(requestSignal, viewer);

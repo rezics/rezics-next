@@ -1,0 +1,93 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import { choiceBlock } from '@rezics/narrata';
+import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
+import { guest, manuscript, withManuscriptJourney } from './support/manuscript-journey.ts';
+
+function crossing(text: string, label: string, destinationId: string) {
+  const body = fromPlainText(text, 'blocks');
+  const choice = choiceBlock(
+    'ferry',
+    {
+      choicePointId: 'choice-point:' + '1'.repeat(32),
+      options: [{ id: 'option:' + '2'.repeat(32), label, outcome: { kind: 'goto', occurrenceId: destinationId } }],
+    },
+    label,
+  );
+  return { ...manuscript(text), body: { ...body, doc: { ...body.doc, content: [...body.doc.content!, choice] } } };
+}
+
+test('A Gamebook retains its entry across chapter corrections and rejects a missing destination or changed translated jump', async () => {
+  await withManuscriptJourney(async (f) => {
+    const book = await f.createBook();
+    const { path } = book;
+    const gamebookEntryId = f.id();
+    const destinationId = f.id();
+    const entry = await book.chapter(crossing('The ferry is here.', 'Cross the bay', destinationId));
+    const arrival = manuscript('Evening on the island.');
+    const destination = await book.chapter(arrival);
+    const start = await book.append(book.structure.revisionId, gamebookEntryId, entry);
+    const both = await book.append(start.revisionId, destinationId, destination);
+    await book.visibility(book.opening, 'published');
+    const stage = await book.prepare(both.revisionId, gamebookEntryId);
+    const first = await book.activate(stage);
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: first, gamebookEntryId });
+
+    // Point replacement keeps the entry even when it touches only its destination.
+    const corrected = await f.request<HostedDocumentTarget>(
+      'PUT',
+      book.documentPath(destination.documentId),
+      manuscript('Moonrise on the island.'),
+      { ifMatch: await book.head(destination, arrival) },
+    );
+    const draft = await book.pin(both.revisionId, destinationId, corrected.value);
+    const replacement = await f.post(path + ':replacePublishedChapter', {
+      expectedPublicationId: first,
+      expectedRevisionId: draft.revisionId,
+      occurrenceId: destinationId,
+      target: corrected.value,
+    });
+    const expectedPublicationId = replacement.revisionId;
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: expectedPublicationId, gamebookEntryId });
+    const selection = {
+      expectedPublicationId,
+      expectedRevisionId: draft.revisionId,
+      gamebookEntryId,
+      occurrenceIds: [gamebookEntryId],
+    };
+    expect(await f.post(path + ':publish', selection, { status: 400 })).toMatchObject({
+      gamebook: { reason: 'missing_destination', occurrenceId: gamebookEntryId, destinationId },
+    });
+
+    const bind = book.occurrence(gamebookEntryId) + ':bindLanguage';
+    const translation = async (expectedRevisionId: string, target: HostedDocumentTarget) =>
+      f.post(bind, { expectedRevisionId, language: 'fr', title: 'La traversée', target });
+    const translated = (id: string) => book.chapter(crossing('Le ferry arrive.', 'Traverser la baie', id));
+    const divergent = await translation(draft.revisionId, await translated(gamebookEntryId));
+    const all = {
+      ...selection,
+      expectedRevisionId: divergent.revisionId,
+      occurrenceIds: [gamebookEntryId, destinationId],
+    };
+    expect(await f.post(path + ':publish', all, { status: 400 })).toMatchObject({
+      gamebook: { reason: 'translation_mismatch', occurrenceId: gamebookEntryId, language: 'fr' },
+    });
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: expectedPublicationId, gamebookEntryId });
+    const fixed = await translation(divergent.revisionId, await translated(destinationId));
+    const published = await f.post(path + ':publish', { ...all, expectedRevisionId: fixed.revisionId });
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: published.revisionId, gamebookEntryId });
+
+    // A reading-only subset may omit the destination. Neither exact historical entry is rewritten.
+    await f.post(path + ':publish', {
+      expectedPublicationId: published.revisionId,
+      expectedRevisionId: fixed.revisionId,
+      occurrenceIds: [gamebookEntryId],
+    });
+    expect(await f.get(path, guest)).not.toHaveProperty('gamebookEntryId');
+    for (const revisionId of [first, published.revisionId])
+      expect(await f.get(path + '?kind=publication&revisionId=' + revisionId, guest)).toMatchObject({
+        revisionId,
+        gamebookEntryId,
+      });
+  });
+}, 180_000);

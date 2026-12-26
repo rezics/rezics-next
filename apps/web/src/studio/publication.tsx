@@ -13,6 +13,7 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
 import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
 import {
@@ -109,6 +110,8 @@ export function StudioPublication({
     review?.target.kind === 'book' &&
     current?.state === 'published' &&
     current.revision === review.expectedPublicationRevision;
+  const entry = review?.target.kind === 'book' ? review.target.gamebookEntryId : undefined;
+  const stopsGamebook = comparing && !!current?.gamebookEntryId && !entry && !withdrawal;
   const sourcePositions =
     bookOwner && review?.bookOutline && state.structure && !withdrawal
       ? chapterNumbers(bookTocRows(state.structure))
@@ -117,7 +120,12 @@ export function StudioPublication({
   const previousPositions = new Map(current?.entries.map((entry, index) => [entry.occurrenceId, index + 1]));
   const omitted = comparing && !withdrawal ? current.entries.filter((entry) => !included.has(entry.occurrenceId)) : [];
   const needsConfirmation =
-    omitted.length > 0 || !!withdrawal || review?.target.kind !== 'book' || review.notices.length > 0 || includesPosts;
+    stopsGamebook ||
+    omitted.length > 0 ||
+    !!withdrawal ||
+    review?.target.kind !== 'book' ||
+    review.notices.length > 0 ||
+    includesPosts;
   const outlineId = useId();
   const inspectedRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -176,6 +184,7 @@ export function StudioPublication({
   const unresolved = controller.hasUnresolvedCommand();
   const [continued, setContinued] = useState<StudioState['published']>(null);
   const receipt = bookOwner && state.published && continued !== state.published;
+  const publishedEntry = state.published?.gamebookEntryId;
   const interrupted = bookOwner && review && unresolved && state.issue;
   const outcome = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -245,6 +254,14 @@ export function StudioPublication({
               ? m.studio_withdraw_done({}, options)
               : m.studio_workspace_published({}, options)}
           </div>
+          {publishedEntry ? (
+            <p className="wrap-anywhere">
+              {gamebookReleaseCopy[locale].entry} ·{' '}
+              <strong>
+                {previousPositions.get(publishedEntry)?.toLocaleString(locale)}. {published.get(publishedEntry)?.title}
+              </strong>
+            </p>
+          ) : null}
           {state.published.state === 'withdrawn' ? <p>{m.studio_withdraw_drafts({}, options)}</p> : releaseLinks}
           <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
             {state.published.state === 'withdrawn'
@@ -304,6 +321,15 @@ export function StudioPublication({
             </div>
           ) : null}
           <h3>{withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}</h3>
+          {entry ? (
+            <p className="wrap-anywhere">
+              {gamebookReleaseCopy[locale].entry} ·{' '}
+              <strong>
+                {included.get(entry)?.toLocaleString(locale)}. {reviewTitles.get(entry)}
+              </strong>
+            </p>
+          ) : null}
+          {stopsGamebook ? <p>{gamebookReleaseCopy[locale].ordinary}</p> : null}
           {withdrawal && comparing ? (
             <section>
               <h4 className="font-semibold">{m.studio_book_history_current_release({}, options)}</h4>

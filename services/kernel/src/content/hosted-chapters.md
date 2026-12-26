@@ -22,8 +22,8 @@ See [storage and retries](manuscript-store.md) and [manuscript media](manuscript
 | `hosted_catalogue.bind_chapter_language`            | `POST /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}:bindLanguage`                | expected draft head, canonical language, selected title/exact target or clear, optional declared default  |
 | `hosted_catalogue.occurrence_languages`             | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/languages`                    | exact revision/kind and bounded opaque page continuation                                                  |
 | `hosted_catalogue.occurrence_body`                  | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/body`                         | exact revision/kind, language preferences or pinned language plus manuscript or Post ID, revision and SHA |
-| `hosted_catalogue.publish`                          | `POST /v1/hostedCatalogues/{id}:publish`                                                | `expectedRevisionId`, nullable `expectedPublicationId`, `occurrenceIds`                                   |
-| `hosted_catalogue.prepare_release`                  | `POST /v1/hostedCatalogues/{id}:prepareRelease`                                         | caller-generated `stageId`, `expectedRevisionId`, nullable `expectedPublicationId`, `mode`                |
+| `hosted_catalogue.publish`                          | `POST /v1/hostedCatalogues/{id}:publish`                                                | `expectedRevisionId`, nullable `expectedPublicationId`, `occurrenceIds`, optional `gamebookEntryId`       |
+| `hosted_catalogue.prepare_release`                  | `POST /v1/hostedCatalogues/{id}:prepareRelease`                                         | caller-generated `stageId`, `expectedRevisionId`, nullable `expectedPublicationId`, `mode`, optional `gamebookEntryId` |
 | `hosted_catalogue.prepare_release_append_batch`     | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:appendSelectionBatch` | `batchId`, `occurrenceIds` (1–1,024)                                                                      |
 | `hosted_catalogue.prepare_release_freeze_selection` | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:freezeSelection`      | empty object                                                                                              |
 | `hosted_catalogue.prepare_release_advance`          | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:advance`              | `stepId`                                                                                                  |
@@ -154,6 +154,34 @@ committed publication descriptor, not a guessed namespace ID or a complete stage
 addressable by that exact publication, including older releases after withdrawal, and survive ordinary staging
 cleanup. Cleanup follows that retained publication identity rather than only the current publication pointer. Reused point-publication chapters may retain their existing immutable public namespace rather than copying
 or consulting a private temporal source. There is no post-activation copying or finalization window.
+
+### Gamebook releases
+
+The optional `gamebookEntryId` on `:publish` or `:prepareRelease` identifies the exact chapter
+occurrence where play begins. Omit it for a reading-only release, including withdrawal. The entry
+is part of the idempotent command and retained stage binding. A stage reports the entry in
+`stage.gamebookEntryId`. Selecting a different entry requires a new preparation. The immutable
+publication descriptor records it in the same transaction as the pointer change.
+`GET /v1/hostedCatalogues/{id}` returns the optional field for the selected publication under
+the existing opening and catalogue disclosure. Exact historical reads use that revision's entry.
+Ordinary releases, structures and outline, body and navigation pages omit the field.
+
+For Gamebooks, Content checks the selected canonical Documents under the author's current exact
+source authority. The [Narrata compiler](../../../../packages/narrata/src/choice.ts) checks the
+placement of choice blocks, their rules and unique choice and option identities within a chapter.
+Reusing a chapter is valid. The starting chapter must contain a choice. Every jump and call must
+address a chapter occurrence in this release. Each selected language must reproduce the default
+body's executable choices in order. Prose, translated text and choice block positions can vary.
+A rejected command returns private `400 invalid_request` details in `gamebook` with a reason,
+occurrence ID and applicable destination ID or language. It cannot replace the current release.
+
+Direct publication checks only selected chapters. Staged publication waits for complete source
+membership, then advances through at most 20 placements per step, resolving destinations by
+indexed occurrence IDs. The existing language pass compares each page with its canonical chapters.
+Source sealing waits for both passes. Activation retains its separate current authority checks.
+A point insertion or replacement keeps the current entry, checks only the changed chapter and its
+languages, and resolves destinations against that change and the exact prior public snapshot.
+Point commands cannot remove destinations. Reading-only publication skips all Gamebook body reads.
 
 The author reviews changes with `GET /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison`.
 Supply `candidateGenerationId`, and supply `expectedPublicationId` when a current release exists. Each request

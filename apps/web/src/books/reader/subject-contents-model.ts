@@ -9,7 +9,8 @@ import type { Locale } from '../../paraglide/runtime.js';
 export type HostedSubjectCatalogue = HostedDiscoveryPage['items'][number];
 
 export type SubjectContentsItem = HostedSubjectCatalogue | HostedOccurrence;
-export type SubjectContentsRows<T extends SubjectContentsItem> = {
+type StoryRouteOffer = { hasStoryRoute?: true };
+export type SubjectContentsRows<T extends SubjectContentsItem> = StoryRouteOffer & {
   rows: { item: T; cursor: string | null }[];
   nextCursor: string | null;
   cursors: string[];
@@ -18,7 +19,7 @@ export type SubjectContentsRows<T extends SubjectContentsItem> = {
 /** Continuations are bound to the native page size. Keep every row's own origin when revealing smaller batches. */
 export function appendSubjectContents<T extends SubjectContentsItem>(
   previous: SubjectContentsRows<T> | null,
-  page: { items: readonly T[]; nextCursor: string | null },
+  page: StoryRouteOffer & { items: readonly T[]; nextCursor: string | null },
 ): SubjectContentsRows<T> | null {
   const cursor = previous?.nextCursor ?? null;
   const cursors = previous?.cursors ?? [];
@@ -33,6 +34,7 @@ export function appendSubjectContents<T extends SubjectContentsItem>(
     seen.add(id(item));
   }
   return {
+    ...((previous ?? page).hasStoryRoute && { hasStoryRoute: true as const }),
     rows: [...rows, ...page.items.map((item) => ({ item, cursor }))],
     nextCursor: page.nextCursor,
     cursors: page.nextCursor ? [...cursors, page.nextCursor] : cursors,
@@ -47,7 +49,7 @@ export type HostedSubjectContentsSource = {
     parentId: string | null,
     cursor: string | null,
     signal: AbortSignal,
-  ): Promise<HostedRead<HostedPage>>;
+  ): Promise<HostedRead<HostedPage & StoryRouteOffer>>;
 };
 
 /** One native branch window for the exact discovered publication. No body or descendant reads. */
@@ -58,15 +60,19 @@ export async function readHostedSubjectBranch(
   parentId: string | null,
   cursor: string | null,
   signal: AbortSignal,
-): Promise<HostedRead<HostedPage>> {
+): Promise<HostedRead<HostedPage & StoryRouteOffer>> {
   const api = createHostedCatalogueApi(client, authorization, signal);
-  const result = await api.children(catalogue.catalogueId, {
-    kind: 'publication',
-    revisionId: catalogue.revisionId,
-    ...(parentId === null ? {} : { parentId }),
-    ...(cursor === null ? {} : { cursor }),
-    limit: '20',
-  });
+  const query = { kind: 'publication' as const, revisionId: catalogue.revisionId };
+  const [result, publication] = await Promise.all([
+    api.children(catalogue.catalogueId, {
+      ...query,
+      ...(parentId === null ? {} : { parentId }),
+      ...(cursor === null ? {} : { cursor }),
+      limit: '20',
+    }),
+    // Only the selected edition's first root page needs the story entry. Ordinary lists never read a story.
+    parentId === null && cursor === null ? api.catalogue(catalogue.catalogueId, query) : null,
+  ]);
   if (result.state !== 'ready') return result;
   const { value } = result;
   if (
@@ -82,7 +88,30 @@ export async function readHostedSubjectBranch(
     (value.nextCursor !== null && (!value.nextCursor || value.nextCursor === cursor))
   )
     return { state: 'unavailable' };
+  if (
+    publication?.state === 'ready' &&
+    publication.value.kind === value.kind &&
+    publication.value.catalogueId === value.catalogueId &&
+    publication.value.revisionId === value.revisionId &&
+    publication.value.sourceRevisionId === value.sourceRevisionId &&
+    publication.value.gamebookEntryId
+  )
+    return { state: 'ready', value: { ...value, hasStoryRoute: true } };
   return result;
+}
+
+export function hostedSubjectRouteHref(
+  subject: string,
+  catalogue: HostedSubjectCatalogue,
+  locale: Locale,
+  workReturn?: string,
+) {
+  return hostedBookHref(catalogue.catalogueId, locale, {
+    view: 'contents',
+    release: catalogue.revisionId,
+    subject,
+    ...(workReturn ? { workReturn } : {}),
+  });
 }
 
 /** Each link preserves its placement and its exact published source. */
@@ -132,6 +161,7 @@ export async function resolveSubjectBookAction(
   if (!catalogue) return choose;
   const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal);
   if (root.state !== 'ready') return choose;
+  if (root.value.hasStoryRoute) return { chapter: hostedSubjectRouteHref(subjectId, catalogue, locale), resume: false };
   const first = root.value.items.find((row) => row.availability === 'available');
   if (!first) return root.value.nextCursor ? choose : null;
   if (first.kind !== 'chapter') return choose;

@@ -1,7 +1,7 @@
-import { isPortableFilename } from '@rezics/launcher-contract';
+import { isPortableFilename, isThunderstoreNamespace } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
-import { relative, resolve } from 'node:path';
+import { basename, relative, resolve } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { parse } from 'semver';
 import * as v from 'valibot';
@@ -11,9 +11,10 @@ import { readBounded } from './extensions/registry.ts';
 import { readZipEntry } from './zip-read.ts';
 
 const MiB = 1024 ** 2;
+export const packageBudget = () => ({ bytes: 512 * MiB, expanded: 512 * MiB, entries: 20_000 });
 const metadata = /^(?:manifest\.json|icon\.png|readme\.md|changelog\.md|license(?:\.md|\.txt)?)$/iu;
 const manifest = v.object({
-  name: v.string(),
+  name: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_]{1,128}$/u, 'Invalid Thunderstore package name.')),
   version_number: v.string(),
   website_url: v.string(),
   description: v.string(),
@@ -31,12 +32,13 @@ export const packageSource = v.strictObject({
 export function parsePin(pin: string) {
   // Historical namespaces can contain hyphens. Split off the version and package name from the right.
   const match = /^([A-Za-z0-9_][A-Za-z0-9_-]{0,127})-([A-Za-z0-9_]{1,128})-(\d+\.\d+\.\d+)$/u.exec(pin);
-  const version = match && parse(match[3]);
-  if (!match || match[1].endsWith('-') || !version || version.version !== match[3]) {
+  const [, namespace, name, raw] = match ?? [];
+  const version = raw && parse(raw);
+  if (!namespace || !name || !isThunderstoreNamespace(namespace) || !version || version.version !== raw) {
     throw new Error('Expected an exact Thunderstore pin (Namespace-Name-major.minor.patch).');
   }
   const { major, minor, patch } = version;
-  return { id: match[1] + '-' + match[2], name: match[2], version: match[3], parts: { major, minor, patch } };
+  return { id: namespace + '-' + name, namespace, name, version: version.version, parts: { major, minor, patch } };
 }
 
 export function digest(data: Buffer) {
@@ -51,7 +53,7 @@ function safeParts(path: string) {
     parts.some(
       (part) =>
         (part !== '.doorstop_version' && !isPortableFilename(part)) ||
-        /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/iu.test(part.split('.')[0].trimEnd()),
+        /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/iu.test(part.split('.')[0]!.trimEnd()),
     )
   )
     throw new Error('A Thunderstore path is unsafe or too long.');
@@ -80,8 +82,9 @@ export class ThunderstorePaths {
 
 function targetPath(source: string, id: string, loaderRoot?: string) {
   if (loaderRoot !== undefined) {
-    if (!source.startsWith(loaderRoot + '/')) throw new Error(`${source} is outside the selected loader root.`);
-    const target = source.slice(loaderRoot.length + 1);
+    if (loaderRoot !== '.' && !source.startsWith(loaderRoot + '/'))
+      throw new Error(`${source} is outside the selected loader root.`);
+    const target = loaderRoot === '.' ? source : source.slice(loaderRoot.length + 1);
     if (target.toLowerCase() === 'doorstop_config.ini') return 'doorstop_config.ini';
     return target.replace(/^BepInEx\/config\//iu, 'BepInEx/config/');
   }
@@ -152,23 +155,49 @@ export async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBud
   }
 }
 
+function packageManifest(entries: Map<string, Buffer>, label: string) {
+  const data = entries.get('manifest.json');
+  if (!data || !entries.has('README.md') || !entries.has('icon.png')) {
+    throw new Error(`${label} needs manifest.json, README.md and icon.png at the ZIP root.`);
+  }
+  const info = v.parse(manifest, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)));
+  parsePin('Author-' + info.name + '-' + info.version_number);
+  for (const dependency of info.dependencies) parsePin(dependency);
+  return info;
+}
+
+// Namespace is not part of manifest.json. Never silently assign a publisher to a renamed download.
+export async function inspectPackage(file: string, budget: ReturnType<typeof packageBudget>, signal?: AbortSignal) {
+  const filename = basename(file);
+  const bytes = await readArchiveFile(file, Math.min(256 * MiB, budget.bytes));
+  budget.bytes -= bytes.length;
+  const entries = await readArchive(bytes, filename, budget, signal);
+  const { name, version_number: version, dependencies } = packageManifest(entries, filename);
+  const stem = filename.replace(/\.zip$/iu, '');
+  const suffix = '-' + name + '-' + version;
+  const candidate = stem.endsWith(suffix) ? stem.slice(0, -suffix.length) : '';
+  const namespace = isThunderstoreNamespace(candidate) ? candidate : '';
+  const loaderRoots = new Set<string>();
+  for (const path of entries.keys()) {
+    const match = /^(?:(.+)\/)?BepInEx\/core\/[^/]+\.dll$/iu.exec(path);
+    if (match) loaderRoots.add(match[1] ?? '.');
+  }
+  return { filename, name, version, dependencies, namespace, loaderRoots: [...loaderRoots], ...digest(bytes) };
+}
+
 export async function readThunderstorePackage(
   { pin, file, sha256, loaderRoot }: v.InferOutput<typeof packageSource>,
   budget: ArchiveBudget & { bytes: number },
   signal?: AbortSignal,
 ) {
   const { id, name, version } = parsePin(pin);
-  if (loaderRoot !== undefined) safeParts(loaderRoot);
+  if (loaderRoot !== undefined && loaderRoot !== '.') safeParts(loaderRoot);
   const bytes = await readArchiveFile(file, Math.min(256 * MiB, budget.bytes));
   budget.bytes -= bytes.length;
   const archive = digest(bytes);
   if (sha256 && sha256 !== archive.sha256) throw new Error(`SHA-256 mismatch for ${pin}.`);
   const entries = await readArchive(bytes, pin, budget, signal);
-  const data = entries.get('manifest.json');
-  if (!data || !entries.has('README.md') || !entries.has('icon.png')) {
-    throw new Error(`${pin} needs manifest.json, README.md and icon.png at the ZIP root.`);
-  }
-  const info = v.parse(manifest, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)));
+  const info = packageManifest(entries, pin);
   if (name !== info.name || version !== info.version_number) throw new Error(`Manifest identity differs from ${pin}.`);
   const files = [];
   for (const [source, data] of entries) {

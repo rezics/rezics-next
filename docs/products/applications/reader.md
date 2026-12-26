@@ -16,8 +16,14 @@ to resume an active session. A print copy in Library can coexist with a digital 
 
 ## Play an interactive book
 
-For a supported publication, signed-in readers can open the interactive pilot from
-the reader. Choose a response to advance, use **Previous step** to go back one decision
-or revisit a passage from the current history. Two visits can offer different choices.
-Return to the chapter or contents to read normally. A story save is separate from your
-chapter checkpoint.
+Open a Gamebook's contents to see **Story route**. Sign in and choose **Start story** or
+**Continue story**. Follow the choices in the text. Some choices become available only
+after you have found a clue. Turn on **Show spoilers** to see where a branch leads.
+
+Use **Previous step** to go back one decision. **All visits** can take you back to a different
+ending, even after you have chosen another path. Two visits to the same chapter may offer
+different choices. A new edition keeps its own story progress.
+
+Switch to **Chapters** to browse the book freely. **Read full chapter** opens the current
+chapter from play. Reading ahead and updating your ordinary bookmark leave the story save
+where you last made a choice.

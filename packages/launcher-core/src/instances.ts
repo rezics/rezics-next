@@ -59,6 +59,8 @@ export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   kind: 'local' | 'visual-novel';
   executable: string;
   launchArguments?: string[];
+  // Per-profile defaults for the selector. Only modProfile authorizes a session.
+  modChoices?: Record<string, string[]>;
   workingDirectory: string;
   saveDirectory?: string;
   renpySaveName?: string;
@@ -109,6 +111,7 @@ export function instanceView(record: StoredInstance): Instance {
     kind,
     ...(subjectId && { subjectId }),
     ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
+    ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
       openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },

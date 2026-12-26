@@ -1,9 +1,11 @@
+import { installedFrom } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { link, lstat, mkdir, open, realpath, rename, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { readBounded, revisionOf } from './extensions/registry.ts';
 import type { StoredInstance } from './instances.ts';
-import { boundaryFor, fingerprint } from './library-import-scan.ts';
+import { fingerprint } from './library-import-scan.ts';
+import { listSteamAccounts, steamDirectory } from './steam-accounts.ts';
 import { appendSteamShortcut, maxShortcutBytes } from './steam-shortcuts-vdf.ts';
 import { fileInfo, humanText, pathnameId } from './storage.ts';
 
@@ -34,26 +36,13 @@ type Approval = { revision: string; confirmWrite: boolean; steamStopped: boolean
 const changed = 'The installation or Steam shortcuts changed. Review the shortcut again.';
 const unsafeText = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u;
 
-async function steamDirectory(path: string, root: string) {
-  if (
-    typeof path !== 'string' ||
-    basename(path).toLowerCase() !== 'config' ||
-    !/^\d+$/u.test(basename(dirname(path))) ||
-    basename(dirname(dirname(path))).toLowerCase() !== 'userdata'
-  )
-    throw new Error('Select one Steam account’s userdata/<number>/config folder.');
-  const { root: directory } = await boundaryFor(path, root).catch(() => {
-    throw new Error('Select an existing local Steam account folder without links, outside Launcher storage.');
-  });
-  const { dev, ino } = await lstat(directory, { bigint: true });
-  return { directory, identity: `${dev}:${ino}` };
-}
-
 async function hostPath(path: string) {
   if (typeof path !== 'string' || !isAbsolute(path) || basename(path).toLowerCase() !== 'rezics-launcher-host.exe')
     throw new Error('Select the installed REZICS Launcher host executable.');
   const executable = commandPath(resolve(path));
-  const info = await lstat(executable, { bigint: true });
+  const info = await lstat(executable, { bigint: true }).catch(() => {
+    throw new Error('The Launcher host is missing. Reinstall REZICS Launcher for Windows and try again.');
+  });
   if (!info.isFile() || !info.size || relative(executable, await realpath(executable)))
     throw new Error('The Launcher host executable is unavailable or linked.');
   return { executable, identity: fingerprint(info) };
@@ -105,7 +94,12 @@ export class SteamShortcuts {
     private readonly withInstance: WithInstance,
   ) {}
 
+  accounts(folder: string) {
+    return listSteamAccounts(folder, this.root);
+  }
+
   private async plan(instance: StoredInstance, request: SteamShortcutRequest) {
+    if (!installedFrom(instance)) throw new Error('Install this Minecraft instance before adding it to Steam.');
     const config = await steamDirectory(request.configDirectory, this.root);
     const host = await hostPath(request.hostExecutable);
     const instanceId = pathnameId(instance.id);
@@ -140,7 +134,12 @@ export class SteamShortcuts {
 
       // Steam ignores our writer lock. It must stay closed until publication finishes.
       const lock = join(config.directory, '.rezics-shortcuts.lock');
-      await mkdir(lock, { mode: 0o700 });
+      await mkdir(lock, { mode: 0o700 }).catch((error) => {
+        if (error.code !== 'EEXIST') throw error;
+        throw new Error(
+          'Another shortcut edit is in progress or was interrupted. Wait for it to finish and review again.',
+        );
+      });
       try {
         const { destination, backup } = preview;
         const recheck = async () => {

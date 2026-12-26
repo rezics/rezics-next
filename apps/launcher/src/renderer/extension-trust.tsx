@@ -10,6 +10,7 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, useState } from 'react';
+import { extensionProviders } from './marketplace-model';
 
 function Origin({ source, example = false }: { source: ExtensionOrigin; example?: boolean }) {
   return (
@@ -243,6 +244,7 @@ export function ExtensionTrust({
   previous?: ExtensionOrigin | undefined;
 }) {
   const { manifest, source, permissions } = review;
+  const providers = extensionProviders(manifest);
   return (
     <div className="@container grid gap-3 text-sm wrap-anywhere">
       <div className="grid gap-4 @2xl:grid-cols-[2fr_3fr]">
@@ -256,6 +258,21 @@ export function ExtensionTrust({
             <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
           )}
           <Origin source={source} example={example} />
+          {providers.length > 0 && (
+            <NativeDisclosure label={'Code · ' + [...new Set(providers.map((item) => item.runtime))].join(' and ')}>
+              <ul className="divide-y">
+                {providers.map((item) => (
+                  <li key={item.kind + item.target} className="grid gap-1 py-2">
+                    <strong>{item.title}</strong>
+                    <span>
+                      {item.runtime} · {item.kind} · {item.game}
+                    </span>
+                    <code className="text-xs select-all">{item.target}</code>
+                  </li>
+                ))}
+              </ul>
+            </NativeDisclosure>
+          )}
           {review.replaces &&
             previous &&
             (previous.sha256 === source.sha256 ? (
