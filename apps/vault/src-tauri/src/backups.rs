@@ -306,7 +306,7 @@ pub async fn vault_finish_backup(
         file.rewind().map_err(|_| WRITE)?;
         let data: Archive =
             serde_json::from_reader(BufReader::new(&mut file)).map_err(|_| WRITE)?;
-        if data.format != "rezics-vault-v2" || data.mac.is_empty() {
+        if data.format != "rezics-vault-v3" || data.mac.is_empty() {
             return Err(WRITE);
         }
         file.rewind().map_err(|_| WRITE)?;

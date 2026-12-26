@@ -14,7 +14,7 @@ Check native platform protection separately from Web PRF and unsupported-client 
 
 ## Indexed storage and Authenticator
 
-The indexed client, chunk protocol and v2 portable archive require new qualification. Earlier
+The indexed client, chunk protocol and v3 portable archive require new qualification. Earlier
 transfer sizes, timings and receipts below describe their named revisions. They do not establish
 performance or compatibility for this format.
 

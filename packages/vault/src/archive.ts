@@ -4,11 +4,11 @@ import type { BackupCheck } from './client';
 import type { Platform } from './ports';
 import { verifyDirectory } from './attestation';
 import { decrypt } from './history';
-import { checksum, type Batch, type Commit, type Directory, type Profile } from './protocol';
+import { checksum, type Batch, type Commit, type Directory, type Profile, type Revision } from './protocol';
 import { chunkKey, readAttachment } from './objects';
 
 const encode = new TextEncoder();
-const first = '{"format":"rezics-vault-v2","records":[\n';
+const first = '{"format":"rezics-vault-v3","records":[\n';
 // Read only the file boundaries before asking for credentials. A matching
 // envelope says nothing about integrity. The full reader still verifies every copy.
 export async function backupIssue(file: Blob) {
@@ -26,12 +26,26 @@ export async function streamDigest(source: AsyncIterable<Uint8Array>) {
   return base64(hash.digest());
 }
 
-async function* batches(reader: Reader, vault: string, kind: string, l: Log) {
+// An archive is a stream. Emit each immutable version at its first visible
+// reference, even when the original revision was erased or never shared.
+function firstCopy(seen: Map<string, string>, vault: string, revision: Revision) {
+  if (!revision.chunks) return false;
+  if (!revision.fileVersion) throw incomplete();
+  const key = vault + '/' + revision.fileVersion;
+  const manifest = JSON.stringify([revision.item, revision.chunks]);
+  const previous = seen.get(key);
+  if (previous && previous !== manifest) throw incomplete();
+  seen.set(key, manifest);
+  return !previous;
+}
+
+async function* batches(reader: Reader, vault: string, kind: string, l: Log, seen: Map<string, string>) {
   for await (const batch of reader.batches(l)) {
     yield JSON.stringify([kind, batch]);
     for (const revision of batch.revisions) {
-      for (const [i, digest] of (revision.chunks ?? []).entries()) {
-        const data = await reader.get(chunkKey(vault, revision.id, i));
+      if (!firstCopy(seen, vault, revision)) continue;
+      for (const [i, digest] of revision.chunks!.entries()) {
+        const data = await reader.get(chunkKey(vault, revision.fileVersion!, i));
         if (!data || (await checksum(data)) !== digest) throw incomplete();
         yield JSON.stringify(['chunk', data]);
       }
@@ -39,16 +53,17 @@ async function* batches(reader: Reader, vault: string, kind: string, l: Log) {
   }
 }
 async function* records(reader: Reader) {
+  const seen = new Map<string, string>();
   const { profile, replicas, unsent, passwordChange } = reader.disk;
   yield JSON.stringify(['profile', { profile, passwordChange }]);
   for (const { commits, pending, ...replica } of replicas) {
     yield JSON.stringify(['replica', replica]);
-    yield* batches(reader, replica.directory.id, 'commit', commits);
-    yield* batches(reader, replica.directory.id, 'pending', pending);
+    yield* batches(reader, replica.directory.id, 'commit', commits, seen);
+    yield* batches(reader, replica.directory.id, 'pending', pending, seen);
   }
   for (const group of unsent ?? []) {
     yield JSON.stringify(['unsent', group.directory]);
-    yield* batches(reader, group.directory.id, 'isolated', group.batches);
+    yield* batches(reader, group.directory.id, 'isolated', group.batches, seen);
   }
 }
 
@@ -177,6 +192,7 @@ export async function recoverCopy(
     /* Verify the complete archive first. */
   }
   const result = fresh();
+  const seen = new Map<string, string>();
   let current: Replica | undefined;
   let group: { directory: Directory; batches: Log } | undefined;
   const stream = archive(file, host);
@@ -232,12 +248,13 @@ export async function recoverCopy(
     } else if (tag === 'commit') throw incomplete();
     for (const rev of b.revisions) {
       const e = await decrypt(host, profile.id, directory, b, rev, true);
-      for (const [i, digest] of (rev.chunks ?? []).entries()) {
+      const copy = firstCopy(seen, directory.id, rev);
+      for (const [i, digest] of (copy ? rev.chunks! : []).entries()) {
         const next = await stream.next();
         if (next.done || next.value[0] !== 'chunk') throw incomplete();
         const chunk = next.value[1];
         if (typeof chunk !== 'string' || (await checksum(chunk)) !== digest) throw incomplete();
-        await reader.objects.put(chunkKey(directory.id, rev.id, i), chunk);
+        await reader.objects.put(chunkKey(directory.id, rev.fileVersion!, i), chunk);
       }
       if (e.value.file)
         for await (const _ of readAttachment(reader.objects, e.value.file)) {

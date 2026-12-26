@@ -59,6 +59,7 @@ const revision = T.Object(
     id: uuid,
     item: uuid,
     parents: T.Array(uuid),
+    fileVersion: T.Optional(uuid),
     chunks: T.Optional(T.Array(bytes(32), { minItems: 1 })),
     restoredFrom: T.Optional(uuid),
     ciphertext: T.String({ minLength: 56, pattern: '^[A-Za-z0-9+/]+=*$' }),
@@ -97,7 +98,8 @@ function validateBatch({ created, revisions }: Batch) {
   // The exact timestamp is part of the authenticated message.
   const timestamp = new Date(created);
   requireThat(Number.isFinite(timestamp.valueOf()) && timestamp.toISOString() === created);
-  for (const { ciphertext, chunks } of revisions) {
+  for (const { ciphertext, chunks, fileVersion } of revisions) {
+    requireThat(!!fileVersion === !!chunks);
     if (chunks) requireThat(chunks.every((digest) => Buffer.from(digest, 'base64').toString('base64') === digest));
     const buffer = Buffer.from(ciphertext, 'base64');
     requireThat(buffer.length >= 40 && buffer.toString('base64') === ciphertext);

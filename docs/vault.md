@@ -197,11 +197,14 @@ prevail. A new member gets current and future contents
 by default. Sharing history is a separate choice. No credential, title, URL or relationship is needed
 in server plaintext. Item identities, recipient keys, timing and traffic sizes are observable metadata.
 
-Keep attached files available offline as separate encrypted 256 KiB chunks. Each file revision gets
-a fresh key. Authenticate the vault, item, revision, file ID, length and chunk position. Bind the
-ordered ciphertext digests to the signed revision. Verify downloaded ciphertext even while locked.
-Resume missing parts independently and publish the complete object with its commit. Access follows
-the revision envelope. Re-encrypt a restored file so erasing the earlier version leaves it readable.
+Keep attached files available offline as separate encrypted 256 KiB chunks. An attachment has a
+stable ID and immutable versions. Replacing the bytes, restoring a file or copying across protection
+boundaries creates a fresh version and key. Authenticate the vault, item, file version, attachment ID,
+length and chunk position. Bind the ordered ciphertext digests and file version to each signed revision.
+An edit that retains its direct parent's file can reuse the encrypted chunks within the same item.
+Verify downloaded ciphertext even while locked. Resume missing parts independently and publish
+the complete object with its commit. Each read needs a live envelope for the requested revision.
+Erase the bytes with their last reference, even when the original upload was erased first.
 
 The owner's separate destruction authorization binds the exact operation. Normal editing or account
 recovery cannot grant it. A restored service must reconcile destruction before admission. Copies already
@@ -366,8 +369,8 @@ revision through a parent or restore source stay with it. Unrelated batches cont
 Recover them into a new private vault. Each retained edit becomes an independent item for review.
 References to inaccessible source items can remain unresolved.
 
-Export a protected copy outside the app. The v2 JSON archive streams batches and encrypted chunks
-one record at a time. Import on an empty device authenticates the full archive before staging records,
+Export a protected copy outside the app. The v3 JSON archive streams batches and encrypted chunks
+one record at a time, including each file version once. Import on an empty device authenticates the full archive before staging records,
 then verifies each revision and attachment before promoting the copy in one transaction. The archive includes encrypted content, version history, unsent work
 and visible sharing metadata. A restore assigns a fresh device identity. The Android
 [backup rules](https://developer.android.com/identity/data/autobackup) disable automatic backup and

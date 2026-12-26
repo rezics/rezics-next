@@ -103,7 +103,10 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
     parents uuid[] NOT NULL,
     restored_from uuid,
     ciphertext text,
+    file_version uuid,
     chunks text[],
+    CHECK ((file_version IS NULL) = (chunks IS NULL)),
+    CHECK (file_version IS NULL OR (ciphertext IS NOT NULL AND cardinality(chunks)>0)),
     is_head boolean NOT NULL DEFAULT true,
     PRIMARY KEY (vault, id),
     FOREIGN KEY (vault, seq) REFERENCES vault_commits ON DELETE CASCADE
@@ -111,6 +114,8 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
 CREATE UNIQUE INDEX IF NOT EXISTS vault_changes ON vault_revisions (vault, seq, ordinal);
 CREATE INDEX IF NOT EXISTS vault_items ON vault_revisions (vault, item);
 CREATE INDEX IF NOT EXISTS vault_heads ON vault_revisions (vault, item) WHERE is_head;
+CREATE INDEX IF NOT EXISTS vault_file_references ON vault_revisions (vault, file_version)
+    WHERE file_version IS NOT NULL;
 -- A private staging object becomes visible in the transaction that commits the revision.
 -- Different writers cannot supply or replace one another's uncommitted parts.
 CREATE TABLE IF NOT EXISTS vault_objects (

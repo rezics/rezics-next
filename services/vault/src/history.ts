@@ -88,7 +88,7 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     .update(
       JSON.stringify([
         batch.created,
-        revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.chunks]),
+        revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.fileVersion, r.chunks]),
       ]),
     )
     .digest();
@@ -145,10 +145,10 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
       parents,
     );
   await s.tx.rows(
-    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext,chunks)
+    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext,file_version,chunks)
      SELECT $1,(r->>'id')::uuid,$2,ord,(r->>'item')::uuid,
        ARRAY(SELECT jsonb_array_elements_text(r->'parents')::uuid),
-       (r->>'restoredFrom')::uuid,r->>'ciphertext',
+       (r->>'restoredFrom')::uuid,r->>'ciphertext',(r->>'fileVersion')::uuid,
        CASE WHEN r ? 'chunks' THEN ARRAY(SELECT jsonb_array_elements_text(r->'chunks')) END
      FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS incoming(r,ord)`,
     id,

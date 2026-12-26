@@ -113,7 +113,9 @@ against the revision's `chunks` list can be committed. A failed group leaves its
 Revoking the last applicable write grant removes outstanding uploads. The service also removes
 uploads inactive for seven days at startup and hourly. A local writer can resend them.
 
-History pages include the checksums. A `GET` at the part URL returns `{ data }` only when the
+The first revision of a file version uses its revision ID as `fileVersion`. To reuse the bytes,
+send the same version and checksums as a directly readable parent of the same item. These edits
+skip staging. History pages include both fields. A `GET` at the part URL returns `{ data }` only when the
 requester has a live key envelope for that exact committed revision. The same rule applies
 to historical, item-only and emergency grants. PostgreSQL stores the encrypted parts and
 their upload state alongside the history. Include both tables in database backups.
@@ -139,7 +141,7 @@ the host. Arrange synchronous durable storage and an independently protected cop
 recovery requirements. Never roll both stores back together. The server cannot detect matching stale copies.
 
 An owner can erase a superseded revision, a whole item or a vault. SQL removes affected ciphertext,
-attachment chunks, pending uploads and key envelopes, retaining tombstones and audit metadata.
+unreferenced attachment chunks, pending uploads and key envelopes, retaining tombstones and audit metadata.
 PostgreSQL backups, WAL and storage snapshots
 can retain old bytes until retired under the operator's retention policy. A previously downloaded or
 exported copy remains outside the service's control.

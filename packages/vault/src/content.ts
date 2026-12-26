@@ -16,10 +16,11 @@ export function checkAttachment(value: Content, vault: string, row: Revision) {
       ? file.vault !== vault ||
         file.item !== row.item ||
         file.revision !== row.id ||
+        file.version !== row.fileVersion ||
         !Array.isArray(row.chunks) ||
         row.chunks.length !== chunkCount(file.size) ||
         !row.chunks.every(encoded32)
-      : row.chunks !== undefined
+      : row.chunks !== undefined || row.fileVersion !== undefined
   )
     throw Error('Invalid attachment reference.');
 }
@@ -53,6 +54,7 @@ export function content(v: unknown): asserts v is Content {
       !identifier(file.vault) ||
       !identifier(file.item) ||
       !identifier(file.revision) ||
+      !identifier(file.version) ||
       !encoded32(file.key) ||
       'data' in file)
   )

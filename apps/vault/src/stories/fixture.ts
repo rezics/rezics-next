@@ -770,6 +770,7 @@ export function previewClient(scenario: Scenario): Client {
             item: edit.item,
             id: crypto.randomUUID(),
             revision: crypto.randomUUID(),
+            version: crypto.randomUUID(),
             key: exampleFileKey,
           };
           return { ...edit, value: { ...edit.value, file } };

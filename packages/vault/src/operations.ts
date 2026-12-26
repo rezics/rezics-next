@@ -4,7 +4,7 @@ import { grantMessage } from './protocol';
 import { ownerOf, readContent, signContent } from './attestation';
 import type { Edit, Entry, View } from './client';
 import type { Platform } from './ports';
-import type { Batch, Directory, Grant, Member } from './protocol';
+import type { Attachment, Batch, Directory, Grant, Member } from './protocol';
 import { log, type Reader, type Replica, type Rows } from './storage';
 import type { Timeline } from './projection';
 import { writeAttachment } from './objects';
@@ -22,6 +22,29 @@ function byItem(entries: Entry[]) {
 }
 
 type Write = Edit & { restoredFrom?: string };
+
+// Never let a caller attach an arbitrary historic key by naming a public
+// checksum. The parent, its signed descriptor and its matching scope must agree.
+async function retainedFile(timeline: Timeline, file: Attachment, item: string, parents: string[], id: string) {
+  if (file.vault !== timeline.directory.id || file.item !== item || !parents.includes(file.revision)) return;
+  const parent = await timeline.entry(file.revision);
+  const saved = parent?.value.file;
+  if (
+    parent?.deleted ||
+    !saved ||
+    saved.revision !== file.revision ||
+    saved.id !== file.id ||
+    saved.version !== file.version ||
+    saved.key !== file.key ||
+    saved.size !== file.size
+  )
+    throw Error('Review the current attachment before saving.');
+  const row = await timeline.revision(file.revision);
+  if (!row?.revision.chunks || row.revision.fileVersion !== file.version)
+    throw Error('The attachment manifest is unavailable.');
+  return { file: { ...file, revision: id }, chunks: row.revision.chunks };
+}
+
 export async function encryptEdits(
   host: Platform,
   profile: string,
@@ -59,8 +82,13 @@ export async function encryptEdits(
     if (!deleted && file) {
       const source = reader ?? timeline?.reader;
       if (!source) throw Error('Attachment storage unavailable.');
-      const result = await writeAttachment(source.objects, d.id, revision, file, check);
+      const retained =
+        timeline && 'revision' in file && !restoredFrom
+          ? await retainedFile(timeline, file, item, parents, revision.id)
+          : undefined;
+      const result = retained ?? (await writeAttachment(source.objects, d.id, revision, file, check, value.file?.id));
       value.file = result.file;
+      revision.fileVersion = result.file.version;
       revision.chunks = result.chunks;
     }
     value = await separateCode(host, profile, d.id, revision, value, localCodes);
@@ -152,6 +180,7 @@ export async function purgeLocal(
   if (kind === 'revision' && (await timeline.isHead(target)))
     throw Error('To erase a current version, destroy its item.');
   const lost = new Map<string, string[]>();
+  const replaced = new Map<string, Awaited<ReturnType<typeof writeAttachment>>>();
   const removedCodes = [];
   const survivors = log();
   for await (const b of timeline.reader.batches(r.pending)) {
@@ -164,12 +193,13 @@ export async function purgeLocal(
         continue;
       }
       const restoredFrom = rev.restoredFrom && lost.has(rev.restoredFrom) ? undefined : rev.restoredFrom;
-      if (restoredFrom === rev.restoredFrom && rev.parents.every((id) => !lost.has(id))) {
+      const reanchor = rev.fileVersion && lost.has(rev.fileVersion);
+      if (!reanchor && restoredFrom === rev.restoredFrom && rev.parents.every((id) => !lost.has(id))) {
         batch.revisions.push(rev);
       } else {
         const plain = await host.open(context(r.directory.id, b, rev), rev.ciphertext, ownBox(rev, r.directory.owner));
         const next = { ...rev, parents, restoredFrom };
-        const payload = await readContent(
+        let payload = await readContent(
           host,
           r.directory,
           r.directory.owner,
@@ -177,6 +207,20 @@ export async function purgeLocal(
           context(r.directory.id, b, rev),
           plain,
         );
+        // A never-published origin can be erased before its first upload.
+        // Start a new immutable file version on each surviving branch.
+        if (reanchor) {
+          const data = JSON.parse(payload);
+          const file: Attachment = data.value.file;
+          const replacement =
+            parents.map((p) => replaced.get(p)).find(Boolean) ??
+            (await writeAttachment(timeline.reader.objects, r.directory.id, rev, file, () => timeline.check()));
+          replaced.set(rev.id, replacement);
+          data.value.file = { ...file, revision: rev.id, version: replacement.file.version, key: replacement.file.key };
+          next.fileVersion = replacement.file.version;
+          next.chunks = replacement.chunks;
+          payload = JSON.stringify(data);
+        }
         const aad = context(r.directory.id, b, next);
         const signed = await signContent(host, r.directory, r.directory.owner, rev.item, aad, payload);
         batch.revisions.push({ ...next, ...(await host.seal(aad, signed, recipients(r.directory, rev.item))) });

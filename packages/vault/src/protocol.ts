@@ -50,10 +50,14 @@ export type Attachment = {
   size: number;
   vault: string;
   item: string;
+  // A revision authorizes access. Several revisions of the same item may
+  // point at one immutable version of the bytes.
   revision: string;
+  version: string;
   key: string;
 };
 export type Revision = {
+  fileVersion?: string;
   // Ordered SHA-256 checksums of the encoded encrypted chunks. Bound by the revision context.
   chunks?: string[];
   id: string;

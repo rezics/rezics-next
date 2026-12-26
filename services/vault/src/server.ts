@@ -427,7 +427,7 @@ async function start() {
     await lease.query(await Bun.file(import.meta.dir + '/' + file).text());
   // CREATE TABLE IF NOT EXISTS cannot upgrade a populated preview store. Refuse
   // the old schema before processing erasures or reporting readiness.
-  await lease.query('SELECT chunks FROM vault_revisions LIMIT 0');
+  await lease.query('SELECT chunks,file_version FROM vault_revisions LIMIT 0');
   for (const table of ['vault_pairing', 'vault_sessions', 'vault_devices'])
     await lease.query(`SELECT installation FROM ${table} LIMIT 0`);
   await reconcile(tx);

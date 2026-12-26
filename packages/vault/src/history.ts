@@ -8,10 +8,10 @@ import type { Content, Entry, Moment, View } from './client';
 export const context = (
   vault: string,
   batch: Batch,
-  r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom' | 'chunks'>,
+  r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom' | 'chunks' | 'fileVersion'>,
 ) =>
   JSON.stringify([
-    'rezics-vault-item-v1',
+    'rezics-vault-item-v2',
     vault,
     batch.id,
     batch.created,
@@ -19,6 +19,7 @@ export const context = (
     r.id,
     r.parents,
     r.restoredFrom ?? null,
+    r.fileVersion ?? null,
     r.chunks ?? null,
   ]);
 
