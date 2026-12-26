@@ -59,6 +59,7 @@ export interface ShelfTableRow extends ShelfSelectionProps {
   id: string;
   href: string;
   title: ReactNode;
+  primaryLinkLabel?: string;
   titleLang?: string;
   /** Compact identifying context, separate from the title link and personal columns. */
   titleContext?: ReactNode;
@@ -278,6 +279,7 @@ export function ShelfTable({
                           <a
                             className={`ui-touch-target inline-flex max-w-full items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selectRow ? '' : 'text-destination hover:bg-accent'}`}
                             href={row.href}
+                            aria-label={row.primaryLinkLabel}
                             lang={row.titleLang}
                             onClick={
                               selectRow

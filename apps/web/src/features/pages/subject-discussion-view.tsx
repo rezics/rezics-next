@@ -1,4 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
+import { compareWorksHref, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
+import { realmReference } from '../../community/realm-place';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { questionListReturn } from '../../threads/publication-return';
@@ -27,7 +29,7 @@ import type {
   SubjectDiscussionRead,
   SubjectDiscussionView,
 } from './subject-discussion-read';
-import { subjectCommunityVisitReturn } from './subject-visit-return';
+import { subjectCommunityVisitReturn, withSubjectVisitReturn } from './subject-visit-return';
 import { ViewHeadingActions } from './view-heading';
 
 const feedAnchor = 'subject-community-feed';
@@ -83,6 +85,28 @@ function globalQuestionsHref(visitHref: string) {
 
 function realmHref(locale: string, realmId: string) {
   return `/${locale}/realms/${encodeURIComponent(realmId)}`;
+}
+
+/** A related Realm is a new destination. Its identity and adoption are read again on arrival. */
+function ComparisonShelfLink({
+  origin,
+  locale,
+  subject,
+  realm,
+}: {
+  origin: unknown;
+  locale: string;
+  subject: string;
+  realm: string;
+}) {
+  const href = compareWorksHref(origin, locale, subject, realm);
+  if (!href) return null;
+  const options = { locale: locale as never };
+  return (
+    <a className={destinationClass} href={href}>
+      {origin === href ? m.rwreading_works({}, options) : m.rwreading_open({}, options)}
+    </a>
+  );
 }
 
 function RealmPublicationNotice({
@@ -393,6 +417,23 @@ export function SubjectDiscussionView({
     return subjectCommunityVisitReturn(visitHref + '#' + anchor, locale) ?? returnHref;
   }
   const router = useRouter({ warn: false });
+  const origin =
+    !questions && !selectedRealm && routeHash === realmsAnchor && router
+      ? subjectShelfReturn(
+          new URL(router.state.location.publicHref, 'https://rezics.invalid').searchParams.get('via'),
+          locale,
+          subjectId,
+        )
+      : undefined;
+  const first = realmReadingSelection(origin);
+  const comparison = first.node === 'works' && !first.compare ? origin : undefined;
+  const comparedClubs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const list = comparedClubs.current;
+    if (!comparison || !list || document.activeElement !== document.body) return;
+    list.focus({ preventScroll: true });
+    list.scrollIntoView?.({ block: 'start' });
+  }, [comparison, visitHref]);
   const section = useRef<HTMLElement>(null);
   const [missingFrom, setMissingFrom] = useState<string>();
   useEffect(() => {
@@ -624,13 +665,21 @@ export function SubjectDiscussionView({
         {realms && (
           <section
             id={realmsAnchor}
+            ref={comparedClubs}
             tabIndex={-1}
             aria-labelledby="subject-community-realms-heading"
             className={sectionClass}
           >
             <h2 id="subject-community-realms-heading" className="text-lg font-semibold">
-              {m.subject_discussion_realms({}, options)}
+              {comparison ? m.rwreading_compare({}, options) : m.subject_discussion_realms({}, options)}
             </h2>
+            {comparison &&
+              (realms.state !== 'ready' ||
+                !realms.items.some((realm) => comparison.startsWith(`/${locale}/realms/${realm.id}?`))) && (
+                <a href={comparison} className={destinationClass}>
+                  {m.rwreading_works({}, options)}
+                </a>
+              )}
             {realms.state === 'ready' && realms.items.length > 0 && (
               <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
                 {realms.items.map((realm) => (
@@ -638,7 +687,13 @@ export function SubjectDiscussionView({
                     key={realm.id}
                     className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
                   >
-                    <div className="min-w-0 space-x-2">
+                    <div
+                      className={
+                        comparison
+                          ? 'flex min-w-0 flex-wrap items-baseline gap-x-2 max-sm:basis-full'
+                          : 'min-w-0 space-x-2'
+                      }
+                    >
                       <a
                         className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         href={realmHref(locale, realm.id)}
@@ -650,7 +705,15 @@ export function SubjectDiscussionView({
                           {m.subject_discussion_realm_official({}, options)}
                         </span>
                       )}
+                      {comparison && realm.address && (
+                        <bdi className="text-sm text-muted-foreground wrap-anywhere">
+                          {realmReference(realm.id, realm.address)}
+                        </bdi>
+                      )}
                     </div>
+                    {comparison && (
+                      <ComparisonShelfLink origin={comparison} locale={locale} subject={subjectId} realm={realm.id} />
+                    )}
                     <a
                       className={cn(linkClass, 'inline-flex min-h-11 items-center')}
                       href={questionsHref(realm.id)}
@@ -665,7 +728,7 @@ export function SubjectDiscussionView({
             <WindowStatus
               window={realms}
               locale={locale}
-              address={visitHref}
+              address={comparison ? withSubjectVisitReturn(visitHref, comparison, locale) : visitHref}
               cursorKey="realmsCursor"
               anchor={realmsAnchor}
               empty={m.subject_discussion_realms_empty({}, options)}

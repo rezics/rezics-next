@@ -132,7 +132,8 @@ export function BookPublication({
   const reading = useContext(BookReadActionContext);
   const o = { locale: locale as never };
   const formats = new Set(forms);
-  if (reading) formats.add(m.book_contents_web({}, o));
+  // A hosted chapter also makes a paperback readable. It does not change the edition’s format.
+  if (reading && !edition) formats.add(m.book_contents_web({}, o));
   const parts = [...formats];
   if (words !== undefined) parts.unshift(m.book_overview_words({ count: words }, o));
   return (

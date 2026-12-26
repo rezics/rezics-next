@@ -26,6 +26,7 @@ import { subjectHref } from '../subject/subject-href';
 import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeLink } from './workspace';
 import { m } from '../paraglide/messages.js';
+import { PassagePreview } from './passage-preview';
 import { referenceCopy } from './reference-copy';
 import {
   componentReferenceId,
@@ -215,6 +216,7 @@ export function KnowledgeReferenceList({
   openInNewTab = false,
   embedded = false,
   places,
+  factPassage,
   actions,
 }: {
   body: DocumentSnapshot;
@@ -228,7 +230,8 @@ export function KnowledgeReferenceList({
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
   places?: ReadingPlaces;
-  actions?: (reference: KnowledgeReference) => ReactNode;
+  factPassage?: (reference: KnowledgeReference) => string | undefined;
+  actions?: (reference: KnowledgeReference, passage?: string) => ReactNode;
 }) {
   const copy = referenceCopy(locale);
   const heading = useId();
@@ -373,6 +376,7 @@ export function KnowledgeReferenceList({
           const isFact = item.target?.kind === 'fact';
           const label = isFact ? copy.fact : item.target ? referenceLabel(body, item.id) : '';
           const number = index + 1;
+          const passage = isFact && factPassage ? `${heading}-passage-${number}` : undefined;
           const marker =
             places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
               ? `${places.prefix}-source-${number}`
@@ -386,7 +390,7 @@ export function KnowledgeReferenceList({
               data-reference-id={item.id}
               data-block-id={places?.componentIds.get(item.id)}
             >
-              <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+              <div id={passage} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <div id={marker && `${marker}-label`} className="flex items-baseline gap-2">
                   {(places || privateTargets) && (
                     <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
@@ -420,6 +424,7 @@ export function KnowledgeReferenceList({
                     copy.exact
                   )}
                 </p>
+                {passage && <PassagePreview text={factPassage?.(item)} />}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {marker && (
@@ -440,6 +445,7 @@ export function KnowledgeReferenceList({
                     type="button"
                     variant="outline"
                     className={referenceControl}
+                    aria-describedby={passage}
                     onClick={(event) => {
                       const control = event.currentTarget;
                       opening.current = {
@@ -455,7 +461,7 @@ export function KnowledgeReferenceList({
                     {isFact ? copy.factCheck : copy.inspect}
                   </Button>
                 ) : null}
-                {actions?.(item)}
+                {actions?.(item, passage)}
               </div>
               {item.target && !isFact && (
                 <KnowledgeDetails label={copy.details}>

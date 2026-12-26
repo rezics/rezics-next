@@ -81,7 +81,17 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   history: 'available',
   compare: 'available',
 };
-type Scenario = 'shared' | 'notebook' | 'writing' | 'long' | 'reading' | 'recovery' | 'branches' | 'publication';
+type Scenario =
+  | 'shared'
+  | 'notebook'
+  | 'writing'
+  | 'long'
+  | 'reading'
+  | 'recovery'
+  | 'closedHistory'
+  | 'deniedHistory'
+  | 'branches'
+  | 'publication';
 
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
 function exampleSources(scenario: Scenario) {
@@ -433,7 +443,11 @@ function WorkspaceExample({ scenario }: { scenario: Scenario }) {
                   history: 'denied',
                   compare: 'denied',
                 }
-              : access
+              : scenario === 'closedHistory'
+                ? { ...access, history: 'unavailable' }
+                : scenario === 'deniedHistory'
+                  ? { ...access, history: 'denied' }
+                  : access
           }
           notebookReturn={
             <KnowledgeNavigationReturnLink address={params} locale={locale} binding="illustrative-workspace" embedded />
@@ -696,6 +710,9 @@ export const NestedOutlineDraftAndBranchRecovery: Story = {
   },
 };
 
+export const HistoryAccessUnavailable: Story = { args: { scenario: 'closedHistory' } };
+export const HistoryDenied: Story = { args: { scenario: 'deniedHistory' } };
+
 export const IndependentRecovery: Story = {
   tags: ['interaction'],
   args: { scenario: 'recovery' },
@@ -717,7 +734,7 @@ export const IndependentRecovery: Story = {
     await expect(title).toHaveValue('Keep this local interpretation');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_open({}, options) }));
-    await expect(await canvas.findByText(m.knowledge_history_unavailable({}, options))).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_history_page_unavailable({}, options))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry({}, options) }));
     await expect(await canvas.findByRole('heading', { name: 'A promise at the lighthouse', level: 3 })).toBeVisible();
     await expect(title).toHaveValue('Keep this local interpretation');

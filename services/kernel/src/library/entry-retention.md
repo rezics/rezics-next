@@ -6,6 +6,12 @@ Match the exact incarnation before accepting a revision. Keep the retained archi
 
 ## Write fences
 
+An optional `exactSubject: true` on `library_entry.put` binds the URL Subject ID to the command
+receipt. The current readable profile must resolve to that same ID during admission. A redirect or
+missing source returns `not_found` before a fresh write. Omission preserves ordinary alias resolution.
+The [Web Edition review](../../../../apps/web/src/library/records.md#return-to-a-shared-edition) uses
+this constraint when a reader confirms a selected publication.
+
 A successful revisioned write to a historical NULL-incarnation entry stamps and returns its new
 incarnation before storing the receipt; the exact caller body remains the digest. A fresh entry may add one
 type-preparation create receipt and one no-effect revalidation receipt; only creation and entry emit events.

@@ -33,7 +33,10 @@ export const PageResponseSchema = t.Object(
           id: t.String(),
           population: t.Union([
             t.Object({ kind: t.Literal('global') }, closed),
-            t.Object({ kind: t.Literal('realm'), id: t.String(), title: t.String() }, closed),
+            t.Object(
+              { kind: t.Literal('realm'), id: t.String(), title: t.String(), address: t.Optional(t.String()) },
+              closed,
+            ),
           ]),
         },
         closed,
