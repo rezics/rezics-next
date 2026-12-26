@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -161,7 +162,8 @@ test('caption saves only the caption revision, restore has separate confirmation
     callbacks: { caption: (body) => captions.push(body), lifecycle: (...value) => lifecycle.push(value) },
   });
   try {
-    expect(host.textContent).toContain(viewerId);
+    expect(host.textContent).toContain(shortenIdentifier(viewerId));
+    expect(host.textContent).not.toContain(viewerId);
     expect(host.textContent).toContain(m.realm_question_author_deleted());
     expect(host.textContent).toContain(m.realm_question_time_unrecorded());
     await act(async () => button(host, m.realm_question_caption_edit()).click());

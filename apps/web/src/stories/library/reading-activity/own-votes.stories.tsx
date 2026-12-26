@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { QUESTION } from '../../../ratings/question-ids';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
@@ -9,7 +10,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { OwnVoteEntry, OwnVotesPage } from '../../../ratings/own-votes/types';
 import type { OwnVotesReturnOutcome } from '../../../ratings/own-votes/return';
 import { getLocale, locales, setLocale } from '../../../paraglide/runtime.js';
@@ -150,7 +151,9 @@ function fixture(mode: Mode): OwnVotesPage {
   if (mode === 'merged')
     return {
       viewer: { accountId: subjectId },
-      votes: [entry(targetA, questionA, { state: 'unavailable', reason: 'merged_source' })],
+      votes: [targetA, targetB].map((target) =>
+        entry(target, questionA, { state: 'unavailable', reason: 'merged_source' }),
+      ),
       next: null,
     };
 
@@ -374,6 +377,15 @@ export const MergedSource: StoryType = {
   play: async ({ canvasElement }) => {
     const canvas = await inspectFirst(canvasElement);
     await expect(canvas.getByText(m.library_my_ratings_merged())).toBeVisible();
+    for (const target of [targetA, targetB]) {
+      await expect(canvas.getByText(shortenIdentifier(target))).toBeVisible();
+      await expect(canvas.queryByText(target)).toBeNull();
+    }
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_original_key() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await waitFor(() => expect(dialog.getByText(targetA)).toBeVisible());
+    await expect(dialog.getByText(questionA)).toBeVisible();
+    await expect(dialog.queryByText(subjectId)).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_review_original() })).toBeNull();
