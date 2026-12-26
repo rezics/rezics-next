@@ -2,7 +2,7 @@
 
 Each argument is label=directory. Use the returned capacity directory directly.
 A partial series can still describe completed arms. Do not credit the missing arms.
-The data file contains counts and timings only. No event, account or subject identifiers.
+Output only aggregate counts and timings with the caller's series label.
 """
 import csv
 import json
@@ -42,8 +42,6 @@ def verify_admission(proof):
         ...
     ValueError: Inconsistent shared ingress budget
     """
-    if 'admission' not in proof and 'httpPermits' not in proof:
-        return  # Historical captures do not prove an individual allocation.
     lanes = proof.get('admission')
     permits = proof.get('httpPermits')
     if type(permits) is not int or not 1 <= permits <= 128 or not isinstance(lanes, list):
@@ -76,36 +74,23 @@ def verify_admission(proof):
         raise ValueError('Unrecognized listener placement')
 
 
-def acknowledged(issued, delivered, originals, matched=None):
-    """Old samples retain only margins. New observations match both native addresses."""
-    lower, upper = max(0, issued + delivered - originals), min(issued, delivered)
-    if not 0 <= lower <= upper <= originals:
-        raise ValueError('Impossible acknowledgement or publication count')
-    if matched is None:
-        return lower, upper
-    if not lower <= matched <= upper:
-        raise ValueError('Matched originals outside the observed margins')
-    return matched, matched
-
-
 def score(label, path):
     proof = read(path / 'proof.json')
     report = read(path / 'report.json')
     evidence = read(path / 'publication.json')
     samples = read(path / 'samples.json')
-    times = ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs']
-    matched = evidence['fields'] == times + ['timelyDurable']
-    if (not matched and evidence['fields'] != times
+    fields = ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs', 'timelyDurable']
+    if (evidence['fields'] != fields
             or report['windowStartMs'] <= 0 or proof['rate'] != report['offeredRps']
             or proof['seconds'] != report['durationSeconds']
             or proof['profile'] != report['profile']):
         raise ValueError(f'Inconsistent series {label}')
     seen, by_lane, both = set(), [0, 0], []
     paid = joined = 0
-    for identity, earliest, present, subject, discovery, *ack in evidence['rows']:
-        if len(ack) != int(matched) or matched and type(ack[0]) is not bool:
+    for identity, earliest, present, subject, discovery, ack in evidence['rows']:
+        if type(ack) is not bool:
             raise ValueError('Invalid acknowledgement observation')
-        paid += matched and ack[0]
+        paid += ack
         if identity in seen or earliest > present:
             raise ValueError('Duplicate birth or inverted observation')
         seen.add(identity)
@@ -116,7 +101,7 @@ def score(label, path):
                 by_lane[i] += point - earliest <= 15_000
         if subject is not None and discovery is not None:
             both.append(max(subject, discovery) - earliest)
-            joined += matched and ack[0] and both[-1] <= 15_000
+            joined += ack and both[-1] <= 15_000
     if len(seen) != proof['allBooks'] or by_lane != [
         proof['publication'][lane]['within'] for lane in ('subject', 'discovery')
     ]:
@@ -129,38 +114,37 @@ def score(label, path):
     counts = report['operations']
     offered = report['planned']
     timely = {key: row['successfulInWindow'] for key, row in counts.items()}
-    durable = proof.get('durable', 0)
-    if durable != timely.get('create', 0) or matched and durable != paid:
+    durable = proof['durable'] if 'create' in timely else 0
+    if durable != timely.get('create', 0) or durable != paid:
         raise ValueError('Unreconciled HTTP acknowledgements')
     finished = sum(row['successful'] + row['failed'] for row in counts.values())
-    if offered != proof['rate'] * seconds or finished + report['missedArrivals'] != offered:
+    if (offered != proof['rate'] * seconds or finished + report['missedArrivals'] != offered
+            or report['unfinished'] != 0 or report['missedArrivals'] < 0):
         raise ValueError('Issuance gap')
     first = min(samples, key=lambda row: abs(row['time'] - start))
     final = min(samples, key=lambda row: abs(row['time'] - end))
     span = (final['time'] - first['time']) / 1000
     overall = (samples[-1]['time'] - start) / 1000
-    # This is the elapsed time through the last observed quiet sample.
-    # It charges all paid work and the two-sample check, not a steady-state capacity estimate.
-    # Older captures had a hard-coded 40-session aggregate data pool.
-    sessions = proof.get('sessions', 40)
+    # Observed time includes the drain attempt. Only a confirmed drain earns a rate.
+    sessions = proof['sessions']
     if type(sessions) is not int or not proof['listeners'] <= sessions <= 40:
         raise ValueError('Invalid aggregate session count')
     verify_admission(proof)
-    policy = proof.get('poolPolicy', 'unrecorded')
-    if policy not in ('shared', 'separate', 'unrecorded') or (policy == 'separate' and sessions < 4 * proof['listeners']):
+    policy = proof['poolPolicy']
+    if policy not in ('shared', 'separate') or (policy == 'separate' and sessions < 4 * proof['listeners']):
         raise ValueError('Invalid HTTP pool policy')
-    worker = proof.get('workerSessions')
-    if worker is not None and (type(worker) is not int or not 3 <= worker <= 100):
+    worker = proof['workerSessions']
+    if type(worker) is not int or not 3 <= worker <= 100:
         raise ValueError('Invalid worker session count')
-    relations = proof.get('relationSessions', 0)
-    if type(relations) is not int or (relations and (worker is None or not 2 <= relations <= worker - 3)):
+    relations = proof['relationSessions']
+    if type(relations) is not int or (relations and not 2 <= relations <= worker - 3):
         raise ValueError('Invalid relation session allocation')
     writers = report['accounts']
     if type(writers) is not int or not 1 <= writers <= 400:
         raise ValueError('Invalid signed writer count')
     row = dict(
         series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions, pool_policy=policy,
-        worker_sessions=worker or 'unrecorded', relation_sessions=relations, writers=writers,
+        worker_sessions=worker, relation_sessions=relations, writers=writers,
         buffers=proof['settings']['shared_buffers'], statements=int(proof['statements']),
         rate=proof['rate'], seconds=seconds, on_time=rate(sum(timely.values()), seconds),
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],
@@ -182,18 +166,16 @@ def score(label, path):
         drained=int(proof['drained']), stable=int(proof['stable']),
         observed_s=round(overall, 2),
         drained_births_s=rate(len(seen), overall) if seen and proof['drained'] else '',
-        listener_cores=round((final['ticks'] - first['ticks']) / 100 / span, 3),
+        listener_ticks_per_s=round((final['ticks'] - first['ticks']) / span, 3),
     )
     for lane in ('subject', 'discovery', 'effects', 'links', 'page'):
         points = [q['pending'] for s in samples for q in s['queues'] if q['lane'] == lane]
         row[lane + '_peak'] = max(points, default='')
-    lower, upper = acknowledged(durable, row['both_15'], len(seen), joined if matched else None)
     mixed = proof['profile'] == 'book-journey'
     row.update(
-        native_join=int(matched), ack_both_lower=lower, ack_both_upper=upper,
+        timely_acks_both_15=joined,
         http_mix=fixed_mix(timely, durable, seconds) if mixed else '',
-        mix_lower=fixed_mix(timely, lower, seconds) if mixed else '',
-        mix_upper=fixed_mix(timely, upper, seconds) if mixed else '',
+        delivered_mix=fixed_mix(timely, joined, seconds) if mixed else '',
     )
     return start, row
 
@@ -205,7 +187,8 @@ def main(inputs):
         arms = sorted(score(name, p.parent) for p in Path(directory).glob('book-*/proof.json'))
         if not arms:
             raise ValueError(f'No finished arms in {name}')
-        for _, row in arms:
+        for number, (_, scores) in enumerate(arms):
+            row = dict(arm=number, **scores)
             if output is None:
                 output = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
                 output.writeheader()

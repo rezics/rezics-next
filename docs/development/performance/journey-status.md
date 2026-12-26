@@ -1,34 +1,71 @@
-# First-public journey evidence
+# Which journey needs evidence?
 
-The same public entry can have a Global editor, many readers and several independent communities.
-Score the experience of each person on the complete requested path. Include unavailable, unissued,
-late and failed actions in the original denominator. Preserve independent evidence for permissions,
-immediate withdrawal, background work and replay.
+Use these workload IDs to locate a failure and choose a check that can reproduce it.
+All 17 still need evidence for the complete [release conditions](../../areas/performance.md).
+The [P01–P17 browser diagnostics](../../areas/performance.capabilities.md#first-public-journey-evidence)
+cover a different set of signed-in actions.
 
-Each result belongs to its cited revision and workload. All 17 areas still have open
-[acceptance requirements](../../areas/performance.md#workloads-and-scoring). A passing substep
-does not qualify the whole path. Times are milliseconds unless specified. The 250 ms action and
-500/1,000 ms reading budgets belong to their recorded trials. Use the [current product targets](../../areas/performance.md#product-experience-and-freshness)
-and [decision sequence](product-serving.md#decision-sequence) for new comparisons. The
-[restored mixed visits](product-serving.md#restored-mixed-visits) compare shared and reserved Search
-admission with all seven families active.
+Start at scheduled arrival for API work and at input on a device. Keep the first useful
+result, correct completion and subsequent visibility on separate clocks. Count every
+original, including late, refused, unissued and interrupted work. A failed prerequisite
+leaves dependent actions unverified.
 
-| Journey | Strongest completed evidence | Remaining user-visible gap | Next evidence for acceptance |
-| --- | --- | --- | --- |
-| F1 · Browse and return | [A](web-visits.md#which-page-pays-for-the-return) finished 28/28 actions and all 16 explicit Following requests returned 200. | Four signed Home calls returned 403, three during Following. Earlier Back visits preserved focus and scroll. Busy-board CPU and p99 rose. | Keep closed Home separate. Verify complete current Home, Following, Realm and board with real producers, sparse removals, exact order, focus and new posts. |
-| F2 · Read and reply | [A](web-visits.md#which-page-pays-for-the-return) completed 96/96. Guest Next and Back took 1,391 → 1,274 and member 5,089 → 3,972. All 515 calls succeeded. | Members waited 1,451 before Next. Median over all actions rose from 1,122 to 1,135. [Current member reads](posts-and-reactions.md#a-comparison-with-the-full-current-actions) met 250 in 9/12 solo and 0/32 joint. Guest solo p95 rose from 166 to 178. | Price two new documents per member return and the 48.37% joint tail gap. Preserve exact parent, draft, location and account. Verify lost-response replay, withdrawal, author and next-reader visibility. |
-| W1 · Follow a credit | [A](web-visits.md#which-page-pays-for-the-return) completed 69 → 73 of 73 actions and 20/20 Context checks. [Standalone Realms](character-journeys.md#two-standalone-communities-and-an-independent-source-withdrawal) kept 184/184 checks across source and association withdrawal. Only 19/24 pages took under 250. | At 73/73, calls rose from 927 to 946 with median 1,496 → 1,530. Eighteen Context calls failed. [Reconfirming empty discussions](character-journeys.md#reconfirming-the-same-empty-range-on-a) recovered 37/37 advances, 12 timely. Usable 974 → 1,006 of 1,008, timely 417 → 426. All four trial assertions failed. | [Price setup and children together](character-journeys.md#how-much-of-the-page-would-have-to-change). Removing four secondary groups alone covers at most 119/168 at unchanged survivor times. [A](character-journeys.md#independent-two-order-confirmation-on-a) saved 8,060 calls but only 27/168 Overviews met 100 ms. Retain exact links and withdrawal. |
-| W2 · Explain a correction | [A](character-journeys.md#closing-the-observation-after-both-snapshots) got 22/22 direct results and 50 → 52 of 52 complete visits. No withdrawn evidence appeared in 182 readable responses or the DOM. | 0/52 met 250. History on the first visit took 6,513 median and the overall p95 was 6,513. | Isolate startup from revision admission. Preserve both communities, withdrawal, citations and hidden sources during concurrent edits. |
-| R1 · Confirm a vote | [Two orders on A](posts-and-reactions.md#voting-during-a-full-discussion-read) confirmed 576/576 private changes and 432/432 public target rounds. All 64 first clean reads recovered. [Web](web-visits.md#text-and-actions-after-connection) confirmed six. | Painted p95 was 27. Independent personal p95 reached 239 in ordinary paired reads. After a forced pause, public confirmation took up to 706 from first acknowledgement. All four strict worker forecasts missed. | Keep Following retry and current private choices. Price two catalogue probes per cold counter check and measure release interference separately. |
-| M1 · Survive a release | [Preparing reply checks](shared-subject-journeys.md#preparing-the-first-reply) on A raised timely actions from 526 to 557 of 588 and cut p95 from 550 to 275. All 84 checks after drain passed for issued work. | One lazy vote never started. Prepared releases still missed 31 deadlines, including 19 votes. [Deferring edits](shared-subject-journeys.md#moving-one-correction-on-a) missed all four original deadlines. | [Joined vote confirmation](shared-subject-journeys.md#confirming-the-readers-vote-on-one-post) saved 36 calls but reduced timely actions from 559 to 551/588. Keep the current read and price chapter access. Keep solo, shared and unrelated rates fixed. |
-| J1 · Use Search immediately | [A](web-visits.md#same-actions-on-a) completed 48/48 actions and preserved 32/32 Chinese compositions per client. Cold early Chinese tap medians fell on Home from 4,469 to 3,828 and Books from 3,825 to 3,312. | Median across all 48 rose from 1,523 to 1,551 despite 33 faster pairs. Repeat Home rose from 1,316 to 1,498. | Preserve both first tap and whole visit clocks. Separate hydration, composition, mount and deferred controls on both devices. Count all retries and interrupted reads. |
-| J2 · Choose an edition | [A](web-visits.md#returning-from-library-on-a) completed 14/14 phone milestones in each arm. The title result fell from 1,886 to 1,728 and the chosen Edition from 1,493 to 1,418. | Opening the Work rose from 1,494 to 1,702. [Registration](web-visits.md#j2--finding-an-edition-after-a-new-registration) sometimes interrupted discovery for over 20 s. Both [A mixes](shared-subject-journeys.md#fresh-readers-at-shutdown-and-failures-at-first-use) lost a pagination start. | Verify title, tag, word count, exact two-page order, ties, withdrawal, restart and empty results. Restore query, scroll and focus on Back. |
-| J3 · Keep reading | [A](web-visits.md#fewer-requests-on-the-same-release) finished all 50 moves. Calls on moves fell from 555 to 461 as predicted. First paragraph on Next met 500 on 13 → 15 of 20. | Stable text still met 500 on 4/20. Its p95 rose from 588 to 591. Two outside calls failed. | Reduce actual admission and body wait. Preserve history, language, withdrawal and memory. |
-| J4 · Resume exactly | [A](web-visits.md#proving-the-saved-paragraph-belongs-to-this-reader) proved the account and exact paragraph on both returns in 916 and 936 from Continue. All ten browser calls including Contents settled. | Reaching Continue took 2,173 on phone and 20,491 on desktop with Auth startup. Two examples cannot bound the tail. | Isolate entry and unaided startup. Verify competing saves, lost replies, sign-out and withdrawal at depth. |
-| J5 · Trust a save | [Current Manuscript](web-visits.md#manuscript-and-inbox-on-a) completed all ten private and ten public steps. Save took 995, the lost-response retry 251. The guest saw only the selected revision until withdrawal. | One sequence cannot price tail latency. Earlier Studio had two unresolved cases. | Repeat exact replay, stale edit and preview. Separately charge [catalogue creation](unified-capacity.md#the-remaining-cost-of-a-successful-birth) on busy and distinct homes. |
-| J6 · Find published work | [Guest bytes](web-visits.md#manuscript-and-inbox-on-a) followed publication status by 75. In the [60/s mix](shared-subject-journeys.md#a-fixed-mix-below-the-target), both indexes covered 105 births after drain. | The direct read cannot prove discovery. Three extra probes reached visibility within 2,709 and 5,084 by family. At 120/s two probe commands failed. | Track both publishers, exact IDs, suggestions and owner next read. Verify [15 s births, 60 s healthy edits, readiness beyond five minutes](../../areas/search.capabilities.md#freshness-and-recovery), immediate withdrawal and restart between apply and acknowledgement. |
-| J7 · Participate and return | [Inbox](web-visits.md#after-restoring-the-current-row) kept exact row and scroll 0 → 4 of 4. Back took 307–355. Search passed 12/12 and mark plus withdrawal 2/2. | The exact reply took 1,576–2,074. First discovery took 77,091. An earlier verification link landed on Reading settings. | Measure intervening input and exact reply lookup, separating Auth setup. Keep P01–P17 open. |
-| J8 · Reuse a source privately | [Native A](shared-subject-journeys.md#citing-an-exact-revision-from-a-private-notebook) recovered from 184 to 196/196 after connecting the worker to the correct database. All 30 concealments and 24 citation pairs held. | [B](shared-subject-journeys.md#growing-a-private-notebook-around-a-public-citation) met 602/602 including 68 concealments. All 144 pairs added 32 submissions. Outline grew from 803 to 9,045 blocks between 128 and 4,096 revisions. | A [forced join](shared-subject-journeys.md#rejecting-a-forced-join-order-for-every-notebook) regressed at 128/128. Bound current-title lookups. Measure browser use and large erasure beyond the small Knowledge disposition. Preserve the exact published revision without disclosing private siblings. |
-| C1 · Serve mixed Book traffic | [Single-A database controls](shared-subject-journeys.md#capacity-controls) cleared 2,000 indexed reads/s and 500 durable commits/s. On B the [same 15 CPUs](product-serving.md#should-publication-own-four-cpus) passed 1/3 offers when split and 3/3 shared. The next build passed 2/3 then 3/3 shared with the same 8 GiB cap. | [A shared all 12 CPUs](product-serving.md#what-must-change-on-a) and refused 5,475 creations across three 90 s offers. All 21,819 physical originals met both deadlines. Three public probes failed after acknowledgement. | [Close the complete gap](product-serving.md#which-change-could-close-the-creation-gap) on A with 750/150/100 together, authentication, workers and durability. Separately qualify [12 public visits/s for 60 s](../../../scripts/performance/README.md#public-read-latency), zero drops and class p95 below 100 or 200 for pagination. |
-| C2 · Grow the catalogue | [A retirement](shared-placement.md#one-update-per-affected-repair-lane) removed 40,000 old locators in 16 trials. Eight of eight pairs drained sooner. Total 15.45 → 13.55 s, lock occupancy 7.82 → 6.58 s. | [Vote storage](shared-placement.md#retaining-the-result-of-a-vote) at 1B exceeds the allowance. Page price grows with the remainder at 6,400. Even free page SQL projects 28–30 h at the smaller measured price. | [Bound the delete target](shared-placement.md#does-page-price-grow-with-the-remainder) and account for other per-page work. Keep fresh physical custody and ordered Account erasure. |
-| C3 · Resolve launch gaps | [A erasure](launch-costs.md#an-author-removes-their-own-posts) completed 4/4 after two earlier failed offers. Grouped outputs fell from 68 to 9 with 62 receipts. [Reverse membership](neon-qualification.md#retained-reverse-membership-authority) reaches 4,096. | Both cold grouped requests took longer. [Direct credit batches](launch-costs.md#passing-grouped-ids-directly-to-the-credit-writer) improved only 11/20 pairs. [Local withdrawal on C](launch-costs.md#withdrawing-a-local-credit) improved from 4/12 to 12/12 accepted, with only two live Contexts. | [Up to 32 matches](launch-costs.md#holding-registrations-fixed-while-the-number-of-editors-grows) passed 24/24 on B. Resolve growing scan work. Global withdrawal still enumerates. Verify reverse work and site inventory. |
+## Shared Subjects
+
+Open one public Character directly, follow the cited work and compare the same record
+in two communities. Bring readers back after changing a source or a selection. Run the
+[shared Subject cases](../../areas/performance.capabilities.md#one-subject-before-and-after-community-adoption)
+with the [mounted Web checks](web-visits.md#read-and-reply-as-a-member).
+
+| ID | End the visit only after checking | Where an apparent success can fail |
+| --- | --- | --- |
+| F1 | Home, Following, Realm and board have the correct order, membership, focus and return position. | A busy board, a concurrent post or removal of the focused item can expose a missing row or stale permission. Score a closed Home separately from an eligible Following request. |
+| F2 | Guest and member open the discussion, continue and return. A member replies to the exact parent, retries a lost response and reads it back. | Verify the draft, ancestors, rights, paid access where applicable and viewer state. Check the author, another reader and subsequent withdrawal. |
+| W1 | [Direct Detail](../../../services/kernel/test/community/character-reuse-http.test.ts) and the [complete Overview](../../../scripts/performance/README.md#character-overview) both resolve the work, citation, language and selection. | Inherited and pinned values can differ. Check each child on populated pages, with [source and association withdrawal](../../../services/kernel/test/community/character-reuse-source-http.test.ts) independently. |
+| W2 | The [approved correction](../../../services/kernel/test/community/character-correction-reach-http.test.ts) reaches the right readers. They can explain it from the exact visible history. | Include [racing edits](../../../services/kernel/test/community/character-edit-race-http.test.ts), concealed evidence and cold history admission. A changed Global fact cannot rewrite a local pin. |
+| R1 | The voter sees local feedback, a durable acknowledgement and the exact private choice on an independent read. | Force a [paused relay](../../../services/kernel/test/content/discussion-vote-journey.test.ts). Measure public count recovery separately and keep unavailable totals unknown. |
+
+## Joint arrivals
+
+**M1.** Compare the same arrivals alone, against shared targets and against unrelated targets
+while a chapter, a reply and an editorial decision are published. The
+[interference fixture](../../../services/kernel/test/performance/shared-subject-http.test.ts)
+offers four arrivals/s per active lane for forum, Wiki, reading and voting. It raises
+write-rate limits and omits OpenSearch. Use it to locate interference. Its internal
+250 ms clock does not replace the [per-action targets](../../areas/performance.md#product-experience-and-freshness).
+
+Run the [seven-family workload](../../../scripts/performance/README.md#product-journeys)
+with ordinary authentication, workers, rate limits and serving indexes on restored
+populations. Keep the [product shares](../../areas/performance.capabilities.md#product-mix)
+fixed. Compare each family's first failure and tail, count same-voter waits, and check
+publication age and the post-drain state. Repeat with new targets and a cold start.
+A faster shared read earns no credit for a vote or a publication that never started.
+
+## Search, reading and authorship
+
+| ID | Decisive observation |
+| --- | --- |
+| J1 | [Start Search](web-visits.md#start-a-search) before hydration and after sign-in. Preserve input method composition, the first tap and the exact query through results. |
+| J2 | [Choose an edition](web-visits.md#edition-paragraph-and-return) across two ranked pages, ties, empty results and concurrent writes. Check title, tag, quantity, destination and Back. Exercise [expiry and withdrawal](search-service.md). |
+| J3 | Turn pages on one release. Time the first readable paragraph and stable text separately. Verify language, version, history, memory use and current access throughout a long session. |
+| J4 | Save at depth and resume on both devices as the same reader. Check lost responses, competing saves, account changes and withdrawal. Reject a nearby paragraph or a different edition. |
+| J5 | [Save a draft](web-visits.md#author-and-guest) and retry the same command after a lost response. Check the exact revision, conflict handling, preview and independent reader isolation. |
+| J6 | Publish and confirm status, author readback, guest bytes, exact-ID Search and suggestions separately. Stop the worker between apply and acknowledgement. Check [freshness and recovery](../../areas/search.capabilities.md#freshness-and-recovery), then withdraw. |
+| J7 | [Return from Inbox](web-visits.md#return-from-inbox) after opening the exact reply. Verify current account, row, scroll and mark state after an intervening change. |
+| J8 | Reuse an exact [published revision](../../../apps/web/tests/native/knowledge-journey.host.test.ts) in a [private notebook](../../../services/kernel/test/content/knowledge-private-navigation.test.ts). Grow [history](../../../services/kernel/test/content/growth-knowledge-exact-reading.test.ts), conceal the source and exercise [account erasure](../../../services/kernel/test/content/knowledge-account-erasure.test.ts). Never expose private siblings or ancestry. |
+
+## Capacity and growth
+
+- **C1.** Keep [indexed reads and durable commits](../../../scripts/performance/README.md#database-controls)
+  independent of [mixed Book capacity](product-serving.md#score-one-offer). Run the separate
+  [public latency check](../../../scripts/performance/README.md#public-read-latency) at 12 journeys/s
+  for 60 seconds with zero drops. Check per-class p95 below 100 ms and the two-request walk below
+  200 ms. Report exact Search and durable Create tails independently.
+- **C2.** At each [large-data placement](../../areas/performance.md#large-data-acceptance), derive
+  the [record mix](../../../scripts/performance/README.md#mixed-record-placement) and peak physical
+  footprint. Cross the memory-residency boundary. Include both projections, retained history,
+  votes, nonresident reads, restart and [retirement](search-service.md#retirement-and-catch-up).
+  Measure growth with the relevant result set fixed and with fanout rising.
+- **C3.** Trace a visible change to its last required effect. Check [work limits](launch-costs.md)
+  and [operation coverage](../../areas/performance/operations.md) against actual storage, replay
+  and lifecycle costs. A bounded page can still leave unbounded total work.
