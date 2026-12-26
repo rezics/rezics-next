@@ -156,6 +156,55 @@ would require 64 + 14 + 3 + 2 × 230 + 2 × 230 = 1,001 inputs. Refuse it before
 selected rows. The [role regression](../../test/semantic/public-filter-population-lifetime.test.ts)
 uses the smaller ordinary request and checks that a changed child is still rejected.
 
+### Live Feed windows
+
+A continuation changes the exact Discovery request. For a fresh descending ID or scored Feed
+window, only the population lookup may ignore the validated sort tuple and ID direction.
+The child retains its original filter, compiled text, query order and cursor. An interior window
+cannot supply a population. Source still compares release, incarnation, registered consumer,
+kind set, dependencies and coverage keys, then rereads the current receiver and withdrawal gates.
+
+A Home requiring About posts has a separate population for each placement scope. Both the
+compiled Subject or mixed placement predicate and the selected About dependency must agree.
+A plain visitor, a Subject-only visitor and a mixed visitor cannot borrow each other's publication.
+Content resolves the selected post, language, revision and authorization on every live read.
+These rules [leave Book views and terminal search unchanged](../../test/semantic/public-filter-source-binding.test.ts).
+
+### Empty Book projections
+
+Mixed Discovery and the original Subject publication with ordinary enrollment and acknowledgement
+can prove up to 128 consecutive Books in a home have no public filter records to write. The
+[Source query](public-filter-unselected-books.sql) starts at the first raw route and ID with one
+lookahead. It requires the active release, owner, enrollment and privacy cut, a visible first
+revision, ready selection, no active selections or redirects and a direct local identity with no
+pending job. At the first unproved key, retain only the preceding verified prefix. The independent
+reader requests that exact width and checks the lookahead again. Held and manifest publications
+keep their own proofs.
+
+An existing projection can stay in place when its route, release, revisions, terminal, owner,
+source position and sole local privacy head agree with this observation. Reclamation or another
+dependency requires ordinary projection. Bind the build ID, generation and source position to
+the original receipt. A scan-only continuation has no allowance to open a new Book proof.
+
+Reserve six ranges of 129 rows, 16 controls, 128 privacy probes and up to eight pairs of head
+and reclamation checks. An incomplete home sample or more than eight relevant builds selects a
+24-key page with exact identity-job and build lookups. Each original then costs at most six points
+across five indexed probes. Both paths fit 942 points and 162 input keys per observation.
+
+[Privacy baselines](public-filter-unselected-baselines.sql) are keyed by the original Subject. A
+fresh write locks the same owner position and privacy head, then checks the original enrollment
+before inserting missing keys. The independent reader reopens the exact raw range and requires those baselines. Its receipt
+binds the ordered originals and lookahead, release and original enrollment. No replay may create a
+missing baseline. An ambiguous write can restart from the retained key or original predecessor.
+Account inventory, creation windows, receiver ACK, writer settlement and live disclosure still run.
+
+A mixed worker keeps its scheduler lease only while the same repair job makes progress and the
+original deadline has room for another turn. Every verified cursor remains durable. The worker
+releases the lease for a changed locator or retry, and a lost delivery recovers from the expired
+claim. [Interruption and changed keys](../../test/semantic/public-filter-unselected-books.test.ts)
+and [delivery liveness](../../test/search/public-preparation-delivery-liveness.test.ts) exercise
+these boundaries.
+
 ### Two-home Source preparation cost
 
 The [interrupted Source fixture](../../test/semantic/public-filter-held-subject.test.ts) uses seven compiler keys, one resident Book and one initially empty home.

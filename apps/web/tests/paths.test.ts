@@ -1,7 +1,39 @@
 import { expect, test } from 'bun:test';
+import { createKernelClient, paths, SESSION_HEADER } from '@rezics/client';
+import { directKernelFetch } from '../src/kernel/direct-fetch';
 import { pathHref, publicPath } from '../src/paths/address';
 import { targetHref } from '../src/paths/destination';
 import { directoryQuery, targetFromLink } from '../src/paths/selection';
+
+test('a redirected Path read cannot replace the session used for the next request', async () => {
+  const signal = new AbortController().signal;
+  const page = { items: [], next: null };
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    headers: { authorization: 'Bearer viewer' },
+    session: 'original',
+    fetch: directKernelFetch((async (input, init) => {
+      calls.push(new Request(input, init));
+      expect(init).toMatchObject({ cache: 'no-store', redirect: 'manual', signal });
+      return calls.length === 1
+        ? Response.json(page, {
+            status: 308,
+            headers: { location: 'https://elsewhere.test/', [SESSION_HEADER]: 'replacement' },
+          })
+        : Response.json(page);
+    }) as typeof fetch),
+  });
+  const api = paths(client);
+  await expect(api.namespaces({}, signal)).rejects.toThrow();
+  expect(calls).toHaveLength(1);
+  expect(await api.namespaces({}, signal)).toEqual(page);
+  expect(calls).toHaveLength(2);
+  for (const call of calls) {
+    expect(new URL(call.url).origin).toBe('https://kernel.test');
+    expect(call.headers.get('authorization')).toBe('Bearer viewer');
+    expect(call.headers.get(SESSION_HEADER)).toBe('original');
+  }
+});
 
 test('a namespace overlapping a Web route uses the explicit Path entry, including unknown children', () => {
   expect(publicPath('/settings/reader', {})).toBeUndefined();

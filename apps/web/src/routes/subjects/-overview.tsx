@@ -34,8 +34,8 @@ import {
   subjectReactionsQuery,
 } from '../../features/pages/subject-queries';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
-import { ClassificationAssessmentProviders } from '../../features/pages/subject-classification-assessment-view';
-import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
+import { ClassificationReaderContext } from '../../features/pages/subject-classification-assessment-view';
+import { subjectCatalogueTagDefinitions } from '../../features/pages/subject-catalogue-metadata/index';
 import { shareCardPath } from '../../media/share-card';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import { pageHeadContext } from '../../shell/head-context';
@@ -120,30 +120,27 @@ export function SubjectOverview({
   const router = useRouter();
   const nonce = router.options.ssr?.nonce;
   const share = data.shareCard?.kind === 'ready' ? data.shareCard.page : undefined;
-  const assessment = useClassificationAssessmentVisit({
-    identity: null,
-    locale,
-    session,
-    reader: personal.readerId,
-    csrfToken: browserSession.csrfToken,
-  });
+  const inventory = useOperationAdmission('classification_ballot.own_page');
   if (!currentReader) return <PendingPage />;
   return (
-    <ClassificationAssessmentProviders
-      snapshot={assessment.snapshot}
-      handlers={{
-        onSelect: assessment.select,
-        onCommand: (command) => {
-          void assessment.send(command);
-        },
-        onRetry: () => {
-          void assessment.retry();
-        },
-      }}
-      chrome={{
-        csrfToken: browserSession.csrfToken,
-        returnTo,
+    <ClassificationReaderContext.Provider
+      value={{
         title: subjectPageTitle(page, locale),
+        session,
+        reader: personal.sessionReady ? personal.readerId : null,
+        csrfToken: browserSession.csrfToken,
+        inventory: inventory === 'available',
+        fallback:
+          coverRead && !realm && !page.account && !coverRead.account
+            ? {
+                subject: coverRead.subject,
+                related: coverRead.related,
+                definitions: subjectCatalogueTagDefinitions(coverRead.subject, page.catalogue),
+                locale,
+                spoilerThreshold: reader.spoilerLevel,
+                currentHref: returnTo,
+              }
+            : undefined,
       }}
     >
       <RatingControlContext.Provider
@@ -297,7 +294,7 @@ export function SubjectOverview({
           </RatingPopulationsContext.Provider>
         </RatingsRecoveryContext.Provider>
       </RatingControlContext.Provider>
-    </ClassificationAssessmentProviders>
+    </ClassificationReaderContext.Provider>
   );
 }
 

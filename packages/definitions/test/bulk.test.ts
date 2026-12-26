@@ -70,6 +70,26 @@ test('a batch of create, propose and retract commands is structurally valid', ()
   expect(checkBatchWrite(valid, bundledRelease)).toEqual([]);
 });
 
+test('source-record count proposals retain their batch references', () => {
+  const input = {
+    commands: [
+      {
+        ...valid.commands[1],
+        statement: {
+          property: { id: 'rezics:characterCount' },
+          value: { type: 'value', content: { amount: '+1400000', unit: '1' } },
+          references: [],
+        },
+      },
+    ],
+  };
+  for (const release of [undefined, bundledRelease])
+    expect(checkBatchWrite(input, release)).toContainEqual({
+      pointer: '/commands/0/statement/references',
+      code: 'required',
+    });
+});
+
 test('malformed batches are refused with pointers into the batch', () => {
   type Loose = Record<string, unknown>;
   const [create, propose, retract] = valid.commands as unknown as [Loose, Loose, Loose];

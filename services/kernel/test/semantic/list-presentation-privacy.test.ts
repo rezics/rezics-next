@@ -114,6 +114,41 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
   }
 }, 180_000);
 
+test('an initial Book without an editorial position proves link absence again at disclosure', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const plain = await f.create('schema:Book');
+    const selected = await f.create('schema:Book', { 'schema:wordCount': quantity('+123') });
+    const route = routeOf(plain)!;
+    const removed = await f.db.admin.query(
+      `DELETE FROM editorial.write_basis b USING semantic.subject s
+       WHERE s.subject_id=ANY($1::uuid[])
+         AND (b.partition_no,b.transaction_id)=(s.route/16,s.recorded_transaction_id)`,
+      [[plain, selected]],
+    );
+    expect(removed.rowCount).toBe(2);
+    const deps = await f.deps();
+    const visit = await prepareListPresentationFacts(deps, [plain], { workContext: true });
+    const first = (await visit.finish())?.get(plain);
+    expect(first?.facts).toEqual({});
+    expect(first?.workContext).toMatchObject({ state: 'current', relations: { state: 'empty' } });
+    await expect(readListPresentationFacts(deps, [plain, selected], { workContext: true })).rejects.toMatchObject({
+      code: 'semantic_not_ready',
+    });
+
+    // A different command on the very same owner advances the head without
+    // changing the Book. No editorial position exists to bound that suffix.
+    await ensureAccountAgent(f.pool, { account: newId(route), kind: 'person', name: null });
+    await expect(visit.finish()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    await f.drain();
+    expect((await visit.finish())?.get(plain)).toEqual(first);
+    await f.hide(plain);
+    expect((await readListPresentationFacts(deps, [plain])).get(plain)).toBeNull();
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
 test('the native list final snapshot rechecks overlapping original, terminal and related roles with their own disclosure', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {

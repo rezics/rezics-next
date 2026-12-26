@@ -1,7 +1,7 @@
 # Statements, evidence and disclosure
 
-Start with the source. Identify what it describes, put its claim on the right
-[work, edition or part](works.md), and keep its scope with the claim. A citation backs
+Start with the [work, edition or part](works.md) that the fact describes.
+[Basic book counts](#edit-book-and-edition-counts) accept estimates. A citation backs
 one statement. An outgoing link to a work, a recommendation and an article about this
 Subject express different relationships.
 
@@ -49,8 +49,8 @@ and AssetVersion currently use 99 each, including work uses and both gallery rel
 ## Public classification and genuine measurements
 
 Consider a search for light novels tagged 后宫 with more than one million words.
-Check each predicate independently. A work form, a source’s editorial category and a
-measurement have distinct evidence requirements. The
+Check each predicate independently. Use the selected word count on the work.
+The work form and the source’s editorial category have their own requirements. The
 [catalogue filter mapping report](../../../docs/research/index/metadata-filters.md)
 records the reviewed sources and revisions.
 
@@ -90,61 +90,58 @@ UUIDs from QIDs or labels, assume label equality, or make release YAML a second
 Concept authority. Use actual `record-bindings` and `resolvedReferences`. The importer’s
 optional identifier lookup is not evidence of CLI wiring or already adopted bindings.
 
-### Distinguish a count from a qualified measurement
+### Edit book and edition counts
 
-The [bundle](../release/rezics.json) admits a single `schema:wordCount` per holder
-with exact P6570 correspondence for **words**. Write an exact nonnegative integer
-as a signed string with unit `1`, for example `{ "amount": "+1000001", "unit": "1" }`.
-Reject negative or fractional counts, uncertainty bounds and incompatible units.
-The generic exact quantity permits decimal amounts and other units. Neither exactness
-nor a mapping establishes who measured what.
+Anyone who can edit the title on this record can contribute its basic counts under the
+same permissions, history and moderation rules. Enter a useful whole number, including
+an estimate. Citations are optional. You can correct a number without supplying a URL,
+a counting method or a copy of the text.
 
-The current property admits **no qualifiers**. If the source carries language, method,
-version or part qualifiers that cannot be preserved losslessly through reviewed bindings
-and the released schema, withhold the entire measurement. This includes qualified P6570.
-A bare fixture or automatic Wikidata mapping cannot prove a scoped measurement producer.
+| Field | What it counts | Example |
+| --- | --- | --- |
+| `rezics:characterCount` | Characters (字数) | A novel listed at about 140 万字 has a character count of 1,400,000. |
+| `schema:wordCount` | Words (词数) | An edition with about 90,000 words has a word count of 90,000. |
+| `rezics:chapterCount` | Chapters published so far (章数) | A serial with 100 published chapters can later be updated to 101. |
 
-For discovery, require a machine-readable declaration of complete whole-holder coverage,
-exact holder identity, language and version from an admitted producer. Include the text’s
-digest when supplied. For a reported total, preserve the declaration without fabricating
-a text digest. A reviewed web-novel platform’s 字数 convention or a publisher’s stated
-length can qualify without ingesting or hosting the text only when the declaration meets
-the same requirements. Do not infer any of them from a name, alias, title, genre or excerpt.
+The [bundle](../release/rezics.json) allows one selected value per field on each
+`schema:Book` and each `bf:Instance`. Search uses the value on the record it matches.
+A work can have 1,400,000 characters and an unknown word count. An English edition with
+101 chapters satisfies a threshold of 100. A French translation with 99 chapters does
+not. Neither number supplies a total for the work. Keep each edition and translation
+separate even when their titles agree.
 
-- An admitted count of 1,000,001 qualifies. Exactly 1,000,000 does not.
-- Partial, unknown or unsupported multilingual coverage stays unknown, including under
-  `NOT`. A summary measures only that summary. A free-text note, source label or generic
-  string qualifier cannot establish eligibility.
-- An edition’s count cannot transfer to a work, translation, language or version, combine
-  into a series total, or inherit through `representativeEdition`. Preserve
-  `appliesToPart` / P518 StoryArc semantics.
-- Preserve the reported value and precision. Never estimate words from characters, time,
-  pages or title length. Only an explicitly reported or measured zero counts as zero.
-  Keep absent, withheld, unavailable or unmeasured values unknown. For unversioned
-  sources use `record_revision: unversioned` and the source’s actual SHA-256 digest.
-  Do not guess a date or revision.
+Write a signed integer string with unit `1`, for example
+`{ "amount": "+1400000", "unit": "1" }`. The exact quantity schema preserves the
+entered integer. It excludes fractions, uncertainty bounds, negative counts and
+other units. Leave unknown values unset.
+An explicit `+0` is searchable as zero. Missing, `somevalue` and `novalue` supply
+no numeric value.
+
+For automatic estimates, use available data about the same work or edition and keep
+the origin of an automatic update visible in its history. A count of an excerpt
+describes the excerpt. Page counts and character counts do not supply word counts.
+An update uses the same edit permissions as any other change on that record.
+
+### Cite a published chapter total
+
+If a publisher lists the total, attach the page or catalogue entry to the chapter
+count’s [reference group](#subject-reading-and-citations). A retrieval date can help
+explain changes to a serial. A print edition can have a chapter count without any
+hosted text. A chapter number, a partial index, the number of entries visible to one
+reader or a reading progress value cannot establish the total.
 
 ### Verify the next measurement release
 
-The [association contract](../../../services/kernel/src/semantic/measured-text-contract.md)
-specifies multivalued `schema:wordCount` and a distinct `rezics:characterCount` for a
-**future release**. Both use the same exact count contract. No external exact mapping
-has been adopted for character counts. Keep each selected candidate, its qualifiers
-and its references together. For example, English v1 with 1,000,000 words and Japanese
-v2 with 1,000,001 can coexist. Never take the latest, maximum or sum by default,
-or borrow one candidate’s qualifiers for another. Preserve older scalar facts and
-their original release bytes.
+A claim that a number was measured over a particular text needs evidence of that
+text, its version, language, scope and method. The
+[measurement contract](../../../services/kernel/src/semantic/measured-text-contract.md)
+describes those stronger claims. Basic counts can be edited and filtered independently.
 
-Check all existing anime uses of `workFormat`, all eight locales, full package acceptance
-and [matching release pins](../README.md#change-and-verify-a-definition). Prove that
-native adoption resolves the same IDs on replay. Confirm that characters alone cannot
-match words, novel alone cannot match light novel and private or withheld tags cannot
-produce a public classification. Confirm the language, text and holder of each count.
-
-A reviewed mapping, a released property, native adoption receipts, a working converter,
-adopted measurements, complete projection and indexed execution require separate evidence.
-Verify the exact producer signature and trusted admission with the responsible owners
-before claiming support. No rule here grants permission to fetch or upload text.
+Only `schema:wordCount` maps to P6570. A mapping alone cannot establish which text was
+measured. The three basic fields take no qualifiers. During conversion preserve the
+scope of any qualified assertion or withhold it if the current bindings would lose
+that information. Keep older statements and their original release pins. Neither a
+mapping nor a count grants rights to fetch or upload text.
 
 The [shared filtered-list matrix](../../../docs/filtered-lists.md#shared-acceptance-matrix)
 requires these predicates separately and together in public Zones/Collections and

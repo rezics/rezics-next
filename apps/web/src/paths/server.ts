@@ -16,6 +16,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { kernelClient, type SessionEnv } from '../kernel/client';
+import { directKernelFetch } from '../kernel/direct-fetch';
 import { readPageAuthors } from '../identity/read';
 import { readWithin } from '../kernel/read-deadline';
 import type { AccountChoice } from '../accounts/account-choice';
@@ -54,7 +55,7 @@ async function reader() {
   const viewer = sessionSubject(request);
   const csrfToken = requestCsrfToken(request);
   const authorization = viewer ? (viewerCredential(request) ?? undefined) : undefined;
-  const client = kernelClient(undefined, authorization);
+  const client = kernelClient(undefined, authorization, directKernelFetch);
   return { api: paths(client), client, authorization, viewer, csrfToken, signal: request.signal };
 }
 
@@ -85,11 +86,16 @@ export const readPaths = createServerFn({ method: 'GET' })
       if (!viewer || !authorization || !csrfToken) return { kind: 'failed' as const, status: 401 };
       const { ownerId, namespaceId, prefix, after, rootsAfter } = data;
       if (data.owners) {
-        const { data: inventory } = await client.me.managedAccounts.get({
+        const { status, data: inventory } = await client.me.managedAccounts.get({
           query: after ? { organizationsCursor: after } : {},
-          fetch: { signal, cache: 'no-store', redirect: 'error' },
+          fetch: { signal },
         });
-        if (!inventory || inventory.viewer.account.id !== viewer || inventory.organizations.state !== 'ready')
+        if (
+          status !== 200 ||
+          !inventory ||
+          inventory.viewer.account.id !== viewer ||
+          inventory.organizations.state !== 'ready'
+        )
           return { kind: 'failed' as const, status: 503 };
         const { items, next } = inventory.organizations;
         const organizations = items
@@ -203,7 +209,7 @@ export const changePath = createServerFn({ method: 'POST' })
     if (!authorization || request.headers.get('x-csrf-token') !== data.expectedCredential)
       return { kind: 'failed' as const, status: 403 };
     try {
-      const api = paths(kernelClient(undefined, authorization));
+      const api = paths(kernelClient(undefined, authorization, directKernelFetch));
       const { command: input, key } = data;
       switch (input.action) {
         case 'create':
@@ -249,13 +255,13 @@ export const resolvePath = createServerFn({ method: 'GET' })
       }
       if (target.family === 'launcher-package') {
         const pkg = client.launcher.packages({ packageId: target.id });
-        const fetch = { signal, cache: 'no-store', redirect: 'error' } as const;
+        const fetch = { signal };
         const [project, releases] = await Promise.all([
           pkg.get({ fetch }),
           pkg.releases.get({ query: after ? { cursor: after } : {}, fetch }),
         ]);
-        if (!project.data || project.data.id !== target.id) throw new PathError(project.status);
-        if (!releases.data) throw new PathError(releases.status);
+        if (project.status !== 200 || project.data?.id !== target.id) throw new PathError(project.status);
+        if (releases.status !== 200 || !releases.data) throw new PathError(releases.status);
         return {
           ...source,
           kind: 'package' as const,
@@ -307,11 +313,11 @@ export const readPathDirectory = createServerFn({ method: 'GET' })
             next: result.next,
           };
         }
-        const { data: page } = await client.zones.get({
+        const { status, data: page } = await client.zones.get({
           query: { limit: '20', deleted: 'false', ...(data.cursor ? { cursor: data.cursor } : {}) },
-          fetch: { signal: bounded, cache: 'no-store', redirect: 'error' },
+          fetch: { signal: bounded },
         });
-        if (!page) return null;
+        if (status !== 200 || !page) return null;
         return {
           items: page.zones
             .filter((zone) => zone.ownerId === viewer && zone.deletedAt === null)
@@ -394,15 +400,12 @@ export const readZonePathPages = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { client, signal, viewer, authorization } = await reader();
     if (!authorization || viewer !== data.viewer) return null;
-    const { data: result } = await readWithin(
-      (bounded) =>
-        client
-          .zones({ id: data.id })
-          .configuration.get({ fetch: { signal: bounded, cache: 'no-store', redirect: 'error' } }),
+    const { status, data: result } = await readWithin(
+      (bounded) => client.zones({ id: data.id }).configuration.get({ fetch: { signal: bounded } }),
       signal,
       3000,
     );
-    if (!result || result.zone.id !== data.id || result.zone.deletedAt !== null) return null;
+    if (status !== 200 || !result || result.zone.id !== data.id || result.zone.deletedAt !== null) return null;
     const visible = new Set(result.zone.navigation.map(({ route }) => route));
     return result.configuration.pages.filter(({ route }) => visible.has(route)).map(({ id, route }) => ({ id, route }));
   });

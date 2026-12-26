@@ -141,7 +141,10 @@ test('draft selections, uploaded references and original requests survive manual
               head: revisionId,
               presentation: command.presentation,
               avatar: { state: 'available', value: image },
-              rules: { state: 'available', value: { postId: id, revisionId, title: 'Rules', summary: '' } },
+              rules: {
+                state: 'available',
+                value: { postId: id, revisionId, title: 'Rules', summary: '', sections: [] },
+              },
             },
           }
         : { kind: outcome };
@@ -168,7 +171,10 @@ test('draft selections, uploaded references and original requests survive manual
   await control.upload('avatar');
   expect(uploads).toBe(1);
   expect(control.getSnapshot().draft?.presentation.avatarMediaId).toBe(id);
-  control.choose('rules', { kind: 'rules', rules: { postId: id, revisionId, title: 'Rules', summary: '' } });
+  control.choose('rules', {
+    kind: 'rules',
+    rules: { postId: id, revisionId, title: 'Rules', summary: '', sections: [] },
+  });
   await control.save();
   expect(control.getSnapshot().phase).toBe('uncertain');
   await control.refresh();
@@ -223,7 +229,7 @@ test('current unavailable reads conceal retained previews and cannot be overwrit
 
 // Additional adapter/source cases; the original acceptance cases above remain unchanged.
 import { selectRealmAppearance } from '../src/community/realm-presentation-native';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromMarkdown, serializeDocument } from '@rezics/document';
 
 const nativeImage = {
   id,
@@ -236,7 +242,7 @@ const nativeImage = {
   focalPoint: null,
   credit: null,
 };
-const nativeBody = fromPlainText('Reading room rules\nDiscuss the work and respect other readers.');
+const nativeBody = fromMarkdown('Reading room rules\n\n## Respect other readers\n\nDiscuss the work.', 'text');
 const nativeDigest = Array.from(
   new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serializeDocument(nativeBody)))),
   (b) => b.toString(16).padStart(2, '0'),
@@ -398,7 +404,20 @@ test('the assigned real current-authorized journey binds its native source while
     native.client,
     'Bearer manager',
   );
-  expect(rules).toMatchObject({ kind: 'rules', rules: { title: 'Reading room rules', postId: id, revisionId } });
+  const expectedRules = {
+    title: 'Reading room rules',
+    summary: '',
+    postId: id,
+    revisionId,
+    sections: [
+      {
+        blockId: nativeBody.doc.content![1]!.attrs!.id,
+        title: 'Respect other readers',
+        description: 'Discuss the work.',
+      },
+    ],
+  };
+  expect(rules).toEqual({ kind: 'rules', rules: expectedRules });
   const command = {
     realmId,
     head: current.head,
@@ -412,6 +431,7 @@ test('the assigned real current-authorized journey binds its native source while
       presentation: command.presentation,
       head: revisionId,
       avatar: { state: 'available', value: nativeImage },
+      rules: { state: 'available', value: expectedRules },
     },
   });
   const patch = native.requests.find((request) => request.method === 'PATCH')!;

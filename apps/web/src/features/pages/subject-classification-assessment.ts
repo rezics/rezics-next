@@ -1,3 +1,5 @@
+import { readNativeSpoilerLevel } from '@rezics/filter';
+import type { Release } from '@rezics/definitions';
 import type { Kernel, KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { SessionEnv } from '../../session/client';
@@ -11,8 +13,8 @@ type GeneratedClassificationRoute =
 type GeneratedBallotInput = GeneratedClassificationRoute['assessment']['put']['body'];
 
 export const CLASSIFICATION_BALLOT_SET = 'classification_ballot:set';
-export const CLASSIFICATION_BALLOT_READ_OWN = 'classification_ballot:read-own';
-export const CLASSIFICATION_BALLOT_READ_AGGREGATE = 'classification_ballot:read-aggregate';
+export const CLASSIFICATION_BALLOT_READ_OWN = 'classification_ballot:read_own';
+export const CLASSIFICATION_BALLOT_READ_AGGREGATE = 'classification_ballot:read_aggregate';
 export const CLASSIFICATION_BALLOT_MINIMUM = 5;
 export const CLASSIFICATION_ASSESSMENT_PROVIDERS = ['vndb', 'bangumi'] as const;
 export const CONCEPT_TYPE = 'skos:Concept';
@@ -144,14 +146,19 @@ function qualifierFromSnak(value: unknown): ClassificationQualifier | null {
   };
 }
 
-function spoilerFromQualifiers(qualifiers: readonly ClassificationQualifier[]): number {
-  let level = 0;
-  for (const qualifier of qualifiers) {
-    if (qualifier.property !== 'rezics:spoilerLevel') continue;
-    const amount = isRecord(qualifier.content) ? Number(qualifier.content.amount) : Number.NaN;
-    level = Math.max(level, Number.isInteger(amount) ? Math.min(2, Math.max(0, amount)) : 2);
-  }
-  return level;
+/** Only a released classification targeting a Concept can carry a native ballot. */
+export function classificationProperty(
+  definitions: Pick<Release, 'properties' | 'types'>,
+  type: string,
+  property: string,
+) {
+  const field = definitions.properties[property];
+  return (
+    field?.relation?.group === 'classification' &&
+    field.datatype === 'wikibase-item' &&
+    field.targets?.includes(CONCEPT_TYPE) &&
+    definitions.types[type]?.properties?.includes(property)
+  );
 }
 
 export function bindDisclosedClassificationAssociation(input: {
@@ -163,10 +170,10 @@ export function bindDisclosedClassificationAssociation(input: {
     property: { id: string; data_type: string };
     value: { type: string; content?: unknown };
     qualifiers?: readonly unknown[];
+    rezics?: { release?: string; revision?: number };
   };
   related?: Record<string, { type?: string; redirect?: string } | undefined>;
-  release?: string;
-  revision?: number;
+  spoilerThreshold?: number;
 }): ClassificationAssociationSelection {
   if (!isClassificationUuid(input.subjectId) || !isClassificationUuid(input.statement.id))
     return { kind: 'unavailable', reason: 'not_classification' };
@@ -177,11 +184,22 @@ export function bindDisclosedClassificationAssociation(input: {
   if (!isClassificationUuid(targetId)) return { kind: 'unavailable', reason: 'not_classification' };
   const related = input.related?.[targetId];
   if (related?.redirect) return { kind: 'unavailable', reason: 'redirect' };
-  if (related && related.type !== CONCEPT_TYPE) return { kind: 'unavailable', reason: 'not_classification' };
-  const qualifiers = (input.statement.qualifiers ?? []).flatMap((item) => {
+  if (related?.type !== CONCEPT_TYPE || input.statement.rank === 'deprecated')
+    return { kind: 'unavailable', reason: 'not_classification' };
+  const qualifiers: ClassificationQualifier[] = [];
+  let spoilerLevel = 0;
+  for (const item of input.statement.qualifiers ?? []) {
     const qualifier = qualifierFromSnak(item);
-    return qualifier ? [qualifier] : [];
-  });
+    if (!qualifier) return { kind: 'unavailable', reason: 'concealed' };
+    if (qualifier.property === 'rezics:spoilerLevel') {
+      const level = qualifier.valueType === 'value' ? readNativeSpoilerLevel(qualifier.content) : null;
+      if (level === null) return { kind: 'unavailable', reason: 'concealed' };
+      spoilerLevel = Math.max(spoilerLevel, Number(level));
+    }
+    qualifiers.push(qualifier);
+  }
+  if (spoilerLevel > (input.spoilerThreshold ?? 0)) return { kind: 'unavailable', reason: 'concealed' };
+  const { release, revision } = input.statement.rezics ?? {};
   return {
     subjectId: input.subjectId,
     associationId: input.statement.id,
@@ -189,52 +207,10 @@ export function bindDisclosedClassificationAssociation(input: {
     targetId,
     contextId: input.contextId,
     qualifiersKey: classificationQualifiersKey(qualifiers),
-    spoilerLevel: spoilerFromQualifiers(qualifiers),
-    ...(typeof input.release === 'string' && input.release ? { release: input.release } : {}),
-    ...(typeof input.revision === 'number' && Number.isSafeInteger(input.revision) && input.revision >= 1
-      ? { revision: input.revision }
-      : {}),
+    spoilerLevel,
+    ...(typeof release === 'string' && release ? { release } : {}),
+    ...(typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 1 ? { revision } : {}),
   };
-}
-
-export function disclosedClassificationAssociations(input: {
-  subjectId: string;
-  contextId: string;
-  statements: Record<string, readonly unknown[]>;
-  related?: Record<string, { type?: string; redirect?: string; labels?: unknown } | undefined>;
-  propertyLabel: (property: string) => string;
-  targetLabel: (targetId: string) => string;
-  inspectHref: (identity: ClassificationAssociationIdentity) => string;
-  changesHref: string;
-  release?: string;
-}): DisclosedClassificationAssociation[] {
-  const selected: DisclosedClassificationAssociation[] = [];
-  for (const rows of Object.values(input.statements)) {
-    for (const row of rows) {
-      if (!isRecord(row) || !isRecord(row.property) || !isRecord(row.value) || typeof row.id !== 'string') continue;
-      const bound = bindDisclosedClassificationAssociation({
-        subjectId: input.subjectId,
-        contextId: input.contextId,
-        statement: {
-          id: row.id,
-          property: { id: String(row.property.id), data_type: String(row.property.data_type) },
-          value: { type: String(row.value.type), content: row.value.content },
-          qualifiers: Array.isArray(row.qualifiers) ? row.qualifiers : [],
-        },
-        ...(input.related ? { related: input.related } : {}),
-        ...(input.release ? { release: input.release } : {}),
-      });
-      if ('kind' in bound) continue;
-      selected.push({
-        ...bound,
-        propertyLabel: input.propertyLabel(bound.property),
-        targetLabel: input.targetLabel(bound.targetId),
-        inspectHref: input.inspectHref(bound),
-        changesHref: input.changesHref,
-      });
-    }
-  }
-  return selected;
 }
 
 /** Use installed generated methods and mounted response schemas for the Subject ballot receiver. */
@@ -337,7 +313,8 @@ export function admitClassificationAggregate(value: unknown, associationId: stri
     const expected = denominator === 0 ? null : (value.supportCount as number) / denominator;
     if (expected === null || Math.abs(value.supportFraction - expected) > 1e-9) return null;
   } else if (denominator !== 0) return null;
-  if (typeof value.asOf !== 'string' || !dateTimePattern.test(value.asOf)) return null;
+  if (typeof value.asOf !== 'string' || !dateTimePattern.test(value.asOf) || !Number.isFinite(Date.parse(value.asOf)))
+    return null;
   if (typeof value.generation !== 'string' || !revisionPattern.test(value.generation)) return null;
   return {
     associationId,

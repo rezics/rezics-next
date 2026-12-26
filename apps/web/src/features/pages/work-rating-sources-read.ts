@@ -4,7 +4,12 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import type { RatingQuestion } from '../../ratings/question-contract';
 import { QUESTION } from '../../ratings/question-ids';
-import { primaryWorkQuestion, workRatingAssignments, workRealmId } from '../../ratings/work-sources-config';
+import {
+  activeWorkQuestion,
+  primaryWorkQuestion,
+  workRatingAssignments,
+  workRealmId,
+} from '../../ratings/work-sources-config';
 import type { WorkRatingInput } from './work-rating-sources-actions';
 import type { WorkRatingSource, WorkRatingSources } from './work-rating-sources';
 import { readPreparedRatingPopulations } from './subject-rating-populations';
@@ -98,7 +103,9 @@ export async function readFeaturedWorkRatings(
         for (const item of populations.result.value.items) {
           if (question.id !== QUESTION && (question.realmId !== item.id || question.lifecycle?.state !== 'active'))
             continue;
-          if (item.figure.kind !== 'ready' || item.figure.value.count === 0) continue;
+          const answerable = activeWorkQuestion(question, item.id);
+          // A disclosed question can receive its first answer. Population labels were authorized separately.
+          if (item.figure.kind !== 'ready' || (!answerable && item.figure.value.count === 0)) continue;
           const figure = item.figure.value;
           if (figure.mean !== undefined && (figure.mean < question.scale.min || figure.mean > question.scale.max))
             continue;
@@ -107,6 +114,7 @@ export async function readFeaturedWorkRatings(
             name: item.name,
             question,
             figure,
+            ...(answerable ? { answerTarget: input.subjectId } : {}),
           });
         }
       } catch {

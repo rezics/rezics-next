@@ -117,6 +117,11 @@ rollout behavior.
 
 ## Reconciliation before activation
 
+A live Account privacy interval blocks all mixed attachments. Ordinary readers preserve their settled
+original until Source completes fanout. The receiver can then distinguish an enrollment that already
+included the Account change from one needing a new baseline. Background reconciliation still advances
+a stale original through its own native proof.
+
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
 those outcomes still require the real worker journeys below.

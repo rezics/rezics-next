@@ -27,7 +27,7 @@ import {
   applyClassificationRead,
   emptyClassificationSnapshot,
   measureClassificationVisit,
-  retireClassificationSnapshot,
+  canEditClassification,
 } from '../src/features/pages/subject-classification-assessment-controller';
 import {
   providerStatisticLabel,
@@ -277,13 +277,13 @@ test('support, independent lie flag, oppose change, withdrawal, exact retry and 
         own: { kind: 'concealed' },
         aggregate: { kind: 'concealed' },
       },
-      associations: disclosed,
+      association: disclosed[0]!,
       locale: 'en',
-      title: 'Work',
       returnTo: '/en/subjects/work',
-      csrfToken: 'csrf',
-      sourcesHref: '/en/subjects/work/sources',
-      onSelect: () => {},
+      reader: { session: 'signed-in', reader: 'reader-1', csrfToken: 'csrf' },
+      movement: { current: null },
+      busy: false,
+      close: () => {},
       onCommand: () => {},
       onRetry: () => {},
     }),
@@ -295,7 +295,9 @@ test('support, independent lie flag, oppose change, withdrawal, exact retry and 
 });
 
 test('stale revision, association and viewer replacement retire previous rows', () => {
-  const snapshot = applyClassificationRead(emptyClassificationSnapshot('signed-in', identity, 'reader-1'), {
+  const initial = emptyClassificationSnapshot('signed-in', identity, 'reader-1');
+  expect(canEditClassification(initial)).toBe(false);
+  const snapshot = applyClassificationRead(initial, {
     reader: 'reader-1',
     identity,
     own: {
@@ -314,15 +316,17 @@ test('stale revision, association and viewer replacement retire previous rows', 
   });
   expect(snapshot.own.kind).toBe('acknowledged');
   const other = { ...identity, associationId: '00000000-0000-8000-8000-000000000099' };
-  const replaced = retireClassificationSnapshot(snapshot, {
-    identity: other,
-    reader: 'reader-1',
-    session: 'signed-in',
-  });
-  expect(replaced.own.kind).toBe('preparing');
-  expect(replaced.command).toBeNull();
-  const viewer = retireClassificationSnapshot(snapshot, { identity, reader: 'reader-2', session: 'signed-in' });
-  expect(viewer.own.kind).toBe('preparing');
+  const read = { reader: 'reader-1', identity, own: snapshot.own, aggregate: snapshot.aggregate, cost: snapshot.cost };
+  for (const replacement of [other, { ...identity, revision: 2 }, { ...identity, qualifiersKey: '[["spoiler"]]' }]) {
+    const retired = applyClassificationRead(emptyClassificationSnapshot('signed-in', replacement, 'reader-1'), read);
+    expect(retired.own.kind).toBe('concealed');
+    expect(retired.aggregate.kind).toBe('concealed');
+    expect(canEditClassification(retired)).toBe(false);
+  }
+  for (const reader of [null, 'reader-2']) {
+    const viewer = emptyClassificationSnapshot(reader ? 'signed-in' : 'signed-out', identity, reader);
+    expect(applyClassificationRead(viewer, read).own.kind).toBe('concealed');
+  }
   const stale = applyClassificationCommand(snapshot, {
     kind: 'conflict',
     command: captureClassificationCommand({
@@ -391,14 +395,13 @@ test('suppressed aggregate leaks no counts; published keeps lie flags separate f
         own: { kind: 'acknowledged', value: store.own },
         aggregate: { kind: 'ready', value: published! },
       },
-      associations: disclosed,
+      association: disclosed[0]!,
       locale: 'en',
-      title: 'Work',
       returnTo: '/en/subjects/work',
-      csrfToken: 'csrf',
-      statistics: store.statistics,
-      sourcesHref: '/en/subjects/work/sources',
-      onSelect: () => {},
+      reader: { session: 'signed-in', reader: 'reader-1', csrfToken: 'csrf' },
+      movement: { current: null },
+      busy: false,
+      close: () => {},
       onCommand: () => {},
       onRetry: () => {},
     }),
@@ -502,6 +505,33 @@ test('independent provider rows keep distinct scale, asOf and hidden siblings', 
     expect(source.textContent).not.toContain(m.subject_classification_source_record({ record: item.sourceRecordId! }));
   }
   expect(html).not.toContain('https://');
+});
+
+test('only an admitted original Concept at the current spoiler preference can be assessed', () => {
+  const association = (amount: string, spoilerThreshold: number, unit = '1') =>
+    bindDisclosedClassificationAssociation({
+      subjectId,
+      contextId: PAGE_GLOBAL_CONTEXT,
+      spoilerThreshold,
+      statement: {
+        id: associationId,
+        property: { id: 'schema:genre', data_type: 'wikibase-item' },
+        value: { type: 'value', content: targetId },
+        rezics: { release: 'original', revision: 7 },
+        qualifiers: [{ property: { id: 'rezics:spoilerLevel' }, value: { type: 'value', content: { amount, unit } } }],
+      },
+      related: { [targetId]: { type: 'skos:Concept' } },
+    });
+  expect(association('+2', 0)).toEqual({ kind: 'unavailable', reason: 'concealed' });
+  expect(association('+1.000000000000000001', 2)).toEqual({ kind: 'unavailable', reason: 'concealed' });
+  expect(association('0', 2, 'unknown')).toEqual({ kind: 'unavailable', reason: 'concealed' });
+  expect(association('+2', 2)).toMatchObject({
+    associationId,
+    targetId,
+    spoilerLevel: 2,
+    release: 'original',
+    revision: 7,
+  });
 });
 
 test('missing producer and realm-local associations stay unavailable', () => {

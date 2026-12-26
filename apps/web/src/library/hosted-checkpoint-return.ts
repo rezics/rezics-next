@@ -5,7 +5,9 @@ import type { CheckpointReturnPage } from './hosted-checkpoint-window';
 
 type Origin = {
   key: string;
+  // Only an indirect work link needs to resolve its read intent before entering the reader.
   page: CheckpointReturnPage | null;
+  direct?: true;
   current: (client: QueryClient, locale: Locale, viewer: string | null) => boolean;
 };
 type Visit = Origin & {
@@ -33,7 +35,7 @@ export function rememberSavedChapter(
   let book: string | undefined;
   // An entry opens the work's private read intent. Only its immediate replacement with
   // the same subject's reader may acquire a return. Details and choosers are ordinary visits.
-  let resolving = origin.page === null;
+  let resolving = origin.page === null && !origin.direct;
   const stop = history.subscribe(({ action, location }) => {
     const { __TSR_key: key, __TSR_index: step } = location.state;
     if (!key || !Number.isSafeInteger(step)) return retire();

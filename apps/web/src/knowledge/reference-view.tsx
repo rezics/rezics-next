@@ -1,3 +1,6 @@
+import { flushSync } from 'react-dom';
+import { FactPreview } from './fact-preview';
+import { factCitation } from './fact-citation';
 import { privateDocumentLink, referenceAddressLimit } from './reference-paste';
 import { isKnowledgeId } from './private-knowledge';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
@@ -53,6 +56,7 @@ type ReferenceWorkspace = {
 export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeReference; locale: string }) {
   const copy = referenceCopy(locale);
   const target = reference.target;
+  const options = { locale: locale as never };
   return (
     <dl className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">
       <div>
@@ -66,6 +70,14 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
         <div>
           <dd>{copy.unavailable}</dd>
         </div>
+      ) : target.kind === 'fact' ? (
+        <>
+          <KnowledgeIdentity locale={locale} label={copy.subjectId} value={target.subjectId} />
+          <KnowledgeValue label={m.candidate_field({}, options)} value={target.property} />
+          <KnowledgeIdentity locale={locale} label={m.catalogue_statement_id({}, options)} value={target.statementId} />
+          <KnowledgeValue label={m.value_proposal_revision({}, options)} value={target.revision} />
+          <KnowledgeIdentity locale={locale} label={m.value_proposal_release({}, options)} value={target.release} />
+        </>
       ) : target.kind === 'conversation' ? (
         <>
           <KnowledgeValue label={copy.kind} value={copy.turn} />
@@ -155,7 +167,7 @@ export function KnowledgeReuseProvenance({
 
 export function referenceHref(reference: KnowledgeReference, locale: string): string | null {
   const target = reference.target;
-  if (!target) return null;
+  if (!target || target.kind === 'fact') return null;
   if (target.kind === 'subject') return subjectHref({ id: target.subjectId, label: '' }, locale).href;
   if (target.kind === 'conversation')
     return readingHref(locale, { id: target.conversationId, revisionId: target.revisionId }, target.messageId);
@@ -211,7 +223,7 @@ export function KnowledgeReferenceList({
   inspect?: ReferenceInspector | undefined;
   privateTargets?: boolean;
   localNotebookId?: string | undefined;
-  inspectable?: boolean;
+  inspectable?: boolean | 'facts';
   openInNewTab?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
@@ -241,7 +253,15 @@ export function KnowledgeReferenceList({
   }
   useLayoutEffect(() => {
     current.current.active = true;
+    function retireFact() {
+      if (current.current.context?.target.kind !== 'fact') return;
+      current.current.generation++;
+      current.current.context = null;
+      flushSync(() => setWorkspace(null));
+    }
+    window.addEventListener('pagehide', retireFact);
     return () => {
+      window.removeEventListener('pagehide', retireFact);
       current.current.active = false;
       current.current.generation++;
       current.current.context = null;
@@ -293,7 +313,12 @@ export function KnowledgeReferenceList({
     setWorkspace({ sourceKey: key, context, result: { state: 'loading' } });
     try {
       const next = await inspect({ target: context.target, locale, notebookId: context.notebookId });
-      if (currentInspection(generation, context)) setWorkspace({ sourceKey: key, context, result: next });
+      if (!currentInspection(generation, context)) return;
+      const matches =
+        target.kind === 'fact'
+          ? (next.state === 'fact' || next.state === 'changed') && factCitation(next.target) === factCitation(target)
+          : next.state !== 'fact' && next.state !== 'changed';
+      setWorkspace({ sourceKey: key, context, result: matches ? next : { state: 'unavailable' } });
     } catch {
       if (currentInspection(generation, context))
         setWorkspace({ sourceKey: key, context, result: { state: 'unavailable' } });
@@ -345,7 +370,8 @@ export function KnowledgeReferenceList({
       <ol className="min-w-0 divide-y divide-border">
         {references.map((item, index) => {
           const href = referenceHref(item, locale);
-          const label = referenceLabel(body, item.id);
+          const isFact = item.target?.kind === 'fact';
+          const label = isFact ? copy.fact : item.target ? referenceLabel(body, item.id) : '';
           const number = index + 1;
           const marker =
             places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
@@ -382,6 +408,8 @@ export function KnowledgeReferenceList({
                   {copy.roles[item.role]} ·{' '}
                   {item.target === null ? (
                     <span>{copy.unavailable}</span>
+                  ) : item.target.kind === 'fact' ? (
+                    m.ctxw_global({}, { locale: locale as never })
                   ) : item.target.kind === 'subject' ? (
                     copy.subject
                   ) : item.target.kind === 'conversation' ? (
@@ -405,7 +433,9 @@ export function KnowledgeReferenceList({
                     {m.knowledge_reference_return_passage({}, { locale: locale as never })}
                   </Button>
                 )}
-                {inspectable && item.target && item.target.kind !== 'subject' ? (
+                {(inspectable === true || (inspectable === 'facts' && isFact)) &&
+                item.target &&
+                item.target.kind !== 'subject' ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -422,12 +452,12 @@ export function KnowledgeReferenceList({
                       void read(item, null);
                     }}
                   >
-                    {copy.inspect}
+                    {isFact ? copy.factCheck : copy.inspect}
                   </Button>
                 ) : null}
                 {actions?.(item)}
               </div>
-              {item.target && (
+              {item.target && !isFact && (
                 <KnowledgeDetails label={copy.details}>
                   <ReferenceIdentity reference={item} locale={locale} />
                 </KnowledgeDetails>
@@ -465,10 +495,12 @@ export function KnowledgeReferenceList({
               {copy.close}
             </Button>
           </div>
-          <KnowledgeDetails label={copy.details}>
-            <ReferenceIdentity reference={reference} locale={locale} />
-          </KnowledgeDetails>
-          {privateTargets && reference.target?.kind !== 'conversation' ? (
+          {reference.target?.kind !== 'fact' && (
+            <KnowledgeDetails label={copy.details}>
+              <ReferenceIdentity reference={reference} locale={locale} />
+            </KnowledgeDetails>
+          )}
+          {privateTargets && reference.target && 'documentId' in reference.target ? (
             <KnowledgeDetails label={copy.privateMode}>
               {localNotebookId && (
                 <Button
@@ -520,6 +552,13 @@ export function KnowledgeReferenceList({
           ) : null}
           {result?.state === 'loading' ? (
             <p role="status">{copy.loading}</p>
+          ) : result?.state === 'fact' || result?.state === 'changed' ? (
+            <>
+              <FactPreview locale={locale} result={result} />
+              <KnowledgeDetails label={copy.details}>
+                <ReferenceIdentity reference={reference} locale={locale} />
+              </KnowledgeDetails>
+            </>
           ) : result?.state === 'turn' ? (
             <ConversationTurnPreview locale={locale} result={result} />
           ) : result?.state === 'ready' ? (
@@ -581,7 +620,7 @@ export function KnowledgeReferenceList({
           ) : result ? (
             <>
               <p role="status">{copy.unavailable}</p>
-              {(!privateTargets || reference.target?.kind === 'conversation') && (
+              {(!privateTargets || reference.target?.kind === 'conversation' || reference.target?.kind === 'fact') && (
                 <Button
                   type="button"
                   variant="outline"
@@ -655,7 +694,7 @@ export function KnowledgeReferenceBody({
   document: DocumentSnapshot;
   references?: readonly KnowledgeReference[] | undefined;
   locale: string;
-  inspectable?: boolean;
+  inspectable?: boolean | 'facts';
   inspect?: ReferenceInspector;
   openInNewTab?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;

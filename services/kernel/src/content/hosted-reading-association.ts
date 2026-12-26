@@ -142,16 +142,16 @@ async function currentManuscriptAssociation(
 
 /** Admission for a new selection. A saved address itself grants no access,
  * and historical resume does not require a still-current discovery link. */
-export async function hasHostedReadingSubjectAssociation(
+export async function readHostedReadingSubjectAssociation(
   deps: HostedDependencies,
   actor: Actor,
   subjectId: string,
   catalogueId: string,
   deadline: number,
-): Promise<boolean> {
+) {
   const context = { actor, deadline };
   const row = await hostedSubjectCandidate(deps, subjectId, catalogueId, context);
-  if (!row) return false;
+  if (!row) return null;
   if (!row.direct && row.thread_id !== null) {
     const threadId = row.thread_id;
     const projected = await snapshot(deps, subjectId, context, (client) =>
@@ -162,12 +162,30 @@ export async function hasHostedReadingSubjectAssociation(
         thread_id: threadId,
       }),
     );
-    if (projected.value?.thread_id !== threadId) return false;
+    if (projected.value?.thread_id !== threadId) return null;
   }
-  try {
-    return (await currentHostedSubjectAssociation(deps, row, context, subjectId)) !== null;
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return false;
-    throw error;
-  }
+  const verify = async () => {
+    try {
+      return (await currentHostedSubjectAssociation(deps, row, context, subjectId)) !== null;
+    } catch (error) {
+      if (error instanceof ContentNotFoundError) return false;
+      throw error;
+    }
+  };
+  if (!(await verify())) return null;
+  return {
+    publicationId: row.publication_id,
+    sourceRevisionId: row.source_revision_id,
+    ...(row.thread_id === null ? { openingRevisionId: row.opening_revision_id, verify } : {}),
+  };
+}
+
+export async function hasHostedReadingSubjectAssociation(
+  deps: HostedDependencies,
+  actor: Actor,
+  subjectId: string,
+  catalogueId: string,
+  deadline: number,
+): Promise<boolean> {
+  return (await readHostedReadingSubjectAssociation(deps, actor, subjectId, catalogueId, deadline)) !== null;
 }

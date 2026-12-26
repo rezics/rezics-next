@@ -2,7 +2,17 @@ import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { bookShelfState } from './book-shelf';
-import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
+import {
+  atlasEditions,
+  book,
+  bookEditions,
+  bookId,
+  bookRealm,
+  bookSeries,
+  bookSummary,
+} from '../../kernel/fixtures/book-showcase';
+import { prepareAtlasEditions } from '../../kernel/fake/book-catalogue-stress';
+import { prepareFirstChapterSave } from '../../kernel/fake/library-checkpoint-story';
 import { prepareReplyVisit } from './linked-replies';
 import {
   bookDiscussionIds,
@@ -24,6 +34,15 @@ type Context = { canvasElement: HTMLElement };
 
 export function prepareBookVisit(state: BookScenario, member: boolean) {
   const release = prepareBookShowcase(state);
+  if (state === 'edition-reading') {
+    const closeEditions = prepareAtlasEditions();
+    const dispose = prepareFirstChapterSave(...atlasEditions.map(({ id }) => id));
+    return () => {
+      dispose();
+      closeEditions();
+      release();
+    };
+  }
   if (!member || state !== 'rich') return release;
   const { id, handle, displayName } = accounts.accounts[0]!;
   const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, bookDiscussionIds);

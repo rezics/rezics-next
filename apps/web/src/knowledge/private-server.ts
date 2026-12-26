@@ -1157,7 +1157,7 @@ export const moveKnowledgeOrganizationPlacement = createServerFn({ method: 'POST
   });
 
 /** Selected inspection reuses the editor's session/CSRF fence, never a browser-supplied account. */
-export const inspectKnowledgePrivateReferenceRequest = createServerFn({ method: 'POST' })
+export const inspectKnowledgePrivateReferenceRequest = createServerFn({ method: 'POST', strict: { output: false } })
   .validator((value: unknown) => {
     if (!record(value)) throw new Error('Invalid Knowledge reference inspection');
     const target = parseReferenceTarget(value.target);

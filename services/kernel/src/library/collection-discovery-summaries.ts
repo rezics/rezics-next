@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import {
   prepareCollectionDiscoveryContext,
+  prepareDiscoveryCurators,
   readDiscoveryMemberKeys,
   readDiscoverySubjectMembership,
   type CollectionDiscoveryContext,
@@ -12,7 +13,7 @@ import { requireAccessDeadline } from '../access/unavailable.ts';
 import { AccessUnavailableError, CommandUnavailableError } from '../access/contract/errors.ts';
 import { mintReadTime, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import { withCollectionDiscoveryReadSnapshot } from './collection-discovery-read-connection.ts';
-import { readPartition } from '../partition/partition.ts';
+import { readNativePartitionCoverage, readPartitions, type Partition } from '../partition/partition.ts';
 import {
   readFollowCountHealthObservation,
   type FollowCountHealthObservation,
@@ -106,9 +107,8 @@ type Observed = {
   followers: string | null;
 };
 type Round = {
-  epoch: number;
-  node: string;
-  position: string;
+  owners: ReadonlyMap<number, Partition>;
+  topology: string | null;
   followCountHealth?: FollowCountHealthObservation;
   rows: ReadonlyMap<string, Observed>;
 };
@@ -213,9 +213,11 @@ function signature(row: Row, output: CollectionOutputPublication | null): string
 async function round(
   dependencies: PublicCollectionDiscoveryDependencies,
   ids: readonly string[],
-  context: PublicCollectionDiscoveryContext,
+  context: Omit<PublicCollectionDiscoveryContext, 'partition'>,
+  partitions: readonly number[],
+  coLocated: boolean,
   query: CollectionDiscoveryQuery = {},
-): Promise<Round> {
+): Promise<Round | undefined> {
   requireAccessDeadline(context.deadline);
   // Foreign authority is prepared while no Library connection is held. Repeat on final disclosure.
   const decisions = await prepareReadDecisions(dependencies.access, {
@@ -228,9 +230,14 @@ async function round(
     let ownedTime: AuthoritativeTime | undefined;
     try {
       const time = context.time ?? (ownedTime = await mintReadTime(client, dependencies.clock));
-      const partition = await readPartition(client, context.partition);
-      if (!partition || partition.writeState !== 'active' || partition.movedTo !== null)
-        throw new CommandUnavailableError('fenced', context.partition);
+      const topology = coLocated ? await readNativePartitionCoverage(client) : null;
+      if (coLocated && !topology) return;
+      const owners = new Map((await readPartitions(client, partitions)).map((owner) => [owner.partitionNo, owner]));
+      for (const partition of partitions) {
+        const owner = owners.get(partition);
+        if (!owner || owner.writeState !== 'active' || owner.movedTo !== null)
+          throw new CommandUnavailableError('fenced', partition);
+      }
       const rows = await rowsQuery.run(client, { routes: ids.map((id) => routeOf(id)!), ids: [...ids] });
       const byId = new Map(rows.map((row) => [row.id, row]));
       if (rows.length > ids.length || byId.size !== rows.length || rows.some((row) => !ids.includes(row.id)))
@@ -300,9 +307,8 @@ async function round(
         });
       }
       return {
-        epoch: partition.epoch,
-        node: partition.node,
-        position: partition.position.toString(),
+        owners,
+        topology,
         ...(followCountHealth ? { followCountHealth } : {}),
         rows: observed,
       };
@@ -366,49 +372,120 @@ export async function readPublicCollectionDiscoverySummaries(
         .update(JSON.stringify([admitted.context.partition, query]))
         .digest('hex'),
     };
-  const unavailable = (reason: Extract<PublicCollectionDiscoveryResult, { state: 'unavailable' }>['reason']) =>
-    ({ state: 'unavailable', reason }) as const;
+
+  const result = await hydrate(dependencies, [admitted], query, false);
+  return result.state === 'ready' ? result.groups.get(admitted.context.partition)! : result;
+}
+
+type Ready = Extract<PublicCollectionDiscoveryResult, { state: 'ready' }>;
+type Unavailable = Extract<PublicCollectionDiscoveryResult, { state: 'unavailable' }>;
+type Selection = { state: 'ready'; groups: ReadonlyMap<number, Ready> } | Unavailable;
+
+/** One native Search selection. Never merge principals, queries, change observations or deadlines. */
+export async function readCollectionDiscoverySelection(
+  dependencies: PublicCollectionDiscoveryDependencies,
+  groups: ReadonlyMap<number, readonly string[]>,
+  context: Omit<PublicCollectionDiscoveryContext, 'partition'>,
+  query: CollectionDiscoveryQuery = {},
+): Promise<Selection> {
+  if (!groups.size || groups.size > MAX_COLLECTION_DISCOVERY_SUMMARIES)
+    throw new RangeError('Invalid Collection discovery selection');
+  let remaining = MAX_COLLECTION_DISCOVERY_SUMMARIES;
+  const admitted = [...groups].map(([partition, ids]) => {
+    if (!Array.isArray(ids) || !ids.length || ids.length > remaining)
+      throw new RangeError('Invalid Collection discovery selection');
+    remaining -= ids.length;
+    return request(ids, { ...context, partition });
+  });
+  return hydrate(dependencies, admitted, query, true);
+}
+
+async function hydrate(
+  dependencies: PublicCollectionDiscoveryDependencies,
+  selection: readonly ReturnType<typeof request>[],
+  query: CollectionDiscoveryQuery,
+  coLocated: boolean,
+): Promise<Selection> {
+  const unavailable = (reason: Unavailable['reason']): Unavailable => ({ state: 'unavailable', reason });
+  const context = selection[0]!.context;
+  const ids = selection.flatMap((group) => group.ids);
+  const partitions = selection.map((group) => group.context.partition);
+  const groups = new Map<number, Ready>();
   try {
-    const hydrate = async (): Promise<PublicCollectionDiscoveryResult> => {
-      const before = await round(dependencies, admitted.ids, admitted.context, query);
-      const presentations = new Map<string, Omit<CollectionPresentation, 'coverMediaId'>>();
-      // Content owns media permission/variant validation. Its capabilities and connections are
-      // released before Library's final snapshot; no ordinary Collection read or query runs here.
-      for (const [id, observed] of before.rows) {
-        if (!observed.authority) continue;
-        const cover =
-          observed.row.coverMediaId === null
-            ? null
-            : await readablePresentationCover(
-                dependencies,
-                admitted.context.actor,
-                observed.row.coverMediaId,
-                admitted.context.deadline,
-              );
-        presentations.set(id, collectionPresentation(observed.row, cover));
+    const observe = () => round(dependencies, ids, context, partitions, coLocated, query);
+    const before = await observe();
+    if (!before) {
+      // No common topology proof. Preserve independent owner reads and their ordinary failure modes.
+      for (const group of selection) {
+        const result = await hydrate(dependencies, [group], query, false);
+        if (result.state === 'unavailable') return result;
+        groups.set(group.context.partition, result.groups.get(group.context.partition)!);
       }
-      const publicContext = await prepareCollectionDiscoveryContext(
-        dependencies.routeKey
-          ? { ...dependencies, routeKey: dependencies.routeKey, deadline: admitted.context.deadline }
-          : null,
-        [...before.rows.values()]
-          .filter((value) => value.authority)
-          .map(({ row, output }) => ({ ...row, outputGeneration: output?.generation ?? null })),
-        new Map([...before.rows].map(([id, observed]) => [id, observed.members])),
-        admitted.context.languages,
-        {
-          ...(query.subjectId === undefined ? {} : { subjectId: query.subjectId }),
-          ...(query.curatorAccountId === undefined ? {} : { curatorAccountId: query.curatorAccountId }),
-        },
+      return { state: 'ready', groups };
+    }
+    const presentations = new Map<string, Omit<CollectionPresentation, 'coverMediaId'>>();
+    // Content owns media permission/variant validation. Its capabilities and connections are
+    // released before Library's final snapshot; no ordinary Collection read or query runs here.
+    for (const [id, observed] of before.rows) {
+      if (!observed.authority) continue;
+      const cover =
+        observed.row.coverMediaId === null
+          ? null
+          : await readablePresentationCover(dependencies, context.actor, observed.row.coverMediaId, context.deadline);
+      presentations.set(id, collectionPresentation(observed.row, cover));
+    }
+
+    const foreign = dependencies.routeKey
+      ? { ...dependencies, routeKey: dependencies.routeKey, deadline: context.deadline }
+      : null;
+    const sources = [...before.rows.values()]
+      .filter((value) => value.authority)
+      .map(({ row, output }) => ({ ...row, outputGeneration: output?.generation ?? null }));
+    const members = new Map([...before.rows].map(([id, observed]) => [id, observed.members]));
+    const curators = await prepareDiscoveryCurators(
+      foreign,
+      sources,
+      context.languages ?? [],
+      before.topology !== null,
+      query.curatorAccountId,
+    );
+    const contexts = new Map<number, Awaited<ReturnType<typeof prepareCollectionDiscoveryContext>>>();
+    const byPartition = Map.groupBy(sources, (row) => partitionOf(row.route));
+    for (const partition of partitions) {
+      contexts.set(
+        partition,
+        await prepareCollectionDiscoveryContext(
+          foreign,
+          byPartition.get(partition) ?? [],
+          members,
+          curators.values,
+          context.languages,
+          query,
+        ),
       );
-      const final = await round(dependencies, admitted.ids, admitted.context, query);
+    }
+    const final = await observe();
+    if (
+      !final ||
+      before.topology !== final.topology ||
+      JSON.stringify(before.followCountHealth ?? null) !== JSON.stringify(final.followCountHealth ?? null)
+    )
+      return unavailable('changed');
+    for (const partition of partitions) {
+      const originalOwner = before.owners.get(partition)!;
+      const owner = final.owners.get(partition)!;
       if (
-        before.epoch !== final.epoch ||
-        before.node !== final.node ||
-        before.position !== final.position ||
-        JSON.stringify(before.followCountHealth ?? null) !== JSON.stringify(final.followCountHealth ?? null)
+        originalOwner.epoch !== owner.epoch ||
+        originalOwner.node !== owner.node ||
+        originalOwner.position !== owner.position
       )
         return unavailable('changed');
+    }
+    if (!(await curators.current())) return unavailable('changed');
+    for (const admitted of selection) {
+      const partition = admitted.context.partition;
+      const owner = final.owners.get(partition)!;
+      const publicContext = contexts.get(partition)!;
       if (!(await publicContext.current())) return unavailable('changed');
       const summaries: PublicCollectionDiscoverySummary[] = [];
       const operands: PublicCollectionDiscoveryOperand[] = [];
@@ -437,10 +514,10 @@ export async function readPublicCollectionDiscoverySummaries(
       const queryObservation = createHash('sha256')
         .update(
           JSON.stringify({
-            partition: admitted.context.partition,
-            epoch: final.epoch,
-            node: final.node,
-            position: final.position,
+            partition,
+            epoch: owner.epoch,
+            node: owner.node,
+            position: owner.position.toString(),
             context: publicContext.observation,
             query,
             followCountHealth: final.followCountHealth ?? null,
@@ -452,9 +529,9 @@ export async function readPublicCollectionDiscoverySummaries(
           }),
         )
         .digest('hex');
-      return { state: 'ready', summaries, operands, queryObservation };
-    };
-    return await hydrate();
+      groups.set(partition, { state: 'ready', summaries, operands, queryObservation });
+    }
+    return { state: 'ready', groups };
   } catch (error) {
     if (error instanceof AccessUnavailableError)
       return unavailable(error.reason === 'deadline' ? 'deadline' : 'access');

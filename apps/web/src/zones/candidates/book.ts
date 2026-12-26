@@ -21,6 +21,8 @@ export const BOOK_CANDIDATE_SUBJECT_IDS = {
   archive: '0193c100-0002-7000-8000-000000000001',
   orchard: '0193c100-0002-7000-8000-000000000002',
   winter: '0193c100-0002-7000-8000-000000000003',
+  illustrated: '0193c200-0002-7000-8000-000000000003',
+  paperback: '0193c200-0002-7000-8000-000000000016',
 } as const;
 
 export const BOOK_CANDIDATE_SAVED_SCOPES = starter.scope;
@@ -33,6 +35,7 @@ type BookCandidateSubject = {
   type: 'schema:Book' | 'bf:Instance';
   labels: { en: string };
   descriptions: { en: string };
+  format?: string;
   aliases: Record<string, never>;
   statements: Record<string, never>;
 };
@@ -85,8 +88,9 @@ function catalogue(edition: boolean): BookCandidateSubject[] {
     .map(([work, description, format, note], index) => ({
       id: `0193c${edition ? '2' : '1'}00-0002-7000-8000-${String(index + 1).padStart(12, '0')}`,
       type: edition ? ('bf:Instance' as const) : ('schema:Book' as const),
-      labels: { en: edition ? `${work} · ${format}` : work },
-      descriptions: { en: edition && note ? note : description },
+      labels: { en: work },
+      descriptions: { en: edition ? `${format}. ${note ?? description}` : description },
+      ...(edition ? { format } : {}),
       aliases: {},
       statements: {},
     }))
@@ -246,7 +250,7 @@ export function readBookCandidatePage(id: string, target: ZonePageTarget, cursor
   const body = {
     zoneStatistic: { count: rows.length, relation: 'exact' },
     ...(!route ? { bookContinuation: { section: 'browse-works', node: 'works', route: 'works' } } : {}),
-    subjects: rows.slice(start, start + limit).map(({ id, labels, type }) => ({
+    subjects: rows.slice(start, start + limit).map(({ id, labels, type, format }) => ({
       id,
       labels,
       type,
@@ -255,6 +259,7 @@ export function readBookCandidatePage(id: string, target: ZonePageTarget, cursor
         type,
         types: [type],
         label: { language: 'en', value: labels.en },
+        ...(format ? { description: { language: 'en', value: format } } : {}),
         creativeWork: !isEdition,
         cover: null,
       },

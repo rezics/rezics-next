@@ -14,7 +14,7 @@ import {
   novelCatalogueStress,
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
-import { bookSeries, bookSummary, isBookShowcase, seriesVolumes } from '../fixtures/book-showcase';
+import { atlasEditions, bookSeries, bookSummary, isBookShowcase, seriesVolumes } from '../fixtures/book-showcase';
 import { classicBook, classicFixtureId, classicSummary, isClassicBookSubject } from '../fixtures/classic-books';
 import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
 import accounts from '../recorded/accounts.json';
@@ -36,6 +36,39 @@ const tide = {
   volumeCount: seriesVolumes.length,
   chaptersPerVolume: 2,
 } as const;
+let readingEditions: object | undefined;
+export function prepareAtlasEditions() {
+  const visit = {};
+  readingEditions = visit;
+  return () => {
+    if (readingEditions === visit) readingEditions = undefined;
+  };
+}
+
+const serial = {
+  id: atlasEditions[0].id,
+  kind: 'serial',
+  label: '借りた日々の地図帳 · Web serial',
+  volumeCount: 1,
+  chaptersPerVolume: 2,
+  chapters: [
+    ['出発', '出発の朝、ソラは空白の地図を広げた。昨日までそこにあった港が消えていた。'],
+    ['帰港', '潮が引くと、港の形をした白い紙が一枚、舟の底に残った。'],
+  ],
+} as const;
+const bunko = {
+  id: atlasEditions[1].id,
+  kind: 'bunko',
+  label: '借りた日々の地図帳 · Bunko edition',
+  volumeCount: 1,
+  chaptersPerVolume: 3,
+  chapters: [
+    ['帰港', '十年ぶりに帰った港には、古い地図を売る店が一軒だけ残っていた。'],
+    ['番外編 · 余白の手紙', '父の手紙は、地図の余白に小さな字で書かれていた。'],
+    ['出発', '出発の朝、ソラは父の手紙を折って舟にした。最初の波がそれを運んでいった。'],
+  ],
+} as const;
+
 const tideChapters = [
   [
     'The borrowed morning',
@@ -93,7 +126,7 @@ export function preparePublicationChoices(subject: string) {
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 
 type Catalogue = {
-  series: CatalogueStressSeries | typeof chamber | typeof tide;
+  series: CatalogueStressSeries | typeof chamber | typeof tide | typeof serial | typeof bunko;
   volume: number | null;
   subject: string;
   revision: HostedRevision;
@@ -110,11 +143,11 @@ function range(start: number, length: number) {
   return Array.from({ length }, (_, index) => start + index);
 }
 
-const catalogues = [...catalogueStressSeries, chamber, tide].flatMap((series, seriesIndex) =>
-  range(0, series.kind === 'classic' ? 1 : series.volumeCount + 1).map((volume): Catalogue => {
+const catalogues = [...catalogueStressSeries, chamber, tide, serial, bunko].flatMap((series, seriesIndex) =>
+  range(0, series.kind === 'classic' || 'chapters' in series ? 1 : series.volumeCount + 1).map((volume): Catalogue => {
     const index = seriesIndex * 30 + volume;
     const subject =
-      !volume || series.kind === 'classic'
+      !volume || series.kind === 'classic' || 'chapters' in series
         ? series
         : series.kind === 'tide'
           ? { id: seriesVolumes[volume - 1]!.id, label: seriesVolumes[volume - 1]!.labels.en! }
@@ -268,7 +301,7 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
   const existing = generatedChapters.get(key);
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
-    const offset = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000 }[series.kind];
+    const offset = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000, serial: 8_000, bunko: 9_000 }[series.kind];
     if (series.kind === 'novel') {
       const paragraphs = registerChapters[(number - 1) % registerChapters.length]!;
       const { exact, exactDocument } = await createIllustrativeBookBody(
@@ -282,11 +315,13 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
       };
     }
     const text =
-      series.kind === 'classic'
-        ? `試讀示例｜${courtyardScenes[(number - 1) % courtyardScenes.length]}`
-        : series.kind === 'tide'
-          ? tideChapters[number - 1]![1]
-          : tramExcerpts[(number - 1) % tramExcerpts.length]!;
+      'chapters' in series
+        ? series.chapters[number - 1]![1]
+        : series.kind === 'classic'
+          ? `試讀示例｜${courtyardScenes[(number - 1) % courtyardScenes.length]}`
+          : series.kind === 'tide'
+            ? tideChapters[number - 1]![1]
+            : tramExcerpts[(number - 1) % tramExcerpts.length]!;
     const canonical = serializeDocument({
       version: documentVersion,
       profile: 'text',
@@ -333,13 +368,17 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
         ...slot,
         kind: 'chapter',
         title:
-          chapterNumbers && placement.chapter === 2
-            ? 'Chapter 2'
-            : catalogue.series.kind === 'classic'
-              ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
-              : catalogue.series.kind === 'tide'
-                ? tideChapters[placement.chapter - 1]![0]
-                : catalogueStressChapterTitle(catalogue.series, placement.chapter),
+          'chapters' in catalogue.series
+            ? catalogue.series.chapters[placement.chapter - 1]![0]
+            : chapterNumbers && placement.chapter === 2
+              ? 'Chapter 2'
+              : catalogue.series.kind === 'classic'
+                ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label
+                    .value
+                : catalogue.series.kind === 'tide'
+                  ? tideChapters[placement.chapter - 1]![0]
+                  : catalogueStressChapterTitle(catalogue.series, placement.chapter),
+        ...('chapters' in catalogue.series && { selectedLanguage: 'ja' }),
         target: (await chapterBody(catalogue.series, placement.chapter)).target,
         availability: 'available',
       };
@@ -387,7 +426,9 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
   }
   const catalogue = catalogueBySubject.get(subjectId);
   const items: HostedDiscoveryPage['items'] =
-    catalogue && (catalogue.series.kind !== 'tide' || tideVisit)
+    catalogue &&
+    (catalogue.series.kind !== 'tide' || tideVisit) &&
+    (!('chapters' in catalogue.series) || readingEditions)
       ? [{ ...revisionFor(catalogue, request), kind: 'publication', threadId: catalogue.threadId }]
       : [];
   return { status: 200, subjectId, items, nextCursor: null };
@@ -395,7 +436,7 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
 
 const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request }) => {
   const catalogue = catalogueById.get(match?.[1] ?? '');
-  if (!catalogue) return;
+  if (!catalogue || ('chapters' in catalogue.series && !readingEditions)) return;
   const path = match?.[2];
   const occurrenceId = match?.[3];
   const operation = match?.[4];
@@ -421,6 +462,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   if (
     query.get('kind') !== 'publication' ||
     query.has('targetDocumentId') ||
+    ('chapters' in catalogue.series && query.has('language') && query.get('language') !== 'ja') ||
     (query.has('revisionId') && query.get('revisionId') !== catalogue.revision.revisionId)
   )
     return { status: 404, code: 'not_found' };
@@ -469,7 +511,13 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
 
   const row = await occurrence(catalogue, placement, request);
   if (operation === 'metadata') return { status: 200, ...identity, occurrence: row };
-  if (operation === 'languages') return { status: 200, ...identity, occurrenceId, items: [], nextCursor: null };
+  if (operation === 'languages') {
+    const items =
+      row.kind === 'chapter' && row.availability === 'available' && row.selectedLanguage
+        ? [{ language: row.selectedLanguage, title: row.title, target: row.target, isDefault: true }]
+        : [];
+    return { status: 200, ...identity, occurrenceId, items, nextCursor: null };
+  }
   if (placement.kind !== 'chapter') return { status: 404, code: 'not_found' };
   const body = await chapterBody(catalogue.series, placement.chapter);
   if (
@@ -483,7 +531,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     ...identity,
     occurrence: row,
     document: body.document,
-    ...(operation === 'body' ? { selectedLanguage: null } : {}),
+    ...(operation === 'body' ? { selectedLanguage: 'chapters' in catalogue.series ? 'ja' : null } : {}),
   };
 };
 

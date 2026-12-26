@@ -7,7 +7,7 @@ import { SubjectStreamDirectory, selectedStreamDocument } from './subject-stream
 import './subject-page-render-binding';
 import { VideoOverview } from '../catalogue/subject-gallery/video';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
-import { AssetDiscovery, AssetOverview } from './asset-overview';
+import { AssetDiscovery, AssetLead, AssetOverview, projectAsset } from './asset-overview';
 import { isAssetProfile } from './asset-publication';
 import { ReferenceFacts, RecipeMethod } from './reference-overview';
 import { PlatformOverview } from './platform-overview';
@@ -45,6 +45,7 @@ import { isScreenType } from '../catalogue/screen-profile';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
+import { SoftwareHistoryReturn } from '../catalogue/software-releases/navigation';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
@@ -985,7 +986,7 @@ export function SubjectPage({
   const software = overview ? softwareReading : undefined;
   const softwareFacts =
     overview && !page.account && read && !read.account && releasedDefinitions
-      ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale)
+      ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale, publicationReader.spoilerLevel)
       : undefined;
   const softwareHistoryHref =
     softwareFacts?.kind === 'application' && read && !tabs && page.views?.includes('releases')
@@ -1008,7 +1009,13 @@ export function SubjectPage({
         realm={realm}
       />
     ) : softwareFacts?.kind === 'release' ? (
-      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} returnTo={readingOrigin} />
+      <SoftwareReleaseFacts
+        fields={softwareFacts}
+        locale={locale}
+        realm={realm}
+        returnTo={readingOrigin}
+        sourcesInFooter
+      />
     ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -1392,7 +1399,7 @@ export function SubjectPage({
     peopleFamily ??
     (music
       ? 'music'
-      : software
+      : software || softwareFacts?.kind === 'release'
         ? 'software'
         : read?.subject.type === 'rezics:Platform'
           ? 'platform'
@@ -1500,6 +1507,7 @@ export function SubjectPage({
   const directory = view === 'relations' && relatedWorkDirectory(page.document);
   const bookDirectoryAvailable =
     bookWorkOverview && !!viewHref('relations') && page.document.content.some((node) => node.type === 'RelatedWorks');
+  const softwareOverview = !!software || softwareFacts?.kind === 'release';
   const workRelease = overview
     ? vocabulary
     : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
@@ -1520,14 +1528,14 @@ export function SubjectPage({
         digest={workSubject.release}
         release={workRelease}
         populated={
-          bookDirectoryAvailable
+          bookDirectoryAvailable || softwareOverview
             ? []
             : Object.entries(workSubject.statements)
                 .filter(([, rows]) => rows?.length)
                 .map(([id]) => id)
         }
         preview={!!(bookWorkOverview && viewHref('relations'))}
-        currentHref={literaryWork ? currentHref : undefined}
+        currentHref={literaryWork || softwareOverview ? currentHref : undefined}
         spoiler={publicationReader.spoilerLevel}
       />
     );
@@ -1555,11 +1563,26 @@ export function SubjectPage({
   const leadTabs = overviewNavigation?.tabs.filter(
     (tab) => !(profileLead && tab.view === 'details') && !communityLinks.some(({ view }) => view === tab.view),
   );
+  const chooseEdition =
+    literarySubject &&
+    literaryGrain(literarySubject.type, literaryDefinitions) === 'work' &&
+    leadTabs?.some((tab) => tab.view === 'editions');
   // Game and Recording readers own their destinations and their visit-specific recovery.
   const factLinks =
     overviewNavigation && (inlineViews || (readingDomain !== 'game' && read?.subject.type !== recordingType)) ? (
       <OverviewFactLinks
         {...overviewNavigation}
+        labels={
+          chooseEdition
+            ? {
+                ...overviewNavigation.labels,
+                names: {
+                  ...overviewNavigation.labels.names,
+                  editions: m.literary_edition_choose({}, { locale: locale as never }),
+                },
+              }
+            : overviewNavigation.labels
+        }
         includeOtherViews={inlineViews}
         tabs={leadTabs ?? overviewNavigation.tabs}
       />
@@ -1773,7 +1796,7 @@ export function SubjectPage({
     ? {
         creditsHref: viewHref('credits'),
         reviewCount,
-        destinations: factLinks,
+        destinations: chooseEdition ? null : factLinks,
         workPublication,
         audience,
         edition: bookEdition,
@@ -1834,6 +1857,7 @@ export function SubjectPage({
         ),
         body: (
           <>
+            {chooseEdition && factLinks}
             <CompositionRender
               document={readingParts.lead}
               definitions={pageDefinitions}
@@ -1951,16 +1975,42 @@ export function SubjectPage({
         )}
       />
     );
+  const assetReading =
+    overview &&
+    !framed &&
+    read &&
+    !page.account &&
+    !read.account &&
+    workReturn &&
+    isAssetProfile(read.subject.type) &&
+    read.subject.context === factsContext
+      ? projectAsset({
+          subject: read.subject,
+          related: read.related,
+          definitions: vocabulary,
+          locale,
+          reader: publicationReader,
+          readerPreferencesPending,
+          link: ContextLink,
+          realm,
+          viewer: page.requestedReader,
+        })
+      : undefined;
+  const assetReturn =
+    assetReading?.inspect && visitReturn?.startsWith(`/${locale}/subjects/`) ? visitReturn : undefined;
   const detailLead =
     detailTop && read && !bookTop
       ? {
           family,
+          inspection: assetReading?.inspect && (
+            <AssetLead key={detailScope} reading={assetReading} showOverview={() => select('overview')} />
+          ),
           eventPlaces:
             music && !page.account && !read.account && read.subject.context === factsContext
               ? eventPlaces(read, page.catalogue, publicationReader, locale, realm)
               : null,
           typeLabel: !readingDomain ? workTypeLabel : undefined,
-          workPublication,
+          workPublication: softwareFacts?.kind === 'release' ? softwareOverviewFacts : workPublication,
           audience,
           follow: !!peopleFamily && !!actions,
           showScore: !chapterOverview && (!!workVisit || placesType(composition.remaining.content, 'RatingSummary')),
@@ -2494,28 +2544,7 @@ export function SubjectPage({
             {mangaReading}
           </>
         )}
-        {overview &&
-        !framed &&
-        read &&
-        !page.account &&
-        !read.account &&
-        workReturn &&
-        isAssetProfile(read.subject.type) &&
-        read.subject.context === factsContext ? (
-          <AssetOverview
-            subject={read.subject}
-            related={read.related}
-            definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-            locale={locale}
-            reader={publicationReader}
-            link={ContextLink}
-            returnTo={readingOrigin ?? workReturn}
-            galleryHref={viewHref('gallery')}
-            community={null}
-            realm={realm}
-            viewer={page.requestedReader}
-          />
-        ) : null}
+        {assetReading && <AssetOverview reading={assetReading} galleryHref={viewHref('gallery')} lead={detailTop} />}
         {!detailTop && platformOverview}
         {detailTop && vocabulary && read && read.subject.type === 'schema:Recipe' ? (
           <RecipeMethod
@@ -2590,21 +2619,35 @@ export function SubjectPage({
         !collectionVisit &&
         !seriesOrigin &&
         !profileReturn &&
+        !assetReturn &&
         !(read?.subject.type === 'schema:Chapter' && chapterFocus(visitReturn)) ? (
-          <p>
-            <a
-              className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
+          softwareFacts?.kind === 'release' &&
+          softwareFacts.application &&
+          read &&
+          visitReturn.startsWith(`/${locale}/subjects/${softwareFacts.application.id}/`) &&
+          visitReturn.endsWith('#software-releases') ? (
+            <SoftwareHistoryReturn
               href={visitReturn}
-            >
-              {isSeriesReturn(visitReturn)
-                ? m.literary_series_return({}, { locale: locale as never })
-                : visitReturn.endsWith('/library/import-vndb#vndb-current-library')
-                  ? m.library_vndb_browse_back({}, { locale: locale as never })
-                  : zoneVisitReturn(visitReturn, locale)
-                    ? m.zone_return({}, { locale: locale as never })
-                    : m.recording_reader_return({}, { locale: locale as never })}
-            </a>
-          </p>
+              locale={locale}
+              release={read.subject.id}
+              membership={softwareFacts.application.membership}
+            />
+          ) : (
+            <p>
+              <a
+                className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
+                href={visitReturn}
+              >
+                {isSeriesReturn(visitReturn)
+                  ? m.literary_series_return({}, { locale: locale as never })
+                  : visitReturn.endsWith('/library/import-vndb#vndb-current-library')
+                    ? m.library_vndb_browse_back({}, { locale: locale as never })
+                    : zoneVisitReturn(visitReturn, locale)
+                      ? m.zone_return({}, { locale: locale as never })
+                      : m.recording_reader_return({}, { locale: locale as never })}
+              </a>
+            </p>
+          )
         ) : null}
         {overview && read && !page.account && returnSource && returnSource !== read.subject.id ? (
           <CatalogueFileReturnLink
@@ -2827,7 +2870,7 @@ export function SubjectPage({
                   afterAbout={softwareOverviewFacts}
                 />
               )}
-              {!software && detailTop && softwareOverviewFacts}
+              {!software && detailTop && softwareFacts?.kind === 'application' && softwareOverviewFacts}
               {peopleFamily ? (
                 <div
                   data-slot="people-overview"
@@ -3064,6 +3107,13 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {assetReturn && (
+                        <div className="-mb-6 min-w-0">
+                          <SubjectVisitLink href={assetReturn}>
+                            {m.recording_reader_return({}, { locale: locale as never })}
+                          </SubjectVisitLink>
+                        </div>
+                      )}
                       {profileReturn && (
                         <div className="-mb-6 min-w-0">
                           <SubjectVisitLink href={profileReturn}>

@@ -12,7 +12,7 @@ import type {
   PublicFilterConsumerUnavailable,
 } from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
-import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
+import type { DefaultPublicFilterRuntime, DiscoveryPopulation } from './public-runtime.ts';
 import { releaseStockBookRankPits, stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
@@ -373,7 +373,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     async publishBookView(target: DiscoveryTarget, deadline: number) {
       return (await attemptBookPublication(target, deadline)) === 'published';
     },
-    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
+    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: DiscoveryPopulation = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {
@@ -457,9 +457,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       return track(context.deadline, async () => {
         const coldWindowEnd = Date.now() + coldPublicationWindowMs;
         let longestTurnMs = 0;
+        let held: PreparationRecord | undefined;
         for (let turn = 1; !paused && !stopped; turn++) {
           const started = Date.now();
-          const record = await store.claim(id, revision, context.deadline);
+          const record: PreparationRecord | null = held ?? (await store.claim(id, revision, context.deadline));
+          held = undefined;
           if (!record) return;
           if (Number(record.expires_at) <= Date.now()) {
             await store.advance(record, null, 0, context.deadline);
@@ -499,6 +501,14 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               }
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
               const inline = (outcome.status === 'progress' || bookView !== undefined) && mayContinue(mixed);
+              // Mixed repair commits its own verified frontier under this fixed job.
+              // While it is making progress the scheduler locator does not change.
+              // A crash leaves the same lease to expire and resume that frontier.
+              if (mixed && inline && outcome.status === 'progress' && !record.locator.retry) {
+                failures.delete(record.locator.kind);
+                held = record;
+                continue;
+              }
               const { retry: _prior, ...locator } = record.locator;
               const retry = 'reason' in outcome ? retryAfter(record.locator, outcome.reason) : undefined;
               const completed = outcome.status === 'settled' || outcome.status === 'retired';

@@ -97,6 +97,8 @@ import repairProof from './public-filter-source-binding-repair-proof.sql';
 import repairSave from './public-filter-source-binding-repair-save.sql';
 import repairKeys from './public-filter-source-binding-repair-keys.sql';
 import repairSourceScan from './public-filter-source-binding-repair-source-scan.sql';
+import unselectedBooks from './public-filter-unselected-books.sql';
+import unselectedBaselines from './public-filter-unselected-baselines.sql';
 import { readHeldCommandRange } from './public-filter-held-command-range.ts';
 import { readHeldQuietRange } from './public-filter-held-quiet-range.ts';
 import {
@@ -1724,6 +1726,7 @@ export function createNativePublicFilterSourceBinding(
       digest: string;
       heldHead?: string;
       heldHeads?: readonly string[];
+      emptyBooks?: number;
     }>;
     bridgeEvents?: Readonly<{ count: number; digest: string } | { envelopes: string }>;
     windowBatch?: Readonly<{
@@ -1761,6 +1764,7 @@ export function createNativePublicFilterSourceBinding(
     cost: BindingCost,
     retained?: RepairRecord,
     compactSubjectCuts = false,
+    bookRelease?: string,
   ): Promise<
     Readonly<{
       next: RepairState;
@@ -1998,6 +2002,91 @@ export function createNativePublicFilterSourceBinding(
         partitionOf(last.route) !== last.partition_no
       )
         throw new BindingError('binding_mismatch');
+      // A ready original with no active selections produces no filter projection
+      // records or writer locators. Prove the complete ordered prefix, including
+      // the underlying selection state and identity cut, before grouping it.
+      if (
+        bookRelease &&
+        inputLimit >= 64 &&
+        state.heldBirth === undefined &&
+        subjectHomeScan(state) &&
+        (!retained || retained.scan?.emptyBooks)
+      ) {
+        checkDeadline(context);
+        const owner = { bootstrap, partition_no: last.partition_no, epoch: last.epoch };
+        const maximum = Math.min(inputLimit, repairHomeBatchLimit);
+        const take = retained?.scan?.emptyBooks ?? maximum;
+        if (!Number.isInteger(take) || take < 1 || take > maximum) throw new BindingError('binding_mismatch');
+        const observed = await nativeSourceQuery(db, unselectedBooks, {
+          ...owner,
+          route: last.route,
+          subject_id: last.subject_id,
+          digest: bookRelease,
+          take,
+        });
+        cost.candidates += observed.length;
+        // Stop before the first key that needs its own projection. A verifier
+        // reopens the shorter prefix with that same key as its lookahead.
+        const stop = observed.findIndex((row) => !row.eligible);
+        const books = stop < 0 ? observed : observed.slice(0, stop);
+        const first = books[0];
+        const end = books.at(-1);
+        if (
+          first &&
+          end &&
+          first.id === last.subject_id &&
+          first.receipt &&
+          observed.length <= take &&
+          books.every((b) => b.id && routeOf(b.id) === b.route)
+        ) {
+          const missing = books.filter((b) => b.missing);
+          if (missing.length) {
+            // A lost initial reply can reuse existing baselines. A verifier
+            // never creates or repairs evidence for a retained page.
+            if (retained) throw new BindingError('configuration_changed');
+            checkDeadline(context);
+            const { inserted } = await nativeSourceQuery(db, unselectedBaselines, {
+              ...owner,
+              receipt: first.receipt,
+              privacy: first.privacy,
+              command: first.command,
+              routes: missing.map((b) => b.route),
+              ids: missing.map((b) => b.id),
+            });
+            if (inserted !== missing.length) throw new BindingError('configuration_changed');
+          }
+          const emptyBooks = books.length;
+          const more = stop >= 0 || end.more;
+          return {
+            next: {
+              ...state,
+              partition: last.partition_no + (more ? 0 : 1),
+              epoch: more ? last.epoch : null,
+              after: more ? { route: end.route, id: end.id } : null,
+            },
+            receipt: {
+              kind: 'semantic',
+              homes: rows.length,
+              emptyBooks,
+              digest: hash(
+                encode({
+                  input: state,
+                  inputLimit,
+                  rows,
+                  release: bookRelease,
+                  receipt: first.receipt,
+                  privacy: first.privacy,
+                  keys: books.map((b) =>
+                    b.build ? [b.route, b.id, b.build, b.generation, b.source_position] : [b.route, b.id],
+                  ),
+                  more,
+                }),
+              ),
+            },
+          };
+        }
+        if (retained) throw new BindingError('configuration_changed');
+      }
       cost.candidates++;
       next = {
         ...state,
@@ -2907,7 +2996,7 @@ export function createNativePublicFilterSourceBinding(
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
     const mixed = 'representation' in bootstrap.definition.capture;
-    const fusedAdvanceAllowed = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
+    const groupedRepair = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
     const retainedLink =
       originalSubject || (mixed && request.frontier !== null)
@@ -3169,6 +3258,11 @@ export function createNativePublicFilterSourceBinding(
           request.compactSubjectCuts === true &&
             joined.cut.row.ack_protocol === 1 &&
             joined.cut.row.subscription_protocol === 1,
+          // A scan-only continuation reserves just the key seek. An existing
+          // receipt must always replay the original range and release.
+          groupedRepair && (!request.scanOnly || replay?.scan?.emptyBooks)
+            ? bootstrap.definition.meaning.digest
+            : undefined,
         );
         next = scanned.next;
         scan = scanned.receipt;
@@ -3233,7 +3327,7 @@ export function createNativePublicFilterSourceBinding(
         }
       } else if (state.phase === 'advance' && replay?.output?.advancedVersion !== undefined) {
         // The projection's final native home check reopens the exact committed command.
-        next = repairProjectionState(replay, fusedAdvanceAllowed);
+        next = repairProjectionState(replay, groupedRepair);
       } else if (state.phase === 'advance') {
         const route = routeOf(state.subject!);
         if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
@@ -3305,7 +3399,7 @@ export function createNativePublicFilterSourceBinding(
         };
       }
       const advanceAndProject =
-        fusedAdvanceAllowed &&
+        groupedRepair &&
         ordinaryRepairAdvance(state) &&
         (replay
           ? replay.output?.advancedVersion !== undefined
@@ -5816,6 +5910,8 @@ export function createNativePublicFilterSourceBinding(
                 db,
                 cost,
                 record,
+                false,
+                mixed || stockSubjectRepairAdvance(cut, originalSubject) ? cut.definition.meaning.digest : undefined,
               );
               expected = scanned.next;
               expectedScan = scanned.receipt;
@@ -5981,6 +6077,7 @@ export function createNativePublicFilterSourceBinding(
               record.input.heldBirth === undefined &&
               subjectPublication &&
               record.scan?.kind === 'semantic' &&
+              !record.scan.emptyBooks &&
               subjectHomeScan(record.next)
                 ? {
                     nextScan: {
