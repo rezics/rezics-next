@@ -1,18 +1,40 @@
 ---
 title: "Reader"
-description: "Read a hosted edition, bookmark passages and return in the right language."
+description: "Read a hosted chapter, bookmark a translation or follow a Gamebook route."
 ---
 
-Choose the edition and open an available chapter. A work can have several releases
-and translations. The first public release focuses on books and hosted novels.
-A catalogue entry alone cannot supply missing text.
+Reader is built into the [website](web.md), [Desktop](desktop.md) and
+[Mobile](mobile.md). Books and hosted novels are the focus of the first public release.
+
+## Find the text
+
+On a [book page](../knowledge/catalogue.md), **Chapters** can list the parts of
+a print book even when there is no text online. Choose **Read** or **Read online**
+where available to open the published text. You can also follow a direct publication
+link before the book has a catalogue entry.
+
+Choose a release and use **Contents** to find a chapter. Open **Tools** to change
+the display, search inside the chapter or switch to an available translation.
+A chapter can appear twice in a book. Each place has its own neighbours.
+
+In **Search chapters**, try a character or tag to find recorded appearances.
+A chapter can be readable without a linked entry. Switch to **All chapters**
+to check the full outline if a search misses it.
 
 ## Read and return
 
-Use the contents to move between chapters and choose a language when one is available.
-Name an important passage to bookmark it. The bookmark keeps its original chapter and
-version even if another edition uses the same words. Open [Continue](../personal/progress.md)
-to resume an active session. A print copy in Library can coexist with a digital reading position.
+- **To resume later**, sign in and choose **Save position** when reading from a
+  linked work. **Continue reading** returns to that place in that release and
+  language. Each work has one saved position, so check before replacing it.
+- **To keep several passages**, sign in and open **Tools** at the paragraph, check the excerpt,
+  name it and choose **Save current passage**. You can keep up to 32 account bookmarks
+  per release, even without a catalogue entry. Device bookmarks stay in this browser.
+- **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
+  Opening a chapter or returning to a bookmark leaves that history alone.
+
+A bookmark checks access to the original text on return. If the text is withdrawn,
+you can still remove the bookmark. For eligible chapters, the installed apps also
+offer downloads.
 
 ## Play an interactive book
 

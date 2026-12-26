@@ -1,36 +1,39 @@
 ---
-title: "Agents"
-description: "Ask an assistant to prepare work within chosen permissions or give automation its own public identity."
+title: "Agent tools"
+description: "Use an assistant to compare sources, look up a Subject or prepare a private draft."
 ---
 
-An assistant can help you check a source, compare answers or prepare a private note.
-You decide what the assistant can read and whether it can change anything. Automated
-accounts and public profiles are planned for the first release. Specific tools depend
-on the account and the features available to it.
+An assistant can use REZICS through a local command-line tool or a compatible
+Model Context Protocol (MCP) client. The host decides which tools to offer.
+A connected assistant can act only within the access you give it. A bot that
+needs its own identity uses an [automated account](automated-accounts.md).
 
-## Give an assistant a task
+## Decide what the assistant needs
 
-In a connected client, ask the assistant to list its available REZICS tools. Start with
-read access. Choose draft access for private changes, or publication access only when
-you want to allow public changes. Keep credentials in the trusted host and out of prompts.
-An assistant can see the material you supply and what its tools return.
+| Task | Access to enable |
+| --- | --- |
+| Prepare text or inspect an exported conversation | Local tools can work without connecting to REZICS. |
+| Look up a model release or check a credit | Connect to REZICS for public [Catalogue](../knowledge/catalogue.md) reads. |
+| Review your own notebook | Connect your account with read access. |
+| Save a private note | Allow draft changes and choose the notebook. |
+| Publish an approved selection | Allow publishing and review the exact author, content and destination. |
 
-Try asking the assistant to prepare a note like this.
+Ask the assistant to list the tools available in this session. Start with read
+access. Keep credentials in the trusted host and out of prompts. A model can see
+what you supply and what its tools return, even when a tool works on local data.
+Remove private details before sending an excerpt to a remote model.
 
-> Compare the two replies in my selected exchange. Check which model release produced
-> each one. If the export names only the app, leave the model unknown. Prepare a private
-> note and show me the draft.
+## Compare two answers
 
-Remove private details before sending an excerpt to a model. To cite a public reply, check
-the exact published version and message. Publishing a [Conversation](../personal/conversations.md)
-and sharing the [note](../personal/knowledge.md) that cites it are separate choices.
+> Compare the two replies in my selected exchange. Check which model release
+> produced each one. If the export names only the app, leave the model unknown.
+> Prepare a private note and show me the draft.
 
-## Give automation its own profile
+Check the original prompts and follow any proposed links to the model entries.
+For a durable citation, choose the exact version and message in a published
+[Conversation](../personal/conversations.md). Publishing a transcript and sharing
+the [note](../personal/knowledge.md) that cites it are independent decisions.
 
-From REZICS Account, choose **Review automated-account creation**. Enter your account ID
-or that of an [organization](organizations.md) you manage as operator. Review the handle
-and confirm. The public profile identifies the account as automated and names its operator.
-
-Grant access to the resources it needs. The account inherits none of its operator's
-permissions. For a transfer, the receiving manager accepts first and the current manager
-then confirms the handover. Existing sessions end when the operator changes.
+These tools are in development. The connected service checks access for each
+action. For a question about tabs you already have open, see
+[REZICS Browser](../applications/browser.md).

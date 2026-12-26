@@ -1,24 +1,38 @@
 ---
-title: "Web, Desktop and Mobile"
-description: "Use REZICS in a browser, a desktop window or the Android development app."
+title: "REZICS website"
+description: "Find your way from Home to a work, a discussion, your Library or a draft."
 ---
 
-The website is the common home for discovery, reading, discussion and publishing.
-Its first public release targets books and hosted novels. The desktop and mobile
-clients are in development and share the website's permission checks.
+The website is the main way into REZICS. It brings the shared knowledge index,
+published works, personal tools and communities together in a browser. The first
+public release focuses on books and hosted novels.
 
-## Open a work
+## Choose a starting point
 
-Search for a title or follow a link to its Subject. Use [Reader](reader.md) for an
-available chapter, [Library](../personal/library.md) for a private record or the
-discussion for a question. Signing in unlocks the actions available to your account.
+- **Home** brings together discoveries, updates from people and works you follow
+  and items you can continue. [Tune your feeds](../community/feeds.md) after signing in.
+- Use [Search](../knowledge/search.md) for a title or ISBN, or **Browse by type**
+  to explore. Open [Books](../guides/books.md) to find editions and readable chapters.
+- **Discussions** opens the general forum. A [Realm](../community/realms.md) has its
+  own community rules. A link from a public page leaves those rules in place.
+- [Library](../personal/library.md) keeps your copies and reading history.
+  [Studio](../creation/studio.md) is where you write and publish.
+
+## Follow a question from Home
+
+A reader asks why a chapter seems to be missing from their translation. Open
+the linked [Catalogue](../knowledge/catalogue.md) entry and compare the contents
+of both editions. The same chapter may have moved or changed title. A gap can
+also mean someone has yet to add the chapter to the index.
+
+Where text is available, open it in [Reader](reader.md). A print copy can also
+help you [check the evidence](../knowledge/analytics.md). Return to the
+[discussion](../community/posts.md) with the edition and page number, or propose
+a correction in the [Wiki](../knowledge/wiki.md).
 
 ## Continue on another device
 
-In Desktop, choose **File → Open REZICS Link** to inspect and open a Subject or
-chapter address. Desktop can restore the last Subject on restart. The desktop
-profile keeps its own session. Its Back and Forward commands operate on the current window.
-
-The Android development app opens the same site with native link and history handling.
-Sign into the same account to revisit saved information. Some local files and device
-preferences stay on the device where you created them.
+Public entries and public chapters are readable signed out. [Sign in](../platform/accounts.md)
+to return to your Library and drafts. [Desktop](desktop.md) and [Mobile](mobile.md)
+open the same website in development apps. [REZICS Browser](browser.md) is a
+separate browser for working across many sites. Any supported browser can open REZICS.
