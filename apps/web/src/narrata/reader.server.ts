@@ -70,7 +70,8 @@ async function read(request: Request, env: Partial<SessionEnv>) {
   if (!hasKernelOrigin()) return refused(503);
   const client = kernelClient(locale, authorization ?? undefined);
   const api = createHostedCatalogueApi(client, authorization, request.signal);
-  const fetch = { signal: request.signal, cache: 'no-store', redirect: 'error' } as const;
+  // Use the same Worker-supported mode as the chapter reader. A redirect is never a successful save or read.
+  const fetch = { signal: request.signal, cache: 'no-store', redirect: 'manual' } as const;
   if (listing) {
     if (!accountId) return refused(401);
     const before = url.searchParams.get('before');
