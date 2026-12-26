@@ -4,7 +4,7 @@ The ordinary MusicAlbum overview offers bounded public album contents beside its
 [platform coverage audit](../../../../../../docs/research/index/recordings-and-copies.md#musicbrainz) distinguishes
 album, release, medium, track and recording identities; this reader preserves that distinction whenever the
 released vocabulary supplies it. The [Subject page contract](../../../../../../docs/catalogue/music.md#imported-albums-and-their-editions)
-owns composition. Native [relations](../../../../../../services/kernel/src/semantic/docs/relations.md#relations) own
+owns composition. Native [relations](../../../../../../services/kernel/src/semantic/docs/relations.md) own
 membership, order, slot qualifiers, summaries, disclosure, freshness and continuation.
 
 Open a membership’s technical details to copy its statement, holder, target and property. In the forward

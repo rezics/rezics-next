@@ -1,6 +1,6 @@
 # Subject page publication and repair
 
-Start with [the directory feed](docs/subject-pages.md#subject-page-feed). Use this guide to decide when a page
+Start with [the directory feed](docs/subject-pages.md). Use this guide to decide when a page
 can be listed, when a modification time is known and how foreign changes converge.
 The [publication contract](subject-pages-slices.md) identifies the writer, dependency and repair boundaries.
 
@@ -244,7 +244,7 @@ uses retained original owner evidence to hand off repair even after fanout
 completion, so finite quiescent catch-up settles. Current proof always rechecks
 positive evidence; lag grants neither disclosure nor a fabricated time.
 
-The [slice handoff](docs/page-delivery.md#partition-local-dependency-delivery)
+The [slice handoff](docs/page-delivery.md)
 locates the exact existing `links.ts:linkProjection` / `applyChanges`,
 `events/log.ts:projectBatch`, event catalogue registration and Relay lifecycle
 patterns, additive schemas and transaction-only ports. Native store owns all

@@ -68,7 +68,7 @@ lists prepare while pending and cursors restart after publication changes. Group
 originals before effects, with direct published redirects to active terminals. Do not walk all aliases or repeat
 all-home identity-basis sweeps at request time. Original and terminal disclosure still applies. Stored personal
 IDs/notes/multiplicity remain; canonical browsing and occurrence editing have distinct obligations under the
-[identity authority](../../semantic/docs/identity.md#identity).
+[identity authority](../../semantic/docs/identity.md).
 
 Preserve Search's encrypted cursor profile, stable request/viewer binding, exact native tuples and fresh-start
 behavior for unusable Zone POST progress. Reauthorize the principal and sources on every continuation. Zone POST

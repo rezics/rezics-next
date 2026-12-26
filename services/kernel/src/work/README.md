@@ -55,7 +55,7 @@ and the stable facades `client.ts`, `registry.ts`, `retries.ts`, `queues.ts`, `s
 Adapters stay in `kernel-platform` so Work does not form a new module cycle with Command, History and Events.
 Contract leaves are literal-only so core and facades may read those values at load.
 
-# Installed queue controls and cleanup replay
+## Installed queue controls and cleanup replay
 
 `WorkIntent` forwards `queuePartitionKey`, `deduplicationID`, `priority` and `delaySeconds` to the installed
 `DBOSClient.enqueueInTransaction` on the source transaction. The effects, locator-effects, media and import queues
@@ -264,7 +264,7 @@ Current workflow custody, execution and recovery use their native IDs.
 unrelated workflow status, inputs, outputs and step history grow at 64, 512 and 4,096 units. It also checks an
 absent ID and the former alias against an existing history population.
 
-# Native workflow writer retirement
+## Native workflow writer retirement
 
 The pinned SDK extension declares `DBOSClient.retireWorkflow(actualWorkflowId)` and
 `getWorkflowWriterFence(actualWorkflowId)`, also available on `DBOS`. The Work wrappers are

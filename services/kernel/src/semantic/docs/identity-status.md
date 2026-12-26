@@ -46,9 +46,9 @@ topology-home frontier command advances the cursor; one later local command take
 verified native closure receipts. Four initial native wake events seed bounded chains. A batch continuation is
 committed by its first actual source ACK, so successive batches use the existing source-home queue partitions
 rather than serialize at topology home 0. The durable DBOS effect recovers a crash before that ACK. Dirty-home repair retains its
-individual scheduler steps. Legacy deployments' 4096 homes, including empty
+individual scheduler steps. For an installation with existing identities, all 4,096 homes, including empty
 homes, retain their actual source export, receiving custody, source ACK and native closure. Native source changes retain dirty heads and wake the same scheduler.
-Initially empty legacy homes fuse local SQL statements while preserving three separate native commits and
+Initially empty homes in that installation fuse local SQL statements while preserving three separate native commits and
 the same retained page, receiving custody/basis and source closure. Interrupted stages recover through the
 ordinary retained-page protocol. New dirty homes join the ordered repair cursor before it wraps to earlier work.
 Fair home/target cursor rotation uses a short native transaction; it does not emit a domain event or advance

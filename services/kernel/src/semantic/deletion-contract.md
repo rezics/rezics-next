@@ -8,7 +8,7 @@ media and source fences. Access owns the account barrier.
 - For **delete or restore**, check [lifecycle state and authority](docs/deletion-authority.md) against
   the current principal and the original record.
 - For **purge**, follow [owner-issued authority](#ordinary-owner-issued-purge-authority), hold
-  precedence and [retention](docs/lifecycle.md#deletion-and-retention).
+  precedence and [retention](docs/lifecycle.md).
 - For **partial disclosure**, see [requirements and outstanding checks](docs/deletion-disclosure.md).
   Whole-candidate moderation cannot establish field-level suppression.
 

@@ -2,7 +2,7 @@
 
 **Start with the original Subject.** Admission reserves bounded local capacity. Publication waits for
 durable mapping and both fixed participants. A successful redirect, current point read or complete local step
-cannot settle the other obligations. [Semantic](docs/identity.md#identity) describes the user-visible result.
+cannot settle the other obligations. [Semantic](docs/identity.md) describes the user-visible result.
 
 This is the sole owning specification for concurrent identity admission, publication and native cutover.
 [Canonical lists](../../../../docs/filtered-lists.md#canonical-identity-and-personal-references) own list semantics;

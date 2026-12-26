@@ -188,7 +188,7 @@ Exclude user lists, notes, votes, prose and images from the catalogue import.
   lookback, head changes and another property’s pending prefix. Replay the prepared keys before
   matching acknowledgements. Stay within 32 steps per invocation. Merely advancing past page 32
   does not exercise lost delivery.
-- **Scores.** Separate [provider statistics](../../services/kernel/src/rating/docs/provider-figures.md#provider-source-statistics)
+- **Scores.** Separate [provider statistics](../../services/kernel/src/rating/docs/provider-figures.md)
   from a [private vote](../library/import-vndb.md#native-score-review). Require a current question
   and vote, explicit per-row consent and exact native units. Distinguish zero, clear, absence and
   no votes. Compare unchanged, changed and failed refresh, exact replay and reduced or revoked

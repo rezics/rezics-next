@@ -104,7 +104,7 @@ See [sparse restart](../../../test/semantic/context-default-current-reading.test
 and [signed rename and operator erasure](../../../test/semantic/book-create-erasure.test.ts).
 
 When both relays share lifecycle, the same target command can install the
-[matching Page dependency](page-delivery.md#partition-local-dependency-delivery).
+[matching Page dependency](page-delivery.md).
 For N eligible origins this costs one target commit plus a separate holder
 commit per origin that did not already prepare its copy at creation.
 A lone private holder without an invitation can use that same target command

@@ -50,7 +50,7 @@ supply ranking or an excerpt. A template keeps its identity across editions. Rec
 published revision, platform availability and active unfenced owner. Withhold private drafts,
 Realm templates, definitions and participant data.
 
-[Global rating order](../../services/kernel/src/search/docs/rating-order.md#global-rating-order) uses the
+[Global rating order](../../services/kernel/src/search/docs/rating-order.md) uses the
 standard public question, eligible figures, active population, frozen prior and unrated phase.
 A Realm requires its own admitted native population, authority and prior, even for a public
 Realm. Keep its figures out of the public index. Missing population evidence requires readiness.

@@ -267,7 +267,7 @@ Search; Commerce canonical access retains actual original support for current di
 `a → z` cannot be normalized after paging to certify canonical `[c,z]`. Dedup within a page alone cannot establish
 cross-page uniqueness. An arbitrary representative cannot discard the only eligible original of a large group.
 
-[Semantic identity](../../services/kernel/src/semantic/docs/identity.md#identity) owns the durable job and scoped concurrent publication. Disjoint changed-group sets may proceed concurrently;
+[Semantic identity](../../services/kernel/src/semantic/docs/identity.md) owns the durable job and scoped concurrent publication. Disjoint changed-group sets may proceed concurrently;
 only overlap is busy. Admission/publication/cursor currentness cover the ACTUAL source and its COMPLETE dependencies,
 including excluded and order originals. There is no global active marker or universal page gate: unrelated identity
 work cannot stall a finite unchanged source. Publish only direct redirects to active terminals after complete fixed

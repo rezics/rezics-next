@@ -16,7 +16,7 @@ remaining live original from the admitted generation, then maps the remainder di
 singleton detachment has no remainder. The public intent is unchanged. Mapping completion remains a
 receipt locator: it cannot publish without the two fixed participant receipts. Accounts source intents,
 full positive undo/publication, generation minimization/erasure and inclusive native cost evidence remain
-pending at the boundaries documented in the [identity contract](identity-mapping.md#mapping-execution-boundary).
+pending at the boundaries documented in the [identity contract](identity-mapping.md).
 
 ## Durable publication and caller contract
 
@@ -127,7 +127,7 @@ bound to `(NativePublicSource, captureId, registration, scopeId, job, attempt)`.
 Until that producer is available the public active obligation is retained and cannot advance the reader revision
 as completed. These boundaries are native readiness limits, not a claim that this implementation passed native proof.
 
-The [owning contract](identity-readers.md#scoped-reader-publication-and-complete-query-dependencies)
+The [owning contract](identity-readers.md)
 derives native registration, arm/finish custody, reordered lower-job publication/cancel handling and start/final/
 current cursor checks from existing source keys/observations. Actual complete native Collection/owner/Search
 bindings remain missing. Returned-hit samples, broad owner-fact mutation alarms and unavailable source stubs are
@@ -156,7 +156,7 @@ terminals and corrections preserve unrelated later edits.
 
 ## Native cutover and retained evidence
 
-The [owning native contract](identity-bootstrap.md#bootstrap-and-cutover) requires locked native absence
+The [owning native contract](identity-bootstrap.md) requires locked native absence
 custody for a fresh installation or all 4096 legacy homes, including empty/unselected homes and actual owner epochs.
 Both paths retain every birth/writer/queued continuation, native source export,
 receiving custody BEFORE exact-head ACK, and home barrier plus deferred SAME-TX final guard. Ordinary/import
@@ -174,7 +174,7 @@ not hidden full groups. General physical owner transfer is a named missing bound
 Ordered capacity begins at the FIRST ordered resource INCLUDING actual job home. Compact receipt-to-job binding
 is indexed actor/account-home history with retention/erasure accounting. Every claim generation, native confirmation,
 accepted pointer, planned-home close proof, receiving handoff and source hold/validation copy is included in the
-[owning inventory](identity-homes.md#native-home-binding-inventory-and-recovery-cost). No extra P slot,
+[owning inventory](identity-homes.md). No extra P slot,
 full membership vector or resource allowance is added. Sole-owner Ad1 ledger minimization/shared-copy custody is
 named pending coverage. Native attempt locks close
 EVERY planned home against delayed/uncertain acquire; job-home CAS selects admitted versus cancelling. P=1 progress

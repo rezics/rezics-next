@@ -347,7 +347,7 @@ with an encrypted continuation. It exposes neither facet nor total.
 ### Global rating order
 
 Use 21 eligible Subjects, five independent voters and real votes on the Global standard question.
-Observe the [published figure](../../services/kernel/src/search/docs/rating-order.md#global-rating-order)
+Observe the [published figure](../../services/kernel/src/search/docs/rating-order.md)
 through the default worker and HTTP. Vary the prior with 50 and 100 answers, then drop a
 threshold population from five to four to zero while indexing is paused.
 

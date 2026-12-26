@@ -84,7 +84,7 @@ identity; instance-local witnesses also bind published epochs on the requested a
 
 Dependency errors propagate: callers retain their cursor and exact input, without publishing empty or refreshed
 observations. A changed `countedRevision` invalidates final confirmation even when units and original `revision`
-are unchanged. Display values are units divided by two; `null` remains clear. The [conditional review](docs/provider-votes.md#conditional-provider-vote-review) witness encoding and byte limit apply to these
+are unchanged. Display values are units divided by two; `null` remains clear. The [conditional review](docs/provider-votes.md) witness encoding and byte limit apply to these
 observations, but confer no atomic conditional write admission.
 
 Publish the named reader and dependency types from the generated mounted module so consumers never infer

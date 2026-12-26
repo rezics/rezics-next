@@ -2,11 +2,15 @@
 
 [Kernel Semantic](../README.md) · [Identity publication](../identity-epoch-contract.md)
 
-Legacy deployments require actual scheduler/bootstrap closure and native owner epochs at all 4096 native partition
-homes, including empty and unselected homes; each has sixteen routes. Fixture seeding is before final guards. `readEpoch` is not an
-implicit scheduler, preset bootstrapReady is not proof, and an unsealed bootstrap group is not G=0/free storage.
-Birth initialization, source capture, OLD/NEW dirty export, native custody and deferred writer guard are required
-in the actual owners. The following actual writer inventory retains native source bindings.
+The [installation receipt](../identity-epoch-bootstrap-install.ts) distinguishes an empty source
+from one that already contains identities. An empty source records `absence` directly. When
+identities exist, the scheduler needs native owner epochs and closure at all 4,096 partition homes,
+including empty and unselected homes. Each home has sixteen routes. On restart, use the installation
+receipt and the installed capture guards. Never manufacture a receipt for an empty home.
+
+Seed fixtures before installing the final guards. `readEpoch` cannot schedule bootstrap.
+An unsealed group still occupies space. Track each birth, changes to both sides of an update,
+native custody and the deferred writer guard at the following sources.
 
 - `subject.ts:createSubject -> writeSubject`: actual current Global `subject:create`, authored installation and
   native source fences remain in force. Bind `initializeSubject` after actual revision-1 insertion; same executor

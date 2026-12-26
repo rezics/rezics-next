@@ -220,7 +220,7 @@ or dispatches a job. A remaining open slot leaves its whole range for normal del
 The [admission tests](../../test/events/effect-admission.test.ts) lose the receipt
 commit reply before checkpoint movement, then mix terminal, busy and native deliveries.
 
-The Semantic locator has a separate [source delivery rule](../semantic/docs/erasure-effects.md#effect-locators-and-terminal-closure).
+The Semantic locator has a separate [source delivery rule](../semantic/docs/erasure-effects.md).
 One position can have several subscribed slots. The owner can transfer a new companion only to the
 same position's durable locator barrier, close an already delivered reverse page with native proof,
 or certify an empty projection after all native role triggers have committed.

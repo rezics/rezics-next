@@ -94,7 +94,7 @@ and its series profiles use `rezics:storyArc`, an acyclic membership relation or
 A credit or appearance can name its arc through `wdt:P518`. A relation page still filters by
 one Subject ID. Values from both declared qualifiers share the same index range and deduplicate
 per statement. A changed filter list requires rebuilding the
-[Semantic projections](../../../services/kernel/src/semantic/docs/relations.md#relations).
+[Semantic projections](../../../services/kernel/src/semantic/docs/relations.md).
 
 ### A work used inside another work
 

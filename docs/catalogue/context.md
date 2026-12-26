@@ -99,7 +99,7 @@ suspended account uses its genuine pre-suspension bearer: 401 `invalid_credentia
 | Decision | Source of authority |
 | --- | --- |
 | Which facts and links can the page show? | The native page request and the Context it actually returned. Exercise [the composed Realm cases](../../services/kernel/test/presentation/realm-context-user-cases.md) for the deployed integration. |
-| Can the owner remove or restore this Context? | Semantic exposes [deletion and restoration](../../services/kernel/src/semantic/docs/lifecycle.md#deletion-and-retention) for community Contexts. The [native routes](../../services/kernel/src/semantic/http/contexts.ts) apply the current grants. |
+| Can the owner remove or restore this Context? | Semantic exposes [deletion and restoration](../../services/kernel/src/semantic/docs/lifecycle.md) for community Contexts. The [native routes](../../services/kernel/src/semantic/http/contexts.ts) apply the current grants. |
 | Which statements are public? | `statement-disclosure.ts` fixes the audience for the observation. `presentation/reads.ts` applies it to the probe and planned dispatch. |
 | Whose ratings are these? | Use the [rating question and population](scores.md) with a separately authorized Realm label. |
 | Where was a review or discussion published? | Content selects [Subject threads by publication place](../../services/kernel/src/content/discussions-contract.md#realm-subject-discussion) and returns current entry advice. Keep the [mixed feed](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) separate. |
