@@ -192,6 +192,58 @@ test('committed native absence and birth custody survive default worker restart 
   expect(BigInt(born[0]!.epoch)).toBeGreaterThan(0n);
 }, 180_000);
 
+test('restored self mappings need receiving custody and source ACK before they can serve readers', async () => {
+  const db = await identityEpochDatabase();
+  const writer = await db.admin.connect();
+  try {
+    await writer.query('BEGIN');
+    const first = await seedLegacyRoot({ admin: writer }, 0x6e30);
+    const changed = await seedLegacyRoot({ admin: writer }, 0x6e31);
+    await writer.query(
+      `WITH mapped AS (
+         INSERT INTO semantic.identity_epoch_mapping
+           (route,original,terminal,epoch,origin,recorded_transaction_id,control_partition,control_group,source_revision,owner_epoch)
+         SELECT s.route,s.subject_id,s.subject_id,1,'creation',s.recorded_transaction_id,p.partition_no,s.subject_id,1,p.epoch
+         FROM semantic.subject s JOIN core.partition p ON p.partition_no=s.route/16
+         WHERE s.subject_id IN ($1,$2) RETURNING *
+       )
+       INSERT INTO semantic.identity_epoch_home_gate(route,destination,original,terminal,epoch,recorded_transaction_id)
+       SELECT route,original,original,terminal,epoch,recorded_transaction_id FROM mapped`,
+      [first, changed],
+    );
+    await writer.query('COMMIT');
+    await writer.query('SELECT semantic.capture_identity_epoch_key($1,$2)', [0x6e31, changed]);
+    expect((await installIdentityEpochBootstrap(db.pool)).mode).toBe('legacy');
+    const store = identityEpochStore();
+    expect(await store.readMapping(db.pool, first)).toMatchObject({ state: 'unavailable' });
+    const page = await stepIdentityEpochBootstrap(db.pool, home(first));
+    expect(page.work.rows).toBe(2);
+    expect(await store.readMapping(db.pool, first)).toMatchObject({ state: 'mapped', terminal: first });
+    const received = await writer.query(
+      `SELECT o.original,d.captured_revision,o.source_generation,g.observed_count,g.ready
+       FROM semantic.identity_epoch_original o
+       JOIN semantic.identity_epoch_group g USING (partition_no,generation,terminal)
+       JOIN semantic.identity_epoch_dirty d ON d.original=o.original AND d.route BETWEEN $1*16 AND $1*16+15
+       WHERE o.partition_no=$1 AND o.closure_state='legacy' AND o.present`,
+      [home(first)],
+    );
+    expect(received.rows).toEqual([
+      {
+        original: first,
+        captured_revision: '1',
+        source_generation: String(page.generation),
+        observed_count: '1',
+        ready: false,
+      },
+    ]);
+    expect(await readIdentityEpochCutover(db.pool)).toEqual({ state: 'blocked' });
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+    await db.close();
+  }
+}, 30_000);
+
 test('missing and rolled-back installation never assert native absence readiness', async () => {
   const db = await identityEpochDatabase();
   try {

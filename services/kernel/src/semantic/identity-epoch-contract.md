@@ -1918,17 +1918,25 @@ effects, payload cleanup before output, lost acknowledgement/crash recovery, lat
 cancellation, and erasure/provenance retention. A focused passing case does not certify full participant
 publication, external mutation after publication or erasure minimization.
 
-Default legacy bootstrap effects execute at most 100 existing bounded native steps. Initial closure uses eight released
-home pipelines and amortizes topology overhead: one local command selects at most 100 unclosed topology slots,
-advances the cursor; one later local command takes at most 100 independently released native closure receipts.
-A contended home is skipped inside the batch so successful empty-home seals still reach that take; a later batch
-reads the retained native closure instead of re-exporting.
+An exported page may contain first revisions restored with a self mapping and gate but no directory. These
+keys still require a committed receipt. A single receiving command checks at most 100 rows against the retained
+export, owner epoch, source position and untouched birth transaction. It inserts only missing singleton groups
+and originals and marks only the returned rows complete. Changed heads, redirects, members, missing witnesses and
+existing groups stay on the ordinary per-key path. The source ACK still checks the head and advances capture.
+Group readiness and topology closure require their own evidence.
+
+Default legacy bootstrap effects execute at most 100 bounded native steps. One command selects up to 100 unclosed
+topology slots and advances the cursor. Eight pipelines can probe and seal empty homes independently. Populated
+homes and dirty repairs share a queue per worker pool before opening transactions, because simultaneous
+serializable inventory writes can repeatedly abort each other. A later command takes at most 100 released native
+closure receipts. Contention, overload, deadlines and unconfirmed commits defer that home without granting
+custody. A later pass reads the committed page or closure. Other failures propagate after outstanding work drains.
 Four initial native wake events seed bounded chains under the same worker registration. The first actual source ACK
 in each batch commits its continuation at that source home, preserving the existing queue partitioning instead of
 serializing every batch on topology home 0. A crash before the ACK is recovered by the already durable DBOS effect.
 It decrements only newly retained custody and never rewinds the
 scheduling cursor. These bounded transient locators add no retained copy or membership vector. Dirty-home repair
-keeps its individual scheduler steps and four pipelines. Pool and queue limits are unchanged. Individual
+keeps its individual scheduler steps. Pool and queue limits are unchanged. Individual
 source export/receiving/source ACK commands, raw100 bound, all4096 closure and every registered queue remain intact.
 An initially empty legacy home uses three local storage functions to fuse statements within those same three
 native commands. Its complete indexed local subject/member/dirty census commits a retained generation-1 empty
