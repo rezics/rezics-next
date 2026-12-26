@@ -5110,6 +5110,8 @@
   "following_mix_hide_pins": "Hide discussions marked as pinned",
   "following_mix_no_match": "No discussions on this page match your filters.",
   "following_mix_rule": "Filters for {realm}",
+  "following_navigation_more": "Another page is available in “{kind}”.",
+  "following_navigation_next_kind": "Next page · {kind}",
   "following_navigation_previous": "Previous page",
   "following_navigation_recover_removal": "Finish or retry the current change before switching pages.",
   "following_navigation_unavailable": "The next Following page is unavailable because this page link is no longer valid.",

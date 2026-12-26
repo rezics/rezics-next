@@ -5110,6 +5110,8 @@
   "following_mix_hide_pins": "隱藏標為置頂的討論串",
   "following_mix_no_match": "本頁沒有符合篩選條件的討論串。",
   "following_mix_rule": "{realm} 的篩選條件",
+  "following_navigation_more": "「{kind}」還有下一頁。",
+  "following_navigation_next_kind": "下一頁 · {kind}",
   "following_navigation_previous": "上一頁",
   "following_navigation_recover_removal": "請先完成或重試目前的變更，再切換頁面。",
   "following_navigation_unavailable": "因為此頁面連結已不再有效，無法開啟下一頁追蹤。",

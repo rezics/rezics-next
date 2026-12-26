@@ -5110,6 +5110,8 @@
   "following_mix_hide_pins": "Masquer les discussions marquées comme épinglées",
   "following_mix_no_match": "Aucune discussion de cette page ne correspond à vos filtres.",
   "following_mix_rule": "Filtres pour {realm}",
+  "following_navigation_more": "Une autre page est disponible dans « {kind} ».",
+  "following_navigation_next_kind": "Page suivante · {kind}",
   "following_navigation_previous": "Page précédente",
   "following_navigation_recover_removal": "Terminez la modification ou réessayez avant de changer de page.",
   "following_navigation_unavailable": "La page suivante des suivis est indisponible, car ce lien de page n’est plus valide.",
