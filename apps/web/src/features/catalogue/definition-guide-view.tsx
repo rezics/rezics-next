@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useQuery } from '@tanstack/react-query';
 import type { PropertyDefinition } from '@rezics/definitions';
@@ -201,12 +203,14 @@ function Constraints({
   release,
   locale,
   qualifiers = true,
+  compared,
   changed,
 }: {
   definition: PropertyDefinition;
   release: GuideRelease;
   locale: string;
   qualifiers?: boolean | undefined;
+  compared?: PropertyDefinition | undefined;
   changed?: ReadonlySet<GuideFieldAspect> | undefined;
 }) {
   const o = { locale: locale as never };
@@ -219,6 +223,17 @@ function Constraints({
   const pattern = typeof text.pattern === 'string' ? text.pattern : undefined;
   const precision = object(parts.precision).enum;
   const calendar = object(parts.calendarmodel).const;
+  const targets = definition.targets ?? [];
+  const targetPeers = identityPeers(
+    targets,
+    (id) => id,
+    (id) => [definitionText(release.types[id]?.labels, locale).text],
+  );
+  const qualifierPeers = identityPeers(
+    definition.qualifiers,
+    (id) => id,
+    (id) => [definitionText(release.properties[id]?.labels, locale).text],
+  );
   return (
     <div className="space-y-5">
       <dl className="grid gap-4 sm:grid-cols-2">
@@ -231,16 +246,18 @@ function Constraints({
         {definition.targets ? (
           <Constraint label={m.guide_targets({}, o)} {...mark('targets')}>
             <ul className="space-y-1">
-              {definition.targets.map((target) => (
-                <li key={target}>
+              {targets.map((target) => (
+                <li key={target} className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <Meaning values={release.types[target]?.labels} locale={locale} />
-                  {(changed || !definitionText(release.types[target]?.labels, locale).text) && (
-                    <details className="text-sm">
-                      <NativeDisclosureSummary className={summaryClassName}>
-                        {m.guide_identifier({}, o)}
-                      </NativeDisclosureSummary>
-                      <code className="break-all">{target}</code>
-                    </details>
+                  {(changed?.has('targets') ||
+                    targetPeers.has(target) ||
+                    !definitionText(release.types[target]?.labels, locale).text) && (
+                    <ResourceIdentifier
+                      label={m.guide_identifier({}, o)}
+                      value={target}
+                      locale={locale}
+                      peers={compared?.targets ? [...targets, ...compared.targets] : targets}
+                    />
                   )}
                 </li>
               ))}
@@ -257,19 +274,19 @@ function Constraints({
           <Constraint label={m.guide_units({}, o)} {...mark('units')}>
             <ul>
               {definition.units.map((unit) => (
-                <li key={unit}>
+                <li key={unit} className="flex min-w-0 flex-wrap items-center gap-x-2">
                   {unit === '1'
                     ? m.correction_unitless({}, o)
                     : unit === '*'
                       ? m.guide_any_unit({}, o)
                       : (unitSymbols[unit] ?? m.guide_unknown_unit({}, o))}
                   {unit !== '1' && unit !== '*' && (
-                    <details className="text-sm text-muted-foreground">
-                      <NativeDisclosureSummary className={summaryClassName}>
-                        {m.guide_identifier({}, o)}
-                      </NativeDisclosureSummary>
-                      <code className="break-all">{unit}</code>
-                    </details>
+                    <ResourceIdentifier
+                      label={m.guide_units({}, o)}
+                      value={unit}
+                      locale={locale}
+                      peers={compared?.units ? [...(definition.units ?? []), ...compared.units] : definition.units}
+                    />
                   )}
                 </li>
               ))}
@@ -333,19 +350,31 @@ function Constraints({
           ) : (
             definition.qualifiers.map((id) => {
               const qualifier = release.properties[id];
+              const peers = qualifierPeers.get(id);
+              const showReference =
+                !!peers || !definitionText(qualifier?.labels, locale).text || changed?.has('qualifiers');
+              const related = compared?.qualifiers ? [...definition.qualifiers, ...compared.qualifiers] : peers;
               return (
                 <ContentItemFrame key={id} as="div" className="min-w-0 p-3">
                   <details className="min-w-0">
                     <NativeDisclosureSummary className={summaryClassName}>
                       <Meaning values={qualifier?.labels} locale={locale} />
+                      {showReference && (
+                        <code dir="ltr" className="ms-2 text-xs text-muted-foreground">
+                          {shortenIdentifier(id, related)}
+                        </code>
+                      )}
                     </NativeDisclosureSummary>
                     {qualifier ? (
                       <div className="mt-3 space-y-3">
                         <Meaning values={qualifier.descriptions} locale={locale} />
+                        {showReference && (
+                          <ResourceIdentifier label={m.guide_identifier({}, o)} value={id} locale={locale} full />
+                        )}
                         <Constraints definition={qualifier} release={release} locale={locale} qualifiers={false} />
                       </div>
                     ) : (
-                      <code className="break-all">{id}</code>
+                      <ResourceIdentifier label={m.guide_identifier({}, o)} value={id} locale={locale} full />
                     )}
                   </details>
                 </ContentItemFrame>
@@ -377,7 +406,7 @@ function ComparisonField({
   headingId,
   title,
   side,
-  property,
+  other,
   locale,
   changed,
   removed,
@@ -386,7 +415,7 @@ function ComparisonField({
   headingId?: string;
   title: string;
   side: GuideComparisonSide;
-  property: string;
+  other: GuideComparisonSide;
   locale: string;
   changed?: ReadonlySet<GuideFieldAspect>;
   removed?: boolean;
@@ -395,7 +424,7 @@ function ComparisonField({
   const o = { locale: locale as never };
   return (
     <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-4 border-t border-border bg-transparent py-4">
-      <header className="space-y-2">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-2">
         <ContentItemHeading
           level={2}
           id={headingId}
@@ -405,9 +434,12 @@ function ComparisonField({
           {title}
         </ContentItemHeading>
         {side.digest && (
-          <p className="break-all text-sm text-muted-foreground">
-            {m.guide_digest({}, o)}: <code>{side.digest}</code>
-          </p>
+          <ResourceIdentifier
+            label={m.guide_digest({}, o)}
+            value={side.digest}
+            locale={locale}
+            peers={other.digest ? [other.digest] : []}
+          />
         )}
       </header>
       {side.status !== 'available' && (
@@ -430,17 +462,19 @@ function ComparisonField({
               <Meaning values={side.field.descriptions} locale={locale} />
             </p>
           </header>
-          <Constraints definition={side.field} release={side.release} locale={locale} changed={changed} />
+          <Constraints
+            definition={side.field}
+            release={side.release}
+            locale={locale}
+            changed={changed}
+            compared={other.status === 'available' && other.admitted ? other.field : undefined}
+          />
           <p className={cn('text-sm', changed?.has('disclosure') && 'font-medium')}>
             {side.field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
             {changed?.has('disclosure') && (
               <span className="ms-2 font-normal text-muted-foreground">{m.guide_changed({}, o)}</span>
             )}
           </p>
-          <details className="text-sm text-muted-foreground">
-            <NativeDisclosureSummary className={summaryClassName}>{m.guide_identifier({}, o)}</NativeDisclosureSummary>
-            <code className="break-all">{property}</code>
-          </details>
         </>
       )}
     </ContentItemFrame>
@@ -489,8 +523,8 @@ function ComparisonGuide({
         </Button>
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <code>{comparison.type}</code>
-        <code>{comparison.property}</code>
+        <ResourceIdentifier value={comparison.type} label={m.guide_exact_id_label({}, o)} locale={locale} />
+        <ResourceIdentifier value={comparison.property} label={m.concept_visit_property({}, o)} locale={locale} />
       </div>
       {match && (
         <p role="status" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
@@ -501,7 +535,7 @@ function ComparisonGuide({
         <ComparisonField
           title={m.guide_pinned_definition({}, o)}
           side={comparison.pinned}
-          property={comparison.property}
+          other={comparison.current}
           locale={locale}
           changed={changed}
           unavailable={m.guide_pinned_unavailable({}, o)}
@@ -510,7 +544,7 @@ function ComparisonGuide({
           headingId={currentHeading}
           title={m.guide_current_definition({}, o)}
           side={comparison.current}
-          property={comparison.property}
+          other={comparison.pinned}
           locale={locale}
           changed={changed}
           removed={removed}
@@ -557,12 +591,17 @@ function GuideFields({
   const inputId = useId();
   const [filter, setFilter] = useState('');
   const query = filter.trim().toLocaleLowerCase(locale);
-  const matches = query
-    ? properties.filter((id) => {
-        const label = definitionText(release.properties[id]?.labels, locale).text;
-        return id.toLocaleLowerCase(locale).includes(query) || label?.toLocaleLowerCase(locale).includes(query);
-      })
-    : properties;
+  const fields = properties.map((id) => ({ id, label: definitionText(release.properties[id]?.labels, locale).text }));
+  const peers = identityPeers(
+    fields,
+    (field) => field.id,
+    (field) => [field.label],
+  );
+  const matches = fields.flatMap(({ id, label }) => {
+    const byName = label.toLocaleLowerCase(locale).includes(query);
+    if (!byName && !id.toLocaleLowerCase(locale).includes(query)) return [];
+    return [{ id, showId: !label || !byName || peers.has(id) }];
+  });
 
   return (
     <section className="min-w-0 space-y-3">
@@ -583,7 +622,7 @@ function GuideFields({
         <p role="status">{m.rwguilder_no_match({}, o)}</p>
       ) : (
         <ul className="divide-y divide-border border-y border-border">
-          {matches.map((id) => (
+          {matches.map(({ id, showId }) => (
             <li key={id} className="min-w-0">
               <ContentItemFrame as="div" className="min-w-0 rounded-none bg-transparent py-1">
                 {release.properties[id] ? (
@@ -593,7 +632,11 @@ function GuideFields({
                     href={definitionGuideHref(locale, { ...address, property: id })}
                   >
                     <Meaning values={release.properties[id]?.labels} locale={locale} />
-                    <code className="min-w-0 text-xs font-normal text-muted-foreground">{id}</code>
+                    {showId && (
+                      <code className="min-w-0 text-xs font-normal text-muted-foreground">
+                        {shortenIdentifier(id, peers.get(id))}
+                      </code>
+                    )}
                   </ContentItemTitleLink>
                 ) : (
                   <p>{m.guide_missing({}, o)}</p>
@@ -792,6 +835,11 @@ function ActiveGuide({
       ? release.properties[property]
       : undefined;
   const page = pageRead?.ok ? pageRead.page : undefined;
+  const peers = identityPeers(
+    page?.types ?? [],
+    (entry) => entry.typeId,
+    (entry) => [entry.label === entry.typeId ? '' : entry.label],
+  );
   const query = search.active ? search.query : '';
   const retireFocusIntent = () => {
     focusIntent.current = undefined;
@@ -912,7 +960,7 @@ function ActiveGuide({
 
   return (
     <section ref={section} className="min-w-0 space-y-5">
-      <div className="grid gap-x-6 gap-y-3 border-y border-border py-4 lg:grid-cols-2">
+      <div className="grid items-end gap-x-6 gap-y-2 border-y border-border py-4 lg:grid-cols-2">
         <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={submitPrefix}>
           <Field className="min-w-0 flex-1 basis-36">
             <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>
@@ -929,23 +977,26 @@ function ActiveGuide({
             {m.guide_search({}, o)}
           </Button>
         </form>
-        <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={submitExact}>
-          <Field className="min-w-0 flex-1 basis-36">
-            <FieldLabel htmlFor={exactId}>{m.guide_exact_id_label({}, o)}</FieldLabel>
-            <Input
-              id={exactId}
-              className="font-mono text-sm"
-              required
-              maxLength={guideIdentifierLimit}
-              value={searchExactDraft}
-              placeholder={m.guide_exact_id_placeholder({}, o)}
-              onChange={(event) => setSearchExactDraft(event.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="outline" className={actionClassName}>
-            {m.guide_lookup({}, o)}
-          </Button>
-        </form>
+        <details className="min-w-0 text-sm" data-guide-exact>
+          <NativeDisclosureSummary className={summaryClassName}>{m.guide_lookup({}, o)}</NativeDisclosureSummary>
+          <form className="flex min-w-0 flex-wrap items-end gap-2 pt-2" onSubmit={submitExact}>
+            <Field className="min-w-0 flex-1 basis-36">
+              <FieldLabel htmlFor={exactId}>{m.guide_exact_id_label({}, o)}</FieldLabel>
+              <Input
+                id={exactId}
+                className="font-mono text-sm"
+                required
+                maxLength={guideIdentifierLimit}
+                value={searchExactDraft}
+                placeholder={m.guide_exact_id_placeholder({}, o)}
+                onChange={(event) => setSearchExactDraft(event.target.value)}
+              />
+            </Field>
+            <Button type="submit" variant="outline" className={actionClassName}>
+              {m.search_submit({}, o)}
+            </Button>
+          </form>
+        </details>
       </div>
       <div
         className={cn(
@@ -1009,7 +1060,7 @@ function ActiveGuide({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="h-auto min-h-11 w-full min-w-0 flex-col items-start gap-1 whitespace-normal px-3 py-3 text-start [overflow-wrap:anywhere] aria-[current=true]:bg-muted aria-[current=true]:font-semibold"
+                        className="h-auto min-h-11 w-full min-w-0 flex-wrap justify-start gap-x-2 gap-y-1 whitespace-normal px-3 py-2 text-start [overflow-wrap:anywhere] aria-[current=true]:bg-muted aria-[current=true]:font-semibold"
                         onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
                         onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
                         onClick={(event) => chooseType(entry.typeId, !!takeGuideFocusIntent(focusIntent, event, key))}
@@ -1017,9 +1068,15 @@ function ActiveGuide({
                         aria-current={currentSelection.type === entry.typeId ? 'true' : undefined}
                       >
                         <span lang={entry.language ?? undefined} dir="auto">
-                          {entry.label}
+                          {entry.label && entry.label !== entry.typeId
+                            ? entry.label
+                            : m.catalogue_creation_type_unlabelled({}, o)}
                         </span>
-                        <code className="text-xs font-normal text-muted-foreground">{entry.typeId}</code>
+                        {(!entry.label || entry.label === entry.typeId || peers.has(entry.typeId)) && (
+                          <code dir="ltr" className="min-w-0 text-xs font-normal text-muted-foreground">
+                            {shortenIdentifier(entry.typeId, peers.get(entry.typeId))}
+                          </code>
+                        )}
                       </Button>
                     </li>
                   ))}
@@ -1113,20 +1170,33 @@ function ActiveGuide({
               <details className="text-sm text-muted-foreground">
                 <NativeDisclosureSummary className={summaryClassName}>{m.guide_active({}, o)}</NativeDisclosureSummary>
                 <p className="mt-2 break-all">
-                  {m.guide_digest({}, o)}: <code>{descriptor.releaseDigest}</code>
+                  {m.guide_digest({}, o)}{' '}
+                  <ResourceIdentifier
+                    label={m.guide_digest({}, o)}
+                    value={descriptor.releaseDigest}
+                    locale={locale}
+                    full
+                  />
                 </p>
               </details>
               <header className="space-y-2">
-                <ContentItemHeading
-                  level={2}
-                  id={`${exactId}-meaning`}
-                  tabIndex={-1}
-                  data-guide-recovery
-                  className={cn('text-xl font-semibold', recoveryClassName)}
-                >
-                  <Meaning values={type.labels} locale={locale} />
-                </ContentItemHeading>
-                <code className="block text-sm text-muted-foreground">{descriptor.typeId}</code>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <ContentItemHeading
+                    level={2}
+                    id={`${exactId}-meaning`}
+                    tabIndex={-1}
+                    data-guide-recovery
+                    className={cn('text-xl font-semibold', recoveryClassName)}
+                  >
+                    <Meaning values={type.labels} locale={locale} />
+                  </ContentItemHeading>
+                  <ResourceIdentifier
+                    value={descriptor.typeId}
+                    label={m.guide_exact_id_label({}, o)}
+                    locale={locale}
+                    full
+                  />
+                </div>
                 <p>
                   <Meaning values={type.descriptions} locale={locale} />
                 </p>
@@ -1158,7 +1228,7 @@ function ActiveGuide({
                       <NativeDisclosureSummary className={summaryClassName}>
                         {m.guide_identifier({}, o)}
                       </NativeDisclosureSummary>
-                      <code className="break-all">{property}</code>
+                      <ResourceIdentifier label={m.guide_identifier({}, o)} value={property} locale={locale} full />
                     </details>
                     <a
                       className={linkClassName}
@@ -1245,6 +1315,11 @@ export function DefinitionGuideContent({
   const comparison = read?.ok && read.pin === 'compare' ? read.comparison : undefined;
   const release = read?.ok && read.pin === 'pinned' && !retryPending ? read.release : undefined;
   const types = release ? guideTypes(release, locale) : [];
+  const typePeers = identityPeers(
+    types,
+    (entry) => entry.id,
+    (entry) => [entry.label],
+  );
   const type = selected && release?.types[selected];
   const property = selected === address.type ? address.property : undefined;
   const field = property && release?.properties[property];
@@ -1272,7 +1347,8 @@ export function DefinitionGuideContent({
       {(!read || retryPending) && <p role="status">{m.guide_loading({}, o)}</p>}
       {address.compare === guideCompareValue && address.release && !comparison && (
         <p className="break-all text-sm text-muted-foreground">
-          {m.guide_digest({}, o)}: <code>{address.release}</code>
+          {m.guide_digest({}, o)}{' '}
+          <ResourceIdentifier label={m.guide_digest({}, o)} value={address.release} locale={locale} full />
         </p>
       )}
       {comparison && (
@@ -1333,7 +1409,8 @@ export function DefinitionGuideContent({
           <details className="text-sm text-muted-foreground">
             <NativeDisclosureSummary className={summaryClassName}>{m.guide_pinned({}, o)}</NativeDisclosureSummary>
             <p className="mt-2 break-all">
-              {m.guide_digest({}, o)}: <code>{release.digest}</code>
+              {m.guide_digest({}, o)}{' '}
+              <ResourceIdentifier label={m.guide_digest({}, o)} value={release.digest} locale={locale} full />
             </p>
           </details>
           {types.length === 0 ? (
@@ -1371,6 +1448,11 @@ export function DefinitionGuideContent({
                         value={entry.id}
                       >
                         {entry.label}
+                        {typePeers.has(entry.id) && (
+                          <bdi dir="ltr" className="ms-2 font-mono text-xs">
+                            {shortenIdentifier(entry.id, typePeers.get(entry.id))}
+                          </bdi>
+                        )}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -1381,15 +1463,18 @@ export function DefinitionGuideContent({
           {type && (
             <section className="space-y-5">
               <header className="space-y-2">
-                <ContentItemHeading
-                  level={2}
-                  id={`${typeId}-meaning`}
-                  tabIndex={-1}
-                  data-guide-recovery
-                  className={cn('text-xl font-semibold', recoveryClassName)}
-                >
-                  <Meaning values={type.labels} locale={locale} />
-                </ContentItemHeading>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <ContentItemHeading
+                    level={2}
+                    id={`${typeId}-meaning`}
+                    tabIndex={-1}
+                    data-guide-recovery
+                    className={cn('text-xl font-semibold', recoveryClassName)}
+                  >
+                    <Meaning values={type.labels} locale={locale} />
+                  </ContentItemHeading>
+                  <ResourceIdentifier value={selected} label={m.guide_exact_id_label({}, o)} locale={locale} full />
+                </div>
                 <p>
                   <Meaning values={type.descriptions} locale={locale} />
                 </p>
@@ -1421,7 +1506,7 @@ export function DefinitionGuideContent({
                       <NativeDisclosureSummary className={summaryClassName}>
                         {m.guide_identifier({}, o)}
                       </NativeDisclosureSummary>
-                      <code className="break-all">{property}</code>
+                      <ResourceIdentifier label={m.guide_identifier({}, o)} value={property} locale={locale} full />
                     </details>
                     <a
                       className={linkClassName}

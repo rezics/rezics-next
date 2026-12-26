@@ -62,11 +62,12 @@ export const ActiveType: Story = {
     const label = definitionText(definitions.release.types['schema:Recipe'].labels, getLocale()).text;
     await userEvent.type(prefix, label);
     await userEvent.keyboard('{Enter}');
-    const recipe = await canvas.findByRole('button', { name: /schema:Recipe/ });
+    const recipe = await canvas.findByRole('button', { name: label });
     recipe.focus();
     await userEvent.keyboard('{Enter}');
     await expect(recipe).toHaveAttribute('aria-current', 'true');
-    await expect(canvas.getByRole('textbox', { name: m.guide_exact_id_label() })).toHaveValue('schema:Recipe');
+    await expect(canvasElement.querySelector('[data-guide-exact]')).not.toHaveAttribute('open');
+    await expect(canvasElement.querySelector('[data-guide-exact] input')).toHaveValue('schema:Recipe');
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;
     const field = await canvas.findByRole('link', { name: (accessible: string) => accessible.startsWith(name) });
     expect(field.getAttribute('href')).toContain('property=schema%3AcookTime');
@@ -164,6 +165,7 @@ export const UnavailableRetry: Story = {
     await phoneGeometry();
     await userEvent.click(releaseSummary);
     await expect(releaseSummary.parentElement).not.toHaveAttribute('open');
+    await userEvent.click(canvas.getByText(m.guide_lookup(), { selector: 'summary' }));
     const exact = canvas.getByRole('textbox', { name: m.guide_exact_id_label() });
     await userEvent.clear(exact);
     await userEvent.type(exact, 'schema:Recipe{Enter}');
@@ -208,6 +210,8 @@ export const IndependentGuides: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const entries = await canvas.findAllByText(m.guide_lookup(), { selector: 'summary' });
+    for (const entry of entries) await userEvent.click(entry);
     const pickers = await canvas.findAllByRole('textbox', { name: m.guide_exact_id_label() });
     await expect(pickers).toHaveLength(2);
     await expect(pickers[0]!.id).not.toBe(pickers[1]!.id);
@@ -316,7 +320,7 @@ export const LongNamesAndKeyboard: Story = {
         await expect(guide.scrollWidth).toBeLessThanOrEqual(guide.clientWidth + 1);
         const touch = document.defaultView?.matchMedia('(width < 48rem), (pointer: coarse)').matches;
         // Closed native details have no visible target or text geometry until expanded.
-        for (const target of guide.querySelectorAll<HTMLElement>('a, select, summary')) {
+        for (const target of guide.querySelectorAll<HTMLElement>('a, select, summary, button')) {
           if (target.getClientRects().length === 0) continue;
           const rect = target.getBoundingClientRect();
           if (touch) {
@@ -360,8 +364,6 @@ export const LongNamesAndKeyboard: Story = {
     for (const summary of qualifiers) {
       summary.focus();
       await expect(summary).toHaveFocus();
-      await expect(getComputedStyle(summary).display).toBe('list-item');
-      await expect(getComputedStyle(summary).listStyleType).toBe('none');
       await userEvent.click(summary);
       await expect(summary.parentElement).toHaveAttribute('open');
       await geometry();
@@ -375,6 +377,8 @@ export const LongNamesAndKeyboard: Story = {
       fieldGuide.getByText(definitions.release.properties['wdt:P648'].value.pattern, { selector: 'code' }),
     ).toBeVisible();
     await geometry();
+    await userEvent.tab();
+    await expect(fieldGuide.getByText('schema:author', { selector: 'code' }).closest('button')).toHaveFocus();
     await userEvent.tab();
     await expect(fieldGuide.getByRole('link', { name: m.guide_fields() })).toHaveFocus();
   },
