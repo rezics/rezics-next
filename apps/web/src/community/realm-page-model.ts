@@ -5,6 +5,7 @@ import { isPlatformClosedProblem, PlatformClosedError } from '../kernel/platform
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { confirmedRealmAddress } from './realm-address-read';
 import type { RealmClaimSnapshot } from './realm-claim';
 import type { RealmHomePresentation } from './realm-home-presentation-native';
 import type { ReadingSchedule } from './reading-schedule';
@@ -329,16 +330,14 @@ export async function locateRealmWithOrigin(
   const { auth, readerOrigin } = await session(request, sessionEnv, credentialMode);
   const current = await readOptional(client.realms({ realmId: input.realmId }).get(auth));
   if (!current || current.realm.realmId !== input.realmId) throw notFound();
-  const { address } = current.realm;
-  if (address) {
-    const resolved = await client.realmAddresses({ address }).get(auth);
-    if (!resolved.error && resolved.data?.realmId === input.realmId)
-      return { value: { kind: 'redirect', address }, readerOrigin };
-  }
+  const address = await confirmedRealmAddress(client, current.realm, request.signal, auth.headers?.authorization);
+  if (address) return { value: { kind: 'redirect', address }, readerOrigin };
   const operations = bindNativeRealmHomeOperations(client, auth);
   const result = await readOptional(operations.home({ realmId: input.realmId, languages: input.languages ?? ['en'] }));
   if (!result) throw notFound();
   const page = presentNativeRealmHome(result, { realmId: input.realmId, credentialMode });
+  // Home can still report an address the UUID visit could not confirm.
+  page.realm.address = null;
   return { value: { kind: 'page', page }, readerOrigin };
 }
 

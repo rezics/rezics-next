@@ -74,6 +74,7 @@ import {
   taggedWorkRemainingHasConcept,
 } from './tagged-work-plan.ts';
 import { proveCurrentKindCounts } from './type-facet.ts';
+import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
 import { kindWitnessCounts, predicateIdentity, selectCurrentPredicatePage } from './current-predicate.ts';
 import { projectKindDirectoryCounts } from './kind-count-proof.ts';
 import { isHomeViewCursor, type HomeOrderedRead } from './home-ordered-view.ts';
@@ -752,6 +753,18 @@ function executeDiscoverySearch(
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
       const bookCandidateChecks: BookPageDisclosureCheck[] = [];
+      const title =
+        !realmPopulation &&
+        !introductions &&
+        !context.feedWindow &&
+        !home &&
+        !admitted.textField &&
+        !admitted.collectionDirectory &&
+        admitted.kindCountLeaf === undefined
+          ? bookTitleQuery(request.text, admitted.sort, admitted.filter)
+          : undefined;
+      const titleSource = title && registry.entries.find((entry) => entry.owner === 'semantic')?.source;
+      const titleChecks: (() => Promise<boolean>)[] = [];
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
       const currentRows = (
@@ -760,6 +773,7 @@ function executeDiscoverySearch(
         remaining?: number,
         observedExhausted?: boolean,
         retainLookahead?: (key: DiscoveryKey) => void,
+        titleSubjects?: Map<DiscoveryEngineHit, IndexedSubject>,
       ) =>
         ownerRead(candidates.length, () =>
           currentDiscoveryCandidates(
@@ -807,6 +821,7 @@ function executeDiscoverySearch(
               ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
             },
             config.disclosure,
+            titleSubjects,
           ),
         );
       // Content checks current Subject candidates only, after Search has applied the reader's
@@ -817,6 +832,20 @@ function executeDiscoverySearch(
         for (const { key } of current) if (key.owner === 'semantic') ids.add(key.id);
         return ids.size ? introductions.select([...ids]) : ids;
       }
+      const checkTitleSubjects = async (rows: readonly DiscoveryEngineHit[]) => {
+        const subjects = new Map<DiscoveryEngineHit, IndexedSubject>();
+        if (rows.length)
+          await currentDiscoveryCandidates(
+            registry,
+            rows,
+            admitted.filter,
+            release,
+            currentContext,
+            config.disclosure,
+            subjects,
+          );
+        return subjects;
+      };
       const selectRows = async (
         candidates: readonly DiscoveryEngineHit[],
         observedExhausted: boolean,
@@ -824,10 +853,42 @@ function executeDiscoverySearch(
       ) => {
         const remaining = admitted.limit - hits.length;
         let lookahead: DiscoveryEngineHit | undefined;
-        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted, (key) => {
-          lookahead = candidates.find((candidate) => candidate.key === key);
-          if (!lookahead) throw ready();
-        });
+        const titleSubjects = titleSource ? new Map<DiscoveryEngineHit, IndexedSubject>() : undefined;
+        const current = await currentRows(
+          candidates,
+          bookTerms,
+          remaining,
+          observedExhausted,
+          (key) => {
+            lookahead = candidates.find((candidate) => candidate.key === key);
+            if (!lookahead) throw ready();
+          },
+          titleSubjects,
+        );
+        const grouped =
+          title && titleSource && titleSubjects && currentContext.currentTextMatches
+            ? await groupedBookEditions({
+                source: titleSource,
+                release,
+                title,
+                match: currentContext.currentTextMatches,
+                subjects: titleSubjects,
+                async more(ids) {
+                  if (terminal || !coverage.titleWorkCandidates) return new Map();
+                  const nominees = await coverage.titleWorkCandidates(ids).catch((error: unknown) => {
+                    const { reason } = coverage.failure(error);
+                    if (request.cursor && (reason === 'observation_lost' || reason === 'incarnation_changed'))
+                      throw new ProblemError('search_restart_required');
+                    throw ready();
+                  });
+                  return checkTitleSubjects(
+                    nominees.filter((candidate): candidate is DiscoveryEngineHit => 'key' in candidate),
+                  );
+                },
+                recheck: checkTitleSubjects,
+                closing: titleChecks,
+              })
+            : undefined;
         // A prior private activity may suppress a discovery. Consult that
         // bounded set only after ordinary current disclosure, never as authority.
         const recent = context.feedWindow?.recentObjects;
@@ -836,6 +897,7 @@ function executeDiscoverySearch(
           identity: (_candidate, hit) => {
             if (!hit) return;
             const { key } = hit;
+            if (key.owner === 'semantic' && grouped?.has(key.id)) return;
             if (key.owner === 'semantic' && subjects && !subjects.has(key.id)) return;
             if (key.owner !== 'semantic' && introductions?.scope === 'subjects') return;
             const object = `${key.owner}:${key.id}`;
@@ -1472,6 +1534,7 @@ function executeDiscoverySearch(
               });
             },
           });
+          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
           return projected;
         });
         if (stockRank && context.bookStockRank?.kind === 'open') {

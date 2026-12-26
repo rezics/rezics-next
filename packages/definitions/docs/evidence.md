@@ -90,6 +90,22 @@ UUIDs from QIDs or labels, assume label equality, or make release YAML a second
 Concept authority. Use actual `record-bindings` and `resolvedReferences`. The importer’s
 optional identifier lookup is not evidence of CLI wiring or already adopted bindings.
 
+### Cite a published chapter total
+
+Use `rezics:chapterCount` once on the `schema:Book` or `bf:Instance` for which a source
+reports the total number of published chapters. A serial’s count describes that report
+at that time. Record the source and, when known, its retrieval date in the same
+[reference group](#subject-reading-and-citations). A known value requires a web or archive URL
+(`schema:url` or `wdt:P1065`), an identified publication (`schema:citation`), or an
+ISBN-13 (`schema:isbn`). A date, page number or chapter locator alone cannot identify
+the source. Editors still need to verify its scope and the reported total.
+
+Store an exact nonnegative integer with unit `1`, for example
+`{ "amount": "+100", "unit": "1" }`. Zero requires an explicit report. Leave the count
+unset when the evidence consists of a chapter number, a partial index, a planned total,
+or the number of readable entries. A print catalogue may report a total without hosting
+any chapters. Keep different editions separate even when their titles agree.
+
 ### Distinguish a count from a qualified measurement
 
 The [bundle](../release/rezics.json) admits a single `schema:wordCount` per holder

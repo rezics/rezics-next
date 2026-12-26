@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
-import { documentTextWithoutSpoilers, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { blockParagraphsWithoutSpoilers, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { realmRuleSections, realmRulesDocumentByteLimit } from '@rezics/document/realm-rules';
 import type { Media } from '../media/kernel';
 import { dependencyUnavailable, MediaProblem } from '../media/kernel';
 import { boardCommunitySource } from '../threads/board-community-source';
@@ -77,13 +78,21 @@ const sameBinding = (before: Realm, final: Realm) =>
 const concealed = (status: number) => [401, 403, 404].includes(status);
 
 function rulesSummary(value: { postId: string; revisionId: string; body: DocumentSnapshot }): RealmRulesSummary {
-  const text = documentTextWithoutSpoilers(value.body);
-  const [first = '', ...rest] = text.split('\n');
+  const sections = realmRuleSections(value.body);
+  const blocks = value.body.doc.content ?? [];
+  const introduction = sections.length
+    ? blocks.slice(
+        0,
+        blocks.findIndex((block) => block.attrs?.id === sections[0]!.blockId),
+      )
+    : blocks;
+  const [first = '', ...rest] = introduction.flatMap(blockParagraphsWithoutSpoilers).join('\n').split('\n');
   return {
     postId: value.postId,
     revisionId: value.revisionId,
-    title: first.slice(0, 160),
+    title: (first || sections[0]?.title || '').slice(0, 160),
     summary: rest.join('\n').slice(0, 800),
+    sections,
   };
 }
 
@@ -269,25 +278,31 @@ export async function selectRealmAppearance(
       post.body.profile !== 'text'
     )
       return { kind: 'unavailable' };
-    const bytes = new TextEncoder().encode(serializeDocument(post.body));
-    if (bytes.length > 65536) return { kind: 'unavailable' };
+    const canonical = serializeDocument(post.body);
+    const bytes = new TextEncoder().encode(canonical);
+    if (bytes.length > realmRulesDocumentByteLimit) return { kind: 'unavailable' };
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join('');
     if (digest !== post.sha256 || !post.licence) return { kind: 'unavailable' };
     // The ordinary native revision read owns document/SPDX validity and source/ancestor disclosure.
     const source = await client.threads({ id: post.threadId }).get(auth);
-    if (source.error || source.data.thread.placeId !== choice.realmId) return { kind: 'unavailable' };
+    if (source.error || source.data.thread.id !== post.threadId || source.data.thread.placeId !== choice.realmId)
+      return { kind: 'unavailable' };
     const final = await revision();
     if (
       final.error ||
       final.data.post.availability !== 'available' ||
       !('revisionId' in final.data.post) ||
+      final.data.post.id !== choice.postId ||
+      final.data.post.threadId !== post.threadId ||
       final.data.post.revisionId !== choice.revisionId ||
       final.data.post.sha256 !== post.sha256 ||
       final.data.post.securityRevision !== post.securityRevision ||
       final.data.post.boardId !== post.boardId ||
       final.data.post.visibility !== 'published' ||
+      !final.data.post.body ||
+      serializeDocument(final.data.post.body) !== canonical ||
       !(await stillBound(client, authorization, snapshot))
     )
       return { kind: 'unavailable' };

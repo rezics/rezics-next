@@ -5,9 +5,13 @@ state and pagination. Hidden associations contribute no placeholders or pages;
 changing the existing reader preference restores the exact source assertions.
 Repeated labels retain their original Concept identities. Disclosed associations retain their
 statement, source weight, citation and qualification when navigating to Concepts.
+The [assessment](../../../../../../docs/catalogue/scores.md#classification-assessment-on-pages)
+uses the same visible rows. The Subject slot supplies local assessment controls only in the full reader.
+Short Concept references distinguish namesakes. Short association references distinguish multiple assertions
+for the same Concept in a group. Both comparisons use only rows admitted at the current preference.
 
 - Touches: released work facet statements and their supplied related Concepts;
-  no extra native reads or source acquisition.
+  reading the list requires no extra requests. Assessment reads start on explicit selection.
 - Bound: one pass over supplied facet statements, with pages of 12 disclosed
   associations. Only labelled rows contribute to the visible count. The page uses the
   supplied order for a native relation window and selects the best rank on a full read.

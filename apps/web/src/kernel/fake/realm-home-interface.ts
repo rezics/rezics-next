@@ -10,7 +10,7 @@ import searchRecording from '../recorded/search-typed.json';
 import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { discussionAuthors } from './board-conversation';
-import { authoredReadingPage } from './thread-reading-page';
+import { authoredReadingPage, prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { storyPublicationReview, type StoryDecision } from './publication-review';
 import { classicBook, classicBooks, classicFixtureId, classicSummary } from '../fixtures/classic-books';
@@ -546,12 +546,14 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
 
 export type ParticipationAccess = 'allowed' | 'read-only' | 'join-denied';
 
+type JoinResponse = 'immediate' | 'delayed' | 'lost';
 let participationFixture:
   | {
       member: boolean;
       access: ParticipationAccess;
       following: boolean;
       followReadsUntilJoined: number;
+      join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
     }
@@ -561,12 +563,14 @@ export function prepareRealmParticipationFixture(
   member: boolean,
   access: ParticipationAccess = 'allowed',
   following = member,
+  join: JoinResponse = 'immediate',
 ) {
   participationFixture = {
     member,
     access,
     following,
     followReadsUntilJoined: 0,
+    join,
     watching: false,
     watchRevision: 0,
   };
@@ -584,6 +588,8 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
       participation: participationFixture.access === 'read-only' ? 'denied' : 'allowed',
     };
     home.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
+    // The invalidated Home still observes the pre-join state. Only a later read sees publication.
+    if (participationFixture.join === 'publishing') participationFixture.member = true;
   }
   return home;
 }
@@ -752,9 +758,14 @@ export const routes: FakeRoute[] = [
       if (!participationFixture || storyAccountId() !== participationAccountId || !request.headers.has('authorization'))
         return;
       if (participationFixture.access !== 'allowed') return { status: 403 };
-      participationFixture.member = true;
+      if (participationFixture.join === 'delayed') participationFixture.join = 'publishing';
+      else participationFixture.member = true;
       // Let the read confirm membership before the workflow's follow becomes visible.
       if (!participationFixture.following) participationFixture.followReadsUntilJoined = 1;
+      if (participationFixture.join === 'lost') {
+        participationFixture.join = 'immediate';
+        return { status: 503 };
+      }
       return { status: 202, workflowId: id(90) };
     },
   },
@@ -876,7 +887,7 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? interfaceRealmReplies : [];
+      const replies = selected.id === thread.id ? [...interfaceRealmReplies] : [];
       const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
@@ -909,6 +920,7 @@ export const routes: FakeRoute[] = [
         reply: { state },
       };
       page.currentness.actions = 'current';
+      if (state === 'available') prepareLinkedDiscussion(request, page);
       return { status: 200, __responseBody: page };
     },
   },

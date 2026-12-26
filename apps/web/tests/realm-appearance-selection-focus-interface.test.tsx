@@ -47,6 +47,7 @@ function candidate(choice: RealmAppearanceChoice): RealmAppearanceSelection {
           revisionId: choice.revisionId,
           title: 'Community rules',
           summary: 'Local rules.',
+          sections: [],
         },
       }
     : { kind: 'image', image: { ...image, id: choice.mediaId, containerId: choice.realmId } };

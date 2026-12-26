@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -400,9 +401,41 @@ export const ReusableLantern: Story = {
     docs: {
       description: {
         story:
-          'Inspect the exact asset version, its gallery and its declared licence. Follow the model, game element and visual effect links. The publisher and its external destinations are fictional.',
+          'Compare the published 1.2 and 1.1 records or open a local file. Inspect the gallery and the version’s own licence. The publisher and its external destinations are fictional.',
       },
     },
+  },
+};
+
+export const RecoverLocalModel: Story = {
+  name: 'Recover a second local model and return to the version',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'lantern' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const [lighthouse, sailboat] = localModels();
+    const preview = await page.findByRole('button', { name: m.asset_tool_preview() }, { timeout: 15_000 });
+    await userEvent.click(preview);
+    const dialog = within(await body.findByRole('dialog', { name: m.asset_tool_model() }));
+    await expect(dialog.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), lighthouse);
+    const measurements = await dialog.findByText('192', { selector: 'dd' }, { timeout: 15_000 });
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_compare() }));
+    const first = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' A' }));
+    const second = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' B' }));
+    const picker = second.getByLabelText(m.asset_tool_file());
+    await expect(second.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(picker, incompleteModel());
+    await expect(await second.findByRole('alert')).toHaveTextContent(m.asset_model_invalid());
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(picker, sailboat);
+    await expect(await second.findByText('48', { selector: 'dd' }, { timeout: 15_000 })).toBeVisible();
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_single() }));
+    await expect(dialog.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(preview).toHaveFocus());
   },
 };
 
@@ -475,7 +508,18 @@ export const Releases: Story = {
 };
 export const VideoWork: Story = { args: { entry: 'trailer' } };
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
-export const IndependentArtwork: Story = { args: { entry: 'artwork' } };
+export const IndependentArtwork: Story = {
+  name: 'Independent illustration and its component model',
+  args: { entry: 'artwork' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Inspect an illustration with no declared reuse licence. Open the model version used in the illustration, compare the two published records and return to the artwork.',
+      },
+    },
+  },
+};
 export const GalleryArtwork: Story = {
   args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
 };

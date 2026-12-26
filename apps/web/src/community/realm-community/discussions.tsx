@@ -22,6 +22,7 @@ import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './
 import { useDiscoveryNavigation } from './discovery-navigation';
 import type { RealmDiscussionPage } from './discussion-reader';
 import { loadRealmDiscussions } from './discussion-server';
+import { realmReference } from '../realm-place';
 import { realmViewHref } from './views';
 
 type RealmList = { realmId: string; search: RealmDiscussionSearch };
@@ -184,12 +185,17 @@ function RealmWindow({ realmId, search }: RealmList) {
             onContextMenu={navigation.guard}
           >
             <a
-              className="ui-touch-target inline-flex min-h-9 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+              className="ui-touch-target inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
               href={home}
               data-history-return-key="realm"
             >
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-              <span className="wrap-anywhere">{page.realmTitle}</span>
+              <span className="min-w-0 wrap-anywhere">
+                <bdi>{page.realmTitle}</bdi>{' '}
+                <bdi dir="ltr" className="inline-block max-w-full">
+                  {realmReference(realmId, page.realmAddress)}
+                </bdi>
+              </span>
             </a>
             {page.hasCatalogue ? (
               <a
@@ -210,7 +216,7 @@ function RealmWindow({ realmId, search }: RealmList) {
           {page.state === 'ready' ? (
             <DiscussionActions
               placeId={realmId}
-              placeTitle={page.realmTitle}
+              placeTitle={`${page.realmTitle} · ${realmReference(realmId, page.realmAddress)}`}
               returnTo={returnHref}
               current={resultCurrent}
               ready

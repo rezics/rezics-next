@@ -118,7 +118,7 @@ export function SourceTagWeight({ statement, locale }: { statement: Stmt; locale
       className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
     >
       <a
-        className="min-w-0 underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-ring"
+        className="ui-touch-target inline-flex items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-ring"
         title={m.subject_source_tag_weight_record({}, options)}
         href={result.recordUrl}
         data-source-citation={result.recordUrl}
@@ -127,7 +127,7 @@ export function SourceTagWeight({ statement, locale }: { statement: Stmt; locale
         {m.subject_source_tag_weight_value({ value: result.amount }, options)}
       </a>
       <a
-        className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-sm hover:text-foreground focus-visible:outline-ring"
+        className="ui-touch-target inline-flex min-h-7 min-w-7 items-center justify-center rounded-sm hover:text-foreground focus-visible:outline-ring"
         href={VNDB_DOCS}
         data-source-citation={VNDB_DOCS}
         aria-label={m.subject_source_tag_weight_source({}, options)}

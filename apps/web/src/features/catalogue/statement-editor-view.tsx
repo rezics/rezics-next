@@ -61,6 +61,7 @@ import { ContributionLifecycle } from './contribution-lifecycle-view';
 import type { ContributionAddress, ContributionTransport } from './contribution-lifecycle';
 import {
   applyEditorReload,
+  chapterCountInput,
   correctionInspectionAvailability,
   correctionProposalAvailability,
   editableScalar,
@@ -269,6 +270,7 @@ function ScalarControl({
         <p className="text-muted-foreground">{m.correction_preserved({}, o)}</p>
       </div>
     );
+  const chapterCount = chapterCountInput(part, definition);
   const field = (
     key: ScalarField | 'year' | 'month' | 'day',
     label: string,
@@ -285,6 +287,7 @@ function ScalarControl({
         {...(key === 'year' || key === 'month' || key === 'day' ? { id: id(key), ...invalid('date') } : control(key))}
         aria-label={ariaLabel ?? label}
         type={type}
+        inputMode={chapterCount && key === 'amount' ? 'numeric' : undefined}
         onKeyDown={(event) => {
           // Enter in a scalar field must not submit the entire correction or creation.
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
@@ -431,7 +434,18 @@ function ScalarControl({
         </Select>
       </Field>
       {part.value.type === 'value' &&
-        (definition.datatype === 'quantity' ? (
+        (chapterCount ? (
+          field(
+            'amount',
+            m.correction_amount({}, o),
+            typeof record.amount === 'string' ? record.amount.replace(/^\+(?=\d)/, '') : '',
+            (value) =>
+              onChange({
+                type: 'value',
+                content: { ...record, unit: '1', amount: /^\d+$/.test(value) ? `+${value}` : value },
+              }),
+          )
+        ) : definition.datatype === 'quantity' ? (
           <>
             {field(
               'amount',

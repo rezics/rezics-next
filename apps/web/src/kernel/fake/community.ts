@@ -52,6 +52,7 @@ export const available: RealmAppearanceSnapshot = {
       revisionId,
       title: 'A thoughtful reading room',
       summary: 'Discuss the work, respect other readers, and mark spoilers.',
+      sections: [],
     },
   },
 };

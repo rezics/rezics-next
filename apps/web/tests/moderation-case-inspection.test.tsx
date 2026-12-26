@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { ReportReadInput } from '../src/moderation/reports-read';
 import { m } from '../src/paraglide/messages.js';
+import { ruleRef, rulesPath, rulesRevision } from '../src/stories/moderation/reports/rule';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -118,6 +119,33 @@ test('a stable case request performs one exact report GET and keeps the captured
     canDismiss: true,
     canTakeDown: false,
   });
+});
+
+test('only a scoped inspection resolves a rule and its absence never selects the reported revision as a fallback', async () => {
+  const calls: string[] = [];
+  const report = { ...envelope.report, reason: 'realm_rule', ruleRef };
+  let readable = true;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const path = new URL(new Request(input, init).url).pathname;
+      calls.push(path);
+      if (path === rulesPath && readable) return Response.json(rulesRevision);
+      if (path === `/v1/reports/${reportId}`) return Response.json({ ...envelope, report });
+      return new Response(null, { status: 404 });
+    }) as typeof fetch,
+  });
+  const read = (boardId: string) =>
+    readModerationReportPage(client, { reportId, boardId }, 'Bearer moderator', 'viewer-1');
+  expect((await read('other-board')).state).toBe('unavailable');
+  expect(calls).toEqual([`/v1/reports/${reportId}`]);
+  const page = await read('board-opened');
+  expect(page.reports[0]).toMatchObject({ ruleRef, revisionId, citedRule: { number: 2 } });
+  expect(page.revisions[0]?.value).toEqual(envelope.inspection.reportedRevision.value);
+  readable = false;
+  const unavailable = await read('board-opened');
+  expect(unavailable.reports[0]).toEqual(report);
+  expect(unavailable.inspection?.canDismiss).toBe(true);
+  expect(calls.slice(1)).toEqual([`/v1/reports/${reportId}`, rulesPath, `/v1/reports/${reportId}`, rulesPath]);
 });
 
 test('thread inspection shows the reported opening post and pins the independent current revision', async () => {

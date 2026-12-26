@@ -48,12 +48,13 @@ function session(state: 'active' | 'absent' | 'unavailable' | 'failed' = 'active
   return { env, request, reads: () => reads };
 }
 
-function transport(answer: () => Response | Promise<Response> = () => Response.json(home)) {
+function transport(answer: (request: Request) => Response | Promise<Response> = () => Response.json(home)) {
   const calls: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: (async (input, init) => {
-      calls.push(new Request(input, init));
-      return answer();
+      const request = new Request(input, init);
+      calls.push(request);
+      return answer(request);
     }) as typeof fetch,
   });
   return { client, calls };
@@ -90,6 +91,35 @@ test('the signed-in discussion composer reads the exact Realm with its prepared 
   expect(JSON.stringify(page)).not.toContain(accessToken);
   expect(JSON.stringify(page)).not.toContain('server-csrf-token');
 });
+
+test.each([
+  { owner: placeId, expected: 'fox-west' },
+  { owner: '00000000-0000-8000-8000-000000000081', expected: null },
+])(
+  'a public non-member keeps the original composer UUID when the address resolves to $owner',
+  async ({ owner, expected }) => {
+    const viewer = session();
+    const { client, calls } = transport((request) => {
+      if (new URL(request.url).pathname === '/v1/realmAddresses/fox-west') return Response.json({ realmId: owner });
+      return Response.json({
+        ...home,
+        realm: { ...home.realm, title: 'Reading group', address: 'fox-west', visibility: 'public' },
+        presentation: { ...home.presentation, name: 'Reading group' },
+        viewer: { ...home.viewer, membership: { state: 'none' } },
+      });
+    });
+    const page = await loadDiscussionPublicationPage(client, viewer.request(), viewer.env, {
+      placeId,
+      expectedReaderSubject: 'member',
+    });
+    expect(calls).toHaveLength(2);
+    expectRealmRead(calls.slice(0, 1));
+    expect(calls[1]!.url).toBe('https://kernel.test/v1/realmAddresses/fox-west');
+    expect(calls[1]!.headers.get('authorization')).toBe(calls[0]!.headers.get('authorization'));
+    expect(page.destination).toMatchObject({ realmId: placeId, realmAddress: expected });
+    expect(page.publication).toEqual({ placeId, kind: 'discussion' });
+  },
+);
 
 test('a signed-in Global composer uses the fixed place without a Realm read', async () => {
   const viewer = session();
