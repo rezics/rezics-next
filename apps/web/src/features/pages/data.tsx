@@ -79,11 +79,6 @@ import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
-  disclosedClassificationAssociations,
-  type DisclosedClassificationAssociation,
-} from './subject-classification-assessment';
-import { classificationChangesHref, classificationInspectHref } from './subject-classification-assessment-view';
-import {
   bestRank,
   fieldLabel,
   isRecord,
@@ -206,7 +201,6 @@ type PreparedRead = {
   /** The subject's tags, as chips; a tag above the reader's spoiler level waits behind a reveal. */
   tags?: ReactNode;
   sources?: Sources;
-  classifications?: DisclosedClassificationAssociation[];
 };
 
 /** A Zone's `cover` appearance token chooses the frame shared by its rows. */
@@ -1406,26 +1400,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           ),
         }
       : { more: [...groups].filter(([property]) => !shown.has(property)).map(([, group]) => group) }),
-    classifications: disclosedClassificationAssociations({
-      subjectId: read.subject.id,
-      contextId: read.subject.context,
-      statements: read.subject.statements,
-      related: read.related,
-      propertyLabel: (propertyId) => fieldLabel(relatedLabel(propertyId), options.locale).text,
-      targetLabel: (targetId) =>
-        pageText(Object.hasOwn(read.related, targetId) ? read.related[targetId]?.labels : {}, options.locale).text,
-      inspectHref: (identity) =>
-        classificationInspectHref(
-          identity,
-          pageText(read.subject.labels, options.locale, original).text,
-          options.locale,
-        ),
-      changesHref: classificationChangesHref(
-        read.subject.id,
-        pageText(read.subject.labels, options.locale, original).text,
-        options.locale,
-      ),
-    }),
     sources: {
       credit: coverSource(read.summary?.cover),
       records,
@@ -1826,7 +1800,6 @@ export function PageData({
     ...(context ? { context } : {}),
     ...(realm ? { realm } : {}),
     ...(about ? { about } : {}),
-    ...(aboutRead?.classifications?.length ? { classifications: aboutRead.classifications } : {}),
     relations,
     ...(directions !== undefined ? { relationDirections: directions } : {}),
     // The first rendered group owns the section. A selected stream can remove the original first group.

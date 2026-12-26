@@ -330,6 +330,7 @@ test('Book enrollment can prepare an allocated catalogue that omits an unrelated
     readScope.mockResolvedValueOnce({ ...scope, metadataKinds: ['review'] });
     expect(await publicRuntime.prepareDefaultHome(target, context(), 'book-filters')).toBeUndefined();
     expect(await publicRuntime.prepareDefaultHome(target, context(), 'home')).toBeUndefined();
+    expect(await publicRuntime.prepareDefaultHome(target, context(), 'mixed-home')).toBeUndefined();
     readScope.mockResolvedValueOnce({
       ...scope,
       capability: { ...scope.capability, uuid: 'wrong-copy' },

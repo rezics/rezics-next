@@ -18,7 +18,7 @@ export async function currentWishLabel(
   signal: AbortSignal,
   create?: WishCreation,
 ): Promise<WishRead> {
-  const options = { headers: { authorization }, fetch: { signal, cache: 'no-store', redirect: 'error' } } as const;
+  const options = { headers: { authorization }, fetch: { signal, cache: 'no-store', redirect: 'manual' } } as const;
   let expected: string | undefined;
   if (create) {
     const reply = await client.libraryLabels.post(

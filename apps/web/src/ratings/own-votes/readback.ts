@@ -13,6 +13,7 @@ export async function readOriginalOwnVote(
   targetId: string,
   questionId: string,
   after: 'PUT' | 'DELETE' | 'REVIEW',
+  signal?: AbortSignal,
 ): Promise<OwnVoteReadback> {
   try {
     const result = await client
@@ -20,7 +21,7 @@ export async function readOriginalOwnVote(
       .ratings({ questionId })
       .vote.get({
         headers: { authorization },
-        fetch: { cache: 'no-store', redirect: 'manual' },
+        fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
       });
     if (result.status === 404) return after === 'DELETE' ? { kind: 'cleared' } : { kind: 'missing' };
     if (result.status !== 200 || !result.data) return { kind: 'unavailable' };
