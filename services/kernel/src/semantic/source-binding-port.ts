@@ -143,6 +143,7 @@ export type SourceBindingRetainedDefinition = Omit<
 
 export type SourceBindingCustodyExecution = Readonly<{
   id: string;
+  facetPopulation?: string;
   start: PrivacyReductionStart;
   ownRows: readonly Readonly<{
     original: string;

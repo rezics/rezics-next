@@ -27,7 +27,7 @@ const cost: PublicFilterCost = {
   frontierWrites: 0,
 };
 
-function fixture(finalStatus: 'current' | 'changed') {
+function fixture(finalStatus: 'current' | 'changed', progress?: PublicFilterCost, inclusive = progress ?? cost) {
   const captures: string[] = [];
   const queries: string[] = [];
   let finalizations = 0;
@@ -54,7 +54,13 @@ function fixture(finalStatus: 'current' | 'changed') {
             generation: 1n,
           },
         };
-        return { status: 'captured' as const, queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
+        return {
+          status: 'captured' as const,
+          queried,
+          repair: { consumer: queried.consumer, job: 'job' },
+          ...(progress && { preparation: [progress] }),
+          cost: inclusive,
+        };
       },
       async pageFacets({ reads }) {
         queries.push(...reads.map(({ plan }) => plan.property));
@@ -126,4 +132,22 @@ test('current final facet disclosure releases the complete sibling page after cu
 
   expect(page.facets.map(({ next }) => next)).toEqual([expect.any(String), expect.any(String)]);
   expect(state.finalizations).toBe(1);
+});
+
+test('only exact, bounded native preparation work can be separated from shared disclosure', async () => {
+  const step = { ...cost, inputKeys: 832, dependencyPoints: 762, resultWrites: 233, frontierWrites: 1 };
+  const read = (progress: PublicFilterCost, inclusive = progress) => {
+    const state = fixture('current', progress, inclusive);
+    return readFacetDiscovery(ring, state.provider, state.input, [undefined, undefined]);
+  };
+  expect((await read(step)).facets).toHaveLength(2);
+  for (const exceeded of [
+    { ...step, inputKeys: 1001 },
+    { ...step, frontierWrites: 2 },
+    { ...step, engineSearches: 5 },
+  ])
+    await expect(read(exceeded)).rejects.toMatchObject({ code: 'index_not_ready' });
+  await expect(read(step, { ...step, inputKeys: 831 })).rejects.toMatchObject({ code: 'index_not_ready' });
+  // Fifty serving points fit once. Two siblings together exceed the 96-point ledger.
+  await expect(read(step, { ...step, dependencyPoints: 812 })).rejects.toMatchObject({ code: 'index_not_ready' });
 });

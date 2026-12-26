@@ -1,4 +1,4 @@
-import type { FacetNativePlan, FacetNativeRead } from './facet-discovery-native.ts';
+import { FACET_PREPARATION_LIFETIME_MS, type FacetNativePlan, type FacetNativeRead } from './facet-discovery-native.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { createHash } from 'node:crypto';
@@ -27,7 +27,7 @@ import {
 } from './scoped-facet-source.ts';
 import { sourceObservationIsDisclosable } from './query-privacy-observation.ts';
 
-const idle = 24 * 60 * 60 * 1000;
+const idle = FACET_PREPARATION_LIFETIME_MS;
 const rollbackTimeoutMs = 100;
 const deadlineError = () => new Error('Facet deadline exceeded');
 const emptyCost = (): PublicFilterCost => ({
@@ -229,6 +229,10 @@ export function createFacetDiscoveryStorage(
     if (joined.status !== 'joined') return null;
     // The actual Source definition must cover value membership AND target labels, including excluded contributors.
     const keys = joined.definition.dependencyKeys;
+    const capture = joined.definition.capture;
+    const property =
+      !plan.scope && plan.valueKind !== 'type' && queried.snapshot.kind === 'prepared' ? plan.property : undefined;
+    if (('facetPopulation' in capture ? capture.facetPopulation : undefined) !== property) return null;
     const capturedText = plan.textField === 'credited_creator' ? undefined : plan.text;
     if (
       hash({
@@ -269,7 +273,7 @@ export function createFacetDiscoveryStorage(
           bool: {
             filter: [
               { ids: { values: [subject] } },
-              ...(plan.kinds?.length ? [{ terms: { kind: [...plan.kinds] } }] : []),
+              ...(plan.kinds?.length ? [{ terms: { type: [...plan.kinds] } }] : []),
               predicate,
             ],
           },
@@ -316,6 +320,35 @@ export function createFacetDiscoveryStorage(
       scopedFacetIdentityKey(observed.identity) === scopedFacetIdentityKey(plan.scope.identity)
     );
   }
+  // A new selection behind the cursor may add an eligible value without
+  // retracting a published one. Reopen the exact terminal frontier at seal
+  // and on every disclosure, including an empty ready generation.
+  async function confirmStatement(
+    definition: string,
+    frontier: string,
+    queried: PublicFilterQueriedObservation,
+    execution: Readonly<{ start: PrivacyReductionStart; execution: string }>,
+    context: PublicFilterConsumerContext,
+  ) {
+    const terminal = await population.readFacetPopulationPage({
+      population: definition,
+      frontier,
+      inputLimit: 512,
+      subjectLimit: 1,
+      capture: { kind: 'population', queried, ...execution, context },
+    });
+    const status =
+      terminal.status === 'changed'
+        ? ('changed' as const)
+        : terminal.status === 'complete' &&
+            terminal.observation === queried.snapshot.observation &&
+            terminal.subjects.length === 0 &&
+            terminal.frontier === frontier
+          ? ('current' as const)
+          : ('unready' as const);
+    return { status, cost: terminal.cost };
+  }
+
   /** One complete native input record per durable step. Lower producer limits, retries and rejects remain charged.
    * Effects and their frontier commit together by version CAS, after releasing connections for all owner I/O.
    */
@@ -326,6 +359,7 @@ export function createFacetDiscoveryStorage(
     meter: Meter,
     readTextObservation?: () => Promise<PublicFilterQueriedObservation | undefined>,
     execution?: Readonly<{ start: PrivacyReductionStart; execution: string }>,
+    preparation?: (step: PublicFilterCost) => void,
   ) {
     check(context);
     const joined = await join(plan, queried, context, meter);
@@ -338,13 +372,18 @@ export function createFacetDiscoveryStorage(
         pool,
         meter,
         `WITH expired_building AS (
-          UPDATE search.facet_generation SET state='retired'
-          WHERE partition_no=$1 AND definition=$2 AND state='building' AND expires_at<=$3 RETURNING 1
+          UPDATE search.facet_generation SET state='retired',expires_at=$3
+          WHERE partition_no=$1 AND definition=$2 AND state='building' AND
+            (expires_at<=$3 OR ($5::boolean AND generation<>$4 AND lease_until<=$6 AND EXISTS (
+              SELECT 1 FROM search.public_filter_observation o
+              WHERE (o.partition_no,o.observation)=(facet_generation.partition_no,facet_generation.observation)
+                AND (o.state='closed' OR o.expires_at<=$6)
+            ))) RETURNING 1
         ) SELECT EXISTS (
           SELECT 1 FROM search.facet_generation
           WHERE partition_no=$1 AND definition=$2 AND generation=$4 AND state='ready' AND expires_at>$3
         ) AS ready, (SELECT count(*)::integer FROM expired_building) AS retired`,
-        [key[0], key[1], now, key[2]],
+        [key[0], key[1], now, key[2], !!preparation, Date.now()],
       )
     )[0]!;
     meter.resultWrites += retired;
@@ -386,6 +425,7 @@ export function createFacetDiscoveryStorage(
         WHERE partition_no=$1 AND definition=$2 AND generation=$3 AND expires_at>$4`,
         [...key, now],
       );
+      if (preparation && current[0]?.state === 'retired') return 'changed' as const;
       return current[0]?.state === 'ready';
     }
     const changed = async () => {
@@ -428,10 +468,19 @@ export function createFacetDiscoveryStorage(
           : await population.readFacetPopulationPage({
               population: joined.definition.readDefinition,
               frontier,
-              inputLimit: 1,
-              capture: { kind: 'population', queried, start: null, context },
+              // Reserve the native join, privacy role and membership seek
+              // separately from the single contributor dispatched this step.
+              inputLimit: 512,
+              subjectLimit: 1,
+              capture: {
+                kind: 'population',
+                queried,
+                ...(preparation && execution ? execution : { start: null }),
+                context,
+              },
             });
-        add(meter, page.cost);
+        if (preparation) preparation(page.cost);
+        else add(meter, page.cost);
         if (page.status === 'changed') return await changed();
         if (page.status !== 'progress' && page.status !== 'complete') return false;
         const expectedPopulation = plan.scope
@@ -452,7 +501,11 @@ export function createFacetDiscoveryStorage(
           subject = next.subject;
           const current = await anchor(subject, meter);
           // A hidden original never borrows a public survivor's membership.
-          if (current?.visibility === 'visible' && current.redirect === null) {
+          if (
+            current?.visibility === 'visible' &&
+            current.redirect === null &&
+            (!plan.kinds?.length || plan.kinds.includes(current.type))
+          ) {
             terminal = current.id;
             subjectType = current.type;
             security = String(current.securityRevision);
@@ -474,11 +527,12 @@ export function createFacetDiscoveryStorage(
         const page = await source.readPublicFilterProjectionPage({
           subject,
           meaning: plan.meaning,
-          inputLimit: 1,
+          inputLimit: 32,
           frontier: previous,
           context,
         });
-        add(meter, page.cost);
+        if (preparation) preparation(page.cost);
+        else add(meter, page.cost);
         if (page.status === 'changed') return await changed();
         if (page.status !== 'progress' && page.status !== 'complete') return false;
         if (
@@ -488,7 +542,7 @@ export function createFacetDiscoveryStorage(
         )
           return await changed();
         if (
-          page.records.length > 1 ||
+          page.records.length > 32 ||
           (previous && page.frontier.continuation === previous.continuation && page.status === 'progress')
         )
           return false;
@@ -532,8 +586,10 @@ export function createFacetDiscoveryStorage(
             const textBinding = await join(plan, textObservation, context, meter);
             if (
               !textBinding ||
-              textBinding.definition.readDefinition !== joined.definition.readDefinition ||
-              hash(textBinding.definition.source) !== hash(joined.definition.source)
+              hash(textBinding.definition.source) !== hash(joined.definition.source) ||
+              hash(textBinding.definition.dependencyKeys) !== hash(joined.definition.dependencyKeys) ||
+              hash(textBinding.definition.capture) !==
+                hash({ ...joined.definition.capture, facetPopulation: undefined })
             )
               return false;
             const body = {
@@ -576,7 +632,7 @@ export function createFacetDiscoveryStorage(
                     bool: {
                       filter: [
                         body.query,
-                        ...(plan.kinds?.length ? [{ terms: { kind: [...plan.kinds] } }] : []),
+                        ...(plan.kinds?.length ? [{ terms: { type: [...plan.kinds] } }] : []),
                         compileText(plan.text, { field: 'search_text', prefix: 'facet-text-' }).query,
                       ],
                     },
@@ -617,6 +673,19 @@ export function createFacetDiscoveryStorage(
           phase = complete ? 'seal' : 'population';
         }
       } else if (phase === 'seal') {
+        if (preparation) {
+          if (!frontier || !execution) return false;
+          const terminal = await confirmStatement(
+            joined.definition.readDefinition,
+            frontier,
+            queried,
+            execution,
+            context,
+          );
+          preparation(terminal.cost);
+          if (terminal.status === 'changed') return await changed();
+          if (terminal.status !== 'current') return false;
+        }
         // Complete is native finite population proof, including creation/change bridge and final validation.
         if (
           !complete ||
@@ -733,14 +802,14 @@ export function createFacetDiscoveryStorage(
     const key = coordinates(read.plan, read.queried, joined.definition.source.partition);
     // One statement observes both ready generation and values. Expiry/replacement cannot delete a prefix
     // between a metadata check and the value seek and thereby manufacture final exhaustion.
-    const selected = await sql<{ as_of: string; item: StoredValue | null }>(
+    const selected = await sql<{ as_of: string; frontier: string | null; item: StoredValue | null }>(
       context,
       pool,
       meter,
       `WITH valid AS (
       UPDATE search.facet_generation SET expires_at=$6
-      WHERE partition_no=$1 AND definition=$2 AND generation=$3 AND state='ready' AND expires_at>$5 RETURNING as_of
-    ) SELECT valid.as_of,to_jsonb(v) AS item FROM valid LEFT JOIN LATERAL (
+      WHERE partition_no=$1 AND definition=$2 AND generation=$3 AND state='ready' AND expires_at>$5 RETURNING as_of,frontier
+    ) SELECT valid.as_of,valid.frontier,to_jsonb(v) AS item FROM valid LEFT JOIN LATERAL (
       SELECT value,labels,contributor_original,contributor_terminal,target_original,target_terminal
       FROM search.facet_value WHERE partition_no=$1 AND definition=$2 AND generation=$3
       AND ($4::text IS NULL OR value>$4) ORDER BY value LIMIT $7
@@ -751,7 +820,20 @@ export function createFacetDiscoveryStorage(
     meter.resultWrites++;
     const rows = selected.flatMap(({ item }) => (item === null ? [] : [item]));
     meter.candidates += rows.length;
-    return { status: 'candidates' as const, rows, asOf: selected[0].as_of, cost: meter };
+    const statement = !read.plan.scope && read.plan.valueKind !== 'type';
+    const frontier = selected[0].frontier;
+    if (statement && !frontier) return { status: 'unready' as const, cost: meter };
+    return {
+      status: 'candidates' as const,
+      rows,
+      asOf: selected[0].as_of,
+      cost: meter,
+      ...(statement &&
+        frontier && {
+          confirm: (execution: Readonly<{ start: PrivacyReductionStart; execution: string }>) =>
+            confirmStatement(joined.definition.readDefinition, frontier, read.queried, execution, context),
+        }),
+    };
   }
 
   async function verifyCreditedCandidate(read: FacetNativeRead, subject: string, context: PublicFilterConsumerContext) {

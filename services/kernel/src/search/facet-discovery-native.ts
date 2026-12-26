@@ -12,6 +12,9 @@ import type { ScopedFacetAdmission } from './scoped-facet-source.ts';
 import type { TextNode } from './text.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
 
+/** Durable value preparation and its Source-only descriptor share the same bounded lifetime. */
+export const FACET_PREPARATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
 /** Native facet plan after ordinary facet admission. A scoped request is supplied internally by its owner
  * through `createScopedFacetApplication`; its source identity, meaning, population observation and current
  * authorization are retained and rechecked. The facet wire remains unchanged.
@@ -67,7 +70,13 @@ export interface FacetNativeOperations {
   captureFacet(
     request: Readonly<{ plan: FacetNativePlan }>,
     context: PublicFilterConsumerContext,
-  ): Promise<PublicFilterConsumerCapture & { textObservation?: PublicFilterQueriedObservation }>;
+  ): Promise<
+    PublicFilterConsumerCapture & {
+      textObservation?: PublicFilterQueriedObservation;
+      /** Actual finite preparation calls included in cost, priced independently from the value seek. */
+      preparation?: readonly PublicFilterCost[];
+    }
+  >;
   /** One atomic common page, including shared native START/FINAL, current targets and all siblings. */
   pageFacets(
     request: Readonly<{ reads: readonly FacetNativeRead[] }>,

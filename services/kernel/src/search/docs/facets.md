@@ -44,7 +44,7 @@ and native ascending keys are preserved. Captured observation/build/generation l
 Trusted composition supplies `createSearchService({ facetProvider })`. The provider supplies the actual registered
 Source definition, complete pinned meaning, Search generation and `FacetNativeOperations` from
 `facet-discovery-native.ts`. `captureFacet({plan}, context)` returns existing `PublicFilterConsumerCapture`;
-`pageFacets({reads}, context)` reuses the actual retained consumer `query` execution created for preparation and owns
+`pageFacets({reads}, context)` reuses the retained consumer execution from preparation and owns
 shared nonnull START/FINAL, complete retained preparation, current original/terminal/contributor/target checks and
 eligible lookahead across all reads. A sibling page makes one indexed `size + 1` candidate seek; any currentness
 rejection retires that value generation before another sibling seek. Its `ready` branch is native evidence, never a
@@ -56,8 +56,8 @@ Missing native composition returns `503 index_not_ready` with `Retry-After: 1`, 
 Its `prepareFacetStep(plan,queried,context,meter,readTextObservation?,execution)` consumes the actual Source binding and finite
 population, exhausts complete projections, folds the shared three-valued predicate, canonicalizes item targets,
 stages and indexes distinct native keys, and commits effects/frontier by version CAS. Text preparation requires
-the shared lifecycle's actual immutable PIT, checked through the same Source definition and native version;
-there is no local string matcher. An unscoped ordinary title facet opens the PIT only when its builder evaluates
+the shared lifecycle's actual immutable PIT. Verify the same Source, predicate, release, dependency keys,
+native version and exact Subject type. Only the prepared statement descriptor carries the property marker. An unscoped ordinary title facet opens the PIT only when its builder evaluates
 text membership. A ready generation still passes the exact prepared Source execution and page START/FINAL.
 One building/current generation, deadline leases, 24-hour idle expiration and
 bounded retired-row cleanup survive process loss. No caller can turn these derived rows into Source coverage.
@@ -69,6 +69,24 @@ turning those rows into `FacetNativePageResult`. `expireFacetStep(context)` recl
 step after marking the generation unavailable. These storage operations introduce no capture/bootstrap, Source
 mirror, scheduler or ACK writer. Shared native consumer capture/repair remains the sole lifecycle owner.
 
+### Statement contributors
+
+For an unscoped statement facet, Search prepares a `facetPopulation` descriptor for exactly one released
+property. Its [custody](../public-filter-custody.md) records no hit rows or claim of hit exhaustion.
+The same bound consumer still enrolls, verifies and acknowledges its native Source population at all homes.
+There is no need to materialize every matching hit to enumerate a different set of values. The hit reader,
+catalogue publication, type enumeration and scoped membership paths retain their independent limits.
+
+Semantic enumerates every active original for the property in route and Subject order. It includes
+unindexed overflow candidates and originals that may later be excluded. A missing selection state,
+pending selection work or inaccessible source withholds completion. Each step checks the same selection
+revision, including inserts behind the cursor, and retains the next exact key. A terminal empty seek is
+required even when the first seek returns no candidates. A complete projection and all current eligibility
+checks still govern each contribution. Before sealing and again during FINAL, the reader reopens that
+terminal frontier and checks the revision and the exact native execution. A change invalidates the build.
+A current delivery verifies every contributor, redirect original and terminal, target label and lookahead
+before releasing any sibling.
+
 Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
 captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for
 item labels) so Source coverage includes value membership without a second facet protocol. A preparing capture
@@ -77,7 +95,7 @@ visits retain that delivery. A host without a preparation worker can attempt one
 Neither delivery nor repair success supplies values. A new read must validate the completed preparation.
 The selected resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
 population factory is `createFacetPopulationSource(config: Parameters<PublicFilterSourceFactory>[0])`, with
-`readFacetPopulationPage({population,frontier,inputLimit,capture})` and types in `facet-population-contract.ts`.
+`readFacetPopulationPage({population,frontier,inputLimit,subjectLimit,capture})` and types in `facet-population-contract.ts`.
 Missing generation or meaning still returns `503 index_not_ready`.
 
 Scoped facet preparation, execution and current-reader admission are constructed from Search's Access
