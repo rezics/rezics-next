@@ -143,7 +143,7 @@ model selection. They are not an independent attestation of backend execution.
 
 ### High: manager startup pins Sol, subsequent turn starts do not
 
-At the reviewed revision, [managers.ts](../../tools/goal/src/managers.ts) passes
+At the reviewed revision, [managers.ts](https://github.com/rezics/rezics-next/blob/d17bf79f0908d473ff1b938671ed4589998a27aa/tools/goal/src/managers.ts) passes
 `model: 'gpt-6.1-sol'` to `thread/start` around line 531. The initial `turn/start`
 around line 553 supplies effort but no model. `startWakeTurn` around line 938
 starts a turn with only thread ID and input, omitting both model and effort.
@@ -153,7 +153,7 @@ the intended persistent per-turn selection in this deployment.
 This is a concrete controller defect, independent of a judgment about generated
 code. It also explains why a fresh replacement manager could begin on Sol and
 later use Terra. In contrast, the worker adapter
-[agents/codex.ts](../../tools/goal/src/agents/codex.ts) supplies `profile.model`
+[agents/codex.ts](https://github.com/rezics/rezics-next/blob/d17bf79f0908d473ff1b938671ed4589998a27aa/tools/goal/src/agents/codex.ts) supplies `profile.model`
 and `model_reasoning_effort` on each worker invocation.
 
 The brief headed “Keep the manager model and effort at each turn boundary”
@@ -215,7 +215,7 @@ to completing the account/History journey. At the reviewed source:
 - [library/identity-scope-effects.ts](../../services/kernel/src/library/identity-scope-effects.ts)
   labels its adapter provisional, returns `status: 'unavailable'` from the page
   reader and returns `false` from the seal verifier (lines 46–79).
-- [history/agent-identity-inventory.ts](../../services/kernel/src/history/agent-identity-inventory.ts)
+- [history/agent-identity-inventory.ts](https://github.com/rezics/rezics-next/blob/d17bf79f0908d473ff1b938671ed4589998a27aa/services/kernel/src/history/agent-identity-inventory.ts)
   performs real native verification but its final path still returns
   `state: 'pending', native: 'verified'` with
   `agent-identity-sdk-recording-port-unavailable` (line 487). Verifying one
@@ -356,7 +356,7 @@ needed readability and heading corrections. `ac00d399ed`, `21c12961c3` and
 `0e33fe8a54` preserve essential titles, roles and character links while enabling
 wrapping, contextual continuation and directional relation headings in
 [qualified-credit.tsx](../../apps/web/src/features/pages/qualified-credit.tsx),
-[qualified-relations.ts](../../apps/web/src/features/pages/qualified-relations.ts)
+[qualified-relations.ts](https://github.com/rezics/rezics-next/blob/d17bf79f0908d473ff1b938671ed4589998a27aa/apps/web/src/features/pages/qualified-relations.ts)
 and [cover-list.tsx](../../apps/web/src/features/pages/cover-list.tsx).
 The catalogue correction group `3f5487987a` / `112fccb2af` supplies language
 removal, focus and compact phone correction controls. These are visible product

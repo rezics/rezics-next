@@ -46,17 +46,17 @@ authorized author lacks a clear control when the selection exists but its answer
   heading. The exact revision's Back link requires a ready source response to supply the matching Thread and
   Board. If the response is unavailable, the accepted-card path has no separate history-return token and
   shows the generic unavailable message without that link. Browser history may still hold the prior visit.
-  [Board address binding](../../apps/web/src/threads/board-navigation.ts#L68) ·
+  [Board address binding](https://github.com/rezics/rezics-next/blob/33ac15692584579f61d6d4f66b4c4350d5e1af8d/apps/web/src/threads/board-navigation.ts#L68) ·
   [accepted link](../../apps/web/src/threads/accepted-answer-card.tsx#L29) ·
   [exact preview return](../../apps/web/src/threads/exact-revision-view.tsx#L39) ·
   [Thread return](../../apps/web/src/routes/threads/$id_.$slug.tsx#L222) ·
-  [Board focus](../../apps/web/src/threads/board-feed.tsx#L409) ·
-  [search focus](../../apps/web/src/threads/board-discussion-search.tsx#L89).
+  [Board focus](https://github.com/rezics/rezics-next/blob/33ac15692584579f61d6d4f66b4c4350d5e1af8d/apps/web/src/threads/board-feed.tsx#L409) ·
+  [search focus](https://github.com/rezics/rezics-next/blob/33ac15692584579f61d6d4f66b4c4350d5e1af8d/apps/web/src/threads/board-discussion-search.tsx#L89).
 
 The routed Storybook already covers opening a readable exact reply from a filtered continuation and returning
 to the Board. It also covers the author's choice and replacement, and the mounted Web suite covers a stale
 reply and denied action. These are existing witnesses. The current Board and Thread owner owns the replay.
-[Routed witness](../../apps/web/src/stories/community/threads/question-board-journey.stories.tsx#L63) ·
+[Routed witness](https://github.com/rezics/rezics-next/blob/33ac15692584579f61d6d4f66b4c4350d5e1af8d/apps/web/src/stories/community/threads/question-board-journey.stories.tsx#L63) ·
 [Web action witnesses](../../apps/web/tests/thread-accepted-answer.test.tsx#L270).
 
 ## Apache Answer
@@ -147,7 +147,7 @@ unacceptance on every loss of visibility would discard a potentially recoverable
    same filter. The cost is one separately authorized origin check or a trusted route handoff with a current
    destination read. A pasted or forged address, an inaccessible Board or an unrelated browser entry must
    yield the existing neutral failure. This candidate is covered if the managed unavailable route already
-   offers an equivalent in-app action. [Existing origin validation and restart](../../apps/web/src/threads/board-navigation.ts#L68).
+   offers an equivalent in-app action. [Existing origin validation and restart](https://github.com/rezics/rezics-next/blob/33ac15692584579f61d6d4f66b4c4350d5e1af8d/apps/web/src/threads/board-navigation.ts#L68).
 2. **Clear an unavailable selection from the Thread.** For a currently authorized writer, expose only a
    clear capability distinct from the opaque CAS value. Place the existing clear command and confirmation
    in a Thread management area when no card can host them. The existing ID is non-null after a clear, so it

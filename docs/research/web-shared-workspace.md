@@ -5,7 +5,7 @@ This report retains historical evidence. The Goal tooling README owns the adopte
 
 ## Recommendation
 
-The adopted shared-module protocol lives in [Goal tooling](../../tools/goal/README.md#shared-module-workspaces-opt-in).
+The adopted shared-module protocol lives in [Goal tooling](https://github.com/rezics/rezics-next/blob/10158f3e95cd5f2d134e75b4cb85c6d7bdc97e56/tools/goal/README.md#shared-module-workspaces-opt-in).
 Workers edit and commit concurrently in one module worktree. The train merges its branch into dev and uses commit
 trailers for attribution. The earlier reservation, commit-queue, write-fence and snapshot proposal is superseded.
 

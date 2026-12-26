@@ -203,7 +203,7 @@ Profile migration must cover retained rows if deletion can run during its transi
 the existing owner-ready cutover. Adopt the latter for the smallest first-public rollout. Null/legacy pins use only
 the profile owner's declared legacy adapter and captured release, never current type as historical evidence.
 
-The [bulk contract](../../services/kernel/src/library/bulk-contract.md#shared-shelf-identity-prerequisite) separately proposes
+The [bulk contract](https://github.com/rezics/rezics-next/blob/b58e45bb553591a0bc7102855b2f7c7bff7ce1e1/services/kernel/src/library/bulk-contract.md#shared-shelf-identity-prerequisite) separately proposes
 persistent absent-slot generations/admission ordering. Reuse its agreed native guard when implemented; it is not
 present merely because the nullable incarnation column exists. It protects a captured **absent** slot across
 create/delete/recreate and cannot be replaced by the archive. This report does not add another generation system.

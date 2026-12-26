@@ -69,6 +69,11 @@ or use fictional review entries as live data. Scope and release admission remain
 
 ## Public systems
 
+[Benchmark methods](products/knowledge/benchmarks.md) use the catalogue’s identity and
+visibility rules. Listing a method makes no release commitment for reported scores, task
+evaluation, Arena, Judgment or provider execution. Public availability for those tools
+remains undecided.
+
 | System                                                                                    | Owner                                                                | First public scope                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Book library and hosted novels                                                            | content, web; semantic (bibliography), commerce (personal Library)   | In: book discovery, the book catalogue, personal Library, complete books and hosted-novel management, publication and reading are required at launch. Release requires both [Content native API acceptance](areas/content.md#acceptance) and [Web mounted author/reader acceptance](areas/web.md#acceptance).                                                                                                                                             |

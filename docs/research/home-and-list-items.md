@@ -111,7 +111,7 @@ duplicating the primary link in the keyboard order.
 row anatomy, including progress, selection and actions. [`cover-card.tsx`](../../packages/ui/src/components/cover-card.tsx)
 is an independent tile anatomy with a stretched title link, selection, metadata, status, progress and credits.
 These are useful variants of one item, not reasons for unrelated title/metadata/interaction implementations.
-[`mobile-feed-card.tsx`](../../packages/ui/src/components/mobile-feed-card.tsx) is a separate bordered article with
+[`mobile-feed-card.tsx`](https://github.com/rezics/rezics-next/blob/127964eda28dc51151c2eba7c168db5fb9a7c328/packages/ui/src/components/mobile-feed-card.tsx) is a separate bordered article with
 community, preview media, title-only navigation and reaction controls. No production consumer was found outside its
 own component/story surface. Retire this parallel phone contract after its useful rich-content slots are represented.
 

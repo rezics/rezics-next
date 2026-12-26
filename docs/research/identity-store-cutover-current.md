@@ -21,7 +21,7 @@ is impossible. The exact counterexample and smallest ownership decision appear b
 
 ## Authority and inspected evidence
 
-The complete [TypeScript boundary](../../services/kernel/src/semantic/identity-epoch-contract.ts) and
+The complete [TypeScript boundary](https://github.com/rezics/rezics-next/blob/bae843d0b9e438ebba76a96b4b758d537808d64c/services/kernel/src/semantic/identity-epoch-contract.ts) and
 [protocol](../../services/kernel/src/semantic/identity-epoch-contract.md), current Semantic
 [Identity and Account agents](../../services/kernel/src/semantic/README.md),
 [canonical identity](../filtered-lists.md#canonical-identity-and-personal-references), and

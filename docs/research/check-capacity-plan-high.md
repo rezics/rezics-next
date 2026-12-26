@@ -28,7 +28,7 @@ queue records. All report times are UTC; add eight hours for the local timezone.
   A cohort's checks are its lifetime observed checks, not checks necessarily
   executed inside its landing interval. The raw CLI logs lack per-item timestamps.
 - Here, **landing means integration into dev**. Promotion into main is separate,
-  as [tools/goal/README.md](../../tools/goal/README.md) specifies. These observations
+  as [tools/goal/README.md](https://github.com/rezics/rezics-next/blob/10158f3e95cd5f2d134e75b4cb85c6d7bdc97e56/tools/goal/README.md) specifies. These observations
   cannot establish a 4/hour main-promotion rate. The live promotion record was
   still at `gate-head`, with 924 tasks in its candidate scope.
 - Read all 66 `.temp/goal/promotion-*-head-0.log` files and 2,100

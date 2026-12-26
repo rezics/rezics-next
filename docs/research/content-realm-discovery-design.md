@@ -51,7 +51,7 @@ sort, definition version, UTC cutoff day, partition epoch and last examined coun
 Retractions can reorder pages; clients deduplicate IDs. Advance past rejected candidates; allow short/empty pages with
 continuation, without refill scans. Batch current Realm/Space heads, carried-Realm slots and gates; require explicit
 public visibility, matching host and anonymous `realm:read`/`space:read` using native
-[Realm](../../services/kernel/src/community/realm.ts)/[Space](../../services/kernel/src/community/space.ts) eligibility.
+[Realm](../../services/kernel/src/community/realm.ts)/[Space](https://github.com/rezics/rezics-next/blob/84e1ac5a3228cc0887b76a4bc8deb46731b6c1a9/services/kernel/src/community/space.ts) eligibility.
 Recheck heads/gates before serialization; privileged grants never widen discovery; withhold overdue rollovers.
 **Touches:** one rank range, at most 20 anchored Realm/Space pairs/gates, batched in per-database snapshots.
 **Bound:** 20 examined candidates, fixed statements/row-kind/database, no membership/thread scans or per-card HTTP.

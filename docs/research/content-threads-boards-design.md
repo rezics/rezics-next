@@ -131,5 +131,5 @@ SPDX 3.0.1 identifies Linux Foundation/contributor copyright. No source files or
 
 All opening/reply creation (including drafts) and revisions count; only the current explicit
 `moderation:takedown` capability on the selected board exempts the actual actor. The reversible setting is
-0–86400 seconds, with zero disabled. The native [Content contract](../../services/kernel/src/content/README.md#board-slow-mode)
+0–86400 seconds, with zero disabled. The native [Content contract](../../services/kernel/src/content/README.md#publication-slow-mode)
 owns the API, atomic board/actor reservation, retry metadata, service distinction and bounded costs.

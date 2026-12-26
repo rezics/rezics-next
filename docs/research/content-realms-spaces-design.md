@@ -47,7 +47,7 @@ Community HTTP/DTO/header authority is
    never fabricated `realm_member` rows or automatic membership in “My Realms”.
 3. **Reader/member → home and participation.** Actual pages `routes/spaces/$address.tsx`, `routes/realms/$id.tsx`
    and `routes/realms/index.tsx` use `SpacePage`, `RealmMembership` and `MyRealmsPageView` under
-   [`apps/web/src/community/`](../../apps/web/src/community/space.ts). Address pages start anonymously; a browser
+   [`apps/web/src/community/`](https://github.com/rezics/rezics-next/blob/b8f404da8a4383f59b7cbbd4a42d807922a245d6/apps/web/src/community/space.ts). Address pages start anonymously; a browser
    session read can reveal an authorized protected Realm through the Space's viewer-derived `realmId`.
    Here and below `...` means `/v1/realms/{realmId}`. `POST .../membership` accepts public self-join (`realm:join`);
    `POST .../members` admits an owner-selected account with `realm:manage`. Both return `202 {workflowId}` and

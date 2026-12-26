@@ -246,7 +246,7 @@ case. The ordinary member opened Check-in from the exact Space with no attendanc
 made one exact Space write after clicking. A Global-only member received native 403 for the Space
 XP and history controls, and the mounted visit sent neither request. The sibling Book case failed
 separately. Source and cleanup were verified.
-[Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
+[Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-realm-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
 

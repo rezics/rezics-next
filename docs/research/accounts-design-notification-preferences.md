@@ -156,7 +156,7 @@ documents. This report does not adopt new notification types, delivery channels 
    still work. Extend the existing notification/settings suites rather than dispatch another preference backend.
 2. **Private preference receipt erasure and replay — reuse the current Accounts producer.** Owning sources are
    [P](../../services/kernel/src/access/preferences.ts), [command execution](../../services/kernel/src/command/command.ts),
-   [history locator/contracts](../../services/kernel/src/history/locator.ts) and
+   [history locator/contracts](https://github.com/rezics/rezics-next/blob/01c8717868eeb88659872bd303fe630192c1df94/services/kernel/src/history/locator.ts) and
    [erasure coordinator](../../services/kernel/src/access/erasure.ts). Inputs are the actual preference receipt,
    current authorized principal and deletion obligation; this depends on the existing command-key/token producer,
    then feeds the existing shared-history producer. Their unlanded changes are not callable APIs today. Later
@@ -177,4 +177,4 @@ documents. This report does not adopt new notification types, delivery channels 
 Content's native watch catalogue now includes independent default-on optional `thread_watch` and `board_activity`
 preferences. The latter controls later first-published board openings only, without email or historical backfill;
 changing a preference neither removes subscriptions nor reverses a finalized send/refusal. The exact mounted methods,
-selection/cursor semantics and unavailable-row removal contract are in [Content](../../services/kernel/src/content/README.md#native-board-watches-and-private-management).
+selection/cursor semantics and unavailable-row removal contract are in [Content](../../services/kernel/src/content/README.md#publication-watches-and-private-management).

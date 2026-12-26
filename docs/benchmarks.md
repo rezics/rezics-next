@@ -105,7 +105,7 @@ bodies from the version’s bounded ranking set. A page can be empty and still h
 The cursor advances past the last inspected candidate even if its release or another reference
 prevented disclosure. It says nothing about that candidate’s identity or the visibility of later rows.
 
-[Kernel’s list cursor](../services/kernel/README.md#opaque-list-cursors) protects this position.
+[Kernel’s list cursor](../services/kernel/docs/http.md#opaque-list-cursors) protects this position.
 [Benchmark reads](../services/kernel/src/content/benchmarks/cursor.ts) bind the current account and
 personal access, operation, filters and page size. They recheck the native partition generation and the
 published mappings of the filters and version references. Every read checks account and Subject

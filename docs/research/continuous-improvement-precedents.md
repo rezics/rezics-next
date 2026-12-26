@@ -53,7 +53,7 @@ and appeals have their own routes and grants. Access owns platform account suspe
 [Frequency contract](../../services/kernel/src/content/publication-frequency.md) ·
 [automation contract](../../services/kernel/src/content/moderation-automation.md) ·
 [signal endpoint](../../services/kernel/src/content/moderation-routes.ts#L265) ·
-[Board route](../../apps/web/src/routes/boards/$id_.moderation_.signals.tsx) ·
+[Board route](https://github.com/rezics/rezics-next/blob/9b9d274eb2cd9ee87ac4fd25bd0e16f1819b3dd7/apps/web/src/routes/boards/$id_.moderation_.signals.tsx) ·
 [Web moderation](../../apps/web/src/moderation/README.md) · [Access owner](../../services/kernel/src/access/README.md).
 
 For **CI-MOD-01**, transfer the pending-to-reviewed transition, independent command admission and durable

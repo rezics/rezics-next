@@ -262,7 +262,7 @@ authorize widening the closed search row.
    `apps/web/src/checkout/creator-sales.ts`, `creator-sales-page.tsx` and existing route/current-origin consumers.
    Include owner-local scenarios, states and messages with the product delivery.
    **Owner documents:** [Commerce Goal](../areas/commerce.md),
-   [Commerce module, private creator sales history](../../services/kernel/src/commerce/README.md#private-creator-sales-history),
+   [Commerce module, private creator sales history](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting),
    [Accounts](../accounts.md) for consent; existing erasure/retention owner contracts.
    **Dependency:** Installed buyer-order/evidence effects, native Access and existing work runtime. New producer
    work belongs to this task. Auth accepts the exact scope only after the operation is actually mounted; never

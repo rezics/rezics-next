@@ -152,7 +152,7 @@ Native combined-journey proof and promoted-main completion remain separate oblig
 
 **Creator sales source and ordinary Web handoff.** The served `/creator/sales` route, signed-in BFF, minimal
 accounting decoder, exact recorded-unit rows and statement/offer navigation are implemented against the
-[selected private sales interface](../../services/kernel/src/commerce/README.md#private-creator-sales-history).
+[selected private sales interface](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting).
 The native `commerceSales` producer/generated caller is absent in this checkout; the real route deliberately
 returns unavailable through a typed port. No successful native response, complete zero, buyer information,
 permission decision, payout or current offer availability is invented. Preparing pages retain their incomplete

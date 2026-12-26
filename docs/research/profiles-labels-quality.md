@@ -81,12 +81,12 @@ Earlier evidence is narrower or older:
 - The [Goal's acceptance inventory](https://github.com/rezics/rezics-next/blob/e4b1d4c1366178339f3267607853b3a4f9e889b1/docs/goals/library.md#acceptance) already names historical
   DATA/receipt restoration, type/privacy fixtures, cleanup observations, migration instrumentation
   and internal-pool attribution as deferred. Its compiler-only stage is not native evidence.
-- [Profile runtime acceptance source](../../services/kernel/test/library/profile-migration-runtime.test.ts)
+- [Profile runtime acceptance source](https://github.com/rezics/rezics-next/blob/4018fd28cd11092d55f4d14fc35dd482a05d3c39/services/kernel/test/library/profile-migration-runtime.test.ts)
   contains a real pre-profile native-command fixture, default worker, commit-boundary faults,
   concurrent writer, retained-copy restore and terminal-owner refusal. The retained copy is
   restored with the captured legacy digest. This is a useful existing repair seam, not a run
   in this attempt and not a replacement for the original outcomes.
-- [Copy compatibility tests](../../services/kernel/test/library/profile-copy-compatibility.test.ts)
+- [Copy compatibility tests](https://github.com/rezics/rezics-next/blob/4018fd28cd11092d55f4d14fc35dd482a05d3c39/services/kernel/test/library/profile-copy-compatibility.test.ts)
   retain old receipt semantics; [released profile cases](../../services/kernel/test/library/released-profile-user-cases.test.ts)
   explicitly distinguish their bundled world from the complete custom-profile suite and from
   two genuinely changed/retired bundled releases. Neither closes that missing measurement.

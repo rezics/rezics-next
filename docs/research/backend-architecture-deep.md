@@ -127,7 +127,7 @@ For 256 subjects on 256 distinct partitions in one database, the first subject s
 representative-edition statements plus 256 summary statements, before those later stages or transaction control.
 This is not one statement per row kind per database, nor one shared RR snapshot.
 
-[Identity epoch reads](../../services/kernel/src/semantic/identity-epoch-read.ts) similarly loop source and control
+[Identity epoch reads](https://github.com/rezics/rezics-next/blob/6d3f767467c85dbb9d3bb561d12af784407bd92c/services/kernel/src/semantic/identity-epoch-read.ts) similarly loop source and control
 homes, each inside its own `withReadTransaction`. The double collection compares relevant identity observations
 and avoids treating unrelated changes as failures; that is useful concurrency logic. It does not make the
 different transactions one database snapshot. At 100 distinct source and control homes, two collections can
@@ -486,9 +486,9 @@ Their presence is neither an automatic architecture failure nor a reason to keep
 | Workflow execution/retirement and shared history                   | Work plus explicit owner custody                                       | All owner effects still need their native fences. DBOS status is not universal product completion.                                    |
 | Query preparation and derived index publication                    | Search/Source owners                                                   | Search cannot rewrite source facts or bypass current owner disclosure. Empty, unavailable, preparing and denied differ.               |
 
-[Importer transport](../../services/importer/src/import-client.ts) uses `@rezics/client` for ordinary
+[Importer transport](https://github.com/rezics/rezics-next/blob/6d3f767467c85dbb9d3bb561d12af784407bd92c/services/importer/src/import-client.ts) uses `@rezics/client` for ordinary
 `subjects:batchWrite`, source-fence checks, source-statistic writes, media import/status and source-record metadata.
-[Importer orchestration](../../services/importer/src/importer.ts) checkpoints commands and recovers receipts.
+[Importer orchestration](https://github.com/rezics/rezics-next/blob/6d3f767467c85dbb9d3bb561d12af784407bd92c/services/importer/src/importer.ts) checkpoints commands and recovers receipts.
 Its SQLite WAL run store records acquisition generations, entries, members, acknowledgments, command payloads and
 envelopes; these are execution custody, not an alternate catalogue. Converted proposals are not automatically
 accepted semantic facts. No privileged direct Kernel database importer was found on this path.

@@ -143,7 +143,7 @@ Source groups (paths are implementations or owner mechanisms, not substitute API
 - **E — Identity:** [account-agent effect](../../services/kernel/src/access/account-agent-effect.ts),
   [Semantic account agents](../../services/kernel/src/semantic/account-agents.ts),
   [identity admission](../../services/kernel/src/semantic/identity-epoch-admission.ts) and
-  [epoch contract](../../services/kernel/src/semantic/identity-epoch-contract.ts).
+  [epoch contract](https://github.com/rezics/rezics-next/blob/5a3ca0eed3032973b425fd4ba43dad3efab6e137/services/kernel/src/semantic/identity-epoch-contract.ts).
 - **F — Editing/media:** [settings BFF](../../apps/web/src/settings/actions.ts),
   [profile data](../../apps/web/src/settings/profile-data.ts), [form](../../apps/web/src/settings/profile.tsx),
   [upload client](../../apps/web/src/threads/upload.ts), [media BFF](../../apps/web/src/media/upload.ts) and

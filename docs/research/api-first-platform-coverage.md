@@ -42,7 +42,7 @@ claim that an empty deployment contains the relevant catalogue data or that a ga
 These evidence keys are used in every platform table. They identify implemented operations,
 not just interfaces. The client is the Eden client derived from the mounted kernel in
 [packages/client/src/index.ts](../../packages/client/src/index.ts); its semantic wire model is
-[item.d.ts](../../packages/client/src/kernel/semantic/item.d.ts). Kernel mounting is in
+[item.d.ts](https://github.com/rezics/rezics-next/blob/1ba6956c02f4e28dae2ab41ea016666eac41bcd5/packages/client/src/kernel/semantic/item.d.ts). Kernel mounting is in
 [kernel.ts](../../services/kernel/src/http/kernel.ts).
 
 | Key   | Write, read and vocabulary/model boundary                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -361,7 +361,7 @@ not copied upstream implementation code. Adoption belongs in the relevant owner 
 All external references were consulted for data shapes and product behavior. No cloned project
 was installed, built or executed, and no upstream implementation code was copied. A software
 licence does not license a provider's data, images, descriptions or API access. The following
-are research boundaries, not new rights policy; [source-data-rights](source-data-rights.md)
+are research boundaries, not new rights policy; [source-data-rights](https://github.com/rezics/rezics-next/blob/193e153748f6bd58f7b616d9713d54c034a50890/docs/research/source-data-rights.md)
 remains the repository research on that topic.
 
 | Source              | Primary documentation and licence/access boundary                                                                                                                                                                                                                                    |

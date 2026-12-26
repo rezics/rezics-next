@@ -168,7 +168,7 @@ contradictory expectations before the backend denial portion of slice 3; this re
 [appeals]: ../../services/kernel/src/content/appeals.ts
 [appeal-ui]: ../../apps/web/src/moderation/appeal.ts
 [client]: ../../apps/web/src/kernel/client.ts
-[capability]: ../goals/content.capabilities.md#moderation-reports-appeals
+[capability]: ../areas/content.capabilities.md#moderation-reports-appeals
 [deletion]: ../deletion.md
 [accounts]: ../accounts.md
 [semantic]: ../../services/kernel/src/semantic/README.md#authorization

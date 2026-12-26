@@ -144,7 +144,7 @@ visible at the next sampled rendering opportunity before the authority result ar
 the document froze and doing one reread after restoration kept both controls hidden during that gap. No restoration
 made a new document request. The two browser controls support sampling presentation before the read finishes.
 They exercise browser behavior with synthetic data. The native Profile and Collections routes still need the distinct
-[persisted-return witness](../../apps/web/tests/native/README.md#deferred-persisted-back-observation).
+[persisted-return witness](../../apps/web/tests/native/README.md#persisted-back-observation).
 
 If the native witness confirms stale disclosure, reuse the existing scoped listing and current public read. Retire the
 listing before a persisted restore can render it, retain the exact address and independent profile identity, and restore

@@ -19,7 +19,7 @@ Neither a readiness setter nor replacing expected pending/published outcomes wit
 ## Evidence and status
 
 The delivered base is `bae843d0b9e438ebba76a96b4b758d537808d64c`. Read in full: the adjacent
-[epoch types](../../services/kernel/src/semantic/identity-epoch-contract.ts) and
+[epoch types](https://github.com/rezics/rezics-next/blob/bae843d0b9e438ebba76a96b4b758d537808d64c/services/kernel/src/semantic/identity-epoch-contract.ts) and
 [contract](../../services/kernel/src/semantic/identity-epoch-contract.md), current Semantic Identity/Account agents,
 [canonical identity](../filtered-lists.md#canonical-identity-and-personal-references), and
 [private follow counts](../library/private-follow-counts.md). The type file supplies no runtime registration.

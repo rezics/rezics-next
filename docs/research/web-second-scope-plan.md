@@ -84,18 +84,18 @@ The plan uses [public scope](../scope.md), [Web][web], its [Search capability](.
 below. Dev history and the current Goal status were consulted to avoid parallel duplicate outcomes. The read-only
 reference `INDEX.md` was consulted; no external implementation or legacy source is needed for this interface split.
 
-[web]: ../goals/web.md#second-scope-interfaces
-[dynamic]: ../dynamic-collections.md#saved-queries-and-execution-admission
-[dynamic-disclosure]: ../dynamic-collections.md#access-and-disclosure
-[collection-editor]: ../collection-presentation.md#dynamic-editor-boundary
-[facets]: ../search-facets.md#transport-and-values
+[web]: ../areas/web.md#second-scope-interfaces
+[dynamic]: ../library/dynamic-collections.md#saved-queries-and-execution-admission
+[dynamic-disclosure]: ../library/dynamic-collections.md#access-and-disclosure
+[collection-editor]: ../library/collection-presentation.md#dynamic-editor-boundary
+[facets]: ../search/facets.md#transport-and-values
 [filtered]: ../filtered-lists.md#meaning-and-indexed-observations
 [collection-filters]: ../../apps/web/src/library/README.md
-[conditions]: ../search-conditions.md#conditions-and-resource-meaning
+[conditions]: ../search/conditions.md#conditions-and-resource-meaning
 [search-ui]: ../../apps/web/src/search/README.md
 [rating]: ../../services/kernel/src/search/README.md#global-rating-order
-[content]: ../../services/kernel/src/content/README.md#global-boards
-[content-goal]: ../goals/content.md#done-when
+[content]: https://github.com/rezics/rezics-next/blob/66b9e2b45ba6da313f488d4ff60349ed4a73b166/services/kernel/src/content/README.md#global-boards
+[content-goal]: ../areas/content.md#done-when
 [threads]: ../../apps/web/src/threads/README.md
 [notifications]: ../../services/kernel/src/content/README.md#notifications
 [reviews]: ../../services/kernel/src/content/README.md#reviews

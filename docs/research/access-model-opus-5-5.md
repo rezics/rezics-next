@@ -356,7 +356,7 @@ operation has a documented cost. These are the right foundations. The issue is h
   `permission.ts` imports Commerce's `ContentEditionBenefit`, and `AccessConfig` carries
   `contentEditionBuyerFactReader` ([`request/access.ts:112–125`](../../services/kernel/src/request/access.ts)). The model
   has a slot for this: an owner-declared `buyer` relation on `content.edition`.
-- **Reverse dependencies.** Access imports [`history/contracts.ts`](../../services/kernel/src/history/contracts.ts) in
+- **Reverse dependencies.** Access imports [`history/contracts.ts`](https://github.com/rezics/rezics-next/blob/8180ff57d7bf6ecaec32b4a96eb53f2f89b8d4b4/services/kernel/src/history/contracts.ts) in
   `permission.ts:19`. [`kind-audience.ts`](../../services/kernel/src/access/kind-audience.ts) imports Library and Search work
   types. Counting all files, Access imports from 16 kernel modules. Among them: request (104 imports), command (97),
   route (92), database (49), semantic (46), history (46), tokens (30), http (27), work (23) and library (10).

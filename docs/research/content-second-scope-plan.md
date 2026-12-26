@@ -109,17 +109,17 @@ linked registry/type union, board report-placement reader, current Reports reade
 Current `git log dev` and Goal status established the scope premise and existing assignments; they are not product
 acceptance. No external reference source or legacy implementation is required for these adopted slices.
 
-[goal]: ../goals/content.md
+[goal]: ../areas/content.md
 [rating]: ../../services/kernel/src/rating/README.md#aggregates
 [search-rating]: ../../services/kernel/src/search/README.md#global-rating-order
 [community]: ../../services/kernel/src/community/README.md
-[boards]: ../../services/kernel/src/content/README.md#global-boards
+[boards]: https://github.com/rezics/rezics-next/blob/e89d39edfe2e383559c0e565521f8511590dcfbb/services/kernel/src/content/README.md#global-boards
 [atomic]: ../../services/kernel/src/content/README.md#atomic-content-commands
 [notices]: ../../services/kernel/src/content/README.md#notifications
 [reviews]: ../../services/kernel/src/content/README.md#reviews
 [witnesses]: ../../services/kernel/src/content/README.md#review-backed-question-witnesses
 [appeals]: ../../services/kernel/src/content/README.md#appeals
-[collections]: ../library-and-collections.md#indexed-filtering-and-disclosure
+[collections]: ../library/collections.md#indexed-filtering-and-disclosure
 [library]: ../../services/kernel/src/library/README.md
 [search-mixed]: ../../services/kernel/src/search/README.md#mixed-kind-foundation
 [registry]: ../../services/kernel/src/search/discovery-registry.ts

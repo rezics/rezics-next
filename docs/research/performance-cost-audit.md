@@ -511,8 +511,8 @@ Sources read were the Kernel/Auth route and work registries named above; the inv
 ## Current Board reconciliation
 
 The exact producer/caller/case map for source `1e1c663655e7855e89f40045567721808024bddf` is owned by the
-[Kernel performance contract](../../services/kernel/performance-contract.md#content-board-source-map), with raw work
-units in [Content Cost](../../services/kernel/src/content/README.md#board-page-raw-work-units). These current rows
+[Kernel performance contract](../../services/kernel/performance-contract.md#content-publication-source-map), with raw work
+units in [Content Cost](../../services/kernel/src/content/README.md#publication-thread-page-raw-work-units). These current rows
 supersede historical inventory entries 138–139, 168, 179–181, 193–194 and 197. The old
 `KT/content/growth-boards.test.ts` references are historical only; the current projection, candidate, Concept creation,
 Realm point-read and ascending/oldest cases are in `KT/content/board-read-growth.test.ts`.

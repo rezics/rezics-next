@@ -371,7 +371,7 @@ transaction snapshots, tuple-lock rechecks and capture-installation locks are se
 `src/dbos.ts`. Both projects use atomic local state, durable recovery and completion after custody; neither supplies cross-home atomicity.
 Repository source is AGPL-3.0-only. Recommend designs in this stack, not copying.
 
-[types]: ../../services/kernel/src/semantic/identity-epoch-contract.ts
+[types]: https://github.com/rezics/rezics-next/blob/c50c650b6c6bd924b21899066ea765d0a03e4dfd/services/kernel/src/semantic/identity-epoch-contract.ts
 [protocol]: ../../services/kernel/src/semantic/identity-epoch-contract.md
 [native]: ../../services/kernel/test/semantic/identity-epoch-cutover.test.ts
 [support]: ../../services/kernel/test/semantic/support/identity-epoch-cutover.ts
@@ -386,7 +386,7 @@ Repository source is AGPL-3.0-only. Recommend designs in this stack, not copying
 [old-deep]: identity-store-cutover-deep.md
 [filtered]: ../filtered-lists.md
 [library]: ../../services/kernel/src/library/README.md
-[directory]: ../library-owner-queries.md#one-structural-directory-over-native-truth
+[directory]: ../library/owner-queries.md#one-structural-directory-over-native-truth
 [command]: ../../services/kernel/src/command/command.ts
 [operational]: ../../services/kernel/src/command/operational.ts
 [command-doc]: ../../services/kernel/src/command/README.md

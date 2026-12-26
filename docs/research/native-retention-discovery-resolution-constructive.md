@@ -434,7 +434,7 @@ identities remain the explicit exception. Funding alone cannot mint these owner 
 ## Inclusive cost ledger and the actual admission inequality
 
 Native vectors are `(rows,points,statements,bytes,engineRequests)` as exported by
-[identity-epoch-contract.ts](../../services/kernel/src/semantic/identity-epoch-contract.ts).
+[identity-epoch-contract.ts](https://github.com/rezics/rezics-next/blob/4b9af586048ac3e5f53cd3016d6fec2a1fb5c940/services/kernel/src/semantic/identity-epoch-contract.ts).
 Points include unsuccessful seeks; rows include design-visible reads/writes; statements include
 nested SQL, constraints/triggers and controls, including failure/rollback. Native budget points,
 physical index descents into growing relations, and index entry copies are separate quantities.

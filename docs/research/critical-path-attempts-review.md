@@ -170,7 +170,7 @@ or concurrency behavior; the recommendation is to finish its selected minimal me
 
 ### Creator sales: the read is small; safe foreign delivery is the real body
 
-The [Commerce owner contract](../../services/kernel/src/commerce/README.md#private-creator-sales-history) specifies
+The [Commerce owner contract](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting) specifies
 a small private own-account history: `GET /v1/commerceSales`, `commerce_sale:list`, default 20 / maximum 100,
 captured monetary terms, historical settlement, signed viewer/operation/query/home-epoch keysets and
 `projectionState:'ready'|'preparing'`. It deliberately excludes buyer identity, usage telemetry, payout availability,
@@ -291,7 +291,7 @@ established here; this report paraphrases them and publishes no credentials or a
 
 - [Architecture](../architecture.md), [filtered lists](../filtered-lists.md), [feeds](../feeds.md),
   [mixed Home delivery](../areas/web.md#mixed-home-delivery), [Accounts](../accounts.md),
-  [Commerce](../../services/kernel/src/commerce/README.md#private-creator-sales-history) and
+  [Commerce](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting) and
   [delivery efficiency](../development/efficiency.md) own the durable requirements used in the judgement.
 - Source API/binding: `services/kernel/src/semantic/public-filter-source-contract.ts`,
   `public-filter-source-binding.ts`, `public-filter-source.ts`; Search's

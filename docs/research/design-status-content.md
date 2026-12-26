@@ -117,7 +117,7 @@ publication and entitlement retain their separate owner contracts and require th
 ## Realms and Spaces
 
 Authority: [Community](../../services/kernel/src/community/README.md),
-[participation](../../services/kernel/src/community/README.md#participation-on-the-space-home),
+[participation](../../services/kernel/src/community/README.md#realm-participation-and-following),
 [Web setup](../../apps/web/docs/realm-management.md#realm-setup) and
 [Realm appearance](../../apps/web/docs/realm-management.md#realm-appearance-and-rules).
 The inventory maps the addressed `/spaces/{address}` home and canonical `/realms/{id}` entry, `/realms/new`,
