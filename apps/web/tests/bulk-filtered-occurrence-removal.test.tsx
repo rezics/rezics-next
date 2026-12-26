@@ -120,7 +120,9 @@ test('whole-filtered review uses all persisted occurrence IDs, preserving duplic
   expect(journey.state.read?.state === 'ready' && journey.state.read.page.outcomes[0]?.memberId).toBe(
     'native-member-2',
   );
-  const html = renderToStaticMarkup(<FilteredOccurrenceRemovalReview journey={journey} canPreview canConfirm />);
+  const html = renderToStaticMarkup(
+    <FilteredOccurrenceRemovalReview journey={journey} canPreview canConfirm canRead />,
+  );
   expect(html).toContain('3 occurrences');
   expect(html).toContain(source.id);
   expect(html).toContain('native-member-2');
@@ -161,7 +163,9 @@ test('lost confirmation retains the exact stored operation, sender, headers, ope
       page: { outcomes: [removed, outcome('1', 'conflict'), outcome('2', 'applied')], next: null },
     },
   };
-  const html = renderToStaticMarkup(<FilteredOccurrenceRemovalReview journey={journey} canPreview canConfirm />);
+  const html = renderToStaticMarkup(
+    <FilteredOccurrenceRemovalReview journey={journey} canPreview canConfirm canRead />,
+  );
   expect(html).toContain('Changed since preview; skipped');
   expect(html.match(/Removed/g)).toHaveLength(2);
   expect(html).toContain('original-deletion');

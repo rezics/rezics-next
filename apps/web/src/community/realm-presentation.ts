@@ -1,11 +1,5 @@
-import type {
-  RealmPresentationImage,
-  RealmPresentationOptional,
-} from '../../../../packages/client/src/kernel/content/realm-media';
-export type {
-  RealmPresentationImage,
-  RealmPresentationOptional,
-} from '../../../../packages/client/src/kernel/content/realm-media';
+import type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
+export type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 import * as v from 'valibot';
 import { coverSrc } from '../media/cover-src';
 import type { RealmAppearanceCallerLifetime } from './realm-appearance-caller-lifetime';
@@ -495,18 +489,16 @@ export function createRealmAppearance(
         purpose: uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner',
       });
       if (abort.signal.aborted || !owns(ticket)) return;
-      if (
-        !(
-          (choice.kind === 'image' &&
-            choice.image.id === mediaId &&
-            choice.image.containerId === realmId &&
-            realmImageSource({ state: 'available', value: choice.image })) ||
-          (choice.kind === 'image-reference' &&
-            choice.mediaId === mediaId &&
-            choice.realmId === realmId &&
-            choice.purpose === (uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner'))
-        )
-      )
+      if (!(
+        (choice.kind === 'image' &&
+          choice.image.id === mediaId &&
+          choice.image.containerId === realmId &&
+          realmImageSource({ state: 'available', value: choice.image })) ||
+        (choice.kind === 'image-reference' &&
+          choice.mediaId === mediaId &&
+          choice.realmId === realmId &&
+          choice.purpose === (uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner'))
+      ))
         throw new Error('Image summary unavailable');
       choose(uploadSlot, choice);
     } catch (error) {

@@ -106,7 +106,7 @@ const fake = Bun.serve({
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/v1/platform/exposure')
-      return json({ admitted: ['personal_library', 'reading_progress', 'collections'] });
+      return json({ admitted: ['personal_library', 'reading_progress', 'library_continue.list', 'collections'] });
     if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
 
     if (url.pathname === '/v1/definitions/active') return json({ digest: definitions.digest });

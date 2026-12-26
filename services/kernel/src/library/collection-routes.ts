@@ -851,7 +851,10 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           202: strict(collectionPublicationStatusSchema),
           ...failures(),
         },
-        detail: writeDetail('collection.publish_query', 'collection:update'),
+        detail: {
+          ...writeDetail('collection.publish_query', 'collection:update'),
+          'x-required-actions': ['collection:update', 'collection:read'],
+        },
       },
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);

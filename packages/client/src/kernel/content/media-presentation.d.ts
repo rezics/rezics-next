@@ -1,13 +1,1 @@
-import type { Actor } from '../request/access.ts';
-import { type DownloadContext } from './media-download.ts';
-import type { MediaDependencies } from './media.ts';
-import type { DocumentImagePresentation } from './contract/document-media.ts';
-export type { DocumentImagePresentation } from './contract/document-media.ts';
-export type DocumentMediaPage = Readonly<{
-    images: readonly DocumentImagePresentation[];
-}>;
-/** Exact media keys only. Each image advertises one actual largest WebP (or
- * AVIF) derivative, verified by the same source/final authority as its bytes.
- * Enumeration and authorization release every checkout before foreign anchors.
- */
-export declare function readDocumentMediaPresentations(deps: MediaDependencies, actor: Actor, ids: readonly string[], context: DownloadContext): Promise<DocumentMediaPage>;
+export type DocumentImagePresentation = { readonly id: string; readonly containerId: string; readonly digest: string; readonly width: number; readonly height: number; readonly variants: readonly { format: 'avif' | 'webp'; width: number; height: number; }[]; readonly placeholder: { thumbhash: string; color: string; } | null; readonly focalPoint: { x: number; y: number; } | null; readonly credit: import('@rezics/definitions/media-import').MediaImportRequest['credit'] | null; };

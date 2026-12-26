@@ -67,8 +67,8 @@ export function VndbRemoved({ outcomes, effects }: { outcomes: VndbOutcome[]; ef
       {outcomes.length ? (
         <ul role="list" className="divide-y divide-border">
           {outcomes.map((outcome) => {
-            const score = typeof outcome.scoreReviewId === 'string';
-            const id = score ? outcome.scoreReviewId! : outcome.reviewId!;
+            const score = 'scoreReviewId' in outcome;
+            const id = score ? outcome.scoreReviewId : outcome.reviewId;
             const kind = score ? 'score' : 'entry-state';
             const effect = references.get(`${outcome.ordinal}:${kind}:${id}`);
             return (

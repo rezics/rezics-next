@@ -18,6 +18,10 @@ still have a next cursor. Operation totals remain independent of the visible row
 a grouped total leaves that total unknown. The first issue shortcut focuses the first conflict, denial or
 failure in native order. Filtering, clearing and moving focus never load a page or issue a command.
 
+The operation and Undo addresses both require `library_operation.get` and `library_operation.outcomes`
+alongside `personal_library`. Only `library_operation.cancel` admits cancellation or its retry. Losing that
+permission preserves readable results. An already sent cancellation stays uncertain until it can be recovered.
+
 Cancellation captures a separate request key, exact operation, original viewer, CSRF token and sender. An uncertain
 result permits only explicit retry of that captured command. The server prepares a fresh request, matches the
 original viewer and CSRF, and sends complete native authorization and idempotency headers. Native admission owns

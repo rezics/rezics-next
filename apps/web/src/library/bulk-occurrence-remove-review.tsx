@@ -70,7 +70,9 @@ function resultLabel(outcome: BulkUndoOutcome) {
 
 type JourneyProps = {
   state: BulkOccurrenceRemoveJourneyState;
-  canWrite: boolean;
+  canPreview: boolean;
+  canConfirm: boolean;
+  canRead: boolean;
   onPreview: () => void;
   onRetryPreview: () => void;
   onConfirm: () => void;
@@ -82,7 +84,9 @@ type JourneyProps = {
 /** The native preview and stored outcomes stay with the Collection selection that created them. */
 export function BulkOccurrenceRemoveJourneyControls({
   state,
-  canWrite,
+  canPreview,
+  canConfirm,
+  canRead,
   onPreview,
   onRetryPreview,
   onConfirm,
@@ -91,14 +95,21 @@ export function BulkOccurrenceRemoveJourneyControls({
   onReadMore,
 }: JourneyProps) {
   const busy = state.phase === 'previewing' || state.phase === 'confirming' || state.reading === true;
-  const operation = state.read?.state === 'ready' ? state.read.operation : state.operation;
-  const outcomes = state.read?.state === 'ready' ? state.read.page.outcomes : [];
-  const next = state.read?.state === 'ready' ? state.read.page.next : null;
-  const readFailure = state.read && state.read.state !== 'ready';
+  const read = canRead ? state.read : undefined;
+  const operation = read?.state === 'ready' ? read.operation : state.operation;
+  const outcomes = read?.state === 'ready' ? read.page.outcomes : [];
+  const next = read?.state === 'ready' ? read.page.next : null;
+  const readFailure = read && read.state !== 'ready';
   return (
     <section className="space-y-3" aria-live="polite" data-bulk-occurrence-remove-operation>
       {state.phase === 'review' ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onPreview}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={!canPreview || busy}
+          onClick={onPreview}
+        >
           {m.library_bulk_occurrence_remove_preview()}
         </Button>
       ) : null}
@@ -110,7 +121,7 @@ export function BulkOccurrenceRemoveJourneyControls({
             className="ui-control"
             type="button"
             variant="outline"
-            disabled={!canWrite || busy}
+            disabled={!canPreview || busy}
             onClick={onRetryPreview}
           >
             {m.library_bulk_occurrence_remove_retry_preview()}
@@ -124,7 +135,7 @@ export function BulkOccurrenceRemoveJourneyControls({
             className="ui-control"
             type="button"
             variant="destructive"
-            disabled={!canWrite || busy}
+            disabled={!canConfirm || busy}
             onClick={onConfirm}
           >
             {m.library_bulk_occurrence_remove_confirm()}
@@ -139,14 +150,14 @@ export function BulkOccurrenceRemoveJourneyControls({
             className="ui-control"
             type="button"
             variant="outline"
-            disabled={!canWrite || busy}
+            disabled={!canConfirm || busy}
             onClick={onRetryConfirm}
           >
             {m.library_bulk_occurrence_remove_retry_confirmation()}
           </Button>
         </div>
       ) : null}
-      {state.reading ? <p role="status">{m.library_bulk_occurrence_remove_reading_results()}</p> : null}
+      {canRead && state.reading ? <p role="status">{m.library_bulk_occurrence_remove_reading_results()}</p> : null}
       {readFailure ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_read_error()}</p>
@@ -161,12 +172,12 @@ export function BulkOccurrenceRemoveJourneyControls({
           <OperationReference id={operation.id} />
         </>
       ) : null}
-      {operation && !state.read && state.phase !== 'previewed' ? (
+      {canRead && operation && !read && state.phase !== 'previewed' ? (
         <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
           {m.library_bulk_occurrence_remove_read_results()}
         </Button>
       ) : null}
-      {state.read?.state === 'ready' ? (
+      {read?.state === 'ready' ? (
         <>
           <PreviewScope>
             <ol className="space-y-2" data-bulk-occurrence-remove-results>

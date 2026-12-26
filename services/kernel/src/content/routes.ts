@@ -232,19 +232,17 @@ function writeFailures() {
   return memoizedValue(writeFailures, () => ({
     ...readFailures(),
     403: problemSchema('forbidden'),
-    429: problemSchema('board_slow_mode', {
-      retryAt: t.Optional(t.String({ format: 'date-time' })),
-      intervalSeconds: t.Optional(t.Integer({ minimum: 1, maximum: 86400 })),
-    }),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'dependency_unavailable',
-    ),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
+  }));
+}
+function postingFailures() {
+  return memoizedValue(postingFailures, () => ({
+    ...writeFailures(),
+    429: problemSchema('board_slow_mode', {
+      retryAt: t.String({ format: 'date-time' }),
+      intervalSeconds: t.Integer({ minimum: 1, maximum: 86400 }),
+    }),
   }));
 }
 const SITEMAP_DESCRIPTION = (kind: 'boards' | 'threads') =>
@@ -690,10 +688,11 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: threadInput(),
         response: {
           201: withHeaders(threadResponse(), { ...sessionHeader(), location: t.String() }),
-          ...writeFailures(),
-          409: problemSchema('conflict', 'media_unavailable', {
-            existingThreadId: t.Optional(t.String({ format: 'uuid' })),
-          }),
+          ...postingFailures(),
+          409: t.Union([
+            problemSchema('conflict', { existingThreadId: t.Optional(t.String({ format: 'uuid' })) }),
+            problemSchema('media_unavailable'),
+          ]),
         },
         detail: {
           operationId: 'thread.create',
@@ -797,7 +796,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             ),
             { ...sessionHeader(), location: t.String() },
           ),
-          ...writeFailures(),
+          ...postingFailures(),
           412: problemSchema('precondition_failed'),
         },
         detail: {
@@ -914,7 +913,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: postInput().wire,
         response: {
           201: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable', 'thread_locked'),
         },
         detail: {
@@ -1252,7 +1251,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: revisionInput(),
         response: {
           200: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable', 'thread_locked'),
           412: problemSchema('precondition_failed'),
         },
@@ -1308,7 +1307,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: blockRevisionInput(),
         response: {
           200: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable'),
           412: problemSchema('precondition_failed'),
         },

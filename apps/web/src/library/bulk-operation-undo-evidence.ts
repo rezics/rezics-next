@@ -1,8 +1,8 @@
 import * as v from 'valibot';
 import type { BulkRead, BulkOutcomes } from './bulk-operation-recovery-native';
 
-// The authorized native outcome route owns subject binding. Decode its additive wire fields
-// until the shared generated client declarations include the installed receiving contract.
+// The native outcome route binds each subject. Validate the deletion evidence
+// before offering restoration, even for an otherwise well-formed outcome.
 const deletion = v.object({
   deletionId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   revision: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
@@ -17,17 +17,8 @@ const evidence = v.object({
   deletion: v.nullish(deletion, null),
   memberDeletion: v.nullish(memberDeletion, null),
 });
-export type BulkUndoOutcome = BulkOutcomes['outcomes'][number] & {
-  deletion: v.InferOutput<typeof deletion> | null;
-  memberDeletion: v.InferOutput<typeof memberDeletion> | null;
-};
-export type BulkUndoRead =
-  | Exclude<BulkRead, { state: 'ready' }>
-  | {
-      state: 'ready';
-      operation: Extract<BulkRead, { state: 'ready' }>['operation'];
-      page: { outcomes: BulkUndoOutcome[]; next: string | null };
-    };
+export type BulkUndoOutcome = BulkOutcomes['outcomes'][number];
+export type BulkUndoRead = BulkRead;
 
 export function receiveUndoEvidence(result: BulkRead): BulkUndoRead {
   if (result.state !== 'ready') return result;

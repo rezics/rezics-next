@@ -100,9 +100,7 @@ export async function publicationPreparations(client: KernelClient) {
   for (const result of activation) {
     if (result.error) {
       expectTypeOf(result.status).toEqualTypeOf<number>();
-      expectTypeOf(result.error.status).toEqualTypeOf<
-        '400' | '401' | '403' | '404' | '412' | '413' | '422' | '429' | '500' | '503'
-      >();
+      expectTypeOf(result.error.status).toEqualTypeOf<400 | 401 | 403 | 404 | 412 | 413 | 422 | 429 | 500 | 503>();
     } else {
       expectTypeOf(result.data).toEqualTypeOf<HostedPublicationActivationProgress>();
       expectTypeOf(result.data.state).toEqualTypeOf<'checking' | 'ready' | 'restart' | 'activated'>();
@@ -130,4 +128,25 @@ export async function publicationPreparations(client: KernelClient) {
   await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [1] }, options);
   // @ts-expect-error advance requires a step ID
   await stage.$advance.post({}, options);
+}
+
+// These are the mounted response types that determine actual recovery decisions.
+export async function recoverCheckpoint(client: KernelClient) {
+  const read = await client.libraryHostedReading.metadata.get({ query: { subjectId: ID } });
+  if (read.error) {
+    expectTypeOf(read.error.status).toEqualTypeOf<400 | 401 | 403 | 500 | 503>();
+    if (read.error.status === 403) expectTypeOf(read.error.value.code).toEqualTypeOf<'forbidden' | 'platform_closed'>();
+  }
+  type Clear = NonNullable<Awaited<ReturnType<KernelClient['libraryHostedReading']['$clear']['post']>>['error']>;
+  expectTypeOf<Extract<Clear, { status: 410 }>['value']['effect_status']>().toEqualTypeOf<'applied'>();
+  expectTypeOf<Extract<Clear, { status: 422 }>['value']['code']>().toEqualTypeOf<'idempotency_conflict'>();
+  expectTypeOf<Extract<Clear, { status: 429 }>['value']['code']>().toEqualTypeOf<'rate_limited'>();
+  type Reply = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['threads']>['posts']['post']>>['error']>;
+  type Throttled = Extract<Reply, { status: 429 }>['value'];
+  expectTypeOf<Throttled['code']>().toEqualTypeOf<'board_slow_mode' | 'rate_limited'>();
+  expectTypeOf<Extract<Throttled, { code: 'board_slow_mode' }>['retryAt']>().toEqualTypeOf<string>();
+  expectTypeOf<Extract<Throttled, { code: 'board_slow_mode' }>['intervalSeconds']>().toEqualTypeOf<number>();
+  expectTypeOf<
+    'retryAt' extends keyof Extract<Throttled, { code: 'rate_limited' }> ? true : false
+  >().toEqualTypeOf<false>();
 }

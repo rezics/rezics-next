@@ -6,7 +6,7 @@ import {
   type DocumentNode,
 } from '@rezics/document';
 import { Type as t, type Static } from 'typebox';
-import type { KnowledgeReference } from '../kernel/content/knowledge-portable.ts';
+import type { KnowledgeReference } from '../models.ts';
 import { AgentError, closed, id } from './runtime.ts';
 
 const bodyLimit = 2 * 1024 * 1024;

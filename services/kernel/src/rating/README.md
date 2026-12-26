@@ -1440,13 +1440,9 @@ deadline and abort. A completed transaction cannot admit again. Preparation crea
   selected/unrelated question/lifecycle histories at 256/1024/4096 and fixed keys/native byte caps; no measured
   growth pass is claimed by these source bounds.
 
-Commerce and own-score consumers import `OwnCountedVoteReader`, `OwnCountedVoteReaderDependencies`,
-`OwnCountedVoteRequest`, `OwnCountedVotePreparation`,
-`OwnCountedVoteReadResult`, `OwnCountedVoteResult`, `OwnCountedVoteObservation` and their supporting types from
-`@rezics/client`. `packages/client/src/index.ts` re-exports these source declarations from
-`services/kernel/src/rating/own-votes-counted.ts`, generated as
-`packages/client/src/kernel/rating/own-votes-counted.d.ts`; generate that module and OpenAPI together from the
-complete mounted source with `bun run --cwd services/kernel typecheck --emit-client --emit-openapi`.
+Kernel consumers import `OwnCountedVoteReader` and `OwnCountedVoteReaderDependencies` from
+[Rating's native registration](register.ts). The reader accepts a database client. The SDK exports
+portable request, preparation, observation and result data through [models.ts](../../../../packages/client/src/models.ts).
 Consumers use observations only when the result is `current`; `preparing` retries the same reader instance, actor and
 ordered target IDs. Preserve `counted` (including zero), `clear`, `absent` and `unavailable` as distinct states, and
 retain source epochs and vote revisions for currentness checks.

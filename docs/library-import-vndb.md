@@ -118,6 +118,10 @@ remain private evidence; a matching unit word alone cannot establish VNDB meanin
 Decision: adopt only the exported `minutes` scalar into a current released profile admitting `minute`, using the
 shared Progress helper; retain Content's exact counted vote review and original command operands for guarded dispatch.
 
+An entry result identifies its review with `reviewId` and includes `progress`, set to null when no progress was
+read back. A score result uses `scoreReviewId` and may include the current vote. After closing the private review,
+the browser keeps only the row ordinal, review identifier and disposition from each result.
+
 A Progress-only review selects `field: "minutes"` and one existing occurrence by session ID, or explicitly selects
 `occurrence: {kind: "start", primaryUnit: "minute"}`. State review remains independent. Only selected measures are
 written. Existing measures are preserved unless replacement is explicit, unrelated measures remain unchanged, zero

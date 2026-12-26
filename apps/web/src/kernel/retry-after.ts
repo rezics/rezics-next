@@ -1,8 +1,9 @@
-/** Native Retry-After is a minimum delay, never a schedule for another request. */
-export function parseRetryAfterDeadline(value: string | null, now: number): number | undefined {
-  if (!value?.trim()) return;
-  const text = value.trim();
-  if (!/^\d+$/.test(text) && !/^[A-Za-z]{3}/.test(text)) return;
-  const at = /^\d+$/.test(text) ? now + Number(text) * 1000 : Date.parse(text);
-  return Number.isFinite(at) && at <= 8.64e15 ? Math.max(now, at) : undefined;
+import { parseRetryAfterDeadline } from '@rezics/client/problem';
+
+export { parseRetryAfterDeadline };
+
+/** Keep bounded display values separate from the server's full retry deadline. */
+export function retryAfterSeconds(value: string | null, limit: number, now = Date.now()): number | undefined {
+  const at = parseRetryAfterDeadline(value, now);
+  return at === undefined ? undefined : Math.min(limit, Math.ceil((at - now) / 1000));
 }

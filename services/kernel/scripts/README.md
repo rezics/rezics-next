@@ -32,19 +32,19 @@ The official SDK transport remains restricted to `packages/client/src/kernel`, w
 keep their separate limits. Capture reports the actual count, total bytes and largest member. Paths, private regular
 inodes, symlink refusal, source binding and digests remain required independently of these size budgets.
 
-Declaration entry points name recursive query results through their owning compiler's return type, so publication
-does not expand an inferred cyclic structure. Publisher failure leaves dependent workspace typing pending; missing
-generated declarations are repaired through this publisher rather than handwritten consumer contracts.
-An incomplete emitted import closure reports its importing declaration and specifier before publication, so a
-missing compiler output is distinguishable from a misplaced relative import. Each domain mounts on the request
-context from `createApp`. `KernelComposition` combines the domain routes once. Use the installed method in the Client
-entry and keep request and response types with their route owner.
+[Client emission](client.ts) keeps the compiler's raw declarations in the checkout cache.
+[Projection](client-projection.ts) visits every operation in the mounted document, including AIP verbs.
+It reads request fields and successful response types from Eden, pairs each numeric error status with the
+operation's published problem codes and resolves extension types from their owning response. Named data
+types are followed by symbol. Add further public type exports in [models.ts](../../../packages/client/src/models.ts).
+Generation rejects missing mounts, models or extensions, paths outside the model tree and external imports
+absent from the client's dependencies. SQL, database clients, workflow engines and service packages stay
+outside the installed client. A source module can contain a data type and a database function
+without publishing the function. Keep portable model definitions as type aliases.
 
-Decision: `CLIENT_RUNTIME_ENTRIES` copies the Realm question-management and caption-history schema closure as
-installed package source, byte for byte, beside the generated declarations. Only `elysia` may be imported from
-outside that closure. Web receiving uses those published schemas and the mounted callable response types.
-Installed declaration SQL specifiers are rewritten to `.sql.d.ts` so a consumer content mapper cannot follow them
-into Kernel SQL sources.
+The runtime entries are separate. `CLIENT_RUNTIME_ENTRIES` copies each listed schema or validator and
+its local imports byte for byte. The installed client provides `elysia`, `typebox` and `typebox/value` for
+this closure. Web uses the published schemas and the mounted callable response types.
 
 Prepare changed SQL files by importing them through the public `reylo/register` loader in a child process. This writes the same `reylo/.cache/queries` entries that TypeScript and the runtime read. The `generate` command runs output generators and cannot populate this cache on its own.
 

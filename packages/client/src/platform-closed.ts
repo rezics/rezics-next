@@ -1,5 +1,8 @@
+import { decodeKernelFailure, PlatformClosedError } from './problem.ts';
+
+export { PlatformClosedError };
+
 type RecordValue = Record<string, unknown>;
-const serializedErrorMessage = 'rezics-platform-closed';
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -10,20 +13,11 @@ export function isPlatformClosedProblem(status: unknown, body: unknown): boolean
   return status === 403 && isRecord(body) && body.code === 'platform_closed';
 }
 
-export class PlatformClosedError extends Error {
-  constructor(
-    readonly status: number,
-    readonly problem: unknown,
-  ) {
-    super(serializedErrorMessage);
-    this.name = 'PlatformClosedError';
-  }
-}
-
 export function isPlatformClosedError(error: unknown): error is PlatformClosedError {
   return (
     error instanceof PlatformClosedError ||
-    (isRecord(error) && (error.name === 'PlatformClosedError' || error.message === serializedErrorMessage))
+    (isRecord(error) &&
+      (error.name === 'PlatformClosedError' || error.message === PlatformClosedError.serializedMessage))
   );
 }
 
@@ -44,7 +38,8 @@ export function withPlatformClosedRecognition<T>(client: T): T {
             const errorRecord = isRecord(error) ? error : undefined;
             const status = typeof response.status === 'number' ? response.status : errorRecord?.status;
             const body = errorRecord?.value;
-            if (isPlatformClosedProblem(status, body)) throw new PlatformClosedError(status as number, body);
+            if (isPlatformClosedProblem(status, body))
+              throw new PlatformClosedError(status as number, body, decodeKernelFailure(response));
             return response;
           });
         return wrap(result);

@@ -168,7 +168,10 @@ function GoodreadsStory({ uncertain = false, catalogue = false }: { uncertain?: 
 const meta = {
   title: 'Library/Imports/Goodreads Import',
   component: GoodreadsStory,
-  parameters: { layout: 'fullscreen', admitted: ['personal_library', 'library_portability'] },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'library_portability', 'library_import_goodreads.preview'],
+  },
 } satisfies Meta<typeof GoodreadsStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;

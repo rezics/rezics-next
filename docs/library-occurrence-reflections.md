@@ -31,7 +31,8 @@ one value changes. An omitted field is unchanged; `null` explicitly clears that 
 no-op. Zero is an assessment value; `assessment:null` means no current assessment, while an omitted assessment
 preserves the current one. Clearing an already absent value and an empty patch return `changed:false` without advancing
 the revision. The command receipt still binds the original request, so an uncertain response retries with the same key
-and exact body. A different edit with a stale journal revision returns `409 conflict` and changes nothing.
+and exact body. Reusing that key for a different intent returns `422 idempotency_conflict`.
+A new edit with a stale journal revision returns `409 conflict` and changes nothing.
 
 The journal revision is independent of `progressSession.revision`. Progress recording, completion, abandonment,
 completed units and measures keep their existing revision and history. Journal edits never change those facts,

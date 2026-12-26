@@ -360,7 +360,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const BookReview: Story = {
-  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  parameters: {
+    admitted: ['personal_library', 'library_portability', 'library_bangumi.preview', 'reading_progress', 'collections'],
+  },
   args: { catalogue: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

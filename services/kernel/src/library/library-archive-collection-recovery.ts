@@ -287,6 +287,8 @@ function subjectUnavailable(error: unknown) {
 const notFound = () => new ProblemError('not_found');
 const conflict = () => new ProblemError('conflict');
 
+export const collectionRecoveryActions = ['collection:create', 'collection:update'] as const;
+
 function accountOwner(actor: Actor, scopes: readonly string[] = []): OwnerActor {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   if (routeOf(actor.accountId) === null) throw new ProblemError('forbidden');
@@ -1099,7 +1101,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
   }
 
   async function review(actor: Actor, uploadId: string, input: ReviewInput, requestKey: string, signal?: AbortSignal) {
-    const owner = await admit(actor, ['collection:create', 'collection:update']);
+    const owner = await admit(actor, collectionRecoveryActions);
     abortIfRequested(signal);
     const root = await load(owner, uploadId);
     if (
@@ -1121,7 +1123,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const requestDigest = digestOf(input);
     if (root.reviewKey === requestKey) {
       if (root.reviewRequestDigest !== requestDigest) throw new ProblemError('idempotency_conflict');
-      return reviewResponse(await currentRoot(owner, uploadId, signal, ['collection:create', 'collection:update']));
+      return reviewResponse(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
     }
     if (
       (root.state !== 'preview' && root.state !== 'reviewed') ||
@@ -1441,7 +1443,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         throw error;
       }
     });
-    const reviewed = await currentRoot(owner, uploadId, signal, ['collection:create', 'collection:update']);
+    const reviewed = await currentRoot(owner, uploadId, signal, collectionRecoveryActions);
     return reviewResponse(reviewed);
   }
 
@@ -2085,7 +2087,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     confirmation: { reviewId: string; digest: string },
     signal?: AbortSignal,
   ) {
-    const owner = await admit(actor, ['collection:create', 'collection:update']);
+    const owner = await admit(actor, collectionRecoveryActions);
     abortIfRequested(signal);
     let root = await load(owner, uploadId);
     let active = admittedEffect(root);
@@ -2096,7 +2098,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       root.state === 'complete'
     ) {
       if (!active || active.reviewId !== confirmation.reviewId || active.reviewDigest !== confirmation.digest)
-        return recoveryStatus(await currentRoot(owner, uploadId, signal, ['collection:create', 'collection:update']));
+        return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
     }
     if (active) {
       if (active.reviewId !== confirmation.reviewId || active.reviewDigest !== confirmation.digest) throw conflict();
@@ -2117,8 +2119,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       throw conflict();
     }
     let leaseId = await acquireLease(root, confirmation);
-    if (!leaseId)
-      return recoveryStatus(await currentRoot(owner, uploadId, signal, ['collection:create', 'collection:update']));
+    if (!leaseId) return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
     let commandCount = 0;
     const runDraft = async (draft: EffectDraft) => {
       const effect = await beginEffect(root, leaseId!, draft);
@@ -2313,7 +2314,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         [root.route, owner.accountId, uploadId, deps.clock().toISOString()],
       );
     }
-    return recoveryStatus(await currentRoot(owner, uploadId, signal, ['collection:create', 'collection:update']));
+    return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
   }
 
   function commandKey(root: RecoveryRoot, action: string, sourceId?: string) {

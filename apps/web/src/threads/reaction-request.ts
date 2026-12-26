@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed.ts';
+import { retryAfterSeconds } from '../kernel/retry-after.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
 
@@ -62,15 +63,6 @@ export function validateReaction(input: unknown): ChangeReactionInput {
   };
 }
 
-function parseRetryAfter(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(3600, Math.ceil(seconds));
-  const date = Date.parse(value);
-  if (!Number.isFinite(date)) return undefined;
-  return Math.min(3600, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
-}
-
 function refusal(status: number, headers: HeadersInit | undefined, body?: unknown): ReactionFailure {
   if (isPlatformClosedProblem(status, body)) return { ok: false, reason: 'closed' };
   if (status === 403 || status === 401) return { ok: false, reason: 'forbidden' };
@@ -78,7 +70,7 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
   if (status === 409) return { ok: false, reason: 'conflict' };
   if (status === 400 || status === 413 || status === 422) return { ok: false, reason: 'invalid' };
   if (status === 429) {
-    const retryAfter = parseRetryAfter(new Headers(headers).get('retry-after'));
+    const retryAfter = retryAfterSeconds(new Headers(headers).get('retry-after'), 3600);
     return { ok: false, reason: 'rate-limited', ...(retryAfter === undefined ? {} : { retryAfter }) };
   }
   return { ok: false, reason: 'unavailable' };
@@ -105,8 +97,7 @@ export async function changeReactionRequest(
       ? client.threads({ id: input.id })
       : input.target === 'post'
         ? client.posts({ id: input.id })
-        : // The generated client declarations lack the subject slot route; its calls match a thread's.
-          (client.subjects({ id: input.id }) as unknown as ReturnType<KernelClient['threads']>);
+        : client.subjects({ id: input.id });
   try {
     const result =
       input.kind === null
