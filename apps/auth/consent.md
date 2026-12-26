@@ -34,15 +34,17 @@ a different account cannot inherit or resolve it from matching consent.
 
 Keep the acting account, recipient and new access together by Approve. Label unnamed clients by identifier.
 Link the summary back to New access and keep literal permission codes in their respective groups.
-During the mounted `/consent` route lifetime, unresolved notices and refusals precede the keyed private
-request. Otherwise show the current decision before generic history.
+After approval, focus the confirmed action with the reviewed application and acting account. Put
+Review current permissions next to that result, ahead of the exact approved list and generic history.
+Only the live approval can tie those details together. The check replaces that result with a fresh read.
+In other states, unresolved notices and refusals precede the current request on the mounted `/consent` route.
 History retains only the first unresolved classification and the latest interruption, acknowledgement, refusal or local
 Decline, at most two generic records. Records carry no former account, client, scope, request key, payload, URL or
 timestamp. A new acknowledgement explains only its own result; neither it nor a refusal, Decline or current read can
 settle an earlier unknown. A fresh document makes no historical assertion without evidence; existing exact-request
 uncertainty hints can still require caution when that same request is reopened. History adds no browser persistence.
 
-Each notice can be hidden independently. Hiding is presentation only: it does not cancel, confirm or undo native
+Give each notice its own Hide label and explain hiding once. Hiding cannot cancel, confirm or undo native
 work, clear an uncertainty marker, release a pending send, remove required review or change the request's departure
 warning. An unrelated current read does not reconstruct a hidden notice. Dismissal focuses the remaining latest
 notice, then the earlier notice, then the current review. This focus order keeps keyboard users on retained content.
@@ -186,6 +188,7 @@ A restriction on editing grants says nothing about the actions the application c
 Open one editable registration in place of the list. Make the full ID available for inspection and copying
 and print it at confirmation. Read-only rows expand locally. Show all known permission names, explanations
 and exact tokens in detail. Group unrecognized permissions and explain the uncertainty once per application.
+For existing or just approved access, ask readers to compare the identifiers with what they meant to grant.
 Never infer an action from part of a token. In deletion preflight, distinguish connected applications
 with the short client references from the current page. Keep the full ID available for inspection
 and copying, with local descriptions and tokens. This view remains read-only. Compare [unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications),
