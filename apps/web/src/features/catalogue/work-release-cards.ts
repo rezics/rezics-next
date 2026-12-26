@@ -58,7 +58,11 @@ function comparisonSummary(value: unknown, id: string): value is WorkReleaseCard
     !stringArray(value.types) ||
     typeof value.creativeWork !== 'boolean' ||
     (value.label !== null &&
-      (!record(value.label) || typeof value.label.language !== 'string' || typeof value.label.value !== 'string'))
+      (!record(value.label) || typeof value.label.language !== 'string' || typeof value.label.value !== 'string')) ||
+    (value.description !== undefined &&
+      (!record(value.description) ||
+        typeof value.description.language !== 'string' ||
+        typeof value.description.value !== 'string'))
   )
     return false;
   const cover = value.cover;

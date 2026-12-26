@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
+import { TermReplacement } from './catalogue-name-fields';
 import type { TermEdit, TermField, TermsPatch } from './subject-terms';
 import {
   formatTermPresence,
@@ -140,7 +139,6 @@ export function TermsConflictResolution({
           const edit = replacements[key] ?? { mode: 'set' as const, value: formatTermPresence(change.intended) };
           const invalid = kind === 'replacement' && !replacementPresence(change.field, edit);
           const errorId = invalid ? controlId(`resolve-${key}-error`) : undefined;
-          const aliasesHelpId = controlId(`resolve-${key}-aliases-help`);
           return (
             <FieldSet key={key} disabled={disabled} className="min-w-0 gap-0">
               <FieldLegend className="px-1">
@@ -208,34 +206,16 @@ export function TermsConflictResolution({
                     <FieldLabel htmlFor={controlId(`resolve-${key}`)}>
                       {m.catalogue_terms_replacement({}, options)}
                     </FieldLabel>
-                    {change.field === 'aliases' ? (
-                      <Textarea
-                        className="min-w-0 scroll-mt-40 [overflow-wrap:anywhere]"
-                        id={controlId(`resolve-${key}`)}
-                        lang={change.language}
-                        value={edit.value}
-                        rows={3}
-                        aria-invalid={invalid}
-                        aria-describedby={[aliasesHelpId, errorId].filter(Boolean).join(' ')}
-                        onChange={(event) => onReplacement(change.language, change.field, event.target.value)}
-                      />
-                    ) : (
-                      <Input
-                        className="min-w-0 scroll-mt-40"
-                        id={controlId(`resolve-${key}`)}
-                        lang={change.language}
-                        value={edit.value}
-                        maxLength={250}
-                        aria-invalid={invalid}
-                        aria-describedby={errorId}
-                        onChange={(event) => onReplacement(change.language, change.field, event.target.value)}
-                      />
-                    )}
-                    {change.field === 'aliases' && (
-                      <FieldDescription id={aliasesHelpId}>
-                        {m.catalogue_terms_alias_limits({}, options)}
-                      </FieldDescription>
-                    )}
+                    <TermReplacement
+                      id={controlId(`resolve-${key}`)}
+                      field={change.field}
+                      language={change.language}
+                      locale={locale}
+                      value={edit.value}
+                      invalid={invalid}
+                      errorId={errorId}
+                      onChange={(value) => onReplacement(change.language, change.field, value)}
+                    />
                     {invalid && (
                       <FieldError
                         id={errorId}
@@ -341,9 +321,7 @@ function termPatchRows(patch: TermsPatch, fieldLabel: (field: TermField) => stri
   return (['labels', 'descriptions', 'aliases'] as const).flatMap((field) =>
     Object.entries(patch[field] ?? {}).map(([language, value]) => {
       const presence: TermPresence =
-        value === null || (Array.isArray(value) && value.length === 0)
-          ? { present: false }
-          : { present: true, value };
+        value === null || (Array.isArray(value) && value.length === 0) ? { present: false } : { present: true, value };
       return { key: resolutionKey(language, field), language, field: fieldLabel(field), presence };
     }),
   );

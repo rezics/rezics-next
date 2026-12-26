@@ -28,6 +28,7 @@ const subject: v.GenericSchema<NativeSubject> = v.strictObject({
   type: v.string(),
   types: v.array(v.string()),
   label: v.nullable(v.strictObject({ value: v.string(), language: v.string() })),
+  description: v.exactOptional(v.strictObject({ value: v.string(), language: v.string() })),
   creativeWork: v.boolean(),
   cover: v.nullable(
     v.strictObject({

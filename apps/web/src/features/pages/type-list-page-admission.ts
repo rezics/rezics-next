@@ -80,6 +80,10 @@ export function nativeSummary(value: unknown, id: string, type: string): value i
     value.types.includes(type) &&
     (value.label === null ||
       (isRecord(value.label) && typeof value.label.value === 'string' && typeof value.label.language === 'string')) &&
+    (value.description === undefined ||
+      (isRecord(value.description) &&
+        typeof value.description.value === 'string' &&
+        typeof value.description.language === 'string')) &&
     typeof value.creativeWork === 'boolean' &&
     (value.cover === null || nativeCover(value.cover))
   );

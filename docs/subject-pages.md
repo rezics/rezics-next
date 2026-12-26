@@ -66,9 +66,11 @@ separately discussed step before it has a published method.
 
 Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
 artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
-Use the selected content language for the text. Let a single short description serve as the introduction
-when it is the only passage. Omit an absent introduction. Keep real language or version choices, spoiler
-controls and unavailable-document recovery with the passage.
+Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
+has its own `description` term of up to 250 characters. Select it independently of the title using the same
+language preferences. Show that sentence once with the identity, in its actual language, including when a
+longer synopsis or an official About post exists. Omit a missing Summary. Keep language and version choices,
+spoiler controls and unavailable-document recovery with the longer passage.
 Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
@@ -1549,10 +1551,9 @@ keeps the existing Schema.org `HowToStep` projection and uses the same selected 
 HTML and JSON-LD cannot select different candidates.
 
 Titles, short descriptions and admitted facts render without JavaScript. Validated document bodies in the page's
-aggregate response use the existing document renderer; a document locator alone is not prose. Select the reader's summary
-language before deciding whether its body is available. If the selected body is unavailable, About retains a real
-short description when present and explicitly offers a document retry. No summary is different from an unreadable
-summary, and a failed dependency is different from an empty successful section. Retry keeps the current query and
+aggregate response use the existing document renderer. Select the reader's synopsis language before deciding
+whether its body is available. If the selected body is unavailable, preserve the short Summary and offer a
+document retry. A missing synopsis differs from an unreadable one. Retry keeps the current query and
 view. Raw document IDs and fixture bodies never establish successful native summary delivery.
 
 Library state, reader preferences, own reactions, own ratings and imported suggestions begin only after viewer
@@ -2576,10 +2577,10 @@ even when the link is hidden.
    Public reaction counts include both audiences. The overflow menu carries copy link and report.
    Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
-2. **About.** The summary (spoiler-safe by default), a short set of key facts chosen by the type's template, genres
-   and the most-used tags, and content warnings.
-   When a subject has no summary, About shows its short description instead, and the header never shows one.
-   Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
+2. **About.** Show the synopsis, key facts chosen by the type's template, genres, the most-used tags
+   and content warnings. A standalone About section can show the short Summary if it has no synopsis or
+   identity header.
+   Long synopses start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
    controls without clipping focusable content. While other sections load, the same reader keeps the selected
    synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that

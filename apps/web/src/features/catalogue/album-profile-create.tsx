@@ -611,7 +611,6 @@ function AlbumProfileCreateLive({
                     term={term}
                     locale={locale}
                     additional={index > 0}
-                    optionalLabel={index === 0 ? m.album_other_names({}, o) : undefined}
                     lookup={index === 0 ? <CatalogueNameLookup locale={locale} name={term.label} /> : null}
                     control={(field) => `${termsId}-${field}-${term.id}`}
                     onChange={(field, value) => updateTerm(term.id, field, value)}

@@ -164,10 +164,12 @@ export async function createListPresentationFixture(
     values: Record<string, unknown> = {},
     labels: Record<string, string> = { en: 'Native list subject' },
     statements: Record<string, unknown[]> = {},
+    descriptions?: Record<string, string>,
   ) {
     const result = await checked('POST', '/v1/subjects', {
       type,
       labels,
+      ...(descriptions && { descriptions }),
       statements: {
         ...Object.fromEntries(
           Object.entries(values).map(([property, content]) => [
@@ -295,7 +297,7 @@ export async function createListPresentationFixture(
     }
     return { revision };
   }
-  async function imported(property: string, content: unknown) {
+  async function imported(property: string, content: unknown, descriptions?: Record<string, string>) {
     const source: Source = {
       source: 'native_list_fixture',
       external_id: randomUUID(),
@@ -311,6 +313,7 @@ export async function createListPresentationFixture(
       subject: {
         type: 'schema:Book',
         labels: { en: 'Native imported book' },
+        ...(descriptions && { descriptions }),
       },
     });
     const id = result.id;

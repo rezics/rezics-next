@@ -135,8 +135,6 @@ test('Album creation composes complete terms and initial facts while preserving 
   const fillTerms = async (scope: HTMLElement) => {
     await replace(textbox(scope, m.catalogue_create_language()), 'en');
     await replace(textbox(scope, m.catalogue_create_label()), longName);
-    const details = within(scope).getByText(m.album_other_names()).closest('details')!;
-    if (!details.open) await act(async () => user.click(details.querySelector('summary')!));
     await replace(textbox(scope, m.catalogue_create_description()), description);
     await replace(textbox(scope, m.catalogue_create_aliases()), `${alias}\n港の別名`);
   };

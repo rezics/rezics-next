@@ -48,6 +48,9 @@ export function classicBookReady(member = true) {
     const summary = classicSummary(work.id, locale);
     const author = classicSummary(work.author.id, locale).label.value;
     await expect(await canvas.findByRole('heading', { level: 1, name: summary.label.value })).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot="subject-introduction"]')).toHaveTextContent(
+      pickText(work.descriptions, locale, work.language).text,
+    );
     await expect(context.canvasElement.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
       pickText(work.synopsis, locale, work.language).text,
     );

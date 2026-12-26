@@ -69,7 +69,13 @@ test('Ordinary multilingual term correction and safe change explanation connect 
   expect(changed.headers.get('etag')).toBe('"2"');
   expect(changed.headers.get('rezics-session-token')).toBeTruthy();
   await f.caughtUp(subject);
-  const current = await f.current(subject);
+  const read = async () => {
+    const result = await f.call('GET', `/v1/subjects/${subject}`, 'owner');
+    f.status(result, 200);
+    return result.body;
+  };
+  const { subject: current, summary } = await read();
+  expect(summary.description).toEqual({ language: 'en', value: 'Description' });
   expect(current).toMatchObject({
     revision: 2,
     type: 'schema:Book',
@@ -107,7 +113,9 @@ test('Ordinary multilingual term correction and safe change explanation connect 
   expect([replay.status, replay.body]).toEqual([200, { subject, revision: 2 }]);
   expect((await patch(subject, 1, { labels: { en: 'Conflict' } }, key)).status).toBe(422);
   await f.caughtUp(subject);
-  expect((await f.current(subject)).revision).toBe(3);
+  const removed = await read();
+  expect(removed.subject.revision).toBe(3);
+  expect(removed.summary).not.toHaveProperty('description');
   const detail = await f.call('GET', `/v1/subjects/${subject}/revisions/2`, 'owner');
   f.status(detail, 200);
   expect(detail.body.change).toEqual({

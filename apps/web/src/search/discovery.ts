@@ -70,6 +70,7 @@ const subjectSummary: v.GenericSchema<NonNullable<NativeHit['summary']>> = v.obj
   type: v.string(),
   types: v.array(v.string()),
   label: v.nullable(label),
+  description: v.exactOptional(label),
   creativeWork: v.boolean(),
   cover: v.nullable(publicCover),
 });

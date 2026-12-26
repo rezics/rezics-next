@@ -39,7 +39,12 @@ export type IdentityHit = {
   type: string;
   typeLabel?: string;
   labels: { language: string; value: string }[];
-  summary: { label?: { language: string; value: string }; creativeWork: boolean; types: string[] } | null;
+  summary: {
+    label?: { language: string; value: string };
+    description?: { language: string; value: string };
+    creativeWork: boolean;
+    types: string[];
+  } | null;
 };
 
 export type IdentityIntakePage = {
