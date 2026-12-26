@@ -39,7 +39,7 @@ export function workDescription(description: NonNullable<SubjectSummary>['descri
   const sentence = sentences.segment(description.value.trim()).containing(0)?.segment.trim();
   if (!sentence || sentence === title.trim()) return null;
   return (
-    <span className="line-clamp-4" lang={description.language} dir="auto">
+    <span className="line-clamp-4 text-balance" lang={description.language} dir="auto">
       {sentence}
     </span>
   );

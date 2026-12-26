@@ -620,6 +620,14 @@ export function bookSummary(id: string, locale = 'en', ratio = 5 / 7): LabelledS
       (media ? printedArtwork(media) : null),
   };
 }
+export const ferryman = { id: sideStories[0]!.id, label: sideStories[0]!.labels.en! };
+export const ferrymanIntroduction = { postId: bookId(2122), revisionId: bookId(2143) };
+sideStories[0]!.statements['rezics:aboutPost'] = [
+  bookStatement('rezics:aboutPost', {
+    language: 'en',
+    text: `/posts/${ferrymanIntroduction.postId}/revisions/${ferrymanIntroduction.revisionId}`,
+  }),
+];
 export const atlasEditorial = { postId: bookId(2150), revisionId: bookId(2151) };
 export const atlasIntroduction = { postId: bookId(2120), revisionId: bookId(2140) };
 export const atlasIntroductionChinese = { postId: bookId(2121), revisionId: bookId(2142) };

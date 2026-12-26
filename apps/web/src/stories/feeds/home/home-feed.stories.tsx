@@ -350,6 +350,11 @@ export const PortraitRecommendation: Story = {
   render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="portrait-reading" />,
 };
 
+export const IllustratedRecommendation: Story = {
+  name: 'Work recommendation with an illustrated introduction',
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
+};
+
 export const ReadRecommendation: Story = {
   name: 'Interaction · read the selected introduction before the cover',
   tags: ['!dev', 'interaction'],

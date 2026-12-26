@@ -1,4 +1,11 @@
-import { documentText, documentTextWithoutSpoilers, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import {
+  documentText,
+  documentTextWithoutSpoilers,
+  hasDocumentContent,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from '@rezics/document';
+import type { FeedWorkIntroduction } from './contract/feed.ts';
 import type { PostEntry } from './reads.ts';
 import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { FeedAuthor } from './feed-contract.ts';
@@ -29,20 +36,22 @@ export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): st
 export function feedIntroduction(
   body: DocumentSnapshot,
   pin: { language: string; postId: string; revisionId: string },
-) {
-  const source = documentTextWithoutSpoilers(body);
-  const text = boundedText(source.trim().split('\n', 1)[0] ?? '');
-  if (!text) return;
+): FeedWorkIntroduction | undefined {
   const first = body.doc.content?.[0];
+  // Alt text belongs to the illustration. An image-led post opens from the work Summary.
+  const source = first?.type === 'image' ? '' : documentTextWithoutSpoilers(body);
+  const text = boundedText(source.trim().split('\n', 1)[0] ?? '');
+  if (!text && !hasDocumentContent(body)) return;
   const complete =
     body.doc.content?.length === 1 &&
     first?.type === 'paragraph' &&
     first.content?.every((node) => node.type === 'text' && !node.marks?.length) &&
     source.trim() === text;
+  if (complete && text) return { language: pin.language, text };
   return {
     language: pin.language,
-    text,
-    ...(complete ? {} : { revision: { postId: pin.postId, revisionId: pin.revisionId } }),
+    ...(text ? { text } : {}),
+    revision: { postId: pin.postId, revisionId: pin.revisionId },
   };
 }
 

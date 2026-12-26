@@ -225,19 +225,19 @@ export function feedCardText(item: FeedItem) {
 }
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const text = feedCardText(item);
-  if (!text) return null;
   const className = 'max-w-prose text-pretty whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
   const summary = item.summary;
   const work = item.source !== 'continue' && admittedFeedWorkId(item);
   if (work && 'label' in summary) {
     const about = summary.about;
-    const language = about?.language ?? summary.description?.language;
+    const language = about?.text ? about.language : summary.description?.language;
     const revision = about?.revision;
+    if (!text && !revision) return null;
     return (
       <TextContentPreview
         key={revision ? `${revision.postId}/${revision.revisionId}` : text}
         className={className}
-        text={text}
+        text={text ?? ''}
         locale={locale}
         language={language}
         expanded={
@@ -256,6 +256,7 @@ export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: stri
       />
     );
   }
+  if (!text) return null;
   if (item.destination.kind === 'thread' || item.destination.kind === 'post') {
     return <TextContentPreview className={className} text={text} locale={locale} />;
   }

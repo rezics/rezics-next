@@ -24,6 +24,8 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
   atlasCovers,
+  ferryman,
+  ferrymanIntroduction,
   atlasIntroduction,
   atlasIntroductionChinese,
   atlasEditorial,
@@ -786,6 +788,19 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
+// An official illustrated introduction without a prose opening. Keep the image description on the image.
+const ferryPicture = '0193c100-0001-7000-8000-000000000001';
+const ferryBase = communityThread('discussion', false, ferryman);
+const ferryArticle = {
+  ...ferryBase.firstPost,
+  id: ferrymanIntroduction.postId,
+  revisionId: ferrymanIntroduction.revisionId,
+  threadId: bookId(2132),
+  mediaIds: [ferryPicture],
+  body: fromMarkdown(`![A paper lantern drifting above a boat at night](${ferryPicture})`),
+};
+const ferryThread = { ...ferryBase, id: ferryArticle.threadId, title: 'The last boat', firstPost: ferryArticle };
+
 const base = communityThread('discussion', false, book);
 const article = {
   ...base.firstPost,
@@ -1029,7 +1044,37 @@ export const routes: FakeRoute[] = [
     path: `/v1/threads/${editorial.threadId}/reading-page`,
     story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread, [], [editor]) }),
   },
-  ...[article, chineseArticle].map((selectedArticle) => ({
+  { method: 'GET', path: `/v1/threads/${ferryThread.id}`, story: () => ({ status: 200, thread: ferryThread }) },
+  {
+    method: 'GET',
+    path: `/v1/threads/${ferryThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(ferryThread) }),
+  },
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const { ids } = (await request.json()) as { ids?: string[] };
+      if (ids?.length !== 1 || ids[0] !== ferryPicture) return;
+      return {
+        status: 200,
+        images: [
+          {
+            id: ferryPicture,
+            containerId: ferryThread.id,
+            digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
+            width: 320,
+            height: 480,
+            variants: [{ format: 'webp', width: 320, height: 480 }],
+            placeholder: null,
+            focalPoint: null,
+            credit: null,
+          },
+        ],
+      };
+    },
+  },
+  ...[article, chineseArticle, ferryArticle].map((selectedArticle) => ({
     method: 'GET' as const,
     path: `/v1/posts/${selectedArticle.id}/revisions/${selectedArticle.revisionId}`,
     story: () => {

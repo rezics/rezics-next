@@ -50,7 +50,7 @@ function authorByline(id: string, context: CopyWorkWorkContext | undefined, lang
 
 /** Only the selected page is enriched. Keep provisional placement keys inside Content until both owners close. */
 export async function prepareFeedRecommendations(
-  deps: FeedDependencies,
+  deps: Pick<FeedDependencies, 'pool' | 'access' | 'routeKey' | 'clock' | 'contentAccess'>,
   capabilities: FeedProducerCapabilities,
   items: readonly FeedItem[],
   actor: Actor,
