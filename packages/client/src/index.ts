@@ -1,3 +1,4 @@
+import type { ChapterDiscoveryRoutes } from './chapter-discovery.ts';
 import type { ConversationAccounts, ConversationRoutes } from './conversations.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 import type { LauncherRegistryRoutes } from './launcher-registry.ts';
@@ -292,7 +293,10 @@ type SharedRoutes<Mounted, Original> = Original extends { body: unknown; respons
     };
 
 // Many modules inherit subjectRoutes. Intersecting their repeated anonymous 422 unions grows exponentially.
-type SubjectRoutes = SharedRoutes<Routes['subjects'], ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']>;
+type SubjectRoutes = SharedRoutes<
+  Routes['subjects'] & ChapterDiscoveryRoutes,
+  ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']
+>;
 type InstalledRealmRoutes = SharedRoutes<
   Routes['realms'] & CommunityPollDirectoryRoutes & RealmThreadTagRoutes,
   Routes['realms']
