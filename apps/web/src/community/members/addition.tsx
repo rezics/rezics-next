@@ -49,8 +49,10 @@ export function MemberAddition({
   const status = useRef<HTMLParagraphElement>(null);
 
   useLayoutEffect(() => {
-    if (state.kind === 'review') confirm.current?.focus();
-    else if (document.activeElement === document.body) status.current?.focus();
+    if (state.kind === 'review') {
+      confirm.current?.focus();
+      confirm.current?.scrollIntoView?.({ block: 'nearest' });
+    } else if (document.activeElement === document.body) status.current?.focus();
   }, [state.kind]);
 
   useAuthoringDeparture(
@@ -140,7 +142,7 @@ export function MemberAddition({
               <Button
                 ref={confirm}
                 type="button"
-                className="ui-control text-start"
+                className="ui-control scroll-mt-20 scroll-mb-24 text-start"
                 disabled={!current()}
                 onClick={() => void submit(intent)}
               >

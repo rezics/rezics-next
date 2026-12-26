@@ -568,7 +568,8 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
   ended = true;
   await click(m.realm_members_check_status());
-  expect(host.textContent).toContain(m.realm_members_remove_ended());
+  expect(document.activeElement?.getAttribute('role')).toBe('status');
+  expect(document.activeElement?.textContent).toContain(m.realm_members_remove_ended());
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
   expect(host.textContent).not.toContain('Similar name');
 });

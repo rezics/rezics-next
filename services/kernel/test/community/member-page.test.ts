@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../specs/community-driver.ts';
+import { routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
   createCommunityDriver,
@@ -181,6 +182,32 @@ test.serial(
     expect(afterLeave.items).toEqual([]);
     expect(afterLeave.selected).toMatchObject({ membership: 'none', banState: 'clear' });
 
+    await json(
+      await call('POST', '/v1/grants', fixture.owner, {
+        resource: { route: routeOf(currentRealm.realmId), id: currentRealm.realmId },
+        subject: { kind: 'account', id: fixture.outsider.id },
+        actions: ['realm:manage'],
+        valid: '(,)',
+      }),
+      201,
+    );
+    const expectBanWithheld = async () => {
+      const path = `${memberPath(currentRealm)}?accountId=${fixture.member.id}`;
+      expect(await json(await call('GET', path, fixture.outsider))).toMatchObject({
+        selected: {
+          accountId: fixture.member.id,
+          membership: 'none',
+          banState: 'unknown',
+          actions: {
+            addMember: { state: 'uncertain', reason: 'authority_unavailable' },
+            ban: { state: 'prohibited', reason: 'not_authorized' },
+            unban: { state: 'prohibited', reason: 'not_authorized' },
+          },
+        },
+      });
+    };
+    await expectBanWithheld();
+
     await json(await call('POST', memberPath(currentRealm), fixture.owner, { accountId: fixture.member.id }), 202);
     await driver.settle();
     await worker.stop();
@@ -212,6 +239,7 @@ test.serial(
     expect(afterBan.items).toEqual([]);
     expect(afterBan.selected).toMatchObject({ membership: 'none', banState: 'banned' });
     expect(afterBan.selected.actions.addMember).toMatchObject({ state: 'prohibited', reason: 'already_banned' });
+    await expectBanWithheld();
     expect(afterBan.selected.actions.unban).toMatchObject({
       state: 'available',
       method: 'DELETE',

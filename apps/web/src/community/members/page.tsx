@@ -217,10 +217,11 @@ function MembersView({
     [read],
   );
   const checkingRemoval = removal?.kind === 'accepted' && removal.status === 'checking';
-  const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
   useLayoutEffect(() => {
-    if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
-  }, [removalResult, visit]);
+    // A completed check removes the focused button without changing the workflow ID.
+    if (removal && !checkingRemoval && document.activeElement === document.body && visit.isCurrent())
+      removalNotice.current?.focus();
+  }, [removal, checkingRemoval, visit]);
   const selected = selection?.read;
   const pendingAddition =
     addition &&
@@ -362,7 +363,7 @@ function MembersView({
         ) : null}
       </header>
       {removal?.kind === 'accepted' ? (
-        <ManagementNotice ref={removalNotice} tabIndex={-1}>
+        <ManagementNotice ref={removalNotice} tabIndex={-1} className="scroll-mt-20 scroll-mb-24">
           <p>
             {removal.status === 'ended'
               ? m.realm_members_remove_ended()

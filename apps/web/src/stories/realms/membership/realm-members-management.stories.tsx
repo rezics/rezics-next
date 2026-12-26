@@ -521,8 +521,31 @@ export const AcceptedAdditionWithUnavailableReadback: Story = {
   },
 };
 
+function RemovalRecoveryVisit() {
+  const source = useMemo<RealmMembersSource>(() => {
+    const current = fixture('removal', rows.slice(0, 1));
+    let retryKey: string | undefined;
+    let removed = false;
+    return {
+      ...current,
+      readPage: (address) => (removed ? empty : current).readPage(address),
+      readSelected: (address) => (removed ? empty : current).readSelected(address),
+      removeMember: async ({ accountId, realmId, episode, idempotencyKey }) => {
+        if (!retryKey) {
+          retryKey = idempotencyKey;
+          return { kind: 'unknown' };
+        }
+        if (retryKey !== idempotencyKey) return { kind: 'changed' };
+        removed = true;
+        return { kind: 'accepted', receipt: { accountId, realmId, episode, workflowId: 'removal-workflow' } };
+      },
+    };
+  }, []);
+  return <RealmMembersPage realmId={realmId} source={source} />;
+}
+
 export const RemovalRecovery: Story = {
-  args: { source: fixture('removal') },
+  render: () => <RemovalRecoveryVisit />,
   play: async ({ canvasElement }) => {
     await inspect(canvasElement);
     const canvas = within(canvasElement);
@@ -534,5 +557,11 @@ export const RemovalRecovery: Story = {
     await expect(await page.findByText(m.access_leave_pending())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.thread_authoring_stay() }));
     await expect(retry).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await canvas.findByText(m.realm_members_remove_pending())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_check_status() }));
+    const ended = await canvas.findByText(m.realm_members_remove_ended());
+    await expect(ended.closest('[role="status"]')).toHaveFocus();
+    await expect(canvas.queryByText('account-01')).toBeNull();
   },
 };

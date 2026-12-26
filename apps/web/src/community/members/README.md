@@ -206,4 +206,11 @@ transitions with delayed reads, long names, duplicate names, a sparse page and a
 Inspect Members opens the private route through Community with a session fixture. Distinguish the two Mina
 Lee rows by handle, retry the failed second inspection and cancel the exact removal review. Removal Recovery
 uses a local command double to exercise an unknown result. Back and Escape must offer Stay before dropping
-that retry. Leaving does not cancel a submitted request.
+that retry. Staying lets the manager retry the same request and check the receipt. When the check button
+disappears, restore focus to the result unless the manager moved elsewhere.
+
+The [protected Realm journey](../../../tests/native/protected-realm-members.host.test.ts) starts from the creation
+receipt with two same-name accounts. The creator selects, adds and removes through Members. A separate
+signed-in reader reopens the original ID and reaches the discussion and the Realm title in Your Realms.
+An anonymous document miss is followed by one check for the current browser reader. A miss for that reader
+settles on the ordinary missing page, including when the root started the session read directly.
