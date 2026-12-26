@@ -124,6 +124,9 @@ function readDetail(operationId: string, action = 'knowledge_notebook:read') {
     operationId,
     'x-exposure': exposure,
     'x-action': action,
+    ...(action === 'knowledge_notebook:revise' && {
+      'x-required-actions': [action, 'knowledge_notebook:read'],
+    }),
     'x-resource-types': resourceTypes,
     security: writeSecurity,
   };

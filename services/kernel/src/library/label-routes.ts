@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
@@ -149,6 +150,12 @@ function detail(operation: string, action = 'library_entry:update', write = true
     'x-authority-resource-types': Object.keys(bundledRelease.types),
     security: [{ bearerAuth: [] }],
     ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
+  };
+}
+function consolidationDetail(operation: string, review = false) {
+  return {
+    ...detail(operation, review ? 'library_entry:read' : 'library_entry:update', !review),
+    'x-required-actions': ENTRY_REVIEW_ACTIONS,
   };
 }
 function undoHeader(name: string) {
@@ -483,7 +490,7 @@ export function personalLabelRoutes(
           ...failures(),
         },
         detail: {
-          ...detail('consolidation_review', 'library_entry:read', false),
+          ...consolidationDetail('consolidation_review', true),
           'x-read-only': true,
           description:
             'Pure review of at most 16 explicit assignments, four per page. Also requires library_entry:update. No confirmation or movement is performed.',
@@ -516,7 +523,7 @@ export function personalLabelRoutes(
           ),
           ...failures(),
         },
-        detail: detail('consolidation_confirm'),
+        detail: consolidationDetail('consolidation_confirm'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -537,7 +544,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_apply'),
+        detail: consolidationDetail('consolidation_apply'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -557,7 +564,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id, item: t.Integer({ minimum: 0, maximum: 15 }) }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_retry'),
+        detail: consolidationDetail('consolidation_retry'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -577,7 +584,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_cancel'),
+        detail: consolidationDetail('consolidation_cancel'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);

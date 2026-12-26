@@ -1,3 +1,4 @@
+import { requireEntryReviewer } from './entry-review-admission.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { KernelClock } from '../clock.ts';
@@ -61,15 +62,6 @@ type Dependencies = {
   match: (actor: Actor, source: AniListStored['source']) => Promise<AniListMatch>;
   observe: (actor: Actor, subjectId: string) => Promise<AniListObservation | null>;
 };
-function owner(actor: Actor): AccountActor {
-  if (
-    actor.kind !== 'account' ||
-    !actor.scopes.includes('library_entry:read') ||
-    !actor.scopes.includes('library_entry:update')
-  )
-    throw new GrantDeniedError();
-  return actor;
-}
 /** This is a composition on the installed source, not another upload or native fact store. */
 export function createAniListLabelAdoption(deps: Dependencies) {
   const runner = createLibraryCommandRunner(deps);
@@ -84,7 +76,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     input: unknown,
     transform: (row: AniListStored) => AniListStored,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       route = requireRoute(account.accountId);
     const result = await runner.ownAccount(
       actor,
@@ -127,7 +119,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     return result.value;
   }
   async function reviewLabels(actor: Actor, id: string, ordinal: number, input: AniListLabelReviewInput, key: string) {
-    const account = owner(actor);
+    const account = requireEntryReviewer(actor);
     if (
       input.selections.some((v) => typeof v.key !== 'string' || v.key.length > 4096) ||
       !Number.isInteger(ordinal) ||
@@ -213,7 +205,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     confirmations: { ordinal: number; reviewId: string }[],
     signal?: AbortSignal,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       deadline = deadlineFor(20_000);
     if (
       !confirmations.length ||

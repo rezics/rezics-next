@@ -1,5 +1,10 @@
 import { defineOperationDescriptors } from './catalogue.ts';
 
+export const LIBRARY_CONTINUE_PROGRESS = Object.freeze({
+  group: 'reading_progress',
+  clientAction: 'progress_session:list',
+});
+
 export const LIBRARY_OPERATION_DECLARATIONS = defineOperationDescriptors([
   {
     operationId: 'progress_session.record',
@@ -26,6 +31,8 @@ export const LIBRARY_OPERATION_DECLARATIONS = defineOperationDescriptors([
     audience: 'account',
     security: [{ scheme: 'bearerAuth' }],
     exposure: 'gate:personal_library',
+    requiredActions: ['library_entry:list', LIBRARY_CONTINUE_PROGRESS.clientAction],
+    requiredExposures: ['gate:personal_library', `gate:${LIBRARY_CONTINUE_PROGRESS.group}`],
     resourceTypes: [],
     contracts: {
       query: 'library.continue.query',

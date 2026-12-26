@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { readAccount, admitGroup } from './access-port.ts';
@@ -193,8 +194,7 @@ export function createLabelConsolidationReview(deps: {
     if (
       actor.kind !== 'account' ||
       routeOf(actor.accountId) === null ||
-      !actor.scopes.includes('library_entry:read') ||
-      !actor.scopes.includes('library_entry:update')
+      !ENTRY_REVIEW_ACTIONS.every((action) => actor.scopes.includes(action))
     )
       throw new GrantDeniedError();
     const account = actor;

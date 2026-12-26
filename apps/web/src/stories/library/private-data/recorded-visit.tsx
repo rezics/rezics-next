@@ -8,7 +8,13 @@ import { PrivateLibraryExportPage } from '../../../library/private-export/page';
 import { LibraryExportPortContext } from '../../../library/private-export/port';
 import { exportRecording, recordedExportPort } from '../../../library/private-export/recording';
 
-export const admitted = ['personal_library', 'library_portability', 'reading_progress', 'collections'];
+export const admitted = [
+  'personal_library',
+  'library_portability',
+  'library_export.create',
+  'reading_progress',
+  'collections',
+];
 
 export function RecordedVisit({
   failSave = false,

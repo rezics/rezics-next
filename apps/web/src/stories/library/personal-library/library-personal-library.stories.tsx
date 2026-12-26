@@ -30,7 +30,10 @@ const meta = {
   title: 'Library/Personal Library/Shelf Workflows',
   id: 'patterns-library-personal-library',
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
-  parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress', 'collections'] },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'reading_progress', 'library_continue.list', 'collections'],
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -621,7 +624,14 @@ export const SelectedLabelPartialOutcomes: Story = {
   ...selectionExample(),
   name: 'Selected entries, label assignment partly unknown',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_continue.list',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+    ],
   },
   beforeEach: selectedLabelResponses,
   play: applySelectedLabel,
@@ -631,7 +641,14 @@ export const SelectedLabelUnknownRecovered: Story = {
   ...selectionExample(),
   name: 'Selected entries, exact label assignment recovered',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_continue.list',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+    ],
   },
   beforeEach: selectedLabelResponses,
   play: async (context) => {

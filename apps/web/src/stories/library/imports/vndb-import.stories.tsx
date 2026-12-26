@@ -287,7 +287,9 @@ function prepareCatalogue() {
   return cataloguePreviews({ [VNDB_LIFECYCLE_TARGET]: reviewMedia[0]!, [reviewMedia[1]!.id]: reviewMedia[1]! });
 }
 export const CatalogueReview: Story = {
-  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  parameters: {
+    admitted: ['personal_library', 'library_portability', 'library_vndb.preview', 'reading_progress', 'collections'],
+  },
   args: { scenario: 'catalogue' },
 };
 export const Upload: Story = { args: { scenario: 'upload' } };

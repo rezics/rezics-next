@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createShelfTitlePreparation } from './shelf-title-maintenance.ts';
@@ -43,7 +44,7 @@ import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
 import { AvatarSummarySchema } from '../content/schemas.ts';
 import { readWorkAudience } from './work-audience.ts';
-import { readFollowedLibraryRecords } from './followed-library-records.ts';
+import { followedRecordRequirements, readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
   LibraryEntryInvalidError,
@@ -924,6 +925,9 @@ function personalDetail(operationId: string, action: string) {
     'x-authority-resource-types': Object.keys(bundledRelease.types),
   };
 }
+function correctionDetail(operationId: string) {
+  return { ...personalDetail(operationId, 'library_entry:update'), 'x-required-actions': ENTRY_REVIEW_ACTIONS };
+}
 async function personalCommand<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await command(run);
@@ -1276,7 +1280,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           ...failures(),
           409: problemSchema('library_entry_annotation_correction_limit'),
         },
-        detail: personalDetail('library_entry_annotation_correction.create', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.create'),
       },
       async ({ actor, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1325,7 +1329,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.confirm_item', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.confirm_item'),
       },
       async ({ actor, params, body, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1361,7 +1365,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.cancel', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.cancel'),
       },
       async ({ actor, params, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1507,7 +1511,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           ),
           ...shelfFailures(),
         },
-        detail: { ...detail('library_record.followed', 'follow:list'), 'x-private-response': true },
+        detail: {
+          ...detail('library_record.followed', 'follow:list'),
+          ...followedRecordRequirements,
+          'x-private-response': true,
+        },
       },
       async ({ actor, admission, job, query, request, set }) => {
         const owner = account(actor);

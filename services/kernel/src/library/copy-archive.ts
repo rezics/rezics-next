@@ -65,6 +65,14 @@ export type CopyArchiveDependencies = {
   routeKey: Uint8Array;
   clock?: KernelClock;
 };
+export const copyArchiveGate = { group: 'personal_library', clientAction: 'copy:list' } as const;
+export const copyArchiveProgressGate = 'reading_progress';
+type ProgressAction = 'progress_session:read' | 'progress_session:create' | 'progress_session:update';
+
+export function copyArchiveProgressActions(action: ProgressAction) {
+  return action === 'progress_session:create' ? [action, 'progress_session:read', 'progress_session:update'] : [action];
+}
+
 export function copyArchiveAuthorityTypes() {
   return memoizedValue(copyArchiveAuthorityTypes, () => Object.keys(bundledRelease.types));
 }
@@ -367,14 +375,15 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     observeArchiveSubject(actor, subjectId, readLibraryProfileSourceObservation);
   function owner(actor: Actor) {
     if (actor.kind !== 'account') throw new ProblemError('authentication_required');
-    if (routeOf(actor.accountId) === null || !actor.scopes.includes('copy:list')) throw new ProblemError('forbidden');
+    if (routeOf(actor.accountId) === null || !actor.scopes.includes(copyArchiveGate.clientAction))
+      throw new ProblemError('forbidden');
     return actor;
   }
   async function operation<T>(
     actor: Actor,
     signal: AbortSignal | undefined,
     body: (tx: OperationalTransaction, route: number, accountId: string, now: number) => Promise<T>,
-    progressAction?: 'progress_session:read' | 'progress_session:create' | 'progress_session:update',
+    progressAction?: ProgressAction,
   ) {
     const a = owner(actor),
       route = routeOf(a.accountId)!;
@@ -382,22 +391,18 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
       pool: deps.pool,
       access: () => deps.access,
       actor,
-      group: 'personal_library',
-      clientAction: 'copy:list',
+      ...copyArchiveGate,
       deadline: deadlineFor(5000),
       clock,
     });
     if (progressAction) {
-      const requiredScopes =
-        progressAction === 'progress_session:create'
-          ? ['progress_session:read', 'progress_session:create', 'progress_session:update']
-          : [progressAction];
-      for (const scope of requiredScopes) if (!a.scopes.includes(scope)) throw new ProblemError('forbidden');
+      if (!copyArchiveProgressActions(progressAction).every((scope) => a.scopes.includes(scope)))
+        throw new ProblemError('forbidden');
       await admitGroup({
         pool: deps.pool,
         access: () => deps.access,
         actor,
-        group: 'reading_progress',
+        group: copyArchiveProgressGate,
         clientAction: progressAction,
         deadline: deadlineFor(5000),
         clock,
@@ -406,7 +411,7 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     const authorization = await accessCommandAuthorization(
       deps.access,
       a,
-      progressAction ?? 'copy:list',
+      progressAction ?? copyArchiveGate.clientAction,
       { route, id: a.accountId },
       { pool: deps.pool, deadline: deadlineFor(5000) },
       () => new ProblemError('forbidden'),

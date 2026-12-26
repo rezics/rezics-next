@@ -9,7 +9,13 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import { createLibraryExport, exportAuthorityTypes, type LibraryExportDependencies } from './library-export.ts';
+import {
+  createLibraryExport,
+  exportAuthorityTypes,
+  libraryExportActions,
+  libraryExportGroups,
+  type LibraryExportDependencies,
+} from './library-export.ts';
 import { exportSections } from './library-export-format.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -345,7 +351,9 @@ function requestSignal(request: Request, signal?: AbortSignal) {
 function detail(operationId: string, write = false) {
   return {
     operationId,
-    'x-action': 'library_entry:list',
+    'x-action': libraryExportActions[0],
+    'x-required-actions': libraryExportActions,
+    'x-required-exposures': ['gate:library_portability', ...libraryExportGroups.map(([group]) => `gate:${group}`)],
     'x-exposure': 'gate:library_portability',
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': exportAuthorityTypes(),

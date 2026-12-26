@@ -102,8 +102,8 @@ async function read(token?: string, scopedOperations: readonly string[] = []): P
     deadline: Date.now() + 15_000,
     clock: () => new Date(now),
   });
-  const visibleGroups = visible.flatMap((operation) =>
-    operation.exposure.startsWith('gate:') ? [operation.exposure.slice(5)] : [],
+  const visibleGroups = visible.flatMap(({ exposure, requiredExposures }) =>
+    (requiredExposures ?? [exposure]).flatMap((token) => (token.startsWith('gate:') ? [token.slice(5)] : [])),
   );
   const journeys = visible.flatMap(({ operationId }) =>
     ['commerce_sale.list', ...publicJourneys].includes(operationId) ? [operationId] : [],
@@ -302,7 +302,7 @@ test('Knowledge collaboration distinguishes the platform grant from the exact re
   }
 });
 
-test('Library status and label controls receive exact mounted operations only for a scoped viewer of an admitted group', async () => {
+test('An open Library advertises only the exact control operations covered by each credential', async () => {
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:read', 'library_entry:list']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:update']);
   const deleteOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:delete']);
@@ -320,14 +320,18 @@ test('Library status and label controls receive exact mounted operations only fo
   try {
     await read();
     await read(await bearer(ordinaryId, undefined, ['exposure:read']));
-    await read(readOnly, [
+    const readOperations = [
+      'library_operation.get',
+      'library_operation.outcomes',
+      'library_entry_annotation_correction.read',
       'library_label.assignment_list',
       'library_label.list',
       'library_entry_state_history.list',
       'library_entry_state_history.review',
-    ]);
-    await read(deleteOnly, ['library_entry.delete']);
-    await read(writeOnly, [
+    ];
+    const writeOperations = [
+      'library_operation.preview',
+      'library_operation.confirm',
       'library_entry.restore',
       'library_entry_state_history.restore',
       'library_label.assign',
@@ -335,6 +339,22 @@ test('Library status and label controls receive exact mounted operations only fo
       'library_label.delete',
       'library_label.rename',
       'library_label.unassign',
+    ];
+    await read(readOnly, readOperations);
+    await read(deleteOnly, ['library_entry.delete']);
+    await read(writeOnly, writeOperations);
+    const all = await bearer(ordinaryId, undefined, [
+      'exposure:read',
+      'library_entry:list',
+      'library_entry:read',
+      'library_entry:update',
+    ]);
+    await read(all, [
+      ...readOperations,
+      ...writeOperations,
+      'library_entry_annotation_correction.create',
+      'library_entry_annotation_correction.confirm_item',
+      'library_entry_annotation_correction.cancel',
     ]);
   } finally {
     now = new Date(instant);

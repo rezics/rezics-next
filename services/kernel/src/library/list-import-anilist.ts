@@ -1,3 +1,4 @@
+import { requireEntryReviewer } from './entry-review-admission.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
@@ -407,15 +408,6 @@ export function anilistMetadataProposals(row: AniListRow): EntryImportMetadataPr
   };
   return { note, priority, privacy, sourceCreated: timestamp('createdAt'), sourceUpdated: timestamp('updatedAt') };
 }
-function owner(actor: Actor): AccountActor {
-  if (
-    actor.kind !== 'account' ||
-    !actor.scopes.includes('library_entry:update') ||
-    !actor.scopes.includes('library_entry:read')
-  )
-    throw new GrantDeniedError();
-  return actor;
-}
 
 /** This source composes existing account, identifier, profile and entry commands; it has no scheduler. */
 export function createAniListImport(deps: Dependencies) {
@@ -439,7 +431,7 @@ export function createAniListImport(deps: Dependencies) {
     deadline: number,
     body: (client: PoolClient, account: AccountActor) => Promise<T>,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       route = requireRoute(account.accountId);
     const check = await accessCheck(
       access,
@@ -585,7 +577,7 @@ export function createAniListImport(deps: Dependencies) {
     input: unknown,
     change: (stored: Stored, fence?: { cancelled: boolean }) => Stored,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       route = requireRoute(account.accountId);
     return runner.ownAccount(
       actor,
@@ -706,7 +698,7 @@ export function createAniListImport(deps: Dependencies) {
     });
   }
   async function preview(actor: Actor, upload: string, scoreFormat: string | undefined, key: string) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       parsed = parseAniList(upload, scoreFormat);
     const result = await runner.ownAccount(
       actor,
@@ -823,7 +815,7 @@ export function createAniListImport(deps: Dependencies) {
     if (input.fields.some((field) => !field.isWellFormed() || field.includes('\0'))) throw new AniListInputError();
     if (input.skip && (input.progress || input.score)) throw new AniListInputError();
     const deadline = deadlineFor(5000),
-      account = owner(actor),
+      account = requireEntryReviewer(actor),
       stored = await load(actor, id, ordinal, deadline);
     const matching = await match(actor, stored.source, deadline);
     const selected = input.subjectId ?? (matching.state === 'matched' ? matching.candidates[0] : undefined);
@@ -995,7 +987,7 @@ export function createAniListImport(deps: Dependencies) {
     provider: 'anilist',
     native: personalEntries,
     async prepareReview({ actor, id, ordinal, sourceReviewToken, key }) {
-      const account = owner(actor),
+      const account = requireEntryReviewer(actor),
         stored = await load(actor, id, ordinal),
         review = stored.review;
       if (
@@ -1051,7 +1043,7 @@ export function createAniListImport(deps: Dependencies) {
       const stored = await load(actor, id, ordinal),
         metadata = stored.metadataReviews?.find((item) => item.token === reviewToken);
       if (!metadata || !stored.review) throw new LibraryConflictError();
-      const account = owner(actor),
+      const account = requireEntryReviewer(actor),
         personal = await personalEntries.readPersonalEntry(actor, metadata.subjectId),
         profileDigest = await currentMetadataProfileDigest(
           actor,
@@ -1169,7 +1161,7 @@ export function createAniListImport(deps: Dependencies) {
         const stored = await load(actor, id, ordinal);
         if (!(await metadataCurrent(actor, stored, metadata))) throw new LibraryConflictError();
         return async (tx) => {
-          const account = owner(actor),
+          const account = requireEntryReviewer(actor),
             route = requireRoute(account.accountId),
             args = [route, account.accountId, id];
           const header = (
@@ -1250,7 +1242,7 @@ export function createAniListImport(deps: Dependencies) {
     confirmations: { ordinal: number; reviewId: string; confirmNativeVoteEffects?: true }[],
     signal?: AbortSignal,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       outcomes: AniListOutcome[] = [],
       deadline = deadlineFor(20_000);
     for (const confirmation of confirmations) {
@@ -1561,7 +1553,7 @@ export function createAniListImport(deps: Dependencies) {
     return {
       identity,
       assert: async (tx) => {
-        const account = owner(actor),
+        const account = requireEntryReviewer(actor),
           route = requireRoute(account.accountId),
           header = (
             await tx.query<{ payload: Header }>(
@@ -1626,7 +1618,7 @@ export function createAniListImport(deps: Dependencies) {
   }
   async function reviewConsumptionDates(actor: Actor, id: string, input: AniListDateReviewInput, key: string) {
     const deadline = deadlineFor(5000);
-    owner(actor);
+    requireEntryReviewer(actor);
     const stored = await load(actor, id, input.ordinal, deadline),
       sourceReview = stored.review;
     if (
@@ -1763,7 +1755,7 @@ export function createAniListImport(deps: Dependencies) {
       new Set(input.rows.map((row) => row.ordinal)).size !== input.rows.length
     )
       throw new AniListInputError();
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       selected = input.rows,
       deadline = deadlineFor(20_000);
     const result = await applyImportConsumptionDateRows(
@@ -1872,7 +1864,7 @@ export function createAniListImport(deps: Dependencies) {
     return { importId: id, outcomes, complete: result.complete };
   }
   async function cancel(actor: Actor, id: string, key: string, remove = false) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       route = requireRoute(account.accountId);
     await runner.ownAccount(
       actor,
