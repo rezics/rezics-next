@@ -14,7 +14,12 @@ import { useReplyParentNavigation } from './conversation-branches';
 
 export type ReplyParents = ReadonlyMap<
   string,
-  Pick<ThreadPost, 'id' | 'availability'> & { authorId?: string; body?: ThreadPost['body']; revisionId?: string }
+  Pick<ThreadPost, 'id' | 'availability'> & {
+    authorId?: string;
+    publishedByDelegate?: true;
+    body?: ThreadPost['body'];
+    revisionId?: string;
+  }
 >;
 
 type ParentView = { open: boolean; result: { state: 'idle' | 'loading' } | ReplyParentResult };
@@ -227,6 +232,7 @@ export function ReplyContext({
         </span>
         <bdi id={targetAuthor} className="truncate font-semibold">
           <ParentAuthor author={author} peers={authors} link={false} />
+          {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
         </bdi>
       </a>
     );
@@ -244,6 +250,7 @@ export function ReplyContext({
           <span className="sr-only">{label}</span>
           <span className="max-w-[50%] shrink-0 truncate font-medium text-primary">
             <ParentAuthor author={author} peers={authors} link={false} />
+            {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
           </span>
           {excerpt ? <bdi className="truncate">{excerpt}</bdi> : null}
         </a>
@@ -267,6 +274,7 @@ export function ReplyContext({
         ) : (
           <span>{label}</span>
         )}
+        {disclosed && parent.publishedByDelegate && <span>{m.publishing_byline()}</span>}
         {disclosed ? (
           <ParentAuthor
             peers={authors}
@@ -352,6 +360,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
             <>
               <p className="font-medium">
                 <ParentAuthor author={result.author} />
+                {result.publishedByDelegate && <span>{m.publishing_byline()}</span>}
               </p>
               {result.excerpt ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{result.excerpt}</p> : null}
               <p className="text-xs">

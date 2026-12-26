@@ -21,6 +21,7 @@ type DiscussionRow = {
   title: string | null;
   question?: true;
   authorId: string;
+  publishedByDelegate?: true;
   createdAt: string;
   excerpt: string;
   revisionId?: string;
@@ -90,6 +91,7 @@ function projectDiscussion(value: unknown, questionsOnly: boolean): DiscussionRo
     title: value.title,
     ...(available && value.question === true ? { question: true as const } : {}),
     authorId: value.authorId,
+    ...(available && value.publishedByDelegate === true ? { publishedByDelegate: true as const } : {}),
     createdAt: value.createdAt,
     ...(available && typeof revisionId === 'string' && id.test(revisionId) ? { revisionId } : {}),
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',

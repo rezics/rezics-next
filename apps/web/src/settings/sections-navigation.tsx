@@ -10,6 +10,7 @@ import {
   Radio,
   Search,
   ShieldCheck,
+  UsersRound,
 } from 'lucide-react';
 import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
@@ -29,6 +30,7 @@ const destinations = {
   'public-activity': { group: 'visibility', icon: Eye },
   privacy: { group: 'visibility', icon: LockKeyhole },
   account: { group: 'account', icon: ShieldCheck },
+  publishing: { group: 'account', icon: UsersRound },
   verification: { group: 'account', icon: BadgeCheck },
 } as const;
 
@@ -75,6 +77,7 @@ export function settingsSections({
     { id: 'public-activity', label: m.settings_public_activity_heading() },
     ...(collections || recordDefaults ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
     { id: 'account', label: m.settings_account_heading() },
+    { id: 'publishing', label: m.publishing_heading() },
     ...(verification ? [{ id: 'verification' as const, label: m.settings_verification_heading() }] : []),
   ];
 }

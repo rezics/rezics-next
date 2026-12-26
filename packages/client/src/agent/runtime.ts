@@ -37,7 +37,7 @@ type Access = 'local' | 'read' | 'private' | 'draft' | 'publish' | 'discard';
 export interface AgentOptions {
   origin?: string;
   accountId?: string;
-  token?: string;
+  token?: string | (() => Promise<string>);
   access?: 'read' | 'draft' | 'publish';
   allowDiscard?: boolean;
   fetch?: typeof fetch;
@@ -108,13 +108,21 @@ function connect(address: string, options: AgentOptions) {
   )
     throw new AgentError('Expected an HTTPS Kernel origin or a loopback development origin.');
   const transport = options.fetch ?? globalThis.fetch;
+  const token = options.token;
   return createKernelClient(url.origin, {
-    ...(options.token ? { headers: { authorization: 'Bearer ' + options.token } } : {}),
-    fetch: ((input, init) => {
+    ...(typeof token === 'string' && token ? { headers: { authorization: 'Bearer ' + token } } : {}),
+    fetch: (async (input, init) => {
       const target = new URL(input instanceof Request ? input.url : String(input));
       if (target.origin !== url.origin) throw new AgentError('Unexpected origin.');
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      if (typeof token === 'function') {
+        const value = await token();
+        if (!value) throw new AgentError('Account authentication required.');
+        headers.set('authorization', 'Bearer ' + value);
+      }
       return transport(input, {
         ...init,
+        headers,
         cache: 'no-store',
         redirect: 'error',
         credentials: 'omit',

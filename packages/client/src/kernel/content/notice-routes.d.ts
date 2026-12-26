@@ -510,6 +510,7 @@ export declare function noticeRoutes(app: ReturnType<typeof createApp>, dependen
                                         state: "available" | "withheld";
                                         threadId: string | null;
                                         postId: string | null;
+                                        publishedByDelegate?: true;
                                         boardId: string | null;
                                         threadTitle: string | null;
                                         boardTitle: string | null;
@@ -702,6 +703,7 @@ export declare function noticeRoutes(app: ReturnType<typeof createApp>, dependen
                                             state: "available" | "withheld";
                                             threadId: string | null;
                                             postId: string | null;
+                                            publishedByDelegate?: true;
                                             boardId: string | null;
                                             threadTitle: string | null;
                                             boardTitle: string | null;

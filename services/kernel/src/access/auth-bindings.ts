@@ -129,6 +129,9 @@ function translate(account: Account | null, mode: ReadMode = 'open'): AccessAcco
     state: account.state,
     authnEpoch: floor(account.minimumAuthnEpoch),
     automated: account.operatorAccountId !== null,
+    ...(account.operatorAccountId !== null && account.operatorVersion !== undefined
+      ? { operatorVersion: account.operatorVersion }
+      : {}),
     fenced: account.fenced,
   };
 }

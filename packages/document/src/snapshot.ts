@@ -321,7 +321,11 @@ export function normalizeDocument(snapshot: DocumentSnapshot): DocumentSnapshot 
 }
 
 /** Each line becomes a paragraph; a trailing newline remains a final empty paragraph. */
-export function fromPlainText(text: string, profile: DocumentProfile = 'text'): DocumentSnapshot {
+export function fromPlainText(
+  text: string,
+  profile: DocumentProfile = 'text',
+  generateId?: () => string,
+): DocumentSnapshot {
   const content: DocumentNode[] = text
     .replace(/\r\n?/g, '\n')
     .split('\n')
@@ -332,7 +336,7 @@ export function fromPlainText(text: string, profile: DocumentProfile = 'text'): 
   return normalizeDocument({
     version: documentVersion,
     profile,
-    doc: withDocumentIds({ type: 'doc', content }),
+    doc: withDocumentIds({ type: 'doc', content }, generateId),
   });
 }
 

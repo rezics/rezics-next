@@ -191,6 +191,11 @@ hundreds of replies. A reader opens one critique directly, reads its parent for 
 later returns to that part of the thread. The feed helps them find the conversation. The thread keeps
 the exchange understandable as new replies arrive.
 
+**Run a shared account.** The workshop has two editors and a weekly announcement bot. Each can
+[publish for the workshop](products/community/posts.md#publish-for-another-account) with separate
+credentials and limits. A reader can reply in a [connected Telegram group](../services/bot/README.md)
+and continue the same discussion on the website.
+
 **Share a ranking.** A writer adds a [tier list](../apps/web/src/threads/subject-boards/README.md) to a Post.
 They choose characters from a game, give two forms of a character different pictures, and move them between
 tiers. A reader can rank the same cast in a reply, compare placements or save a reusable

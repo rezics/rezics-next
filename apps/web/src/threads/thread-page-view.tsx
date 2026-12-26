@@ -1504,6 +1504,7 @@ export function ThreadReadingPost({
           size={target.kind === 'thread' ? 'default' : 'sm'}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
+          publishedByDelegate={post.availability === 'available' && post.publishedByDelegate}
           now={now}
           showAuthor={authors !== null && authorId !== undefined}
           className="min-h-8 min-w-0 flex-1 basis-40"

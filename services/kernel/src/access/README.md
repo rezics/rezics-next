@@ -671,6 +671,33 @@ unavailability and denial identity, cause logging and rollback, and exercises a 
 the HTTP application. `test/access/unavailable-not-denied.test.ts` retains authentication and native
 permission failure coverage.
 
+## Publishing grants
+
+[Shared publishing](../../../../docs/accounts.md#shared-publishing) extends `access.principal_assignment`.
+A non-null `publishing_place_id` identifies a scoped assignment. The assignment's immutable key, native
+temporal range and revocation trigger remain authoritative. Generic assignment lookups, including
+bearer issuance, permission preparation, durable initiators and organization speakers, exclude scoped rows.
+Existing erasure locators cover both account operands. Claim records one timestamp on an unrevoked pending
+grant. The raw pairing challenge never enters the assignment, receipt or event.
+
+The owner lists, creates and revokes under `/v1/accounts/:accountId/publishing-grants`. Authenticated
+recipients can inspect only an exact grant. A pairing claim requires a direct automated recipient, the
+same recipient version and the private challenge within 15 minutes. All mutations require an idempotency
+key. Readers check the active accounts on their own routes and compare operator relation versions.
+Temporary recipient suspension blocks use while leaving an unexpired grant visible and revocable
+by the owner. An operator version mismatch permanently ends the grant.
+The owner page uses the partial publishing index, a descending UUID cursor, at most 50 results and
+one lookahead row. Its recipient projection performs at most 51 full account key probes.
+An organization invitation adds one exact native membership probe for an individual read or use.
+
+`publishing-principal.ts` binds this evidence to one command attempt and a closed creation manifest.
+Only the declared discussion action on its exact parent and the corresponding public Realm checks
+may consume it. Both accounts contribute to the permission formula and the existing evidence deadline
+bounds use. A successful authorization records the assignment with the original executor's private
+write basis. [Content](../content/README.md) owns destination visibility, provenance on the public
+projection, posting limits and author ownership. A Telegram deployment and a local agent use the
+same [contract](../../../../packages/client/README.md#publish-for-a-shared-account).
+
 ## Accounts
 
 ### Account graph agents

@@ -79,6 +79,8 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
             m.proposal_recovery_title(),
           ]
         : [];
+    case 'publishing':
+      return [m.publishing_give(), m.publishing_use(), m.publishing_bot()];
     case 'verification':
       return [];
   }

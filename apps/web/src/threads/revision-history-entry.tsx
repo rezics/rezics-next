@@ -76,6 +76,7 @@ export function RevisionEntry({
           </a>
         </ContentItemHeading>
         <Byline
+          publishedByDelegate={revision.publishedByDelegate}
           author={authors?.[revision.authorId]}
           createdAt={revision.revisedAt ?? revision.createdAt}
           now={now}

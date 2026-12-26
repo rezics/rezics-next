@@ -73,7 +73,10 @@ function notice(id: string, unread = true, accountId = 'alice'): InboxNotice {
 
 test('closed Inbox pages bind viewer, selection and owner-admitted page actions', () => {
   const items = [notice('newest'), notice('older', false)];
+  items[0]!.target!.publishedByDelegate = true;
   const page = decodeInboxPage(nativeInboxEnvelope(items, null, 'alice', 'all'), 'alice');
+  expect(page.items[0]?.target?.publishedByDelegate).toBe(true);
+  expect(page.items[1]?.target).not.toHaveProperty('publishedByDelegate');
   expect(page.viewer).toEqual({ accountId: 'alice' });
   expect(page.selection).toBe('all');
   expect(page.actions.markSeen).toEqual({

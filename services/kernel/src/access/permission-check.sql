@@ -55,7 +55,7 @@ WITH input AS MATERIALIZED (
       -- differently ordered discovery indexes over the same columns. Check the
       -- assignee and interval after this unique-key seek.
       SELECT p.assigned_actor_id, p.valid FROM access.principal_assignment p
-      WHERE ROW(p.route, p.principal_id, p.request_id)
+      WHERE p.publishing_place_id IS NULL AND ROW(p.route, p.principal_id, p.request_id)
             >= ROW(i.assignment_route, i.principal_id, i.assignment_request_id)
         AND ROW(p.route, p.principal_id, p.request_id)
             <= ROW(i.assignment_route, i.principal_id, i.assignment_request_id)

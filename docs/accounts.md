@@ -525,6 +525,35 @@ Keep account, operator, credential, client and grant distinct. The website and i
 consent within their registered ceilings. Each Launcher session needs explicit approval. Third-party clients
 require explicit consent and can be revoked. A client or signed-in identity confers no resource grant.
 
+### Shared publishing
+
+An account can have several contributors. An owner grants publishing access to an individual Actor,
+a specific organization role or an automated Actor. The contributor always signs in with its own
+credentials. The author account owns the published content. Public attribution includes a delegate
+marker. Private command evidence retains the actual executor, client and assignment reference.
+
+Each grant names one publication place and permits starting discussions, replying or both. A grant
+limited to one Thread only permits replies. Grants expire within 366 days. Revocation affects new
+actions, including queued work at its next attempt. It leaves earlier Posts intact. An organization
+recipient is the exact current role, so an owner and a member can have different permissions.
+Each assignment stands on its own. Ending one grant leaves others in force.
+
+A publishing reference selects an assignment for one Content command. It cannot open a session,
+issue an assignment bearer, transfer account management or authorize another grant. The executor
+needs the relevant client scope. Both the public author and the executor must pass the live posting
+policy. A direct automated recipient requires review of its operator. A change to the operator
+relationship of either Actor invalidates the assignment. Telegram adds a private one-time pairing
+step before enabling the selected automated Actor.
+
+Keep software identity in the semantic graph. An automated Actor's `schema:SoftwareApplication`
+Subject can describe the software. A `rezics:clientOf` statement relates a software Subject to
+a [platform](subject-pages.md#browse-a-distribution-platform). A public entry, verified identity,
+OAuth client registration or Telegram membership alone grants no publishing authority.
+
+[Give and use access](products/community/posts.md#publish-for-another-account) ·
+[Access contracts](../services/kernel/src/access/README.md#publishing-grants) ·
+[Automated publisher setup](../packages/client/README.md#automated-publisher-setup)
+
 ### Sign in with REZICS
 
 From the [Account home](../apps/auth/README.md#account-home) open Security to check credentials, sessions,
@@ -659,7 +688,8 @@ retry. A nonempty Security reduction likewise binds reviewed intent or refuses a
 retains its meaning. Operated principals and pending reductions keep their existing restrictions. Browser leases
 fence browser work only; native preparation and command admission remain authoritative.
 
-The verified token selects actor, client and optional delegating principal; JSON cannot select another identity.
+The verified token selects the authenticated actor, client and any general delegating principal.
+A publishing command can select a different public author only through a scoped assignment.
 A principal creates an assignment binding actor and validity. Its canonical reference is
 `urn:rezics:request:<principal-uuid>:<request-uuid>`. Attribution identifies actor, third-party client, delegator
 when present and the native operator marking for automation. Delegation does not impersonate the principal.

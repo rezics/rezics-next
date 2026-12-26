@@ -162,6 +162,7 @@ export type FeedParentContext =
             id: string;
             revisionId: string;
             createdAt: string;
+            publishedByDelegate?: true;
             author: Readonly<{ id: string; displayName: string | null; handle: string | null }> | null;
             excerpt: string | null;
             language: string | null;
@@ -175,6 +176,7 @@ export type FeedPostPhoto = Readonly<{ image: DocumentImagePresentation; alt: st
 export type FeedContentSummary = {
   photos?: readonly FeedPostPhoto[];
   author?: FeedAuthor;
+  publishedByDelegate?: true;
   excerpt?: string;
   reviewContext?: FeedReviewContext;
   conversationActivity?: FeedConversationActivity;
@@ -184,7 +186,7 @@ export type FeedContentSummary = {
   reactionAdvice?: FeedReactionAdvice;
 };
 
-export type FeedDiscoveryReviewSummary = Omit<FeedContentSummary, 'author'> & {
+export type FeedDiscoveryReviewSummary = Omit<FeedContentSummary, 'author' | 'publishedByDelegate'> & {
   id: string;
   kind: 'review';
   title: string | null;

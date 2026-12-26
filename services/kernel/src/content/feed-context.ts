@@ -407,6 +407,7 @@ function parentContext(
       id: parent.id,
       revisionId: parent.revisionId,
       createdAt: parent.createdAt,
+      ...(parent.publishedByDelegate ? { publishedByDelegate: true } : {}),
       author: parentAuthor('authorId' in parent ? parent.authorId : null, owners.accounts),
       excerpt: boundedExcerpt(presentation.excerpt),
       language: presentation.language,

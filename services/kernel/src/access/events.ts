@@ -209,6 +209,7 @@ export function ACCESS_EVENTS() {
         'com.rezics.access.role-grant.create.v1': roleGrant,
         'com.rezics.access.role-grant.change.v1': roleGrant,
         'com.rezics.access.role-grant.revoke.v1': roleGrant,
+        'com.rezics.access.assignment.claim.v1': assignment,
         'com.rezics.access.assignment.create.v1': assignment,
         'com.rezics.access.assignment.revoke.v1': assignment,
         'com.rezics.access.governance.bootstrapped.v1': Type.Object(

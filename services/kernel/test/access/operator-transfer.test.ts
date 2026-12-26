@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import type { AccountOperation, WorkflowResponsibility } from '@rezics/auth';
 import { createPool } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { nativeFixture } from './native-account-bindings-fixture.ts';
+import { calculateJwkThumbprint, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { PUBLISHER_CLIENT_ID, PUBLISHER_KEY_PREFIX, PUBLISHER_SCOPES } from '@rezics/auth-contract';
+import { claimPublishingGrant } from '../../src/access/publishing-grants.ts';
+import { readAssignment } from '../../src/access/delegation-read.ts';
+import { cookies, issuer, nativeFixture } from './native-account-bindings-fixture.ts';
+import { publishingFixture } from './publishing-fixture.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 pool.options.max = 1;
@@ -475,3 +480,69 @@ test('either revoked authority preserves both holds until authorized cancellatio
     });
   }
 }, 60000);
+
+test('a claimed publisher is isolated from bearer delegation and cannot survive operator transfer', async () => {
+  const publishing = await publishingFixture(fixture);
+  const bot = await automated('scoped-publisher');
+  const previous = await responsibility(bot.accountId);
+  const keys = await generateKeyPair('ES256');
+  const publicKey = await exportJWK(keys.publicKey);
+  const kid = PUBLISHER_KEY_PREFIX + previous.version + '-' + (await calculateJwkThumbprint(publicKey));
+  const effect = { subjectAccountId: bot.accountId, key: key('publisher-key'), headers: source.headers };
+  const auth = fixture.host.service.internal;
+  const { effectRef } = await auth.stageCredentialEffect({
+    ...effect,
+    credential: { kind: 'key', kid, publicJwk: { ...publicKey, kid, alg: 'ES256' } },
+  });
+  const { reference } = await auth.approveCredentialEffect({ ...effect, effectRef });
+  await auth.applyCredentialEffect({ ...effect, effectRef, authorization: reference });
+
+  const login = async (client = PUBLISHER_CLIENT_ID, scope: readonly string[] = PUBLISHER_SCOPES) =>
+    fixture.request('/signin/key', {
+      account_id: bot.accountId,
+      client_id: client,
+      scope,
+      assertion: await new SignJWT({})
+        .setProtectedHeader({ alg: 'ES256', kid })
+        .setIssuer(bot.accountId)
+        .setSubject(bot.accountId)
+        .setAudience(issuer + '/token')
+        .setIssuedAt()
+        .setExpirationTime('45s')
+        .setJti(randomUUID())
+        .sign(keys.privateKey),
+    });
+  expect((await login('ordinary-test-client', ['subject:create'])).ok).toBe(false);
+  const signed = await login();
+  expect(signed.status).toBe(200);
+  const headers = cookies(signed);
+  const challenge = Buffer.alloc(32, 6).toString('base64url');
+  const input = { recipient: { kind: 'account' as const, id: bot.accountId }, pairing: challenge };
+  const author = both.accountId;
+  await expect(publishing.issue(author, { ...input, expectedOperatorId: destination.accountId })).rejects.toThrow();
+  const grant = await publishing.issue(author, { ...input, expectedOperatorId: source.accountId });
+  const status = async () => (await publishing.read(author, grant)).status;
+  expect(await status()).toBe('pending');
+  const claim = async (pairing: string, operationKey: string = randomUUID()) =>
+    claimPublishingGrant(publishing.dependencies, await publishing.authenticate(headers), {
+      ...grant,
+      pairing,
+      key: operationKey,
+    });
+  await expect(claim(Buffer.alloc(32, 7).toString('base64url'))).rejects.toThrow();
+  expect(await status()).toBe('pending');
+  const claimKey = randomUUID();
+  const claimed = await claim(challenge, claimKey);
+  expect((await claim(challenge, claimKey)).replayed).toBe(true);
+  await expect(claim(challenge)).rejects.toThrow();
+  expect(await status()).toBe('active');
+  expect(await readAssignment(pool, claimed.value.requestedBy, bot.accountId)).toEqual({ kind: 'unresolved' });
+  expect((await fixture.request('/token', { requested_by: claimed.value.requestedBy }, headers)).ok).toBe(false);
+
+  const workflowKey = key('publisher-transfer');
+  const accepted = await destinationAcceptance(previous, previous.version, destination.accountId, workflowKey);
+  await runTransfer(previous, previous.version, destination.accountId, { acceptance: accepted.reference, workflowKey });
+  expect(await status()).toBe('revoked');
+  expect((await fixture.request('/token', {}, headers)).ok).toBe(false);
+  expect((await login()).ok).toBe(false);
+}, 60_000);

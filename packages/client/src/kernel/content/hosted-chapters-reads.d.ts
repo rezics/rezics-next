@@ -28,6 +28,7 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             threadId: string;
             revisionId: string;
             authorId: string;
+            publishedByDelegate?: true;
             createdAt: string;
             isReply: boolean;
             licence: string;
@@ -138,6 +139,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 threadId: string;
                 revisionId: string;
                 authorId: string;
+                publishedByDelegate?: true;
                 createdAt: string;
                 isReply: boolean;
                 licence: string;

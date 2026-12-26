@@ -6582,6 +6582,10 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
             post: {
                 body: {
                     placeId: string;
+                    publishingAs?: {
+                        accountId: string;
+                        grantId: string;
+                    };
                     kind?: "discussion" | "review";
                     question?: true;
                     subjectId?: string;
@@ -6625,6 +6629,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6645,6 +6650,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6826,6 +6832,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -6847,6 +6854,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -7035,6 +7043,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 id: import("./model.ts").ThreadId;
                                 route: import("./model.ts").Route;
                                 authorId: import("./model.ts").ContentId;
+                                publishedByDelegate?: true;
                                 kind: 'discussion' | 'review';
                                 question?: true;
                                 publishedAt?: string;
@@ -7157,6 +7166,10 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                 posts: {
                     post: {
                         body: {
+                            publishingAs?: {
+                                accountId: string;
+                                grantId: string;
+                            };
                             visibility?: "draft" | "protected" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence: string;
@@ -7755,6 +7768,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -8779,6 +8793,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                         kind: "discussion" | "review";
                                         title: string | null;
                                         authorId: string;
+                                        publishedByDelegate?: true;
                                         boardId: string;
                                         placeId: string;
                                         subjectIds: string[];
@@ -8796,6 +8811,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                         revisionId: string | null;
                                         state: "current" | "erased";
                                         authorId: string | null;
+                                        publishedByDelegate?: true;
                                         createdAt: string | null;
                                         revisedAt: string | null;
                                     };
@@ -9150,6 +9166,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     sha256: string;
                                     recordedAt: string;
                                     authorId: string;
+                                    publishedByDelegate?: true;
                                     licence: string;
                                     kind: "discussion" | "review";
                                     documentKind: "opening" | "reply";
@@ -9385,6 +9402,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -9419,6 +9437,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
