@@ -123,8 +123,7 @@ test('the principal operand is required independently and explicit bans still wi
   await f.grant(f.actor, 'subject:create');
   await commands().create(await f.context(), {
     resource: f.resource,
-    subjectId: f.recipient,
-    subjectRole: '',
+    subject: { kind: 'account', id: f.recipient },
     actions: ['subject:create'],
     valid: '(,)',
     key: Bun.randomUUIDv7(),

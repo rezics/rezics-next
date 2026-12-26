@@ -159,34 +159,21 @@ afterAll(async () => {
   }
 });
 
-test('an account can renounce its own direct grant in either request representation and loses it at T', async () => {
-  for (const legacy of [false, true]) {
-    const actor = await person(legacy ? 'legacy_direct' : 'direct');
-    expect((await call(root.bearer, '/v1/grants', grantBody({ kind: 'account', id: actor.accountId }))).status).toBe(
-      201,
-    );
-    expect(await permit(actor.bearer, 'access:grant')).toBe(false);
-    expect(await permit(actor.bearer, 'subject:create')).toBe(true);
-
-    const body = legacy
-      ? {
-          resource: PLATFORM_RESOURCE,
-          subjectId: actor.accountId,
-          subjectRole: '',
-          actions: ['subject:create'],
-          valid: '(,)',
-        }
-      : grantBody({ kind: 'account', id: actor.accountId });
-    const before = await effects();
-    const revoked = await call(actor.bearer, '/v1/grants:revoke', body);
-    expect(revoked.status).toBe(200);
-    expect(await effects()).toEqual({
-      receipts: before.receipts + 1,
-      events: before.events + 1,
-      grants: before.grants - 1,
-    });
-    expect(await permit(actor.bearer, 'subject:create')).toBe(false);
-  }
+test('an account can renounce its own direct grant and loses it at T', async () => {
+  const actor = await person('direct');
+  const body = grantBody({ kind: 'account', id: actor.accountId });
+  expect((await call(root.bearer, '/v1/grants', body)).status).toBe(201);
+  expect(await permit(actor.bearer, 'access:grant')).toBe(false);
+  expect(await permit(actor.bearer, 'subject:create')).toBe(true);
+  const before = await effects();
+  const revoked = await call(actor.bearer, '/v1/grants:revoke', body);
+  expect(revoked.status).toBe(200);
+  expect(await effects()).toEqual({
+    receipts: before.receipts + 1,
+    events: before.events + 1,
+    grants: before.grants - 1,
+  });
+  expect(await permit(actor.bearer, 'subject:create')).toBe(false);
 });
 
 test('renunciation requires the acting client to have consented to every revoked action', async () => {

@@ -34,19 +34,13 @@ export type BootstrapGovernanceResult = {
 };
 
 /** Local fixture grants are recorded by native commands after governance is established. */
-async function bootstrapLocalDeveloperGrant<const Actions extends readonly string[]>(
-  pool: Pool,
-  accountId: string,
-  kind: 'access.local-showcase.board-create' | 'access.local-catalogue.reviewed-person-merge',
-  actions: Actions,
-): Promise<Readonly<{ resource: typeof PLATFORM_RESOURCE; subjectId: string; actions: Actions }>> {
+export async function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: string) {
   if (routeOf(accountId) === null) throw new BootstrapGovernanceUnavailableError();
   const deadline = deadlineFor(BOOTSTRAP_GOVERNANCE_DEADLINE_MS);
   const value = {
     resource: PLATFORM_RESOURCE,
-    subjectId: accountId,
-    subjectRole: '' as const,
-    actions,
+    subject: { kind: 'account' as const, id: accountId },
+    actions: ['subject:merge', 'gate:subject_identity'] as const,
   };
   const authorization: CommandAuthorization = {
     action: 'access:grant',
@@ -71,7 +65,7 @@ async function bootstrapLocalDeveloperGrant<const Actions extends readonly strin
       authorization,
       receipt: {
         actorAccountId: accountId,
-        kind,
+        kind: 'access.local-catalogue.reviewed-person-merge',
         key: accountId,
         digest,
       },
@@ -97,14 +91,7 @@ async function bootstrapLocalDeveloperGrant<const Actions extends readonly strin
       };
     },
   );
-  return { resource: value.resource, subjectId: value.subjectId, actions: value.actions };
-}
-
-export function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: string) {
-  return bootstrapLocalDeveloperGrant(pool, accountId, 'access.local-catalogue.reviewed-person-merge', [
-    'subject:merge',
-    'gate:subject_identity',
-  ]);
+  return value;
 }
 
 // Private control flow ends the native read transaction without a receipt,

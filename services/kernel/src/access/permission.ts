@@ -570,10 +570,7 @@ async function checkPreparedPermission(
       !facts ||
       (facts.work !== undefined && facts.time !== time) ||
       facts.binding !== bind(actor, action, resource, page) ||
-      facts.capability !== (resource.eligibility ?? resource.anonymousEligibility) ||
-      (resource.eligibility !== undefined &&
-        resource.anonymousEligibility !== undefined &&
-        resource.eligibility !== resource.anonymousEligibility)
+      facts.capability !== resource.eligibility
     )
       return { allowed: false, explicit: false };
     // Sample one instant for the domain verifier and final ACL. PostgreSQL still
@@ -610,12 +607,7 @@ async function checkPreparedPermission(
       return (
         (!facts.buyerEvidence || validBuyerEvidence(facts.buyerEvidence, time)) &&
         facts.binding === bind(actor, action, resource, page) &&
-        facts.capability === (resource.eligibility ?? resource.anonymousEligibility) &&
-        !(
-          resource.eligibility !== undefined &&
-          resource.anonymousEligibility !== undefined &&
-          resource.eligibility !== resource.anonymousEligibility
-        )
+        facts.capability === resource.eligibility
       );
     };
     const bookRead =
@@ -652,8 +644,6 @@ async function checkPreparedPermission(
       if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
       return { allowed: false, explicit: false };
     }
-    requireAccessDeadline(facts.deadline);
-    if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     if (!stillValid()) return { allowed: false, explicit: false };
     const ids = page?.ids ?? [resource.id];
     const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
@@ -887,10 +877,7 @@ function preparedCheckWork(
       input.time !== facts.time ||
       Date.now() >= facts.deadline ||
       facts.binding !== bind(actor, action, resource) ||
-      facts.capability !== (resource.eligibility ?? resource.anonymousEligibility) ||
-      (resource.eligibility !== undefined &&
-        resource.anonymousEligibility !== undefined &&
-        resource.eligibility !== resource.anonymousEligibility)
+      facts.capability !== resource.eligibility
     )
       return undefined;
     let at: string;
@@ -1048,8 +1035,9 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         account = standingAccounts.get(actor) ?? config.accountEvidence(actor, context);
         if (!account || !eligible(account, actor)) return evidence;
       }
+      const target = Object.freeze({ ...resource });
       const verifyFloor = await prepareAnonymousEligibility(
-        { actor, action, resource: Object.freeze({ ...resource }), deadline },
+        { actor, action, resource: target, deadline },
         { ...context, ...(time ? { time } : {}) },
       );
       // Every source query has its own bounded checkout before resource checkout.
@@ -1384,7 +1372,8 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       if (!Number.isFinite(origin)) return evidence;
       const databaseDeadline = new Date(origin + Math.max(0, deadline - recorded.observedAt)).toISOString();
       requireAccessDeadline(deadline);
-      if (binding !== bind(actor, action, resource, page)) return evidence;
+      if (binding !== bind(actor, action, resource, page) || target.eligibility !== resource.eligibility)
+        return evidence;
       prepared.set(evidence, {
         ...(emptySelfRead ? { emptySelfRead: true } : {}),
         policyCatalogue,
@@ -1421,7 +1410,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         grantRoles,
         scope: actor.kind === 'account' && actor.scopes.includes(action),
         admitsAnonymous: metadata.anonymous,
-        capability: resource.eligibility ?? resource.anonymousEligibility,
+        capability: target.eligibility,
         verifyFloor,
       });
     } catch (error) {

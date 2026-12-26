@@ -113,7 +113,7 @@ function eligibility(action = read, target = resource) {
   });
 }
 function publicResource(action = read): Resource {
-  return { ...resource, anonymousEligibility: eligibility(action) };
+  return { ...resource, eligibility: eligibility(action) };
 }
 async function prepare(bearer: string | null, target: Resource = publicResource(), action = read, deadline?: number) {
   const ctx = context(deadline);
@@ -278,13 +278,27 @@ test('unknown actions, invalid bearer and inactive or fenced accounts cannot acq
 
 test('missing, forged, copied and wrongly bound eligibility cannot grant publication authority', async () => {
   const trusted = eligibility();
-  for (const anonymousEligibility of [{ isPublic: true }, { ...trusted }, JSON.parse(JSON.stringify(trusted))]) {
-    expect(await allowed(null, { ...resource, anonymousEligibility })).toBe(false);
-    expect(await allowed(personToken, { ...resource, anonymousEligibility })).toBe(false);
+  for (const forged of [{ isPublic: true }, { ...trusted }, JSON.parse(JSON.stringify(trusted))]) {
+    expect(await allowed(null, { ...resource, eligibility: forged })).toBe(false);
+    expect(await allowed(personToken, { ...resource, eligibility: forged })).toBe(false);
   }
-  expect(await allowed(null, { ...parent, anonymousEligibility: trusted })).toBe(false);
-  expect(await allowed(null, { ...resource, route: 1, anonymousEligibility: trusted })).toBe(false);
-  expect(await allowed(null, { ...resource, anonymousEligibility: trusted }, report)).toBe(false);
+  expect(await allowed(null, { ...parent, eligibility: trusted })).toBe(false);
+  expect(await allowed(null, { ...resource, route: 1, eligibility: trusted })).toBe(false);
+  expect(await allowed(null, { ...resource, eligibility: trusted }, report)).toBe(false);
+  const target: Resource = { ...resource };
+  target.eligibility = createResourcePublicEligibility({
+    resource,
+    action: read,
+    async prepare() {
+      target.eligibility = trusted;
+      return {};
+    },
+    async verify() {
+      return true;
+    },
+  });
+  const evidence = await access.prepare!(anonymous, read, target, context());
+  expect(await access.authorize(pool, anonymous, read, target, evidence)).toBe(false);
   await pool.query('DELETE FROM public_floor_fixture WHERE id=$1', [parent.id]);
   expect(await allowed(null)).toBe(false);
   await pool.query('ALTER TABLE public_floor_fixture RENAME TO unavailable_public_floor_fixture');
