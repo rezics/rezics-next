@@ -188,13 +188,17 @@ same source twice, use **Use an existing draft** in the destination picker.
 Open the target language’s working draft or start a new chapter draft. Choose **Translate**,
 then the source chapter and language. Studio reads the latest saved manuscript or the exact
 authorized Post. Review each [story block](../../../../packages/narrata/src/choice.ts) alongside
-its source. Look for changed rules, reordered options and **Needs translation**. Write the missing
-lines or choose **Use source text**. Confirm any removal of translated lines.
+its source. Each alternative shows when readers see it. A remembered choice uses the source label
+only if it belongs to this chapter placement. **Previous choice** stands in for an unresolved reference.
+Look for changed rules, reordered options and **Needs translation**. Write the missing lines or
+choose **Use source text**. Confirm any removal of translated lines.
 
-**Apply** copies the order, destinations, limits, memories, conditions and effects. Stable option
-and alternative identities keep existing translations with the right decisions. Ordinary paragraphs
-and media keep their order. Check where new blocks landed. Keep conditional passages in the same
-order and between the same decisions in each language. **Undo** restores the working draft in one step.
+Apply the entire set of story blocks from any block in the review. The button shows the number of
+blocks when there are several. Studio copies their order, destinations, limits, memories, conditions
+and effects. Stable option and alternative identities keep existing translations with the right
+decisions. Ordinary paragraphs and media keep their order. Check where new blocks landed.
+Keep conditional passages in the same order and between the same decisions in each language.
+**Undo** restores the working draft in one step.
 
 Save the draft, then [attach its saved version to the chapter language](#chapter-body-language-associations).
 Each language keeps its own title, prose, option labels, replies and explanations for unavailable options.

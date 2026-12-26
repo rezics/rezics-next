@@ -1,15 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { DocumentSnapshot } from '@rezics/document';
-import {
-  choiceLimits,
-  choiceMemoryKey,
-  readChoice,
-  readVariant,
-  type ChoiceOption,
-  type Condition,
-  type Effect,
-} from '@rezics/narrata';
+import { choiceLimits, readChoice, type ChoiceOption, type Condition, type Effect } from '@rezics/narrata';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,26 +14,12 @@ import { OptionPicker, chapterTitle } from './narrata-book-picker';
 import { choiceCopy } from './narrata-choice-copy';
 import type { ChoiceHost } from './narrata-choice-view';
 import type { DraftSource } from './narrata-draft';
-import { comparisons, ruleLabel } from './narrata-rule-text';
+import { chapterRuleVocabulary, comparisons, ruleLabel } from './narrata-rule-text';
 
 const conditions = ['visibleIf', 'enabledIf'] as const;
 const groups = [...conditions, 'effects'] as const;
 type Group = (typeof groups)[number] | 'when';
 type Rule = Condition | Effect;
-
-function names(body: DocumentSnapshot) {
-  const keys = new Map<string, 'flag' | 'counter'>();
-  const add = (rules?: Rule[]) =>
-    rules?.forEach(({ key, op, value }) => {
-      if (key.startsWith('picked:') || keys.get(key) === 'counter') return;
-      keys.set(key, (op === 'set' || op === 'eq') && (value === 0 || value === 1) ? 'flag' : 'counter');
-    });
-  for (const block of body.doc.content ?? []) {
-    for (const option of readChoice(block)?.options ?? []) for (const group of groups) add(option[group]);
-    for (const alt of readVariant(block)?.alternatives ?? []) add(alt.when);
-  }
-  return keys;
-}
 
 const Vocabulary = createContext<{
   host: ChoiceHost;
@@ -52,22 +29,11 @@ const Vocabulary = createContext<{
 
 export function RuleVocabulary({ host, children }: { host: ChoiceHost; children: ReactNode }) {
   const list = useId();
-  const [body] = useState(host.body);
-  const [suggestions] = useState(() => (body ? [...names(body).keys()] : []));
-  const [remembered] = useState(() => {
-    const labels = new Map<string, string>();
-    if (host.occurrenceId) {
-      for (const block of body?.doc.content ?? []) {
-        for (const option of readChoice(block)?.options ?? [])
-          if (option.remember) labels.set(choiceMemoryKey(host.occurrenceId, option.id), option.label);
-      }
-    }
-    return labels;
-  });
+  const [{ names, remembered }] = useState(() => chapterRuleVocabulary(host.body(), host.occurrenceId));
   return (
     <Vocabulary.Provider value={{ host, list, remembered }}>
       <datalist id={list}>
-        {suggestions.map((name) => (
+        {[...names.keys()].map((name) => (
           <option key={name} value={name} />
         ))}
       </datalist>
@@ -318,7 +284,7 @@ export function Rules<R extends Rule>({
             locale={locale}
             occurrenceId={host.occurrenceId}
             local={host.body}
-            names={picker.kind === 'find' ? names : undefined}
+            names={picker.kind === 'find' ? (body) => chapterRuleVocabulary(body).names : undefined}
             choose={({ key, label, kind }) => {
               if (picker.kind === 'prior') remembered.set(key, label);
               if (picker.index !== undefined) {

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { fromPlainText, type DocumentNode } from '@rezics/document';
 import {
   choiceBlock,
+  choiceMemoryKey,
   compileChapter,
   newChoiceId,
   newOptionId,
@@ -14,6 +15,7 @@ import {
   type Choice,
   type Variant,
 } from '@rezics/narrata';
+import { chapterRuleVocabulary, describeRule } from './narrata-rule-text';
 import { applyTranslation, independentChoice, planTranslation } from './narrata-translation';
 
 const chapter = (...content: DocumentNode[]) => {
@@ -46,6 +48,15 @@ test('new rules and reordered options follow identities across languages without
     ...fromPlainText('Le soleil se lève.', 'blocks').doc.content!,
   );
   const source = chapter(choiceBlock('source', revised, 'Keep / Lend'));
+  const placement = '00000000-0000-7000-8000-000000000001';
+  const other = '00000000-0000-7000-8000-000000000002';
+  const vocabulary = chapterRuleVocabulary(source, placement);
+  const remembered = (occurrence: string) =>
+    describeRule('en', { key: choiceMemoryKey(occurrence, first), op: 'eq', value: 1 }, vocabulary);
+  expect(remembered(placement)).toContain('Lend');
+  expect(remembered(other)).not.toContain('Lend');
+  expect(remembered(other)).not.toContain(first);
+
   const result = applyTranslation(planTranslation(source, target), new Map());
   expect(storyMismatch(compileChapter(source), compileChapter(result))).toBeNull();
   const [intro, block, ending] = result.doc.content;

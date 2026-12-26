@@ -1,5 +1,5 @@
 import { Languages } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { EditorExtensionTools } from '@rezics/editor';
 import type { Condition, Effect } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -11,7 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { hostedTargetId, sameHostedTarget } from './hosted-contract';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { authorCopy } from './narrata-author-copy';
-import { ruleLabel, ruleText } from './narrata-rule-text';
+import { chapterRuleVocabulary, describeRule, ruleLabel } from './narrata-rule-text';
 import {
   ChapterPicker,
   DraftBody,
@@ -62,25 +62,36 @@ function LanguagePicker({
   );
 }
 
-function details(row: TranslationPlan['rows'][number], field: TranslationField, host: ChoiceHost) {
-  const words = authorCopy[host.locale];
-  const copy = choiceCopy[host.locale];
+function details(
+  row: TranslationPlan['rows'][number],
+  field: TranslationField,
+  locale: ChoiceHost['locale'],
+  vocabulary: ReturnType<typeof chapterRuleVocabulary>,
+) {
+  const words = authorCopy[locale];
+  const copy = choiceCopy[locale];
   const { passage, differences } = row;
   const changed = differences.get(field.id) ?? [];
   const [id] = field.id.split('/');
   const options = passage.kind === 'choice' ? passage.choice.options.find((o) => o.id === id) : null;
   const alternative = passage.kind === 'variant' ? passage.variant.alternatives.find((a) => a.id === id) : null;
-  const rule = (r: Condition | Effect) => ruleText(r, r.key.startsWith('picked:') ? words.prior : r.key);
-  return changed.map((key) => {
+  const rule = (r: Condition | Effect) => describeRule(locale, r, vocabulary);
+  const parts = changed.map((key) => {
     if (key === 'outcome' && options) return copy[options.outcome.kind];
     if (key === 'remember') return words.remember + ' · ' + (options?.remember ? words.yes : words.no);
-    if (key === 'visibleIf' || key === 'enabledIf' || key === 'effect' || key === 'when') {
-      const list = key === 'when' ? alternative?.when : options?.[key === 'effect' ? 'effects' : key];
-      const label = ruleLabel(host.locale, key === 'effect' ? 'effects' : key);
+    if (key === 'when') return words.conditionsChanged;
+    if (key === 'visibleIf' || key === 'enabledIf' || key === 'effect') {
+      const group = key === 'effect' ? 'effects' : key;
+      const list = options?.[group];
+      const label = ruleLabel(locale, group);
       return label + ' ' + (list?.length ? list.map(rule).join(', ') : '—');
     }
     return key === 'outcome' ? copy.outcome : words[key];
   });
+  return {
+    changes: parts.join(' · '),
+    when: alternative && words.when + ' ' + alternative.when.map(rule).join(', '),
+  };
 }
 
 function Review({
@@ -100,6 +111,8 @@ function Review({
       return null;
     }
   });
+  const [vocabulary] = useState(() => chapterRuleVocabulary(draft.body, draft.chapter.occurrenceId));
+  const description = useId();
   const [edits, setEdits] = useState(new Map<string, string>());
   const [removal, confirm] = useState(false);
   const [checking, busy] = useState(false);
@@ -116,6 +129,7 @@ function Review({
   if (!plan) return <p role="alert">{copy.unavailable}</p>;
   if (!plan.rows.length) return <p role="status">{copy.noBlocks}</p>;
   const current = plan.rows[active]!;
+  const applyLabel = plan.rows.length > 1 ? copy.applyAll(plan.rows.length) : m.editor_apply({}, { locale });
   function open(index: number) {
     select(index);
     requestAnimationFrame(() => {
@@ -186,7 +200,9 @@ function Review({
         ) : null}
       </div>
       <div key={current.marker} tabIndex={-1} ref={row} className="grid min-w-0 gap-4 outline-none">
-        {current.fields.map((field) => {
+        {current.fields.map((field, index) => {
+          const { changes, when } = details(current, field, locale, vocabulary);
+          const contextId = when ? description + index : undefined;
           const heading =
             field.kind === 'fallback' || field.kind === 'alternative' ? copy[field.kind] : choice[field.kind];
           const update = (text: string) => {
@@ -195,21 +211,21 @@ function Review({
           };
           return (
             <div className="grid min-w-0 gap-1" key={field.id}>
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="font-medium">
-                  {heading}
-                  {details(current, field, host).map((change, index) => (
-                    <span key={index} className="font-normal text-muted-foreground wrap-anywhere">
+              <div className="flex items-center justify-between gap-2">
+                <span id={contextId} className="min-w-0 font-medium text-pretty wrap-anywhere">
+                  {when || heading}
+                  {changes ? (
+                    <span className="font-normal text-muted-foreground wrap-anywhere">
                       {' · '}
-                      {change}
+                      {changes}
                     </span>
-                  ))}
+                  ) : null}
                 </span>
                 {field.source && !value(field) ? (
                   <Button
                     type="button"
                     size="sm"
-                    className="ui-control-sm h-auto px-0"
+                    className="ui-control-sm h-auto max-w-1/2 px-0 whitespace-normal"
                     variant="link"
                     onClick={() => update(field.source)}
                   >
@@ -228,6 +244,7 @@ function Review({
               <Textarea
                 lang={language}
                 aria-label={heading + ' · ' + language}
+                aria-describedby={contextId}
                 required={field.required}
                 maxLength={field.limit}
                 className="max-h-64 min-h-11"
@@ -262,7 +279,7 @@ function Review({
           </p>
         ) : null}
         <Button type="submit" className="ui-control" disabled={checking || (!removal && !!plan.removed.length)}>
-          {checking ? m.studio_draft_point_loading({}, { locale }) : m.editor_apply({}, { locale })}
+          {checking ? m.studio_draft_point_loading({}, { locale }) : applyLabel}
         </Button>
       </div>
     </form>
