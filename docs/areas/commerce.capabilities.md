@@ -1,52 +1,15 @@
-# Commerce evidence and historical cases
+# Commerce acceptance boundaries
 
-**Commerce is closed.** The [release boundary](../commerce.md#system-boundary-and-release-status)
-keeps purchase entry, provider ingress and financial operations inactive by
-default. This record explains retained evidence. It authorizes no exposure,
-new work, payment, provider access or promotion.
-
-| If the question is about… | Start here |
-| --- | --- |
-| A seller’s terms, a buyer’s access or a disputed payment | [Commerce boundary](commerce.md), [native contract](../../services/kernel/src/commerce/README.md) and the case records below |
-| Ordinary reading, personal state, a Collection or a Follow | [Current Library guide](../library/README.md), [Library area](library.md) and [Library acceptance](library.capabilities.md) |
-| Why an older Commerce report mentions Library | [Mixed Library cases](commerce/library-overlap.md) and [shared fixture vocabulary](commerce/bindings.md#shared-personas-and-released-fixture-contract) |
-| Whether a named test has a native implementation | [Binding register](#native-binding-register) and [historical titles](commerce/scenarios.md) |
-| A result from the combined browser walk | [What its 26 rows mean](#first-public-journeys-on-dev) |
+[Commerce](commerce.md) is closed. The [release boundary](../commerce.md#system-boundary-and-release-status)
+keeps purchase entry, provider ingress and financial operations inactive by default.
+For personal records, Collections and follows use [Library acceptance](library.capabilities.md).
 
 ## Evidence and stages
 
-Read an earlier claim in the context of its revision. The original inspection
-used `6557c8ae6379cb0f5f9dbcbd849339530bc87bbb`. Shared fixtures,
-credentials, profile writers and Entry deletion were revisited at
-`21a2c4bbb75a3d17f3d25666a61cfd6c0eb0f679`. A subsequent inventory
-used `9af617622e95add1ffa390e110f4e7168726ea13`. None of those comparisons
-updates an unrelated performance, security or browser result.
-
-For the original commands and limits, follow the review that actually made
-the claim. Its source date matters when the present fixture differs.
-
-- Commerce has separate [buyer and creator outcomes](../research/commerce-outcomes-quality.md),
-  [cost and lifecycle](../research/commerce-cost-lifecycle-quality.md) and
-  [page review](../research/commerce-page-review-quality.md) records.
-- The mixed Library reports covered [personal outcomes](../research/library-outcomes-quality.md),
-  [Collections](../research/collections-outcomes-quality.md),
-  [profiles and labels](../research/profiles-labels-quality.md),
-  [growth](../research/library-growth-quality.md) and
-  [served pages](../research/library-page-review-quality.md).
-
-| Earlier stage | What an observation can establish |
-| --- | --- |
-| Specification validated red | A recorded failing assertion in its actual setup. A declaration or absent driver alone leaves validation unknown. |
-| Native driver registered | An entry point supplies the concrete implementation for a named suite. Inspect the callback and actual operations. |
-| Implementation exposed | Code exists at the observed boundary. Exposure in an isolated fixture leaves public gates closed. |
-| User case accepted at revision | Only the exact actions and outcomes that ran. A missing assertion, skipped case or failed prerequisite cannot be counted as a completed journey. |
-| Promoted | Separate evidence for the delivered revision, native effects and any reviewed interface. Source presence, typing and a local run do not establish it. |
-
-The old labels `APPLICABLE` and `NOTAPPLICABLE` described whether a
-question made sense on a particular surface. `MISSING`, `NOTPRESENT`
-and `NOTREGISTERED` described the inspected case, artifact or test
-binding at that time. Use the linked source before treating such a label
-as a current gap.
+Use an isolated fixture with explicit admission. Report the revision, actor,
+observed native effect and first divergence. A missing driver or failed prerequisite
+leaves the dependent journey open. Evaluate [served Checkout](web.capabilities.md#checkout-start-and-return)
+and release status independently.
 
 ## Native binding register
 
@@ -56,12 +19,7 @@ for the [outcome specification](../../specs/commerce-outcomes.test.ts).
 It uses isolated migrated PostgreSQL, native Auth and Access, Kernel HTTP
 responses, the Stripe adapter against a [controlled provider](../../services/kernel/test/commerce/support/fake-stripe.ts),
 signed bytes, outbox and worker execution. A signature fixture needs no
-live Stripe account. The [mixed binding register](commerce/bindings.md#native-test-entries)
-lists the separate Library and Access wrappers.
-
-The retained Kernel invocations below identify the boundaries of earlier
-reports. They are references for comparing evidence. No command result is
-asserted by listing it.
+live Stripe account. Select the relevant Kernel files from the repository root.
 
 | Evidence | Kernel selection from the repository root |
 | --- | --- |
@@ -69,12 +27,6 @@ asserted by listing it.
 | Closed gate, fixed edition and Economy access baseline | `bun run --cwd services/kernel check --tests-only test/commerce/exposure.test.ts test/commerce/paid-content-journey.test.ts test/economy/access-fence.test.ts` |
 | Exact revision target | `bun run --cwd services/kernel check test/commerce/revise-offer-target-replay.test.ts` |
 | Creator statement and operator receipt | `bun run --cwd services/kernel check test/commerce/payouts.test.ts test/commerce/payout-mark-paid.test.ts` |
-
-Keep the [buyer payment-method fixture](../../services/kernel/test/commerce/buyer-payment-methods.test.ts)
-separate from the retained edition baseline. The
-[private verification record](commerce.md#private-consumer-capability-verification)
-distinguishes the Work, upgrade, support, payment account and subscription
-questions. Evidence for one promise cannot be transferred to another.
 
 ## Offer to usable benefit
 
@@ -90,39 +42,19 @@ REZICS entitlement, start a REZICS charge or add a Library copy.
 A native offer review, where explicitly admitted in a fixture, likewise
 does not submit an order.
 
-### Historical paid edition observation
+### Paid edition
 
-The [paid Content case](../../services/kernel/test/commerce/paid-content-journey.test.ts)
-at `0a51014ef65bc25f41d8dd80c0ea17f1f0ce2756` recorded one composed
-case with 39 assertions. The record used this focused selection.
+Use [Subject offers](../../services/kernel/test/commerce/subject-offers.test.ts)
+for anonymous discovery and bounded confirmation. For the
+[paid Content journey](../../services/kernel/test/commerce/paid-content-journey.test.ts),
+follow a Realm-hosted edition as a signed-in buyer with current publisher consent.
 
-```sh
-bun run --cwd services/kernel check test/commerce/paid-content-journey.test.ts -- --test-name-pattern "publicly discovered paid Content editions"
-```
-
-The signed-in buyer discovered a published Realm-hosted edition through
-the Subject offer projection. The case used real Auth actors, Content
-publication and Access, the installed buyer-fact reader, current publisher
-consent and a controlled provider. It followed the exact displayed benefit
-and revision through these observations.
-
-- Before payment, a readable Source did not grant protected edition bytes.
-- Checkout reauthenticated the buyer and produced the paid order and active
-  entitlement. The buyer could read the exact captured bytes. An unrelated
-  user was denied and the anonymous request returned `401`.
-- A newer Source publication preserved the captured bytes. Independent
-  refund and Source loss each denied protected use. Revision and Source
-  deletion returned `200` and `204` in that fixture. The purchase created
-  no Library state, session or copy.
-
-The record also reports Kernel typing, three runtime-contract cases, a
-two-assertion publisher-binding check and an eight-assertion Realm adapter
-check. These covered restoration of publisher actions, native permission
-identity, deadlines and the buyer’s current Realm denial. The separate
-[Subject offer checks](../../services/kernel/test/commerce/subject-offers.test.ts)
-cover anonymous discovery and bounded confirmation. The composed observation
-did not establish served navigation, interface review, webhook orchestration,
-subsequent revisions or public availability.
+1. Verify a readable Source does not grant protected bytes. Reauthenticate for
+   Checkout. Match the displayed benefit, immutable order, active entitlement and
+   captured bytes. Deny unrelated and anonymous reads.
+2. Publish a new Source revision. The buyer should still receive the captured
+   bytes while authorized. Check refund and Source loss independently. Both must
+   deny protected use. Confirm no Library entry, copy or session was created.
 
 ## Offer lifecycle and target receipts
 
@@ -134,18 +66,15 @@ A changed offer or body cannot borrow the first receipt.
 
 The [target regression](../../services/kernel/test/commerce/revise-offer-target-replay.test.ts)
 covers that collision. The [revision HTTP fixture](../../services/kernel/test/commerce/offer-revision-http.test.ts)
-uses native editions. The earlier subject-only setup description no longer
-identifies this fixture. The historical `offer-lifecycle-receipts` case also
-asks whether delisting removes public discovery, rejects a new Checkout
-with `409` and leaves existing order and entitlement history intact. Preserve
-renewed consent for changed terms and never infer a sale from a listing.
+uses native editions. Check that delisting removes public discovery, refuses new
+Checkout and leaves existing order and entitlement history intact. Require
+renewed consent when terms change.
 
 ## Receipt-aware native provider refresh
 
 The [provider protocol](../../services/kernel/src/commerce/README.md#signed-ingress-refresh-and-recovery)
-uses native order revisions. Arrival times are metadata. In the old
-`checkout-observation-order` example, completing observation A, admitting B
-and then replaying A must leave B’s work intact.
+uses native order revisions. Arrival times are metadata. Complete observation A,
+admit B and replay A. The replay must leave B’s work intact.
 
 1. Under the exact order lock, check stable apply-completion metadata
    before claiming. A completed retry exits without a new revision,
@@ -167,9 +96,7 @@ and [default worker](../../services/kernel/test/commerce/default-refresh.test.ts
 address overlapping reads, completed retries, interrupted execution, newer
 no-ops and stale evidence. [Known-order reconciliation](../../services/kernel/test/commerce/order-reconcile.test.ts)
 separately covers a buyer requesting repair after an uncertain response,
-including late payment after automated reconciliation stops. Neither
-source presence nor an old success establishes every operator recovery
-or terminal-account case.
+including late payment after automated reconciliation stops.
 
 ## Signed webhook replay and provider truth
 
@@ -185,10 +112,7 @@ completion, later success or failure, expiry, partial and full refund,
 refund before completion, an inquiry, dispute loss and legitimate
 restoration. An earlier message cannot resurrect an erased account.
 Inspect [terminal handling](../../services/kernel/test/commerce/default-refresh-terminal.test.ts)
-separately from delivery deduplication. The
-[Commerce outcome titles](commerce/scenarios.md#commerce-23-scenarios)
-include signature, payment, refund, dispute, order and listing cases.
-Terminal handling needs separate evidence.
+separately from delivery deduplication.
 
 ## Incremental creator statements
 
@@ -206,8 +130,7 @@ and reports dispute fees separately. The
 [operator cases](../../services/kernel/test/commerce/payout-mark-paid.test.ts)
 cover current authorization before receipt replay, indistinguishable
 refusals, a closed month and one attestation. A recorded reference
-does not execute a Stripe transfer. These cases sit outside the
-23-title Commerce suite.
+does not execute a Stripe transfer.
 
 ## Terminal Library and financial closure
 
@@ -228,36 +151,13 @@ policy the order phase remains pending. [Library lifecycle](../library/lifecycle
 independently governs Entries, deleted episodes, labels, copies, sessions,
 Collections, follows and shared payloads.
 
-## First-public journeys on dev
+## Mixed Commerce and Library checks
 
-The historical name belongs to a [26-row catalogue](../../services/kernel/test/commerce/support/commerce-library-journeys.ts)
-and its [seeded Web walk](../../apps/web/tests/native/commerce-library-journeys.walk.ts).
-Six rows concern Commerce. They are `offer-management`, `purchase`,
-`owned-use`, `payment-repair`, `creator-money` and `financial-lifecycle`.
-The remaining twenty cover personal records, Collections and follows.
-Those outcomes belong to [Library](library.md), [Accounts](accounts.md)
-and [Web](web.md) under their own scope.
-
-The walk retains native steps and served-page observations, including
-actor, revision, UTC, elapsed time and first differing result. Distinguish
-setup or interruption from a reached case. A missing seed cannot prove
-a product failure. The [helper tests](../../services/kernel/test/commerce/commerce-library-journeys.test.ts)
-cover catalogue integrity, URL extraction and private-field handling.
-They cannot establish that any particular person completed the journey.
-Keep raw account, provider and browser evidence private.
-
-## Adoption limits and inventory use
-
-The older inventory asked 28 questions across six possible list contexts,
-plus Subject and financial boundaries. [Shared fixtures](commerce/bindings.md)
-explain which populations and identities the questions used. The
-[Library comparison](commerce/library-overlap.md) routes mixed questions
-to current owners. A historical question is neither an implementation
-request nor a public release condition.
-
-## Exact frozen scenario index
-
-The [title register](commerce/scenarios.md) preserves the eleven historical
-suite lists, including earlier profile counts and source differences.
-For exact assertions use the original suite at the measured revision.
-For delivery status consult the owning area and the actual result.
+The [journey catalogue](../../services/kernel/test/commerce/support/commerce-library-journeys.ts)
+and [seeded Web walk](../../apps/web/tests/native/commerce-library-journeys.walk.ts)
+combine offer management, purchase, use, payment repair, creator accounting and
+financial lifecycle with personal records, Collections and follows. Evaluate
+the latter against [Library](library.md), [Accounts](accounts.md) and [Web](web.md).
+The [helper tests](../../services/kernel/test/commerce/commerce-library-journeys.test.ts)
+check catalogue integrity, URL extraction and privacy. They cannot establish
+that a buyer or reader completed the journey. Keep raw evidence private.

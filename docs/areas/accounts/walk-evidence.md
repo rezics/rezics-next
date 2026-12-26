@@ -47,11 +47,11 @@ case after an interruption.
 
 ## Post-seed API capture
 
-Use the [original three API cases](../../research/accounts-post-seed-api-capture-codex.md) on one
-admitted, seeded runtime. The stack owner provides `REZICS_API_CAPTURE_HANDOFF` with the current
-slot, full revision, exact Web, issuer, Auth and Kernel loopback origins, completed seed result
-and matching private key, binding and local recovery-delivery paths. Keep those values outside
-the report. Run the following inside that environment.
+Use the three API cases below on one admitted, seeded runtime. The stack owner provides
+`REZICS_API_CAPTURE_HANDOFF` with the current slot, full revision, exact Web, issuer, Auth and
+Kernel loopback origins, completed seed result and matching private key, binding and local
+recovery-delivery paths. Keep those values outside the report. Run the following inside
+that environment.
 
 ```sh
 bun apps/web/scripts/accounts-journey-walk.ts --api-capture --journey=J03 --journey=J04 --journey=J10
@@ -135,19 +135,3 @@ and a demonstrated service error to Auth or Access.
   runs native work before starting Vite and uses the host's Kernel plus one Chromium process.
   Keep catalogue import, duplicate persona assembly, OpenSearch and the additional worker out
   of this focused walk. The complete seeded walk has different prerequisites.
-
-## Original journey census
-
-At `70f7c7e9c7fc6ff08025044be46763221763f9d3`, the original run marked 12 of 19 paths successful.
-Recovery returned HTTP 503 during completion. Credential replacement refused the effect with
-HTTP 403 and `not_applied`. Website revocation returned HTTP 400 `invalid_request`. Both follow
-paths lacked a public agent Subject. The protected member read returned 404, blocking the later
-ban case. The slowest failing path took 32.579 seconds. Classify these by the reached operation.
-In particular, the 503 cannot establish refusal of a stale credential.
-
-An earlier managed-account attempt stopped at organization creation with HTTP 503
-`account_operation_denied` and `effect_status: not_applied` after readiness and developer token
-setup. Other attempts exceeded the 6 GiB fixture budget while duplicating services and provisioning.
-Those attempts cannot qualify the managed lifecycle. Record a fresh result for the revision under
-review. A preference read, retained attribution or open/closed response in isolation cannot prove
-send-time eligibility, erasure or operation discovery.

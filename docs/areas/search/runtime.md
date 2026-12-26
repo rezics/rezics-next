@@ -157,10 +157,6 @@ checkpoint loss after an applied response. Verify actual copies even if the API 
 the record. Without the producer’s complete locators and completion proof, leave that coverage
 open. Shared-store cleanup, backups, legal holds and restoration require their own owners.
 
-A historical run on `f243d8011369` stopped in definition bootstrap before any of the three
-participant checks reached its assertions. Neither that refusal nor the successful typecheck
-from the same revision established a result for registration, removal or acknowledgement.
-
 ## Measure the work
 
 Use [current budgets](../../search/filtered-list-cost.md#budgets) at 64, 512 and 4,096. At fixed output

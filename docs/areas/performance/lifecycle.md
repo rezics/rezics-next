@@ -80,23 +80,9 @@ bun run --cwd services/kernel check test/work/retention-selector.test.ts test/wo
 bun run --cwd services/kernel check test/work/growth-work-client.test.ts
 ```
 
-### What the earlier retention run established
-
-At `e06e70f8c26d1f3175633ca1ecf08507f0ccd5b0`, the
-[Work record](../../../services/kernel/src/work/README.md#cost-workflow-retention-batch)
-reports an index-only selector and zero background work.
-
-| Case | Examined rows | Statements |
-| --- | ---: | --- |
-| Empty | 0 | 1 |
-| Short | 90 | 5 application + 2 control |
-| Full or backlog | 107,304 | 5 application + 2 control |
-| Operations fanout at 1, 8, 64 | 90, 160, 720 | Separate fanout series |
-| Two-batch sweep | 41,868 | 10 application + 4 control |
-
-That observation covers the measured selection and operations fanout.
-It cannot certify additional family, byte, mixed, sparse or interrupted
-recovery cases on a different revision.
+The [Work cost derivation](../../../services/kernel/src/work/README.md#cost-workflow-retention-batch)
+covers the selector and fanout. Check payload, family count, sparse and
+interrupted recovery independently.
 
 ## Rating jobs and identity repair
 

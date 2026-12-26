@@ -9,16 +9,16 @@ This page describes what to verify. It does not declare a release pass.
 | Question | Where to look |
 | --- | --- |
 | Can the same Character be used in several communities? | [Shared Subject](#one-subject-before-and-after-community-adoption) |
-| Do simultaneous readers and authors still finish? | [Product mix](#product-mix) and [journey ledger](../development/performance/journey-status.md) |
+| Do simultaneous readers and authors still finish? | [Product mix](#product-mix) and [workload scoring](performance.md#workloads-and-scoring) |
 | What happened in a signed-in visit? | [Seventeen diagnostic paths](#first-public-journey-evidence) and [owner acceptance](#existing-capability-decisions) |
 | Does the query preserve the user’s private state? | [Discovery cases](performance/discovery.md), [Following](#private-follow-edge) and [Inbox](#native-notice-consumption) |
 | What happens as unrelated data or retained history grows? | [Growth harness](#growth-harness), [operation coverage](performance/operations.md) and [lifecycle work](performance/lifecycle.md) |
 
 ## One Subject before and after community adoption
 
-The [cross-owner measurements](../development/performance/shared-subject-journeys.md) cover forum, encyclopedia
-and reading as three peer journeys, plus independent reaction traffic. Open a cited public Character without a
-Realm, follow its work link, adopt the same Subject in two Realms, compare inherited and local selections, correct
+Measure forum, encyclopedia and reading as three peer journeys, plus independent reaction traffic.
+Open a cited public Character without a Realm, follow its work link, adopt the same Subject in two
+Realms, compare inherited and local selections, correct
 an approved fact and withdraw each dependency separately. Keep the original direct URL and evidence, language,
 visibility, historical revision and each person's private state. A Realm adoption confers no Global editing right.
 
@@ -47,21 +47,21 @@ recalibrate from observed use. One original can issue several HTTP requests.
 
 Score the complete Character Overview once per visit, including each mounted child. Preserve the expected closed
 Collections result by scope. A successful page status cannot erase an unavailable discussion or a lost
-work credit. Keep direct Detail, correction propagation and withdrawal separate in the journey ledger.
+work credit. Keep direct Detail, correction propagation and withdrawal as separate visits.
 
 Compare the same originals on restored populations with default workers. Report first usable results,
 complete journeys, admission, background debt and [freshness](performance.md#product-experience-and-freshness)
 separately. Include every skipped or failed original. Repeat with distinct targets, reversed order, a cold
 start, concurrent withdrawal and a delayed worker. An initial hot-key block cannot establish site capacity,
-independent index visibility, a browser percentile or full coverage of these families. Keep all
-[journey gaps](../development/performance/journey-status.md) open until qualified.
+independent index visibility, a browser percentile or full coverage of these families.
+Require matching evidence for each workload.
 
 ## First-public journey evidence
 
 The [path catalogue](../../apps/web/scripts/first-public-journeys-paths.ts)
 and [browser walk](../../apps/web/scripts/first-public-journeys-walk.ts)
 diagnose Settings, Accounts, Inbox and Library. The P01–P17 paths below
-are separate from the runtime ledger’s product and capacity decisions.
+measure individual visits separately from throughput and capacity.
 A path can reach a page without changing the intended record.
 
 Use the [seeded stack](../development/stack/walks.md#seeded-journey-walks)
@@ -119,15 +119,6 @@ or a public URL opened in a signed-in browser cannot prove anonymity.
 | P15 | Library | Create or choose a label, assign it, read the FULL assignment and shelf, then remove that assignment and verify. |
 | P16 | Library | Page the active shelf, visit a session target and return. Complete or retire the session and verify the updated shelf. |
 | P17 | Library | Publish a Log, read the snapshot as owner, member and anonymous, retract, undo an eligible retraction and return to the private My Logs frontier. |
-
-### Candidate walk setup attempts
-
-Two earlier candidate attempts at `df0953bf308bed5b43e1b3acf79c29ccbe89c3cb`
-against `100b66159886575f852ea9d819c5b6d0058f7f58` exceeded a 6 GiB check
-limit before the walk began. The second consumed 907 remote CPU seconds.
-Neither reached a seed, persona or device. There was no elapsed journey
-time or revision-qualified row to carry forward. The historical resource
-limit does not set current placement.
 
 ## Existing capability decisions
 

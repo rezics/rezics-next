@@ -78,24 +78,16 @@ NATIVE_WEB_COLLECTION_FILTERS=1 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
   revision in another notebook. Confirm private material remains withheld.
   [Knowledge acceptance](../../knowledge-workspaces-acceptance.md) covers the broader contract.
 
-## Limits of earlier evidence
+## What the walk cannot show
 
-At `8529d3359d` on `76ee0200bf`, native identity startup stopped after 349.874 seconds.
-The first error was `Invalid or missing AUTH_JWKS_URL`. The worker exited before readiness.
-Native JWKS and Kernel definition probes were refused. No persona, seed, browser, locale or page
-was reached. All 35 paths in that older selection were unreached, including two financial paths
-now closed. No observation was made for the three Book and knowledge suites above.
+A failed bootstrap or unavailable issuer can block every visit. Record
+the shared cause once and distinguish unreached cases from a failed action.
 
-Keep the original [Web stack](../../../apps/web/tests/native/stack.host.test.ts),
+The [Web stack](../../../apps/web/tests/native/stack.host.test.ts),
 [Auth stack](../../../apps/web/tests/native/auth-stack.host.test.ts),
 [agent identity](../../../apps/web/tests/native/native-agent-identity.host.test.ts) and
 [publication interruption](../../../apps/web/tests/native/web-publication-interrupt.host.test.ts)
-checks independent of the selection list.
-
-The [interface review](../../research/terra-period-quality-review.md),
-[critical-path review](../../research/critical-path-attempts-review.md) and
-[catalogue review](../../research/catalogue-family-quality-followup.md) record their own revisions,
-capture counts and rejected images. Discard rejected and wrong-viewport captures as acceptance
-evidence. Matching filenames cannot prove a current result. Auth captures retain existing desktop
-names and the light-login phone name. Other phone captures use `<state>.<locale>.<theme>.phone.png`.
-Record visual, native, privacy and growth results separately from public delivery.
+checks run independently of the walk. Capture each required viewport and
+locale through the [interface review](../../development/interface-review.md).
+A filename match cannot establish what appeared or whether the reader
+could complete the task.

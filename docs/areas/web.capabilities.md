@@ -179,7 +179,8 @@ of component test doubles.
 
 Use `library-surfaces` and the [Library acceptance criteria](library.md). Keep the production
 `LibraryApplicationBoundary`. Exercise an owner, another account, a visitor, a delegated or unscoped
-caller and a suspended bearer. Keep sparse facts unknown.
+caller and a token issued before [suspension](accounts.capabilities.md#authentication).
+Keep sparse facts unknown.
 
 1. **Build the Library.** Track a Book and Recipe. Check boundary and unknown word counts, form,
    tags and Recipe cooking histories. Use state-only, label-only, history-only and holding-only
@@ -322,7 +323,7 @@ journey.
 
 **Closed for the first public release.** Retain [Commerce](../commerce.md#system-boundary-and-release-status)
 authority for this separately granted flow. Points remain deferred. Use the buyer, an unrelated
-account, an anonymous visitor and a suspended bearer.
+account, an anonymous visitor and a token issued before suspension.
 
 - Inspect two equally priced offers with different targets, controlled checkout snapshots and
   public and private benefits. Follow an offer from the catalogue, a shared Collection or routed

@@ -79,8 +79,7 @@ and runnable version. A reported aggregate requires no executable task or hosted
 
 Each row describes the result to observe on a released profile. The [walk inventory](../../apps/web/scripts/semantic-first-public-inventory.ts)
 matches the names below and replaces the expected observation with the actual outcome in its
-private copy. On 2026-11-07 at 10:02 UTC, revision `e08bc9a534c3` hit a permission denial during
-stack admission. No persona reached an action. Treat that as one setup failure.
+private copy. A failed stack admission leaves all dependent visits unreached.
 
 | Journey | Action | Observation |
 | --- | --- | --- |

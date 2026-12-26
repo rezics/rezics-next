@@ -302,11 +302,6 @@ one fresh published development seed. The ordinary contribution path has neither
   outside the selection. A completed mounted row needs every required visit. Preserve earlier results
   after a later browser failure. Leave an interrupted row’s unknown duration unknown. Report the
   denominator and slowest measured failure. Identify the last observed operation with safe diagnostics.
-The combined walk on `86390907e16f` (2026-11-16) illustrates the distinction. Only I03 and I04
-passed. I01 met a cover rate limit after 898 ms. I02 lacked a confirmed statistics write.
-The shared VNDB seed failed after 930,227 ms before I05–I12 could run. The result was 2 of 12
-with eight paths unobserved. A successful HTTP status alone cannot confirm the write. The seed
-failure says nothing about what the eight readers would have seen.
 
 [Observation and release rules](../development/verification.md) ·
 [Source-specific fixture checks](../../services/importer/tests) ·

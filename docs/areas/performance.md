@@ -16,10 +16,8 @@ effect even if a list or search index still contains the item.
 | Does one operation stay bounded? | Derive and check [native work](performance.capabilities.md#growth-harness) as unrelated records and history grow. Include denied, deep, empty, replay and cleanup paths. |
 | Can the deployment sustain it? | Meet the [independent capacity floors](#acceptance) and [large-data obligations](#large-data-acceptance) under the named durability and freshness rules. |
 
-The [journey ledger](../development/performance/journey-status.md) records evidence and remaining
-gaps by workload. [Runtime investigations](../development/performance/README.md) retain the
-deployment, measurements and rejected designs. Each result belongs to its recorded revision.
-A fixture, passing substep or proposed target alone leaves the corresponding release claim open.
+Record the deployment, workload and revision with each result. A fixture,
+successful substep or proposed target alone leaves the release claim open.
 
 ## Scope
 

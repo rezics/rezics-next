@@ -92,13 +92,10 @@ Home, Subjects and Zones follow the owning page's controls and the same Library 
 
 ## Evidence stage
 
-Bind executions, measured growth, revised responses, screenshots and promotion to their own revision.
-The [eight source reviews](../library/lifecycle.md#acceptance-and-cost-evidence) describe earlier
-coverage and limitations. The [page study](../research/library-page-review-quality.md) examined
-`88a6a9c65a15ad5314f9337a2ddf4362c9df9bed`. Its comparison with
-`5ff5df48738f205a35b56f18576c101e2c310567` established source agreement for the reviewed routes,
-exports, specifications and bindings only. A missing fixture or a declared limitation cannot
-establish a runtime result.
+Check implementation, native execution, measured growth and mounted behavior
+separately on the revision under review. Use the [Library lifecycle and cost
+rules](../library/lifecycle.md#acceptance-and-cost-evidence) for deletion and
+ownership changes. A missing fixture leaves the corresponding outcome open.
 
 ## Review a story
 

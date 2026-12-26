@@ -13,7 +13,6 @@ credential can still be used.
 
 ## How to establish a result
 
-Use the `privacy` fixture from the [API acceptance study](../research/api-acceptance-gaps.md).
 [Native personas](../../services/kernel/test/support/personas.ts) supply accounts, including a bearer
 held before suspension, suspended sign-in, revoked token, unscoped caller and delegated agent. The
 participating producer provides its own resources and grants. Sign-in, ordinary consent and profile
