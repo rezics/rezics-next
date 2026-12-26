@@ -232,7 +232,7 @@ export async function createImportCliDriver(options: Options): Promise<CliDriver
       input.peakBufferedBytes = Math.max(input.peakBufferedBytes, backingBytes);
     };
     const observer: ImportCliObserver = {
-      onTokenRead(path, bytes) {
+      onAccountKey(path, { bytes }) {
         tokenReads.push({ path, bytes });
       },
       onDatabaseOpen(path) {

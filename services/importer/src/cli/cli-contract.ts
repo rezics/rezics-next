@@ -59,10 +59,7 @@ const FULL_ARGV_COMMANDS = new Set<ImportCliSubcommand>(['backup', 'validate-sna
 
 export type ImportCliSourceKind = SourceId;
 
-export type ImportCliObserver = {
-  /** @deprecated Account-key reads are also reported here for older boundary observers. */
-  onTokenRead?(path: string, bytes: number): void;
-  onAccountKey?: CredentialsObserver['onAccountKey'];
+export type ImportCliObserver = CredentialsObserver & {
   onDatabaseOpen?(path: string): void;
   beforeRetentionPage?(input: { generation: string; phase: string }): void;
   onInputPass?(kind: 'dump' | 'vndb-entries'): void;

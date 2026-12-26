@@ -538,12 +538,7 @@ export async function runResumeCli(argv: readonly string[], options: ImportCliOp
           fetch: guardedFetch,
           signal: AbortSignal.any([signal, credentialLifetime.signal]),
           now: () => clock.now(),
-          observer: {
-            onAccountKey(path, observation) {
-              options.observer?.onTokenRead?.(path, observation.bytes);
-              options.observer?.onAccountKey?.(path, observation);
-            },
-          },
+          ...(options.observer === undefined ? {} : { observer: options.observer }),
         });
         slot.transport = createImportTransport({
           origin: validateOrigin(config.api, options.testOrigin),
