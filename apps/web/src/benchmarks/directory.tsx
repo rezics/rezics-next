@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
-import { websiteSignInHref } from '../session/return-target';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { DirectoryControls, DirectoryLookups } from './directory-controls';
 import { pageBand, pageBody, useRankingPages } from './ranking-pages';
 import {
   compareBenchmarks,
@@ -9,23 +9,21 @@ import {
   type BenchmarkQuery,
 } from '@rezics/document/benchmarks';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
 import { useState, useLayoutEffect, useMemo, useCallback, useRef, type MouseEventHandler, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { searchPageHref } from '../search/search-address';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
 import { conditions, Identity, originName, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
-import { openVersion, returnedChoices } from './navigation';
+import { openBenchmark, restoreDirectoryLink, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
-import { columns, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
+import { heading, help, href, link, modes, number, row, Text } from './shared';
 
 type Comparison = { detail: BenchmarkDetail; weight: number };
 
@@ -207,7 +205,7 @@ function Index({
   );
 }
 
-function ShareIndex({ address }: { address: string }) {
+export function ShareComparison({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState('');
   async function copy() {
@@ -302,7 +300,7 @@ function CompareVersions({
       <div className={row + ' justify-between'}>
         {shared ? <PageHeading>{m.benchmark_index()}</PageHeading> : <h2 className={heading}>{m.benchmark_index()}</h2>}
         {complete && !releaseId && selection.every(({ detail }) => detail.visibility === 'public') && (
-          <ShareIndex key={address} address={address} />
+          <ShareComparison key={address} address={address} />
         )}
       </div>
       <NativeDisclosure
@@ -458,7 +456,7 @@ export function Directory({
   const inHeader = useRegisterHeaderSearchPreset(preset);
   const [anchor, locate] = useState(returned?.indexAnchor);
   const open: Open = (event) =>
-    openVersion(router, event, accountId, {
+    openBenchmark(router, event, accountId, {
       history,
       query: term,
       selected: comparison,
@@ -481,23 +479,10 @@ export function Directory({
   }
   const restore = useCallback(
     (node: HTMLAnchorElement | null) => {
-      if (waitingForIndex || !node || !returned || node.dataset.historyReturnKey !== returned.opener) return;
-      const owner = accountId ?? undefined;
-      if (!restoreHistoryReturnFocus(router, 'benchmark-versions', node, owner, () => node)) return;
-      // Forward can reopen the score without clicking. Only rearm a freshly admitted, focused row.
-      requestAnimationFrame(() => {
-        if (
-          node.isConnected &&
-          node.ownerDocument.activeElement === node &&
-          returnedChoices(router, accountId)?.opener === returned.opener
-        )
-          rememberHistoryReturnTarget(router, 'benchmark-versions', returned.opener, owner, node);
-      });
+      if (!waitingForIndex) restoreDirectoryLink(router, accountId, returned, node);
     },
     [router, accountId, returned, waitingForIndex],
   );
-  const publish = href({ publish: '1', ...(query.subjectId ? { subjectId: query.subjectId } : {}) });
-  const create = '/' + locale + '/catalogue/new';
   const comparisonView = comparison.length > 0 && (
     <div ref={index} tabIndex={-1} className="min-w-0 scroll-mt-20 focus:outline-none">
       <CompareVersions
@@ -534,7 +519,7 @@ export function Directory({
       {initialComparison && !comparison.length && <PageHeading>{m.benchmark_versions()}</PageHeading>}
       {selected && (
         <div>
-          <PageHeading>{query.subjectId ? m.benchmark_versions() : m.search_results()}</PageHeading>
+          <PageHeading>{query.subjectId ? m.benchmark_subject() : m.conversation_release()}</PageHeading>
           <SubjectLink labels={labels} id={selected} fallback={selected} />
         </div>
       )}
@@ -545,28 +530,7 @@ export function Directory({
         aria-label={m.benchmark_versions()}
         className="grid min-w-0 gap-2 scroll-mt-24"
       >
-        <div className={row + ' justify-between'}>
-          {!query.subjectId && (!initialComparison || comparison.length > 0) && (
-            <h2 className={heading}>{m.benchmark_versions()}</h2>
-          )}
-          <a
-            className={buttonVariants({ variant: 'outline', className: 'ui-control ms-auto' })}
-            href={canPublish ? publish : websiteSignInHref(publish)}
-            aria-description={canPublish ? undefined : m.account_sign_in()}
-          >
-            {m.benchmark_publish()}
-          </a>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={refresh}
-            disabled={refreshing}
-            aria-label={m.managed_refresh()}
-            title={m.managed_refresh()}
-          >
-            <RefreshCw className="size-4" aria-hidden />
-          </Button>
-        </div>
+        <DirectoryControls query={query} canPublish={canPublish} refresh={refresh} refreshing={refreshing} />
         <div className={row + ' justify-between'}>
           <p className={help}>{m.benchmark_choose_versions()}</p>
           {!!comparison.length && (
@@ -704,32 +668,7 @@ export function Directory({
         </ul>
       </section>
       {!initialComparison && comparisonView}
-      <NativeDisclosure label={m.nav_search() + ' · ' + m.benchmark_subject() + ' / ' + m.conversation_release()}>
-        <div className={columns}>
-          <SubjectField
-            label={m.benchmark_subject()}
-            type="rezics:Benchmark"
-            onSelect={(subjectId) => void router.navigate({ href: href({ subjectId }) })}
-          />
-          <SubjectField
-            label={m.conversation_release()}
-            type="rezics:AIModelRelease"
-            onSelect={(releaseId) => void router.navigate({ href: href({ releaseId }) })}
-          />
-        </div>
-        <div className={row}>
-          <a className={link} href={searchPageHref(locale, new URLSearchParams({ type: 'rezics:Benchmark' }))}>
-            {m.benchmark_browse()}
-          </a>
-          <a
-            className={link}
-            href={canPublish ? create : websiteSignInHref(create)}
-            aria-description={canPublish ? undefined : m.account_sign_in()}
-          >
-            {m.catalogue_create_title()}
-          </a>
-        </div>
-      </NativeDisclosure>
+      <DirectoryLookups query={query} canPublish={canPublish} />
       {!selected && !initialComparison && (
         <NativeDisclosure label={m.benchmark_judgment_question()}>
           <p className="font-medium">{m.benchmark_judgment()}</p>

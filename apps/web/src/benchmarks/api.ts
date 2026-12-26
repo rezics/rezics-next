@@ -77,6 +77,22 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
       if (result.status !== 200 || result.error) return refusal(result.status);
       if (!Value.Check(benchmarkPageSchema, result.data)) return fail('unavailable');
       const page: BenchmarkPage = result.data;
+      if (query.view === 'reports') {
+        const reports = page.reports;
+        if (!reports || page.detail || page.items.length || page.providers.length ||
+          reports.some((r) =>
+            (r.visibility === 'private' && (!accountId || !r.owned)) ||
+            (query.subjectId && query.subjectId !== r.subjectId) ||
+            (query.releaseId && !r.results.some((item) => item.releaseId === query.releaseId)) ||
+            (r.origin === 'external') !== !!(r.source || r.citation) ||
+            new Set(r.results.map((item) => item.releaseId)).size !== r.results.length
+          )) return fail('unavailable');
+        if (query.id && (reports.length !== (query.against ? 2 : 1) || reports[0]?.id !== query.id ||
+          reports[1]?.id !== query.against || page.nextCursor)) return fail('missing');
+        if (!!query.against !== !!page.comparison) return fail('unavailable');
+        return { ok: true, value: page };
+      }
+      if (page.reports || page.comparison) return fail('unavailable');
       if (page.detail?.id !== query.id) return fail('missing');
       const detail = page.detail;
       if (
