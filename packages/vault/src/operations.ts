@@ -46,6 +46,12 @@ export async function encryptEdits(
       (!parents.length && current.has(item))
     )
       throw Error('Review the item again before saving.');
+    if (
+      !edit.deleted &&
+      ((edit.value.kind === 'passkey' && (parents.length || restoredFrom)) ||
+        prior.some((e) => e?.value.kind === 'passkey'))
+    )
+      throw Error('Register a new passkey on the website.');
     const revision: Omit<import('./protocol').Revision, 'ciphertext' | 'keys'> = {
       id: crypto.randomUUID(),
       item,
@@ -75,6 +81,9 @@ export async function encryptEdits(
 }
 
 export function restorable(view: View, profile: string, item: string, target?: Entry[], current?: Entry[]) {
+  // Registration is controlled by the relying party. Neither trash nor a
+  // historical snapshot can re-enable a removed authenticator.
+  if (target?.some((e) => e.value.kind === 'passkey') || current?.some((e) => e.value.kind === 'passkey')) return false;
   if (target?.some((e) => e.destroyed || e.invalid || e.redacted) || current?.some((e) => e.invalid)) return false;
   // Only a reader with complete history can distinguish a later creation from hidden history.
   return (

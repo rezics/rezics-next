@@ -7,6 +7,8 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+See [website passkeys and system password providers](PROVIDERS.md) for registration, cross-device use and native setup.
+
 ## Check which profile is open
 
 After unlocking, select the short profile ID above the sync status. Give it a nickname such as

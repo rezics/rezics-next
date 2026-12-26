@@ -19,6 +19,8 @@ export interface Persistence {
 }
 
 export interface Platform extends Persistence {
+  // A credential extension runs outside Tauri and can use only an existing device binding.
+  openDeviceKey?(id: string): Promise<string>;
   create(id: string, password: string | null): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;

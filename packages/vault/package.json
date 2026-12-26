@@ -8,6 +8,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./passkey": "./src/passkey.ts",
     "./view": "./src/view.ts",
     "./archive": "./src/archive.ts",
     "./protocol": "./src/protocol.ts"
@@ -15,6 +16,7 @@
   "dependencies": {
     "@noble/hashes": "2.5.1",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
-    "@tauri-apps/api": "2.13.0"
+    "@tauri-apps/api": "2.13.0",
+    "tldts": "7.4.10"
   }
 }

@@ -1,3 +1,4 @@
+import { checkPasskey } from './passkey';
 import { chunkCount, type Revision } from './protocol';
 import { itemKinds, type Content } from './client';
 
@@ -31,6 +32,19 @@ export function content(v: unknown): asserts v is Content {
   if (!record(v) || !itemKinds.some((k) => k === v.kind) || !text(v.title) || !v.title.trim()) throw invalid();
   for (const field of ['username', 'secret', 'notes', 'url', 'otpSecret'])
     if (v[field] !== undefined && !text(v[field])) throw invalid();
+  if (v.kind === 'passkey') {
+    if (
+      !identifier(v.account) ||
+      !text(v.username) ||
+      !v.username.trim() ||
+      !text(v.url) ||
+      v.secret !== undefined ||
+      v.otp !== undefined ||
+      v.file !== undefined
+    )
+      throw invalid();
+    checkPasskey(v.passkey as NonNullable<Content['passkey']>, v.url);
+  } else if (v.passkey !== undefined) throw invalid();
   if (v.folder !== undefined && !identifier(v.folder)) throw invalid();
   for (const list of [v.links, v.tags])
     if (list !== undefined && (!Array.isArray(list) || !list.every(identifier))) throw invalid();

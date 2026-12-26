@@ -36,3 +36,10 @@ tauri-plugin-vault-folders = { path = "mobile-folders" }
 
 [profile.dev.package.argon2]
 opt-level = 3
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+
+[workspace]
+members = ["provider-core"]
+default-members = ["."]

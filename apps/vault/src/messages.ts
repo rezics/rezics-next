@@ -548,7 +548,7 @@ export const kinds = {
   identity: 'Identity',
   totp: 'Authenticator',
   recovery: 'Recovery codes',
-  passkey: 'Passkey record',
+  passkey: 'Passkey',
   api: 'API token',
   ssh: 'SSH key',
   key: 'Key',

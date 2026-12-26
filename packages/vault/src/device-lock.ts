@@ -161,6 +161,10 @@ export function withDeviceKey<T>(disk: Disk, use: (key: string) => Promise<T>) {
 function open(host: Platform, disk: Disk, confirm: boolean) {
   const binding = disk.deviceLock;
   if (!binding || !disk.profile) throw unavailable();
+  if (host.openDeviceKey)
+    return host
+      .openDeviceKey(binding.id)
+      .then((key) => host.openLocal(disk.profile!, binding.installation, key, binding.sealed, confirm));
   return useKey(binding, 'profile', false, (key) =>
     host.openLocal(disk.profile!, binding.installation, key, binding.sealed, confirm),
   );

@@ -58,14 +58,10 @@ internal object DeviceLock {
                         .build())
                     generator.generateKey()
                 }
-                val key = store.getKey(alias, null) as SecretKey
-                val info = SecretKeyFactory.getInstance(key.algorithm, provider)
-                    .getKeySpec(key, KeyInfo::class.java) as KeyInfo
-                @Suppress("DEPRECATION")
-                check(info.isInsideSecureHardware && info.isUserAuthenticationRequired)
-                val mac = Mac.getInstance("HmacSHA256").apply { init(key) }
-                val scope = args.getString("scope")
-                host.runOnUiThread { authenticate(host, invoke, mac, scope) }
+                open(host, args.getString("id"), args.getString("scope")) { result ->
+                    if (result == null) invoke.reject(unavailable)
+                    else invoke.resolve(JSObject().put("key", result))
+                }
             } catch (_: Exception) {
                 invoke.reject(unavailable)
             }
@@ -73,7 +69,19 @@ internal object DeviceLock {
     }
 
     @RequiresApi(30)
-    private fun authenticate(host: Activity, invoke: Invoke, mac: Mac, scope: String) {
+    fun open(host: Activity, id: String, scope: String, reply: (String?) -> Unit) {
+        val store = KeyStore.getInstance(provider).apply { load(null) }
+        val key = store.getKey("rezics.vault.$id", null) as SecretKey
+        val info = SecretKeyFactory.getInstance(key.algorithm, provider)
+            .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+        @Suppress("DEPRECATION")
+        check(info.isInsideSecureHardware && info.isUserAuthenticationRequired)
+        val mac = Mac.getInstance("HmacSHA256").apply { init(key) }
+        host.runOnUiThread { authenticate(host, mac, scope, reply) }
+    }
+
+    @RequiresApi(30)
+    private fun authenticate(host: Activity, mac: Mac, scope: String, reply: (String?) -> Unit) {
         try {
             val title = if (scope == "approval") "Authorize Vault device approval" else "Unlock Vault"
             val prompt = BiometricPrompt.Builder(host).setTitle(title)
@@ -81,7 +89,7 @@ internal object DeviceLock {
             prompt.authenticate(BiometricPrompt.CryptoObject(mac), CancellationSignal(), host.mainExecutor,
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationError(code: Int, message: CharSequence) {
-                        invoke.reject(unavailable)
+                        reply(null)
                     }
 
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -89,17 +97,17 @@ internal object DeviceLock {
                             val operation = requireNotNull(result.cryptoObject?.mac)
                             val bytes = operation.doFinal("rezics-vault-local-v1/$scope".toByteArray())
                             try {
-                                invoke.resolve(JSObject().put("key", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                                reply(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             } finally {
                                 bytes.fill(0)
                             }
                         } catch (_: Exception) {
-                            invoke.reject(unavailable)
+                            reply(null)
                         }
                     }
                 })
         } catch (_: Exception) {
-            invoke.reject(unavailable)
+            reply(null)
         }
     }
 }

@@ -233,22 +233,25 @@ async function native<T>(command: string, args: Record<string, unknown> = {}): P
   }
 }
 
-export async function platform(): Promise<Platform> {
-  if (!isTauri()) {
+export type ProviderCommand = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
+export async function platform(command?: ProviderCommand): Promise<Platform> {
+  if (!command && !isTauri()) {
     // Argon2 runs off the UI thread. Each tab has an independent session.
     const request = workerBridge<string>(() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
     return { ...(await browserStore()), ...custody(request) };
   }
-  const core = custody((request) => native('vault_request', { request }));
+  const transport = command ?? native;
+  const core = custody((request) => transport('vault_request', { request }));
   await core.lock();
   return {
+    openDeviceKey: command && ((id: string) => command<string>('vault_device_key', { id })),
     ...persistence((query) => {
       if (query.action === 'swap') {
         const { expected, next, remove, clearPrefixes } = query;
-        return native('vault_swap', { expected, ...next, remove, clearPrefixes });
+        return transport('vault_swap', { expected, ...next, remove, clearPrefixes });
       }
       const { action, ...args } = query;
-      return native('vault_' + action, args);
+      return transport('vault_' + action, args);
     }),
     ...core,
   };

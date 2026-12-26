@@ -1,0 +1,220 @@
+import type { Client, Content, Edit, Entry, State, View } from '@rezics/vault';
+import { assertPasskey, checkOrigin, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
+import { group, itemAudience, writable } from './model';
+import { blocked } from './site-exceptions';
+import { logins, matchesLogin } from './site-logins';
+import { origin } from './site-origin';
+
+export type CredentialRequest =
+  | PasskeyRequest
+  | { kind: 'password'; origin: string; allowed?: string[] }
+  | { kind: 'save'; origin: string; username: string; password: string };
+
+export function requestUser(request: CredentialRequest) {
+  if (request.kind === 'save') return request.username;
+  if (request.kind === 'create') return request.user?.name;
+}
+
+export type Choice = {
+  key: string;
+  vault: string;
+  vaultName: string;
+  title: string;
+  username: string;
+  revision?: string;
+  item?: string;
+  creating?: boolean;
+  shared?: number;
+  site?: string;
+};
+
+function readable(view: View, profile: string, row: Entry) {
+  return (
+    !row.invalid &&
+    !row.redacted &&
+    !row.deleted &&
+    !row.destroyed &&
+    view.directory.members.some((m) => m.id === profile && (!m.item || m.item === row.item))
+  );
+}
+
+const expired = () => Error('This request changed. Return to the website and try again.');
+
+export function excluded(state: State, request: CredentialRequest) {
+  return (
+    request.kind === 'create' &&
+    state.vaults.some((v) =>
+      v.heads.some(
+        (row) =>
+          !row.deleted && row.credential?.rpId === request.rpId && request.ids.includes(row.credential.credentialId),
+      ),
+    )
+  );
+}
+
+export function choices(state: State, request: CredentialRequest): Choice[] {
+  const { profileId: profile } = state;
+  if (
+    !profile ||
+    state.locked ||
+    state.delegation ||
+    state.status === 'account-paused' ||
+    blocked(state, request.origin)
+  )
+    return [];
+  checkOrigin(request.origin);
+  if (request.kind === 'password') {
+    return logins(state, request.origin)
+      .filter((l) => !request.allowed?.length || request.allowed.includes(l.username))
+      .map((l) => ({
+        key: l.id,
+        vault: l.vaultId,
+        vaultName: l.vault,
+        item: l.item,
+        title: l.title,
+        username: l.username,
+        revision: l.revision,
+        shared: l.audience.readers,
+      }));
+  }
+  if (excluded(state, request)) return [];
+  const results: Choice[] = [];
+  for (const view of state.vaults) {
+    const d = view.directory;
+    const create = request.kind !== 'get';
+    if (
+      create &&
+      (d.owner !== profile ||
+        !writable(view, profile) ||
+        [...d.members, ...(d.standby ?? [])].some((m) => m.id !== profile && m.item === null))
+    )
+      continue;
+    function option(title: string, username: string, row?: Entry) {
+      const audience = row && itemAudience(view, profile!, row.item);
+      results.push({
+        key: JSON.stringify([profile, d.id, d.epoch, view.name, row?.item, row?.id, audience?.key]),
+        vault: d.id,
+        vaultName: view.name,
+        title,
+        username,
+        site: origin(row?.value.url),
+        item: row?.item,
+        revision: row?.id,
+        creating: !row,
+        shared: audience?.readers,
+      });
+    }
+    const name = requestUser(request);
+    for (const rows of group(view.heads).values()) {
+      const row = rows[0];
+      if (!row || rows.length !== 1 || !readable(view, profile, row)) continue;
+      const { kind, title, username, url } = row.value;
+      if (request.kind === 'get') {
+        if (
+          kind !== 'passkey' ||
+          row.credential?.rpId !== request.rpId ||
+          !username ||
+          (request.ids.length && !request.ids.includes(row.credential.credentialId))
+        )
+          continue;
+        option(title, username, row);
+      } else if (name && kind === 'login' && username === name) {
+        const site = origin(url);
+        if (!site || blocked(state, site)) continue;
+        if (site !== request.origin) {
+          if (request.kind !== 'create') continue;
+          // A website can register a passkey at accounts.example.com for
+          // the same relying party as mail.example.com. Never broaden a password.
+          try {
+            checkOrigin(site, request.rpId);
+          } catch {
+            continue;
+          }
+        }
+        option(title, name, row);
+      }
+    }
+    if (name) option('New login', name);
+  }
+  return results.sort((a, b) => Number(!!a.creating) - Number(!!b.creating));
+}
+
+// Recheck the actual stored head, not a cached picker record, after every
+// asynchronous boundary that can race lock, cancellation or synchronization.
+export async function approve(client: Client, request: CredentialRequest, selected: Choice, active: () => boolean) {
+  async function current() {
+    if (!active() || !(await client.siteAllowed(request.origin)) || !active()) throw expired();
+    const choice = choices(client.snapshot(), request).find((c) => c.key === selected.key);
+    if (!choice) throw expired();
+    return choice;
+  }
+  const choice = await current();
+  if (request.kind === 'get' || request.kind === 'password') {
+    const [entry] = await client.entries(choice.vault, [choice.revision!]);
+    if (
+      !entry ||
+      entry.id !== choice.revision ||
+      entry.item !== choice.item ||
+      entry.deleted ||
+      entry.invalid ||
+      entry.redacted ||
+      entry.destroyed
+    )
+      throw expired();
+    if (request.kind === 'password') {
+      await current();
+      const match = logins(client.snapshot(), request.origin).find((l) => l.id === choice.key);
+      if (!match || !matchesLogin(entry, match, request.origin)) throw expired();
+      return { username: match.username, password: entry.value.secret };
+    }
+    if (!entry.value.passkey) throw expired();
+    const state = client.snapshot();
+    const response = await assertPasskey(
+      request,
+      entry.value.passkey,
+      !!state.server && state.signedIn && !state.pending && !!state.lastSync,
+    );
+    await current();
+    return response;
+  }
+  const user = requestUser(request);
+  if (!user?.trim()) throw expired();
+  const base = { username: user, url: request.origin, title: new URL(request.origin).host };
+  const account = choice.item ?? crypto.randomUUID();
+  const edits: Edit[] = [];
+  if (!choice.item) edits.push({ item: account, parents: [], value: { ...base, kind: 'login' } });
+  let response: object;
+  if (request.kind === 'save') {
+    if (!request.password) throw expired();
+    if (!choice.item) edits[0]!.value.secret = request.password;
+    else
+      edits.push({
+        item: crypto.randomUUID(),
+        parents: [],
+        value: { ...base, kind: 'password', secret: request.password, account },
+      });
+    response = { saved: true };
+  } else {
+    const registration = await registerPasskey(request);
+    const credential: Content = { ...base, kind: 'passkey', account, passkey: registration.key };
+    edits.push({ item: crypto.randomUUID(), parents: [], value: credential });
+    response = registration.response;
+  }
+  await current();
+  await client.save(choice.vault, edits);
+  if (!active()) throw expired();
+  if (client.snapshot().signedIn) {
+    // A failed or slow network leaves the same durable local queue for the app.
+    await Promise.race([client.sync().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2500))]);
+  }
+  if (!active() || !(await client.siteAllowed(request.origin)) || !active()) throw expired();
+  const saved = client.snapshot().vaults.find((v) => v.directory.id === choice.vault);
+  if (
+    !saved ||
+    !edits.every((edit) =>
+      saved.heads.some((e) => e.item === edit.item && !e.deleted && !e.redacted && !e.invalid && !e.destroyed),
+    )
+  )
+    throw expired();
+  return response;
+}

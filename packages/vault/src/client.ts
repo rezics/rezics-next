@@ -33,7 +33,15 @@ export const itemKinds = [
   'attachment',
 ] as const;
 export type Kind = (typeof itemKinds)[number];
+export type Passkey = {
+  rpId: string;
+  credentialId: string;
+  userHandle: string;
+  privateKey: string;
+};
 export type Content = {
+  account?: string;
+  passkey?: Passkey;
   kind: Kind;
   title: string;
   username?: string;
@@ -53,6 +61,7 @@ export type Content = {
   spent?: string[];
 };
 export type Entry = {
+  credential?: Pick<Passkey, 'rpId' | 'credentialId'>;
   moment?: Pick<Moment, 'actor' | 'recorded'>;
   hasSecret?: boolean;
   redacted?: boolean;

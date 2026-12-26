@@ -202,7 +202,7 @@ export class Timeline {
           const parent = source && (recent.get(source) ?? (await this.describe(source)));
           e =
             parent && parent.item === e.item && !parent.redacted
-              ? { ...e, value: parent.value }
+              ? { ...e, value: parent.value, credential: parent.credential }
               : { ...e, redacted: true };
         }
         if (e.value.spent?.length) {

@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronRight, KeyRound, Plus } from 'lucide-react';
+import type { Client } from '@rezics/vault';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Brand, Failure, Field, useTask } from './ui';
+import { approve, choices, excluded, requestUser, type Choice, type CredentialRequest } from './provider';
+import { blocked } from './site-exceptions';
+
+const actions = {
+  create: 'Create passkey',
+  get: 'Sign in with passkey',
+  save: 'Save password',
+  password: 'Fill password',
+};
+
+function Account({
+  choice,
+  request,
+  options,
+  detail = false,
+}: {
+  choice: Choice;
+  request: CredentialRequest;
+  options: Choice[];
+  detail?: boolean;
+}) {
+  const ambiguous = options.some((o) => o.vault !== choice.vault && o.vaultName === choice.vaultName);
+  const duplicate = options.some(
+    (o) =>
+      o.item !== choice.item && o.vault === choice.vault && o.title === choice.title && o.username === choice.username,
+  );
+  const otherSite = choice.site && choice.site !== request.origin && request.kind === 'create';
+  return (
+    <span className="grid min-w-0 flex-1 gap-1 text-left whitespace-normal wrap-anywhere">
+      <bdi className="font-bold">{choice.title}</bdi>
+      {!requestUser(request) && <bdi>{choice.username}</bdi>}
+      {otherSite && <bdi dir="ltr">{choice.site}</bdi>}
+      <span className="text-xs text-muted-foreground">
+        <bdi>{choice.vaultName}</bdi>
+        {choice.shared ? ' · Shared' : ''}
+        {!detail && ambiguous && (
+          <>
+            {' '}
+            · Vault <bdi>{choice.vault.slice(0, 8)}</bdi>
+          </>
+        )}
+        {!detail && duplicate && choice.item && (
+          <>
+            {' '}
+            · Item <bdi>{choice.item.slice(0, 8)}</bdi>
+          </>
+        )}
+      </span>
+      {detail && (ambiguous || duplicate) && (
+        <span className="text-xs text-muted-foreground">
+          Vault ID · {choice.vault}
+          {choice.item && <span className="block">Item ID · {choice.item}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+type Props = {
+  system?: boolean;
+  client: Client;
+  request: CredentialRequest;
+  active: () => boolean;
+  finish: (result?: object) => void;
+};
+
+export function ProviderReview({ client, request, active, finish, system }: Props) {
+  const state = useSyncExternalStore(client.subscribe, client.snapshot);
+  const [selected, select] = useState<string>();
+  const { run, pending, error, clearError } = useTask();
+  const options = choices(state, request);
+  const choice = options.find((item) => item.key === selected);
+  const title = useRef<HTMLHeadingElement>(null);
+  const name = requestUser(request);
+  const saving = !!name;
+  const action = actions[request.kind];
+  useEffect(() => {
+    title.current?.focus();
+  }, [selected, state.locked]);
+  const locked = state.locked;
+  const ready = !!state.profileId && !state.delegation && (state.passwordProtected || state.deviceLock);
+  function unavailable() {
+    if (state.delegation) return 'Open your own profile in Vault.';
+    if (!state.profileId) return 'Set up Vault on this device first.';
+    if (!ready) return 'Enable device unlock in Vault to verify your identity.';
+    if (!locked && blocked(state, request.origin)) return 'This site is blocked. Review blocked sites in Vault.';
+    if (state.status === 'account-paused') return 'Open Vault and check the signed-in account.';
+    if (selected && !choice) return 'This account changed. Choose again.';
+    if (locked || options.length) return;
+    if (excluded(state, request)) return 'This website already has a matching passkey in Vault.';
+    return saving
+      ? 'Create a private vault first, then return to the website.'
+      : 'No matching credentials. Check the profile and sync status in Vault.';
+  }
+  const reason = unavailable();
+  return (
+    <main
+      className="mx-auto grid w-full max-w-md gap-5 p-5 sm:p-7"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') finish();
+      }}
+    >
+      <Brand />
+      <header className="grid gap-2">
+        <h1 ref={title} tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">
+          {choice || locked || saving ? action : 'Choose an account'}
+        </h1>
+        {'rpOnly' in request && request.rpOnly ? (
+          <p>
+            Passkey for{' '}
+            <bdi dir="ltr" className="font-semibold">
+              {request.rpId}
+            </bdi>
+          </p>
+        ) : (
+          <bdi dir="ltr" className="font-semibold">
+            {request.origin}
+          </bdi>
+        )}
+        {'rpId' in request && request.rpId !== new URL(request.origin).hostname && (
+          <p>
+            Passkey for{' '}
+            <bdi dir="ltr" className="font-semibold">
+              {request.rpId}
+            </bdi>
+          </p>
+        )}
+        {name && <bdi>{name}</bdi>}
+      </header>
+      {reason ? (
+        <p role="alert">{reason}</p>
+      ) : locked ? (
+        <form
+          className="grid gap-4"
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const password = String(new FormData(e.currentTarget).get('password') ?? '');
+            e.currentTarget.reset();
+            run(async () => {
+              if (!active()) throw Error('This request has expired.');
+              if (state.deviceLock) await client.unlockDevice();
+              else await client.unlock(password);
+              if (!active()) finish();
+            });
+          }}
+        >
+          {state.deviceLock ? (
+            <p>Verify on this device to see matching accounts.</p>
+          ) : (
+            <Field label="Vault master password" type="password" name="password" autoComplete="off" required />
+          )}
+          <Button type="submit" disabled={pending}>
+            {state.deviceLock ? 'Verify on this device' : 'Unlock Vault'}
+          </Button>
+        </form>
+      ) : !choice ? (
+        <section className="grid gap-3">
+          {saving && <p className="text-sm text-muted-foreground">Choose a login in a private vault.</p>}
+          <ul className="divide-y border-y">
+            {options.map((item) => {
+              const Icon = item.creating ? Plus : KeyRound;
+              return (
+                <li key={item.key}>
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full justify-start gap-3 px-1 py-3 text-left"
+                    onClick={() => {
+                      clearError();
+                      select(item.key);
+                    }}
+                  >
+                    <Icon aria-hidden />
+                    <Account request={request} options={options} choice={item} />
+                    <ChevronRight aria-hidden />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : (
+        <section className="grid gap-4">
+          <div className="border-y py-4">
+            <Account request={request} options={options} choice={choice} detail />
+          </div>
+          <p>
+            {request.kind === 'get'
+              ? 'The website receives a signed response. Your private key stays in Vault.'
+              : request.kind === 'create'
+                ? 'Vault saves this passkey privately. The website receives its public key.'
+                : request.kind === 'save'
+                  ? 'Save a separate password. Existing passwords stay unchanged.'
+                  : 'The website will receive this username and password.'}
+          </p>
+          {system && saving && (
+            <p className="text-sm text-muted-foreground">Open Vault after saving to sync with your other devices.</p>
+          )}
+          <Button
+            disabled={pending}
+            onClick={() => run(async () => finish(await approve(client, request, choice, active)))}
+          >
+            {action}
+          </Button>
+        </section>
+      )}
+      <Failure message={error} />
+      <footer className="flex justify-between">
+        {selected && (
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              clearError();
+              select(undefined);
+            }}
+          >
+            Back
+          </Button>
+        )}
+        <Button className="ml-auto" variant="ghost" onClick={() => finish()}>
+          Cancel
+        </Button>
+      </footer>
+    </main>
+  );
+}

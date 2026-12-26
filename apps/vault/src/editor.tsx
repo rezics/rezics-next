@@ -449,11 +449,13 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   });
                 }}
               >
-                {Object.entries(kinds).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(kinds)
+                  .filter(([id]) => id !== 'passkey')
+                  .map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
               </NativeSelect>
             </Label>
           )}

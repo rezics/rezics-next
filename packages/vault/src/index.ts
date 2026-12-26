@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { changeException, siteExceptions } from './site-exceptions';
 import { readProfileName, sealProfileName } from './profile-name';
 import { labelDevice, readDevices } from './devices';
@@ -7,13 +8,13 @@ import { authorization, type Destruction, type Directory, type Identity } from '
 import { choosePassword, sameProfile } from './password';
 import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
-import { platform } from './platform';
+import { platform, type ProviderCommand } from './platform';
 import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
 import { backup, backupIssue, checkCopy, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk, type LocalCodes, type Rows } from './storage';
 import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
 import { localCodeKey, openCode } from './local-otp';
-import { decrypt } from './history';
+import { decrypt, summary } from './history';
 import { Timeline, type Summaries } from './projection';
 import { readAttachment } from './objects';
 import { encryptEdits, makeGrant, purgeLocal, planRestore } from './operations';
@@ -38,14 +39,19 @@ function binding(d: Disk) {
 function checkPassword(password: string) {
   if (password.length < 12) throw Error('Choose a passphrase of at least 12 characters.');
 }
-export async function createClient(browser?: BrowserAccount): Promise<Client> {
-  return connect(await platform(), browser);
+// Each provider interaction has an isolated session. It can only start with an
+// explicit local unlock. No account restoration or automatic unlock can supply UV.
+export async function createClient(
+  browser?: BrowserAccount,
+  provider?: { command?: ProviderCommand },
+): Promise<Client> {
+  return connect(await platform(provider?.command), browser, !!provider);
 }
 
-export async function connect(host: Platform, browser?: BrowserAccount): Promise<Client> {
+export async function connect(host: Platform, browser?: BrowserAccount, provider = false): Promise<Client> {
   const store = new Store(host);
   await store.load();
-  const deviceSupported = await supportsDeviceLock();
+  const deviceSupported = !!host.openDeviceKey || (await supportsDeviceLock());
   let accountPaused = false;
   function browserAccount(server: string, subject?: string): PairingAccount | undefined {
     if (browser?.server !== server) return;
@@ -524,6 +530,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     if (!source.replicas.some((r) => r.directory === current.directory)) throw Error('Vault changed. Try again.');
     await verifyDirectory(host, active(), current.directory);
     if (view(id) !== current || store.state !== source) throw Error('The preview changed. Review your edit again.');
+    if (changes.some((c) => !c.deleted && c.value.kind === 'passkey') && !provider)
+      throw Error('Start passkey registration on the website.');
+    if (
+      provider &&
+      (source.delegation ||
+        current.directory.owner !== active().id ||
+        [...current.directory.members, ...(current.directory.standby ?? [])].some(
+          (m) => m.id !== active().id && (!m.item || changes.some((c) => c.item === m.item)),
+        ))
+    )
+      throw Error('Choose a private vault.');
     if (changes.some((c) => c.item === id)) throw Error('Reserved item identifier.');
     const history = timeline(id);
     const removed = new Set(changes.filter((edit) => edit.deleted).map((edit) => edit.item));
@@ -618,7 +635,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (approved) await saveTicket(approved, next);
       else if (api && !next.ticket) await saveTicket(api, next);
       let resumed: Remote | undefined;
-      if (!api && source.server && source.ticket) {
+      if (!host.openDeviceKey && !api && source.server && source.ticket) {
         const token = await host.open(binding(source), source.ticket.ciphertext, source.ticket.box);
         const url = endpoint(source.server);
         resumed = new Remote(url, source.device, token, host, browserAccount(url, source.account));
@@ -1246,6 +1263,14 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       active();
       const source = store.state;
       const started = generation;
+      if (provider && browser && source.server === browser.server && source.account) {
+        try {
+          if ((await browser.current()) !== source.account) return false;
+        } catch {
+          // Offline use still requires this profile's explicit local unlock.
+          if (navigator.onLine) return false;
+        }
+      }
       // A dormant manager may have missed a broadcast. Recheck durable state before disclosure.
       if (await store.load()) {
         await changedElsewhere(source);
@@ -1276,7 +1301,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     },
     save: mutate,
     async entries(id, ids) {
-      return timeline(id).entries(ids);
+      const entries = await timeline(id).entries(ids);
+      return provider ? entries : entries.map((e) => (e.value.passkey ? summary(e) : e));
     },
     async at(id, moment) {
       return timeline(id).at(moment);
@@ -1477,7 +1503,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       document.addEventListener('visibilitychange', checkIdentity);
       window.setInterval(checkIdentity, 15000);
     }
+    // A native credential extension writes to the same SQLite log from
+    // another process, outside this webview's broadcast channel.
+    const refreshStorage = () => {
+      const previous = store.state;
+      void store
+        .load()
+        .then((changed) => (changed ? changedElsewhere(previous) : undefined))
+        .catch(() => client.lock());
+    };
     const foreground = () => {
+      if (isTauri()) refreshStorage();
       if (connection) schedule(0);
       else if (navigator.onLine) reconnect();
     };
@@ -1492,6 +1528,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     });
     window.addEventListener('online', reconnect);
     window.addEventListener('vault:suspend', detach);
+    window.addEventListener('vault:resume', refreshStorage);
     window.addEventListener('vault:resume', reconnect);
     document.addEventListener('freeze', detach);
     document.addEventListener('resume', reconnect);
@@ -1512,16 +1549,13 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     document.addEventListener('visibilitychange', checkLock);
     channel?.addEventListener('message', (event) => {
       if (event.data === 'lock') return receiveLock();
-      const previous = store.state;
-      void store
-        .load()
-        .then((changed) => (changed ? changedElsewhere(previous) : undefined))
-        .catch(() => client.lock());
+      refreshStorage();
     });
   }
   emit();
   const initial = store.state;
   if (
+    !provider &&
     typeof window !== 'undefined' &&
     browser &&
     browser.server === initial.server &&
