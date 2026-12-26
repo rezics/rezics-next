@@ -4,6 +4,7 @@ import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvi
 import { creationFixture, flush, open } from './creation-page-fixture';
 import { parseRegistrationPage, type RegistrationPage } from '../src/registration-page';
 import * as registration from '../src/registration-page';
+import { m } from '../src/paraglide/messages.js';
 import { Route } from '../src/routes/signup';
 import { signInTarget } from '../src/sign-in';
 
@@ -187,7 +188,7 @@ test('an already signed-in viewer gets the safe continuation and account replace
   );
   const continuation = page.host.querySelector<HTMLAnchorElement>('a');
 
-  expect(page.host.querySelector('[role="status"]')?.textContent).toContain('already signed in');
+  expect(page.host.querySelector('h1')?.textContent).toBe(m.auth_signup_already_signed_in());
   expect(continuation?.href).toBe(signInTarget(query, window.location.origin));
   expect(page.host.querySelector<HTMLAnchorElement>(`a[href="/login${query}"]`)?.textContent).toBe('Sign in');
   expect(page.host.querySelector('input[name="password"]')).toBeNull();
@@ -254,7 +255,7 @@ test('a replaced registration request retires pending advice and reads the new r
     }),
   );
   expect(view.host.querySelector('[role="alert"]')?.textContent).toContain('Registration is temporarily unavailable');
-  expect(view.host.querySelector('[role="status"]')?.textContent ?? '').not.toContain('already signed in');
+  expect(view.host.querySelector('h1')?.textContent).not.toBe(m.auth_signup_already_signed_in());
   expect(view.host.querySelector('input')).toBeNull();
   expect(view.host.querySelector<HTMLAnchorElement>(`a[href="/login${query}"]`)?.textContent).toBe('Sign in');
 });
