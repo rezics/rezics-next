@@ -1,0 +1,76 @@
+# Page a configured list and return to Home
+
+[Subject pages](README.md)
+
+A configured Type List consumes a planned member window. Keep the native
+order and continuation with the correct region. A replacement page cannot
+reuse another region’s results or focus.
+
+## Configured Type List
+
+Subject and Zone Type Lists use the same native-window presentation with the order and links supplied by each
+route. An empty window with a next cursor explains that more results may follow and keeps the exact continuation
+link. A terminal empty window uses the shared `EmptyState` title as a polite status. Failed reads keep the
+owning route's recovery message and action.
+
+The shared [cover preview](../../../../../packages/ui/src/components/cover-card.tsx) mounts each row once. The
+same named list snaps horizontally below the grid breakpoint and becomes a grid above it. The scroll
+container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
+
+Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
+The [wait hook](../../kernel/use-retry-wait.ts) enables manual actions when the delay passes. The selected
+Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
+
+## Composed member continuation
+
+Each mounted Members node retains first-admitted rows and supplied facts in native order per canonical
+Subject ID; More/Retry appends one native page, transient failures preserve the exact cursor, and successful explicit
+restart replaces the reading.
+
+Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
+intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. Previous
+and Next traverse loaded windows locally, while More reads from the current native frontier. Subject UUID
+comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
+supplied card metadata, with no derived total or authority and no extra lookups.
+
+Each explicit More/Retry makes one existing bounded native page read. No prefetch, refill or scan runs. The node
+retains only projected cards, their facts, a canonical identity set, the current cursor and the existing bounded
+cursor-cycle detector; it keeps no page bodies or traversal history and has no row/page cap. Projection and retained
+data grow with explicitly disclosed rows and canonical identities. A detected cursor cycle keeps the current
+reading while offering Start again. Failed restart repeats the cursor-free request; admitted restart establishes
+fresh rows, facts, identities and progress. Transient/invalid responses preserve the current reading and exact
+retry. Native 401/403/409 retire it before cursor-free recovery; 404 conceals the node. Reader, target, node,
+configuration, initial-section, Context or locale replacement retires all local rows, status and pending effects.
+Each node owns its reading independently. Existing dedicated full-list route links keep their supplied destination.
+
+The persistent polite status starts empty on hydration and clears completion while loading. Each admitted explicit
+page announces the actual newly visible count, including zero, with the existing eight-locale completion/end
+messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
+that keeps the same window retains focus until exhaustion, when focus moves to the visible end marker. A
+replacement window focuses the section heading for keyboard traversal. Moved focus and retired requests cannot
+reclaim it.
+
+Completion and end messages use all launch locales. Failures keep the existing preparing, invalid, unavailable and
+changed-reading meanings. Each node isolates its request-cache identity so a replacement reading cannot inherit
+an old in-flight page. After the local end marker, Tab continues in document order. Observed native slot admission
+deduplicates canonical identities only after enforcing the raw planned page bound.
+
+Use [member continuation](../../../tests/member-list-continuation.test.tsx)
+to check native facts, independent regions, exact retry, retirement and keyboard
+exhaustion. Confirm the rendered announcement and focus in the served page.
+
+## Platform Home
+
+The anonymous catalogue reads the active native `/` composition once and renders its supplied `TypeList`
+windows with the existing Search owner, limits and total read budget. A 404 is missing, rejected native
+requests remain rejected, and 5xx or fetch dependency failures remain unavailable with deliberate reload.
+The checked-in platform profile continues to declare the four intended populations; changing its source does
+not activate it. The publisher owns active profile delivery.
+
+`ReactionSummary` renders public totals from the planned reactions leaf and the recorded native counts page. Each total is one text node (`Like 42`) so the visible label and count stay together. Viewer reaction stays on the header actions slot. A mismatched producer, malformed counts or Retry-After wait makes that leaf unavailable without hiding supported siblings. Mixed configured TypeList recovery uses the same declared slots: a waiting books leaf keeps its own hint while recorded recipes and reactions stay in document order. Zone TypeList uses the same configured Search admission as the catalogue TypeList. The renderer reads `OverviewContext` from the context leaf and admits kinds locally so it does not import overview or threads.
+
+Check these states and enforce the raw TypeList bound before deduplication. Composed Members use the
+[canonical continuation contract](#composed-member-continuation).
+
+[Home question lifetime](home-question-lifetime.md) covers the follow-up
+state on the landing page.
