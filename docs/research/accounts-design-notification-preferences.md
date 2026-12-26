@@ -16,7 +16,7 @@ The [Commerce Goal](../areas/commerce.md) does not yet record that responsibilit
 [Content Goal](../areas/content.md) still label Content as notification owner. Root/coowners should reconcile
 that ownership wording without moving storage or creating another sender.
 
-Normative behaviour lives in [Accounts §6](../accounts.md#6-auth-ownership-and-registration),
+Normative behaviour lives in [Account notification rules](../accounts/preferences.md#notification-decisions),
 [Access: Viewer preferences](../../services/kernel/src/access/README.md#viewer-preferences),
 [Content: Notifications](../../services/kernel/src/content/README.md#notifications) and [Deletion](../deletion.md).
 The requested `docs/notifications.md` is absent. Content's notification section still calls delivery pending,

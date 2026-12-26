@@ -53,7 +53,7 @@ Community HTTP/DTO/header authority is
    `POST .../members` admits an owner-selected account with `realm:manage`. Both return `202 {workflowId}` and
    use request keys. `community/work.ts` awaits Accounts reserve/publish before implied follow of the **Space**.
    Authoritative `realm_member` intervals live on the Realm; `access.membership_inverse` is only an account-home
-   candidate index ([Accounts](../accounts.md#5-organizations-and-memberships)). `GET .../members/me` currently
+   candidate index ([Accounts](../accounts/memberships.md#find-current-membership)). `GET .../members/me` currently
    derives member/none, and `GET .../participation` checks both read and participate. **Gap:** the UI sets local
    pending after acceptance without refreshing authoritative standing; no completion-status API is exposed here. It has no follow
    control. Existing [`GET/PUT/DELETE /v1/follows/{targetId}`](../../services/kernel/src/library/personal-routes.ts)

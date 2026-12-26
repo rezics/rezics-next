@@ -234,7 +234,7 @@ decrypt an item can also copy it. This release does not offer non-exportable del
 
 Offer **Use my device lock** first on supported hosted installations and **Use a separate master
 password** as an explicit choice. Keep standalone offline creation and independent OIDC sync.
-After [Account sign-in](accounts.md#passwordless-accounts-and-device-approval), a previously enrolled
+After [Account sign-in](accounts/sign-in.md#passwordless-accounts-and-device-approval), a previously enrolled
 installation opens its matching profile within the platform's unlocked window. Avoid another REZICS
 prompt. Honor local verification when the system requires it. Explicit lock, device lock, idle timeout,
 sign-out and account switch close views, clear in-memory secrets and stop autofill. A refreshed session

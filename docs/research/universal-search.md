@@ -211,7 +211,7 @@ Realm read and ban; drafts, takedowns and erased search content cannot contribut
 or reply placeholder is not permission to search the erased text or title. Unlisted versus public discovery must
 follow each resource owner, not an assumption that direct URL readability implies global enumeration.
 
-For account identity hits/counts use [Accounts' public projection](../accounts.md#public-identity): pending never
+For account identity hits/counts use [Accounts' public projection](../accounts/identity.md#public-identity): pending never
 public; fenced from T, deleted and erased identities hidden as search hits; personal data minimised. Suspended
 identities retain ACTIVE public attribution, with no suspension disclosure in fields, counts or omissions.
 Do not hide them as a search policy. Tombstones retained by ID for attribution are not search identities.

@@ -98,7 +98,7 @@ account(a), parent(x), attrs(x) at T
 
 Grants, role grants and denials attach to the protected resource. Membership lives on the group, and the membership
 inverse on the actor is a bounded candidate set, never authority. This matches today's placement in
-[accounts](../accounts.md) §5.
+[membership rules](../accounts/memberships.md#find-current-membership).
 
 ### 1.4 Request
 
@@ -109,7 +109,7 @@ caller ::= anonymous
 ```
 
 T is the kernel's authoritative time. `Twall` is wall time, used only for credential comparisons
-([accounts](../accounts.md) §9).
+([account time rules](../accounts/access.md#time)).
 
 ### 1.5 Derived relations
 
@@ -244,7 +244,7 @@ counterpart of the options that [SpiceDB](https://authzed.com/docs/spicedb/model
 
 The residual also answers a coverage question, `ability`'s `coverage`: whether every value under y is allowed. An interface
 can use it to show a "create here" control without a resource ID. Creation authorizes on the existing parent
-([accounts](../accounts.md) §4).
+([creation authority](../accounts/access.md#grants-and-creation)).
 
 ### 1.11 Consistency and time
 
@@ -315,7 +315,7 @@ These stay in their owning modules. They consume decisions, or supply facts:
 | Bindings to scopes in a hierarchy  | `roleGrant` on y plus `Inherit` over `parent`                                                                   | **absent**: exact resource or Global only; containers handled in module code                                                                |
 | Explicit denials                   | `deny`, `DenyFrom`, deny overrides                                                                              | exact resource only; Realm bans applied to content in module code                                                                           |
 | Permission ceilings                | operand 7 (scope ∩ consent ∩ durable ceiling)                                                                   | present, but the scope check runs in TypeScript, outside the SQL formula                                                                    |
-| Step-up                            | operand 3 from action metadata                                                                                  | partial: own-human credential effects only ([accounts](../accounts.md) §3)                                                                  |
+| Step-up                            | operand 3 from action metadata                                                                                  | partial: own-human credential effects only ([credential freshness](../accounts/sign-in.md#credential-freshness-and-recovery))                                                                  |
 | Platform exposure                  | operand 2 per operation                                                                                         | present (`gates/`)                                                                                                                          |
 | Viewer actions                     | `decideMany`                                                                                                    | present; allow-only; A·H statements                                                                                                         |
 | Data filtering                     | residual plus plans P0–P3                                                                                       | **absent**: search-then-check and pages of ≤ 200 IDs                                                                                        |
@@ -402,8 +402,10 @@ operation has a documented cost. These are the right foundations. The issue is h
   total, not all of it disclosure code); each owner module supplies its own container and floor logic.
 - **Web matching.** `apps/web` has 16 hand-written `viewerActions.post` call sites in 15 files, and 46 copies of the
   `operations.includes(...)` match. Twenty-eight non-test files spell 68 kernel action names as string literals.
-- **Prose and data disagree.** [Accounts](../accounts.md) §4 names a closed governance-reach set of five actions.
-  `platform-governance.json` and the Access README list seven, adding `space:restore` and `realm:restore`.
+- **Governance reach at `8180ff57d7`.** [Accounts](../accounts/access.md#grants-and-creation) listed five
+  actions. At that revision, `platform-governance.json` and the Access README listed seven, adding
+  `space:restore` and `realm:restore`. See [the installed list](../../services/kernel/src/access/platform-governance.json)
+  for current behavior.
 
 ### 3.4 What makes it 389 files
 
@@ -582,7 +584,7 @@ Every source below was retrieved during this research. Claims that rest only on 
 - _Model:_ attenuable bearer capabilities. Biscuit uses Datalog checks and ordered allow and deny policies; Macaroons use
   HMAC-chained caveats with third-party discharges.
 - _Transfers:_ attenuation is a ceiling (operand 7). REZICS chose short-lived tokens plus a current-state recheck instead
-  of offline capabilities ([accounts](../accounts.md) §3). Capabilities would conflict with immediate revocation.
+  of offline capabilities ([session rules](../accounts/sessions.md#session-and-token-identity)). Capabilities would conflict with immediate revocation.
 
 **AWS IAM.** [Evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html),
 [deny and allow flow](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html),

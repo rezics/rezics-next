@@ -130,7 +130,7 @@ scope leaves those native probes unrun as UNAVAILABLE with `member-authority-una
 incomplete run. Do not retry anonymously or turn missing probe authority into an application defect. A scoped
 bearer's actual 403 remains API. Other native cases retain their existing identity token path, and browser sign-in
 remains independent. The scope rule is owned by [Access](../services/kernel/src/access/README.md#grant-rule),
-[Accounts](../docs/accounts.md#4-clients-consent-requests-and-permission) and
+[Accounts](../docs/accounts/access.md#effective-permission) and
 [Auth's Website client](../services/auth/README.md#website-client). The seeded complete manifest is expected to finish in under
 five minutes.
 

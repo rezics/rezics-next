@@ -552,9 +552,44 @@ keyset cursor remain unchanged. Native Global grant/readback coverage lives in `
 
 ### Platform governance reach
 
-For `moderation:takedown`, `moderation:read_reports`, `post:erase`, `media:erase`, `access:grant`, `space:restore` and `realm:restore`, Access first evaluates the ordinary formula on the requested resource. If it denies, Access checks that exact action on the Global Context with the same actor, client scopes, principal and authoritative time. The Global check uses the normal account and assignment floors and current suspension/fence checks; denials on the requested resource do not affect it. A Global action never covers another action. The actions in `globalReach` must also be held by the built-in `platform.governance` role. Grant commands still require the grantor to hold each listed action on the Global Context when granting it there.
+[platform-governance.json](platform-governance.json) defines the eligible actions in `globalReach`.
+[Access](governance-reach.ts) uses this list directly. The [role compiler](resource-roles.ts)
+requires each listed action to belong to `platform.governance`. Grantors still need each action on
+the Global Context to grant it there.
 
-A command authorized by this Global check writes one row to `access.governance_reach` in the same transaction. The row records the command transaction id, action, requested resource and actor account. Permission proved on a separately released authority connection carries that reach use into the command transaction; authorization denies if the transaction cannot register it. Repeated authorization for the same action, resource and actor in one command registers one write. Replays, denials, rolled-back commands and checks outside a command write nothing.
+The permission formula uses a Global result only when the ordinary target decision denies. It checks
+the same action, actor, client scopes, principal and authoritative time. Account and assignment floors,
+suspension and fences still apply. Target denials do not apply to the independent Global check.
+Authority for one action cannot cover another.
+
+A command using Global reach [records](governance-reach-record.sql) its transaction ID, action, target
+and actor account in `access.governance_reach` in the same transaction. A released authority
+connection passes that evidence into the command. Fail authorization if the command cannot register
+the write. Record each action, target and actor once per command. Replays, denials, rollbacks and
+checks outside a command write nothing.
+
+#### Restore a Realm
+
+[Community](../community/README.md#realm-removal-and-binding-fences) requires `realm:restore` on
+the Realm. The [local owner and moderator roles](resource-roles.json) include that action.
+Membership and standing alone grant no restoration authority. For a removed Realm,
+[the command](../community/container-lifecycle.ts) also checks who removed it.
+
+- The original remover needs a current direct owner or moderator role. A different local actor needs
+  a current direct owner role and a removal recorded under the moderator role.
+- Platform restoration needs independent authority for `realm:restore` on a live Global Context.
+  A grant on the Realm alone cannot establish this.
+
+Both paths require the stored Context to remain live and readable when one is configured. Preserve
+the [720-hour window](../community/container-lifecycle-realm-read.sql), including its final instant,
+and check the expected head and lifecycle version. Recheck current authority before receipt replay.
+Restoration changes no ownership or claim rights.
+
+[Community’s native action catalogue](../community/actions.ts) declares `realm:restore` and
+`realm:approve_claim` as separate nonanonymous actions. It has no Space restoration action.
+[Kernel composition](../http/request.ts) combines `NATIVE_CONTAINER_ACTIONS` with mounted declarations
+for Access and resource-type validation. Security and replay policy must agree. Unresolved actions
+disable their roles and the templates that need them.
 
 ## Authenticated Content benefits
 
@@ -620,21 +655,6 @@ the Commerce reader and Access formula; the fact is not a substitute for them.
 bindings, independent operands, released read-time ownership and public factory wiring.
 Commerce Post-benefit acceptance additionally proves the current buyer reader and exact
 Post read boundary; the trusted issuer fixture alone does not claim that producer proof.
-`community.space.owner` holds `space:restore`; `community.realm.owner` and `community.realm.moderator` hold
-`realm:restore`. These are additive grants on the existing installed roles. Standing and Realm membership grant
-neither restore action. No Space moderator, administrator, management reach or generic restore authority is added.
-One restore action cannot authorize restoration of the other resource type.
-
-`community/actions.ts` exports the exact nonanonymous `NATIVE_CONTAINER_ACTIONS` restoration and claim-approval declarations.
-Kernel composes them with mounted metadata once, sharing that catalogue between Access and resource-type
-validation. Mounted declarations must agree on security and replay policy; unresolved role actions still fail
-construction. Content owns the protected native operations. Its local restore decision
-requires the current role/action and the exact native removal record: the original remover must still be authorized,
-or the caller must currently hold a higher installed role. Realm ordering is owner > moderator > member/standing;
-Space ordering is owner > standing. Equal rank is not higher. An exact Global restore grant permits platform
-restoration while retaining current native eligibility, the original 30-day deadline, actual own-self-delete rules,
-lifecycle, hold and removal evidence, versions, generations, receipts and replay checks. These grants create no
-claim approval, owner transfer or automatic acquisition after 30 days; owner initialization is not a transfer path.
 
 ## Resource evidence failures
 
@@ -673,7 +693,7 @@ permission failure coverage.
 
 ## Publishing grants
 
-[Shared publishing](../../../../docs/accounts.md#shared-publishing) extends `access.principal_assignment`.
+[Shared publishing](../../../../docs/accounts/access.md#shared-publishing) extends `access.principal_assignment`.
 A non-null `publishing_place_id` identifies a scoped assignment. The assignment's immutable key, native
 temporal range and revocation trigger remain authoritative. Generic assignment lookups, including
 bearer issuance, permission preparation, durable initiators and organization speakers, exclude scoped rows.
@@ -1669,7 +1689,7 @@ The existing transition producer owns retirement of the exact settled membership
 entry. It must prove the actual committed/cancelled generation; inverse cleanup or a forced leave cannot stand
 in for settlement. Current Realm member/participation reads may reconcile a pending UI; no workflow-status API
 is introduced. Accounts adopts the current direct manager-add model and records Realm ownership and remaining
-delete/restore boundaries in [its membership boundary](../../../../docs/accounts.md#realms-and-spaces-boundary),
+delete/restore boundaries in [its membership boundary](../../../../docs/accounts/memberships.md#realms-and-spaces-boundary),
 supported by the [Realms/Spaces research](../../../../docs/research/accounts-design-realms-spaces.md).
 
 ### Realm ban release
@@ -1702,7 +1722,7 @@ catalogue does not define one. Supply the trusted service's `access` to use its 
 including explicitly installed extensions and roles dropped for unmounted actions. Omitting it restricts the
 read to built-in definitions. A grant row alone never installs a role. Neither action
 inference nor group membership supplies a direct role or current account eligibility. These private ranks
-serve role comparisons. [Succession eligibility](../../../../docs/accounts.md#realm-succession-after-account-erasure)
+serve role comparisons. [Succession eligibility](../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure)
 is narrower.
 
 `readRealmOwnerLeaveObservation(client: AccessClient, input: {resource: Resource, accountId: string,
@@ -1813,7 +1833,7 @@ owner source (or its durable decision); it conveys no person or Global action.
 
 Each application examines 99 current native role keys plus one lookahead, retaining a durable cursor, finite native
 frontier/horizon and best interval locator. Only installed roles in the
-[Accounts succession rule](../../../../docs/accounts.md#realm-succession-after-account-erasure) enter the
+[Accounts succession rule](../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure) enter the
 candidate page. The native interval comparison preserves timestamp precision. An ineligible best candidate or
 a changed role set clears unfinished progress before another selection. Completed decisions replay unchanged.
 Current pages use `readCurrentResourceRolePage` and final same-writer
@@ -3546,7 +3566,7 @@ edition identity, title and stored state. Missing labels and redirected or misma
 The point read incurs the existing single-entry and embedded Subject cost once per preview or decision.
 No shelf, history, other account, or follow-up reader is involved.
 
-For [developer registrations](../../../../docs/accounts.md#sign-in-with-rezics), Auth establishes the
+For [developer registrations](../../../../docs/accounts/clients.md#sign-in-with-rezics), Auth establishes the
 interactive human before checking out its writer. `management-membership-source.ts` authenticates the exact
 management client and scope and observes the owner twice with the current account floor, membership
 reservation, inverse and native management check. Each recheck compares the same reservation and public
@@ -3729,7 +3749,7 @@ at the actual recipient notice commit, using current native recipient preference
 current resource Access. Content retains delivery and must durably preserve suppression/replay; separate helper
 and Access reads plus deduplicating insertion do not alone establish this race outcome. Required moderation,
 report and appeal outcomes are independent of optional toggles. Optional off affects future optional sends,
-not old inbox entries, content authority or follows. See [Accounts adoption](../../../../docs/accounts.md#6-auth-ownership-and-registration)
+not old inbox entries, content authority or follows. See [Accounts adoption](../../../../docs/accounts/preferences.md#notification-decisions)
 and the [notification research](../../../../docs/research/accounts-design-notification-preferences.md).
 
 Consumers retain the actual effective-map/default, null-reset, shared CAS and replay contracts above. Native notice

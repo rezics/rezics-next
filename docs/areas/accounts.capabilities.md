@@ -57,7 +57,7 @@ development source changes. No integrated browser, native database or release ev
 
 ## Launcher device authorization
 
-The [Accounts contract](../accounts.md#launcher-device-authorization) and
+The [Accounts contract](../accounts/clients.md#launcher-device-authorization) and
 [issuer endpoints](../../services/auth/README.md#device-authorization) own behavior. The entry remains gated.
 
 - The mounted Auth page tests cover code entry, signed-in review and account switch, an explicit Allow or Deny,
@@ -177,7 +177,7 @@ do not establish API, browser, growth or promotion acceptance.
   [native follow edge](../../services/kernel/src/library/README.md#follow); the PUT sends no body.
 - For a protected Realm, the owner adds the member through `POST /v1/realms/{id}/members`. Settlement requires
   the member's own readback at `GET /v1/realms/{id}/members/me`; acceptance of the write alone does not establish
-  [current membership or ban authority](../accounts.md#realms-and-spaces-boundary).
+  [current membership or ban authority](../accounts/memberships.md#realms-and-spaces-boundary).
 - Preference save and reopen do not prove [send-time eligibility](#notification-preferences). Sign-in refusal and
   retained attribution do not prove [downstream erasure](#terminal-erasure). An open or closed request alone does
   not prove [viewer operation discovery](#platform-gates).
