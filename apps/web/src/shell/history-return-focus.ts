@@ -14,6 +14,7 @@ type ReturnScope =
   | 'author-writing'
   | 'visual-novel'
   | 'book-relations'
+  | 'book-directory'
   | 'series-overview'
   | 'screen-series'
   | 'screen-season'
@@ -83,6 +84,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['author-writing', new WeakMap()],
   ['visual-novel', new WeakMap()],
   ['book-relations', new WeakMap()],
+  ['book-directory', new WeakMap()],
   ['series-overview', new WeakMap()],
   ['screen-series', new WeakMap()],
   ['screen-season', new WeakMap()],
@@ -162,6 +164,8 @@ export function rememberHistoryReturnTarget(
         scope === 'subject-community' ||
         scope === 'subject-conversation' ||
         scope === 'book-relations' ||
+        scope === 'book-directory' ||
+        scope === 'series-overview' ||
         scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
@@ -204,7 +208,11 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   // Reader preferences can replace a Subject overview after its first public render.
   // Follow the same destination only until the next input or navigation.
   const remounts =
-    origin.scope === 'book-relations' || origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
+    origin.scope === 'book-relations' ||
+    origin.scope === 'book-directory' ||
+    origin.scope === 'series-overview' ||
+    origin.scope === 'work-rating-band' ||
+    origin.scope === 'subject-community';
   let restoredLink: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {

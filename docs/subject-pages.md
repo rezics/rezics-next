@@ -652,11 +652,13 @@ title beside Open Work and keep the full title in the accessible name.
 Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
 and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
 
-Show **Related works** once after the introduction and author, before commentary. Show up to
-three titles, each with its own cover or the shared fallback and a reason from the released relation
-in the reader’s direction. Link the heading to the start of Relations when more are available.
-Omit an empty preview. Keep a failure local to the section. A side story identifies its disclosed
-parent by the byline and can omit that parent from its preview.
+Show **Related works** once after the introduction and author, before commentary. Let readers browse up
+to twelve titled works in one horizontal shelf by touch, keyboard or scroll controls. Show each title with
+its cover or the shared fallback and the opening sentence of its localized description. When the description
+is missing or repeats the title, give the released relation in the reader’s direction. Keep the heading
+linked to the start of Relations even when every work fits. Omit an empty preview and keep a failure local
+to the section. A side story identifies its disclosed parent by the byline and can omit that parent from
+its preview.
 
 Prefer explicit predecessors, successors, sources and independent spin-offs and side stories.
 Reserve space for other disclosed reasons before filling from one group. A shared series alone
@@ -664,7 +666,8 @@ proves no sequel. A catalogue association gives no evidence of readership. Colla
 authorized identity before paging. Keep all disclosed reasons, holders and statement identities
 in Relations. Chapters, episodes, editions, tracks, people and scenes keep their own destinations.
 Returning to a title restores its statement and target in the source context and directory window,
-even when two titles match.
+even when two titles match. Reveal the selected card as the overview loads. Returning from the
+directory restores its opening link.
 
 Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
