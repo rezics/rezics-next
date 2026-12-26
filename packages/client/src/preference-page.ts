@@ -15,6 +15,7 @@ export const PREFERENCE_SHELF_SORT_FIELDS = [
   'progress',
 ] as const;
 export const PREFERENCE_SHELF_SORT_DIRECTIONS = ['asc', 'desc'] as const;
+export const PREFERENCE_SHELF_BOOK_ACTIONS = ['read', 'details', 'contents'] as const;
 export const PREFERENCE_SHELF_GRID_SIZES = ['small', 'medium', 'large'] as const;
 export const PREFERENCE_SHELF_TABLE_COLUMNS = [
   'cover',
@@ -40,6 +41,7 @@ export type PreferenceShelfLayout = (typeof PREFERENCE_SHELF_LAYOUTS)[number];
 export type PreferenceShelfTab = (typeof PREFERENCE_SHELF_TABS)[number];
 export type PreferenceShelfSortField = (typeof PREFERENCE_SHELF_SORT_FIELDS)[number];
 export type PreferenceShelfSortDirection = (typeof PREFERENCE_SHELF_SORT_DIRECTIONS)[number];
+export type PreferenceShelfBookAction = (typeof PREFERENCE_SHELF_BOOK_ACTIONS)[number];
 export type PreferenceShelfGridSize = (typeof PREFERENCE_SHELF_GRID_SIZES)[number];
 export type PreferenceShelfColumn = (typeof PREFERENCE_SHELF_TABLE_COLUMNS)[number];
 export type PreferenceShelfStored = {
@@ -49,6 +51,7 @@ export type PreferenceShelfStored = {
     Record<PreferenceShelfTab, { field: PreferenceShelfSortField; direction: PreferenceShelfSortDirection }>
   >;
   gridSize?: PreferenceShelfGridSize;
+  bookAction?: PreferenceShelfBookAction;
   tableColumns?: PreferenceShelfColumn[];
 };
 export type PreferenceActionAdvice =
@@ -61,6 +64,7 @@ export type PreferenceShelfAdvice = {
     sortFields: PreferenceShelfSortField[];
     sortDirections: PreferenceShelfSortDirection[];
     gridSizes: PreferenceShelfGridSize[];
+    bookActions: PreferenceShelfBookAction[];
     tableColumns: PreferenceShelfColumn[];
   };
   limits: {
@@ -151,7 +155,10 @@ function catalogue<T extends string>(value: unknown, allowed: readonly T[]): T[]
 }
 
 function storedShelf(value: unknown): PreferenceShelfStored | undefined {
-  if (!isRecord(value) || !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences']))
+  if (
+    !isRecord(value) ||
+    !onlyKeys(value, ['layouts', 'sorts', 'gridSize', 'bookAction', 'tableColumns', 'recordAudiences'])
+  )
     return undefined;
   const stored: PreferenceShelfStored = {};
   if (value.recordAudiences !== undefined) {
@@ -198,6 +205,11 @@ function storedShelf(value: unknown): PreferenceShelfStored | undefined {
       };
     }
     stored.sorts = sorts;
+  }
+  if (value.bookAction !== undefined) {
+    const action = PREFERENCE_SHELF_BOOK_ACTIONS.find((candidate) => candidate === value.bookAction);
+    if (!action) return undefined;
+    stored.bookAction = action;
   }
   if (value.gridSize !== undefined) {
     if (!(PREFERENCE_SHELF_GRID_SIZES as readonly string[]).includes(String(value.gridSize))) return undefined;
@@ -247,6 +259,7 @@ export function decodePreferenceShelfAdvice(value: unknown): PreferenceShelfAdvi
         key !== 'sortFields' &&
         key !== 'sortDirections' &&
         key !== 'gridSizes' &&
+        key !== 'bookActions' &&
         key !== 'tableColumns',
     ) ||
     Object.keys(limits).some((key) => key !== 'maxLayouts' && key !== 'scopeMaxLength' && key !== 'scopePattern')
@@ -256,9 +269,11 @@ export function decodePreferenceShelfAdvice(value: unknown): PreferenceShelfAdvi
   const tabs = catalogue(supported.tabs, PREFERENCE_SHELF_TABS);
   const sortFields = catalogue(supported.sortFields, PREFERENCE_SHELF_SORT_FIELDS);
   const sortDirections = catalogue(supported.sortDirections, PREFERENCE_SHELF_SORT_DIRECTIONS);
+  const bookActions = catalogue(supported.bookActions, PREFERENCE_SHELF_BOOK_ACTIONS);
   const gridSizes = catalogue(supported.gridSizes, PREFERENCE_SHELF_GRID_SIZES);
   const tableColumns = catalogue(supported.tableColumns, PREFERENCE_SHELF_TABLE_COLUMNS);
-  if (!layouts || !tabs || !sortFields || !sortDirections || !gridSizes || !tableColumns) return undefined;
+  if (!layouts || !tabs || !sortFields || !sortDirections || !gridSizes || !bookActions || !tableColumns)
+    return undefined;
   if (
     limits.maxLayouts !== PREFERENCE_SHELF_LIMITS.maxLayouts ||
     limits.scopeMaxLength !== PREFERENCE_SHELF_LIMITS.scopeMaxLength ||
@@ -269,7 +284,7 @@ export function decodePreferenceShelfAdvice(value: unknown): PreferenceShelfAdvi
   const effective = storedShelf(advice.effective);
   if (!effective) return undefined;
   return {
-    supported: { layouts, tabs, sortFields, sortDirections, gridSizes, tableColumns },
+    supported: { layouts, tabs, sortFields, sortDirections, gridSizes, bookActions, tableColumns },
     limits: { ...PREFERENCE_SHELF_LIMITS },
     effective,
     defaults: {},
