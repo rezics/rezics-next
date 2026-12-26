@@ -843,6 +843,14 @@ authorization are independent. Resolve local response references through `compon
 Full, index and exact-operation documents factor identical problems after viewer filtering.
 A document includes only the schema dependencies of its selected operations.
 
+[Problem definitions](../../packages/operations/src/problem.ts) pair each code with its status, title, retry
+policy and possible command effects. The [HTTP mapper](src/http/problem.ts) supplies the effect of this attempt
+and a request ID. A domain declares its own refusal codes and typed extensions through `problemSchema`.
+Each alternative is a closed document. [Publication](src/http/openapi.ts) adds the failures from the common
+request pipeline, including gate closure, own-account scope rejection and composed write budgets. Keep the
+owner's business 422s. Request validation produces 400. Eden uses these same status and code alternatives.
+A rate delay is measured in seconds. A board slow-mode deadline uses an HTTP date.
+
 Register AIP-136 custom methods with `customMethod(resourcePath, verb)` from `src/http/route-metadata.ts`, then use
 that path with `.post(...)`. The resource path must not end in `/` and the verb must match `^[a-z][A-Za-z0-9]*$`
 (lowerCamelCase). For example, `customMethod('/v1/media/:id', 'complete')` registers `/v1/media/:id/$complete`
@@ -990,9 +998,13 @@ to the built-in compiler. The mirror can be built on the first request.
 TypeBox resolves a repeated anchor by walking its resource. The TypeBox patch shares these lookups within
 one compilation, keyed by resource, base and target URI. Interpreted checks and later builds read current data.
 
-Remove each patch when the upstream package handles its reproducer. The response, reference, format, codec
-and normalization cases live in `test/http/response-mirror-compilation.test.ts`. The resource walk count,
-external context and mutation cases live in `test/scripts/typebox-reference-build.test.ts`.
+Review the [Elysia release channel](https://registry.npmjs.org/-/package/elysia/dist-tags) and
+[TypeBox releases](https://registry.npmjs.org/-/package/typebox/dist-tags) independently on dependency updates.
+For a candidate upstream fix, omit that package's patch and check its reproducer with the candidate installed.
+[Mirror compilation](test/http/response-mirror-compilation.test.ts) covers repeated response members,
+references, formats, codecs and normalization. [Reference building](test/scripts/typebox-reference-build.test.ts)
+bounds resource walks and checks external context and mutation. Retire a patch, its root manifest entry and
+its lockfile reference together once its unpatched package satisfies those cases.
 
 ## HTTP ingress body bounds
 

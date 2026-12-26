@@ -1,3 +1,4 @@
+import { LIBRARY_OPERATION_MARKERS } from '@rezics/operations/protocol';
 import { ACTION_CONTRACT, actionManifest } from './action-manifest.ts';
 import { composeRatingDependencies } from '../src/composition/rating.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -48,6 +49,9 @@ export async function kernelDocument() {
         if (operation['x-rate-limit'] && operation['x-read-only'] === true)
           throw new Error(`${id} cannot declare both a read and a write budget`);
       }
+    }
+    for (const id of LIBRARY_OPERATION_MARKERS) {
+      if (!ids.has(id)) throw new Error(`Unbound Library operation marker ${id}`);
     }
     return document;
   } finally {

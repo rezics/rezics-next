@@ -24,20 +24,19 @@ type Branch = Map<string, Branch | string>;
 
 function render(branch: Branch, indent = ''): string {
   const child = indent + '  ';
-  return [
-    '{',
-    ...[...branch].map(
-      ([key, value]) => `${child}${JSON.stringify(key)}: ${typeof value === 'string' ? value : render(value, child)};`,
-    ),
-    indent + '}',
-  ].join('\n');
+  const lines = ['{'];
+  for (const [key, value] of branch) {
+    const field = typeof value === 'string' ? value.replaceAll('\n', '\n' + child) : render(value, child);
+    lines.push(`${child}${JSON.stringify(key)}: ${field};`);
+  }
+  return [...lines, indent + '}'].join('\n');
 }
 
 // Reconstruct only Eden's public route names. AIP verbs occupy a separate $verb segment.
 function segments(path: string) {
   return path
     .slice(1)
-    .replace(/:([a-z][a-zA-Z0-9]*)$/, '/$$$1')
+    .replace(/:([a-z][a-zA-Z0-9]*)$/, (_, verb) => '/$' + verb)
     .replaceAll(/\{([^}]+)\}/g, ':$1')
     .split('/');
 }
@@ -193,7 +192,7 @@ export async function projectClientDeclarations(
         const response = await property(leaf, 'response', id);
         const fields = [];
         for (const key of ['body', 'headers', 'params', 'query'])
-          fields.push(`${key}: ${await print(await property(leaf, key, id))};`);
+          fields.push(`  ${key}: ${await print(await property(leaf, key, id))};`);
         const responses = [];
         for (const [status, definition] of Object.entries(operation.responses ?? {})) {
           if (!/^[2345]\d\d$/.test(status)) throw new Error(`Unsupported status ${id} ${status}`);
@@ -205,10 +204,13 @@ export async function projectClientDeclarations(
             if (!variants?.length) throw new Error(`Missing problem schema for ${id} ${status}`);
             for (const variant of variants) values.add(await problem(variant, response, status, id));
           }
-          responses.push(`${status}: ${[...values].join(' | ')};`);
+          responses.push(`    ${status}: ${[...values].join(' | ')};`);
         }
         if (branch.has(method)) throw new Error(`Duplicate Eden method ${id}`);
-        branch.set(method, `{ ${fields.join(' ')} response: { ${responses.join(' ')} }; error: never; }`);
+        branch.set(
+          method,
+          [`{ // ${id}`, ...fields, '  response: {', ...responses, '  };', '  error: never;', '}'].join('\n'),
+        );
       }
     }
     output.set(

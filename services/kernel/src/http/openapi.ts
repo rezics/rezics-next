@@ -4,7 +4,7 @@ import type { AnyElysia } from 'elysia/base';
 import { customMethodPath } from './custom-method.ts';
 import { createHash } from 'node:crypto';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
-import { PROBLEMS, type ProblemCode } from '@rezics/operations/problem';
+import { PROBLEMS, PROBLEM_TYPE_BASE, problemEffects, type ProblemCode } from '@rezics/operations/problem';
 import { problemSchema } from './problem-schema.ts';
 
 const SECURITY_SCHEMES = {
@@ -60,31 +60,6 @@ function schemaReference(value: RecordValue, schemas: Record<string, unknown>): 
   return schemas[name];
 }
 
-function codeValues(
-  value: unknown,
-  schemas: Record<string, unknown>,
-  seen: Set<unknown> = new Set(),
-): string[] | undefined {
-  if (!isRecord(value) || seen.has(value)) return undefined;
-  seen.add(value);
-
-  if (typeof value.$ref === 'string') {
-    const referenced = schemaReference(value, schemas);
-    return referenced === undefined ? undefined : codeValues(referenced, schemas, seen);
-  }
-  if (typeof value.const === 'string') return [value.const];
-  if (Array.isArray(value.enum)) {
-    return value.enum.length > 0 && value.enum.every((code) => typeof code === 'string')
-      ? (value.enum as string[])
-      : undefined;
-  }
-
-  const variants = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
-  if (!variants?.length) return undefined;
-  const values = variants.map((variant) => codeValues(variant, schemas, new Set(seen)));
-  return values.every((codes): codes is string[] => codes !== undefined) ? values.flat() : undefined;
-}
-
 export interface ProblemVariant {
   code: ProblemCode;
   properties: RecordValue;
@@ -106,12 +81,44 @@ export function problemVariants(
     const variants = alternatives.map((child) => problemVariants(child, schemas, new Set(seen)));
     return variants.every((v): v is ProblemVariant[] => v !== undefined) ? variants.flat() : undefined;
   }
-  const properties = value.properties;
-  if (!isRecord(properties) || !PROBLEM_MEMBERS.every((name) => Object.hasOwn(properties, name))) return undefined;
-  const codes = codeValues(properties.code, schemas);
-  if (!codes?.length || !codes.every((code): code is ProblemCode => Object.hasOwn(PROBLEMS, code))) return undefined;
-  const required = Array.isArray(value.required) ? value.required : [];
-  return codes.map((code) => ({ code, properties, required }));
+  const { properties, required } = value;
+  if (
+    value.type !== 'object' ||
+    value.additionalProperties !== false ||
+    !isRecord(properties) ||
+    !Array.isArray(required) ||
+    !PROBLEM_MEMBERS.every((name) => required.includes(name) && isRecord(properties[name]))
+  )
+    return undefined;
+
+  // Substituting a union of independent codes, titles and effects would allow
+  // impossible combinations and give Eden a stronger guarantee than the wire.
+  const literal = (name: string) => {
+    const field = properties[name];
+    return isRecord(field) ? field.const : undefined;
+  };
+  const key = literal('code');
+  if (typeof key !== 'string' || !Object.hasOwn(PROBLEMS, key)) return undefined;
+  const code = key as ProblemCode;
+  const definition = PROBLEMS[code];
+  const effects = problemEffects(code);
+  const effect = properties.effect_status;
+  const choices = isRecord(effect) && Array.isArray(effect.enum) ? effect.enum : [];
+  const id = properties.request_id;
+  if (
+    literal('type') !== PROBLEM_TYPE_BASE + code ||
+    literal('title') !== definition.title ||
+    literal('status') !== definition.status ||
+    literal('retryable') !== definition.retryable ||
+    !isRecord(id) ||
+    id.type !== 'string' ||
+    !isRecord(effect) ||
+    (effects.length === 1
+      ? effect.const !== effects[0]
+      : choices.length !== effects.length || !effects.every((entry) => choices.includes(entry)))
+  )
+    return undefined;
+  return [{ code, properties, required }];
 }
 
 export function isProblemSchema(value: unknown, schemas: Record<string, unknown> = {}): boolean {
@@ -271,6 +278,9 @@ function publishProblemHeaders(response: Response, codes: readonly ProblemCode[]
         'transaction_retry_exhausted',
         'atomic_guard_unavailable',
         'semantic_not_ready',
+        'dependency_unavailable',
+        'presentation_not_ready',
+        'index_not_ready',
       ].includes(code),
     ) &&
     !has('retry-after')

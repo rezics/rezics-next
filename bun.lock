@@ -442,6 +442,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@elysia/eden": "2.0.0-rc.2",
+        "@rezics/access": "workspace:*",
+        "@rezics/auth-contract": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
         "@rezics/definitions": "workspace:*",
@@ -454,6 +456,7 @@
         "@rezics/progress": "workspace:*",
         "@rezics/search-text": "workspace:*",
         "elysia": "2.0.0-rc.13",
+        "jose": "6.3.1",
         "typebox": "1.4.12",
       },
       "devDependencies": {

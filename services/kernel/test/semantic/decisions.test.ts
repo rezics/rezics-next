@@ -602,8 +602,10 @@ test('the kernel contract documents decisions and adoption at their custom-metho
       '403',
       '404',
       '409',
+      '413',
       '422',
       '429',
+      '500',
       '503',
     ]);
   }

@@ -4,30 +4,7 @@ import { exportSections, LIBRARY_EXPORT_FORMAT } from './library-export-format.t
 
 const closed = { additionalProperties: false } as const;
 const text = t.String();
-const sections = t.Tuple([
-  t.Literal('entries'),
-  t.Literal('labels'),
-  t.Literal('assignments'),
-  t.Literal('sessions'),
-  t.Literal('holdings'),
-  t.Literal('collections'),
-  t.Literal('collectionPins'),
-  t.Literal('bangumiUploads'),
-  t.Literal('bangumiEvidence'),
-  t.Literal('malImports'),
-  t.Literal('units'),
-  t.Literal('history'),
-  t.Literal('occurrences'),
-  t.Literal('malEvidence'),
-  t.Literal('annotations'),
-  t.Literal('provenance'),
-  t.Literal('journals'),
-  t.Literal('vndbUploads'),
-  t.Literal('vndbEvidence'),
-  t.Literal('anilistUploads'),
-  t.Literal('anilistEvidence'),
-  t.Literal('hostedReading'),
-]);
+const sections = t.Unsafe<[...typeof exportSections]>(t.Tuple(exportSections.map((section) => t.Literal(section))));
 export const manifestFields = {
   format: t.Literal(LIBRARY_EXPORT_FORMAT),
   version: t.Literal(1),

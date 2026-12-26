@@ -63,7 +63,7 @@ export function problemObject(code: ProblemCode, extensions: Record<string, TSch
       code: t.Literal(code),
       retryable: t.Literal(definition.retryable),
       effect_status: effects.length === 1 ? t.Literal(effects[0]!) : literals(effects),
-      request_id: t.String(),
+      request_id: t.String({ minLength: 1 }),
       ...(code === 'realm_last_owner'
         ? {}
         : {

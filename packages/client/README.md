@@ -41,8 +41,13 @@ The `feed_read` tool projects compact previews from one `client.feedItems.get` r
 viewer actions, votes, progress sessions and parent context. Signed-in pages remain private.
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
-The declarations in `src/kernel/` are generated through managed compiler placement by
-`bun run --cwd services/kernel typecheck --emit-client`.
+Generate `src/kernel/` and the public documents together with
+`bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-openapi`.
+The generator walks each mounted method, its request and success types, and the data exports in
+[models.ts](src/models.ts). It projects the operation's problem alternatives onto numeric Eden statuses.
+Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions. Use
+`decodeKernelFailure` before acting on an untrusted failure, including a failed fetch reported by Eden as 503.
+An HTTP status alone cannot confirm a write. Import client types through the package exports.
 
 Read the signed-in owner's [account preferences](../../services/kernel/src/access/README.md#viewer-preferences)
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
@@ -101,9 +106,8 @@ Decision: `GET /v1/accounts/{accountId}/verification` (`account.read_verificatio
 `{ verificationRequest, viewerActions }`. e9314e51 publishes that generated closure; this Settings consumer
 decodes the extra JSON field strictly and does not hand-edit declarations or emit a second client.
 
-Decision: `RealmPublicationPreparation` and `PublicationCommand` alias the generated preparation schema emitted
-from the Kernel owner. The installed `realms({realmId}).publications({subjectId}).preparation.get` method is present
-in the generated route tree, and Web derives its reader contract from that callable directly.
+`RealmPublicationPreparation` and `PublicationCommand` derive from the response of
+`realms({realmId}).publications({subjectId}).preparation.get`. Web uses that same callable.
 
 Use `HostedPublicationActivationProgress` for Content's activation result. The mounted catalogue methods
 use the same authenticated transport and session rotation as other commands.
@@ -126,16 +130,14 @@ post creation accepts protected visibility; revisions accept only published or d
 Decision: the official generator copies Realm question-management and caption-history schemas as installed runtime
 modules (`CLIENT_RUNTIME_ENTRIES` in `services/kernel/scripts/client.ts`). Only
 `@rezics/client/question-management-schemas` loads these validators. Ordinary client calls can start without
-initializing the rating schemas and Elysia. The generator follows the package's exported source entries to keep
-each one's declaration dependencies. Public `QuestionManagementPage`,
+initializing the rating schemas and Elysia. Public `QuestionManagementPage`,
 `QuestionLabelHistory`, `QuestionCreateResult`, `QuestionLabelResult` and `QuestionLifecycleResult` stay derived
 from the mounted callables; Web receiving uses those types and the published schemas, not a Kernel path. Create
 acknowledgement reads the installed POST data union and compares the mounted 201 body; treaty optional-field and
 literal widening is not a second public type.
 
-Decision: installed declarations resolve SQL modules through `.sql.d.ts`, not `.sql` specifiers, so a consumer
-Reylo mapper cannot load Kernel SQL sources. Diary page types are the installed `DiaryPage` / `DiaryOccurrence`
-exports; Web must not import Kernel source for them. Web tooling scripts compile in their own Bun/Node program,
+Installed declarations exclude SQL, database drivers and native workflow types.
+Use `DiaryPage` and `DiaryOccurrence` from the client entry. Web tooling scripts compile in their own Bun/Node program,
 invoked by the normal Web typecheck; its explicit script roots include the recorder, check runner and seeded Content
 walk without Worker ambient types.
 

@@ -10,7 +10,7 @@ import type { OpenAPIV3_1 } from 'openapi-types';
 import { CONTRACT, kernelContract } from '../scripts/openapi.ts';
 import { createPool } from '../src/database/pool.ts';
 import { createApp } from '../src/http/app.ts';
-import { formatDocument, isProblemSchema, openApiDocument } from '../src/http/openapi.ts';
+import { formatDocument, isProblemSchema, openApiDocument, problemVariants } from '../src/http/openapi.ts';
 import { problemSchema } from '../src/http/problem.ts';
 import { COPY_CONDITION_CHOICES } from '../src/library/contract/copy-values.ts';
 
@@ -63,11 +63,15 @@ test('error responses are problem documents with their codes', () => {
   const created = operation('/v1/things', 'post');
   const unavailable = response(created, '503');
   expect(Object.keys(unavailable.content!)).toEqual(['application/problem+json']);
-  const schema = unavailable.content!['application/problem+json']!.schema as { properties: Record<string, unknown> };
+  const schema = unavailable.content!['application/problem+json']!.schema;
   expect(isProblemSchema(schema)).toBe(true);
-  expect(schema.properties.code).toMatchObject({ enum: ['overloaded', 'partition_unavailable'] });
-  expect(schema.properties.status).toMatchObject({ const: 503 });
-  expect(schema.properties.retryable).toEqual({ type: 'boolean', const: true });
+  const variants = problemVariants(schema)!;
+  expect(variants.map(({ code }) => code)).toEqual(['overloaded', 'partition_unavailable']);
+  for (const { code, properties } of variants) {
+    expect(properties.code).toMatchObject({ const: code });
+    expect(properties.status).toMatchObject({ const: 503 });
+    expect(properties.retryable).toEqual({ type: 'boolean', const: true });
+  }
   expect(unavailable.description).toBe('Overloaded; Partition unavailable');
   expect(Object.keys(unavailable.headers ?? {})).toEqual(['retry-after']);
   expect(Object.keys(response(created, '400').content!)).toEqual(['application/problem+json']);
@@ -246,10 +250,13 @@ test('response references preserve headers and only publish reachable schemas fo
 describe('mounted Kernel OpenAPI', () => {
   let generated: string;
   let paths: Record<string, any>;
+  let schemas: Record<string, unknown>;
   let operations: Record<string, unknown>[];
   beforeAll(async () => {
     generated = await kernelContract();
-    paths = readOpenApi(generated).paths;
+    const document = readOpenApi(generated);
+    paths = document.paths;
+    schemas = document.components.schemas;
     operations = Object.values(paths).flatMap((path) => Object.values<Record<string, unknown>>(path));
   });
 
@@ -275,8 +282,21 @@ describe('mounted Kernel OpenAPI', () => {
     expect(search['x-read-only']).toBe(true);
     expect(search['x-rate-limit']).toBeUndefined();
     expect(search.responses[429]).toBeUndefined();
-    const board = operations.find(({ responses }) => JSON.stringify(responses).includes('"board_slow_mode"'));
-    expect(JSON.stringify(board?.responses)).toContain('"rate_limited"');
+    const reaction = paths['/v1/threads/{id}/reaction'].put.responses[429];
+    expect(problemVariants(reaction.content['application/problem+json'].schema, schemas)?.map((v) => v.code)).toEqual([
+      'rate_limited',
+    ]);
+    const throttled = paths['/v1/threads/{id}/posts'].post.responses[429];
+    expect(throttled.headers['Retry-After'].schema.anyOf).toEqual([
+      { type: 'integer', minimum: 1 },
+      { type: 'string', description: 'HTTP-date' },
+    ]);
+    const variants = problemVariants(throttled.content['application/problem+json'].schema, schemas)!;
+    expect(variants.map(({ code }) => code).sort()).toEqual(['board_slow_mode', 'rate_limited']);
+    expect(variants.find(({ code }) => code === 'board_slow_mode')?.required).toEqual(
+      expect.arrayContaining(['retryAt', 'intervalSeconds']),
+    );
+    expect(variants.find(({ code }) => code === 'rate_limited')?.properties).not.toHaveProperty('retryAt');
   });
 
   test('recursive message and document formats have reachable component definitions', () => {
@@ -288,13 +308,35 @@ describe('mounted Kernel OpenAPI', () => {
     expect(schemas.CoreNode.properties.content.items.$ref).toBe('#/components/schemas/CoreNode');
   });
 
-  test('every published operation declares its exposure', () => {
-    const exposures = new Set(
-      operations.map((operation) => {
-        const exposure = parseExposure(operation);
-        return exposure.kind === 'public' ? 'public' : exposure.group;
-      }),
-    );
+  test('each declared exposure, account anchor and write budget publishes its native refusals', () => {
+    const exposures = new Set<string>();
+    for (const operation of operations) {
+      const exposure = parseExposure(operation);
+      const responses = operation.responses as Record<
+        string,
+        { content?: Record<string, { schema?: unknown }>; headers?: Record<string, unknown> }
+      >;
+      const codes = (status: number) =>
+        problemVariants(responses[status]?.content?.['application/problem+json']?.schema, schemas)?.map(
+          ({ code }) => code,
+        ) ?? [];
+      const id = String(operation.operationId);
+      expect(codes(400), id).toContain('invalid_request');
+      expect(codes(401), id).toEqual(expect.arrayContaining(['authentication_required', 'invalid_credentials']));
+      expect(
+        Object.keys(responses[401]?.headers ?? {}).map((key) => key.toLowerCase()),
+        id,
+      ).toContain('www-authenticate');
+      if (exposure.kind === 'gate') expect(codes(403), id).toContain('platform_closed');
+      if (operation['x-authority-anchor'] === 'own-account') expect(codes(403), id).toContain('forbidden');
+      if (operation['x-rate-limit']) {
+        expect(codes(429), id).toContain('rate_limited');
+        expect(codes(503), id).toContain('rate_limit_unavailable');
+      }
+      expect(codes(500), id).toContain('internal_error');
+      expect(codes(503), id).toEqual(expect.arrayContaining(['overloaded', 'deadline_exceeded']));
+      exposures.add(exposure.kind === 'public' ? 'public' : exposure.group);
+    }
     for (const group of ['public', 'personal_library', 'reading_progress', 'collections', 'agent_verification'])
       expect(exposures).toContain(group);
   });
@@ -334,7 +376,17 @@ describe('mounted Kernel OpenAPI', () => {
       'document',
       'expected_head',
     ]);
-    expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '429', '503']);
+    expect(Object.keys(imported.responses).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '404',
+      '413',
+      '429',
+      '500',
+      '503',
+    ]);
     const operations = imported.responses['200'].content['application/json'].schema.properties.operations;
     expect(operations).toMatchObject({ additionalProperties: false, type: 'object' });
     expect(operations.properties.grant.const).toBe('definition_publication');
