@@ -8,7 +8,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { MAX_TOKEN_LENGTH } from '../tokens/seal.ts';
 import { GOODREADS_CSV_MAX_BYTES, GOODREADS_CSV_MAX_ROWS, GoodreadsCsvError } from './list-import-goodreads-parser.ts';
 import { createGoodreadsImport, GOODREADS_CANDIDATE_LIMIT, GOODREADS_PAGE_SIZE } from './list-import-goodreads.ts';
@@ -131,7 +131,7 @@ async function run<T>(set: { headers: Record<string, unknown> }, body: () => Pro
 }
 
 export function goodreadsImportRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: Omit<Parameters<typeof createGoodreadsImport>[0], 'access' | 'match'> & {
     access: () => Access;
     match: (access: Access) => Parameters<typeof createGoodreadsImport>[0]['match'];

@@ -945,6 +945,14 @@ function subjectRoutes(
       },
     },
   });
+  // Match the missing-anchor error before the dynamic Subject route. This is not a callable operation.
+  app.get(
+    '/v1/subjects/graph',
+    { detail: { hide: true, ...{ 'x-exposure': 'public' } } },
+    () => {
+      throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
+    },
+  );
   return app
     .post(
       '/v1/subjects',
@@ -2936,21 +2944,6 @@ function subjectRoutes(
         } catch (error) {
           return candidateError(error);
         }
-      },
-    )
-    .get(
-      '/v1/subjects/graph',
-      {
-        response: { 400: problemSchema('invalid_request') },
-        detail: {
-          operationId: 'subject.graph_missing_anchor',
-          'x-exposure': 'public',
-          'x-action': 'subject:read',
-          security: [{ bearerAuth: [] }, {}],
-        },
-      },
-      () => {
-        throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
       },
     )
     .get(

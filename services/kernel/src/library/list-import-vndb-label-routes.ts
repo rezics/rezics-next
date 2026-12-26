@@ -9,7 +9,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createVndbLabelAdoption } from './list-import-vndb-labels.ts';
@@ -64,7 +64,7 @@ async function run<T>(set: { headers: Record<string, unknown> }, body: () => Pro
 }
 /** Additional methods in Web's existing VNDB flow, with native receiving types. */
 export function vndbLabelAdoptionRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<Parameters<typeof createVndbLabelAdoption>[0], 'access'> & { access: () => Access },
 ) {
   const service = () => createVndbLabelAdoption({ ...deps, access: deps.access() });

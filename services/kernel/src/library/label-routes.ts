@@ -12,7 +12,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { readLabelListFacts } from './collection-list-facts.ts';
@@ -209,7 +209,7 @@ async function command<T>(run: () => Promise<T>): Promise<T> {
 
 /** Transport maps native outcomes directly; no private point reads precede receipts. */
 export function personalLabelRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: { routeKey: Uint8Array; pool: Pool; access: () => Access; tokens: KeyRing; clock: KernelClock },
 ) {
   const labels = () => createPersonalLabelCommands({ ...deps, access: deps.access() });

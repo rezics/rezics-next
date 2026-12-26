@@ -10,7 +10,7 @@ import { editorCommandIds, type EditorPreferences, type EditorPreferencePatch } 
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -752,7 +752,7 @@ function verificationDenied(error: unknown): never {
 }
 
 export function accessRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: {
     pool: Pool;
     access: () => Access;

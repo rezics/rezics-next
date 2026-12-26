@@ -11,7 +11,6 @@ import {
 } from '../../src/library/shelf-maintenance-ops-contract.ts';
 import { admitShelfRead } from '../../src/library/shelf-admission.ts';
 import { type ShelfEntry, type ShelfReads, type ShelfSummary } from '../../src/library/shelf-contract.ts';
-import type { definitionRoutes } from '../../src/semantic/http/definitions.ts';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { type Actor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -126,7 +125,7 @@ const reads: ShelfReads = {
 };
 function mount(shelves?: () => ShelfReads) {
   const base = createApp({ pool: db.pool, tokens: testTokens(), clock, access });
-  return personalLibraryRoutes(base as unknown as ReturnType<typeof definitionRoutes>, {
+  return personalLibraryRoutes(base, {
     routeKey: new Uint8Array(32).fill(1),
     pool: db.pool,
     tokens: testTokens(),

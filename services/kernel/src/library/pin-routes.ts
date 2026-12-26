@@ -9,7 +9,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { collectionResourceSchema } from './collection-routes.ts';
 import { strict } from './collection-schema-validation.ts';
@@ -70,7 +70,7 @@ function pinTarget(value: CollectionResourceView | null): Static<ReturnType<type
 
 /** Lazy Access is resolved only after kernel composition and native route admission. */
 export function pinRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     access: () => Access;

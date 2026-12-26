@@ -1,7 +1,7 @@
 import { t } from 'elysia';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { ContentBoardDependencies } from './boards.ts';
 import {
   COMMUNITY_POLL_DIRECTORY_ACTION,
@@ -35,7 +35,7 @@ const page = t.Object(
   options,
 );
 
-export function communityPollDirectoryRoutes(app: ReturnType<typeof definitionRoutes>, deps: ContentBoardDependencies) {
+export function communityPollDirectoryRoutes(app: ReturnType<typeof createApp>, deps: ContentBoardDependencies) {
   return app.get(
     '/v1/realms/:realmId/polls',
     {

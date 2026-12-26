@@ -5,7 +5,7 @@ import { customMethodPath } from '../../http/custom-method.ts';
 import { formatDocument, openApiDocument } from '../../http/openapi.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import { visibleOperations, type VisibleOperation } from './visibility.ts';
 
 type ContractDocument = ReturnType<typeof openApiDocument>;
@@ -67,7 +67,7 @@ function project(
  * `openapi:read` is a read-family action, so the write-rate stage does not charge it.
  */
 export function openApiRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access },
 ) {
   let catalogue: Catalogue | undefined;

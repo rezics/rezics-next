@@ -35,7 +35,7 @@ import { routeOf } from '../route/route.ts';
 import subjectExists from '../semantic/subject-exists.sql';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 
 import { createRealmRatingQuestion, QuestionDefinitionInvalidError } from './question-authoring.ts';
 import { ratingQuestionView, readVisibleRatingQuestion, readSelectedQuestionDirectory } from './question-directory.ts';
@@ -618,7 +618,7 @@ export function ratingRouteDeclarations() {
 }
 
 export function ratingRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: Dependencies,
   declarations = ratingRouteDeclarations(),
   sourceDeclarations = sourceClassificationRouteDeclarations(),

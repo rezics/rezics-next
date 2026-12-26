@@ -61,7 +61,7 @@ import { InvalidCommunitySitemapCursorError, listSitemapRealms } from './sitemap
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { claimRealmAddress, resolveRealmAddress, RealmAddressConflictError } from './realm-address.ts';
 import { createRealm, RealmConflictError, updateRealm, type RealmDependencies } from './realm.ts';
 import { readRealm } from './realm-read.ts';
@@ -1031,7 +1031,7 @@ function memberActionAdvice(input: {
   };
 }
 
-export function communityRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: CommunityRouteDependencies) {
+export function communityRoutes(app: ReturnType<typeof createApp>, dependencies: CommunityRouteDependencies) {
   const realmDependencies = (): RealmDependencies & CommunityAmbient & { clock: () => Date } => ({
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,

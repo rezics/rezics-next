@@ -19,7 +19,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -1144,7 +1144,7 @@ function followView({ targetId, targetType, state, reason, updatedAt, accountId 
 }
 
 /** Private account-owned library transport. Domain commands retain authorization and receipts. */
-export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function personalLibraryRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   const config = () => ({ ...dependencies, access: dependencies.access() });
   const entries = () => createEntryCommands(config());
   const corrections = () =>

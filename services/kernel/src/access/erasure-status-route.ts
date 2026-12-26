@@ -3,7 +3,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { readManagedErasureStatus, type ManagedErasureStatus } from './erasure-status-read.ts';
 import { GLOBAL_CONTEXT } from './gates/catalogue.ts';
 import { ERASURE_PARTICIPANTS } from './erasure.ts';
@@ -33,7 +33,7 @@ export function managedErasureStatusSchema() {
 }
 
 export function erasureStatusRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: { pool: Pool; access: () => Access; clock?: () => Date },
 ) {
   return app.get(

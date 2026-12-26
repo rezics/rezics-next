@@ -136,17 +136,18 @@ export function prepareKernel(dependencies: KernelDependencies) {
       tokens,
       clock,
     });
-  function subjects(prepareJsonBodies: readonly string[] = []): ReturnType<typeof subjectRoutes> {
-    const mounted: ReturnType<typeof subjectRoutes> = subjectRoutes(application(prepareJsonBodies), {
+  function subjects(prepareJsonBodies: readonly string[] = []) {
+    const app = application(prepareJsonBodies);
+    subjectRoutes(app, {
       ...dependencies,
       clock,
       tokens,
-      access: () => resolveAccess({ actions: actionCatalogue(mounted), realmRoleReader }),
+      access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
       checkIntroduction: (subject, target, context) =>
         canCiteIntroduction(
           {
             pool: dependencies.pool,
-            access: realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(mounted), realmRoleReader })),
+            access: realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(app), realmRoleReader })),
             tokens,
             clock,
             deadlineNow: communityAmbient.deadlineNow,
@@ -161,7 +162,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
       },
       ...(dependencies.subjectReading === undefined ? {} : { reading: dependencies.subjectReading }),
     });
-    return mounted;
+    return app;
   }
   function search(app: unknown = application()): ReturnType<typeof searchRoutes> {
     const searched: ReturnType<typeof searchRoutes> = searchRoutes(app, {

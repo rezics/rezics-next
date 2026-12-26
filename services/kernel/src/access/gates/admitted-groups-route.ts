@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import { authorizeExposureGroup } from './admission.ts';
 import { studioFeatureGates } from './catalogue.ts';
 import { visibleOperations } from './visibility.ts';
@@ -40,7 +40,7 @@ const scopedLibraryOperations = new Set([
 
 /** Capture the complete mounted catalogue on the first request, as the served OpenAPI route does. */
 export function admittedGroupsRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access },
 ) {
   let catalogue: readonly MountedRoute[] | undefined;

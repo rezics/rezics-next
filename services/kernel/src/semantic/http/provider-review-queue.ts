@@ -26,7 +26,7 @@ import {
 } from '../provider-review-queue.ts';
 import { withReadTransaction } from '../read.ts';
 import { readStatementAs } from '../statement-disclosure.ts';
-import type { subjectRoutes } from './subjects.ts';
+import type { createApp } from '../../http/app.ts';
 
 function scope() {
   return memoizedValue(scope, () => ({
@@ -52,7 +52,7 @@ export function ProviderReviewPrepareSchema() {
 }
 
 /** Reuse the mounted native schemas themselves; no second statement/candidate/freshness vocabulary. */
-export function providerReviewSchemas(app: ReturnType<typeof subjectRoutes>) {
+export function providerReviewSchemas(app: ReturnType<typeof createApp>) {
   function response(path: string) {
     const route = app.routes.find((route) => route.method === 'GET' && route.path === path);
     const schema = (route?.hooks.response as Record<number, unknown> | undefined)?.[200] as
@@ -91,7 +91,7 @@ function errors() {
 }
 
 export function providerReviewQueueRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     tokens: KeyRing;

@@ -32,7 +32,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KernelClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { SourceFenceQuerySchema } from '../content/source-fence-schemas.ts';
@@ -670,7 +670,7 @@ export function sourceStatisticRouteDeclarations() {
 }
 
 export function sourceStatisticRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: Dependencies,
   declarations = sourceStatisticRouteDeclarations(),
 ) {

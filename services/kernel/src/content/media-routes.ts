@@ -18,7 +18,7 @@ import { manuscriptMediaSelectionFromQuery, validManuscriptSelection } from './m
 import { knowledgeMediaSelectionFromQuery } from './knowledge-media.ts';
 import { readOwnMediaInventory, recordOwnMediaReservation } from './own-media.ts';
 import { mutateContentPoint } from './erase-post.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import {
   reserveMedia,
   readAvatarUploadAdvice,
@@ -132,7 +132,7 @@ function metadata(media: NonNullable<Awaited<ReturnType<typeof readReservation>>
   };
 }
 
-export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app
     .post(
       '/v1/zones/:id/media',

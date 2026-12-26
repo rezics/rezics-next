@@ -10,7 +10,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { Actor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
@@ -214,7 +214,7 @@ async function controlPolicy(dependencies: Dependencies, selection: PublicationP
 }
 
 /** A place and discussion purpose select the control policy. Policy identities stay internal. */
-export function publicationPlaceControlRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app
     .get(
       '/v1/publication-places/:placeId/review-summaries/:subjectId',

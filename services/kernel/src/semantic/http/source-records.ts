@@ -33,7 +33,7 @@ import {
   REPORT_SOURCE_UPDATE,
   validSourceUpdateReport,
 } from '../source-update-reports.ts';
-import type { subjectRoutes } from './subjects.ts';
+import type { createApp } from '../../http/app.ts';
 
 const sourceUpdatesPath = '/v1/subjects/:id/source-updates';
 const reportInput = {
@@ -56,7 +56,7 @@ function reportError(error: unknown): never {
 
 /** Reuses only Global trusted bulk permission. No source alias can mint a grant. */
 export function sourceRecordRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   { pool, routeKey, access, clock }: { pool: Pool; routeKey: Uint8Array; access: () => Access; clock: () => Date },
 ) {
   const unavailable = problemSchema(

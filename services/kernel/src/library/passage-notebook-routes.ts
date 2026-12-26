@@ -9,7 +9,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Actor } from '../request/access.ts';
-import type { DefinitionRoutes } from '../semantic/index.ts';
+import type { createApp } from '../http/app.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
 import type { HostedReadingRouteDependencies } from './hosted-reading-routes.ts';
 import {
@@ -87,7 +87,7 @@ async function authorized<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export function passageNotebookRoutes(
-  app: DefinitionRoutes,
+  app: ReturnType<typeof createApp>,
   dependencies: Pick<HostedReadingRouteDependencies, 'pool' | 'access' | 'clock' | 'content'>,
 ) {
   const service = () =>

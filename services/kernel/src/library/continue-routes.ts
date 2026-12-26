@@ -8,7 +8,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { bindOperation } from '../http/operation-adapter.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { continuePageSchema, createContinuePageAdapter, type DisclosedContinuePage } from './adapters/continue-page.ts';
 import type { SearchService } from '../search/service-scope.ts';
@@ -18,7 +18,7 @@ const closed = { additionalProperties: false } as const;
 
 /** Pure Continue transport, using the same native owner/source runtime as common Collections. */
 export function continueRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     access: () => Access;

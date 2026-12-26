@@ -15,7 +15,6 @@ import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import type { Access } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import type { definitionRoutes } from '../../src/semantic/http/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
@@ -83,7 +82,7 @@ function dependencies(selected = access) {
 }
 function mounted(selected = access) {
   const deps = dependencies(selected);
-  return contentRoutes(createApp(deps) as unknown as ReturnType<typeof definitionRoutes>, deps);
+  return contentRoutes(createApp(deps), deps);
 }
 async function get(documentId = id, bearer: string | null = null, target = app, session?: string, query = '') {
   const response = await target.handle(

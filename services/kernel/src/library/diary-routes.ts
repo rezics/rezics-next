@@ -7,7 +7,7 @@ import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { DIARY_LIMIT, type DiaryPage, type DiaryQuery } from './diary-model.ts';
 import { createDiaryReads } from './diary-reads.ts';
@@ -157,7 +157,7 @@ const detail = (operationId: string) => ({
 
 /** Web's existing cross-subject diary consumes these methods and the existing presented session detail. */
 export function diaryRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     access: () => Access;

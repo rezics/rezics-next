@@ -24,7 +24,7 @@ import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ResourceReader } from '../resource/reader.ts';
 import { languageRanges } from '../semantic/language.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { FactSchema } from '../search/http/routes.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/http/summaries.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -714,7 +714,7 @@ function membersHttpResponse(
 }
 
 /** Transport only: the merged commands and reads own authorization, privacy and ordering. */
-export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   const { pool, tokens, clock } = dependencies;
   let commands: ReturnType<typeof createCollectionCommands> | undefined;
   let reads: ReturnType<typeof createCollectionReads> | undefined;

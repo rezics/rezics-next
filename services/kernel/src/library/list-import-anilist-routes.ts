@@ -11,7 +11,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { customMethod } from '../http/custom-method.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
@@ -63,7 +63,7 @@ async function command<T>(run: () => Promise<T>) {
 }
 /** Mounted native journey; the browser never supplies account authority or native command operands. */
 export function aniListImportRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     access: () => Access;

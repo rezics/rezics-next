@@ -9,7 +9,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { KernelClock } from '../clock.ts';
 import { LIBRARY_ARCHIVE_LIMITS, LIBRARY_ARCHIVE_RECOVERY_LIMITS } from './library-archive.ts';
@@ -429,7 +429,7 @@ function requestSignal(request: Request, signal?: AbortSignal) {
 }
 
 export function libraryArchiveCollectionRecoveryRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     readResources?: ResourceReader;
     pool: Pool;

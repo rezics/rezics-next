@@ -14,7 +14,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import readContext from '../semantic/read-context.sql';
 import type { Pool } from 'pg';
 import { tupleRoute } from './imported-contract.ts';
@@ -76,7 +76,7 @@ async function authorizeRoot(dependencies: Dependencies, actor: Actor, deadline:
   }
 }
 
-export function sourceFenceRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function sourceFenceRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app.get(
     customMethod('/v1/sourceFences', 'check'),
     {

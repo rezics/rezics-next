@@ -38,7 +38,7 @@ import {
 } from '../fences.ts';
 import { SubjectAccessDeniedError, type SubjectComponent } from '../subject.ts';
 import { globalContextAnchor } from '../context.ts';
-import type { subjectRoutes } from './subjects.ts';
+import type { createApp } from '../../http/app.ts';
 import {
   PROBLEM_TYPE_BASE,
   bulkWriteCommandProblem,
@@ -137,7 +137,7 @@ async function publishInside(pool: Pool, plan: SourceFencePlan, partition: numbe
 }
 
 export function bulkRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   { pool, routeKey, access, clock }: { pool: Pool; routeKey: Uint8Array; access: () => Access; clock: () => Date },
 ) {
   return app.post(

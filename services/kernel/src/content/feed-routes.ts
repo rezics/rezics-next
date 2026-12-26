@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { OperationCatalogue } from '@rezics/operations';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { Access } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -11,7 +11,7 @@ import { FEED_CURSOR_BYTES } from './feed-cursor.ts';
 import { createFeedReads, type FeedDependencies } from './feed.ts';
 
 export function feedRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<FeedDependencies, 'access' | 'contentAccess' | 'workClient'> & {
     access: () => Access;
     contentAccess: () => Access;

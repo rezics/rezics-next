@@ -9,7 +9,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { createLibraryExport, exportAuthorityTypes, type LibraryExportDependencies } from './library-export.ts';
 import { exportSections } from './library-export-format.ts';
 
@@ -354,7 +354,7 @@ function detail(operationId: string, write = false) {
 }
 
 export function libraryExportRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<LibraryExportDependencies, 'access'> & { access: () => Access },
 ) {
   const service = () => createLibraryExport({ ...deps, access: deps.access() });

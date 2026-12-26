@@ -57,7 +57,6 @@ import { appealRoutes } from './appeal-routes.ts';
 import { moderationRoutes } from './moderation-routes.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { deadlineClient, within } from './access-port.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { createApp } from '../http/app.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -541,7 +540,7 @@ function sessionComponent(anchor: AnchoredPosition) {
   return { partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position };
 }
 
-export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   const placeControls = publicationPlaceControlRoutes(app, dependencies);
   const oversized = new WeakSet<Request>();
   const parseBody = (context: { request: Request; contentType: string }) => parseContentBody(context, oversized);

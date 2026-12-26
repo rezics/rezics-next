@@ -14,7 +14,6 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import type { createApp } from '../http/app.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
@@ -488,12 +487,12 @@ async function command<T>(run: () => Promise<T>, denied: 'forbidden' | 'not_foun
 }
 
 /** Mounted even for contract generation; provider operations require explicit dependencies. */
-export function commerceRoutes(app: ReturnType<typeof definitionRoutes>, deps: Dependencies) {
+export function commerceRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
   const { pool, tokens } = deps;
   const moneyPolicy = deps.moneyPolicy ?? readCommerceMoneyPolicy(process.env);
   // The webhook composer accepts the base app. Both composers mutate this
   // instance; retain their route declarations together for the generated client.
-  const webhook = stripeWebhookRoutes(app as unknown as ReturnType<typeof createApp>, {
+  const webhook = stripeWebhookRoutes(app, {
     secrets: deps.commerce?.webhookSecrets ?? [],
     work: deps.commerce?.work ?? {
       async enqueueStripeEvent() {

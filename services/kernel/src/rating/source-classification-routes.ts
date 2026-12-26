@@ -23,7 +23,7 @@ import { ProblemError } from '../http/problem-error.ts';
 
 import { defineRateLimit } from '../http/rate-limit.ts';
 
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { routeOf } from '../route/route.ts';
 import { createSourceClassificationProducer, SOURCE_CLASSIFICATION_WRITE_ACTION } from './source-classification.ts';
@@ -149,7 +149,7 @@ export function sourceClassificationRouteDeclarations() {
 }
 
 export function sourceClassificationRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: SourceClassificationRouteDependencies,
   declarations = sourceClassificationRouteDeclarations(),
 ) {

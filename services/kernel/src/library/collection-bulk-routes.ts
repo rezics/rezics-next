@@ -10,7 +10,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { CollectionBulkSelectionTooLarge } from './collection-bulk-store.ts';
 import { CollectionBulkSourcePreparingError } from './collection-bulk-capture.ts';
@@ -69,7 +69,7 @@ async function mapped<T>(body: () => Promise<T>): Promise<T> {
 }
 
 /** Ordinary mounted typed routes. GETs never confirm or wake personal effects. */
-export function collectionBulkRoutes(app: ReturnType<typeof definitionRoutes>, deps: Dependencies) {
+export function collectionBulkRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
   const operations = () => createCollectionBulkOperations({ ...deps, access: deps.access() });
   return app
     .post(

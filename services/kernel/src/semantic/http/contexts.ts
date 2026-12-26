@@ -17,7 +17,7 @@ import {
 import type { KeyRing } from '../../tokens/seal.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { definitionRoutes } from './definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import { AuthenticationError, type AccountActor, type Resource } from '../../request/access.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { routeOf } from '../../route/route.ts';
@@ -87,7 +87,7 @@ function lifecycleProblem(error: unknown): never {
 }
 
 function contextRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: {
     pool: import('pg').Pool;
     routeKey: Uint8Array;

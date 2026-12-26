@@ -17,7 +17,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressIntent, ProgressPresentation, ProgressScalarMeasure, ProgressSession } from './progress-model.ts';
 import { MAX_PROGRESS_MEASURES } from './progress.ts';
@@ -418,7 +418,7 @@ async function mapped<T>(run: () => Promise<T>, denied: 'forbidden' | 'not_found
 }
 
 /** HTTP transport for private progress sessions and their public published snapshots. */
-export function progressRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   const { operations, ...runtimeDependencies } = dependencies;
   const config = () => ({ ...runtimeDependencies, access: runtimeDependencies.access() });
   const { pool, tokens, clock } = runtimeDependencies;

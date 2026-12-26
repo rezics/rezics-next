@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { readExposureManagementPage } from './management-read.ts';
 
@@ -11,7 +11,7 @@ const closed = { additionalProperties: false } as const;
 
 /** Capture the complete catalogue after construction, matching the existing discovery routes. */
 export function exposureManagementRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access; cursorKeys: KeyRing },
 ) {
   let catalogue: readonly MountedRoute[] | undefined;

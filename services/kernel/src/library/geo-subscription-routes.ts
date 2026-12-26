@@ -6,7 +6,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { strict } from './collection-schema-validation.ts';
 import { MAX_GEO_SUBSCRIPTIONS } from './geo-subscription-store.ts';
 import type { GeoSubscription, createGeoSubscriptionCommands } from './geo-subscriptions.ts';
@@ -84,7 +84,7 @@ function wire(row: GeoSubscription) {
 }
 
 export function geoSubscriptionRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   subscriptions: () => ReturnType<typeof createGeoSubscriptionCommands>,
 ) {
   return app

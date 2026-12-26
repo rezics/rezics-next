@@ -11,7 +11,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import {
   acknowledgeNotice,
   assertCurrentInboxViewer,
@@ -226,7 +226,7 @@ function requireViewer(actor: Actor, accountId: string): asserts actor is Accoun
 }
 
 /** Mounts the account-private notification API on the content kernel. */
-export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app
     .get(
       '/v1/accounts/:accountId/notification-mutes',

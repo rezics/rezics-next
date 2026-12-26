@@ -20,7 +20,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { DefinitionRoutes } from '../semantic/index.ts';
+import type { createApp } from '../http/app.ts';
 import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_POSITION_BLOCK_MAX,
@@ -250,7 +250,7 @@ export type HostedReadingRouteDependencies = {
   content?: HostedReadingPort;
 };
 
-export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedReadingRouteDependencies) {
+export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
   const content = () => dependencies.content ?? requireHostedReadingPort();
   const reads = () =>
     createHostedReadingReads({

@@ -1,7 +1,7 @@
 import { benchmarkCommandSchema, benchmarkPageSchema, benchmarkQuerySchema } from '@rezics/document/benchmarks';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import type { KnowledgeDependencies } from '../knowledge-model.ts';
 import {
   commandContext,
@@ -18,7 +18,7 @@ import { strictContentSchema } from '../schema-validation.ts';
 import { changeBenchmark } from './commands.ts';
 import { readBenchmarks } from './reads.ts';
 
-export function benchmarkRoutes(app: ReturnType<typeof definitionRoutes>, deps: KnowledgeDependencies) {
+export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   return app
     .get(
       '/v1/benchmarks',

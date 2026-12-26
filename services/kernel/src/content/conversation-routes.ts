@@ -1,4 +1,4 @@
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';
@@ -88,7 +88,7 @@ function publicDetail(name: string) {
     security: [{}, { bearerAuth: [] }],
   };
 }
-export function conversationRoutes(app: ReturnType<typeof definitionRoutes>, deps: KnowledgeDependencies) {
+export function conversationRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   return app
     .get(
       base,

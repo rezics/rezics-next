@@ -8,7 +8,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import { createCopyArchive, copyArchiveAuthorityTypes, type CopyArchiveDependencies } from './copy-archive.ts';
 import { MAX_EPISODE_IDS } from './episode-progress.ts';
@@ -81,7 +81,7 @@ function detail(name: string, write = false, progressAction?: 'progress_session:
   };
 }
 export function copyArchiveRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<CopyArchiveDependencies, 'access'> & { access: () => Access },
 ) {
   const service = () => createCopyArchive({ ...deps, access: deps.access() });

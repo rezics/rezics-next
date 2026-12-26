@@ -8,7 +8,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import {
   LIBRARY_ARCHIVE_MERGE_LIMITS,
   createLibraryArchiveMerge,
@@ -260,7 +260,7 @@ function detail(operationId: string, action: 'library_entry:read' | 'library_ent
 }
 
 export function libraryArchiveMergeRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<LibraryArchiveMergeDependencies, 'access'> & { access: () => Access },
 ) {
   const service = () => createLibraryArchiveMerge({ ...deps, access: deps.access() });

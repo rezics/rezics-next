@@ -5,7 +5,7 @@ import { collectionTargetSchema, resourceSummarySchema } from '../resource/schem
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
-import type { DefinitionRoutes } from '../semantic/index.ts';
+import type { createApp } from '../http/app.ts';
 import { FAVORITE_GROUP, FAVORITE_LIST, FAVORITE_MANAGE, type FavoriteDependencies } from './favorite-authority.ts';
 import {
   changeFavorite,
@@ -64,7 +64,7 @@ function detail(operationId: string, write = false, body = false) {
   };
 }
 
-export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies) {
+export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: FavoriteDependencies) {
   const resource = collectionTargetSchema();
   const summary = resourceSummarySchema();
   const target = t.Object({ target: resource }, closed);

@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import type { subjectRoutes } from './subjects.ts';
+import type { createApp } from '../../http/app.ts';
 import { PageCursorError } from '../page.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import { globalReadEligibility } from '../eligibility.ts';
@@ -40,7 +40,7 @@ const response = t.Object(
 );
 
 export function subjectPageRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; feed(): SubjectPageFeed },
 ) {
   return app.get(

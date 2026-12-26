@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import type { ConsumptionSummary } from './consumption-statistics.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/app.ts';
 import type { ReportedYearSummary } from './reported-year-summary.ts';
 import {
   createReadingInsightsAssessmentReads,
@@ -357,7 +357,7 @@ export const readingInsightsOverviewSchema = t.Unsafe<ReadingInsightsOverview>(
 );
 
 /** Independent panel seam: it allocates no diary slot and performs no preparation. */
-export function readingInsightsRoutes(app: ReturnType<typeof definitionRoutes>, deps: { pool: Pool }) {
+export function readingInsightsRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool }) {
   const reads = createReadingInsightsProfileReads(deps);
   const assessmentReads = createReadingInsightsAssessmentReads(deps);
   const overviewReads = createReadingInsightsOverviewReads(deps);

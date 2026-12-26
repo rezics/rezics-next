@@ -1,3 +1,4 @@
+import type { createApp } from '../../http/app.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { createTypeDirectory, TYPE_DIRECTORY_LOCALES } from '../definition-type-directory.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -30,8 +31,6 @@ import { customMethod } from '../../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest, SESSION_HEADER } from '../../http/request.ts';
-import type { SubjectRoutes, subjectRoutes } from './subjects.ts';
-export type { SubjectRoutes };
 import { AuthenticationError, type Access, type AccessFactory } from '../../request/access.ts';
 import { globalReadEligibility } from '../eligibility.ts';
 import { ContextNotFoundError, editorialContextAnchor, publicContextEligibility } from '../context.ts';
@@ -287,7 +286,7 @@ const catalogueReadDetail = (operationId: string) => ({
 });
 
 export function definitionRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   {
     pool,
     access,

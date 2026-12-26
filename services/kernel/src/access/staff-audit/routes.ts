@@ -1,7 +1,7 @@
 import { t } from 'elysia';
 import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
+import type { createApp } from '../../http/app.ts';
 import { auditAction, auditPath, readStaffAudit, type AuditDependencies } from './read.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -32,7 +32,7 @@ const item = t.Object(
 );
 
 export function staffAuditRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<AuditDependencies, 'access'> & { access: () => Access },
 ) {
   return app.get(
