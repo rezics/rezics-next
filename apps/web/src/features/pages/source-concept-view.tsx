@@ -17,6 +17,8 @@ import { ConceptMembershipReading } from './source-concept-reading/membership';
 import { useConceptVisit, type ConceptPage, type ConceptTransport } from './source-concept-reading/visit';
 import { originatingConceptReturn } from './source-concept-reading/origin';
 import {
+  conceptHierarchyAddressFor,
+  encodeConceptHierarchyAddress,
   conceptVisitAddressFor,
   conceptVisitHref,
   conceptTargetHref,
@@ -136,7 +138,11 @@ function focusTargetFor(article: HTMLElement, focus: ConceptFocus): HTMLElement 
       if (matches.length === 1) return matches[0]?.querySelector<HTMLElement>('a[data-concept-target]') ?? undefined;
       return article.querySelector<HTMLElement>('#concept-membership-heading') ?? undefined;
     }
-    return article.querySelector<HTMLElement>('#concept-tagged-works-heading') ?? undefined;
+    return (
+      article.querySelector<HTMLElement>('#concept-works-conditions') ??
+      article.querySelector<HTMLElement>('#concept-tagged-works-heading') ??
+      undefined
+    );
   }
   return undefined;
 }
@@ -732,7 +738,12 @@ function ConceptVisitView({
                 read={presentation}
                 locale={locale}
                 route={{ ...(worksRoute ?? {}), role, returnTo }}
-                onChange={onWorksChange}
+                onChange={(patch, options) => {
+                  if (!('condition' in patch) && !('includeChildren' in patch) && patch.type !== 'schema:Book')
+                    return onWorksChange?.(patch, options);
+                  const position = conceptHierarchyAddressFor(read, visit.history, visit.index, { section: 'works' });
+                  onWorksChange?.({ ...patch, hierarchy: encodeConceptHierarchyAddress(position) }, options);
+                }}
                 conceptReturnForResult={workReturnHref}
               />
             )}

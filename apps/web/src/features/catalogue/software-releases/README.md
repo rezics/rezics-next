@@ -28,6 +28,26 @@ the individual media record for technical details. A platform listing supplies n
 Use the Subject Sources section for the release's references and the ordinary Details and Credits views
 for further inspection.
 
+## Comparing files
+
+Keep one row per disclosed file identity on the exact release. Distinct market listings can share
+a platform. Market, listing language and item ID describe the listing alone. A purchase link keeps
+its existing owner. The ordinary file link opens the catalogue record with the release as its origin.
+
+Compare files replaces the preview with one bounded native `out:rezics:hasFile` window. Each explicit
+list action uses the connections reader's two page reads, active and pinned definitions and one
+relation page of up to 12 rows and 1 MiB. Keep the original description and its language, including
+`und`. Descriptions are publisher or catalogue text. They cannot establish compatibility, a release
+channel or a relationship to another build.
+
+Technical facts reads one selected file overview per explicit opening. Keep the same reader,
+Context, Realm, Board and Definitions. A withdrawn or redirected target loses its link and data
+without closing other rows. Changing the reading retires comparisons. Each association and
+measurement keeps its own reference groups. A file can report a format, byte count or SHA-256
+without a URL. Keep URL qualifiers with their location and flag inconsistent claims. The file
+page owns complete statement inspection, media rights and local comparison. This view never
+requests artifact bodies or examines the device.
+
 Ordinary same-tab links preserve the localized origin and Realm. Notes and files return to the release
 heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
 release and membership IDs. If the row has disappeared, identify the change at the list and keep

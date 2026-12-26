@@ -3,6 +3,7 @@ import { createStoryFetch, env } from '../.storybook/cloudflare-workers';
 import * as start from '../.storybook/react-start';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import search from '../src/kernel/recorded/search.json';
+import book from '../src/kernel/recorded/subject.json';
 
 mock.module('cloudflare:workers', () => ({ env }));
 mock.module('@tanstack/react-start', () => start);
@@ -75,6 +76,24 @@ test('the real header and entity picker share recorded native suggestions and re
   expect(calls.every((request) => /^\/v1\/(subjects:suggest|definitions\/)/.test(new URL(request.url).pathname))).toBe(
     true,
   );
+  expect(live).not.toHaveBeenCalled();
+});
+
+test('the guest ISBN picker distinguishes same-title Books from one scoped response', async () => {
+  start.setStoryRequestContext({ visitor: 'Signed Out', url: '/en/catalogue/publication?isbn=9780156012195' });
+  const choices = await relationTargetSearch('Prince', new AbortController().signal, 'en', 'publicationBook');
+  expect(choices.map(({ id, title }) => [id, title])).toEqual([
+    [search.subjects[1]!.id, 'The Little Prince'],
+    [book.subject.id, 'The Little Prince'],
+  ]);
+  expect(choices[0]!.detail).toBeUndefined();
+  expect(choices[1]!.detail).toContain('Antoine de Saint-Exupéry');
+  const requests = calls.filter((request) => !new URL(request.url).pathname.startsWith('/v1/definitions/'));
+  expect(requests).toHaveLength(1);
+  const url = new URL(requests[0]!.url);
+  expect(url.pathname).toBe('/v1/subjects:suggest');
+  expect(JSON.parse(url.searchParams.get('filter')!)).toEqual({ type: { in: ['schema:Book'] } });
+  expect(requests[0]!.headers.get('authorization')).toBeNull();
   expect(live).not.toHaveBeenCalled();
 });
 

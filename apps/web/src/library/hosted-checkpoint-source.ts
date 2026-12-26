@@ -65,6 +65,7 @@ export const hostedCheckpointPageSchema = v.strictObject({
 export const hostedCheckpointViewerSchema = id;
 export const hostedCheckpointCursorSchema = cursor;
 
+export type CheckpointWork = { value: string; language: string; edition?: { value: string; language: string } };
 export type HostedCheckpointItem =
   | { availability: 'unavailable' }
   | (HostedProgressSource & {
@@ -75,7 +76,7 @@ export type HostedCheckpointItem =
       activityAt: string;
       hasSavedPosition?: true;
       resolvedLanguage?: string;
-      work?: { value: string; language: string };
+      work?: CheckpointWork;
     });
 export type HostedCheckpointResult =
   | { state: 'loaded'; items: HostedCheckpointItem[]; nextCursor: string | null }

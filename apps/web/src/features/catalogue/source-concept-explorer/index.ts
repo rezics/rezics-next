@@ -5,6 +5,7 @@ import { facetProperties, readNativeSpoilerLevel, type FilterRelease } from '@re
 import { spoilerLevel } from '../../pages/shared';
 import { personEvidenceFits } from '../person-reader/model';
 import { candidateFailure, type CandidateFailure } from '../../../subject/candidates';
+import { conditionConceptSuggestionFilter } from '../../../search/condition-concept-model';
 import { conditionMetadata, type ConditionMetadata } from '../../../search/condition-editor-model';
 import {
   emptyMembership,
@@ -72,6 +73,7 @@ export type ConceptWorksAdmission =
       types: { id: string; labels: Record<string, string> }[];
       properties: { id: string; labels: Record<string, string>; types: string[] }[];
       metadata: ConditionMetadata;
+      conceptFilter?: string;
     }
   | { state: 'unsupported'; types: []; properties: []; metadata: null };
 export type ConceptRead =
@@ -143,7 +145,7 @@ type Definitions = Pick<Release, 'types' | 'properties'> & {
   filters?: NonNullable<FilterRelease['filters']>;
 };
 
-export function conceptWorksAdmission(release: Definitions, current: boolean): ConceptWorksAdmission {
+export function conceptWorksAdmission(release: Definitions, current: boolean, locale = 'en'): ConceptWorksAdmission {
   if (!current) return { state: 'unsupported', types: [], properties: [], metadata: null };
   const types = Object.entries(release.types).filter(([id]) => typeExtends(release, id, 'schema:CreativeWork'));
   const propertyTypes = new Map<string, string[]>();
@@ -169,20 +171,35 @@ export function conceptWorksAdmission(release: Definitions, current: boolean): C
       return definition ? [[property, definition]] : [];
     }),
   );
+  // Suggestions use the same release, but Concept types are never work kinds.
+  const conceptFilter = release.digest && conditionConceptSuggestionFilter(release);
   const metadata = conditionMetadata({
+    ...(release.digest && conceptFilter ? { digest: release.digest } : {}),
     types: typeDefinitions,
     properties: propertyDefinitions,
     ...(release.filters ? { filters: release.filters } : {}),
   });
+  // The visit is locale-bound. Keep the actual fallback language and only the value schemas
+  // used by Filter. Item IDs, time and quantity checks use their datatype and units.
+  for (const entry of [
+    ...Object.values(metadata.types),
+    ...Object.values(metadata.properties),
+    ...Object.values(metadata.filters ?? {}),
+  ]) {
+    const { text, lang } = pickText(entry.labels ?? {}, locale);
+    entry.labels = lang ? { [lang]: text } : {};
+  }
+  for (const field of Object.values(metadata.properties)) if (field.datatype !== 'string') delete field.value;
   const admission: ConceptWorksAdmission = {
     state: 'available',
-    types: types.map(([id, definition]) => ({ id, labels: definition.labels ?? {} })),
+    types: types.map(([id]) => ({ id, labels: metadata.types[id]?.labels ?? {} })),
     properties: [...propertyTypes].map(([id, typeIds]) => ({
       id,
-      labels: release.properties[id]?.labels ?? {},
+      labels: metadata.properties[id]?.labels ?? {},
       types: typeIds,
     })),
     metadata,
+    ...(conceptFilter ? { conceptFilter } : {}),
   };
   if (new TextEncoder().encode(JSON.stringify(admission)).byteLength > 65_536)
     return { state: 'unsupported', types: [], properties: [], metadata: null };
@@ -513,7 +530,7 @@ export async function readSourceConcept(
       codes,
       broader: { rows: broaderRows, withheld: broaderWithheld },
       narrower,
-      works: conceptWorksAdmission(release, retired === false),
+      works: conceptWorksAdmission(release, retired === false, locale),
       membership: membershipRead.membership,
       viewerActions,
       spoiler,

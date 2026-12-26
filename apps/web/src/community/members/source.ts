@@ -43,7 +43,7 @@ export type MemberSelectionRead =
       membership: 'current' | 'pending' | 'none' | 'unknown';
       /** Consumer composition advice; this is not a proposed native response shape. */
       advice: {
-        add: 'available' | 'unavailable' | 'unknown';
+        add: 'available' | 'unavailable' | 'unknown' | 'another-manager';
         ban: 'available' | 'unavailable' | 'unknown';
         unban: 'available' | 'unavailable' | 'unknown';
         remove?: 'available' | 'unavailable' | 'unknown';

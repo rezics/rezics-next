@@ -25,9 +25,17 @@ Your follow can remain active. Following alone gives no access to members-only d
 
 ## Start a Realm
 
-Choose **Create Realm** and review visibility and membership before saving. Open the
-confirmed Realm and use **Manage Realm** to set up the community. Check your own membership
-too. Creating the Realm and joining it are separate actions.
+Choose **Create Realm**. You can leave the encyclopedia closed. As owner you can manage
+settings and members immediately. Creating the Realm leaves you outside the membership
+list. You can join a public Realm from its home page. In a protected Realm, ask another
+manager to add you if you want to be a member.
+
+Choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
+Enter the person's profile link on this site, handle or exact account ID. Compare the
+handle when names match. Cancel a wrong selection or confirm once for the right account.
+Choose **Check member status** to see whether the membership is current. If the read
+fails, retry the status check. A member can reopen the original link or use **Your Realms**.
+Removing the member ends access through that membership. Other access can remain.
 
 A writing workshop can start with discussions alone. If the group wants a shared
 encyclopedia, enable it in **Settings** and select Subjects for Characters, Works or Concepts.

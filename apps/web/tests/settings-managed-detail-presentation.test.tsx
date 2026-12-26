@@ -258,7 +258,9 @@ test('nameless supplied identities remain distinct from unavailable identities',
   try {
     const region = host.querySelector(`[aria-label="${m.managed_target_title()}"]`)!;
     expect(region.textContent).toContain(m.managed_unnamed());
-    expect(region.querySelector('dd')?.textContent).toBe(target);
+    const disclosure = await openResourceDetails(region, m.lifecycle_identity_details());
+    expect(disclosure.querySelector('button code')?.textContent).toBe(target);
+    await closeResourceDetails(disclosure);
     expect(region.textContent).not.toContain(m.settings_managed_detail_identity_unavailable());
   } finally {
     await close();

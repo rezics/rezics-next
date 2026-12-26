@@ -21,6 +21,8 @@ export interface EntityPickerSubject {
   /** The original key of a disclosed subject. Only show a short reference for ambiguous results. */
   id: string;
   title: string;
+  /** Optional disclosed context. Leave peer comparison and the value placed in the input unchanged. */
+  detail?: string;
   /** The subject's semantic types, which choose the cover frame and its placeholder. */
   types: readonly string[];
   /** The type in the reader's language, for example “Light novel”. */
@@ -156,6 +158,7 @@ function ResultText({
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 text-start">
       <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{subject.title}</span>
+      {subject.detail && <bdi className="line-clamp-2 text-sm wrap-anywhere">{subject.detail}</bdi>}
       {details.some(Boolean) || peers ? (
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
           {details.some(Boolean) && <MetaLine className="min-w-0 truncate" items={details} />}

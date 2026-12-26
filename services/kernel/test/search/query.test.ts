@@ -1,3 +1,4 @@
+import { installationNames } from './support/remove-owned-search.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
@@ -11,6 +12,7 @@ import {
 import {
   countFacets,
   FACET_TEMPLATE,
+  hasReleasedTemplates,
   installTemplates,
   SEARCH_TEMPLATE,
   searchSubjects,
@@ -435,7 +437,7 @@ test('malformed direct ordinary after tuples reject before engine I/O', () => {
   expect(calls).toBe(0);
 });
 // Every control first executes the native request. Only a clone of its completed receipt is corrupted.
-const installationNames = [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE];
+const receiptControls = [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE];
 type Receipt = { status: number; body: unknown };
 type InstallationCall = {
   method: string;
@@ -484,6 +486,21 @@ function installationPaths(target: string) {
     ['GET', `/_scripts/${target}${name}`],
   ]);
 }
+
+test('a new reader verifies all installed templates without writing and refuses a changed receipt', async () => {
+  const exact = installationTransport(prefix);
+  expect(await hasReleasedTemplates(exact.client, prefix)).toBe(true);
+  expect(exact.calls.map(({ method, path }) => [method, path])).toEqual(
+    installationNames.map((name) => ['GET', `/_scripts/${prefix}${name}`]),
+  );
+  const changed = installationTransport(prefix, (receipt, call) =>
+    call.path.endsWith(FACET_TEMPLATE)
+      ? { status: 200, body: { ...(receipt.body as object), script: { lang: 'mustache', source: '{}' } } }
+      : receipt,
+  );
+  expect(await hasReleasedTemplates(changed.client, prefix)).toBe(false);
+  expect(changed.calls.every((call) => call.method === 'GET')).toBe(true);
+});
 
 function retainInstallation(label: string, calls: InstallationCall[]) {
   console.info('native template installation', JSON.stringify({ label, calls }));
@@ -641,7 +658,8 @@ for (const method of ['PUT', 'GET'] as const) {
   test(`first, middle and last native ${method} reject incomplete, contradictory, malformed and lost receipts and recover`, async () => {
     const target = fresh();
     try {
-      for (const [index, name] of installationNames.entries()) {
+      for (const name of receiptControls) {
+        const index = installationNames.indexOf(name);
         const cases: { name: string; change: ReceiptControl }[] = [
           ...(method === 'PUT' ? ackControls : readbackControls),
           {
@@ -822,7 +840,9 @@ test('installation work stays fixed at 64, 512 and 4096 unrelated native documen
       );
       try {
         await expect(installTemplates(failed.client, target)).rejects.toBeInstanceOf(SearchUnavailableError);
-        expect(failed.calls.map(({ method, path }) => [method, path])).toEqual(installationPaths(target).slice(0, 4));
+        expect(failed.calls.map(({ method, path }) => [method, path])).toEqual(
+          installationPaths(target).slice(0, 2 * (installationNames.indexOf(SUGGEST_TEMPLATE) + 1)),
+        );
       } finally {
         retainInstallation(`scale ${scale} failed readback`, failed.calls);
       }
@@ -901,7 +921,9 @@ test('genuine recovery preserves an existing older released template byte for by
     });
     try {
       await expect(installTemplates(client, target)).rejects.toBeInstanceOf(SearchUnavailableError);
-      expect(calls.map(({ method, path }) => [method, path])).toEqual(installationPaths(target).slice(0, 4));
+      expect(calls.map(({ method, path }) => [method, path])).toEqual(
+        installationPaths(target).slice(0, 2 * (installationNames.indexOf(SUGGEST_TEMPLATE) + 1)),
+      );
     } finally {
       retainInstallation('partial installation beside existing older release', calls);
     }
