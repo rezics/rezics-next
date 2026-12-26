@@ -37,6 +37,15 @@ function example(key: ThunderstoreProfile, roots: string[], settings: string[] =
       : [
           'BepInEx/plugins/' + pin.split('-').slice(0, 2).join('-') + '/' + pin.split('-')[1] + '.dll',
           ...(pin === map ? [config] : []),
+          ...(pin === radar
+            ? Array.from(
+                { length: 36 },
+                (_, index) =>
+                  'BepInEx/plugins/Lookout-NightRadar/Overlays/Coastal-traffic-approach-sector-' +
+                  String(index + 1).padStart(2, '0') +
+                  '.bundle',
+              )
+            : []),
         ]
     ).map((path) => ({ pin, sha256, path, bytes, action: path === config ? ('seed' as const) : ('install' as const) })),
   );
@@ -96,14 +105,20 @@ export function modProfiles(
     listThunderstoreProfiles: async () => profiles.map(({ profile, community }) => ({ profile, community })),
     hasThunderstoreRecovery: async () => recovery,
     readThunderstoreProfile: async (key) => structuredClone(find(key)),
-    checkThunderstoreProfile: async (_, key) => ({
-      directory: find(key).directory,
-      overlaySha256: sha,
-      available: true,
-      rebuildable: false,
-      externallyConditioned: true,
-      unavailable: [{ scope: 'rebuild', reason: 'The original ZIPs are missing.' }],
-    }),
+    checkThunderstoreProfile: async (_, key) => {
+      const profile = find(key);
+      const rebuildable = profile.portable.pins.every((pin) =>
+        jobs.some(({ items }) => items.some((item) => item.id === pin && item.status === 'available')),
+      );
+      return {
+        directory: profile.directory,
+        overlaySha256: sha,
+        available: true,
+        rebuildable,
+        externallyConditioned: true,
+        unavailable: rebuildable ? [] : [{ scope: 'rebuild', reason: 'The original ZIPs are missing.' }],
+      };
+    },
     async chooseThunderstorePackages() {
       const pins = picks++ === 0 ? [tide, loader] : [map];
       return pins.map((pin) => {
@@ -134,9 +149,11 @@ export function modProfiles(
       throw new Error('External links are disabled in this preview.');
     },
     async collectThunderstorePackages() {
-      if (!jobs.length)
+      const job =
+        (incoming === shared ? 'ff' : profiles.indexOf(incoming).toString(16).padStart(2, '0')) + sha.slice(2);
+      if (!jobs.some((entry) => entry.job === job))
         jobs.push({
-          job: sha,
+          job,
           state: 'waiting',
           items: incoming.portable.packages.map(({ pin, bytes, sha256 }) => ({
             id: pin,
@@ -144,11 +161,12 @@ export function modProfiles(
             digest: sha256,
             size: bytes,
             algorithm: 'sha256',
-            page: 'https://thunderstore.io/c/' + community + '/p/' + pin.split('-').slice(0, 2).join('/') + '/',
-            status: pin === tide ? 'missing' : 'available',
+            page:
+              'https://thunderstore.io/c/' + incoming.community + '/p/' + pin.split('-').slice(0, 2).join('/') + '/',
+            status: pin === incoming.portable.pins[0] ? 'missing' : 'available',
           })),
         });
-      return sha;
+      return job;
     },
     async previewThunderstoreProfile(_, draft) {
       const key = { community: draft.community, profile: draft.profile };
@@ -163,10 +181,14 @@ export function modProfiles(
         copyConfigFrom: undefined,
         imported: 'share' in draft ? incoming.portable : undefined,
         importProfile: undefined,
-        matchesImported: 'share' in draft ? draft.importConfig.length > 0 : undefined,
+        matchesImported: 'share' in draft ? draft.importConfig.length === incoming.portable.config.length : undefined,
         overlaySha256: sha,
         packages: portable.packages.map((pkg) => ({ ...pkg, file: pkg.pin + '.zip', pinned: true })),
-        portable: { ...portable, config: draft.exportConfig, matchesLocal: true },
+        portable: {
+          ...portable,
+          config: draft.exportConfig,
+          matchesLocal: !('share' in draft) || draft.importConfig.every((path) => draft.exportConfig.includes(path)),
+        },
       };
     },
     async saveThunderstoreProfile() {

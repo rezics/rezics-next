@@ -1,4 +1,5 @@
 import type { Instance } from '@rezics/launcher-contract';
+import { usesProfileCollection } from '../plugins/thunderstore/workflow';
 import type { DesktopApi } from '../shared/desktop';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
@@ -19,7 +20,7 @@ export function ManualModJobs({
   empty: boolean;
   api: CollectionApi;
   games: Instance[];
-  openGame(instance: Instance, panel: string): void;
+  openGame(instance: Instance, panel: string, focusId?: string): void;
 }) {
   const [portable, setPortable] = useState(false);
   const [target, setTarget] = useState<Instance>();
@@ -79,6 +80,19 @@ export function ManualModJobs({
               <ArrowLeft aria-hidden="true" /> All collections
             </Button>
             <span className="muted">Collection {job.slice(0, 10)}</span>
+            {games
+              .filter(({ id }) => usesProfileCollection(api, id, job))
+              .map((game) => (
+                <Button
+                  key={game.id}
+                  size="sm"
+                  variant="outline"
+                  className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
+                  onClick={() => openGame(game, 'thunderstore', 'mod-profiles')}
+                >
+                  Resume profile for <bdi>{game.name}</bdi>
+                </Button>
+              ))}
           </div>
           {target && (
             <div className="grid justify-items-start gap-1">
@@ -89,7 +103,7 @@ export function ManualModJobs({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-auto max-w-full whitespace-normal wrap-anywhere"
+                className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
                 onClick={() => openGame(target, target.minecraft ? 'mods' : 'workbench')}
               >
                 Open {target.minecraft ? 'Mods' : 'Game extensions'} for <bdi>{target.name}</bdi>

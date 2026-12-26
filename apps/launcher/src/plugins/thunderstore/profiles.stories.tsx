@@ -26,5 +26,26 @@ const open: Story['play'] = async ({ canvas, userEvent }) => {
 };
 
 export const Installed: Story = { beforeEach: withDesktop('mod-profiles'), play: open };
+export const ResumeFromTasks: Story = {
+  beforeEach: withDesktop('mod-profiles', () => ({
+    readTasks: async () => ({
+      revision: 1,
+      persistent: true,
+      tasks: [
+        { id: 'verify', kind: 'mod-verify', instanceId: 'game-harbor', state: 'cancelled', updatedAt: 1778217120000 },
+      ],
+    }),
+  })),
+  play: async (context) => {
+    await open(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('button', { name: 'Import .r2z' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Read file' }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /ChartTable.cfg/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Collect packages' }));
+    await canvas.findByRole('button', { name: /Choose file for/ });
+    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+  },
+};
 export const FirstProfile: Story = { beforeEach: withDesktop('returning'), play: open };
 export const Interrupted: Story = { beforeEach: withDesktop('mod-recovery'), play: open };

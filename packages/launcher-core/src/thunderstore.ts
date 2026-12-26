@@ -61,7 +61,7 @@ export type ThunderstoreRequest = v.InferOutput<typeof requestSchema>;
 export type ThunderstoreReview = Awaited<ReturnType<ThunderstoreProfiles['review']>>;
 type OverlayFile = {
   path: string;
-  pin?: string;
+  pin?: string | undefined;
   source: string;
   action: 'install' | 'seed' | 'preserve' | 'import';
   data: Buffer;

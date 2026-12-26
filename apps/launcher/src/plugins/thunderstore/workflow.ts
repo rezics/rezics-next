@@ -1,7 +1,8 @@
 import type { ThunderstoreProfile } from '@rezics/launcher-contract';
 import type { ThunderstoreReview } from '@rezics/launcher-core';
 import { useSyncExternalStore } from 'react';
-import type { LocalPackage, PlayReview, SharedProfile, ThunderstoreApi } from '../../shared/thunderstore';
+import type { ManualModApi } from '../../shared/manual-mods';
+import type { LocalPackage, PlayReview, SharedProfile } from '../../shared/thunderstore';
 
 export type Archive = LocalPackage & { loaderRoot: string };
 export type Draft = ThunderstoreProfile & {
@@ -70,8 +71,13 @@ function workflow() {
   };
 }
 
-const sessions = new WeakMap<ThunderstoreApi, Map<string, ReturnType<typeof workflow>>>();
-export function useProfileWorkflow(api: ThunderstoreApi, id: string) {
+const sessions = new WeakMap<ManualModApi, Map<string, ReturnType<typeof workflow>>>();
+
+export function usesProfileCollection(api: ManualModApi, id: string, job: string) {
+  return sessions.get(api)?.get(id)?.read().draft?.job === job;
+}
+
+export function useProfileWorkflow(api: ManualModApi, id: string) {
   let games = sessions.get(api);
   if (!games) {
     games = new Map();

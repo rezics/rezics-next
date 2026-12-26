@@ -1,4 +1,9 @@
-import { thunderstoreRoots, type ThunderstoreProfile } from '@rezics/launcher-contract';
+import {
+  isThunderstoreName,
+  isThunderstoreNamespace,
+  thunderstoreRoots,
+  type ThunderstoreProfile,
+} from '@rezics/launcher-contract';
 import type { ThunderstoreReview } from '@rezics/launcher-core';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -40,25 +45,45 @@ function ConfigPreview({ api, id, share, path }: { api: ModApi; id: string; shar
   );
 }
 
-const validName = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
+function inspectSelection(archives: Archive[]) {
+  const pins = archives.map(pinFor);
+  const have = new Set(pins);
+  const missing = [...new Set(archives.flatMap((pkg) => pkg.dependencies))].filter((pin) => !have.has(pin));
+  const identities = new Set(archives.map(({ namespace, name }) => (namespace + '-' + name).toLowerCase()));
+  const loaderCount = archives.filter((pkg) => pkg.loaderRoot).length;
+  const issue =
+    archives.length > 256
+      ? 'Choose up to 256 packages.'
+      : loaderCount > 1
+        ? 'Keep only one loader pack.'
+        : archives.some((pkg) => !isThunderstoreNamespace(pkg.namespace))
+          ? 'Check each publisher namespace on its package page. Use letters, numbers, underscores and internal hyphens.'
+          : identities.size !== archives.length
+            ? 'Keep one version of each package from the same publisher.'
+            : archives.some((pkg) => pkg.loaderRoots.length && !pkg.loaderRoot)
+              ? 'Choose a loader folder.'
+              : '';
+  return { pins, missing, loaderCount, issue };
+}
 function ArchiveList({
   api,
   draft,
   update,
   add,
   flow,
+  selection,
 }: {
   api: ModApi;
+  selection: ReturnType<typeof inspectSelection>;
   draft: Draft;
   update(patch: Partial<Draft>): void;
   add(): void;
   flow: Workflow;
 }) {
   const { archives, community } = draft;
-  const have = new Set(archives.map(pinFor));
-  const missing = [...new Set(archives.flatMap((pkg) => pkg.dependencies))].filter((pin) => !have.has(pin));
-  const loaderCount = archives.filter((pkg) => pkg.loaderRoot).length;
-  const validCommunity = validName.test(community);
+  const { missing, loaderCount, issue } = selection;
+  const [limit, setLimit] = useState(20);
+  const validCommunity = isThunderstoreName(community);
   const busy = !!flow.pending;
   function open(pin?: string) {
     void flow.run('Opening Thunderstore…', () => api.openThunderstorePackage(community, pin));
@@ -88,11 +113,11 @@ function ArchiveList({
       {archives.length > 0 && (
         <>
           {loaderCount === 0 && <p className="muted">Add a Windows BepInEx pack to use this profile for Play.</p>}
-          {loaderCount > 1 && <p role="alert">Keep only one loader pack.</p>}
+          {issue && <p role="alert">{issue}</p>}
           {missing.length > 0 && (
             <div className="grid gap-1 border-l-2 border-amber-500 pl-3 text-sm" role="status">
               <strong>Missing exact versions · {missing.length}</strong>
-              {missing.map((pin) => (
+              {missing.slice(0, limit).map((pin) => (
                 <div className="flex flex-wrap items-center justify-between gap-1 wrap-anywhere" key={pin}>
                   <span className="select-text">{pin}</span>
                   {validCommunity && (
@@ -108,6 +133,11 @@ function ArchiveList({
                   )}
                 </div>
               ))}
+              {missing.length > limit && (
+                <Button variant="outline" size="sm" onClick={() => setLimit(limit + 20)}>
+                  Show more versions ({missing.length - limit} left)
+                </Button>
+              )}
               <span className="muted">Download the listed versions, then add their ZIPs here.</span>
             </div>
           )}
@@ -148,7 +178,7 @@ function ArchiveList({
                       disabled={busy}
                       maxLength={128}
                       value={pkg.namespace}
-                      aria-invalid={!pkg.namespace}
+                      aria-invalid={!isThunderstoreNamespace(pkg.namespace)}
                       placeholder="From the package page"
                       onChange={(event) => patch({ namespace: event.target.value.trim() })}
                     />
@@ -194,18 +224,10 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
   );
   const sources = profiles.filter((item) => item.community === community);
   const duplicate = sources.some((item) => item.profile === profile);
-  const valid = validName.test(community) && validName.test(profile) && !duplicate;
-  const pins = archives.map(pinFor);
-  const have = new Set(pins);
-  const complete = share
-    ? draft.ready
-    : archives.length > 0 &&
-      archives.every(
-        (pkg) =>
-          pkg.namespace &&
-          (!pkg.loaderRoots.length || pkg.loaderRoot) &&
-          pkg.dependencies.every((pin) => have.has(pin)),
-      );
+  const invalidName = (!!community && !isThunderstoreName(community)) || (!!profile && !isThunderstoreName(profile));
+  const valid = community && profile && !invalidName && !duplicate;
+  const selection = inspectSelection(archives);
+  const complete = share ? draft.ready : archives.length > 0 && !selection.issue && !selection.missing.length;
   function add() {
     void flow.run('Inspecting ZIPs…', async () => {
       const selected = await api.chooseThunderstorePackages(id);
@@ -232,7 +254,7 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
               })),
               roots: thunderstoreRoots(
                 archives.map((pkg) => ({ pin: pinFor(pkg), dependencies: pkg.dependencies })),
-                pins,
+                selection.pins,
               ),
               ...(draft.copyConfigFrom && { copyConfigFrom: draft.copyConfigFrom }),
             },
@@ -269,6 +291,7 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
             id={input + '-community'}
             value={community}
             disabled={busy || !!share}
+            aria-invalid={!!community && !isThunderstoreName(community)}
             placeholder="e.g. riskofrain2"
             maxLength={64}
             onChange={(event) => update({ community: event.target.value.trim().toLowerCase(), copyConfigFrom: '' })}
@@ -283,14 +306,16 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
             placeholder="e.g. weekend"
             maxLength={64}
             onChange={(event) => update({ profile: event.target.value.toLowerCase() })}
-            aria-invalid={duplicate || (!!profile && !validName.test(profile))}
+            aria-invalid={duplicate || (!!profile && !isThunderstoreName(profile))}
           />
         </Field>
       </div>
       <p className="muted">
         {duplicate
           ? 'This profile exists. Choose another name to keep both.'
-          : 'Use lowercase letters, numbers, underscores and hyphens. Start with a letter or number.'}
+          : invalidName
+            ? 'Use lowercase letters, numbers, underscores and hyphens. Avoid reserved filenames and start with a letter or number.'
+            : 'Use lowercase letters, numbers, underscores and hyphens. Start with a letter or number.'}
       </p>
       {share ? (
         <>
@@ -344,7 +369,7 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
         </>
       ) : (
         <>
-          <ArchiveList api={api} draft={draft} update={update} add={add} flow={flow} />
+          <ArchiveList selection={selection} api={api} draft={draft} update={update} add={add} flow={flow} />
           {sources.length > 0 && (
             <div className="grid min-w-0 gap-1 text-sm sm:max-w-md">
               <span>Starting settings</span>

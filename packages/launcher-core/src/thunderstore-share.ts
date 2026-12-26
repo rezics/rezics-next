@@ -1,4 +1,4 @@
-import { isPortableFilename } from '@rezics/launcher-contract';
+import { isPortableFilename, isThunderstoreName } from '@rezics/launcher-contract';
 import { buffer } from 'node:stream/consumers';
 import * as v from 'valibot';
 import { ZipFile } from 'yazl';
@@ -6,7 +6,7 @@ import { revisionOf } from './extensions/registry.ts';
 import type { ManualModRequirement } from './manual-mod-acquisition.ts';
 import { digest, parsePin, readArchive, readArchiveFile, ThunderstorePaths } from './thunderstore-package.ts';
 
-export const slug = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/u), v.check(isPortableFilename));
+export const slug = v.pipe(v.string(), v.check(isThunderstoreName, 'Choose a portable community and profile name.'));
 export const sha256 = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u));
 const part = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const portableMod = v.strictObject({
@@ -32,7 +32,13 @@ const portableManifest = v.strictObject({
   }),
 });
 
-export type PackagePin = { pin: string; bytes: number; sha256: string; dependencies: string[]; loaderRoot?: string };
+export type PackagePin = {
+  pin: string;
+  bytes: number;
+  sha256: string;
+  dependencies: string[];
+  loaderRoot?: string | undefined;
+};
 export type FileDigest = { path: string; bytes: number; sha256: string };
 export type Portable = Awaited<ReturnType<typeof readPortable>>;
 export function treeDigest(files: FileDigest[]) {
@@ -142,7 +148,7 @@ export function sharedConfig(files: Map<string, Buffer>, path: string) {
 }
 
 export async function portableProfile(
-  input: { profile: string; community: string; exportConfig?: string[] },
+  input: { profile: string; community: string; exportConfig?: string[] | undefined },
   roots: string[],
   packages: PackagePin[],
   base: FileDigest[],

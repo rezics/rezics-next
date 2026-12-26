@@ -1,4 +1,4 @@
-import { isPortableFilename } from '@rezics/launcher-contract';
+import { isPortableFilename, isThunderstoreNamespace } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { basename, relative, resolve } from 'node:path';
@@ -33,7 +33,7 @@ export function parsePin(pin: string) {
   // Historical namespaces can contain hyphens. Split off the version and package name from the right.
   const match = /^([A-Za-z0-9_][A-Za-z0-9_-]{0,127})-([A-Za-z0-9_]{1,128})-(\d+\.\d+\.\d+)$/u.exec(pin);
   const version = match && parse(match[3]);
-  if (!match || match[1].endsWith('-') || !version || version.version !== match[3]) {
+  if (!match || !isThunderstoreNamespace(match[1]!) || !version || version.version !== match[3]) {
     throw new Error('Expected an exact Thunderstore pin (Namespace-Name-major.minor.patch).');
   }
   const { major, minor, patch } = version;
@@ -175,7 +175,7 @@ export async function inspectPackage(file: string, budget: ReturnType<typeof pac
   const stem = filename.replace(/\.zip$/iu, '');
   const suffix = '-' + name + '-' + version;
   const candidate = stem.endsWith(suffix) ? stem.slice(0, -suffix.length) : '';
-  const namespace = /^[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,126}[A-Za-z0-9_])?$/u.test(candidate) ? candidate : '';
+  const namespace = isThunderstoreNamespace(candidate) ? candidate : '';
   const loaderRoots = new Set<string>();
   for (const path of entries.keys()) {
     const match = /^(?:(.+)\/)?BepInEx\/core\/[^/]+\.dll$/iu.exec(path);

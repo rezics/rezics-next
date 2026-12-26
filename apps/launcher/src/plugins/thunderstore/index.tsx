@@ -92,7 +92,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={() => patch({ draft: newDraft(selected?.community), error: '', message: '' })}
+              onClick={() => patch({ draft: newDraft(active?.community), error: '', message: '' })}
             >
               <Plus />
               New profile

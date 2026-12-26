@@ -56,8 +56,7 @@ export function useTaskHub(api: TaskApi, open: () => void) {
       received = true;
       setSnapshot((current) => (current && current.revision > next.revision ? current : next));
       setError(undefined);
-      if (finished && !(finished.kind === 'mod-verify' && finished.state === 'completed'))
-        notify(taskNames[finished.kind] + ' · ' + states[finished.state], open);
+      if (finished) notify(taskNames[finished.kind] + ' · ' + states[finished.state], open);
     }
     const stop = api.onTasksChanged(receive);
     const notices = new Map<string, string>();

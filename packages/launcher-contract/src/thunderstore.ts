@@ -1,3 +1,10 @@
+import { isPortableFilename } from './workbench.ts';
+
+export const isThunderstoreName = (value: string) =>
+  /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(value) && isPortableFilename(value);
+export const isThunderstoreNamespace = (value: string) =>
+  /^[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,126}[A-Za-z0-9_])?$/u.test(value);
+
 export type ThunderstoreProfile = { community: string; profile: string };
 export type ThunderstoreSelection = ThunderstoreProfile & { roots: string[] };
 export type ActiveThunderstoreProfile = ThunderstoreSelection & { revision: string; enabled: number };
