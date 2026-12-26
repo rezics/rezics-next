@@ -1939,10 +1939,14 @@ population completeness, or expand the existing preview's disclosure guarantees.
   Any consumer can raise the ceiling. An advance writes the single-home and grouped Search positions
   before folding a pending head in the same statement. Neighbouring homes share a group. A roster that
   folded the head after its first consumer could wait for the second consumer while a neighbour held
-  that group and waited for the head. [Order the changed slots](../../db/search/migrations/20261225185303_search_baseline.sql)
-  by consumer in byte order and then by home. Fold each affected head once in ascending home order.
-  With n updated checkpoints, compare only the n old and n new transition rows on their unique keys.
-  A move can withdraw one slot and add another. At most 2n consumer slots and n heads need sorting.
+  that group and waited for the head. [Order the changed slots](../../db/search/migrations/20261226192454_search_pending_head_folding.sql)
+  by phase. Raise ceilings for all consumers in ascending home order, write Search groups in byte order
+  by consumer and then home, and finally try to fold each affected head in ascending home order.
+  Skip a head locked by another writer. Its pending value remains authoritative for all readers, and
+  a later checkpoint can fold it. Waiting here can deadlock when that writer needs the group already
+  held for a neighbouring home. With n updated checkpoints, compare only the n old and n new
+  transition rows on their unique keys. A move can withdraw one slot and add another. At most n
+  ceilings, 2n consumer slots and n pending heads need sorting.
   Registration leaves the head pending for the first advance. Most successive
   advances of an already-behind head leave the bounded head unchanged. A key move clears the previous
   checkpoint slot. Backfill and rollback lock both native sources. Replica-mode writes and truncation
