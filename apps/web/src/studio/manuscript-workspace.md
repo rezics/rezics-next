@@ -137,7 +137,7 @@ encountered a problem or missed an exit. You can replay the inputs and try a dif
 
 Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
 finish any uploads and save your current edits first, or discard them when leaving the editor and reopen the
-document. A published opening must be withdrawn before it can be edited.
+document.
 
 Expand the comparison to see changes to the title, blocks, licence and Subject references since the
 selected version. A short excerpt locates the first change in visible text and omits spoilers.
@@ -174,10 +174,21 @@ the opening before releasing a single chapter. In **Works**, open the published 
 the [public reader](../books/reader/contents.md#book-opening) and share that address. Readers can follow
 the references they have permission to see. Private chapter drafts stay in Studio.
 
-To change a published opening, withdraw it first. This suspends public access to the opening and chapters
-while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
-Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
-changing visibility to continue with Studio’s separate chapter release review.
+After publication, choose **Save draft** to correct a title, introduction or Subject reference privately.
+**Private opening update** marks a saved difference. Follow the [reader link](../books/reader/contents.md#book-opening)
+to check the public version. Readers keep the same introduction and chapters at their existing addresses.
+
+- **Review opening update** compares the published opening with the saved draft. Expand the comparison to
+  check the changed fields. Choose **Publish updated opening** to replace the public version.
+- **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
+  The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
+- **Review opening withdrawal** lets you stop public access to the opening and chapters. **Withdraw opening**
+  keeps the latest draft and existing releases. Publishing again can restore access to eligible releases.
+
+If confirmation is interrupted, retry the same action to find out whether it succeeded. Once Studio has a
+receipt it can retry reading the result without repeating the write. If another editor changed the saved
+version, keep a copy of unsaved writing and reopen the Book to review its current state. Reopen after a
+publication change to refresh the chapter release controls.
 
 Open the Book by title. For a Book with a release, **Prepare and publish** opens with the working
 table of contents. Its numbered chapters refer to placements, even when two titles match. Choose

@@ -233,6 +233,25 @@ const ownerMetadata = {
   headRevisionId: hostedId,
   publicationId: nullableId,
 };
+export const openingPublication = {
+  publishedRevisionId: v.exactOptional(hostedId),
+  openingChanged: v.exactOptional(v.boolean()),
+};
+
+export function validOpeningSelection(
+  value: { visibility: 'draft' | 'published'; publishedRevisionId?: string; openingChanged?: boolean },
+  head: string,
+) {
+  if (value.visibility === 'draft')
+    return value.publishedRevisionId === undefined && value.openingChanged === undefined;
+  return (
+    value.publishedRevisionId !== undefined &&
+    value.openingChanged !== undefined &&
+    routeBytes(value.publishedRevisionId) === routeBytes(head) &&
+    (!value.openingChanged || value.publishedRevisionId !== head)
+  );
+}
+
 const hostedOwnerBook = v.union([
   v.strictObject({
     ...ownerMetadata,
@@ -247,6 +266,7 @@ const hostedOwnerBook = v.union([
     threadId: v.null(),
     title,
     documentRevisionId: hostedId,
+    ...openingPublication,
     visibility: v.picklist(['draft', 'published']),
   }),
 ]);
@@ -261,7 +281,9 @@ export function hostedOpeningVisibility(item: HostedOwnerBook) {
 }
 
 export function hostedOpeningRevisionId(item: HostedOwnerBook): string {
-  return item.threadId === null ? item.documentRevisionId : item.postRevisionId;
+  // Chapter release and withdrawal bind the visible opening. Private
+  // manuscript work (including erasure) still uses documentRevisionId.
+  return item.threadId === null ? (item.publishedRevisionId ?? item.documentRevisionId) : item.postRevisionId;
 }
 
 // Coverage belongs to the native census, never to the number of visible rows.
@@ -286,8 +308,11 @@ export const hostedOwnerBinding = v.strictObject({ scope: hostedOwnerScope, view
 function ownerHome(viewer: HostedOwnerViewer, item: HostedOwnerBook): boolean {
   if (item.threadId !== null) return true;
   const route = routeBytes(viewer.accountId);
-  return [item.catalogueId, item.documentRevisionId, item.headRevisionId, item.publicationId].every(
-    (id) => id === null || routeBytes(id) === route,
+  return (
+    validOpeningSelection(item, item.documentRevisionId) &&
+    [item.catalogueId, item.documentRevisionId, item.headRevisionId, item.publicationId].every(
+      (id) => id === null || routeBytes(id) === route,
+    )
   );
 }
 export const hostedOwnerInventoryResponse = v.pipe(

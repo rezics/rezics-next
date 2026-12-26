@@ -149,6 +149,7 @@ export function settleSearchResultReturn(
   locale: string,
   settled: boolean,
   region: HTMLElement | null,
+  ready = true,
 ) {
   const pending = currentReturn(router);
   if (!pending) return;
@@ -159,7 +160,8 @@ export function settleSearchResultReturn(
   if (!settled) return;
   retireSearchResultReturn(router);
   if (!region || !restingFocus(region.ownerDocument, region.ownerDocument.activeElement)) return;
-  const target = uniqueResultLink(region, locale, pending.identity);
+  // A rejected or empty continuation still has a Results region, but no current row to claim.
+  const target = ready && uniqueResultLink(region, locale, pending.identity);
   if (!target) {
     region.focus();
     return;

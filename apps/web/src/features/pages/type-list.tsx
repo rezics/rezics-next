@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useState, type ComponentProps, 
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
+import { editionCues } from './catalogue-list-context/editions';
 import { CoverList } from './cover-list';
 import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
@@ -97,6 +98,23 @@ export function TypeList({
         : {}),
     };
   });
+  if (editionRows && page) {
+    const linked = items.filter((_, index) => page.subjects[index]!.catalogue.context.target);
+    const cues = editionCues(
+      linked.map(({ id, label, summary }) => {
+        const description = summary?.description;
+        return {
+          id,
+          title: label.text || value.unlabelled,
+          description: description?.language === (label.lang ?? value.locale) ? description.value : undefined,
+        };
+      }),
+    );
+    for (const item of linked) {
+      const { cue, short } = cues.get(item.id)!;
+      item.label.text = [item.label.text || value.unlabelled, cue, short].filter(Boolean).join(' · ');
+    }
+  }
   const slotHref = listHref ?? value.listHref;
   const href =
     slotHref?.(id, isFull ? cursor : undefined) ??

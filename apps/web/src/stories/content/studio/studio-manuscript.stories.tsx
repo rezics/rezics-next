@@ -27,6 +27,7 @@ const fixtures = {
   placed: prepareManuscript('placed'),
   returning: prepareManuscript('placed'),
   published: prepareManuscript('published'),
+  update: prepareManuscript('opening-update'),
   release: prepareManuscript('release'),
   correction: prepareManuscript('correction'),
   gamebook: prepareManuscript('gamebook'),
@@ -138,8 +139,9 @@ async function reviewAppend(workspace: Workspace) {
 }
 
 async function reviewVisibility(workspace: Workspace, action: 'publish' | 'withdraw') {
-  await click(workspace, copy().visibility);
-  const review = within(await workspace.findByRole('region', { name: copy().visibility }));
+  const label = action === 'publish' ? copy().visibility : copy().reviewWithdrawal;
+  await click(workspace, label);
+  const review = within(await workspace.findByRole('region', { name: label }));
   await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
   await expect(review.getByRole('article')).toHaveTextContent(opening.text);
   await expect(review.getByText(action === 'publish' ? copy().publishHelp : copy().withdrawHelp)).toBeVisible();
@@ -156,7 +158,7 @@ export const EmptyAuthor: Story = {
     await expect(within(books).queryByRole('list')).toBeNull();
     await expect(workspace.getByText(m.studio_workspace_private_help())).toBeVisible();
     await expect(workspace.getByRole('button', { name: copy().newBook })).toBeEnabled();
-    await expect(workspace.queryByRole('form')).toBeNull();
+    await expect(workspace.getByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
   },
 };
 
@@ -369,6 +371,19 @@ export const SameTitleDifferentEndings: Story = {
   },
 };
 
+export const OpeningUpdate: Story = {
+  name: 'Private opening update with a published chapter',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Book opening to review the edited title, date and first Subject. The first publication response is lost. Retry to recover the same decision.',
+      },
+    },
+  },
+  render: () => <ManuscriptPage scenario="update" />,
+};
+
 export const WithdrawOpening: Story = {
   name: 'Confirm withdrawing the opening',
   render: () => <ManuscriptPage scenario="published" />,
@@ -408,9 +423,10 @@ export const OpeningVisibilityRoundTrip: Story = {
     await click(workspace, copy().opening);
     await click(await reviewVisibility(workspace, 'publish'), copy().publish);
     await expect(await workspace.findByText(copy().published)).toBeVisible();
-    await expect(workspace.queryByRole('form')).toBeNull();
+    await expect(workspace.getByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
     await click(await reviewVisibility(workspace, 'withdraw'), copy().withdraw);
     await expect(await workspace.findByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
+    await expect(await workspace.findByText(copy().withdrawn)).toBeVisible();
     await expect(workspace.queryByText(copy().published)).toBeNull();
   },
 };

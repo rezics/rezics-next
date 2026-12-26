@@ -1,6 +1,6 @@
 ---
 title: "Book publishing"
-description: "Release a book opening and selected chapters, correct a published chapter or withdraw access."
+description: "Publish selected chapters, correct an opening privately and choose when readers see the update."
 ---
 
 You can publish an introduction while chapter one is still a private draft. Readers can
@@ -39,14 +39,30 @@ Confirm the release, then open **Contents** in [Reader](../applications/reader.m
 to check the story route. Readers can also browse the chapters freely. Each release keeps its own
 starting chapter and story progress.
 
-## Correct or withdraw a release
+## Correct the opening
+
+In **Book opening**, edit the title, introduction or Subject references and choose **Save draft**.
+You can add the first Subject after chapters are already public. Readers keep the published opening
+and chapters at the same addresses. The reader link lets you check what they see.
+
+Choose **Review opening update** to compare the published version with your saved draft.
+**Publish updated opening** makes the correction public without releasing any chapters.
+To start again from the published version, choose **Discard changes…** and confirm.
+Your previous draft stays in **Version history**.
+
+If the result is unknown, keep the review open and retry the same operation. If Studio says the saved
+version changed, reopen the book and check the latest draft before making another decision.
+
+## Correct a chapter
 
 Save the correction, choose **Review outline change**, then **Use this version in the
 outline**. This updates the selected placement. To show the correction to readers, review
 and publish the next release. Check **Publication history** to find an earlier release.
 
-To edit a published opening, withdraw the opening first. This suspends public access to
-the opening and chapters while preserving your drafts and releases. Publishing the opening
+## Withdraw the opening
+
+Choose **Review opening withdrawal**, then **Withdraw opening** to suspend public access to
+the opening and chapters. This keeps your latest draft and releases. Publishing the opening
 again can make earlier releases accessible.
 
 ## Include an existing Post

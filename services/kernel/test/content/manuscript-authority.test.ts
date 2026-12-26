@@ -263,7 +263,16 @@ test('a published opening stays out of private reader APIs and closing the autho
     crypto.randomUUID(),
     revisionId,
   );
-  expect(response.status, await response.text()).toBe(200);
+  const published = (await response.json()) as { revisionId: string };
+  expect(response.status).toBe(200);
+  const pending = await request(
+    other.bearer,
+    '/' + catalogueId + '/documents/' + catalogueId,
+    { ...input, title: 'Unpublished correction' },
+    crypto.randomUUID(),
+    published.revisionId,
+  );
+  expect(pending.status).toBe(200);
   expect(await publicOpening(catalogueId)).toBe(true);
   const reader = await system.access.authenticate(author.bearer, { pool, deadline: deadline() });
   expect(await publicOpening(catalogueId, reader)).toBe(true);
