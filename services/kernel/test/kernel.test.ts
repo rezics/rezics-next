@@ -247,6 +247,7 @@ const typed = [
   'GET /v1/subjects/:id/knowledgeDocuments',
   'POST /v1/hostedCatalogues',
   'POST /v1/hostedCatalogues/:id/$publish',
+  'POST /v1/hostedCatalogues/:id/$reviewGamebook',
   'POST /v1/hostedCatalogues/:id/$prepareRelease',
   'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$appendSelectionBatch',
   'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$freezeSelection',
@@ -983,6 +984,13 @@ test('the Eden contract covers all supported routes and the default kernel omits
     'x-action': 'post:revise',
     'x-exposure': 'public',
     'x-rate-limit': { family: 'write', units: 1 },
+    security: [{ bearerAuth: [] }],
+  });
+  expect(paths['/v1/hostedCatalogues/{id}:reviewGamebook']?.post).toMatchObject({
+    operationId: 'hosted_catalogue.review_gamebook',
+    'x-read-only': true,
+    'x-action': 'post:revise',
+    'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:revise' },
     security: [{ bearerAuth: [] }],
   });
   expect(paths['/v1/hostedCatalogues/{id}:publishChapter']?.post).toMatchObject({

@@ -131,6 +131,7 @@ test('a new author with only manuscript scopes receives one private catalogue ro
       'hosted_catalogue.revise',
       'hosted_catalogue.bind_chapter_language',
       'hosted_catalogue.history',
+      'hosted_catalogue.review_gamebook',
       'hosted_catalogue.publish_chapter',
       'hosted_catalogue.prepare_release_activate',
     ]),
