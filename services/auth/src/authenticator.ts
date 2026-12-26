@@ -27,7 +27,7 @@ export type AuthenticatorChallenge = {
   factorId: string;
   clientId: string;
   scopes: readonly string[];
-  primary: 'pwd' | 'pop';
+  primary: 'pwd' | 'pop' | 'federated';
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

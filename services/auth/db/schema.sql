@@ -3628,7 +3628,7 @@ CREATE FUNCTION public.auth_security_event() RETURNS trigger
 DECLARE owner_id text; event_kind text;
 BEGIN
   IF TG_TABLE_NAME='session' THEN
-    IF NEW."authMethods" NOT IN ('pwd','pop','pwd otp mfa','pop otp mfa') OR NEW.device_grant_id IS NOT NULL THEN
+    IF NEW."authMethods" NOT IN ('pwd','pop','federated','pwd otp mfa','pop otp mfa','federated otp mfa') OR NEW.device_grant_id IS NOT NULL THEN
       RETURN NULL;
     END IF;
     owner_id:=NEW."userId";
@@ -3640,8 +3640,16 @@ BEGIN
       owner_id:=NEW."userId"; event_kind:='passkey_added';
     END IF;
   ELSIF TG_TABLE_NAME='account' THEN
-    IF OLD.password IS NOT DISTINCT FROM NEW.password THEN RETURN NULL; END IF;
-    owner_id:=NEW."userId"; event_kind:='password_changed';
+    IF TG_OP='UPDATE' THEN
+      IF OLD.password IS NOT DISTINCT FROM NEW.password THEN RETURN NULL; END IF;
+      owner_id:=NEW."userId"; event_kind:='password_changed';
+    ELSIF TG_OP='DELETE' THEN
+      IF OLD."providerId"='credential' THEN RETURN NULL; END IF;
+      owner_id:=OLD."userId"; event_kind:='social_unlinked';
+    ELSE
+      IF NEW."providerId"='credential' THEN RETURN NULL; END IF;
+      owner_id:=NEW."userId"; event_kind:='social_linked';
+    END IF;
   ELSIF TG_TABLE_NAME='user' THEN
     IF OLD.email IS NOT DISTINCT FROM NEW.email THEN RETURN NULL; END IF;
     owner_id:=NEW.id; event_kind:='email_changed';
@@ -3869,7 +3877,7 @@ CREATE TABLE public.account (
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     CONSTRAINT account_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
-    CONSTRAINT password_owner CHECK ((("providerId" = 'credential'::text) AND ("accountId" = "userId")))
+    CONSTRAINT credential_owner CHECK (((("providerId" = 'credential'::text) AND ("accountId" = "userId")) OR (("providerId" = ANY (ARRAY['google'::text, 'github'::text, 'microsoft'::text, 'discord'::text, 'x'::text])) AND ((octet_length("accountId") >= 1) AND (octet_length("accountId") <= 292)) AND ("accountId" ~ '^[!-~]+$'::text) AND (password IS NULL) AND ("accessToken" IS NULL) AND ("refreshToken" IS NULL) AND ("idToken" IS NULL) AND ("accessTokenExpiresAt" IS NULL) AND ("refreshTokenExpiresAt" IS NULL) AND (scope IS NULL))))
 );
 
 
@@ -3933,7 +3941,7 @@ CREATE TABLE public.auth_authenticator_challenge (
     CONSTRAINT auth_authenticator_challenge_authn_epoch_check CHECK ((authn_epoch >= 0)),
     CONSTRAINT auth_authenticator_challenge_browser_hash_check CHECK ((octet_length(browser_hash) = 32)),
     CONSTRAINT auth_authenticator_challenge_challenge_hash_check CHECK ((octet_length(challenge_hash) = 32)),
-    CONSTRAINT auth_authenticator_challenge_primary_method_check CHECK ((primary_method = ANY (ARRAY['pwd'::text, 'pop'::text])))
+    CONSTRAINT auth_authenticator_challenge_primary_method_check CHECK (((primary_method = ANY (ARRAY['pwd'::text, 'pop'::text])) OR ((primary_method = 'federated'::text) AND (client_id = 'login'::text) AND (cardinality(scopes) = 0))))
 );
 
 
@@ -5653,7 +5661,7 @@ CREATE TABLE public.session (
     device_generation integer DEFAULT 0 NOT NULL,
     dpop_jkt text,
     CONSTRAINT launcher_dpop_binding CHECK (((device_grant_id IS NULL) = (dpop_jkt IS NULL))),
-    CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND ("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])))),
+    CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND (("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])) OR (("authMethods" = ANY (ARRAY['federated'::text, 'federated otp mfa'::text])) AND ("clientId" = 'login'::text) AND ("grantedScope" = ''::text))))),
     CONSTRAINT session_device_generation_check CHECK ((device_generation >= 0)),
     CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-launcher'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
     CONSTRAINT session_device_grant_id_check CHECK ((device_grant_id ~ '^[A-Za-z0-9_-]{43}$'::text)),
@@ -6521,6 +6529,14 @@ ALTER TABLE ONLY public.auth_workflow_retention
 
 ALTER TABLE ONLY public.account
     ADD CONSTRAINT credential_owner_unique UNIQUE ("userId", "providerId");
+
+
+--
+-- Name: account credential_provider_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account
+    ADD CONSTRAINT credential_provider_unique UNIQUE ("providerId", "accountId");
 
 
 --
@@ -8826,7 +8842,7 @@ CREATE TRIGGER auth_restore_source_immutable BEFORE UPDATE ON public.auth_erasur
 -- Name: account auth_security_account; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER auth_security_account AFTER UPDATE OF password ON public.account FOR EACH ROW EXECUTE FUNCTION public.auth_security_event();
+CREATE TRIGGER auth_security_account AFTER INSERT OR DELETE OR UPDATE OF password ON public.account FOR EACH ROW EXECUTE FUNCTION public.auth_security_event();
 
 
 --
