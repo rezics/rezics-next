@@ -69,7 +69,7 @@ export type SearchResultsRegionProps = {
   formAction?: string | undefined;
   subjectRestricted?: boolean;
   standalone?: boolean;
-  bookToolbar?: { filters: ReactNode; edit: ReactNode; feed: ReactNode } | undefined;
+  criteriaToolbar?: { filters: ReactNode; edit: ReactNode; feed: ReactNode } | undefined;
   share?: ReactNode;
   save?: ReactNode;
   fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
@@ -109,7 +109,7 @@ export function SearchResultsRegion({
   formAction,
   subjectRestricted = false,
   standalone = false,
-  bookToolbar,
+  criteriaToolbar,
   share,
   save,
   saveAccess,
@@ -224,7 +224,7 @@ export function SearchResultsRegion({
       : undefined;
   const sort = data?.sort ?? 'relevance';
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
-  const analyzeInOptions = Boolean(bookToolbar && coverage);
+  const analyzeInOptions = Boolean(criteriaToolbar && coverage);
   const sortLabel = {
     relevance: m.search_sort_relevance,
     rating: m.search_sort_rating,
@@ -236,8 +236,8 @@ export function SearchResultsRegion({
         fixedSearch.toolbar(coverage && <SearchCoverage {...coverage} locale={locale} />, sortLabel)
       ) : (
         <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
-          {bookToolbar?.filters}
-          {!coverage && bookToolbar?.edit}
+          {criteriaToolbar?.filters}
+          {!coverage && criteriaToolbar?.edit}
           {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
           {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
             <ResultKindNavigation
@@ -251,7 +251,7 @@ export function SearchResultsRegion({
           <div
             className={cn(
               'flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end',
-              bookToolbar && 'sm:justify-end',
+              criteriaToolbar && 'sm:justify-end',
             )}
           >
             <NativeDisclosure
@@ -281,15 +281,15 @@ export function SearchResultsRegion({
                 {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
               />
             </NativeDisclosure>
-            {coverage && standalone && !bookToolbar && share}
+            {coverage && standalone && !criteriaToolbar && share}
             {coverage ? (
               <SearchCoverage
                 actions={
                   <>
-                    {bookToolbar?.edit}
-                    {(!standalone || bookToolbar) && share}
+                    {criteriaToolbar?.edit}
+                    {(!standalone || criteriaToolbar) && share}
                     {save}
-                    {bookToolbar?.feed}
+                    {criteriaToolbar?.feed}
                   </>
                 }
                 analysis={

@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
 import type { Reader } from '../../subject/reader';
+import { dividedSheet } from '../catalogue/asset-grid';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
@@ -187,16 +188,30 @@ function AssetRows(reading: Reading & { fields: AssetField[] }) {
 }
 
 function TechnicalDetails({
+  sprite,
   fields,
   locale,
   realm,
 }: {
+  sprite: boolean;
   fields: TechnicalField[];
   locale: string;
   realm: string | undefined;
 }) {
+  const cells =
+    sprite &&
+    dividedSheet((property, unit) => {
+      const rows = fields.find((entry) => entry.property === property)?.rows;
+      const row = rows?.length === 1 ? rows[0] : undefined;
+      return row?.unit === unit && !row.bounded ? row.amount : undefined;
+    });
   return (
     <OverviewSection headingId="asset-technical" title={m.asset_reported_details({}, { locale: locale as never })}>
+      {cells && (
+        <p className="mb-2 text-sm text-muted-foreground">
+          {m.asset_search_cell({ width: cells.cellWidth, height: cells.cellHeight }, { locale: locale as never })}
+        </p>
+      )}
       <FactRows>
         {fields.map(({ label, property, rows, faceted }) => (
           <FactRow key={property} label={label.text} labelLang={label.lang} data-property={property}>
@@ -474,7 +489,9 @@ export function AssetOverview({
         {relatedDetails && (
           <div className="min-w-0 space-y-6">
             {packageSubject && <PackageDependencies {...reading} field={requirements} />}
-            {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
+            {technical.length > 0 && (
+              <TechnicalDetails sprite={kind === 'sprite'} fields={technical} locale={locale} realm={realm} />
+            )}
             {connections.length > 0 && (
               <OverviewSection headingId="asset-relations" title={m.subject_relations({}, options)}>
                 <AssetRows {...reading} fields={connections} />
