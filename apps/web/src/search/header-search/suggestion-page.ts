@@ -32,6 +32,7 @@ const summary: v.GenericSchema<NonNullable<NativeSuggestionPage['subjects'][numb
   type: v.string(),
   types: v.array(v.string()),
   label: v.nullable(v.strictObject({ value: v.string(), language: v.string() })),
+  description: v.exactOptional(v.strictObject({ value: v.string(), language: v.string() })),
   creativeWork: v.boolean(),
   cover,
 });

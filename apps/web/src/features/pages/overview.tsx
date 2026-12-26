@@ -1478,13 +1478,17 @@ function SummaryContent({
         )));
   const missing = !!selectedChoice && !selectedDocument && !selectedUnavailable && !failed && !legacyUnavailable;
   const selectorUnavailable = choiceSet.kind === 'unavailable';
-  const description = selectedDocument
-    ? undefined
-    : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
+  // Detail headers already show the localized identity term alongside the title.
+  const description =
+    selectedDocument || literary
+      ? undefined
+      : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const descriptionText = description?.text;
   // A single fallback is the introduction. If versions compete, explain
   // why the particular choice has no text. A retryable document keeps its own recovery.
-  const descriptionOnly = descriptionText && candidateChoices.length === 1;
+  const descriptionOnly =
+    candidateChoices.length === 1 &&
+    (descriptionText || (literary && Object.values(read.subject.descriptions).some(Boolean)));
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1730,8 +1734,8 @@ function SummaryContent({
 }
 
 /**
- * About: the summary, or the description when there is no summary, then the key facts and the tags. A summary above
- * the reader's spoiler level waits behind a reveal.
+ * Standalone About sections without a synopsis can use the short description as a fallback.
+ * A synopsis above the reader's spoiler level waits behind a reveal.
  */
 export function Summary(props: Record<string, unknown>) {
   const state = useOverview(props.id);

@@ -81,8 +81,12 @@ const loaded = () => {
 const render = (page: SubjectPageData, locale = 'en') =>
   renderToString(createElement(SubjectPage, { page, locale, messages, renderJsonLd: false }));
 const count = (html: string, text: string) => html.split(text).length - 1;
-const headerOf = (html: string) => html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? '';
 const document = new Window().document;
+function headerOf(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content.querySelector('[data-slot="subject-identity"]')?.outerHTML ?? '';
+}
 function aboutOf(html: string) {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -114,16 +118,17 @@ test('the ordinary Book body leaves its JSON-LD graph to the route head', () => 
   }
 });
 
-test('the recorded paraphrased summary appears once in About without repeating the description', () => {
+test('the short Summary stays beside the title and the authored synopsis stays in About', () => {
   const html = render(loaded());
   expect(headerOf(html)).toContain('<h1');
-  expect(headerOf(html)).not.toContain(description);
-  expect(html).not.toContain(description);
+  expect(headerOf(html)).toContain(description);
+  expect(count(html, description)).toBe(1);
+  expect(aboutOf(html)).not.toContain(description);
   expect(count(html, summary)).toBe(1);
   expect(aboutOf(html)).toContain(summary);
 });
 
-test('a subject without a summary in any language shows the description once as About prose, with its foreign language tag', () => {
+test('a subject without a synopsis shows its Summary once in its actual language', () => {
   const page = loaded();
   const subject = subjectOf(page);
   delete (subject.statements as Record<string, unknown>)['schema:abstract'];
@@ -131,9 +136,9 @@ test('a subject without a summary in any language shows the description once as 
   for (const locale of ['en', 'zh-Hans']) {
     const html = render(page, locale);
     expect(count(html, description)).toBe(1);
-    expect(aboutOf(html)).toMatch(new RegExp(`<p[^>]*>${description}</p>`));
+    expect(headerOf(html)).toMatch(new RegExp(`<p[^>]*>${description}</p>`));
     expect(aboutOf(html)).not.toContain(summary);
-    if (locale === 'zh-Hans') expect(aboutOf(html)).toContain('lang="en"');
+    if (locale === 'zh-Hans') expect(headerOf(html)).toContain('lang="en"');
   }
 });
 
@@ -149,14 +154,15 @@ test('About identifies an English synopsis for readers of Simplified Chinese', (
   expect(count(html, summary)).toBe(1);
 });
 
-test('a summary in another language takes precedence over a description in the reader language', () => {
+test('a foreign-language synopsis keeps the reader-language Summary', () => {
   const page = loaded();
   const statement = subjectOf(page).statements['schema:abstract'][0]! as unknown as RecordedStatement;
   const french = 'Un aviateur rencontre un petit prince.';
   fillSummary(page, statement, 'fr', fromMarkdown(french, 'text'));
   const html = render(page);
   expect(aboutOf(html)).toContain(french);
-  expect(html).not.toContain(description);
+  expect(headerOf(html)).toContain(description);
+  expect(aboutOf(html)).not.toContain(description);
 });
 
 test('About omits prose when the subject has neither summary nor description', () => {
@@ -170,7 +176,7 @@ test('About omits prose when the subject has neither summary nor description', (
   expect(aboutOf(html)).not.toContain('No work synopsis is available.');
 });
 
-test('meta description, JSON-LD, search and card snippets keep the description unchanged from base', async () => {
+test('metadata and search rows keep the short Summary separate from the synopsis', async () => {
   const page = loaded();
   const subject = subjectOf(page);
   const jsonLd = JSON.parse(subjectPageJsonLd(page, 'en')!)['@graph'][0];
@@ -182,14 +188,18 @@ test('meta description, JSON-LD, search and card snippets keep the description u
   expect(head.meta).toContainEqual({ name: 'description', content: description });
   expect(head.meta).toContainEqual({ property: 'og:description', content: description });
 
-  const route = createRootRoute({
-    component: () => createElement(ResultList, { hits: [subject], locale: 'en', hitTypes: {}, yearProperties: [] }),
-  });
-  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
-  await router.load();
-  const results = renderToString(createElement(RouterProvider, { router }));
-  expect(count(results, description)).toBe(1);
-  expect(results).not.toContain(summary);
+  const { id, type, labels } = subject;
+  const compact = { id, type, labels, summary: { id, type, description: { value: description, language: 'en' } } };
+  for (const hit of [subject, compact]) {
+    const route = createRootRoute({
+      component: () => createElement(ResultList, { hits: [hit], locale: 'en', hitTypes: {}, yearProperties: [] }),
+    });
+    const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
+    await router.load();
+    const results = renderToString(createElement(RouterProvider, { router }));
+    expect(count(results, description)).toBe(1);
+    expect(results).not.toContain(summary);
+  }
 });
 
 test('head and JSON-LD match the rendered public summary and nested inverse lists', async () => {

@@ -868,6 +868,9 @@ function historySubjectSummary() {
           t.Object({ value: t.String({ maxLength: 4096 }), language: t.String({ maxLength: 64 }) }, closed),
           t.Null(),
         ]),
+        description: t.Optional(
+          t.Object({ value: t.String({ maxLength: 250 }), language: t.String({ maxLength: 64 }) }, closed),
+        ),
         creativeWork: t.Boolean(),
         cover: historyCover(),
       },

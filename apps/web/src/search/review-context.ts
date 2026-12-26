@@ -30,6 +30,7 @@ const subject = v.strictObject({
   type: text(256),
   types: v.pipe(v.array(text(256)), v.maxLength(16)),
   label: v.nullable(v.strictObject({ value: text(1024), language: text(64) })),
+  description: v.exactOptional(v.strictObject({ value: text(250), language: text(64) })),
   creativeWork: v.boolean(),
   cover: v.nullable(cover),
 });

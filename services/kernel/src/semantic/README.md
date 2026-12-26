@@ -540,12 +540,17 @@ authority and supplies no legacy merge fallback.
 
 ## Subject introductions
 
+The optional one-sentence Summary is the `description` identity term. Subject creation writes it in
+`descriptions` alongside `labels`. The ordinary terms patch edits or removes each translation independently.
+An omitted language is unchanged and a null value removes that translation. A Subject may have a Summary,
+an authored `schema:abstract` synopsis and a longer introduction at the same time.
+
 [Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
 for `rezics:aboutPost`. Content owns [living review summaries](../content/README.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that
 observation with the target Subject, Post, revision and language. Compact creation and bulk submissions
-cannot place an introduction. Adoption requires accepted candidates with distinct languages in the same
+cannot place an About Post. Adoption requires accepted candidates with distinct languages in the same
 whole-slot replacement. A citation grants no Post access. Content still decides disclosure on each read.
 
 ## Subject community quotation candidates
@@ -1772,19 +1777,25 @@ row result is carried into the final projection. A batch without new representat
 retry. Caller-supplied checks that are already prepared can run in the caller's snapshot; lazy preparation
 there is unavailable rather than a nested checkout.
 
-Labels follow the shared language rule. Images come from the current Global adoption, omitting deprecated,
-hidden and retracted statements. Choose the best admitted frame for the requested placement, with preference
-order resolving ties. If none is available, the chosen edition stays fixed and its cover is null. `maySeeCover` may withhold a cover without hiding the
-subject. Missing or invalid routing configuration rejects before summary I/O, including empty batches.
+The shared `SubjectSummary` selects `label` and optional `description` independently using the same language
+rule. Both include the chosen value and its actual language. Omit `description` when no translation is
+disclosed. A requested title match alone cannot skip the original language probe. A corrected imported
+description retains its original supporting revision. Check its exact source fence before selecting a translation,
+and recheck the stored translation and source decisions before serving a published Book card.
+
+Images come from the current Global adoption, omitting deprecated, hidden and retracted statements.
+Choose the best admitted frame for the requested placement, with preference order resolving ties.
+If none is available, the chosen edition stays fixed and its cover is null. `maySeeCover` may withhold a
+cover without hiding the subject. Missing or invalid routing configuration rejects before summary I/O, including empty batches.
 Before dimensions, credit, placeholders or variants are copied, each selected available reference must
 pass its exact source/external-ID/field-group fence in that same snapshot. A fenced image leaves any
 other admitted covers eligible. The original point reader's independent cover guard remains.
 
 Composed current-summary observations retain the actual source components, expose `available`, `absent` and
-`concealed` cover outcomes, and load at most 64 requested/fallback label languages plus the Subject's original
+`concealed` cover outcomes, and load at most 64 requested/fallback term languages plus the Subject's original
 language. Resolve exact storage keys in canonical BCP 47 spelling, including script and region case. Reserve
-the explicit preferences first, then add parent tags and likely subtags within the bound. Definitions chooses the
-display label. The same summary, media-reference and source-fence owners keep these components through
+the explicit preferences first, then add parent tags and likely subtags within the bound. Definitions chooses
+each display term. The same summary, media-reference and source-fence owners keep these components through
 final disclosure. A caller may represent an unavailable optional presentation without serializing stale metadata.
 Library `ViewReader` FULL display uses this producer for original/terminal authorization, identity/Source/cover fences
 and language/profile/type currentness; it does not load a full Subject home.

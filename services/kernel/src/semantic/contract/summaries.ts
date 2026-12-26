@@ -30,12 +30,14 @@ export const CoverSummarySchema = t.Union([
   ),
   t.Null(),
 ]);
+const localizedTerm = t.Object({ value: t.String(), language: t.String() }, object);
 export const SubjectSummarySchema = t.Object(
   {
     id: t.String({ format: 'uuid' }),
     type: t.String(),
     types: t.Array(t.String()),
-    label: t.Union([t.Object({ value: t.String(), language: t.String() }, object), t.Null()]),
+    label: t.Union([localizedTerm, t.Null()]),
+    description: t.Optional(localizedTerm),
     creativeWork: t.Boolean(),
     cover: CoverSummarySchema,
   },
@@ -66,6 +68,7 @@ export type SubjectSummary = {
   type: string;
   types: string[];
   label: { value: string; language: string } | null;
+  description?: { value: string; language: string };
   creativeWork: boolean;
   cover: CoverSummary | null;
 };

@@ -174,6 +174,12 @@ function projectResults(
                 },
               }
             : {}),
+          ...(subject.summary.description && {
+            description: {
+              language: limited(subject.summary.description.language, 64),
+              value: limited(subject.summary.description.value, 1024),
+            },
+          }),
           creativeWork: subject.summary.creativeWork,
           types: subject.summary.types.slice(0, 4).map((type) => limited(type, 96)),
         }

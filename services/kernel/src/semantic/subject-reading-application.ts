@@ -297,6 +297,7 @@ export type SubjectSummary = {
   type: string;
   types: string[];
   label: { value: string; language: string } | null;
+  description?: { value: string; language: string };
   creativeWork: boolean;
   cover: CoverSummary | null;
 };
@@ -472,9 +473,18 @@ type Row = {
   id: string;
   type: string;
   labels: Record<string, string>;
+  descriptions: Record<string, string>;
+  description_sources: Record<string, ContentCoverRef['source']> | null;
   original: string | null;
   choices: { property: string; statement: StoredStatement; id: string }[];
 };
+
+function disclosedDescriptions(row: Row, withheld: readonly string[] = []) {
+  if (!withheld.length) return row.descriptions;
+  const visible = { ...row.descriptions };
+  for (const language of withheld) delete visible[language];
+  return visible;
+}
 
 function content(statement: StoredStatement | undefined): string | null {
   return statement?.value.type === 'value' && typeof statement.value.content === 'string'
@@ -587,6 +597,7 @@ export async function sameBookSummarySelections(
     original: string;
     languages: readonly string[];
     label: SubjectSummary['label'];
+    description: SubjectSummary['description'];
     inputs: BookSummaryPublicationInputs;
   }[],
   editions: readonly { id: string; media: string | null }[],
@@ -596,11 +607,14 @@ export async function sameBookSummarySelections(
   const common = books[0]?.languages ?? [];
   const languages = books.every((book) => isDeepStrictEqual(book.languages, common)) ? common : [];
   const rows = await readSummaryInputRows(client, keys, slots, { languages });
-  for (const { original, languages, label, inputs } of books) {
+  for (const { original, languages, label, description, inputs } of books) {
     const row = rows.get(original);
     if (row?.type !== 'schema:Book' || needsArtworkSelection(row)) return false;
     const current = chooseLabel(row.labels, languages, row.original);
     if (!isDeepStrictEqual(label, current)) return false;
+    if (!isDeepStrictEqual(row.description_sources, inputs.descriptionSources?.sources ?? null)) return false;
+    const descriptions = disclosedDescriptions(row, inputs.descriptionSources?.withheld);
+    if (!isDeepStrictEqual(description, chooseLabel(descriptions, languages, row.original) ?? undefined)) return false;
     const direct = image(row);
     if (direct ? inputs.representatives !== null || direct !== inputs.media : inputs.representatives === null)
       return false;
@@ -1184,15 +1198,19 @@ async function projectSummaries(
   // Read each exact selected source tuple once, in independently anchored homes.
   // Media custody and source fences are facts, not permission or disclosure caches.
   const tuples = new Map<string, SubjectFenceTuple>();
+  const sourceTuple = (source: ContentCoverRef['source']) => ({
+    ...source,
+    route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
+  });
+  for (const row of displayed) {
+    for (const source of Object.values(row.description_sources ?? {})) {
+      const tuple = sourceTuple(source);
+      tuples.set(fenceKey(tuple), tuple);
+    }
+  }
   for (const reference of media.values()) {
     if (!reference) continue;
-    const { source, external_id, field_group } = reference.source;
-    const tuple = {
-      route: lifecycle.importedTupleRoute(deps.routeKey, source, external_id),
-      source,
-      external_id,
-      field_group,
-    };
+    const tuple = sourceTuple(reference.source);
     tuples.set(fenceKey(tuple), tuple);
   }
   const homes = new Map<number, SubjectFenceTuple[]>();
@@ -1216,6 +1234,23 @@ async function projectSummaries(
     }
   }
   requireAccessDeadline(deadline);
+  let descriptionSources: BookSummaryPublicationInputs['descriptionSources'];
+  for (const row of displayed) {
+    const sources = row.description_sources;
+    const withheld = sources
+      ? Object.keys(sources).filter((language) => !unfenced.has(fenceKey(sourceTuple(sources[language]!))))
+      : [];
+    if (sources && observeBookPublication) descriptionSources = { sources, withheld };
+    const descriptions = disclosedDescriptions(row, withheld);
+    const select = (summary: SubjectSummary, preferences: readonly string[]) => {
+      const description = chooseLabel(descriptions, preferences, row.original);
+      if (description) summary.description = description;
+    };
+    select(results.get(row.id)!, languages);
+    // Alternative profiles exist only for a single Book publication.
+    for (const alternative of alternatives.values())
+      if (alternative.summary.id === row.id) select(alternative.summary, alternative.languages);
+  }
   const coverStates = new Map<string, SummaryCoverState>(
     ids.map((id) => [id, subjects.has(id) ? 'absent' : 'concealed']),
   );
@@ -1305,6 +1340,9 @@ async function projectSummaries(
             ),
           );
           if (tuple) usedHomes.add(partitionOf(tuple.route));
+          if (descriptionSources)
+            for (const source of Object.values(descriptionSources.sources))
+              usedHomes.add(partitionOf(sourceTuple(source).route));
           projections.push({
             languages,
             summary,
@@ -1319,6 +1357,7 @@ async function projectSummaries(
               media: mediaId,
               reference,
               sourceAllowed: Boolean(tuple && unfenced.has(fenceKey(tuple))),
+              ...(descriptionSources && { descriptionSources }),
             },
           });
         }
@@ -1338,7 +1377,7 @@ async function projectSummaries(
       new Set([...subjects.keys(), ...editions.keys()]),
       coverStates,
       deps.client,
-      representatives.size === 0 && covers.size === 0,
+      representatives.size === 0 && covers.size === 0 && tuples.size === 0,
     );
   }
   if (bookPage && lookahead !== undefined) bookPage.lookahead = lookahead;
@@ -2240,7 +2279,7 @@ async function readSubjectNative(
       : undefined;
   let rootDisplay: Awaited<ReturnType<typeof readBookDisplayPoint>>;
   let referenceDisplay: typeof rootDisplay;
-  async function readRootSummary() {
+  async function readRootSummary(): Promise<SubjectSummary | null> {
     if (active && directDisplay && summaries.prepareSummaryBatch) {
       const access = (await summaries.prepareSummaryBatch()).anonymousSubjectRead;
       const display = access && (await directDisplay(pool, 'summary', id, active, access, deadline));
@@ -2421,8 +2460,12 @@ async function readSubjectNative(
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
   if (directDisplay && !importedSources.length)
     rememberPublicPresentation(subject, rows, rootDisplay, referenceDisplay);
-  if (publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value) {
-    // Summary's independent term-head read cannot reintroduce a label excluded by Detail disclosure.
+  const labelExcluded =
+    publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
+  const descriptionExcluded =
+    summary?.description && subject.descriptions[summary.description.language] !== summary.description.value;
+  if (summary && (labelExcluded || descriptionExcluded)) {
+    // Summary's independent term-head read cannot reintroduce text excluded by Detail disclosure.
     const languageValues = subject.statements['schema:inLanguage'] ?? [];
     const original =
       languageValues.find(
@@ -2431,13 +2474,14 @@ async function readSubjectNative(
       languageValues.find(
         ({ value, rank }) => rank === 'normal' && value.type === 'value' && typeof value.content === 'string',
       );
+    const language = original?.value.type === 'value' ? (original.value.content as string) : undefined;
+    const requested = summaries.languages ?? [];
+    const { description: selected, ...rest } = summary;
+    const description = descriptionExcluded ? chooseLabel(subject.descriptions, requested, language) : selected;
     summary = {
-      ...summary,
-      label: chooseLabel(
-        subject.labels,
-        summaries.languages ?? [],
-        original?.value.type === 'value' ? (original.value.content as string) : undefined,
-      ),
+      ...rest,
+      label: labelExcluded ? chooseLabel(subject.labels, requested, language) : summary.label,
+      ...(description && { description }),
     };
   }
   // The display projection is independent of the fenced statement view. Recheck

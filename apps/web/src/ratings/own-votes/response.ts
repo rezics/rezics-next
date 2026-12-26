@@ -43,6 +43,7 @@ const subject = Type.Object(
     type: Type.String(),
     types: Type.Array(Type.String()),
     label: Type.Union([Type.Object({ value: Type.String(), language: Type.String() }, closed), Type.Null()]),
+    description: Type.Optional(Type.Object({ value: Type.String(), language: Type.String() }, closed)),
     creativeWork: Type.Boolean(),
     cover,
   },
