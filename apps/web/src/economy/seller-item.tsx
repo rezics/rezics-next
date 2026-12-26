@@ -52,8 +52,9 @@ export function SellerItemView({
   submit: SubmitEconomyCommand;
   readAccepted: (command: SellerCommand, listingId: string) => void;
 }) {
-  const owned = data.ownedItem.kind === 'ready' ? data.ownedItem.item : null;
-  const [itemId, setItemId] = useState(owned?.itemId ?? '');
+  const selection = data.ownedItem.kind === 'ready' ? data.ownedItem.item : null;
+  const [itemId, setItemId] = useState(selection?.itemId ?? '');
+  const owned = selection?.itemId === itemId ? selection : null;
   const [asset, setAsset] = useState('');
   const [amount, setAmount] = useState('');
   const [pending, setPending] = useState<SellerCommand | null>(
@@ -151,7 +152,7 @@ export function SellerItemView({
           {m.economy_item_not_found()}
         </p>
       )}
-      {data.cancelledListing && <ListingFacts listing={data.cancelledListing} locale={locale} />}
+      {owned && data.cancelledListing && <ListingFacts listing={data.cancelledListing} locale={locale} />}
       {listing && (
         <div className="space-y-3 border-t pt-3">
           <ListingFacts listing={listing} locale={locale} />

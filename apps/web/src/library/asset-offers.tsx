@@ -57,7 +57,8 @@ function Offers({
     queryKey: ['asset-library-discovery', subject, locale, visit],
     queryFn: async ({ signal }) => {
       const { readEconomyMenu } = await import('../economy/server');
-      return (await readEconomyMenu({ data: { subject, locale, shopOnly: true }, signal }))?.kind === 'wallet';
+      const entries = await readEconomyMenu({ data: { subject, locale, shopOnly: true }, signal });
+      return entries?.some((entry) => entry.kind === 'wallet') ?? false;
     },
     retry: false,
     gcTime: 0,

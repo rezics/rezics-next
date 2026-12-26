@@ -43,6 +43,12 @@ export const SellerLifecycle: Story = {
     await userEvent.type(search.getByLabelText(m.economy_owned_item_id()), sellerItemId);
     await userEvent.click(search.getByRole('button', { name: m.economy_find_owned_item() }));
 
+    // Editing the lookup must retire the previous copy's sale form before a second lookup.
+    await canvas.findByLabelText(m.economy_listing_asset());
+    const lookup = within(seller()).getByLabelText(m.economy_owned_item_id());
+    await userEvent.clear(lookup);
+    await expect(within(seller()).queryByRole('button', { name: m.economy_list_item() })).toBeNull();
+    await userEvent.type(lookup, sellerItemId);
     const asset = await canvas.findByLabelText(m.economy_listing_asset());
     await userEvent.type(asset, sellerAssetId);
     await userEvent.type(within(seller()).getByLabelText(m.economy_listing_price()), sellerPrice);

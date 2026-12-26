@@ -9,6 +9,7 @@ import { economyHref, walletFundingHref, type EconomyDestination, type MarketSea
 import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
 import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
+import { InventoryView } from './inventory';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
@@ -64,7 +65,7 @@ export function EconomyCurrent({
     refetchOnReconnect: 'always',
   });
 
-  const requested = destination.kind === 'wallet' ? 'wallet' : (destination.search.panel ?? 'spot');
+  const requested = destination.kind === 'market' ? (destination.search.panel ?? 'spot') : destination.kind;
   const { refetch } = page;
   const [manualRead, setManualRead] = useState<string>();
   useLoadingFeedback(manualRead === href && page.isFetching);
@@ -109,7 +110,7 @@ export function EconomyCurrent({
     if (
       data.kind === 'wallet'
         ? !walletSectionIds.some((section) => section === target)
-        : !heading?.hasAttribute('data-market-heading')
+        : !heading?.hasAttribute('data-economy-heading')
     )
       return;
     heading?.focus({ preventScroll: true });
@@ -119,8 +120,8 @@ export function EconomyCurrent({
   if (failure || !observation || !data || !('admission' in data)) {
     const restart = economyHref(
       locale,
-      destination.kind === 'wallet'
-        ? { kind: 'wallet', search: {} }
+      destination.kind !== 'market'
+        ? { kind: destination.kind, search: {} }
         : { kind: 'market', search: requested === 'items' || requested === 'auctions' ? { panel: requested } : {} },
     );
 
@@ -139,6 +140,7 @@ export function EconomyCurrent({
         ) : (
           <EconomyNotice
             kind={failure ?? 'unavailable'}
+            message={requested === 'inventory' && failure === 'denied' ? m.economy_inventory_denied() : undefined}
             retry={observation ? refreshPage : undefined}
             restart={restart}
           />
@@ -273,10 +275,20 @@ export function EconomyCurrent({
       current={data.kind}
       admission={data.admission}
       locale={locale}
-      selected={Object.keys(destination.search).some((key) => key !== 'panel')}
+      selected={destination.kind !== 'inventory' && Object.keys(destination.search).some((key) => key !== 'panel')}
       refresh={refreshPage}
       refreshing={page.isFetching}
     >
+      {data.kind === 'inventory' && destination.kind === 'inventory' && (
+        <InventoryView
+          data={data.data}
+          search={destination.search}
+          admission={data.admission}
+          locale={locale}
+          retry={refreshPage}
+          canSubmit={!!session.csrfToken}
+        />
+      )}
       {data.kind === 'wallet' && destination.kind === 'wallet' && (
         <WalletView
           data={data.data}

@@ -6,11 +6,18 @@ import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { isMarketId, isWalletRecipientHandle, marketSearch, walletSearch, type EconomyDestination } from './address';
+import {
+  inventorySearch,
+  isMarketId,
+  isWalletRecipientHandle,
+  marketSearch,
+  walletSearch,
+  type EconomyDestination,
+} from './address';
 import { shopRequest, type ShopResult } from './asset-shop';
 import { requestShop } from './asset-shop-native';
 import { readCommand, type CommandOutcome } from './commands';
-import { readEconomy, readEconomyMenuDestination, runEconomyCommand, type EconomyPage } from './native';
+import { readEconomy, readEconomyMenuDestinations, runEconomyCommand, type EconomyPage } from './native';
 import {
   readWalletFundingIntent,
   readWalletRecipient,
@@ -44,11 +51,11 @@ export const readEconomyMenu = createServerFn({ method: 'GET' })
     const input = inputRecord(value);
     return { ...viewerInput(input), shopOnly: input.shopOnly === true };
   })
-  .handler(async ({ data }): Promise<EconomyDestination | null> => {
+  .handler(async ({ data }): Promise<EconomyDestination[] | null> => {
     try {
       const authorization = await currentAuthorization(data.subject);
       if (!authorization) return null;
-      return await readEconomyMenuDestination(
+      return await readEconomyMenuDestinations(
         kernelClient(data.locale, authorization),
         data.subject,
         getRequest().signal,
@@ -66,6 +73,7 @@ export const readEconomyPage = createServerFn({ method: 'GET' })
     const search = inputRecord(address.search);
     let destination: EconomyDestination;
     if (address.kind === 'wallet') destination = { kind: 'wallet', search: walletSearch(search) };
+    else if (address.kind === 'inventory') destination = { kind: 'inventory', search: inventorySearch(search) };
     else if (address.kind === 'market') destination = { kind: 'market', search: marketSearch(search) };
     else throw new Error('Invalid Economy destination');
     return { ...viewerInput(input), destination };

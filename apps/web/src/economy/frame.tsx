@@ -6,7 +6,7 @@ import { PageHeading } from '../shell/page-heading';
 import { economyHref, type EconomyDestination } from './address';
 import type { EconomyAdmission } from './native';
 
-type VisiblePage = 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
+type VisiblePage = 'inventory' | 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
 
 export function EconomyFrame({
   current,
@@ -26,13 +26,14 @@ export function EconomyFrame({
   children: ReactNode;
 }) {
   const labels = {
+    inventory: m.economy_inventory,
     wallet: m.economy_wallet,
     spot: m.economy_spot,
     items: m.economy_items,
     prediction: m.economy_prediction,
     auctions: m.economy_auctions,
   };
-  const admitted = (['wallet', 'spot', 'items', 'auctions'] as const).filter((page) => admission?.[page]);
+  const admitted = (['inventory', 'wallet', 'spot', 'items', 'auctions'] as const).filter((page) => admission?.[page]);
   const pages = admitted.filter((page) => page !== current || selected);
   return (
     <article className="@container mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12 wrap-anywhere">
@@ -72,8 +73,8 @@ export function EconomyFrame({
                 aria-current={current === page ? 'page' : undefined}
                 href={economyHref(
                   locale,
-                  page === 'wallet'
-                    ? { kind: 'wallet', search: {} }
+                  page === 'wallet' || page === 'inventory'
+                    ? { kind: page, search: {} }
                     : { kind: 'market', search: page === 'spot' ? {} : { panel: page } },
                 )}
               >
@@ -101,6 +102,35 @@ export function EconomyLink({ href, children, current }: { href: string; childre
   );
 }
 
+export function EconomyDirectory({
+  id,
+  title,
+  actions,
+  children,
+}: {
+  id: string;
+  title: string;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="@container/ledger min-w-0 scroll-mt-[var(--shell-header-height,0px)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b pb-2">
+        <h2
+          id={id}
+          data-economy-heading
+          tabIndex={-1}
+          className="scroll-mt-[var(--shell-header-height,0px)] py-1 wrap-anywhere text-lg font-semibold tracking-tight"
+        >
+          {title}
+        </h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function EconomySection({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
     <section
@@ -109,7 +139,7 @@ export function EconomySection({ title, children, id }: { title: string; childre
     >
       <h2
         id={id}
-        data-market-heading={id ? true : undefined}
+        data-economy-heading={id ? true : undefined}
         tabIndex={id ? -1 : undefined}
         className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-lg font-semibold tracking-tight"
       >
@@ -159,12 +189,14 @@ export function EconomyNotice({
   kind,
   retry,
   restart,
+  message,
 }: {
   kind: 'loading' | 'denied' | 'missing' | 'unavailable';
   retry?: (() => void) | undefined;
   restart?: string;
+  message?: string | undefined;
 }) {
-  const message = {
+  const label = {
     loading: m.economy_loading,
     denied: m.economy_denied,
     missing: m.economy_missing,
@@ -172,7 +204,7 @@ export function EconomyNotice({
   }[kind]();
   return (
     <div className="space-y-3" role={kind === 'loading' ? 'status' : 'alert'}>
-      <p>{message}</p>
+      <p>{message ?? label}</p>
       {kind === 'loading' && (
         <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
           {[0, 1, 2].map((row) => (

@@ -9,10 +9,16 @@ import {
   type ShopCommand,
 } from '../src/economy/asset-shop';
 import { requestShop } from '../src/economy/asset-shop-native';
-import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
+import {
+  economyHref,
+  inventorySearch,
+  marketSearch,
+  walletSearch,
+  walletStatementEntryHref,
+} from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
 import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
-import { readEconomy, readEconomyMenuDestination, runEconomyCommand } from '../src/economy/native';
+import { readEconomy, readEconomyMenuDestinations, runEconomyCommand } from '../src/economy/native';
 import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
 
 const subject = '0a300000-0000-4000-8000-000000000001';
@@ -32,28 +38,72 @@ function actionResponse(id: string, operations: string[]) {
   });
 }
 
-test('the account menu chooses an admitted landing without reading wallets, orders or trades', async () => {
+test('the account menu offers Inventory independently of the admitted financial landing without reading assets', async () => {
   const cases = [
-    { operations: ['wallet.list', 'market.read_listings'], href: '/en/economy/wallet' },
-    { operations: ['spot.list_instruments', 'market.read_listings'], href: '/en/economy/market' },
-    { operations: ['market.read_listings'], href: '/en/economy/market?panel=items' },
-    { operations: ['market.read_auctions'], href: '/en/economy/market?panel=auctions' },
-    { operations: ['wallet.read_statement', 'market.read_trades', 'prediction.read_market'], href: null },
-    { operations: [], href: null },
+    { operations: ['inventory.items', 'wallet.list', 'market.read_listings'], paths: ['inventory', 'wallet'] },
+    { operations: ['inventory.balances'], paths: ['inventory'] },
+    { operations: ['inventory.items', 'market.read_listings'], paths: ['inventory', 'market?panel=items'] },
+    { operations: ['wallet.list', 'market.read_listings'], paths: ['wallet'] },
+    { operations: ['spot.list_instruments', 'market.read_listings'], paths: ['market'] },
+    { operations: ['market.read_listings'], paths: ['market?panel=items'] },
+    { operations: ['market.read_auctions'], paths: ['market?panel=auctions'] },
+    { operations: ['wallet.read_statement', 'market.read_trades', 'prediction.read_market'], paths: [] },
+    { operations: [], paths: [] },
   ];
-  for (const { operations, href } of cases) {
+  for (const { operations, paths } of cases) {
     const calls: string[] = [];
     const client = clientWith(async (request) => {
       calls.push(`${request.method} ${new URL(request.url).pathname}`);
       expect(await request.json()).toEqual({ resources: [{ type: 'access.account', id: subject }] });
       return actionResponse(subject, operations);
     });
-    const target = await readEconomyMenuDestination(client, subject);
-    expect(target ? economyHref('en', target) : null).toBe(href);
+    const targets = await readEconomyMenuDestinations(client, subject);
+    expect(targets.map((target) => economyHref('en', target))).toEqual(paths.map((path) => '/en/economy/' + path));
     expect(calls).toEqual(['POST /v1/viewerActions']);
   }
-  const differentViewer = clientWith(() => actionResponse(other, ['wallet.list', 'market.read_listings']));
-  expect(await readEconomyMenuDestination(differentViewer, subject)).toBeNull();
+  const differentViewer = clientWith(() => actionResponse(other, ['inventory.items', 'wallet.list']));
+  expect(await readEconomyMenuDestinations(differentViewer, subject)).toEqual([]);
+});
+
+test('Inventory isolates page failures but removes both directories on a revoked grant', async () => {
+  const item = {
+    itemId: 'copy.2',
+    definitionId: 'mod',
+    generation: '3',
+    marketable: false,
+    reserved: false,
+    listingId: null,
+    release: null,
+  };
+  const search = inventorySearch({ items: 'copy +/&', balances: 'units', accountId: other });
+  expect(economyHref('en', { kind: 'inventory', search })).toBe(
+    '/en/economy/inventory?balances=units&items=copy+%2B%2F%26',
+  );
+  const reads: string[] = [];
+  let status = 503;
+  let operations = ['inventory.items', 'inventory.balances'];
+  const client = clientWith((request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/v1/viewerActions') return actionResponse(subject, operations);
+    reads.push(url.pathname + ' ' + url.searchParams.get('cursor'));
+    if (url.pathname === '/v1/economy/inventory/items') return Response.json({ items: [item], next: null });
+    return Response.json({ code: status === 403 ? 'platform_closed' : 'dependency_unavailable' }, { status });
+  });
+  const visit = () => readEconomy(client, subject, { kind: 'inventory', search });
+  expect(await visit()).toMatchObject({
+    kind: 'inventory',
+    data: { items: { kind: 'ready', value: { items: [item] } }, balances: { kind: 'unavailable' } },
+  });
+  expect(reads.sort()).toEqual(['/v1/economy/inventory/balances units', '/v1/economy/inventory/items copy +/&']);
+  status = 403;
+  expect(await visit()).toEqual({ kind: 'denied' });
+  reads.length = 0;
+  operations = ['copy.list', 'market.read_owned_item', 'wallet.list'];
+  expect(await visit()).toEqual({ kind: 'denied' });
+  expect(reads).toEqual([]);
+  operations = ['inventory.items'];
+  expect(await visit()).toMatchObject({ kind: 'inventory', data: { balances: null } });
+  expect(reads).toEqual(['/v1/economy/inventory/items copy +/&']);
 });
 
 test('private wallet only reads the current scope, then forwards exact balance and statement units', async () => {
@@ -381,15 +431,15 @@ test('Catalogue checks buyer admission without reading offers or exposing a sell
   for (const operations of [
     ['wallet.list', 'asset_shop.sales'],
     ['asset_shop.browse'],
-    ['wallet.list', 'asset_shop.browse'],
+    ['wallet.list', 'asset_shop.browse', 'inventory.items'],
   ]) {
     const client = clientWith((request) => {
       calls.push(new URL(request.url).pathname);
       return actionResponse(subject, operations);
     });
-    const target = await readEconomyMenuDestination(client, subject, undefined, true);
-    expect(target?.kind).toBe(
-      operations.includes('wallet.list') && operations.includes('asset_shop.browse') ? 'wallet' : undefined,
+    const targets = await readEconomyMenuDestinations(client, subject, undefined, true);
+    expect(targets.map((entry) => entry.kind)).toEqual(
+      operations.includes('wallet.list') && operations.includes('asset_shop.browse') ? ['wallet'] : [],
     );
   }
   expect(calls).toEqual(Array(3).fill('/v1/viewerActions'));

@@ -5,7 +5,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 export function preparePrivateRoute(
   answer: (
     path: string,
-    request: Pick<Request, 'method' | 'headers' | 'json'>,
+    request: Request,
   ) => Response | undefined | Promise<Response | undefined>,
 ) {
   const release = prepareStoryServerRequests();

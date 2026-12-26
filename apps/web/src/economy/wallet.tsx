@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { economyHref, walletStatementEntryHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
+import { EconomyDirectory, EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
 import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
@@ -50,34 +50,6 @@ export const walletSectionIds = [
 ] as const;
 const [balancesId, statementId] = walletSectionIds;
 
-function WalletSection({
-  id,
-  title,
-  actions,
-  children,
-}: {
-  id: string;
-  title: string;
-  actions: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="@container/ledger min-w-0 scroll-mt-[var(--shell-header-height,0px)]">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b pb-2">
-        <h2
-          id={id}
-          tabIndex={-1}
-          className="scroll-mt-[var(--shell-header-height,0px)] py-1 wrap-anywhere text-lg font-semibold tracking-tight"
-        >
-          {title}
-        </h2>
-        {actions}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function WalletView({
   data,
   search,
@@ -101,7 +73,7 @@ export function WalletView({
   const balancesTitle = m.economy_balances();
   const statementOperations = new Set(statement?.entries.map((entry) => entry.operationId));
   const balances = (
-    <WalletSection
+    <EconomyDirectory
       id={balancesId}
       title={balancesTitle}
       actions={
@@ -165,7 +137,7 @@ export function WalletView({
       ) : (
         <p className="py-3 text-muted-foreground">{m.economy_no_balances()}</p>
       )}
-    </WalletSection>
+    </EconomyDirectory>
   );
   const actionLinks = (
     <>
@@ -179,7 +151,7 @@ export function WalletView({
     </>
   );
   const activity = balance && statement && (
-    <WalletSection
+    <EconomyDirectory
       id={statementId}
       title={statementTitle}
       actions={
@@ -285,7 +257,7 @@ export function WalletView({
       ) : (
         <p className="py-3 text-muted-foreground">{m.economy_no_statement()}</p>
       )}
-    </WalletSection>
+    </EconomyDirectory>
   );
   const actions = (transfer || funding) && (
     <div className="grid min-w-0 items-start gap-6">

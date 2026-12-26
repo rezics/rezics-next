@@ -3,6 +3,7 @@ import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 
 type PreviewNavigateEvent = Event & {
   canIntercept: boolean;
+  hashChange: boolean;
   destination: { url: string };
   navigationType: string;
   downloadRequest: string | null;
@@ -132,6 +133,8 @@ export function bindPreviewNavigation({
       event.defaultPrevented ||
       !event.cancelable ||
       !event.canIntercept ||
+      // A local fragment belongs to the displayed document, never to the iframe route.
+      event.hashChange ||
       // A responsive overlay can push its own history entry at the unchanged preview URL.
       event.destination.url === frameUrl ||
       event.downloadRequest !== null ||

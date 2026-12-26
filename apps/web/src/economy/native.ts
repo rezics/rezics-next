@@ -4,6 +4,7 @@ import {
   isMarketId,
   isWalletTransactionId,
   type EconomyDestination,
+  type InventorySearch,
   type MarketSearch,
   type WalletSearch,
 } from './address';
@@ -14,6 +15,7 @@ const limit = 12;
 const fetch = { cache: 'no-store', redirect: 'manual' } as const;
 
 export type EconomyAdmission = {
+  inventory?: { items: boolean; balances: boolean };
   wallet: boolean;
   shop?: ShopAdmission;
   transfer?: boolean;
@@ -65,7 +67,9 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   const operations = new Set(
     owner && 'viewerActions' in owner ? owner.viewerActions.flatMap((action) => action.operations) : [],
   );
+  const inventory = { items: operations.has('inventory.items'), balances: operations.has('inventory.balances') };
   return {
+    ...(inventory.items || inventory.balances ? { inventory } : {}),
     wallet: operations.has('wallet.list'),
     ...(operations.has('wallet.list') &&
     (operations.has('asset_shop.browse') ||
@@ -116,19 +120,53 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   };
 }
 
-export async function readEconomyMenuDestination(
+export async function readEconomyMenuDestinations(
   client: KernelClient,
   subject: string,
   signal?: AbortSignal,
   shopOnly = false,
-): Promise<EconomyDestination | null> {
-  const { wallet, spot, items, auctions, shop } = await admission(client, subject, signal);
-  if (shopOnly && !shop?.browse) return null;
-  if (wallet) return { kind: 'wallet', search: {} };
-  if (spot) return { kind: 'market', search: {} };
-  if (items) return { kind: 'market', search: { panel: 'items' } };
-  if (auctions) return { kind: 'market', search: { panel: 'auctions' } };
-  return null;
+): Promise<EconomyDestination[]> {
+  const { inventory, wallet, spot, items, auctions, shop } = await admission(client, subject, signal);
+  if (shopOnly) return shop?.browse ? [{ kind: 'wallet', search: {} }] : [];
+
+  const links: EconomyDestination[] = [];
+  if (inventory) links.push({ kind: 'inventory', search: {} });
+  if (wallet) links.push({ kind: 'wallet', search: {} });
+  else if (spot) links.push({ kind: 'market', search: {} });
+  else if (items) links.push({ kind: 'market', search: { panel: 'items' } });
+  else if (auctions) links.push({ kind: 'market', search: { panel: 'auctions' } });
+  return links;
+}
+
+function readFailure(error: unknown): 'denied' | 'missing' | 'unavailable' {
+  if (isPlatformClosedError(error) || (error instanceof EconomyReadFailure && [401, 403].includes(error.status)))
+    return 'denied';
+  if (error instanceof EconomyReadFailure && [400, 404, 422].includes(error.status)) return 'missing';
+  return 'unavailable';
+}
+
+async function inventoryDirectory<T>(read: Promise<T>) {
+  try {
+    return { kind: 'ready', value: await read } as const;
+  } catch (error) {
+    // Revocation retires the whole visit. A transient failure only affects the directory that failed.
+    const kind = readFailure(error);
+    if (kind === 'denied') throw error;
+    return { kind } as const;
+  }
+}
+
+async function inventory(
+  client: KernelClient,
+  search: InventorySearch,
+  allowed: NonNullable<EconomyAdmission['inventory']>,
+) {
+  const route = client.economy.inventory;
+  const [items, balances] = await Promise.all([
+    allowed.items ? inventoryDirectory(route.items.get(page(search.items)).then(resultData)) : null,
+    allowed.balances ? inventoryDirectory(route.balances.get(page(search.balances)).then(resultData)) : null,
+  ]);
+  return { items, balances };
 }
 
 async function fundingAsset(client: KernelClient) {
@@ -236,12 +274,14 @@ async function auctions(client: KernelClient, search: MarketSearch, allowed: Eco
 }
 
 export type PredictionViewData = Awaited<ReturnType<typeof prediction>>;
+export type InventoryViewData = Awaited<ReturnType<typeof inventory>>;
 export type WalletViewData = Awaited<ReturnType<typeof wallet>>;
 export type SpotViewData = Awaited<ReturnType<typeof spot>>;
 export type ItemViewData = Awaited<ReturnType<typeof items>>;
 export type SellerViewData = Awaited<ReturnType<typeof seller>>;
 export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
 export type EconomyPage =
+  | { kind: 'inventory'; admission: EconomyAdmission; data: InventoryViewData }
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
   | { kind: 'prediction'; admission: EconomyAdmission; data: PredictionViewData }
@@ -256,6 +296,14 @@ export async function readEconomy(
 ): Promise<EconomyPage> {
   try {
     const allowed = await admission(client, subject);
+    if (destination.kind === 'inventory') {
+      if (!allowed.inventory) return { kind: 'denied' };
+      return {
+        kind: 'inventory',
+        admission: allowed,
+        data: await inventory(client, destination.search, allowed.inventory),
+      };
+    }
     if (destination.kind === 'wallet') {
       if (!allowed.wallet) return { kind: 'denied' };
       return {
@@ -284,10 +332,7 @@ export async function readEconomy(
     if (!allowed.spot) return { kind: 'denied' };
     return { kind: 'spot', admission: allowed, data: await spot(client, destination.search) };
   } catch (error) {
-    if (isPlatformClosedError(error) || (error instanceof EconomyReadFailure && [401, 403].includes(error.status)))
-      return { kind: 'denied' };
-    if (error instanceof EconomyReadFailure && [400, 404].includes(error.status)) return { kind: 'missing' };
-    return { kind: 'unavailable' };
+    return { kind: readFailure(error) };
   }
 }
 

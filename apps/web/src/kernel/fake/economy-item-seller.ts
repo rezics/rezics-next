@@ -114,6 +114,16 @@ export function itemPurchaseAttempts() {
   return [...active.purchase.attempts];
 }
 
+export function sellerFixtureHolding() {
+  return {
+    itemId: sellerItemId,
+    generation,
+    marketable: true,
+    reserved: !!active?.custodyReserved,
+    listingId: active?.listing?.status === 'open' ? active.listing.listingId : null,
+  };
+}
+
 export function releaseSellerFixtureCustody() {
   if (active?.listing?.status !== 'cancelled' || !active.custodyReserved)
     throw new Error('Expected a canceled listing with custody still reserved');

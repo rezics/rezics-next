@@ -1,5 +1,5 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Store, Wallet } from 'lucide-react';
+import { Package, Store, Wallet } from 'lucide-react';
 import { useContext, useEffect, useId, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -7,7 +7,7 @@ import { browserObservation } from '../session/observation';
 import { ShellPathLink } from '../shell/path-link';
 import { economyHref, isShopSubject } from './address';
 
-async function readDestination(
+async function readDestinations(
   subject: string,
   locale: ReturnType<typeof getLocale>,
   signal: AbortSignal,
@@ -18,7 +18,7 @@ async function readDestination(
   return readEconomyMenu({ data: { subject, locale, shopOnly }, signal });
 }
 
-function useDestination(expectedReader?: string) {
+function useDestinations(expectedReader?: string) {
   const locale = getLocale();
   const shopOnly = expectedReader !== undefined;
   const visit = useId();
@@ -30,7 +30,7 @@ function useDestination(expectedReader?: string) {
       : null;
   const { data, isSuccess, isPending, fetchStatus, refetch } = useQuery({
     queryKey: ['economy', 'account-menu', visit, viewer?.subject, viewer?.id, locale, shopOnly],
-    queryFn: ({ signal }) => readDestination(viewer!.subject, locale, signal, shopOnly),
+    queryFn: ({ signal }) => readDestinations(viewer!.subject, locale, signal, shopOnly),
     enabled: viewer !== null && typeof window !== 'undefined',
     gcTime: 0,
     retry: false,
@@ -49,8 +49,8 @@ function useDestination(expectedReader?: string) {
   }, [viewer, refetch]);
 
   const pending = !viewer || isPending || fetchStatus !== 'idle';
-  const destination = viewer && isSuccess && fetchStatus !== 'paused' ? data : null;
-  return { destination, pending, locale };
+  const destinations = viewer && isSuccess && fetchStatus !== 'paused' ? data : null;
+  return { destinations, pending, locale };
 }
 
 type SubjectEntry = { viewer: string; subjectId: string; className: string };
@@ -62,8 +62,8 @@ export function SubjectShopEntry(props: SubjectEntry) {
 }
 
 function AdmittedSubjectEntry({ viewer, subjectId, className }: SubjectEntry) {
-  const { destination, pending, locale } = useDestination(viewer);
-  if (pending || destination?.kind !== 'wallet') return null;
+  const { destinations, pending, locale } = useDestinations(viewer);
+  if (pending || !destinations?.some((entry) => entry.kind === 'wallet')) return null;
   const href = economyHref(locale, { kind: 'wallet', search: { shopSubject: subjectId } });
   return (
     <a className={className} href={href + '#wallet-shop'}>
@@ -74,25 +74,33 @@ function AdmittedSubjectEntry({ viewer, subjectId, className }: SubjectEntry) {
 
 /** Mounted only in an open, signed-in account menu. */
 export function EconomyAccountMenuLink({ className }: { className: string }) {
-  const { destination, pending, locale } = useDestination();
-  const wallet = destination?.kind === 'wallet';
-  const Icon = wallet ? Wallet : Store;
+  const { destinations, pending, locale } = useDestinations();
+  const entries = {
+    inventory: [Package, m.economy_inventory],
+    wallet: [Wallet, m.economy_wallet],
+    market: [Store, m.economy_market],
+  } as const;
   return (
     <div className="contents" data-economy-account-entry aria-busy={pending}>
-      {destination && (
-        <ShellPathLink
-          path={destination.kind === 'market' && destination.search.panel ? undefined : `/economy/${destination.kind}`}
-          href={economyHref(locale, destination)}
-          className={className}
-          aria-disabled={pending || undefined}
-          onClick={(event) => {
-            if (pending) event.preventDefault();
-          }}
-        >
-          <Icon aria-hidden="true" />
-          {wallet ? m.economy_wallet() : m.economy_market()}
-        </ShellPathLink>
-      )}
+      {destinations?.map((destination) => {
+        const [Icon, label] = entries[destination.kind];
+        return (
+          <ShellPathLink
+            key={destination.kind}
+            path={`/economy/${destination.kind}`}
+            search={destination.search}
+            href={economyHref(locale, destination)}
+            className={className}
+            aria-disabled={pending || undefined}
+            onClick={(event) => {
+              if (pending) event.preventDefault();
+            }}
+          >
+            <Icon aria-hidden="true" />
+            {label()}
+          </ShellPathLink>
+        );
+      })}
     </div>
   );
 }

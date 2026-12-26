@@ -25,7 +25,11 @@ export type MarketSearch = {
   auctionOffers?: string;
   auctionReceipts?: string;
 };
-export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
+export type InventorySearch = { items?: string; balances?: string };
+export type EconomyDestination =
+  | { kind: 'inventory'; search: InventorySearch }
+  | { kind: 'wallet'; search: WalletSearch }
+  | { kind: 'market'; search: MarketSearch };
 
 const nativeId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const transactionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,8 +75,15 @@ export function isPredictionMarketId(value: unknown): value is string {
   return isNativeEconomyId(value);
 }
 
-function cursor(value: unknown) {
+function cursor(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
+}
+
+export function inventorySearch({ items, balances }: Record<string, unknown>): InventorySearch {
+  return {
+    ...(cursor(items) ? { items } : {}),
+    ...(cursor(balances) ? { balances } : {}),
+  };
 }
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
