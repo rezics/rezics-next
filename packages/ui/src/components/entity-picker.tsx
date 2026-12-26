@@ -2,7 +2,8 @@
 
 import type { ComboboxRootActions } from '@base-ui/react/combobox';
 import { XIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { identityPeers, ShortIdentifier, shortenIdentifier } from './short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
 import { Spinner } from '@rezics/ui/shadcn/spinner';
@@ -17,7 +18,7 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 
 /** One search result: the subject's summary as the kernel returns it, with the site's own type label. */
 export interface EntityPickerSubject {
-  /** Identifies the subject to the site; the picker never shows it. */
+  /** The original key of a disclosed subject. Only show a short reference for ambiguous results. */
   id: string;
   title: string;
   /** The subject's semantic types, which choose the cover frame and its placeholder. */
@@ -95,14 +96,43 @@ function ResultCover({ subject, src, ratio }: { subject: EntityPickerSubject; sr
   );
 }
 
-function ResultText({ subject }: { subject: EntityPickerSubject }) {
-  const details = [subject.typeLabel, subject.year == null ? '' : String(subject.year)];
+export function entityPickerPeers(items: readonly EntityPickerSubject[]) {
+  return identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title, item.typeLabel, item.year],
+  );
+}
+
+function resultFacts(subject: EntityPickerSubject) {
+  return [subject.typeLabel, subject.year == null ? '' : String(subject.year)];
+}
+
+function ResultText({
+  subject,
+  peers,
+  selected = false,
+}: {
+  subject: EntityPickerSubject;
+  peers?: readonly string[] | undefined;
+  selected?: boolean;
+}) {
+  const details = resultFacts(subject);
+  const t = entityPickerMessages[uiCopyLocale(useLocale().locale)];
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 text-start">
       <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{subject.title}</span>
-      {details.some(Boolean) ? (
-        <span className="truncate text-xs text-muted-foreground">
-          <MetaLine items={details} />
+      {details.some(Boolean) || peers ? (
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+          {details.some(Boolean) && <MetaLine className="min-w-0 truncate" items={details} />}
+          {peers &&
+            (selected ? (
+              <ShortIdentifier value={subject.id} peers={peers} labels={t.reference} />
+            ) : (
+              <code dir="ltr" className="min-w-0 text-foreground wrap-anywhere">
+                {shortenIdentifier(subject.id, peers)}
+              </code>
+            ))}
         </span>
       ) : null}
     </span>
@@ -114,7 +144,7 @@ function ResultText({ subject }: { subject: EntityPickerSubject }) {
  *
  * shadcn's `combobox` filters a list it already holds; this one asks the site's search for each text, waits for a
  * pause in typing, aborts the search a newer keystroke makes stale, and shows each subject with its cover, type and
- * year. The id is only ever passed back to the site, never shown.
+ * year. Results keep their original values while the picker distinguishes namesakes.
  */
 export function EntityPicker({
   search,
@@ -136,6 +166,8 @@ export function EntityPicker({
   const selected = controlled ?? inner;
   const selectedKey = selectionKey(selected);
   const selectedTitle = selected[0]?.title ?? '';
+  const detailId = useId();
+  const [choice, setChoice] = useState<{ key: string; peers: readonly string[] | undefined } | null>(null);
   const isDisabled = !!disabled;
   const [open, setOpen] = useState(false);
   const popup = useRef<ComboboxRootActions>(null);
@@ -191,6 +223,7 @@ export function EntityPicker({
     if (modeChanged || (!multiple && selectionChanged)) {
       preserveClosingDraft.current = false;
       setText(multiple ? '' : selectedTitle);
+      setChoice((current) => (!modeChanged && current?.key === selectedKey ? current : null));
     }
     if (disabledChanged && isDisabled && open) {
       preserveClosingDraft.current = true;
@@ -277,6 +310,9 @@ export function EntityPicker({
   // Base UI restores a selected label when an empty input's item collection changes. Keep an active single-select
   // draft separate from that selected value so clearing or editing the query stays a real input state.
   const singleValue = inputText === selectedTitle ? (selected[0] ?? null) : null;
+  const selectedChoice = !multiple && singleValue && choice?.key === selectedKey ? choice : null;
+  const resultPeers = entityPickerPeers(currentResults.items);
+  const selectedPeers = entityPickerPeers(selected);
 
   // Rows in one list share a frame ratio so the covers align.
   const resultRatio = sharedRatio(currentResults.items);
@@ -327,6 +363,16 @@ export function EntityPicker({
           // Only a current, completed result may add a selection; removals and an explicit clear remain available.
           if (additions.some((subject) => !eligibleSubjects.has(subject))) return;
           if (!multiple && value[0] && !selectedIds.has(value[0].id) && !eligibleSubjects.has(value[0])) return;
+          if (!multiple && value[0]) {
+            const namesakes = identityPeers(
+              currentResults.items,
+              (item) => item.id,
+              (item) => [item.title],
+            );
+            setChoice(
+              namesakes.has(value[0].id) ? { key: selectionKey(value), peers: resultPeers.get(value[0].id) } : null,
+            );
+          }
           change(value);
         }}
         inputValue={inputText}
@@ -367,6 +413,7 @@ export function EntityPicker({
         <ComboboxInput
           ref={inputRef}
           aria-label={label}
+          aria-describedby={selectedChoice ? detailId : undefined}
           placeholder={placeholder}
           disabled={isDisabled}
           showTrigger={false}
@@ -395,7 +442,7 @@ export function EntityPicker({
                 className="min-w-0 items-start gap-3 py-2"
               >
                 <ResultCover subject={subject} src={src} ratio={resultRatio} />
-                <ResultText subject={subject} />
+                <ResultText subject={subject} peers={resultPeers.get(subject.id)} />
               </ComboboxItem>
             )}
           </ComboboxList>
@@ -435,6 +482,14 @@ export function EntityPicker({
           </div>
         </ComboboxContent>
       </Combobox>
+      {selectedChoice && singleValue && (
+        <div id={detailId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+          <MetaLine items={resultFacts(singleValue)} />
+          {selectedChoice.peers && (
+            <ShortIdentifier value={singleValue.id} peers={selectedChoice.peers} labels={t.reference} />
+          )}
+        </div>
+      )}
       {suggestedSearch && suggestedQuery && !selected.length && suggestedQuery !== inputText.trim() && (
         <Button
           type="button"
@@ -462,14 +517,19 @@ export function EntityPicker({
               {selected.map((subject) => (
                 <li key={subject.id} className="flex min-w-0 items-start gap-3 py-2">
                   <ResultCover subject={subject} src={src} ratio={selectedRatio} />
-                  <ResultText subject={subject} />
+                  <ResultText subject={subject} peers={selectedPeers.get(subject.id)} selected />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     className="ui-touch-target"
                     disabled={isDisabled}
-                    aria-label={t.remove.replace('{title}', subject.title)}
+                    aria-label={t.remove.replace(
+                      '{title}',
+                      selectedPeers.has(subject.id)
+                        ? subject.title + ' · ' + shortenIdentifier(subject.id, selectedPeers.get(subject.id))
+                        : subject.title,
+                    )}
                     onClick={() => change(selected.filter((entry) => entry.id !== subject.id))}
                   >
                     <XIcon aria-hidden="true" />

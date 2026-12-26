@@ -827,7 +827,11 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
 - Escape closes the results and aborts a pending search.
-- Each result shows a small cover, the title, and the type label and year. The `id` is passed back through `onValueChange` and never rendered. The cover is `Cover` at `xs`, so a subject with no image shows its placeholder; rows share one frame ratio so covers align. `cover` is the `Cover` summary.
+- Each result shows a small cover, the title, type and year. Only matching rows need a short reference.
+  The option is one selection target. A single selection keeps the distinguishing facts beside the field,
+  where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
+  free of identifiers. Use `entityPickerPeers` if a review needs to retain the same comparison group.
+  The cover uses `Cover` at `xs` with one frame ratio for the list.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
 - `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
   provide an explicit remove action. In multiple mode, the remove buttons return to the Tab order when the
