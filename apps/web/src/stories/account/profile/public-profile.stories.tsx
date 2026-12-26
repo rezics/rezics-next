@@ -292,10 +292,18 @@ export const ReportProfile: Story = {
     await canvas.findByRole('heading', { level: 1, name: m.reporter_status_heading() });
     const status = within(canvas.getByRole('main'));
     await expect(await status.findByText(m.reporter_status_pending(), { exact: true })).toBeVisible();
-    await expect(status.getByText(m.public_account_heading(), { exact: true })).toBeVisible();
-    await userEvent.click(status.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(status.getByText(profileReportId, { exact: true })).toBeVisible();
-    await expect(status.getByText(`account ${profileReportAccount}`, { exact: true })).toBeVisible();
+    const target = within(status.getByRole('region', { name: m.reporter_status_target() }));
+    await expect(target.getByText(m.public_account_heading())).toBeVisible();
+    await expect(target.getByText(profileReportAccount)).toBeVisible();
+    await expect(target.getByText(`@${profileReportHandle}`)).toBeVisible();
+    const withdraw = status.getByRole('button', { name: m.reporter_status_withdraw() });
+    await userEvent.click(withdraw);
+    const confirmation = await screen.findByRole('alertdialog');
+    await expect(within(confirmation).getByText(profileReportId)).toBeVisible();
+    await expect(within(confirmation).getByText(profileReportAccount)).toBeVisible();
+    await expect(within(confirmation).getByText(`@${profileReportHandle}`)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(withdraw).toHaveFocus());
     await expect(traffic.reports).toHaveLength(1);
     await expect(traffic.reporterReads).toContain('reporter');
   },
