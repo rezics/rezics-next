@@ -6,8 +6,8 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding, type SearchSortValue } from './cursor.ts';
 import type { DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
-import { HOME_ORDER_SOURCE_FIELDS } from './discovery-documents.ts';
-import { discoveryNameSort, discoveryNameSortFields, readProjectedDiscoveryHits } from './discovery-query.ts';
+import { SUBJECT_PROOF_FIELDS } from './discovery-documents.ts';
+import { discoveryDescendingIdSort, discoveryTuple, readProjectedDiscoveryHits } from './discovery-query.ts';
 import { homeOrderObservation, homeOrderTaskGroup, lockHomeOrderRead } from './home-order-lock.ts';
 import { discoveryIndexName } from './indices.ts';
 import { decode, encode } from './public-filter-codec.ts';
@@ -170,7 +170,7 @@ export function isHomeViewCursor(value: string | undefined): value is string {
   return value?.startsWith(viewCursorPrefix) === true;
 }
 
-const cursorBinding = (binding: SearchCursorBinding) => ({ ...binding, operation: 'feed.home.discovery-name-v1' });
+const cursorBinding = (binding: SearchCursorBinding) => ({ ...binding, operation: 'feed.home.discovery-id-v1' });
 
 export async function encodeHomeViewCursor(
   keys: KeyRing,
@@ -209,7 +209,7 @@ export async function decodeHomeViewCursor(
     !homeOrderObservation(`0:${id}`) ||
     typeof expiresAt !== 'number' ||
     !Number.isSafeInteger(expiresAt) ||
-    after.length !== 4
+    !discoveryTuple(after, 'id')
   )
     throw new ProblemError('invalid_cursor');
   if (token.generation !== scope.target.generation || expiresAt <= Date.now())
@@ -247,9 +247,8 @@ export function readHomeViewPage(input: {
         {
           query,
           pit: { id: view.pit },
-          _source: HOME_ORDER_SOURCE_FIELDS,
-          sort: discoveryNameSort,
-          docvalue_fields: discoveryNameSortFields,
+          _source: SUBJECT_PROOF_FIELDS,
+          sort: discoveryDescendingIdSort,
           size,
           track_total_hits: false,
           ...(after && { search_after: after }),
@@ -269,7 +268,8 @@ export function readHomeViewPage(input: {
       const index = discoveryIndexName(scope.target.prefix, scope.target.generation);
       const hits = readProjectedDiscoveryHits(response.body, registry, index, {
         size,
-        sort: 'name',
+        sort: 'id',
+        descendingId: true,
         includeMatched: false,
         ...(after && { after }),
       });

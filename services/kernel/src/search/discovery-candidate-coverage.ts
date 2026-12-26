@@ -31,7 +31,8 @@ export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): Discovery
     comparator: 'mixed-public-v1',
     filterDocument: filter,
     text: undefined,
-    sort: 'name',
+    sort: 'id',
+    descendingId: true,
     size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
     pageSize: FEED_PAGE_LIMIT,
   };

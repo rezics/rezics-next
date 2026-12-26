@@ -677,6 +677,7 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       ]);
       expect(duplicate.feedItems).toEqual(publicSecond.feedItems);
       expect(duplicate.asOf).toBe(publicFirst.asOf);
+      expect(publicFirst.feedItems[0]!.key.id > publicSecond.feedItems[0]!.key.id).toBe(true);
       expect(new Set([...publicFirst.feedItems, ...publicSecond.feedItems].map(({ key }) => key.id)).size).toBe(2);
       for (const item of [...publicFirst.feedItems, ...publicSecond.feedItems]) {
         expect(item.source).toBe('discovery');
@@ -747,6 +748,7 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
     const publicFirst = await page(undefined, 'home', 1, undefined, false);
     expect(publicFirst.next).toBeString();
     const publicSecond = await page(undefined, 'home', 1, publicFirst.next!, false);
+    expect(publicFirst.feedItems[0]!.key.id > publicSecond.feedItems[0]!.key.id).toBe(true);
     expect(new Set([...publicFirst.feedItems, ...publicSecond.feedItems].map(({ key }) => key.id)).size).toBe(2);
     for (const item of [...publicFirst.feedItems, ...publicSecond.feedItems]) {
       expect(item.source).toBe('discovery');

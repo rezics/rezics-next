@@ -375,7 +375,8 @@ export function createNativeFeedPorts(
               ...hitLanguagePreferences(input.languages),
               ...(!input.global && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
-              ...(signed && { descriptions: true, sort: 'id' as const }),
+              ...(signed && { descriptions: true }),
+              ...((signed || input.publishedHomeOrder) && { sort: 'id' as const }),
               ...(focus && { text: readFeedFocus(focus) }),
               ...(!signed && input.cursor ? { cursor: input.cursor } : {}),
             };
