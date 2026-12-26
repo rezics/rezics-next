@@ -13,11 +13,9 @@ import { createCatalogueResponseAdapter, searchResponse, type SearchHttpResponse
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
 import {
   facetPreviewProblem,
-  facetPreviewRequestSchema,
   facetPreviewResponseSchema,
   facetRequestSchema,
   facetResponse,
-  searchTextSchema,
   selectFacetPreview,
   type FacetPreviewResponse,
 } from './facets.ts';
@@ -64,13 +62,18 @@ import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../
 import { admitAnonymousGroups, admitGroup, PlatformClosedError } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
-import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
+import type { OpenAPIV3 } from 'openapi-types';
+import {
+  checkSearchFields,
+  searchRequestBody,
+  searchRequestSchema,
+  type SearchRequestFields,
+} from './search-request.ts';
 import type { FacetRequest } from '../facets.ts';
-import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
 import { systemClock, type KernelClock } from '../../clock.ts';
 import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
-import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
+import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
 import {
   bookSessionAvailable,
@@ -84,12 +87,7 @@ import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './pub
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
-import {
-  geoClusterPageSchema,
-  geoQueryBody,
-  geoScopedClusterRequestSchema,
-  validateGeoScopedClusterRequest,
-} from '../../geo/http-schema.ts';
+import { geoClusterPageSchema, validateGeoScopedClusterRequest } from '../../geo/http-schema.ts';
 
 type SearchServiceImplementation = ReturnType<typeof createSearchService>;
 export type SearchRouteTransport = ReturnType<typeof createApp>;
@@ -98,24 +96,6 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
-const searchGeoBody = t.Object(
-  {
-    window: t.Union([
-      ...geoQueryBody.properties.window.anyOf,
-      t.Object({ kind: t.Literal('administrativeArea'), subjectId: t.String({ format: 'uuid' }) }, object),
-    ]),
-  },
-  object,
-);
-const geoClusterSearchFields = new Set([
-  'geo',
-  'geoClusters',
-  'filter',
-  'text',
-  'sort',
-  'languages',
-  'spoilerThreshold',
-]);
 const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
@@ -345,87 +325,7 @@ export function searchRoutes<App>(
     .post(
       customMethod('/v1/subjects', 'search'),
       {
-        body: t.Object(
-          {
-            prepareShare: t.Optional(t.Boolean()),
-            facetPreview: t.Optional(facetPreviewRequestSchema),
-            representation: t.Optional(t.Union([t.Literal('discovery-v1'), t.Literal('release-groups-v1')])),
-            kindPage: t.Optional(
-              t.Object(
-                {
-                  limit: t.Integer({ minimum: 1, maximum: 8 }),
-                  metadataOnly: t.Optional(t.Literal(true)),
-                  cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-                },
-                object,
-              ),
-            ),
-            kindCountLeaf: t.Optional(t.Integer({ minimum: 0 })),
-            collectionDirectory: t.Optional(
-              t.Object(
-                {
-                  presentationKind: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
-                  curator: t.Optional(
-                    t.String({
-                      format: 'uuid',
-                      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-                    }),
-                  ),
-                  subject: t.Optional(
-                    t.String({
-                      format: 'uuid',
-                      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-                    }),
-                  ),
-                  order: t.Union([t.Literal('recent'), t.Literal('popular')]),
-                },
-                object,
-              ),
-            ),
-            text: t.Optional(searchTextSchema),
-            textField: t.Optional(t.Literal('credited_creator')),
-            creditQualifiers: t.Optional(
-              t.Array(
-                t.Object(
-                  {
-                    property: t.String({ minLength: 1, maxLength: 256 }),
-                    value: t.String({ minLength: 1, maxLength: 256 }),
-                  },
-                  object,
-                ),
-                { minItems: 1, maxItems: 4 },
-              ),
-            ),
-            filter: t.Optional(t.Any()),
-            geo: t.Optional(searchGeoBody),
-            geoClusters: t.Optional(geoScopedClusterRequestSchema),
-            population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, object)),
-            spoilerThreshold: t.Optional(t.Integer({ minimum: 0, maximum: 2 })),
-            sort: t.Optional(
-              t.Union([
-                t.Literal('relevance'),
-                t.Literal('name'),
-                t.Literal('id'),
-                t.Literal('collections'),
-                t.Literal('rating'),
-                t.Literal('distance'),
-              ]),
-            ),
-            limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
-            cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            work: t.Optional(t.String({ format: 'uuid' })),
-            childCursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            kindCursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            descriptions: t.Optional(t.Boolean()),
-            languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
-            properties: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 4 })),
-            emptyRecovery: t.Optional(
-              t.Literal(false, { description: 'Omit supplemental recovery for an empty result.' }),
-            ),
-            emptyRecoveryActions: EmptyRecoveryActionsSchema,
-          },
-          object,
-        ),
+        body: searchRequestBody,
         response: {
           200: subjectSearchResponse(),
           400: problemSchema('invalid_request'),
@@ -441,6 +341,10 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.search',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: searchRequestSchema as unknown as OpenAPIV3.SchemaObject } },
+          },
           [requiresNativeAdmission]: true,
           'x-exposure': 'public',
           'x-action': 'subject:read',
@@ -449,14 +353,8 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({
-        body: { emptyRecovery: recoveryPreference, facetPreview, ...body },
-        authorize,
-        admission,
-        job,
-        actor,
-        set,
-      }) => {
+      async ({ body: input, authorize, admission, job, actor, set }) => {
+        const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
           const discoveryPage = 'hits' in page;
@@ -514,11 +412,7 @@ export function searchRoutes<App>(
             if (geoClusters !== undefined) {
               if (body.geo === undefined)
                 throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'required' }] });
-              const unsupported = Object.keys(body).find((key) => !geoClusterSearchFields.has(key));
-              if (unsupported !== undefined)
-                throw new ProblemError('unsupported_query', {
-                  errors: [{ pointer: `/${unsupported}`, code: 'unsupported' }],
-                });
+              checkSearchFields(input);
               validateGeoScopedClusterRequest(geoClusters);
             } else if (
               body.representation !== undefined ||
@@ -553,32 +447,13 @@ export function searchRoutes<App>(
           if (bookOpening) {
             if (!groupsOpened) await openBook();
           } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
-          if (
-            body.kindPage?.metadataOnly &&
-            (body.representation !== 'discovery-v1' ||
-              Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key)))
-          )
-            throw new ProblemError('invalid_request', {
-              errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }],
-            });
-          // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
-          if (
-            body.representation !== 'discovery-v1' &&
-            (body.textField !== undefined || body.creditQualifiers !== undefined)
-          )
-            throw new ProblemError('unsupported_query', {
-              errors: [
-                { pointer: body.textField === undefined ? '/creditQualifiers' : '/textField', code: 'unsupported' },
-              ],
-            });
+          if (geoClusters === undefined) checkSearchFields(input);
           if (
             body.population !== undefined ||
             body.representation === 'discovery-v1' ||
             (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
           )
             set.headers['cache-control'] = 'private, no-store';
-          if (body.representation === 'discovery-v1' && body.population !== undefined)
-            throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
           const needsAdvanced =
             bookOpening ||
             (!publicBook &&
@@ -1110,10 +985,6 @@ export function searchRoutes<App>(
               }))
             )
               throw new ProblemError('forbidden');
-            if (body.kindPage !== undefined || body.kindCountLeaf !== undefined)
-              throw new ProblemError('invalid_request', {
-                errors: [{ pointer: '/representation', code: 'invalid_format' }],
-              });
             if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const realmAccess = body.population ? routeAccess() : undefined;
             if (body.population && !realmAccess)
@@ -1174,24 +1045,12 @@ export function searchRoutes<App>(
               throw new ProblemError('forbidden');
             const releaseGroups = search?.releaseGroups;
             if (!releaseGroups) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            if (
-              body.population !== undefined ||
-              body.kindPage !== undefined ||
-              body.kindCountLeaf !== undefined ||
-              body.kindCursor !== undefined
-            )
-              throw new ProblemError('unsupported_query', {
-                errors: [{ pointer: '/representation', code: 'unsupported' }],
-              });
             const active = await activeRelease(pool);
             const page = await searchHttpExecute(nativeBody, () =>
-              releaseGroups(
-                searchHttpPrincipal(actor),
-                nativeBody as GroupedReleaseSearchRequest,
-                clock().getTime(),
-                active,
-                { deadline: job.deadline, complete: async () => {} },
-              ),
+              releaseGroups(searchHttpPrincipal(actor), nativeBody, clock().getTime(), active, {
+                deadline: job.deadline,
+                complete: async () => {},
+              }),
             );
             await trending.submitted(actor, body);
             return releaseResponse(

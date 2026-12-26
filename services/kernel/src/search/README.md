@@ -347,6 +347,11 @@ their response definitions and adapters in `http/{catalogue,releases,facets,sugg
 admits and dispatches requests. Family changes belong in their module. Shared envelope or route changes must name
 an after dependency on their current owner.
 
+[Search request schemas](http/search-request.ts) define the SDK and OpenAPI variants for Subject pages, mixed
+Discovery, grouped releases, release children and map clusters. The route validates field syntax at ingress
+and checks the selected mode's fields after its access gate. A release group page takes `cursor`. A child page
+takes `work` and optionally `childCursor`. Sending either child field to a Subject or Discovery search fails.
+
 The mounted Search host retains query execution and reader/cursor lifetimes; `search-regions/results.tsx` receives
 the admitted page, continuation permission, recovery callbacks and current personal-action renderer as bounded props.
 
@@ -3806,8 +3811,8 @@ late native final completion. These unit cases remain authored UNRUN.
 ## Query sharing
 
 `POST /v1/subjects:search` with `prepareShare:true` returns a preparation projection after the ordinary execution,
-including current native admission and existing Search grants. Portable preparation uses `discovery-v1`; compatibility
-representations return a disabled action rather than widening their implicit result-kind population. It never writes a share document. The returned
+including current native admission and existing Search grants. Portable preparation uses `discovery-v1`.
+Subject and grouped release searches disable sharing to preserve their selected result population. It never writes a share document. The returned
 `parameters` uses the existing localized Search URL; opening it executes the complete predicate again under the
 recipient. Labels are explanatory language-tagged released metadata, never authority. The canonical document
 preserves raw text, Boolean branches, language preference order and ordering. Only explicit text/filter/languages/sort
