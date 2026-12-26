@@ -2,26 +2,28 @@ import { errors, type Page } from 'playwright';
 
 type Surface = { present: boolean; exposed: boolean };
 type CollectionSurfaces = { row: Surface; description: Surface; next: Surface };
-type PageShow = { path: string; trusted: boolean; persisted: boolean };
+type Transition = { path: string; trusted: boolean; persisted: boolean };
 type Restore = {
   documentToken: string;
-  event: PageShow;
+  event: Transition;
   atEvent: CollectionSurfaces;
   firstFrame?: CollectionSurfaces;
   afterFirstPaint?: CollectionSurfaces;
+  laterExposure?: CollectionSurfaces;
 };
 type BackVerdict = 'restore not confirmed' | 'stale presentation' | 'render observation incomplete' | 'clear';
 type Observation = {
   token: string;
   initialPath: string;
-  event: PageShow | null;
+  event: Transition | null;
   settledOverview: boolean;
   surfaces: CollectionSurfaces;
   notRestoredReasons: unknown;
 };
 type BrowserProbe = {
-  observe(): Observation;
+  observe(originalPath?: string): Observation;
   restored(token: string): Restore | null;
+  departure(token: string): Transition | null;
 };
 
 declare global {
@@ -40,7 +42,7 @@ export function installProfileCollectionProbe(
     const path = () => location.pathname + location.search + location.hash;
     const initialPath = path();
     const keyFor = (id: string) => 'rezics-18c-restore:' + id;
-    let lastEvent: PageShow | null = null;
+    let lastEvent: Transition | null = null;
     const surface = (nodes: Element[]): Surface => ({
       present: nodes.length > 0,
       exposed: nodes.some((node) => {
@@ -68,6 +70,17 @@ export function installProfileCollectionProbe(
       };
     };
 
+    const namedPath = new URL(profileHref).pathname + '/collections';
+    let frame: number | undefined;
+    window.addEventListener('pagehide', (event) => {
+      if (!event.isTrusted) return;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (lastEvent?.persisted) return;
+      sessionStorage.setItem(
+        keyFor(token) + ':hide',
+        JSON.stringify({ path: path(), trusted: event.isTrusted, persisted: event.persisted }),
+      );
+    });
     window.addEventListener('pageshow', (event) => {
       if (!event.isTrusted) return;
       lastEvent = { path: path(), trusted: event.isTrusted, persisted: event.persisted };
@@ -76,17 +89,27 @@ export function installProfileCollectionProbe(
       // Keep the original event and frame observations if the app redirects after restoration.
       const retain = () => sessionStorage.setItem(keyFor(token), JSON.stringify(restored));
       retain();
-      requestAnimationFrame(() => {
-        restored.firstFrame = snapshot();
-        retain();
-        requestAnimationFrame(() => {
-          restored.afterFirstPaint = snapshot();
+      // A slow reread can flash stale content between the first paint and the settled overview.
+      const sample = () => {
+        const surfaces = snapshot();
+        if (!restored.firstFrame) {
+          restored.firstFrame = surfaces;
           retain();
-        });
-      });
+        } else if (!restored.afterFirstPaint) {
+          restored.afterFirstPaint = surfaces;
+          retain();
+        } else if (Object.values(surfaces).some((surface) => surface.exposed)) {
+          restored.laterExposure = surfaces;
+          retain();
+          return;
+        }
+        frame = requestAnimationFrame(sample);
+      };
+      frame = requestAnimationFrame(sample);
     });
     window.__profileCollectionRestore = {
-      observe() {
+      observe(originalPath = initialPath) {
+        const expectedOverview = originalPath === namedPath ? profileHref + '?viewUnavailable=1' : profileHref;
         const navigation = performance.getEntriesByType('navigation')[0] as
           | (PerformanceNavigationTiming & { notRestoredReasons?: { toJSON(): unknown } | null })
           | undefined;
@@ -95,7 +118,7 @@ export function installProfileCollectionProbe(
           initialPath,
           event: lastEvent,
           settledOverview:
-            location.href === profileHref &&
+            location.href === expectedOverview &&
             document.documentElement.hasAttribute('data-hydrated') &&
             surface(
               Array.from(document.querySelectorAll('h1')).filter((node) => node.textContent?.trim() === profileName),
@@ -103,6 +126,10 @@ export function installProfileCollectionProbe(
           surfaces: snapshot(),
           notRestoredReasons: navigation?.notRestoredReasons?.toJSON() ?? null,
         };
+      },
+      departure(id) {
+        const retained = sessionStorage.getItem(keyFor(id) + ':hide');
+        return retained === null ? null : (JSON.parse(retained) as Transition);
       },
       restored(id) {
         const retained = sessionStorage.getItem(keyFor(id));
@@ -130,13 +157,13 @@ export async function observeProfileCollectionBack(page: Page, original: Observa
     const deadline = performance.now() + 15_000;
     await page
       .waitForFunction(
-        (token) => {
+        ({ token, initialPath }) => {
           const probe = window.__profileCollectionRestore;
-          const current = probe?.observe();
+          const current = probe?.observe(initialPath);
           if (!current?.settledOverview || !current.event) return false;
           return current.token !== token || !!probe?.restored(token)?.afterFirstPaint;
         },
-        original.token,
+        original,
         { polling: 100, timeout: 15_000 },
       )
       .catch((error: unknown) => {
@@ -151,10 +178,14 @@ export async function observeProfileCollectionBack(page: Page, original: Observa
 }
 
 async function assessBack(page: Page, original: Observation, readPending: () => boolean, exclusions: string[]) {
-  const { current, restore } = await page.evaluate((token) => {
+  const { current, restore, departure } = await page.evaluate(({ token, initialPath }) => {
     const probe = window.__profileCollectionRestore;
-    return { current: probe?.observe() ?? null, restore: probe?.restored(token) ?? null };
-  }, original.token);
+    return {
+      current: probe?.observe(initialPath) ?? null,
+      restore: probe?.restored(token) ?? null,
+      departure: probe?.departure(token) ?? null,
+    };
+  }, original);
   const confirmed =
     restore?.documentToken === original.token &&
     restore.event.trusted &&
@@ -165,7 +196,12 @@ async function assessBack(page: Page, original: Observation, readPending: () => 
   const rereadPending = readPending();
   let verdict: BackVerdict = 'restore not confirmed';
   if (confirmed) {
-    if (exposed(restore.firstFrame) || exposed(restore.afterFirstPaint) || exposed(current?.surfaces))
+    if (
+      exposed(restore.firstFrame) ||
+      exposed(restore.afterFirstPaint) ||
+      restore.laterExposure ||
+      exposed(current?.surfaces)
+    )
       verdict = 'stale presentation';
     else if (
       restore.firstFrame &&
@@ -177,5 +213,5 @@ async function assessBack(page: Page, original: Observation, readPending: () => 
       verdict = 'clear';
     else verdict = 'render observation incomplete';
   }
-  return { original, returnedUrl: page.url(), current, restore, exclusions, rereadPending, verdict };
+  return { original, returnedUrl: page.url(), current, departure, restore, exclusions, rereadPending, verdict };
 }
