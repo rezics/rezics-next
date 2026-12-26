@@ -697,7 +697,8 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'thread.create',
-          description: 'Create a published, draft, or protected thread and opening post.',
+          description:
+            'Create a thread and opening post. Publishing as another account requires a grant and a public discussion.',
           'x-authority-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
@@ -918,7 +919,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'post.create',
-          description: 'Create a published, draft, or protected post within an existing thread.',
+          description: 'Reply to a thread. Publishing as another account requires a grant and a public discussion.',
           'x-authority-resource-types': ['content.thread'],
           'x-exposure': 'public',
           'x-action': 'post:create',

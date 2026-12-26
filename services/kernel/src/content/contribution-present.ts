@@ -13,7 +13,7 @@ type Attributed<T> = T extends { readonly authorId: string }
   ? Omit<T, 'authorId'> & {
       readonly authorId?: string;
       readonly attribution: ContributionAttribution;
-      readonly parent?: { readonly postId: string; readonly attribution: ContributionAttribution };
+      readonly parent?: Readonly<{ postId: string; attribution: ContributionAttribution; publishedByDelegate?: true }>;
     }
   : T;
 
@@ -29,7 +29,13 @@ export function presentContributedPost(
   const attribution = identities.get(post.authorId) ?? null;
   const parentContext =
     parent?.availability === 'available' && parent.id === post.parentId
-      ? { parent: { postId: parent.id, attribution: identities.get(parent.authorId) ?? null } }
+      ? {
+          parent: {
+            postId: parent.id,
+            attribution: identities.get(parent.authorId) ?? null,
+            ...(parent.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
+          },
+        }
       : {};
   const { authorId, ...retained } = post;
   return contributionDeleted(attribution)

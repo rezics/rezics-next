@@ -667,6 +667,18 @@ the exact DER batch attestation certificate of external, non-exportable, user-ve
 An empty trust list disables enrollment. Every subsequent hardware proof checks current trust. Either key can
 sign in and approve a sensitive action alongside the approver proof. Recovery requires the registered spare.
 
+## Automated publishing credentials
+
+The host installs `rezics-publisher` as a fixed first-party key sign-in profile. Its
+[scope ceiling](../../packages/auth-contract/src/publishing.ts) includes grant lookup and private claim
+plus discussion reads, participation and creation. Authentication requires an automated Actor, a
+dedicated registered ES256 key naming its current operator relation version, and exactly that scope set.
+The normal credential stage, approval, apply and destructive-change barriers own enrollment and removal.
+Auth validates the public thumbprint on enrollment and rechecks the operator version when creating a session.
+Transfer revokes sessions. A publisher key cannot sign in to another client. The profile cannot issue a
+`requested_by` bearer. The [publishing grant](../../docs/accounts.md#shared-publishing) is evaluated
+separately by Access for each selected command. See [deployment setup](../../packages/client/README.md#automated-publisher-setup).
+
 ## Passkeys and credential freshness
 
 Decision: admit discoverable authentication options at the plugin HTTP boundary using the pinned producer's

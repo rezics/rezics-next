@@ -95,6 +95,15 @@ and build through the supported check route.
 
 Decision: Library Loans are public at `library/loans-current.tsx`, `library/loans-query.ts` and `library/loans-actions.ts`. The `/library/loans` route imports those entries with Web `session/guard.ts`, `shell/head.ts` and `shell/head-context.ts`. Loans consume Web `kernel/exposure.ts`, `kernel/query.ts`, `kernel/platform-closed.ts`, `session/query.ts`, `shell/page-heading.tsx` and Search `features/pages/shared.tsx`.
 
+## Publishing for another account
+
+Register the mounted `publishing_grant:manage` and `publishing_grant:read` actions for the website.
+The automation client alone requests `publishing_grant:claim`. Existing sessions need a new
+sign-in to acquire the new scopes. The [Settings journey](src/settings/README.md#publishing-access)
+uses same-origin, session-bound requests. A selected author travels with the original creation
+command, including its retry. The public byline uses only the owner and the native
+`publishedByDelegate` marker.
+
 ## Workspace typing
 
 Decision: `bun run typecheck` compiles both `tsconfig.json` (product with Worker globals) and

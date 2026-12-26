@@ -573,6 +573,15 @@ function NewThreadEditor({
                     initialKey={origin.idempotencyKey}
                     {...(initialStep ? { initialBody: initialStep } : {})}
                     titleRequired
+                    publishingSupported={
+                      !review &&
+                      !question &&
+                      !primarySubject &&
+                      bound &&
+                      admitted &&
+                      (placeId === PAGE_GLOBAL_CONTEXT || board.visibility === 'public')
+                    }
+                    publishingRestricted={!!discussionSubjectIds.length || mode !== null}
                     renderTitleSuggestions={
                       !review && editable && admitted
                         ? (title, focusTitle) => (
@@ -638,6 +647,7 @@ function NewThreadEditor({
                       body,
                       idempotencyKey: key,
                       mediaIds,
+                      publishingAs,
                       submissionContext: originalContext,
                     }) => {
                       if (!lifetime.isCurrent(ticket) || !originalContext)
@@ -654,12 +664,25 @@ function NewThreadEditor({
                           body,
                           idempotencyKey: key,
                           ...originalContext,
+                          ...(publishingAs ? { publishingAs } : {}),
                           ...(mediaIds.length > 0 ? { mediaIds } : {}),
                         },
                         headers: { 'X-CSRF-Token': lifetime.csrfToken },
                         fetch: draftFetch(body),
                       });
                       if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                      if (
+                        result.ok &&
+                        publishingAs &&
+                        (result.thread.availability !== 'available' ||
+                          result.thread.authorId !== publishingAs.accountId ||
+                          result.thread.placeId !== placeId ||
+                          result.thread.visibility !== 'published' ||
+                          result.thread.firstPost.availability !== 'available' ||
+                          result.thread.firstPost.authorId !== publishingAs.accountId ||
+                          !result.thread.firstPost.publishedByDelegate)
+                      )
+                        return { ok: false as const, reason: 'unavailable' as const };
                       if (result.ok && draft) {
                         const thread = result.thread;
                         const post = thread.firstPost;

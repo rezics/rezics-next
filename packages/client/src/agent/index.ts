@@ -1,3 +1,5 @@
+import type { PublishingAs } from '@rezics/access';
+import { publishingTools } from './publishing.ts';
 import { benchmarkTools } from './benchmarks.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
@@ -9,7 +11,15 @@ import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool
 
 export { AgentError, type AgentOptions };
 
-export const agentTopics = ['api', 'subjects', 'benchmarks', 'conversations', 'knowledge', 'feeds'] as const;
+export const agentTopics = [
+  'api',
+  'subjects',
+  'benchmarks',
+  'conversations',
+  'knowledge',
+  'feeds',
+  'publishing',
+] as const;
 
 export interface Guide {
   topic: string;
@@ -19,6 +29,8 @@ export interface Guide {
   read: () => Promise<string>;
 }
 export interface RezicsAgentOptions extends AgentOptions {
+  /** Host-selected author and grant. A model cannot select or issue a grant. */
+  publishingAs?: PublishingAs;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
   /** An optional host allowlist further restricts domain tools. Local guides remain available. */
@@ -64,6 +76,7 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
           'local',
         ),
       );
+    if (enabled('publishing') && options.publishingAs) tools.push(...publishingTools(context, options.publishingAs));
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (enabled('subjects')) tools.push(...subjectTools(context));
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));

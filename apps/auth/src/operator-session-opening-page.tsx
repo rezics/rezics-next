@@ -1,3 +1,4 @@
+import { PublisherKeys } from './publisher-keys';
 import { OperatedIdentity, OpeningIdentities } from './operated-identity';
 import { operatorWebsiteHref } from './operator-opening-navigation';
 import { operatorOpeningSelection } from '@rezics/auth-contract';
@@ -691,6 +692,13 @@ function OpeningReview({
         ) : null}
         {accountId && !terminal ? (
           <div className="flex flex-wrap items-center gap-4">
+            {metadata && !busy && status !== 'step-up' && (
+              <PublisherKeys
+                subjectId={metadata.subject.id}
+                operatorId={metadata.operator.id}
+                accountId={metadata.viewer.accountId}
+              />
+            )}
             {attempt && status === 'step-up' ? (
               <Button id="opening-authenticate" disabled={busy} onClick={() => stepUp()}>
                 {m.auth_opening_authenticate()}

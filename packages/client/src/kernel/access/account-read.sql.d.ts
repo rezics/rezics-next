@@ -13,6 +13,7 @@ export type Row = {
     biography: string | null;
     state: "pending" | "active" | "suspended" | "deleted";
     operatorAccountId: string | null;
+    operatorVersion: string;
     controllerId: string | null;
     birthDate: string | null;
     contentPreferences: Record<string, Json>;
@@ -24,8 +25,8 @@ export type Row = {
     transactionId: string;
 };
 export type QueryError = import("reylo").PostgresQueryError<{}>;
-export declare const sql: "SELECT route, account_id AS \"accountId\", kind, handle, display_name AS \"displayName\",\n       avatar_url AS \"avatarUrl\", biography, state, operator_account_id AS \"operatorAccountId\",\n       controller_id AS \"controllerId\", to_char(birth_date, 'YYYY-MM-DD') AS \"birthDate\",\n       content_preferences AS \"contentPreferences\", suspension_reason AS \"suspensionReason\",\n       minimum_authn_epoch::text AS \"minimumAuthnEpoch\", authn_fenced AS fenced,\n       (extract(epoch FROM created_at) * 1000)::double precision AS \"createdAt\",\n       rate_tier AS \"rateTier\", transaction_id AS \"transactionId\"\nFROM access.account\nWHERE route = $1 AND account_id = $2;";
-export declare const raw: "SELECT route, account_id AS \"accountId\", kind, handle, display_name AS \"displayName\",\n       avatar_url AS \"avatarUrl\", biography, state, operator_account_id AS \"operatorAccountId\",\n       controller_id AS \"controllerId\", to_char(birth_date, 'YYYY-MM-DD') AS \"birthDate\",\n       content_preferences AS \"contentPreferences\", suspension_reason AS \"suspensionReason\",\n       minimum_authn_epoch::text AS \"minimumAuthnEpoch\", authn_fenced AS fenced,\n       (extract(epoch FROM created_at) * 1000)::double precision AS \"createdAt\",\n       rate_tier AS \"rateTier\", transaction_id AS \"transactionId\"\nFROM access.account\nWHERE route = :route AND account_id = :account_id;\n";
+export declare const sql: "SELECT route, account_id AS \"accountId\", kind, handle, display_name AS \"displayName\",\n       avatar_url AS \"avatarUrl\", biography, state, operator_account_id AS \"operatorAccountId\",\n       operator_relation_version::text AS \"operatorVersion\", controller_id AS \"controllerId\", to_char(birth_date, 'YYYY-MM-DD') AS \"birthDate\",\n       content_preferences AS \"contentPreferences\", suspension_reason AS \"suspensionReason\",\n       minimum_authn_epoch::text AS \"minimumAuthnEpoch\", authn_fenced AS fenced,\n       (extract(epoch FROM created_at) * 1000)::double precision AS \"createdAt\",\n       rate_tier AS \"rateTier\", transaction_id AS \"transactionId\"\nFROM access.account\nWHERE route = $1 AND account_id = $2;";
+export declare const raw: "SELECT route, account_id AS \"accountId\", kind, handle, display_name AS \"displayName\",\n       avatar_url AS \"avatarUrl\", biography, state, operator_account_id AS \"operatorAccountId\",\n       operator_relation_version::text AS \"operatorVersion\", controller_id AS \"controllerId\", to_char(birth_date, 'YYYY-MM-DD') AS \"birthDate\",\n       content_preferences AS \"contentPreferences\", suspension_reason AS \"suspensionReason\",\n       minimum_authn_epoch::text AS \"minimumAuthnEpoch\", authn_fenced AS fenced,\n       (extract(epoch FROM created_at) * 1000)::double precision AS \"createdAt\",\n       rate_tier AS \"rateTier\", transaction_id AS \"transactionId\"\nFROM access.account\nWHERE route = :route AND account_id = :account_id;\n";
 export declare const params: readonly ["route", "account_id"];
 export interface StandardQuery {
     readonly query: {
@@ -55,6 +56,9 @@ export interface StandardQuery {
             decode(value: string): "pending" | "active" | "suspended" | "deleted";
         }, {
             readonly name: "operatorAccountId";
+            decode(value: string): string;
+        }, {
+            readonly name: "operatorVersion";
             decode(value: string): string;
         }, {
             readonly name: "controllerId";
@@ -90,7 +94,7 @@ export interface StandardQuery {
  * ```sql
  * SELECT route, account_id AS "accountId", kind, handle, display_name AS "displayName",
  *        avatar_url AS "avatarUrl", biography, state, operator_account_id AS "operatorAccountId",
- *        controller_id AS "controllerId", to_char(birth_date, 'YYYY-MM-DD') AS "birthDate",
+ *        operator_relation_version::text AS "operatorVersion", controller_id AS "controllerId", to_char(birth_date, 'YYYY-MM-DD') AS "birthDate",
  *        content_preferences AS "contentPreferences", suspension_reason AS "suspensionReason",
  *        minimum_authn_epoch::text AS "minimumAuthnEpoch", authn_fenced AS fenced,
  *        (extract(epoch FROM created_at) * 1000)::double precision AS "createdAt",
@@ -114,6 +118,7 @@ declare const accountRead: Query<{
     biography: string | null;
     state: "pending" | "active" | "suspended" | "deleted";
     operatorAccountId: string | null;
+    operatorVersion: string;
     controllerId: string | null;
     birthDate: string | null;
     contentPreferences: Record<string, Json>;
@@ -128,7 +133,7 @@ declare const accountRead: Query<{
      * ```sql
      * SELECT route, account_id AS "accountId", kind, handle, display_name AS "displayName",
      *        avatar_url AS "avatarUrl", biography, state, operator_account_id AS "operatorAccountId",
-     *        controller_id AS "controllerId", to_char(birth_date, 'YYYY-MM-DD') AS "birthDate",
+     *        operator_relation_version::text AS "operatorVersion", controller_id AS "controllerId", to_char(birth_date, 'YYYY-MM-DD') AS "birthDate",
      *        content_preferences AS "contentPreferences", suspension_reason AS "suspensionReason",
      *        minimum_authn_epoch::text AS "minimumAuthnEpoch", authn_fenced AS fenced,
      *        (extract(epoch FROM created_at) * 1000)::double precision AS "createdAt",

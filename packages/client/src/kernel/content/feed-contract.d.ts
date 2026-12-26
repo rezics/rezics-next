@@ -68,6 +68,7 @@ export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
 export type FeedContentSummary = {
     photos?: readonly FeedPostPhoto[];
     author?: FeedAuthor;
+    publishedByDelegate?: true;
     excerpt?: string;
     reviewContext?: FeedReviewContext;
     conversationActivity?: FeedConversationActivity;

@@ -168,6 +168,24 @@ requires an explicit reload and a new review before another deletion. Reload rea
 never resends a command. [Transport scenarios](../../tests/settings-game-saves.test.ts) and the
 [Account interactions](../stories/account/security/game-saves.stories.tsx) cover these controls.
 
+## Publishing access
+
+The signed-in account opens `#publishing` to issue and revoke grants and inspect private
+invitations. See [Publish for another account](../../../../docs/products/community/posts.md#publish-for-another-account).
+Grant management always targets the current session. An exact private reference can open
+an invitation for that viewer. Store only the explicitly saved reference and display
+name in that account’s browser storage. Recheck the native grant when choosing an author.
+General Settings visits and authors with no saved invitation need no recipient lookup.
+
+A Telegram connection starts at `/{locale}/settings#publishing?bot={actorId}&pairing={challenge}`.
+Keep both values in the fragment, remove it on entry and carry only `#publishing` through sign-in.
+An anonymous document may keep the fragment in this tab for one return within 15 minutes.
+When the automated account has a public SoftwareApplication Subject, link to its entry
+from the review. Only the public verified flag can label that link as a verified identity.
+Verify the exact automated Actor and operator in a separate review. Bind creation to that
+operator and the original pairing challenge. The connection stays pending until the bot
+claims the submitted reference. Direct grants start immediately.
+
 ## Settings capabilities
 
 Search settings exposes the Search owner's browser preference for query operators. It defaults to enabled

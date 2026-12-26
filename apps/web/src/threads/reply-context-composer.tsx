@@ -32,6 +32,7 @@ export function ThreadReplyComposer({
   initialKey: string;
   initialBody?: import('@rezics/document').DocumentSnapshot;
   canSubmit?: boolean;
+  publishingSupported?: boolean;
   suspendedReply?: boolean;
   canStart?: boolean;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;

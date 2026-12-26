@@ -251,6 +251,9 @@ export declare function EVENT_TYPES(): Readonly<{
         role: import("typebox").TString;
         valid: import("typebox").TString;
     }>;
+    readonly 'com.rezics.access.assignment.claim.v1': import("typebox").TObject<{
+        requestedBy: import("typebox").TString;
+    }>;
     readonly 'com.rezics.access.assignment.create.v1': import("typebox").TObject<{
         requestedBy: import("typebox").TString;
     }>;

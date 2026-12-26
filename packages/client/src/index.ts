@@ -1,3 +1,10 @@
+export type {
+  PublishingAction,
+  PublishingAs,
+  PublishingGrant,
+  PublishingGrantInput,
+  PublishingRecipient,
+} from '@rezics/access';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 export type {
   AssetWorkspacePage,

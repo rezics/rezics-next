@@ -24,6 +24,7 @@ export type NoticeTarget = Readonly<{
     state: 'available' | 'withheld';
     threadId: string | null;
     postId: string | null;
+    publishedByDelegate?: true;
     boardId: string | null;
     threadTitle: string | null;
     boardTitle: string | null;

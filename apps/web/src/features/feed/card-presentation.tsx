@@ -370,6 +370,9 @@ export function FeedCardParentContext({
             )}
           </span>
         ) : null}
+        {'publishedByDelegate' in parent && parent.publishedByDelegate === true && (
+          <span>{m.publishing_byline({}, options)}</span>
+        )}
         <LanguageTag lang={parent.language} locale={locale} />
       </span>
       {passage && parent.spoiler ? (

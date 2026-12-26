@@ -48,6 +48,7 @@ function row(kind: 'board' | 'thread' | 'post', overrides: Partial<Row> = {}): R
     board_id: null,
     parent_id: null,
     author_id: null,
+    published_by_delegate: kind !== 'board',
     head_id: null,
     first_post_id: null,
     title: null,
@@ -70,6 +71,13 @@ function row(kind: 'board' | 'thread' | 'post', overrides: Partial<Row> = {}): R
     decision_id: null,
     revision_restriction: null,
     revision_restriction_decision_id: null,
+    publication_place_id: kind === 'thread' ? realm : null,
+    question: kind === 'thread' ? false : null,
+    published_at: kind === 'thread' ? at : null,
+    review_tag_ids: null,
+    platform_review_tag_ids: null,
+    translations: null,
+    translation_body: null,
   };
   if (kind === 'board') Object.assign(base, { title: 'Board', board_purpose: 'discussion' });
   if (kind === 'thread')

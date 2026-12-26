@@ -1684,6 +1684,7 @@ export declare function communityRoutes(app: ReturnType<typeof createApp>, depen
                                             id: import("../content/model.ts").ThreadId;
                                             route: import("../content/model.ts").Route;
                                             authorId: import("../content/model.ts").ContentId;
+                                            publishedByDelegate?: true;
                                             kind: 'discussion' | 'review';
                                             question?: true;
                                             publishedAt?: string;

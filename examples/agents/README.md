@@ -10,6 +10,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | Guide | Use it to |
 | --- | --- |
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
+| [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) with a local model. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
@@ -48,7 +49,7 @@ For hosts that discover skills on disk, the folders under
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `feeds`, `subjects`, `benchmarks`, `conversations` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `feeds`, `subjects`, `benchmarks`, `conversations`, `publishing` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
 | `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit the separate confirmed discard of an unpublished Conversation under a write grant. |
 
 Pass credentials in the trusted host environment. Keep development secrets in the primary checkout's
@@ -57,6 +58,31 @@ The host fixes the origin, refuses redirects and checks the same allowlist on di
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
+
+## Publish as a designated author
+
+Use a separate host for each author. In Website Settings, the author grants the contributor account
+or one exact organization role permission to publish at a place, optionally only in one Thread.
+Copy the invitation reference to the trusted host. Keep the reference out of model arguments.
+Use the contributor's ID and bearer with `REZICS_ORIGIN` and the variables below.
+
+```sh
+export REZICS_AGENT_TOPICS=publishing
+export REZICS_AGENT_PUBLISHING_AS="$AUTHOR_ACCOUNT_ID.$GRANT_ID"
+export REZICS_AGENT_ACCESS=read
+echo '{}' | bun examples/agents/cli.ts publishing_scope
+```
+
+For an automated contributor, [enroll a dedicated key](../../packages/client/README.md#automated-publisher-setup).
+Set `REZICS_ACCOUNT_ID` to that Actor, `REZICS_AUTH_ORIGIN` to its Auth server and
+`REZICS_AGENT_PUBLISHER_KEY_FILE` to the private file path. Leave `REZICS_ACCESS_TOKEN` unset.
+This profile exposes only publishing tools and local guides. The host renews short-lived tokens in memory.
+
+After reviewing a public change, enable `REZICS_AGENT_ACCESS=publish` in the host and restart it.
+The [publishing guide](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) specifies
+the two destinations and retry rules. In application code, pass `publishingAs: { accountId, grantId }`
+to `rezicsAgent` and supply the contributor’s own token or async token provider. Grant issuance,
+claim and revocation stay outside the agent's tools.
 
 ## Curate a feed with your own model
 

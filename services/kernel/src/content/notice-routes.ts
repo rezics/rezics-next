@@ -150,6 +150,7 @@ function item() {
           state: t.Union([t.Literal('available'), t.Literal('withheld')]),
           threadId: t.Union([t.String(), t.Null()]),
           postId: t.Union([t.String(), t.Null()]),
+          publishedByDelegate: t.Optional(t.Literal(true)),
           boardId: t.Union([t.String(), t.Null()]),
           threadTitle: t.Union([t.String(), t.Null()]),
           boardTitle: t.Union([t.String(), t.Null()]),
