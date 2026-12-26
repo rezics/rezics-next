@@ -72,8 +72,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/concepts')({
       ...(spoiler === '1' || spoiler === '2'
         ? { spoilerThreshold: spoiler === '1' ? (1 as const) : (2 as const) }
         : {}),
-      conditionText: typeof condition === 'string' && condition.length <= 16_384 ? condition : undefined,
-      tagQualifiersText: typeof tagQualifiers === 'string' && tagQualifiers.length <= 2048 ? tagQualifiers : undefined,
+      condition: typeof condition === 'string' && condition.length <= 16_384 ? condition : undefined,
+      tagQualifiers: typeof tagQualifiers === 'string' && tagQualifiers.length <= 2048 ? tagQualifiers : undefined,
       cursor: typeof cursor === 'string' && new TextEncoder().encode(cursor).byteLength <= 4096 ? cursor : undefined,
       conceptVisit: typeof conceptVisitRaw === 'string' && conceptVisitRaw.length <= 8192 ? conceptVisitRaw : undefined,
       conceptVisitDescriptor: conceptVisit,
@@ -104,8 +104,8 @@ function ConceptsRoute() {
     sort,
     includeChildren,
     spoilerThreshold,
-    conditionText,
-    tagQualifiersText,
+    condition,
+    tagQualifiers,
     cursor,
     conceptVisitDescriptor,
     invalidConceptVisit,
@@ -126,7 +126,7 @@ function ConceptsRoute() {
     conditionText: conditionValue,
     tagQualifiersText: tagQualifiersValue,
   } = conceptWorksRouteFor(
-    { property, scheme, type, sort, includeChildren, spoilerThreshold, conditionText, tagQualifiersText },
+    { property, scheme, type, sort, includeChildren, spoilerThreshold, condition, tagQualifiers },
     resume,
   );
   const hierarchyMismatch =
@@ -136,6 +136,7 @@ function ConceptsRoute() {
   const onWorksChange = (patch: ConceptWorksRoutePatch, options?: { replace?: boolean }) => {
     void navigate({
       replace: options?.replace === true,
+      resetScroll: false,
       search: (previous) => patchConceptWorksSearch(previous, patch, resume),
     });
   };

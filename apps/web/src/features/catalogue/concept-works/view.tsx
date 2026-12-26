@@ -1,5 +1,4 @@
 import { workSectionTarget, workSelectClass } from '../work-sections';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -12,7 +11,8 @@ import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { subjectHref, type SubjectHrefInput } from '../../../subject/subject-href';
 import { m } from '../../../paraglide/messages.js';
 import { locales } from '../../../paraglide/runtime.js';
-import { ConditionEditor } from '../../../search/condition-editor';
+import { conditionChoiceLabels } from '../../../search/condition-editor-model';
+import { ConceptWorksConditions } from './conditions';
 import { DiscoveryResults } from '../../../search/discovery-results';
 import { useDiscoveryPersonalResults } from '../../../search/discovery-personal-host';
 import { readDiscoveryPersonalPage } from '../../../search/discovery-personal-server';
@@ -124,6 +124,7 @@ function ConceptWorksVisit({
   const session = useSession();
   const signedOut = session.state === 'signed-out';
   const [publicState, setPublicState] = useState<DiscoveryState>(loading);
+  const [editing, setEditing] = useState(false);
   const [retryNumber, setRetryNumber] = useState(0);
   const [lastReady, setLastReady] = useState<DiscoveryState>();
   const requestKey = JSON.stringify(request);
@@ -184,15 +185,18 @@ function ConceptWorksVisit({
   const noSelection = !request && !route.invalid;
   const invalid = route.invalid || (!request && (!!route.conditionText || !!route.tagQualifiersText));
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const title = read.public.subject.labels[locale] ?? read.public.subject.id;
+  const title = localizedLabel(read.public.subject.labels, locale).text.trim() || read.public.subject.id;
   const properties =
     read.works?.properties.map((property) => ({
       value: property.id,
       label: localizedLabel(property.labels, locale).text.trim() || property.id,
     })) ?? [];
-  const schemes = read.schemes
-    .filter((scheme) => scheme.readable && scheme.conceptPage)
-    .map((scheme) => ({ value: scheme.id, label: scheme.label || scheme.id }));
+  const schemes = conditionChoiceLabels(
+    read.schemes
+      .filter((scheme) => scheme.readable && scheme.conceptPage)
+      .map((scheme) => ({ value: scheme.id, label: scheme.label || scheme.id })),
+  );
+  const selectedScheme = schemes.find((scheme) => scheme.value === route.scheme);
   const selectedProperty = read.works?.properties.find(
     (property) => property.id === (route.property ?? read.requestedRole),
   );
@@ -234,7 +238,7 @@ function ConceptWorksVisit({
         {m.rw_works_search({}, options)}
       </h2>
       {read.works?.state === 'available' && (
-        <>
+        <fieldset disabled={editing} className="min-w-0 space-y-4 disabled:opacity-60">
           <div className="grid min-w-0 gap-4 @lg:grid-cols-2 @3xl:grid-cols-6">
             <Field className="min-w-0 @3xl:col-span-3">
               <FieldLabel htmlFor="concept-work-property">{m.concept_tagged_works_property({}, options)}</FieldLabel>
@@ -269,7 +273,7 @@ function ConceptWorksVisit({
               <FieldLabel htmlFor="concept-work-scheme">{m.concept_tagged_works_scheme({}, options)}</FieldLabel>
               <Select
                 items={[choose, ...schemes]}
-                value={schemes.find((scheme) => scheme.value === route.scheme)?.value ?? null}
+                value={selectedScheme?.value ?? null}
                 onValueChange={(nextSelectValue) =>
                   onChange?.({ scheme: (nextSelectValue ?? '') || undefined, cursor: undefined })
                 }
@@ -388,31 +392,37 @@ function ConceptWorksVisit({
               }
             />
           )}
-
-          {selectedProperty && schemes.some((scheme) => scheme.value === route.scheme) && (
-            <details className="border-t border-border/60 pt-3" open={!!route.conditionText}>
-              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
-                {m.concept_tagged_works_additional({}, options)}
-              </NativeDisclosureSummary>
-              <ConditionEditor
-                value={requestCondition(route.conditionText)}
-                onChange={(condition) => onChange?.({ condition, cursor: undefined })}
-                metadata={read.works.metadata}
-                locale={locale}
-                embedded
-              />
-            </details>
-          )}
-        </>
+        </fieldset>
       )}
+      {read.works?.state === 'available' &&
+        selection &&
+        selectedScheme &&
+        (route.conditionText && !selection.condition ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-touch-target"
+            onClick={() => onChange?.({ condition: undefined, cursor: undefined })}
+          >
+            {m.refinement_remove({ value: m.concept_tagged_works_additional({}, options) }, options)}
+          </Button>
+        ) : (
+          <ConceptWorksConditions
+            admission={read.works}
+            schemes={read.schemes}
+            selection={selection}
+            locale={options.locale}
+            title={title}
+            scheme={selectedScheme.label}
+            onEditing={setEditing}
+            onApply={(condition) => onChange?.({ condition, cursor: undefined })}
+          />
+        ))}
       {read.works?.state !== 'available' ? (
         <div className="space-y-2">
           <p role="status">{m.discovery_unsupported({}, options)}</p>
           <a
-            className={cn(
-              buttonVariants({ variant: 'outline' }),
-              'ui-control justify-start text-start',
-            )}
+            className={cn(buttonVariants({ variant: 'outline' }), 'ui-control justify-start text-start')}
             href={`${catalogueEntries.facts({ id: read.public.subject.id, label: title, locale }).href}${route.returnTo ? `?${new URLSearchParams({ returnTo: route.returnTo })}` : ''}`}
           >
             {m.concept_tagged_works_source({}, options)}
