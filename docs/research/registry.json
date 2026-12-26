@@ -110,7 +110,7 @@
       "topic": "realm-directory-return",
       "researcher": "gpt-6.2-astra",
       "state": "adopted",
-      "decision": "apps/web/README.md#public-realm-discovery"
+      "decision": "apps/web/docs/realm-access.md#public-realm-discovery"
     },
     {
       "path": "docs/research/reader-reflow-return-astra.md",

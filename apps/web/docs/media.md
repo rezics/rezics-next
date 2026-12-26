@@ -1,0 +1,95 @@
+# Website media transport
+
+Reserve and upload through the website. A reservation identifier allows the uploader to check its state
+under the current credential. Only the owning service can authorize a claim or download.
+See [authentication](auth.md#session-and-credential-boundaries) and [reply image recovery](discussions.md#reply-image).
+
+Use the [Web cost units](../README.md#cost) for outbound requests and size limits. Paths here start in `apps/web` unless they name another workspace.
+
+## Select the store
+
+A complete local media origin/token pair selects the native loopback store even if a `MEDIA` binding is also supplied; production uses the configured `MEDIA`/R2 binding when the local pair is absent.
+
+Local media transport uses Worker-compatible manual redirects; 3xx responses retain the existing non-success error path and never forward the transport credential to another destination.
+
+Media bytes use the `MEDIA` R2 binding for the `rezics-media` bucket. Development simulates this bucket locally.
+`POST /media` reserves a website upload; `GET /media/<id>` reads its state; `PUT /media/<id>` transports the bytes; `GET` and `HEAD /media/<id>/<variant>` ask content for permission on every request.
+
+## Reserve and upload a post image
+
+Use [the reservation route](../src/media/reservation.ts) to `POST /media` with at most 4 KiB of JSON.
+For `post-image` include `purpose`, `mediaType`, `byteCount`, optional `sha256` and one target.
+
+- Use `containerId` for an existing thread.
+- For a future thread use `newThread` with `placeId`, `idempotencyKey` and optionally `subjectId`.
+  If a 409 discloses a container, or this attempt already knows its current container, reserve against
+  that exact container. Without a known ID keep recovery unavailable. Never manufacture the identifier.
+
+The 201 response includes `Location: /media/<id>` and
+`{ media: { id, state, mediaType, byteCount, sha256, containerId } }`.
+Upload to that site address with `PUT /media/<id>`, giving the reserved `Content-Type` and exact `Content-Length`.
+Read `GET /media/<id>` until the state is `available` or `rejected`; it returns the same metadata shape to the uploader
+only. A `401` means the session has ended. Reservation responses use `Cache-Control: private, no-store`.
+This transport is for website uploads; imported covers use content's own server-side fetch command.
+
+## Resume a known reservation
+
+The [upload client](../src/threads/upload.ts) retains a known reservation ID in `UploadRefusal.mediaId`.
+Keep the original target and `File` locally. An uncertain reservation with no ID requires the exact
+original command and key. An abort remains an abort.
+
+For a known ID, `resumeReplyImageUpload` reads the original `/media/<id>` first. Validate the type,
+byte count and any expected container. Send the original bytes only if the current state is `reserved`.
+An accepted upload needs no further PUT. Count the first resumed observation toward 32 reads in 60 seconds,
+with delays doubling from 250 ms to 2 seconds. Only `available` supplies `{src, width, height}` from the
+same media ID and original file dimensions.
+
+Rejected, missing, expired and unavailable reservations remain distinct failures. Retain the known ID.
+Native uploader and container checks still govern reads and claims. See [composer recovery](../src/threads/README.md#authoring-departure-and-caller-lifetime)
+for attachment lifetime and [upload cases](../tests/thread-upload.test.ts) for retry behavior.
+
+## Credential resolution (media prelude)
+
+- **Touches:** Explicit Authorization bypasses D; otherwise valid configured cookie → D `credential` → media handler
+- **Bound:** ≤1 D per request, including malformed media paths; O(t) record/token bytes; no extra K/R; fresh access
+  token means 0 A; add the refresh row when due
+- **Growth check:** `tests/request-cost.test.ts`: `credential resolution stays within its bound as s grows`
+
+## Reserve (`POST /media`)
+
+- **Touches:** Credential prelude → K reserve on the named container
+- **Bound:** ≤1 D by unguessable session id, exactly 1 K for a valid reservation; 0 R; body bounded at 4 KiB; constant
+  in N media objects and U × t uploads over time, no lists or scans; add credential A; kernel work follows content's
+  reserve bound
+- **Growth check:** `tests/media-reserve.test.ts`:
+  `a signed-in uploader reserves through the site and uploads to the address it returns` records the reserve call;
+  shared performance harness growth check pending
+
+## Reservation state (`GET /media/<id>`)
+
+- **Touches:** Credential prelude → K read of the named reservation
+- **Bound:** ≤1 D by unguessable session id, exactly 1 K; 0 R; constant in N media objects and U × t uploads over time,
+  no lists or scans; add credential A; kernel work follows content's read bound
+- **Growth check:** `tests/media-reserve.test.ts`: `reservations are read through the site by their uploader only`
+  records every read call; shared performance harness growth check pending
+
+## Upload (`PUT /media/<id>`)
+
+- **Touches:** Credential → K reservation read/permission → count/hash → R `put` → K `:complete`;
+  failed transfer → R `delete`; unknown completion retains bytes
+- **Bound:** ≤2 K, ≤1 put + ≤1 cleanup delete; add credential D/A; constant buffering per stage, independent of M; O(M)
+  bytes streamed and hashed once, bounded by reserved byteCount
+- **Growth check:** `tests/upload-memory.test.ts`:
+  `an upload holds a bounded number of bytes ahead of storage as the file grows` bounds read-ahead at 1 MiB for 1, 8 and
+  64 MiB uploads
+
+## Download (`GET`/`HEAD /media/<id>/<variant>`)
+
+- **Touches:** Credential prelude → K `:authorizeDownload` every request, including conditional → R `head` → R `get` for
+  GET only → stream body directly
+- **Bound:** ≤1 K; ≤1 head + ≤1 get; add credential D/A; 304/denial uses 0 R, HEAD/416 uses no get; constant media
+  buffering, ≤M bytes streamed (0 for HEAD/304), no arrayBuffer/blob read
+- **Growth check:** `tests/media.test.ts`:
+  `a download asks the kernel on every request and serves ranges, validators and the decided cache policy` asserts one
+  decision for 304 and zero for invalid variant; `tests/request-cost.test.ts`:
+  `download stays within its bound as s grows` for R

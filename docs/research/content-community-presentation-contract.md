@@ -1,7 +1,7 @@
 # Native community presentation metadata
 
 Research evidence, 2026-10-31. The Web interface consumption is adopted in
-[the Web owner contract](../../apps/web/README.md#realm-appearance-and-rules). The selected Realm-owned native
+[the Web owner contract](../../apps/web/docs/realm-management.md#realm-appearance-and-rules). The selected Realm-owned native
 presentation slice is adopted in the Community and Content owner contracts linked below. Accounts retains its
 membership source authority. This report is not an interface authority or evidence of delivered APIs, runtime
 behaviour or completion.
@@ -41,7 +41,7 @@ The Realm-owned presentation/reference contract is adopted in the owning
 [Community README](../../services/kernel/src/community/README.md#realm-presentation) and
 [Content README](../../services/kernel/src/content/README.md#community-presentation).
 Those documents own settings, exact native rules disclosure, shared DTO, producer signatures and operation costs.
-The [Web owner contract](../../apps/web/README.md#realm-appearance-and-rules) owns interface consumption, settings
+The [Web owner contract](../../apps/web/docs/realm-management.md#realm-appearance-and-rules) owns interface consumption, settings
 presentation and visual review; native adoption does not supersede that authority.
 Accounts still owns its membership source/version/removal seam; members remain unknown until that source and
 Content's aggregate are installed. Content's native assets producer owns

@@ -357,7 +357,7 @@ its attached MDX and the data only this feature uses together. Web's catalogue e
 stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
 beside the renderer or plugin that owns the view and shares temporary desktop responses in
 `apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
-`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
+`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. For example,
 `browse-zones.stories.tsx` and `zone-directory.stories.tsx` exercise different entry routes in the same folder. Keep ordinary states
