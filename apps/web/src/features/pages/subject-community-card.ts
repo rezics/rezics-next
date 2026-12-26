@@ -156,7 +156,7 @@ export function projectNativeCommunityCard(
     value.media.state === 'available' &&
     withinCommunityBytes(value.media, COMMUNITY_CARD_BYTES)
   ) {
-    const images = v.safeParse(v.pipe(v.array(image), v.maxLength(32)), value.media.images);
+    const images = v.safeParse(v.pipe(v.array(image), v.maxLength(COMMUNITY_MEDIA_LIMIT)), value.media.images);
     if (
       images.success &&
       new Set(images.output.map((item) => item.id)).size === images.output.length &&

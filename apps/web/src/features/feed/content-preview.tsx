@@ -50,10 +50,20 @@ type TextContentPreviewProps = {
   subjectId?: string | undefined;
   revision?: ExactRevisionIdentity | undefined;
   mentions?: ComponentProps<typeof PostProseText>['mentions'];
+  /** A Subject review can already own the complete, formatted document. */
+  rich?: { body: ReactNode; complete: boolean } | undefined;
 };
 
 /** Keep the same native summary before hydration, while reading and on keyboard return. */
-export function TextContentPreview({ text, locale, language, subjectId, revision, mentions }: TextContentPreviewProps) {
+export function TextContentPreview({
+  text,
+  locale,
+  language,
+  subjectId,
+  revision,
+  mentions,
+  rich,
+}: TextContentPreviewProps) {
   const options = { locale: locale as Locale };
   const more = m.home_card_expand({}, options);
   const host = useRef<HTMLDivElement>(null);
@@ -61,7 +71,7 @@ export function TextContentPreview({ text, locale, language, subjectId, revision
   const returnTop = useRef<number | null>(null);
   const [end, setEnd] = useState<number>();
   const [open, setOpen] = useState(false);
-  const continued = Boolean(revision);
+  const continued = Boolean(revision) || rich?.complete === false;
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -190,7 +200,7 @@ export function TextContentPreview({ text, locale, language, subjectId, revision
               </ExactPostProse>
             </Suspense>
           ) : (
-            paragraph(prose(text))
+            (rich?.body ?? paragraph(prose(text)))
           )}
         </details>
       )}

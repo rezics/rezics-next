@@ -1,3 +1,4 @@
+import { TextContentPreview } from '../feed/content-preview';
 import { useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -488,13 +489,21 @@ export function CommunityFeed({
                               card={thread.nativeCard}
                               summary={thread.summary}
                               spoilerPreview={thread.spoilerPreview}
+                              continuation={thread.continuation}
                               locale={locale}
                               now={now}
                               href={threadHref}
                               retryHref={retryHref}
                             />
                           ) : (
-                            thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
+                            (thread.summary || thread.continuation) && (
+                              <TextContentPreview
+                                key={thread.postRevisionId}
+                                text={thread.summary}
+                                locale={locale}
+                                revision={thread.continuation}
+                              />
+                            )
                           )}
                           {thread.card ? (
                             <PostImageGallery

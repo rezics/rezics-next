@@ -168,7 +168,7 @@ export const Home: Story = {
     await expect(community.querySelector('details[open]')).toBeNull();
     const first = within(articles[0]!);
     await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
-    await expect(first.getByText(m.disclosure_show_more(), { exact: true })).toBeVisible();
+    await expect(first.getByText(m.home_card_expand(), { exact: true })).toBeVisible();
     await expect(first.getByRole('button', { name: `${m.report_more()}: ${openingReview}` })).toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles.at(-1)!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -358,9 +358,9 @@ export const CommunityReviewStars: Story = {
     await atView(context, 'reviews');
     const short = await canvas.findByRole('link', { name: 'A slower second reading helped' });
     await expect(short).toBeVisible();
-    await expect(
-      within(short.closest('article')!).getByText(m.disclosure_show_more(), { exact: true }),
-    ).not.toBeVisible();
+    await waitFor(() =>
+      expect(within(short.closest('article')!).queryByText(m.home_card_expand(), { exact: true })).toBeNull(),
+    );
     await expect(canvas.queryByRole('link', { name: openingReview })).toBeNull();
     await waitFor(() => expect(band(7)).toHaveAttribute('aria-current', 'true'));
     expect(new URL((band(7) as HTMLAnchorElement).href).searchParams.has('stars')).toBe(false);
@@ -617,7 +617,7 @@ export const Reviews: Story = {
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
     await expect(row.querySelector('[data-slot="review-score"]')).toBeVisible();
     await expect(row.querySelector('[data-slot="community-activity"]')).toBeVisible();
-    await expect(within(row).getByText(m.disclosure_show_more())).toBeVisible();
+    await expect(within(row).getByText(m.home_card_expand())).toBeVisible();
     await expect(row).not.toHaveTextContent('License');
     const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
     await expect(second).toHaveTextContent('Gwen Field');
@@ -661,16 +661,16 @@ export const CommunityReviewInteraction: Story = {
     const community = within(context.canvasElement).getByRole('region', { name: m.subject_book_community_reviews() });
     const [first, second] = within(community).getAllByRole('article');
     const row = within(first!);
-    const body = first!.querySelector('[data-slot="native-text-disclosure"]')!;
+    const body = first!.querySelector('[data-slot="content-preview-disclosure"]')!;
     const detail = body.querySelector('details')!;
     const full = within(detail.querySelector<HTMLElement>('div')!);
     await expect(full.getByText(openingTail)).not.toBeVisible();
     const summary = detail.querySelector('summary')!;
-    await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
+    await userEvent.click(row.getByText(m.home_card_expand(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
     await expect(full.getByText(openingTail)).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await userEvent.click(await row.findByText(m.disclosure_show_less(), { exact: true }));
     await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(full.getByText(openingTail)).not.toBeVisible();
@@ -688,9 +688,9 @@ export const ExpandReview: Story = {
     const row = within(title.closest('article')!);
     const tail = /The household looks different when the poems lead the way/;
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
-    await userEvent.click(row.getByText(m.disclosure_show_more()));
+    await userEvent.click(row.getByText(m.home_card_expand()));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).toBeVisible();
-    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await userEvent.click(await row.findByText(m.disclosure_show_less(), { exact: true }));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     const origin = new URL(title.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn');
     await userEvent.click(title);

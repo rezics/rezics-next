@@ -1,3 +1,4 @@
+import { TextContentPreview } from '../feed/content-preview';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -334,12 +335,20 @@ function DiscussionRow({
               card={thread.nativeCard}
               summary={thread.summary}
               spoilerPreview={thread.spoilerPreview}
+              continuation={thread.continuation}
               locale={locale}
               now={now}
               href={href}
             />
           ) : (
-            thread.summary && <p className="text-sm text-muted-foreground">{thread.summary}</p>
+            (thread.summary || thread.continuation) && (
+              <TextContentPreview
+                key={thread.postRevisionId}
+                text={thread.summary}
+                locale={locale}
+                revision={thread.continuation}
+              />
+            )
           )}
           <SubjectCommunityPreview kind="discussion" thread={thread} locale={locale} />
         </>

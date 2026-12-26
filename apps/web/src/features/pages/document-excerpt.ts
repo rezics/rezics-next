@@ -1,4 +1,4 @@
-import { checkDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { checkDocument, documentProse, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 
 function concealed(node: DocumentNode): boolean {
   return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
@@ -7,18 +7,45 @@ function concealed(node: DocumentNode): boolean {
 /** Public discussion text comes from visible writing, never captions, alt text or extension fallbacks. */
 export function publicPostText(post: { availability?: string; body?: unknown }): string {
   if (post.availability !== 'available' || !checkDocument(post.body)) return '';
-  return authoredText(post.body, false);
+  return authoredText(post.body);
 }
 
-/** Only for a current Subject card's separate, explicitly revealed preview. */
-export function discussionSpoilerPreview(body: DocumentSnapshot): string {
-  return authoredText(body, true).replace(/\s+/gu, ' ').trim().slice(0, 280).replace(/[\uD800-\uDBFF]$/u, '');
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** A bounded opening comes from the admitted Post, with a separate version inside a spoiler gate. */
+export function discussionOpening(body: DocumentSnapshot, reveal = false) {
+  let text = '';
+  let visible = false;
+  let omitted = false;
+  for (const run of documentProse(body)) {
+    if ((!reveal && run.spoiler) || run.subjectId) {
+      text += '…';
+      omitted = true;
+    } else {
+      text += run.text;
+      visible ||= !!run.text.trim();
+    }
+    if (text.length > 2048) break;
+  }
+  if (!visible) return { text: '', complete: !omitted };
+  const excerpt = graphemePrefix(text, 2048);
+  return { text: excerpt.trim(), complete: excerpt.length === text.length && !omitted };
 }
 
-function authoredText(body: DocumentSnapshot, reveal: boolean): string {
+function graphemePrefix(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  let end = 0;
+  for (const { index, segment } of graphemes.segment(text)) {
+    if (index + segment.length > limit) break;
+    end = index + segment.length;
+  }
+  return text.slice(0, end);
+}
+
+function authoredText(body: DocumentSnapshot): string {
   const parts: string[] = [];
   function visit(node: DocumentNode): void {
-    if (!reveal && concealed(node)) {
+    if (concealed(node)) {
       parts.push(' ');
       return;
     }
@@ -43,7 +70,7 @@ function authoredText(body: DocumentSnapshot, reveal: boolean): string {
 export function documentExcerpt(
   document: DocumentSnapshot,
   limit = 420,
-  { maxParagraphs = 2, paragraphSeparator = ' ', plain = false } = {},
+  { maxParagraphs = 2, paragraphSeparator = ' ', plain = false, gallery = false } = {},
 ): { text: string; complete: boolean } {
   // One complete code point past the limit lets segmentation see a joining mark, even across text nodes.
   const probeLimit = limit + 2;
@@ -62,6 +89,7 @@ export function documentExcerpt(
       complete = false;
       return;
     }
+    if (gallery && node.type === 'image') return;
     if (plain && node.marks?.length) complete = false;
     if (node.type === 'text') {
       const content = node.text ?? '';
@@ -97,10 +125,6 @@ export function documentExcerpt(
   visit(document.doc);
   // A sliced supplementary mark must not look like a separate, unpaired surrogate to the segmenter.
   text = text.replace(/[\uD800-\uDBFF]$/, '');
-  let end = 0;
-  for (const { segment, index } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
-    if (index + segment.length > limit) break;
-    end = index + segment.length;
-  }
-  return { text: text.slice(0, end).trim(), complete: complete && end === text.length };
+  const excerpt = graphemePrefix(text, limit);
+  return { text: excerpt.trim(), complete: complete && excerpt.length === text.length };
 }

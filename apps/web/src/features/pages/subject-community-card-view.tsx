@@ -1,3 +1,4 @@
+import { TextContentPreview } from '../feed/content-preview';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
@@ -41,6 +42,7 @@ export function CommunityNativePresentation({
   card,
   summary,
   spoilerPreview,
+  continuation,
   locale,
   retryHref,
   href,
@@ -48,6 +50,7 @@ export function CommunityNativePresentation({
   card: CommunityNativeCard;
   summary: string;
   spoilerPreview?: CommunityThread['spoilerPreview'];
+  continuation?: CommunityThread['continuation'];
   locale: string;
   now: string;
   retryHref?: string;
@@ -56,14 +59,19 @@ export function CommunityNativePresentation({
   const options = { locale: locale as never };
   const reveal = card.presentation?.spoiler ? spoilerPreview : undefined;
   const preview = reveal?.text ?? summary;
-  const passage = preview ? (
-    <p data-content-item-slot="preview" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      {preview}
-    </p>
-  ) : null;
+  const revision = reveal ? (reveal.truncated ? reveal : undefined) : continuation;
   const content = card.presentation ? (
     <div lang={card.presentation.language ?? undefined} className="min-w-0 space-y-2">
-      {passage}
+      {(preview || revision) && (
+        <div data-content-item-slot="preview">
+          <TextContentPreview
+            text={preview}
+            locale={locale}
+            language={card.presentation.language ?? undefined}
+            revision={revision}
+          />
+        </div>
+      )}
       <PostImageGallery images={card.media} locale={locale} />
       {card.presentation.spoiler && (
         <a
@@ -84,7 +92,7 @@ export function CommunityNativePresentation({
           label={m.subject_spoiler_show({}, options)}
           hideLabel={m.subject_spoiler_hide({}, options)}
           defer
-          placeholder={passage}
+          placeholder={preview ? <p className="line-clamp-5 whitespace-pre-line wrap-anywhere">{preview}</p> : null}
         >
           {content}
         </SpoilerBlur>
