@@ -3,6 +3,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import {
+  afterwordManuscript,
+  prepareWithdrawnRelease,
+  releaseStoryChapter,
+} from '../../../kernel/fake/hosted-book-release-story';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { classicSummary, longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
 import { chapterKinds } from '../../../kernel/fixtures/chapter-kinds';
@@ -19,7 +24,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Jump to 1600 or search this fictional 2,000-chapter serial for extras with Mira Vale and Sol Reed. The passage also appears as main text at 16 and in a shorter edition. An interlude shares position 1601.',
+          'Jump to 1600 or search this fictional 2,000-chapter serial for extras with Mira Vale and Sol Reed. The passage also appears as main text at 16 and in a shorter edition. An interlude shares position 1601. Compare the shorter and expanded editions to follow a reprint to its cited Post version and distinguish two afterwords with the same title.',
       },
     },
   },
@@ -36,10 +41,14 @@ function captureVisit(context: PageStoryContext) {
 }
 
 function Serial({
+  view,
+  guest = false,
   removed = false,
   subject = longSerial.id,
   history = false,
 }: {
+  view?: 'editions' | 'overview';
+  guest?: boolean;
   removed?: boolean;
   subject?: string;
   history?: boolean;
@@ -59,15 +68,15 @@ function Serial({
         address(longSerial.id, 'contents', stale.toString()) + '#literary-reader',
         locale,
       )
-    : address(subject, subject === longSerial.keeper ? 'overview' : 'contents');
+    : address(subject, view ?? (subject === longSerial.keeper ? 'overview' : 'contents'));
   return (
     <PageStory
       {...(history ? { onReady: captureVisit } : {})}
       previewNewTabs
-      accountId={catalogueContributor}
+      {...(guest
+        ? { visitor: 'Signed Out' as const }
+        : { visitor: 'Signed In' as const, accountId: catalogueContributor, credentialMode: 'session' as const })}
       prepareFixture={prepareClassicBookFixture}
-      visitor="Signed In"
-      credentialMode="session"
       path={path}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
@@ -76,6 +85,13 @@ function Serial({
 }
 
 export const Contents: Story = { name: '2,000 chapters', render: () => <Serial /> };
+export const Editions: Story = {
+  name: 'Compare chapter placements',
+  render: () => <Serial view="editions" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.literary_reader_editions(), { selector: 'summary' }, { timeout: 10_000 });
+  },
+};
 export const Volumes: Story = { name: 'Chapters across volumes', render: () => <Serial subject={longSerial.series} /> };
 export const Character: Story = { name: 'Mira Vale', render: () => <Serial subject={longSerial.keeper} /> };
 export const Removed: Story = {
@@ -86,6 +102,153 @@ export const Removed: Story = {
     await page.findByText(m.book_catalogue_missing());
     await expect(page.getByRole('combobox', { name: m.book_catalogue_parent() })).toHaveValue('');
     await expect(page.queryByText(m.book_reader_next())).toBeNull();
+  },
+};
+
+async function compareChapters(canvasElement: HTMLElement, includePocket = false) {
+  const canvas = within(canvasElement);
+  const trigger = await canvas.findByText(m.literary_reader_editions(), { selector: 'summary' });
+  const picker = within(trigger.closest('details')!);
+  await userEvent.click(trigger);
+  for (const id of [longSerial.edition, longSerial.revised, ...(includePocket ? [longSerial.pocket] : [])]) {
+    await userEvent.click(picker.getByRole('checkbox', { name: classicSummary(id, getLocale()).label.value }));
+  }
+  await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions() }));
+  await userEvent.click(await picker.findByRole('tab', { name: m.book_contents_chapters() }));
+  const placement = (n: number) =>
+    canvasElement.querySelector<HTMLAnchorElement>(
+      `[data-slot="edition-chapters"] a[data-placement="${longSerial.membership(n)}"]`,
+    );
+  await waitFor(() => expect(placement(2001)).toBeVisible());
+  await waitFor(() => expect(placement(2017)).toBeVisible());
+  return { canvas, picker, placement };
+}
+
+export const EditionPlacements: Story = {
+  name: 'Interaction · compare repeated chapters and open the selected Post revision',
+  tags: ['!dev', 'interaction'],
+  render: () => <Serial view="overview" history />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('link', { name: (name) => name.startsWith(m.subject_editions()) }));
+    const { picker, placement } = await compareChapters(canvasElement);
+    const row = (n: number) => placement(n)!.closest('tr');
+    await expect(picker.getByText(m.literary_edition_chapters_counts({ chapters: 7, entries: 8 }))).toBeVisible();
+    await expect(row(2006)).toBe(row(2010));
+    await expect(row(2006)).toBe(row(2016));
+    await expect(row(2007)).not.toBe(row(2017));
+    await expect(row(2001)).toHaveTextContent(m.literary_edition_chapters_unmatched());
+    await expect(placement(2018)).toBeNull();
+    const order = picker.getByRole('checkbox', { name: m.literary_edition_chapters_order() });
+    await userEvent.click(order);
+    const ordered = (n: number) => Array.from(placement(n)!.closest('ol')!.querySelectorAll('a'));
+    await expect(ordered(2002).indexOf(placement(2002)!)).toBeLessThan(ordered(2002).indexOf(placement(2003)!));
+    await expect(ordered(2011).indexOf(placement(2011)!)).toBeLessThan(ordered(2011).indexOf(placement(2012)!));
+    await userEvent.click(order);
+    await userEvent.click(picker.getByRole('button', { name: m.disclosure_show_more() }));
+    await waitFor(() => expect(placement(2018)).toHaveFocus());
+    await expect(row(2001)).toBe(row(2018));
+    await userEvent.click(placement(2018)!);
+    await page.findByRole('navigation', { name: m.subject_contents() });
+    if (!searchVisit) throw new Error('Missing the mounted edition visit');
+    searchVisit.router.history.back();
+    await waitFor(() => expect(placement(2018)).toHaveFocus());
+    await userEvent.click(await page.findByRole('button', { name: m.literary_edition_chapters_first() }));
+    await waitFor(() => expect(placement(2010)).toBeVisible());
+    await userEvent.click(placement(2010)!);
+    await page.findByText(m.book_catalogue_unlinked());
+    const parent = page.getByRole('combobox', { name: m.book_catalogue_parent() });
+    await expect(parent).toHaveValue(longSerial.membership(2010));
+    const readings = () =>
+      page.queryAllByRole('link', { name: (name) => name.startsWith(m.book_subject_read() + ' ·') });
+    await expect(readings()).toHaveLength(0);
+    const restore = prepareWithdrawnRelease();
+    try {
+      await userEvent.selectOptions(parent, longSerial.membership(2006));
+      await page.findByText(m.book_reader_unavailable());
+      await expect(readings()).toHaveLength(0);
+    } finally {
+      restore();
+    }
+    await userEvent.click(page.getByRole('button', { name: m.book_reader_retry() }));
+    for (const edition of ['earlier', 'current'] as const) {
+      if (edition === 'current') await userEvent.selectOptions(parent, longSerial.membership(2016));
+      const { identity, occurrence } = await releaseStoryChapter(edition);
+      await waitFor(() => expect(readings()).toHaveLength(1));
+      const address = new URL(readings()[0]!.getAttribute('href')!, window.location.origin);
+      await expect(address.searchParams.get('release')).toBe(identity.revisionId);
+      await expect(address.searchParams.get('occurrence')).toBe(occurrence.occurrenceId);
+      await expect(address.searchParams.get('bodyPost')).toBe(occurrence.target.postId);
+      await expect(address.searchParams.get('bodyRevision')).toBe(occurrence.target.revisionId);
+      await expect(address.searchParams.get('bodySha256')).toBe(occurrence.target.sha256);
+      await expect(address.searchParams.get('bodyLanguage')).toBe(occurrence.selectedLanguage);
+    }
+    await userEvent.click(readings()[0]!);
+    await page.findByText((await releaseStoryChapter('current')).text);
+    await userEvent.click(await page.findByRole('link', { name: m.publication_back() }));
+    const returned = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
+    await waitFor(() => expect(returned).toHaveValue(longSerial.membership(2016)));
+    const contents = within(page.getByRole('navigation', { name: m.subject_contents() }));
+    await userEvent.click(contents.getByRole('link'));
+    await waitFor(() =>
+      expect(canvasElement.querySelector(`[data-occurrence="${longSerial.membership(2016)}"] a`)).toHaveFocus(),
+    );
+  },
+};
+
+export const Afterwords: Story = {
+  name: 'Interaction · only the cited afterword opens a manuscript',
+  tags: ['!dev', 'interaction'],
+  render: () => <Serial view="editions" history guest />,
+  play: async ({ canvasElement }) => {
+    const { canvas, placement } = await compareChapters(canvasElement, true);
+    await waitFor(() => expect(placement(2022)).toHaveTextContent('B'));
+    await expect(placement(2020)).toHaveTextContent(m.literary_edition_chapters_unknown());
+    await expect(placement(2021)).toHaveTextContent(m.literary_edition_chapters_entry({ number: 2 }));
+    await expect(placement(2020)!.href).not.toBe(placement(2021)!.href);
+    await expect(placement(2023)).toBeNull();
+    await userEvent.click(placement(2007)!);
+    await canvas.findByText(m.book_catalogue_unlinked());
+    if (!searchVisit) throw new Error('Missing the mounted edition visit');
+    searchVisit.router.history.back();
+    await waitFor(() => expect(placement(2007)).toHaveFocus());
+    await userEvent.click(placement(2017)!);
+    const { occurrence, text } = await afterwordManuscript();
+    const link = await canvas.findByRole('link', { name: (name) => name.includes(occurrence.title) });
+    const address = new URL(link.getAttribute('href')!, window.location.origin);
+    await expect(address.searchParams.get('bodyDocument')).toBe(occurrence.target.documentId);
+    await expect(address.searchParams.has('bodyPost')).toBe(false);
+    await userEvent.click(link);
+    await expect(await canvas.findByText(text)).toBeVisible();
+  },
+};
+
+export const ProposeReading: Story = {
+  name: 'Interaction · confirm a repeated placement before proposing a reading',
+  tags: ['!dev', 'interaction'],
+  render: () => <Serial view="overview" subject={longSerial.chapter(2003)} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const parent = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
+    await waitFor(() => expect(parent).toBeEnabled());
+    await userEvent.selectOptions(parent, longSerial.membership(2016));
+    const read = await page.findByRole('link', { name: (label) => label.startsWith(m.book_subject_read() + ' ·') });
+    const url = new URL(read.getAttribute('href')!, window.location.origin);
+    url.searchParams.delete('workReturn');
+    await userEvent.selectOptions(parent, longSerial.membership(2010));
+    await userEvent.click(page.getByText(m.chapter_edit_single()));
+    await userEvent.click(page.getByText(m.book_catalogue_bind()));
+    await userEvent.click(page.getByRole('textbox', { name: m.bd_guide_link() }));
+    await userEvent.paste(url.pathname + url.search);
+    await page.findByText(m.chapter_edit_confirm_placement());
+    const submit = page.getByRole('button', { name: m.correction_submit() });
+    await expect(submit).toBeDisabled();
+    const book = classicSummary(longSerial.revised, getLocale()).label.value;
+    await userEvent.click(page.getByRole('checkbox', { name: m.chapter_edit_placement({ book, position: '1' }) }));
+    await expect(submit).toBeEnabled();
+    await userEvent.selectOptions(parent, longSerial.membership(2016));
+    await expect(await page.findByText(m.chapter_edit_changed())).toBeVisible();
+    await expect(submit).toBeDisabled();
   },
 };
 

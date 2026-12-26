@@ -64,6 +64,26 @@ language, format, publisher, publication date, page count, ISBN and translation 
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
 the original node, cursor and assertion focus.
 
+Open [Chapters](edition-chapters.tsx) to compare the current editions’ disclosed contents. Each column
+requires its own admitted forward chapter relation. It requests eight direct placements at a time through
+[chapter discovery](../../../../../../services/kernel/src/semantic/chapter-discovery.md). Continue one
+edition at a time. A failed or unavailable column contributes no matches. No hosted outline, reading
+metadata or text is required to compare indexes.
+
+Rows align by Chapter Subject ID. All placements keep their own holder, assertion, printed position and
+disclosed kind. Counts distinguish Chapter identities from entries in the displayed windows. A repeated
+entry stays clickable even when it has no number or shares one. Same-title numbers distinguish captions
+within the comparison. They carry no ordering or identity. **Contents order** shows each edition’s own
+sequence. **No match shown** describes only the current windows. A later page can add a match above the
+current row.
+
+Choose a placement to [open its Chapter](../../../books/reader/README.md#chapters-and-online-reading).
+Contents returns to the exact edition entry. Browser Back can reopen the comparison for the same history
+entry, reader, release and edition memberships. Reacquire the selected page and the first page of each peer.
+The resumed column can restart from its first entry. Only a matching holder, statement and Chapter regain
+focus, unless the reader moved. See [The Lantern Ships](../../../stories/book/works/the-lantern-ships.stories.tsx)
+for repeated, reordered, unnumbered and partially indexed examples.
+
 ## Edition citation language
 
 Copy and download serialize the same CSL-JSON item for the exact admitted Edition. Citation titles and credits

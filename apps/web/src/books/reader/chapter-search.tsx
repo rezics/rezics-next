@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { placementOrdinals } from './catalogue-chapters';
 import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from './chapter-contents-list';
 import {
   chapterQuery,
@@ -49,8 +50,10 @@ function useWindows<T>(
   key: unknown[],
   read: (cursor: string | null, signal: AbortSignal) => Promise<Window<T> | ChapterPreparing | null>,
   initial: string | null = null,
+  enabled = true,
 ) {
   const query = useInfiniteQuery({
+    enabled,
     queryKey: ['book-chapter-search', ...key, initial],
     initialPageParam: initial,
     queryFn: async ({ pageParam, signal }) => {
@@ -92,7 +95,7 @@ function useWindows<T>(
             className={pill}
             onClick={() => void (more ? query.fetchNextPage() : query.refetch())}
           >
-            {m.book_reader_retry()}
+            {m.subject_section_retry()}
           </Button>
         </>
       ) : busy ? (
@@ -108,7 +111,7 @@ function useWindows<T>(
       ) : null}
     </div>
   );
-  return { rows, labels, controls, busy, failed, preparing, empty: !busy && !failed && !more && !rows.length };
+  return { rows, labels, controls, busy, failed, preparing, more, empty: !busy && !failed && !more && !rows.length };
 }
 
 function FacetOptions({
@@ -209,6 +212,31 @@ function FacetOptions({
   );
 }
 
+/** Catalogue comparison and filtered search share disclosure, preparation and pagination. */
+export function useChapterMatches(
+  entry:
+    | { book: ChapterBook; viewer: string | null; generation: number | string; source: ChapterQuery['scope'] }
+    | undefined,
+  selection: ChapterFilters = noFilters,
+  initial?: string | null,
+) {
+  const query = entry && { ...chapterQuery(entry.book, entry.source, selection), limit: contentsPreviewSize };
+  return useWindows<ChapterSearchPage['items'][number]>(
+    ['results', entry?.book.id, entry?.viewer, entry?.generation, query],
+    async (cursor, signal) => {
+      if (!entry || !query) return null;
+      const { book, viewer } = entry;
+      return readChapterMatches({
+        headers: csrfHeaders(),
+        data: { id: book.id, locale: book.locale as Locale, viewer, query: { ...query, ...(cursor && { cursor }) } },
+        signal,
+      });
+    },
+    initial,
+    !!entry,
+  );
+}
+
 function SearchResults({
   entry,
   selection,
@@ -224,18 +252,8 @@ function SearchResults({
 }) {
   const router = useRouter({ warn: false });
   const { book, viewer, source, publicationCursor = null } = entry;
-  const query = { ...chapterQuery(book, source, selection), limit: contentsPreviewSize };
   const locale = book.locale as Locale;
-  const page = useWindows<ChapterSearchPage['items'][number]>(
-    ['results', book.id, viewer, entry.generation, query],
-    (cursor, signal) =>
-      readChapterMatches({
-        headers: csrfHeaders(),
-        data: { id: book.id, locale, viewer, query: { ...query, ...(cursor && { cursor }) } },
-        signal,
-      }),
-    visit?.cursor,
-  );
+  const page = useChapterMatches(entry, selection, visit?.cursor);
   const [token] = useState(() => crypto.randomUUID());
   const selected = useRef<HTMLAnchorElement>(null);
   const restored = useRef(false);
@@ -252,6 +270,14 @@ function SearchResults({
     selected.current.scrollIntoView({ block: 'nearest' });
   }, [visit, page.busy]);
   const labels = new Map(page.labels.map(({ id, label }) => [id, label]));
+  const ordinals = placementOrdinals(
+    page.rows.map(({ item }) => ({
+      statement: searchOccurrence(item),
+      volume: item.volume?.statement,
+      label: item.chapter.label.value,
+      position: item.placement.position,
+    })),
+  );
   return (
     <div data-slot="chapter-search-results" className="min-w-0" aria-busy={page.busy}>
       {renderChips(page.labels)}
@@ -311,6 +337,7 @@ function SearchResults({
                       className="ui-control-sm flex min-w-0 scroll-my-28 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted aria-[current=location]:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <PlacementLabel
+                        ordinal={ordinals.get(key)}
                         locale={locale}
                         row={{ label: chapter.value, lang: chapter.language, position: item.placement.position }}
                       />

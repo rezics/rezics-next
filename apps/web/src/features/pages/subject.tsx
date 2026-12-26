@@ -1936,9 +1936,10 @@ export function SubjectPage({
         }}
         origin={visitReturn}
         workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
-        editor={(placement) => (
+        editor={(placement, allowUnqualified) => (
           <HostedChapterEditor
             placement={placement}
+            allowUnqualified={allowUnqualified}
             id={read.subject.id}
             type={read.subject.type}
             label={subjectPageTitle(page, locale)}
