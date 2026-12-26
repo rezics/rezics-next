@@ -1,0 +1,82 @@
+# Subject page schema and writer coverage
+
+[Kernel Semantic](../README.md) · [Subject page publication](../subject-pages-slices.md)
+
+## Schema and sole writers
+
+Treat the [initial change window](../subject-pages-design.md#initial-change-window)
+and scalar rows as one logical ledger. Component and change rows below describe
+the scalar portion. Store replay and generation witness reads own the merge.
+
+All tables are semantic-owned migrations under `db/semantic/migrations/`.
+Use the exact keys in the design, and these column spellings for checkpoints
+and diagnostics. Publication SQL belongs exclusively to the store slice;
+repair, HTTP and Relay call the store ports rather than writing these tables.
+Repair may own `subject-page-publication-phase-*.typed.sql` source readers for
+native semantic component windows. Those readers never write or directly read
+publication tables. Store SQL and native phase SQL have distinct ownership.
+
+| Table                           | Primary key; other required index                                                                                      | Required state; store writer                                                                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `subject_page_publication`      | `(route, subject_id)`                                                                                                  | `generation`, `readiness`, `completed_position`, `public_effective_at` nullable, `evidence`, `witnesses` (maximum eight distinct identities); transition and repair-page ports |
+| `subject_page_component`        | `(route, subject_id, component_kind, component_key)`                                                                   | generation, shown state/digest, original effective time/evidence, last change position; transition and repair-page ports                                                       |
+| `subject_page_dependency`       | `(route, subject_id, owner_kind, owner_route, owner_key, component_key)`                                               | subject-home forward identities only; transition and repair-page ports                                                                                                         |
+| `subject_page_owner_dependency` | PK `(route, owner_kind, owner_key, source_route, source_subject_id, component_key)`                                    | owner-home asynchronous reverse membership, source version/event identity and retained tombstones; store dependency-projection port                                            |
+| `subject_page_change`           | `(route, subject_id, position)`; unique `(route, subject_id, change_id)`                                               | component identity, before/after public state, original effective time/evidence; transition port only (repair replays, never reinvents changes)                                |
+| `subject_page_repair`           | `(route, subject_id)`; runnable `(route, state, available_at, subject_id)`                                             | `version`, `generation`, `phase`, `source_key`, `high_water`, `replay_position`, `state`, `available_at`, lease; enqueue and repair-page ports                                 |
+| `subject_page_fanout`           | `(route, owner_kind, owner_key, change_id)`; runnable `(route, state, available_at, owner_kind, owner_key, change_id)` | original effective time/evidence, version, last reverse key, completion and lease; owner-change and fanout-page ports                                                          |
+
+Use one durable bootstrap checkpoint per source partition, keyed by
+`(partition_no)` in `subject_page_bootstrap`, with version, source key, state and
+lease. Its sole writer is the store repair-page implementation, extended with
+`commitSubjectPageBootstrapPage(tx, { partition: number, expectedVersion: string,
+after: [number, string] | null, subjects: SubjectKey[], complete: boolean }):
+Promise<boolean>`. Enqueued subjects and the checkpoint commit atomically.
+This is continuation metadata, not a new eligibility source or a truth prefill.
+
+Enqueue coalesces without resetting an active pass's phase, source key,
+generation or high-water. Terminal explicit/owner invalidation can start a new generation.
+Use generation and version CAS on committed pages. Change positions are
+subject-local monotonically allocated ledger positions, not the partition's
+single command position: one command can change multiple components. Store the
+last allocated `change_position` on the publication point so high-water capture
+is a point read. A gate invalidation has a ledger entry with nullable component
+identity; it is never a positive component or witness. Keep the completed
+publication's bounded identities until the generation swap; partially written
+component rows do not confer eligibility. Guard component installation against
+newer local positions and replay the immutable ledger above the captured
+high-water before completion. Original missing-time evidence remains missing.
+Retain tombstones and removal evidence. No whole-degree recount occurs in a
+local transaction or publication-row update.
+
+## Native mutation audit and bounded hook locations
+
+The hook belongs after the affected current state has been installed, before
+the command returns events. Capture public before state for those exact keys
+before mutation. Do not place it indiscriminately in `writeFacts`: expansion
+and compaction write physical facts without a public transition.
+
+| Native writer                                                                     | Exact bounded hook / exclusion                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject.ts:writeSubject` (also bulk creation and named account agents)           | After private-consent filtering and fact installation: changed labels and selected native facts/cover/relation identities only. Respect the existing 512 write cap. Initialize publication without scanning another subject's degree.                                                                                                                                                                                            |
+| `subject.ts:updateSubjectIdentity`                                                | Around `updateIdentity.run`: changed display-language keys and original gate/type invalidation. Existing `holderFacts` is a bounded descriptive read; do not add degree/history reads. Large downstream effects enqueue indexed continuation.                                                                                                                                                                                    |
+| `candidates.ts:writeProposal` / `proposeStatement`                                | No shown transition for a proposal, including imported proposals; preserve original source identity for a later selected component. Slot expansion alone has no public effect.                                                                                                                                                                                                                                                   |
+| `candidates.ts:decideCandidate`                                                   | Compare the existing before/after Global slot view after acceptance insertion. Acceptance of an unselected candidate is excluded; a decision that changes a currently shown public rank/view is included. Private Context events are excluded.                                                                                                                                                                                   |
+| `candidates.ts:adoptCandidates`                                                   | After adoption/current selection insertion: diff the bounded affected Global slot, including replace, suppress/inherit, removals and selected-cover identity. Private Context selection never advances public time. Relation before/after identities use the same bounded slot diff.                                                                                                                                             |
+| `moderation.ts:moderateStatement`                                                 | Around hidden-key insertion/deletion: compare the affected candidate's current Global shown state. Count selected hide/takedown/restore, exclude moderation of an unshown proposal. Existing Context link events do not authorize public publication.                                                                                                                                                                            |
+| `moderation.ts:moderateSubject`                                                   | After original visibility/security update: invalidate original gate and publish a stable owner change for dependents. Never enumerate all dependent relations in this transaction.                                                                                                                                                                                                                                               |
+| `bulk.ts:batchCommand`                                                            | `create` shares `writeSubject`; `propose` shares `writeProposal`; retract after `insertRetraction.run` must diff the exact selected candidate, including selected imported facts/cover. Claim reuse, duplicate source digest and receipt-only `resolve` paths are no-ops. Do not double-record delegated hooks.                                                                                                                  |
+| `statement-disclosure.ts:changeStatementDisclosure`                               | After consent disclosure/retraction installation: affected Global sourceOrConsent candidate/slot diff. Already disclosed and prior retraction are no-ops. `keepStatementPrivate` excludes initial private consent facts.                                                                                                                                                                                                         |
+| `account-agents.ts:ensureInTransaction`, `syncAgentLabel`, `createUnlabeledAgent` | Named creation delegates `writeSubject`; nameless creation installs cold/noindex state; `syncLabel.run` compares changed/deleted language keys. No duplicate hook in `ensureAccountAgent` wrappers.                                                                                                                                                                                                                              |
+| `account-agents.ts:verifyAccountAgent`, `unverifyAccountAgent`                    | Verification delegates the redirect hook; unverify's new node/fact/backlink installation and restoration invalidate exact original identities. Retain the originating verification/unverification command time for continuation, not worker time.                                                                                                                                                                                |
+| `merges.ts:mergeSubjectsInCommand`                                                | After redirect/projection-pending insertion: suppress redirected original and record owner invalidation, shared with verified agent merges. Survivor expansion is not recomputed here.                                                                                                                                                                                                                                           |
+| `merge-moves.ts:register`, `moveMergePage`, `reverseAccountAgentLinks`            | Retain originating change identity/time in durable move state. At each bounded source/outbound/inbound/member page and survivor apply transaction, invalidate only affected relation/component keys; enqueue publication repair for large effects. Repoint/reversal retains origin time; duplicate expected-cursor pages are no-ops. The existing 100-link move page is not permission to run a 100-key publication repair step. |
+| `links.ts` / link projection consumers                                            | Derived outbound/inbound/count/freshness updates are not new domain changes. If they expose a pending shown relation, schedule the affected subject's durable continuation using the originating event identity/time. No publication timestamp from projection application.                                                                                                                                                      |
+| `fences.ts` and native reader helpers                                             | Current tuple-fence checks remain authoritative; fence mirrors are not original-time evidence. Semantic foreign invalidation belongs to the durable adapter below.                                                                                                                                                                                                                                                               |
+| `context.ts`, `extensions.ts`, definitions activation                             | Private Context creation/default/extension activity is excluded. These are not a second writer for Global subject components. Authored Content installation alone, summaries, graph reads and search projections do not add publication clocks.                                                                                                                                                                                  |
+
+Access closure/revocation is rechecked by the shared current gate without waiting
+for any semantic event. No new foreign owner protocol is imposed on Access.
+The approved representation does not expand related display labels, summaries,
+inverse views or media-owner metadata into publication components. Such a change
+would need an explicit contract; selected cover identity itself is included.

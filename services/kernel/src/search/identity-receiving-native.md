@@ -329,7 +329,7 @@ use the same local origin. Each queue seek charges one point, including the fina
 without an explicit source transaction needs a second lookup to resolve the admitted job's origin. Job-home writer admission and Source support checkpoints capture the original
 admission directly. Their native commit still proves the writer checkpoint. Projection head upserts charge each
 key in the bounded input before dispatch, including when the statement returns no rows.
-The [eight-axis capture ledger](../semantic/identity-epoch-contract.md#public-output-finite-work)
+The [eight-axis capture ledger](../semantic/docs/identity-output.md#public-output-finite-work)
 includes immediate writes, FKs, both queues/sequences and complete nested/deferred effects. Failed, rolled-back
 and repeated work retains its charges in the same original frame. Each capture reserves three fixed empty seeks
 for its original transaction and three more when it has a distinct native origin.
