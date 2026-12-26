@@ -48,6 +48,23 @@ test('standalone catalogue readers receive their released fields without Creativ
     expect(recipe?.definitions?.properties).toHaveProperty(property);
 });
 
+test('application pages describe only the admitted current release scalars without changing the holder', () => {
+  const type = 'schema:SoftwareApplication';
+  const release = 'rezics:SoftwareRelease';
+  const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
+  for (const id of ['schema:softwareVersion', 'schema:datePublished']) {
+    expect(page?.definitions?.properties[id]).toEqual(bundledRelease.properties[id]);
+    expect(page?.definitions?.types[type]?.properties).not.toContain(id);
+  }
+  expect(page?.definitions?.properties['rezics:releaseNotes']).toBeUndefined();
+  const changed = structuredClone(bundledRelease);
+  const fields = changed.types[release]!.properties;
+  fields.splice(fields.indexOf('schema:softwareVersion'), 1);
+  const next = cataloguePageMetadata(changed, releaseDigest(changed), type);
+  expect(next?.definitions?.properties['schema:softwareVersion']).toBeUndefined();
+  expect(next?.definitions?.properties['schema:datePublished']).toBeDefined();
+});
+
 test('character page credits carry the exact inverse path through the character qualifier', () => {
   const page = cataloguePageMetadata(bundledRelease, bundledDigest, 'wd:Q95074');
   for (const property of ['wdt:P161', 'wdt:P725']) {
