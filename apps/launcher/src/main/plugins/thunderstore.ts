@@ -144,7 +144,11 @@ export function thunderstoreDesktop(
       if (ref.kind === 'review') {
         const save = state.save;
         if (!save || ref.revision !== save.revision) throw new Error(expired);
-        return check(id, state, (signal) => profiles.reviewConfig(save.request, save.revision, name, signal));
+        const content = await check(id, state, (signal) =>
+          profiles.reviewConfig(save.request, save.revision, name, signal),
+        );
+        if (state.save !== save || state.controller.signal.aborted) throw new Error(expired);
+        return content;
       }
       const { signal } = state.controller;
       let source: { file: string; sha256: string };
@@ -260,8 +264,12 @@ export function thunderstoreDesktop(
       changed();
       return recovered;
     },
-    async discardThunderstoreDraft(value) {
-      discard(text(value));
+    async discardThunderstoreDraft(value, reviewOnly) {
+      const id = text(value);
+      if (reviewOnly === undefined) return discard(id);
+      // Back to files closes just this review. The original picker tickets still belong to the draft.
+      const state = drafts.get(id);
+      if (state?.save && state.save.revision === reviewOnly) delete state.save;
     },
   };
   return {

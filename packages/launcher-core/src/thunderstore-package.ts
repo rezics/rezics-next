@@ -32,12 +32,13 @@ export const packageSource = v.strictObject({
 export function parsePin(pin: string) {
   // Historical namespaces can contain hyphens. Split off the version and package name from the right.
   const match = /^([A-Za-z0-9_][A-Za-z0-9_-]{0,127})-([A-Za-z0-9_]{1,128})-(\d+\.\d+\.\d+)$/u.exec(pin);
-  const version = match && parse(match[3]);
-  if (!match || !isThunderstoreNamespace(match[1]!) || !version || version.version !== match[3]) {
+  const [, namespace, name, raw] = match ?? [];
+  const version = raw && parse(raw);
+  if (!namespace || !name || !isThunderstoreNamespace(namespace) || !version || version.version !== raw) {
     throw new Error('Expected an exact Thunderstore pin (Namespace-Name-major.minor.patch).');
   }
   const { major, minor, patch } = version;
-  return { id: match[1] + '-' + match[2], name: match[2], version: match[3], parts: { major, minor, patch } };
+  return { id: namespace + '-' + name, namespace, name, version: version.version, parts: { major, minor, patch } };
 }
 
 export function digest(data: Buffer) {
@@ -52,7 +53,7 @@ function safeParts(path: string) {
     parts.some(
       (part) =>
         (part !== '.doorstop_version' && !isPortableFilename(part)) ||
-        /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/iu.test(part.split('.')[0].trimEnd()),
+        /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/iu.test(part.split('.')[0]!.trimEnd()),
     )
   )
     throw new Error('A Thunderstore path is unsafe or too long.');

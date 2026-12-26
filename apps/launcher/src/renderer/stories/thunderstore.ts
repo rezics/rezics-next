@@ -261,9 +261,9 @@ export function modProfiles(
       recovery = false;
       return true;
     },
-    async discardThunderstoreDraft() {
+    async discardThunderstoreDraft(_, reviewOnly) {
       saved = undefined;
-      picks = 0;
+      if (!reviewOnly) picks = 0;
     },
   };
 }

@@ -123,8 +123,8 @@ export async function readPortable(file: string, signal?: AbortSignal) {
 export function thunderstorePage(community: string, pin?: string) {
   const url = 'https://thunderstore.io/c/' + v.parse(slug, community) + '/';
   if (!pin) return url;
-  const { id, name } = parsePin(pin);
-  return url + 'p/' + id.slice(0, -(name.length + 1)) + '/' + name + '/';
+  const { namespace, name } = parsePin(pin);
+  return url + 'p/' + namespace + '/' + name + '/';
 }
 
 export function requirements({ info }: Portable): ManualModRequirement[] {

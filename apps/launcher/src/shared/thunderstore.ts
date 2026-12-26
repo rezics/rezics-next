@@ -40,5 +40,5 @@ export interface ThunderstoreApi {
   previewThunderstorePlay(id: string, selection: ThunderstoreSelection | null): Promise<PlayReview>;
   selectThunderstoreProfile(id: string, revision: string): Promise<Instance | null>;
   recoverThunderstore(id: string): Promise<boolean>;
-  discardThunderstoreDraft(id: string): Promise<void>;
+  discardThunderstoreDraft(id: string, reviewOnly?: string): Promise<void>;
 }

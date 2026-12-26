@@ -233,16 +233,22 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
       flow.patch({ review: checked });
     });
   }
-  if (flow.review)
+  const checked = flow.review;
+  if (checked)
     return (
       <ProfileReview
-        key={flow.review.revision}
+        key={checked.revision}
         api={api}
         id={id}
-        checked={flow.review}
+        checked={checked}
         busy={busy}
         review={review}
-        back={() => flow.patch({ review: null, error: '' })}
+        back={() =>
+          void flow.run('Closing review…', async () => {
+            await api.discardThunderstoreDraft(id, checked.revision);
+            flow.patch({ review: null });
+          })
+        }
         save={(revision) =>
           void flow.run('Saving the profile…', async () => {
             try {

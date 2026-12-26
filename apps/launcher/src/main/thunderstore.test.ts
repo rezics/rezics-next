@@ -67,7 +67,11 @@ test('profile files and OS prompts stay bound to one renderer, game and review',
     const path = 'BepInEx/config/example.cfg';
     expect(await api.readThunderstoreConfig(id, source, path)).toBe('local option');
     await expect(api.readThunderstoreConfig(id, source, 'winhttp.dll')).rejects.toThrow('settings file');
-    await api.saveThunderstoreProfile(id, preview.revision);
+    await api.discardThunderstoreDraft(id, preview.revision);
+    await expect(api.readThunderstoreConfig(id, source, path)).rejects.toThrow('selection changed');
+    await expect(api.saveThunderstoreProfile(id, preview.revision)).rejects.toThrow('selection changed');
+    const resumed = await api.previewThunderstoreProfile(id, draft);
+    await api.saveThunderstoreProfile(id, resumed.revision);
     await expect(api.readThunderstoreConfig(id, source, path)).rejects.toThrow('selection changed');
     await expect(api.previewThunderstoreProfile(id, draft)).rejects.toThrow('selection changed');
 
