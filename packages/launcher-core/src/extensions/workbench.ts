@@ -27,14 +27,16 @@ import {
 } from '@rezics/launcher-contract';
 import { dirname, join, relative } from 'node:path';
 import { pathOverlaps, type LocalInstance, type StoredInstance } from '../instances.ts';
+import { LaunchFailure, launchIssues } from '../launch-issues.ts';
+import { storagePath } from '../storage.ts';
 import { discoverLocalSave } from '../local-save-discovery.ts';
 import { inspectGamePath, matchGame } from './game-evidence.ts';
-import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
+import { planModChange, readLoader, recoverLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
 import { ExtensionRegistry, revisionOf } from './registry.ts';
 import { verifiedDigest } from '../portable-mods.ts';
 import { AppliedModRefreshError, ExtensionActivityLog } from './activity.ts';
 import { ExtensionCatalogue } from './catalogue.ts';
-import { destination } from './mod-files.ts';
+import { destination, pendingModChanges } from './mod-files.ts';
 import { evaluateProvider } from './runtime.ts';
 
 type Ports = {
@@ -368,38 +370,115 @@ export class Workbench {
     return this.providerSave(selection, revision);
   }
 
+  private async loaderAccess(state: WorkbenchState, instance: StoredInstance, loader: string): Promise<LoaderAccess> {
+    const { context, loaders, targets } = await resolveContributions(state, this.ports.profile, instance);
+    const match = loaders.get(loader);
+    if (!match || instance.kind !== 'local') throw new Error('This mod loader is unavailable for the selected game.');
+    const target = match.contribution.game;
+    const targetRevision = targets.get(target)!;
+    const evidence = context.games.flatMap((entry) => entry.evidence ?? []);
+    return {
+      profile: this.ports.profile,
+      instance,
+      owner: match.owner,
+      loader: match.contribution,
+      peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
+      targetRevision,
+      evidence,
+      verifyTarget: async () => {
+        const fresh = await resolveContributions(state, this.ports.profile, instance);
+        if (
+          revisionOf([...fresh.targets]) !== revisionOf([...targets]) ||
+          revisionOf([...fresh.loaders.keys()]) !== revisionOf([...loaders.keys()])
+        ) {
+          throw new Error('The game evidence or active loaders changed. Review the change again.');
+        }
+      },
+    };
+  }
+
   private withLoader<T>({ instanceId, loader }: LoaderSelection, use: (access: LoaderAccess) => Promise<T>) {
     const playSignal = this.ports.playSignal?.();
     return this.ports.withClosedGame(instanceId, (instance) =>
       this.registry.withSnapshot(async (state) => {
-        const { context, loaders, targets } = await resolveContributions(state, this.ports.profile, instance);
-        const match = loaders.get(loader);
-        if (!match || instance.kind !== 'local')
-          throw new Error('This mod loader is unavailable for the selected game.');
-        const target = match.contribution.game;
-        const targetRevision = targets.get(target)!;
-        const evidence = context.games.flatMap((entry) => entry.evidence ?? []);
-        return use({
-          profile: this.ports.profile,
-          ...(playSignal && { playSignal }),
-          instance,
-          owner: match.owner,
-          loader: match.contribution,
-          peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
-          targetRevision,
-          evidence,
-          verifyTarget: async () => {
-            const fresh = await resolveContributions(state, this.ports.profile, instance);
-            if (
-              revisionOf([...fresh.targets]) !== revisionOf([...targets]) ||
-              revisionOf([...fresh.loaders.keys()]) !== revisionOf([...loaders.keys()])
-            ) {
-              throw new Error('The game evidence or active loaders changed. Review the change again.');
-            }
-          },
-        });
+        const access = await this.loaderAccess(state, instance, loader);
+        if (playSignal) access.playSignal = playSignal;
+        return use(access);
       }),
     );
+  }
+
+  // The caller already owns the launch locks. Re-entering withClosedGame here would deadlock.
+  async recoverModsForPlay(
+    instance: StoredInstance,
+    registrations: () => Promise<LocalInstance[]>,
+    mode: 'review' | 'play' = 'play',
+  ) {
+    if (instance.kind === 'minecraft') return;
+    const blocked = (summary: string) => new LaunchFailure({ ...launchIssues.mods, summary });
+    const profile = this.ports.profile;
+    try {
+      const pending = await pendingModChanges(profile);
+      const own = pending.get(instance.id);
+      pending.delete(instance.id);
+      if (pending.size) {
+        const roots = [
+          dirname(instance.executable),
+          instance.workingDirectory,
+          dirname(await storagePath(instance.executable)),
+          await storagePath(instance.workingDirectory),
+        ];
+        for (const other of await registrations()) {
+          if (!pending.delete(other.id)) continue;
+          const installation = dirname(other.executable);
+          const resolved = await storagePath(installation);
+          if (roots.some((root) => pathOverlaps(root, installation) || pathOverlaps(root, resolved))) {
+            throw blocked(
+              'An interrupted mod change affects this shared folder. Restore installation ' +
+                other.id +
+                ' from the archive if needed and open Manage mods there before playing.',
+            );
+          }
+        }
+        if (pending.size)
+          throw blocked(
+            'A mod receipt has no matching installation. Preserve the game files and restore the missing installation record in this profile.',
+          );
+      }
+      if (!own) return;
+      if (mode === 'review')
+        throw blocked(
+          'An interrupted mod change needs attention. Restore and enable ' +
+            [...own][0] +
+            ' if necessary, then open Manage mods before reviewing protected play.',
+        );
+      await this.registry.withSnapshot(async (state) => {
+        for (const loader of own) {
+          const access = await this.loaderAccess(state, instance, loader).catch(() => {
+            throw blocked(
+              'Interrupted mod change. Restore and enable the game extension and loader ' +
+                loader +
+                ' in Extensions. Check safe mode and reopen Manage mods.',
+            );
+          });
+          try {
+            const { recovery } = await recoverLoader(access, loader);
+            if (!recovery) throw new Error('The receipt disappeared during recovery.');
+          } catch {
+            throw blocked(
+              'Interrupted mod change. Preserve the files and profile workbench receipt. Open Manage mods for ' +
+                loader +
+                ' to check for changes or links.',
+            );
+          }
+        }
+      });
+    } catch (error) {
+      if (error instanceof LaunchFailure) throw error;
+      throw blocked(
+        'Could not verify unfinished mod changes. Preserve the profile workbench folder and check its permissions and mod receipts.',
+      );
+    }
   }
 
   fingerprintMods(selection: LoaderSelection, signal: AbortSignal) {
