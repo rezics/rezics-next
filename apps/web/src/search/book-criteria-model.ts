@@ -6,10 +6,16 @@ import { usesQueryTextOperators } from './query-text-operators';
 import { isBookCatalogueSearch } from './search-request';
 import type { SearchLoaderDeps } from './search-params';
 
-export const bookWords = 'schema:wordCount';
+export const bookCharacters = 'rezics:characterCount';
+const bookWords = 'schema:wordCount';
 export const bookChapters = 'rezics:chapterCount';
 export const bookKeywords = 'schema:keywords';
-export type BookCount = typeof bookWords | typeof bookChapters;
+const bookCounts = [bookCharacters, bookWords, bookChapters] as const;
+export type BookCount = (typeof bookCounts)[number];
+
+export function isBookCount(property: string): property is BookCount {
+  return bookCounts.some((key) => key === property);
+}
 
 export function bookCriteriaType(state: Pick<SearchLoaderDeps, 'type' | 'facets' | 'kinds'>) {
   const types = state.type ? [state.type] : (state.facets.type ?? state.kinds);
@@ -21,9 +27,9 @@ export function bookCriteriaType(state: Pick<SearchLoaderDeps, 'type' | 'facets'
 
 /** Offer only fields released on the selected record. An Edition never borrows its Work's facts. */
 export function bookFields(type: string | undefined, metadata: ConditionMetadata | undefined) {
-  if (!metadata || !type) return;
+  if (!metadata || (type !== 'schema:Book' && type !== 'bf:Instance')) return;
   const facets = metadata.types[type]?.facets;
-  const counts = ([bookWords, bookChapters] as const).filter((key) => {
+  const counts = bookCounts.filter((key) => {
     const field = metadata.properties[key];
     return facets?.includes(key) && field?.datatype === 'quantity' && field.units?.includes('1');
   });
@@ -56,7 +62,7 @@ export function plainBookSearch(state: SearchLoaderDeps): SearchLoaderDeps | und
   )
     return;
   const counts = Object.entries(ranges ?? {});
-  if (counts.some(([key, range]) => (key !== bookWords && key !== bookChapters) || !isBookCountRange(range))) return;
+  if (counts.some(([key, range]) => !isBookCount(key) || !isBookCountRange(range))) return;
   const selection = bookConditions(condition);
   if (condition && (!selection.tags.length || selection.other.length)) return;
   if (counts.length || selection.tags.length) return plain;

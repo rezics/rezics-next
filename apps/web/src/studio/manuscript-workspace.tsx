@@ -9,6 +9,7 @@ import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
 import type { BookStructure } from './contract';
 import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
+import { useManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
@@ -208,6 +209,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
   const [current] = useState(() => manuscriptReaderCurrent(binding));
+  const creation = useManuscriptSubjectReturn(binding.viewer.accountId, current);
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
@@ -243,6 +245,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
           binding={binding}
           owner={owner}
           selection={active}
+          creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
           current={point?.current ?? current}

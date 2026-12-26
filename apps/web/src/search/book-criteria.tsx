@@ -10,13 +10,42 @@ import type { locales } from '../paraglide/runtime.js';
 import { useSubjectLabels, type Labels } from '../subject/public-labels';
 import { ConditionConceptPicker } from './condition-concept-picker';
 import type { ConditionConceptLookup } from './condition-concept-model';
-import { bookChapters, bookConditions, bookKeywords, type BookCount, type BookTag } from './book-criteria-model';
+import {
+  bookCharacters,
+  bookChapters,
+  bookConditions,
+  bookKeywords,
+  type BookCount,
+  type BookTag,
+} from './book-criteria-model';
 import type { RangeDraft, RangeDraftState } from './refinement/range-draft';
 
 type Options = { locale: (typeof locales)[number] };
 
-export function countLabel(property: string, options: Options) {
+function countLabel(property: BookCount, options: Options) {
+  if (property === bookCharacters) return m.search_book_characters({}, options);
   return property === bookChapters ? m.search_book_chapters({}, options) : m.search_book_words({}, options);
+}
+
+export function countRangeLabel(property: BookCount, range: FilterRange, options: Options) {
+  const format = (bound: number | string) => {
+    const digits = String(bound);
+    if (
+      property === bookCharacters &&
+      digits.length > 4 &&
+      digits.endsWith('0000') &&
+      (options.locale === 'zh-Hans' || options.locale === 'zh-Hant')
+    )
+      return digits.slice(0, -4) + (options.locale === 'zh-Hans' ? '万' : '萬');
+    return BigInt(digits).toLocaleString(options.locale);
+  };
+  const bounds =
+    range.gte === undefined
+      ? '≤ ' + format(range.lte!)
+      : range.lte === undefined
+        ? '≥ ' + format(range.gte)
+        : format(range.gte) + '–' + format(range.lte);
+  return countLabel(property, options) + ' ' + bounds;
 }
 
 export function tagLabels(tags: readonly BookTag[], labels: Labels, options: Options) {
@@ -84,51 +113,49 @@ function CountRange({
   const id = useId();
   const label = countLabel(property, options);
   return (
-    <fieldset className="min-w-0 space-y-1" data-book-count={property}>
-      <legend className="w-full text-sm font-medium">
-        <span className="flex items-center justify-between gap-2">
-          {label}
-          {(value.lower || value.upper || value.removed === false) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target size-7"
-              aria-label={m.refinement_remove({ value: label }, options)}
-              onClick={() => onChange({ lower: '', upper: '', unit: '1', removed: true, invalid: false })}
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          )}
-        </span>
-      </legend>
-      <div className="grid min-w-0 grid-cols-2 gap-2">
-        {(['lower', 'upper'] as const).map((bound) => {
-          const hint = bound === 'lower' ? m.search_book_min({}, options) : m.search_book_max({}, options);
-          return (
-            <Input
-              key={bound}
-              className="ui-touch-target min-w-0"
-              aria-label={label + ' · ' + hint}
-              placeholder={hint}
-              inputMode="numeric"
-              autoComplete="off"
-              value={value[bound]}
-              aria-invalid={value.invalid || undefined}
-              aria-describedby={value.invalid ? id : undefined}
-              onChange={(event) =>
-                onChange({ ...value, [bound]: event.currentTarget.value, removed: false, invalid: false })
-              }
-            />
-          );
-        })}
-      </div>
+    <div
+      className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-y-1"
+      data-book-count={property}
+      role="group"
+      aria-label={label}
+    >
+      <span className="col-span-full text-sm font-medium wrap-anywhere @min-[21rem]/length:col-span-1">{label}</span>
+      {(['lower', 'upper'] as const).map((bound) => {
+        const hint = bound === 'lower' ? m.search_book_min({}, options) : m.search_book_max({}, options);
+        return (
+          <Input
+            key={bound}
+            className="ui-touch-target min-w-0 px-2 tabular-nums"
+            aria-label={label + ' · ' + hint}
+            inputMode="numeric"
+            autoComplete="off"
+            value={value[bound]}
+            aria-invalid={value.invalid || undefined}
+            aria-describedby={value.invalid ? id : undefined}
+            onChange={(event) =>
+              onChange({ ...value, [bound]: event.currentTarget.value, removed: false, invalid: false })
+            }
+          />
+        );
+      })}
+      {(value.lower || value.upper || value.removed === false) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="ui-touch-target size-7"
+          aria-label={m.refinement_remove({ value: label }, options)}
+          onClick={() => onChange({ lower: '', upper: '', unit: '1', removed: true, invalid: false })}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      )}
       {value.invalid && (
-        <p id={id} className="text-sm text-destructive">
+        <p id={id} className="col-span-full text-sm text-destructive">
           {m.search_book_invalid_count({}, options)}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -166,30 +193,41 @@ export function BookCriteria({
     <section className="min-w-0 space-y-4" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
       {accessHint && <p className="text-sm text-muted-foreground">{m.search_book_access({}, options)}</p>}
       {counts.length > 0 && (
-        <div className="grid min-w-0 gap-2" role="group" aria-label={m.search_book_counts({}, options)}>
-          {counts.map((property) => {
-            const range = ranges?.[property];
-            return (
-              <CountRange
-                key={property}
-                property={property}
-                options={options}
-                value={
-                  drafts.properties[property] ?? {
-                    lower: range?.gte?.toString() ?? '',
-                    upper: range?.lte?.toString() ?? '',
-                    unit: '1',
-                    invalid: false,
+        <div className="@container/length" role="group" aria-label={m.search_book_counts({}, options)}>
+          <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-x-1.5 gap-y-2 @min-[21rem]/length:grid-cols-[minmax(0,0.85fr)_repeat(2,minmax(0,1fr))_auto]">
+            <span className="hidden text-sm font-medium wrap-anywhere @min-[21rem]/length:block">
+              {m.search_book_counts({}, options)}
+            </span>
+            <span className="text-center text-sm text-muted-foreground wrap-anywhere">
+              {m.search_book_min({}, options)}
+            </span>
+            <span className="text-center text-sm text-muted-foreground wrap-anywhere">
+              {m.search_book_max({}, options)}
+            </span>
+            {counts.map((property) => {
+              const range = ranges?.[property];
+              return (
+                <CountRange
+                  key={property}
+                  property={property}
+                  options={options}
+                  value={
+                    drafts.properties[property] ?? {
+                      lower: range?.gte?.toString() ?? '',
+                      upper: range?.lte?.toString() ?? '',
+                      unit: '1',
+                      invalid: false,
+                    }
                   }
-                }
-                onChange={(value) => onRange(property, value)}
-              />
-            );
-          })}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {m.search_book_counts_help({}, options)}{' '}
-            {counts.includes(bookChapters) && m.search_book_chapters_help({}, options)}
-          </p>
+                  onChange={(value) => onRange(property, value)}
+                />
+              );
+            })}
+            <p className="col-span-full text-xs leading-relaxed text-muted-foreground">
+              {m.search_book_counts_help({}, options)}{' '}
+              {counts.includes(bookChapters) && m.search_book_chapters_help({}, options)}
+            </p>
+          </div>
         </div>
       )}
       {tags && (

@@ -22,7 +22,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { grantAcknowledged } from '../../../accounts/resource-access/response';
-import { collectionGrants, permissionSnapshot, snapshot } from './fixtures';
+import { collectionGrants, permissionSnapshot, scheduledCollectionEdit, snapshot } from './fixtures';
 
 type Scenario = {
   status?: AccessState['status'];
@@ -219,13 +219,7 @@ function prepareGrants(interrupted = false) {
   const page = collectionGrants();
   page.resource.id = collectionReviewIds.books;
   // The same recipient has independent current and scheduled grants.
-  page.grants.splice(1, 0, {
-    ...page.grants[0]!,
-    actions: ['collection:update'],
-    state: 'scheduled',
-    startsAt: '2030-02-01T00:00:00.000Z',
-    valid: '["2030-02-01 00:00:00+00",)',
-  });
+  page.grants.splice(1, 0, structuredClone(scheduledCollectionEdit));
   const respond = grantTransport(page, 'ready', 'current');
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {

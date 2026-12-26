@@ -7,7 +7,8 @@ import { AccessDraftStore, accessAuthority, grantReference } from './draft';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { recipientRequest } from './request';
 import { OwnerTransferForm } from './owner-transfer.tsx';
-import { GrantIdentity, SubjectName, identityLabel } from './identity';
+import { GrantIdentity, ResourceIdentity, SubjectName, identityLabel } from './identity';
+import { AccessCollection } from './collection-title';
 import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -31,7 +32,14 @@ import {
   type Identity,
   type Subject,
 } from './data';
-import { GrantContents, GrantReview, PermissionExpansion, grantDetails, grantInterval } from './grant-review';
+import {
+  GrantContents,
+  GrantReview,
+  PermissionExpansion,
+  grantDetails,
+  grantInterval,
+  grantState,
+} from './grant-review';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { AccessRecovery } from './recovery';
 
@@ -322,6 +330,11 @@ function GrantForm({
         >
           {grant ? m.access_edit_grant() : m.access_add_grant()}
         </h2>
+        {!currentReview && page.resource.type === 'library.collection' && (
+          <p className="text-sm font-medium">
+            <ResourceIdentity page={page} />
+          </p>
+        )}
       </header>
       {currentReview ? (
         <GrantReview
@@ -779,7 +792,7 @@ function ResourceAccessEditor({
               : state.phase === 'denied'
                 ? m.access_denied()
                 : null;
-  return (
+  const editor = (
     <AccessDeparture
       retainedDraft={(!page || state.busy) && drafts.changed}
       unresolved={state.page.status !== 'denied' && state.phase !== 'denied' && (!!state.pending || state.reconciling)}
@@ -1106,7 +1119,10 @@ function ResourceAccessEditor({
                     role={removalReview.role}
                     actions={removalReview.actions}
                   />
-                  <p className="text-sm text-muted-foreground">{grantInterval(removalReview)}</p>
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{grantState(removalReview.state)}</span> ·{' '}
+                    {grantInterval(removalReview)}
+                  </p>
                 </div>
               ) : null}
             </AccountConfirmationDialog>
@@ -1114,5 +1130,10 @@ function ResourceAccessEditor({
         );
       }}
     </AccessDeparture>
+  );
+  return (
+    <AccessCollection page={page} io={io}>
+      {editor}
+    </AccessCollection>
   );
 }

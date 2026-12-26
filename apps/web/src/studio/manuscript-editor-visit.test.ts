@@ -411,7 +411,51 @@ test('discard copies the reviewed public opening into a fresh private draft, wit
   expect(unexpected).toEqual([]);
 });
 
-test('withdrawal retains a pending correction and requires no read of the earlier public body', async () => {
+const withdrawalBook = {
+  ...owner,
+  item: {
+    catalogueId,
+    threadId: null,
+    title: pendingOpening.title,
+    documentRevisionId: pendingOpening.revisionId,
+    visibility: 'published',
+    publishedRevisionId: publishedOpening.revisionId,
+    openingChanged: true,
+    publicationId: id(31),
+    headRevisionId: structure,
+    createdAt: owner.item.createdAt,
+  },
+} satisfies HostedOwnedBook;
+
+test('withdrawal can recover the public title and release without changing the private draft or confirming it', async () => {
+  let reads = 0;
+  const { visit, unexpected } = setup(
+    { kind: 'opening', catalogueId },
+    {
+      readDocument: async ({ revisionId }) => {
+        if (!revisionId) return ok(pendingOpening);
+        expect(revisionId).toBe(publishedOpening.revisionId);
+        if (++reads === 1) return offline;
+        return ok({ ...publishedOpening, headRevisionId: pendingOpening.revisionId, openingChanged: true });
+      },
+    },
+    { readOwn: async () => ok(withdrawalBook) },
+  );
+  await visit.open();
+  await visit.reviewOpening('withdraw');
+  const first = visit.snapshot().review;
+  if (first?.kind !== 'opening') throw new Error('Missing withdrawal review');
+  expect(first).toMatchObject({ published: null, releaseId: id(31), base: pendingOpening });
+  await visit.retryWithdrawalDetails(first);
+  await visit.confirm(first);
+  expect(visit.snapshot()).toMatchObject({
+    phase: 'review',
+    review: { action: 'withdraw', base: pendingOpening, published: { title: publishedOpening.title }, releaseId: id(31) },
+  });
+  expect(unexpected).toEqual([]);
+});
+
+test('withdrawal retains a pending correction even when both detail reads fail', async () => {
   let latest = pendingOpening;
   const choices: Parameters<ManuscriptNative['setVisibility']>[] = [];
   const { visit, unexpected } = setup(
@@ -425,6 +469,7 @@ test('withdrawal retains a pending correction and requires no read of the earlie
         return ok(exactTarget(latest));
       },
     },
+    { readOwn: async () => offline },
   );
   await visit.open();
   await visit.reviewOpening('withdraw');
@@ -434,6 +479,18 @@ test('withdrawal retains a pending correction and requires no read of the earlie
   expect(visit.snapshot().saved).toMatchObject({ visibility: 'draft', title: pendingOpening.title });
   await visit.reviewOpening('publish');
   expect(visit.snapshot().review).toMatchObject({ base: latest, action: 'publish' });
+  expect(unexpected).toEqual([]);
+});
+
+test('an observed change to the published opening prevents withdrawal even when its title is unavailable', async () => {
+  const { visit, unexpected } = setup(
+    { kind: 'opening', catalogueId },
+    { readDocument: async ({ revisionId }) => (revisionId ? offline : ok(pendingOpening)) },
+    { readOwn: async () => ok({ ...withdrawalBook, item: { ...withdrawalBook.item, publishedRevisionId: id(32) } }) },
+  );
+  await visit.open();
+  await visit.reviewOpening('withdraw');
+  expect(visit.snapshot()).toMatchObject({ phase: 'editing', error: { kind: 'stale' }, review: null });
   expect(unexpected).toEqual([]);
 });
 

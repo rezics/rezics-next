@@ -117,7 +117,10 @@ test('Home narrows only Subject candidates while other mixed owners and catalogu
   expect(compileDiscoveryCapture(home, registry, bundledRelease).filter).toEqual({
     bool: { filter: [population, { bool: { filter: [subject, placement] } }] },
   });
-  expect(compileDiscoveryCapture({ ...home, feedIntroductions: 'mixed' }, registry, bundledRelease).filter).toEqual({
+  const mixed = defaultHomeDiscoveryPlan(registry, 'mixed');
+  assert.ok(mixed);
+  expect(mixed).toEqual({ ...home, feedIntroductions: 'mixed' });
+  expect(compileDiscoveryCapture(mixed, registry, bundledRelease).filter).toEqual({
     bool: {
       filter: [
         population,
@@ -172,6 +175,21 @@ test('one worker enrollment covers intrinsic order while visitor requests keep e
   for (const key of [...homeKeys, ...visitorKeys]) expect(bookKeys).toContainEqual(key);
   const placement = { kind: 'property', property: 'rezics:aboutPost' };
   expect(homeKeys).toContainEqual(placement);
+  for (const scope of ['subjects', 'mixed'] as const) {
+    const root = defaultHomeDiscoveryPlan(registry, scope);
+    assert.ok(root);
+    const open = dependencies(root);
+    expect(root.text).toBeUndefined();
+    const term = { kind: 'term', value: title } as const;
+    for (const text of [term, { kind: 'not', child: term } as const])
+      expect(dependencies({ ...root, text })).toEqual(open);
+    // A plain explicit kind or interior window remains a narrower child.
+    const filtered = dependencies({ ...root, filterDocument: { kind: { in: ['schema:Book'] } } });
+    const after = dependencies({ ...root, after: [nativeId, '', ''] });
+    expect(filtered).toEqual(after);
+    expect(filtered).toContainEqual(placement);
+    expect(filtered).not.toContainEqual({ kind: 'field', field: 'descriptions' });
+  }
   expect(visitorKeys).not.toContainEqual(placement);
   expect(bookKeys.length).toBe(visitorKeys.length + 3);
   const { descendingId, ...catalogue } = home;
