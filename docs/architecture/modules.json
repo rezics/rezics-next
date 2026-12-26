@@ -1733,6 +1733,7 @@
       "owner": "accounts",
       "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**"],
       "publicEntries": [
+        "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
         "apps/web/src/accounts/resource-access/data.ts",
         "apps/web/src/accounts/resource-access/visits.ts",
