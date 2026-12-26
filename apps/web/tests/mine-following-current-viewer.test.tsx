@@ -744,7 +744,8 @@ test('Following recovery stays page-local through terminal pages, last-row remov
   const link = (label: string) =>
     [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find((item) => item.textContent === label);
   const previousLink = () => link(m.following_navigation_previous());
-  const next = () => link(m.library_next_page());
+  const subjects = { kind: m.following_kind_subject() };
+  const next = () => link(m.following_navigation_next_kind(subjects));
   const expectPageEmpty = () => {
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_following_page_empty());
@@ -1000,6 +1001,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     subjectSecond.page.follows = [];
     await settle(reads.at(-1)!, subjectSecond);
     expect(host.textContent).toContain(m.library_following_page_empty());
+    expect(host.textContent).toContain(m.following_navigation_more(subjects));
     expect(next()).toBeDefined();
     expect(new URL(previousLink()!.href).searchParams.has('cursor')).toBe(false);
 
@@ -1027,6 +1029,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     subjectThird.page.follows = [];
     await settle(reads.at(-1)!, subjectThird);
     expect(host.textContent).toContain(m.library_following_page_empty());
+    expect(host.textContent).not.toContain(m.following_navigation_more(subjects));
     expect(next()).toBeUndefined();
     expect(previousLink()).toBeDefined();
 

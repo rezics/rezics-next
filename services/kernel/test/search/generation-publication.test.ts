@@ -162,7 +162,7 @@ test('only a completely reconciled native physical generation with actual writer
   }
 });
 
-test('drains sparse writer homes in one funded checkpoint and stops before a dispatched writer', async () => {
+test('budgets a split writer home, resumes its cursor and stops before dispatched uncertainty', async () => {
   const f = await fixture();
   try {
     const prepared = await f.operations.prepare(f.registered.consumer, context());
@@ -184,14 +184,15 @@ test('drains sparse writer homes in one funded checkpoint and stops before a dis
       listing: { read: async () => new Map() },
     });
     const homes = [11, 39, 103, 239, 789, 2013];
-    // Preserve dispatched uncertainty in the middle of a page of settled homes.
+    // A dense first home, a sparse gap and a dispatched writer in the middle of the next page.
     await pool.query(
       `INSERT INTO search.identity_writer
        (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position,dispatch_state)
        SELECT home,$1,gen_random_uuid(),$2,p.epoch,
          CASE WHEN home=239 THEN gen_random_uuid() END,gen_random_uuid(),1,
          CASE WHEN home=239 THEN 'dispatched' ELSE 'settled' END
-       FROM unnest($3::integer[]) home JOIN core.partition p ON p.partition_no=home`,
+       FROM unnest($3::integer[]) home JOIN core.partition p ON p.partition_no=home
+       CROSS JOIN LATERAL generate_series(1,CASE home WHEN 11 THEN 130 WHEN 39 THEN 150 ELSE 1 END)`,
       [target, f.registered.consumer.incarnation, homes],
     );
     const installed = await guard.fencePublication(prepared.job, context());
@@ -209,14 +210,27 @@ test('drains sparse writer homes in one funded checkpoint and stops before a dis
       advanced: false,
     });
     expect(await frontier()).toEqual(start);
+    // Two target seeks per home, 89 writers and one lookahead. The remainder stays at home 11.
+    expect(await guard.drainPublication(installed.fence, context(), 94)).toMatchObject({
+      status: 'draining',
+      advanced: true,
+      cost: { inputKeys: 94, frontierWrites: 1 },
+    });
+    expect(await frontier()).toEqual({ home: 11, revision: start.revision + 1 });
+    expect(await guard.drainPublication(installed.fence, context(), 1000)).toMatchObject({
+      status: 'draining',
+      advanced: true,
+      cost: { inputKeys: 41, frontierWrites: 1 },
+    });
+    expect(await frontier()).toEqual({ home: 12, revision: start.revision + 2 });
     const batch = await guard.drainPublication(installed.fence, context(), 1000);
     expect(batch).toMatchObject({ status: 'draining', advanced: true, cost: { frontierWrites: 1 } });
-    expect(await frontier()).toEqual({ home: 239, revision: start.revision + 1 });
+    expect(await frontier()).toEqual({ home: 239, revision: start.revision + 3 });
     expect(await guard.drainPublication(installed.fence, context(), 1000)).toMatchObject({
       status: 'draining',
       advanced: false,
     });
-    expect(await frontier()).toEqual({ home: 239, revision: start.revision + 1 });
+    expect(await frontier()).toEqual({ home: 239, revision: start.revision + 3 });
   } finally {
     await f.operations.close();
   }

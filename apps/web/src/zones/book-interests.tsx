@@ -74,7 +74,7 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
     node,
     ...(parent && route === visit.target.route ? { group: parent.props.id } : {}),
   };
-  return { zone, revision: page.zone.revision, available };
+  return { zone, revision: page.zone.revision, available, listTitle: pageText(props.title, visit.locale).text };
 }
 
 /** Bound the whole Zone visit to one set of suggestions. Prefer the earliest applicable pin, then the newest
@@ -120,7 +120,7 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     context.visit.cursor
   )
     return null;
-  const { page, visit, nodes } = context;
+  const { page, visit } = context;
   const filters = visit.selection?.filters;
   if (filters?.length) {
     // Saving a hand-picked list never enrolls its terms in account-wide discovery.
@@ -138,16 +138,12 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     if (!host) return null;
     const terms = host.available.filter((choice) => selected.some((term) => interestKey(term) === interestKey(choice)));
     if (terms.length !== selected.length) return null;
-    const source = [
-      pickZoneName(page.zone, visit.locale).text,
-      pageText(nodes.get(node)?.props.title, visit.locale).text,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const source = [pickZoneName(page.zone, visit.locale).text, host.listTitle].filter(Boolean).join(' · ');
     return (
       <TopicAction
         topic={{ zone: host.zone, terms }}
         source={source}
+        listTitle={host.listTitle}
         signInHref={guest && router ? websiteSignInHref(router.state.location.publicHref) : undefined}
       />
     );
