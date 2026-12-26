@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import type { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Page, Response } from 'playwright';
 import { interruptSave } from './gamebook-interruption.ts';
 import type { BookShelfBoundaryFixture } from './book-catalogue-journey-fixture.ts';
 import type { writePilot } from './gamebook-pilot.ts';
@@ -9,6 +9,42 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { name, 
 const press = (page: Page, name: string) => button(page, name).click();
 const proof = (result: string, detail?: unknown) =>
   console.info('Gamebook journey', result, JSON.stringify(detail ?? {}));
+
+/** Keep the callback, tab lifetime and private reader request distinguishable on a failed transfer. */
+function observeTransfer(context: BrowserContext, path: string) {
+  const reads: string[] = [];
+  const observe = (response: Response) => {
+    const pathname = new URL(response.url()).pathname;
+    const operation = pathname === path ? 'progress' : pathname.startsWith('/api/narrata/') ? 'chapter' : null;
+    if (operation) reads.push(operation + ' ' + response.status());
+  };
+  context.on('response', observe);
+  return {
+    async accept(page: Page, trialKey: string) {
+      try {
+        await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 30_000 });
+        await button(page, 'Save trial and continue').click({ timeout: 25_000 });
+      } catch (cause) {
+        const view = await page
+          .evaluate(
+            (key) => ({
+              hydrated: document.documentElement.hasAttribute('data-hydrated'),
+              trial: Boolean(sessionStorage.getItem(key)),
+              guest: !!document.querySelector('[data-session-sign-in]'),
+              article: !!document.querySelector('article'),
+              alerts: document.querySelectorAll('[role="alert"]').length,
+              offer: !!document.querySelector('aside[aria-label="Trial"]'),
+            }),
+            trialKey,
+          )
+          .catch(() => null);
+        throw new Error('Gamebook transfer ' + JSON.stringify({ view, reads }), { cause });
+      } finally {
+        context.off('response', observe);
+      }
+    },
+  };
+}
 
 /** A choice can commit and lose its response. Replay is safe only with the same action and precondition. */
 async function loseOneResponse(page: Page, path: string, decision: string) {
@@ -99,8 +135,10 @@ export async function readAcrossDevices(
   try {
     // An ordinary anonymous read cannot touch a private save. Continue through the real sign-in callback in this tab.
     let privateRequests = 0;
+    const trialContext = await here('bob', true);
+    const transfer = observeTransfer(trialContext, path);
     const visitor = await auth.signIn('bob', {
-      context: await here('bob', true),
+      context: trialContext,
       sessionOnly: true,
       openSignIn: async (page) => {
         const watch = (request: import('playwright').Request) => {
@@ -121,7 +159,9 @@ export async function readAcrossDevices(
     await phone.waitForURL(
       (address) => address.pathname.endsWith('/play') && address.searchParams.get('release') === first,
     );
-    await press(phone, 'Save trial and continue');
+    await transfer.accept(phone, ['rezics.trial', catalogueId, first].join('/'));
+    await phone.getByText('Visit 02', { exact: true }).waitFor();
+    proof('The same tab offered and saved the anonymous route after sign-in');
     await phone.getByRole('checkbox', { name: 'Copper wire' }).check();
     await phone.getByRole('checkbox', { name: 'The school whistle' }).check();
     await press(phone, 'Confirm choices');
