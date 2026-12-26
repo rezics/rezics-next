@@ -229,6 +229,7 @@ export type {
 } from './restore-admission.ts';
 
 export interface AuthServiceOptions {
+  social?: import('./social-providers.ts').SocialProviders;
   /** Deployment declaration: reconciliation precedes even service construction. */
   restoredGeneration?: import('./restore-admission.ts').AuthRestoredGeneration;
   database: Pool;

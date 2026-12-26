@@ -116,6 +116,7 @@ export async function changeProtection(
         [account],
       );
       await connection.query('DELETE FROM auth_authenticator WHERE account_id=$1', [account]);
+      await connection.query(`DELETE FROM account WHERE "userId"=$1 AND "providerId"<>'credential'`, [account]);
       await connection.query('DELETE FROM auth_authenticator_enrollment WHERE account_id=$1', [account]);
       await connection.query('DELETE FROM auth_authenticator_challenge WHERE account_id=$1', [account]);
       await connection.query(

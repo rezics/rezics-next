@@ -121,6 +121,17 @@ beforeAll(async () => {
     issuer,
     audience,
     clock,
+    social: {
+      enabled: ['google'],
+      async authorize(_provider, { state }) {
+        return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ state });
+      },
+      async exchange(provider, { code }) {
+        const identity = socialAccount.getStore();
+        if (!identity || code !== 'fixture') throw new Error('Unexpected provider code');
+        return { provider, subject: 'external-' + identity.accountId, email: identity.email };
+      },
+    },
     secret: 'persistent-authenticator-fixture-secret-32-bytes',
     signing: { activeKid: key.kid, privateKeys: [key] },
     trustedAccess: bindings.trustedAccess,
@@ -182,6 +193,7 @@ function request(path: string, body?: unknown, cookie = '', peer = '198.51.100.'
 }
 
 type Person = { accountId: string; email: string };
+const socialAccount = new AsyncLocalStorage<Person>();
 async function person(granted = true): Promise<Person> {
   const suffix = randomUUID().replaceAll('-', '');
   const email = suffix + '@authenticator.test';
@@ -346,6 +358,69 @@ async function signinTotp(subject: Person, secret: string, peer?: string) {
   const id = await challenge(await signin(subject, '', peer));
   return sessionCookie(await factor(id, 'totp', codeFor(secret), '', peer));
 }
+
+async function socialAttempt(providerAccount: Person, link?: { owner: Person; cookie: string; finishCookie?: string }) {
+  const flow = randomBytes(32).toString('base64url');
+  const cookie = link?.cookie ?? '';
+  const start = await request(
+    '/signin/social/start',
+    {
+      provider: 'google',
+      flow,
+      ...(link ? { action: 'link', reviewed_account_id: link.owner.accountId } : { action: 'signin' }),
+    },
+    cookie,
+  );
+  expect(start.status).toBe(200);
+  const state = new URL(((await start.json()) as { url: string }).url).searchParams.get('state')!;
+  const callback = await socialAccount.run(providerAccount, () =>
+    request('/api/auth/callback/google?' + new URLSearchParams({ state, code: 'fixture' }), undefined, cookies(start)),
+  );
+  expect(callback.status).toBe(303);
+  const current = link?.finishCookie ?? cookie;
+  return request('/signin/social/finish', { flow }, [current, cookies(callback)].filter(Boolean).join('; '));
+}
+
+test('a linked provider proves only the primary and unlink retires pending and completed federated sign-ins', async () => {
+  const owner = await person();
+  const native = sessionCookie(await signin(owner));
+  const other = await person();
+  const otherCookie = sessionCookie(await signin(other));
+  // Matching even the verified mailbox must never link a new provider subject.
+  const unlinked = await socialAttempt(owner);
+  expect(unlinked.status).toBe(404);
+  expect(await unlinked.json()).toEqual({ error: 'not_linked', provider: 'google', email: owner.email });
+  const replaced = await socialAttempt(owner, {
+    owner,
+    cookie: native,
+    finishCookie: sessionCookie(await signin(owner)),
+  });
+  expect(replaced.status).toBe(409);
+  const finishLink = await socialAttempt(owner, { owner, cookie: native });
+  expect(await finishLink.json()).toEqual({ linked: 'google' });
+  const conflicting = await socialAttempt(owner, { owner: other, cookie: otherCookie });
+  expect(conflicting.status).toBe(409);
+  const social = sessionCookie(await socialAttempt(owner));
+  const inventory = await request('/signin/social/links', undefined, social);
+  expect(await inventory.json()).toEqual({ account_id: owner.accountId, providers: ['google'] });
+
+  const { codes } = await enable(owner, native);
+  const reviewed = sessionCookie(await factor(await challenge(await signin(owner)), 'backup_code', codes[0]));
+  const pending = await challenge(await socialAttempt(owner));
+  const complete = await challenge(await socialAttempt(owner));
+  const response = await factor(complete, 'backup_code', codes[1]);
+  const federated = sessionCookie(response);
+  const amr = ['federated', 'otp', 'mfa'];
+  expect(await response.json()).toMatchObject({ account_id: owner.accountId, client_id: 'login', scope: [], amr });
+  expect(decodeJwt(await websiteToken(federated))).toMatchObject({ sub: owner.accountId, amr });
+  const remove = { reviewed_account_id: owner.accountId, provider: 'google' };
+  expect((await request('/signin/social/unlink', remove, federated)).status).toBe(401);
+  expect((await request('/passkeys/register/options', {}, federated)).status).toBe(401);
+  expect((await request('/signin/social/unlink', remove, reviewed)).status).toBe(200);
+  expect((await factor(pending, 'backup_code', codes[2])).status).toBe(401);
+  expect((await request('/session', undefined, federated)).status).toBe(401);
+  expect((await request('/session', undefined, reviewed)).status).toBe(200);
+}, 120_000);
 
 test('only a person with the exact platform grant can enroll, and enrollment revokes both old sessions and tokens', async () => {
   const subject = await person(false);

@@ -8,6 +8,7 @@ import {
   LAUNCHER_DEVICE_SCOPES,
   isRecoveryResponseProjection,
   isInteractiveAuthenticationMethods,
+  isSignInAuthenticationMethods,
   isDeveloperClientId,
   type AuthenticatorFloorRequest,
   recoveryAcknowledgement,
@@ -73,7 +74,9 @@ import { signSessionAccessToken } from './session-proof-capability.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import { deviceAuthorization } from './device-authorization.ts';
 import type { DeviceTokens } from './device-grants.ts';
-import { createAuthenticatorStore } from './authenticator.ts';
+import { createAuthenticatorStore, type AuthenticatorChallenge } from './authenticator.ts';
+import { createSocialFlow } from './social-flow.ts';
+import { isSocialProvider, type SocialIdentity, type SocialProvider } from './social-providers.ts';
 import {
   actionProof,
   consumeConfirmation,
@@ -191,10 +194,11 @@ class AuthenticatorDenied extends Denied {
     super(status);
   }
 }
+type Primary = AuthenticatorChallenge['primary'];
 interface Binding {
   clientId: string;
   scopes: string[];
-  method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator' | 'pwd otp mfa' | 'pop otp mfa';
+  method?: Primary | `${Primary} otp mfa` | 'private_key_jwt' | 'operator';
   primaryAttempt?: { connection: PoolClient; previousId: string | null; deadline: number };
   challenge?: string;
   installation?: LoginProof;
@@ -408,6 +412,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   const binding = new AsyncLocalStorage<Binding>();
   const emailChanges = createEmailChangeStore(database, options.secret);
   const authenticator = createAuthenticatorStore(options.secret, trustedNowSeconds);
+  const social = options.social
+    ? createSocialFlow({ providers: options.social, issuer: options.issuer, secret: options.secret, database })
+    : undefined;
   const authenticatorFloor = new AsyncLocalStorage<{ input: AuthenticatorFloorRequest; live: boolean }>();
   const emailChange =
     trustedAccess.authorizeEmailChange && trustedAccess.confirmEmailChange && trustedAccess.completeEmailChange
@@ -867,8 +874,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           delete: { before: website.beforeDeleteSession },
           create: {
             before: async (session) => {
-              // Only a verified password, own-key assertion or consumed Access opening
-              // can install this private context. Public request fields cannot install it.
+              // Only verified credentials or a consumed Access opening install this context.
               const selected = binding.getStore();
               if (!selected) throw new APIError('UNAUTHORIZED', { message: 'Trusted session establishment required' });
               try {
@@ -880,6 +886,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 )
                   throw new Denied();
                 const method = selected.method ?? 'pwd';
+                const federated = method === 'federated' || method === 'federated otp mfa';
+                if (federated && (account.automated || selected.clientId !== 'login' || selected.scopes.length))
+                  throw new Denied();
                 if (
                   selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
                   method !== 'pop' &&
@@ -912,8 +921,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                     throw new APIError('UNAUTHORIZED');
                   }
                 }
-                await allowed(account.accountId, selected);
-                if (!selected.deviceEvidence && !selected.installation && (method === 'pwd' || method === 'pop')) {
+                const client = await allowed(account.accountId, selected);
+                if (federated && !client.first_party) throw new Denied();
+                if (
+                  !selected.deviceEvidence &&
+                  !selected.installation &&
+                  (method === 'pwd' || method === 'pop' || method === 'federated')
+                ) {
                   const attempt = selected.primaryAttempt;
                   const factor = await authenticator.status(database, account.accountId);
                   if (factor) {
@@ -1010,7 +1024,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       session.authnEpoch < account.authnEpoch ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > trustedNowSeconds() ||
-      (!isInteractiveAuthenticationMethods(session.authMethods.split(' ')) &&
+      (!isSignInAuthenticationMethods(session.authMethods.split(' ')) &&
         session.authMethods !== 'private_key_jwt' &&
         session.authMethods !== 'operator')
     )
@@ -1032,6 +1046,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return proof;
   }
 
+  function isBrowserSession(proof: SessionProof) {
+    return proof.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID && isSignInAuthenticationMethods(proof.amr);
+  }
   function isInteractiveDeviceSource(proof: SessionProof) {
     return (
       proof.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID &&
@@ -1261,7 +1278,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return opening.receipt_id;
   }
   function freshAuthentication(human: SessionProof) {
-    if (trustedNowSeconds() - human.auth_time > securityFreshAuthenticationSeconds) throw new StepUpRequired();
+    if (human.amr[0] === 'federated' || trustedNowSeconds() - human.auth_time > securityFreshAuthenticationSeconds)
+      throw new StepUpRequired();
   }
   function interactiveSecuritySession(human: SessionProof) {
     return (
@@ -1338,6 +1356,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     );
   }
   function freshCredentialProof(human: SessionProof, subjectId: string) {
+    if (human.amr[0] === 'federated') throw new StepUpRequired();
     if (human.account_id === subjectId) freshAuthentication(human);
   }
   async function withEmailChangeReview<T>(
@@ -1586,9 +1605,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     try {
       const proof = await sessionProof(headers);
       const response = json(proof, 200, setCookies);
-      return isInteractiveDeviceSource(proof)
-        ? await bindingCookies.offer(proofSources.get(proof)!.id, response)
-        : response;
+      return isBrowserSession(proof) ? await bindingCookies.offer(proofSources.get(proof)!.id, response) : response;
     } catch (error) {
       const created = await getAuth().api.getSession({ headers });
       if (created) await (await getContext()).internalAdapter.deleteSession(created.session.token);
@@ -1770,7 +1787,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const proof = await humanProof(selected);
         if (
           proofSources.get(proof)?.id !== entry.id ||
-          !isInteractiveDeviceSource(proof) ||
+          !isBrowserSession(proof) ||
           !(await clientFor(proof.client_id)).first_party
         )
           return;
@@ -1784,7 +1801,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       if (session) {
         const proof = await humanProof(headers);
         if (
-          !isInteractiveDeviceSource(proof) ||
+          !isBrowserSession(proof) ||
           proofSources.get(proof)?.id !== current ||
           !(await clientFor(proof.client_id)).first_party
         )
@@ -1821,7 +1838,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const proof = await humanProof(headers);
       if (
         !cookie ||
-        !isInteractiveDeviceSource(proof) ||
+        !isBrowserSession(proof) ||
         proofSources.get(proof)?.id !== current ||
         !(await clientFor(proof.client_id)).first_party
       )
@@ -1868,6 +1885,152 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (created && created.session.id !== previous.session.id)
       await (await getContext()).internalAdapter.deleteSession(previous.session.token);
     return response;
+  }
+
+  async function socialViewer(headers: Headers, reviewedAccountId?: string) {
+    const proof = await humanProof(headers);
+    if (!isBrowserSession(proof) || !(await clientFor(proof.client_id)).first_party) throw new Denied(403);
+    if (reviewedAccountId !== undefined) {
+      if (reviewedAccountId !== proof.account_id) throw new Denied(409);
+      freshAuthentication(proof);
+      if (await policy(database, proof.account_id)) throw new Denied(403);
+    }
+    return { proof, id: proofSources.get(proof)!.id };
+  }
+
+  async function socialLinks(headers: Headers) {
+    const origin = headers.get('origin');
+    const site = headers.get('sec-fetch-site');
+    if (site === 'cross-site' || (origin === null ? site !== 'same-origin' : origin !== options.issuer))
+      throw new Denied(403);
+    const { proof, id } = await socialViewer(headers);
+    const links = await database.query<{ provider: SocialProvider }>(
+      `SELECT "providerId" AS provider FROM account WHERE "userId"=$1 AND "providerId"<>'credential' ORDER BY "providerId"`,
+      [proof.account_id],
+    );
+    if ((await socialViewer(headers)).id !== id) throw new Denied(409);
+    return json({ account_id: proof.account_id, providers: links.rows.map((link) => link.provider) });
+  }
+
+  async function changeSocialLink(
+    headers: Headers,
+    accountId: string,
+    provider: SocialProvider,
+    link?: { subject: string; sessionId: string },
+  ) {
+    const viewer = await socialViewer(headers, accountId);
+    if (link && viewer.id !== link.sessionId) throw new Denied(409);
+    return nativeAuthenticatorTransaction(viewer.proof.client_id, async (connection) => {
+      const owner = await lockEmailChangeOwner(connection, accountId);
+      if (!owner || owner.emailChangeApplying || !(await lockAuthenticatorSession(connection, viewer.id)))
+        throw new Denied(409);
+      const current = await socialViewer(headers, accountId);
+      if (current.id !== viewer.id || current.proof.authn_epoch !== viewer.proof.authn_epoch) throw new Denied(409);
+      if (link) {
+        // Both the provider subject and the owner's slot for this provider must be free.
+        const inserted = await connection.query(
+          `INSERT INTO account (id,"userId","providerId","accountId","updatedAt")
+           VALUES ($1,$2,$3,$4,statement_timestamp()) ON CONFLICT DO NOTHING`,
+          [randomUUID(), accountId, provider, link.subject],
+        );
+        if (!inserted.rowCount) throw new Denied(409);
+        return json({ linked: provider });
+      }
+      const removed = await connection.query('DELETE FROM account WHERE "userId"=$1 AND "providerId"=$2', [
+        accountId,
+        provider,
+      ]);
+      if (!removed.rowCount) throw new Denied(409);
+      // The method deliberately carries no provider identity. Retire all pending and
+      // established social logins while preserving the native session authorizing removal.
+      await connection.query(
+        "DELETE FROM auth_authenticator_challenge WHERE account_id=$1 AND primary_method='federated'",
+        [accountId],
+      );
+      await connection.query('SELECT auth_assert_session_capacity($1,true)', [accountId]);
+      await connection.query(
+        `DELETE FROM session WHERE "userId"=$1 AND "authMethods" IN ('federated','federated otp mfa')`,
+        [accountId],
+      );
+      return json({ unlinked: provider });
+    });
+  }
+
+  async function socialSignIn(
+    headers: Headers,
+    identity: SocialIdentity,
+    previous: Awaited<ReturnType<typeof presentedSession>>,
+    deadline: number,
+  ) {
+    const { provider, subject, email } = identity;
+    const response = await nativeAuthenticatorTransaction('login', async (connection) => {
+      // Find by provider+subject only. A verified address can suggest a login, never identify an owner.
+      const link = (
+        await connection.query<{ id: string; userId: string }>(
+          'SELECT id,"userId" FROM account WHERE "providerId"=$1 AND "accountId"=$2',
+          [provider, subject],
+        )
+      ).rows[0];
+      if (!link) return json({ error: 'not_linked', provider, email }, 404);
+      const owner = await lockEmailChangeOwner(connection, link.userId);
+      if (!owner || owner.emailChangeApplying) throw new Denied();
+      // An unlink or replacement can win the owner lock after the first lookup.
+      const current = await connection.query(
+        'SELECT 1 FROM account WHERE id=$1 AND "userId"=$2 AND "providerId"=$3 AND "accountId"=$4 FOR SHARE',
+        [link.id, link.userId, provider, subject],
+      );
+      if (!current.rowCount) throw new Denied();
+      const account = await credentialActor(link.userId);
+      if (account.automated || (await policy(connection, link.userId))) throw new Denied(403);
+      if (previous && !(await lockAuthenticatorSession(connection, previous.session.id))) throw new Denied(409);
+      return interactiveSignIn(
+        {
+          clientId: 'login',
+          scopes: [],
+          method: 'federated',
+          subjectId: link.userId,
+          epoch: account.authnEpoch,
+          primaryAttempt: { connection, previousId: previous?.session.id ?? null, deadline },
+        },
+        () => nativeEstablish(headers),
+      );
+    });
+    return replacePreviousSession(previous, response);
+  }
+
+  async function socialCommand(request: Request, path: string, body: Record<string, unknown>, deadline: number) {
+    const { headers } = request;
+    if (path === '/signin/social/unlink') {
+      fields(body, ['reviewed_account_id', 'provider']);
+      if (!isSocialProvider(body.provider)) throw new Denied(400);
+      return changeSocialLink(headers, text(body.reviewed_account_id), body.provider);
+    }
+    if (!social) throw new Denied(404);
+    const flow = text(body.flow);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(flow)) throw new Denied(400);
+    if (path === '/signin/social/start') {
+      const { provider, action } = body;
+      if (!isSocialProvider(provider) || !options.social?.enabled.includes(provider)) throw new Denied(400);
+      if (action === 'link') {
+        fields(body, ['provider', 'action', 'flow', 'reviewed_account_id']);
+        const viewer = await socialViewer(headers, text(body.reviewed_account_id));
+        return social.start(request, provider, flow, viewer.id, viewer.proof.account_id);
+      }
+      fields(body, ['provider', 'action', 'flow']);
+      if (action !== 'signin') throw new Denied(400);
+      return social.start(request, provider, flow, (await presentedSession(headers))?.session.id ?? null);
+    }
+    fields(body, ['flow']);
+    const proof = await social.finish(request, flow);
+    if (!proof || !options.social?.enabled.includes(proof.identity.provider)) throw new Denied();
+    const { identity, sessionId, linkAccountId } = proof;
+    if (linkAccountId !== undefined) {
+      if (!sessionId) throw new Denied();
+      return changeSocialLink(headers, linkAccountId, identity.provider, { subject: identity.subject, sessionId });
+    }
+    const previous = await presentedSession(headers);
+    if ((previous?.session.id ?? null) !== sessionId) throw new Denied(409);
+    return socialSignIn(headers, identity, previous, deadline);
   }
 
   async function installationRequest(headers: Headers, body: Record<string, unknown>, deadline: number) {
@@ -1981,7 +2144,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           scopes: [...challenge.scopes],
           subjectId: challenge.accountId,
           epoch: challenge.epoch,
-          method: challenge.primary === 'pwd' ? 'pwd otp mfa' : 'pop otp mfa',
+          method: `${challenge.primary} otp mfa`,
         },
         headers,
       );
@@ -2036,7 +2199,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     fields(body, [...authenticatorSettings[path]]);
     const initial = await sessionProof(headers);
     const hasSecurityScope = interactiveSecuritySession(initial);
-    if (!isInteractiveAuthenticationMethods(initial.amr) || (!hasSecurityScope && path !== '/authenticator/status'))
+    if (!isSignInAuthenticationMethods(initial.amr) || (!hasSecurityScope && path !== '/authenticator/status'))
       throw new Denied(403);
     const accountId = initial.account_id;
     const sessionId = proofSources.get(initial)!.id;
@@ -3446,6 +3609,23 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           async () => (await presentedSession(request.headers))?.session.id,
         );
         if (browserResponse) return browserResponse;
+        if (url.pathname.startsWith('/api/auth/callback/')) {
+          if (
+            !social ||
+            request.method !== 'GET' ||
+            url.origin !== options.issuer ||
+            request.headers.has('authorization')
+          )
+            throw new Denied(404);
+          return await social.callback(request);
+        }
+        if (url.pathname.startsWith('/signin/social/')) {
+          if (url.search || request.headers.has('authorization')) throw new Denied(400);
+          if (request.method === 'GET') {
+            if (url.pathname === '/signin/social/providers') return json({ providers: options.social?.enabled ?? [] });
+            if (url.pathname === '/signin/social/links') return await socialLinks(request.headers);
+          }
+        }
         if (url.pathname.startsWith('/recovery/passkey/')) {
           if (
             request.method !== 'POST' ||
@@ -3753,6 +3933,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           const response = respond(page);
           if (signInPageRead && (viewer.kind === 'signed-in' || accounts.present(request.headers)))
             response.headers.set('X-Rezics-Account-Chooser', '1');
+          if (signInPageRead && options.social?.enabled.length)
+            response.headers.set('X-Rezics-Social-Providers', options.social.enabled.join(','));
           return response;
         }
         if (securityRead) {
@@ -3772,7 +3954,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 session_id: binding.sessionId,
                 client_id: binding.clientId,
                 now: trustedNowSeconds(),
-                fresh: trustedNowSeconds() - human.auth_time <= 600,
+                fresh:
+                  human.amr[0] !== 'federated' &&
+                  trustedNowSeconds() - human.auth_time <= securityFreshAuthenticationSeconds,
                 credentialScope: human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0]),
                 sessionRevokeScope: interactiveSecuritySession(human),
                 passwordCommands:
@@ -3922,6 +4106,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               '/signin',
               '/signin/key',
               '/signin/authenticator',
+              '/signin/social/start',
+              '/signin/social/finish',
+              '/signin/social/unlink',
               '/signin/installation',
               '/signin/passkey/options',
               '/signin/passkey',
@@ -3952,6 +4139,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           '/signin': '/sign-in/email',
           '/signin/key': '/sign-in/email',
           '/signin/authenticator': '/two-factor/proof',
+          '/signin/social/start': '/sign-in/email',
+          '/signin/social/finish': '/sign-in/email',
+          '/signin/social/unlink': '/verify-password',
           '/authenticator/setup': '/two-factor/setup',
           '/authenticator/confirm': '/two-factor/proof',
           '/authenticator/rotate': '/two-factor/proof',
@@ -3993,6 +4183,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return await installationRequest(request.headers, body, deadline);
         }
         const body = await bodyOf(request);
+        if (url.pathname.startsWith('/signin/social/'))
+          return await socialCommand(request, url.pathname, body, deadline);
         if (isEmailChangePath(url.pathname)) return await handleEmailChange(url.pathname, request.headers, body);
         if (isAuthenticatorSettingsPath(url.pathname))
           return await handleAuthenticatorSettings(url.pathname, request.headers, body, deadline);
@@ -4202,6 +4394,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             )
               throw new Denied();
             await mutation.query('SELECT auth_revoke_sessions($1)', [accountId]);
+            await mutation.query(`DELETE FROM account WHERE "userId"=$1 AND "providerId"<>'credential'`, [accountId]);
             const updated = (
               await mutation.query(
                 'UPDATE account SET password=$2,"updatedAt"=statement_timestamp() WHERE id=$1 RETURNING password,"updatedAt"',
