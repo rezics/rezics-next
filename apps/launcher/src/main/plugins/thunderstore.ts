@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import type { ThunderstoreSelection } from '@rezics/launcher-contract';
 import { thunderstorePage, type ThunderstoreRequest } from '@rezics/launcher-core';
 import type { OpenDialogOptions } from 'electron';
@@ -78,10 +79,8 @@ export function thunderstoreDesktop(
   const profiles = core.thunderstore;
   const play = core.thunderstorePlay;
   const handlers: Pick<DesktopRpcHandlers, keyof ThunderstoreApi> = {
-    async listThunderstoreProfiles(value) {
-      const [profiles, recovery] = await Promise.all([core.thunderstore.list(), play.pending(text(value))]);
-      return { profiles, recovery };
-    },
+    listThunderstoreProfiles: () => profiles.list(),
+    hasThunderstoreRecovery: (id) => play.pending(text(id)),
     readThunderstoreProfile: (key) => profiles.read(profileKey(key)),
     checkThunderstoreProfile(value, key) {
       const instanceId = text(value);
@@ -121,6 +120,17 @@ export function thunderstoreDesktop(
       state.share = { ticket, file, sha256: info.sha256 };
       delete state.save;
       return { ...info, ticket };
+    },
+    async copyThunderstoreProfile(value, key, digest) {
+      const id = text(value);
+      const state = draft(id);
+      const { directory, portable } = await check(id, state, (signal) => profiles.read(profileKey(key), signal));
+      if (portable.sha256 !== reviewRevision(digest, 'profile copy')) throw new Error(expired);
+      state.controller.signal.throwIfAborted();
+      const ticket = randomUUID();
+      state.share = { ticket, file: join(directory, 'profile.r2z'), sha256: portable.sha256 };
+      delete state.save;
+      return { ...portable, ticket };
     },
     openThunderstorePackage: (community, pin) => open(thunderstorePage(text(community, 64), optionalText(pin, 320))),
     async readThunderstoreConfig(value, ticket, path) {

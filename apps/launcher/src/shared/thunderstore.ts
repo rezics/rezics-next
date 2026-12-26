@@ -17,11 +17,13 @@ export type ProfileDraft = ThunderstoreProfile & { exportConfig: string[] } & (
     | { share: string; importConfig: string[] }
   );
 export interface ThunderstoreApi {
-  listThunderstoreProfiles(id: string): Promise<{ profiles: ThunderstoreProfile[]; recovery: boolean }>;
+  listThunderstoreProfiles(): Promise<ThunderstoreProfile[]>;
+  hasThunderstoreRecovery(id: string): Promise<boolean>;
   readThunderstoreProfile(key: ThunderstoreProfile): Promise<SavedProfile>;
   checkThunderstoreProfile(id: string, key: ThunderstoreProfile): Promise<ProfileHealth>;
   chooseThunderstorePackages(id: string): Promise<LocalPackage[]>;
   chooseThunderstoreShare(id: string): Promise<SharedProfile | null>;
+  copyThunderstoreProfile(id: string, key: ThunderstoreProfile, digest: string): Promise<SharedProfile>;
   openThunderstorePackage(community: string, pin?: string): Promise<void>;
   readThunderstoreConfig(id: string, ticket: string, path: string): Promise<string>;
   collectThunderstorePackages(id: string, ticket: string): Promise<string>;

@@ -1180,19 +1180,6 @@ function GameWorkspace({
             )}
           </div>
           {setup?.control(selectPanel)}
-          {instance.modProfile && (
-            <Button
-              size="sm"
-              variant="link"
-              className="h-auto max-w-full p-0"
-              onClick={() => selectPanel('thunderstore', 'mod-profiles')}
-            >
-              <span className="truncate">
-                BepInEx · {instance.modProfile.community} / {instance.modProfile.profile} ·{' '}
-                {instance.modProfile.enabled} enabled
-              </span>
-            </Button>
-          )}
         </div>
         <div className="actions">
           {!offline && instance.openSource && (
@@ -1245,14 +1232,8 @@ function GameWorkspace({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    if (setup)
+                    if (setup && !instance.openSource)
                       await api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
-                    else if (instance.kind === 'local' && !instance.openSource)
-                      await api.launch(
-                        instance.id,
-                        tracking === 'direct' ? undefined : tracking,
-                        instance.modProfile?.revision ?? null,
-                      );
                     else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);
                     onLaunched();

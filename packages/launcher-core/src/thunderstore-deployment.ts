@@ -45,7 +45,7 @@ export async function verifyRuntime(folder: string, files: FileDigest[], signal?
   const runtime = await treeFiles(folder, signal);
   if (treeDigest(runtime.filter(immutable)) !== treeDigest(files.filter(immutable)))
     throw new Error('The prepared loader or mods changed. Preserve the modified files and review a clean profile.');
-  return treeDigest(runtime);
+  return runtime.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
 export async function stageRuntime(
@@ -69,7 +69,10 @@ export async function stageRuntime(
       await writeFile(dest, data, { flag: 'wx', flush: true, mode: 0o600, signal });
       operation?.progress(++count, files.length);
     }
-    if ((await directoryId(stage)) !== identity || (await verifyRuntime(stage, files, signal)) !== treeDigest(files))
+    if (
+      (await directoryId(stage)) !== identity ||
+      treeDigest(await verifyRuntime(stage, files, signal)) !== treeDigest(files)
+    )
       throw new Error('The prepared files changed during installation.');
     operation?.commit();
     await moveDirectoryIfVacant(stage, runtime, rename);

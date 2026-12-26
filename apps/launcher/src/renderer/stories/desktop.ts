@@ -1,4 +1,5 @@
 import { steamShortcuts } from './steam';
+import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
@@ -21,7 +22,7 @@ function signal<T>() {
 }
 
 function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
-  let library = libraryFor(profile);
+  let library = structuredClone(libraryFor(profile));
   const installed = signal<readonly string[] | undefined>();
   const imports =
     profile === 'empty' || profile === 'welcome'
@@ -128,7 +129,11 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
           : { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
-    listManualModJobs: async () => ({ entries: [], total: 0 }),
+    ...modProfiles(
+      instance,
+      () => installed.publish(undefined),
+      profile === 'mod-profiles' ? 'ready' : profile === 'mod-recovery' ? 'recovery' : 'empty',
+    ),
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,

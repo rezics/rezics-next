@@ -80,7 +80,10 @@ export async function readProfile(root: string, key: ProfileKey, signal?: AbortS
   const paths = new ThunderstorePaths();
   for (const file of lock.files) {
     paths.add(file.path, 'installed profile');
-    if (file.pin ? !pins.has(file.pin) : file.action !== 'preserve' && file.action !== 'import')
+    const config = file.path.startsWith('BepInEx/config/');
+    const preserved = file.action === 'preserve' && (config || file.path === 'doorstop_config.ini');
+    const imported = file.action === 'import' && config;
+    if (file.pin ? !pins.has(file.pin) : !preserved && !imported)
       throw new Error('A file is missing its Thunderstore package.');
   }
   return { ...key, directory, files: lock.files, overlaySha256: lock.overlaySha256, portable: info };

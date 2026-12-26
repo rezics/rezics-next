@@ -104,7 +104,7 @@ export type LocalImportContribution<Api> = {
 export type LaunchSetup = {
   issue?: string | undefined;
   blocked: boolean;
-  revision: string | undefined;
+  revision: string | null | undefined;
   refresh: () => void;
   control: (open: (panel: string, focusId: string) => void) => ReactNode;
 };

@@ -24,3 +24,20 @@ export function thunderstoreSelection(packages: readonly Mod[], roots: readonly 
   }
   return { selected, requiredBy, loader };
 }
+
+// Keep one independent choice for a dependency cycle. A library should turn off with its
+// last consumer, even if the player picked every required ZIP in the same file dialog.
+export function thunderstoreRoots(packages: readonly Mod[], pins: readonly string[]) {
+  const graph = new Map(packages.map((pkg) => [pkg.pin, pkg.dependencies]));
+  const roots = new Set(pins);
+  for (const pin of pins) {
+    roots.delete(pin);
+    const reachable = new Set(roots);
+    for (const source of reachable) {
+      for (const dependency of graph.get(source) ?? []) reachable.add(dependency);
+      if (reachable.has(pin)) break;
+    }
+    if (!reachable.has(pin)) roots.add(pin);
+  }
+  return [...roots];
+}

@@ -439,7 +439,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
     );
   }
 
-  const profiles = createThunderstorePlay(root, instances, withClosedGame, options.linuxRenameDirectory);
+  const profiles = createThunderstorePlay(
+    root,
+    instances,
+    withClosedGame,
+    options.linuxRenameDirectory,
+    (id) => session?.instanceId === id || automaticBackups.has(id),
+  );
   const workbench = new Workbench({
     catalogUrl: options.catalogUrl,
     profile: root,
@@ -730,11 +736,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const lease: InstallationLease = {
           ...reservation,
           async release() {
-            try {
-              await profiles.recover(instance);
-            } finally {
-              await reservation.release();
-            }
+            // An interrupted loader has its own journal and recovery UI. It does not change
+            // the outcome of the save backup or replace the original launch failure.
+            await profiles.recover(instance).catch(() => {});
+            await reservation.release();
           },
         };
         runningLease = lease;

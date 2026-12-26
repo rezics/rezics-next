@@ -51,7 +51,17 @@ const installed: Instance[] = [
   },
 ];
 
-export type Profile = 'welcome' | 'empty' | 'single' | 'returning' | 'large' | 'copies' | 'playing' | 'steam-changed';
+export type Profile =
+  | 'welcome'
+  | 'empty'
+  | 'single'
+  | 'returning'
+  | 'large'
+  | 'copies'
+  | 'playing'
+  | 'steam-changed'
+  | 'mod-profiles'
+  | 'mod-recovery';
 
 export function libraryFor(profile: Profile): GameLibrary {
   const instances =

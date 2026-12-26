@@ -68,6 +68,7 @@ export function createThunderstorePlay(
   instances: Instances,
   withClosedGame: <T>(id: string, run: (game: StoredInstance) => Promise<T>) => Promise<T>,
   rename?: LinuxDirectoryRename,
+  busy: (id: string) => boolean = () => false,
 ) {
   const home = (game: StoredInstance) => instances.directory(game.id);
   const hasReceipt = async (game: StoredInstance) =>
@@ -111,7 +112,15 @@ export function createThunderstorePlay(
         throw new Error('Keep the save folder outside BepInEx, its loader files and the prepared setup.');
     }
     const existing = !!(await fileInfo(runtime));
-    const runtimeDigest = existing ? await verifyRuntime(runtime, deployed, signal) : undefined;
+    const live = existing ? await verifyRuntime(runtime, deployed, signal) : undefined;
+    const defaults = new Map(deployed.map((file) => [file.path, file]));
+    const effectiveFiles =
+      live?.map((file) => {
+        const original = defaults.get(file.path);
+        return original?.sha256 === file.sha256
+          ? original
+          : { ...file, pin: original?.pin, action: 'session' as const };
+      }) ?? deployed;
     if (!existing && treeDigest(await treeFiles(join(stored.directory, 'overlay'), signal)) !== stored.overlaySha256)
       throw new Error('The installed profile changed. Check the files or rebuild the profile.');
     const revision = revisionOf(installationId, key, stored.portable.sha256, roots);
@@ -122,10 +131,10 @@ export function createThunderstorePlay(
       runtime,
       directory: stored.directory,
       gameFolder,
-      files: deployed,
+      packages: stored.portable.packages.filter(({ pin }) => selected.has(pin)),
+      files: effectiveFiles,
       skipped,
       existing,
-      runtimeDigest,
       installationId,
     };
   }
@@ -141,16 +150,17 @@ export function createThunderstorePlay(
       selection: next?.active ?? null,
       runtime: next?.runtime,
       existing: next?.existing,
+      packages: next?.packages ?? [],
       files: next?.files ?? [],
       skipped: next?.skipped ?? [],
     };
-    const revision = revisionOf(detail, next?.runtimeDigest, next && (await steamBuild(game)));
+    const revision = revisionOf(detail, next && (await steamBuild(game)));
     return { next, review: { ...detail, revision } };
   }
 
   const api = {
     async pending(id: string) {
-      return hasReceipt(imported(await instances.find(id)));
+      return !busy(id) && (await hasReceipt(imported(await instances.find(id))));
     },
     recover(id: string) {
       return withClosedGame(id, (game) => recover(imported(game)));

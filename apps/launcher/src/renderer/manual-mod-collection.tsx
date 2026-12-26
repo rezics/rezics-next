@@ -23,7 +23,7 @@ type FileItem = ManualModStatus['items'][number];
 type CollectionProps = {
   api: ManualModApi;
   job: string;
-  onAvailable?: (job: string) => void;
+  onAvailability?: (job: string, available: boolean) => void;
   onRemoved?: () => void;
 };
 
@@ -97,7 +97,7 @@ export function ManualModCollection(props: CollectionProps) {
   return <Collection key={props.job} {...props} />;
 }
 
-function Collection({ api, job, onAvailable, onRemoved }: CollectionProps) {
+function Collection({ api, job, onAvailability, onRemoved }: CollectionProps) {
   const read = useRemote(useCallback(() => api.readManualModJob(job), [api, job]));
   const action = useAction();
   const [selected, select] = useState<string>();
@@ -109,14 +109,11 @@ function Collection({ api, job, onAvailable, onRemoved }: CollectionProps) {
   const accepted = useRef(false);
   const activeRow = useRef<HTMLLIElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const reported = useRef(false);
   const status = read.data;
   const complete = status?.state === 'available';
   useEffect(() => {
-    if (read.pending || read.error) return;
-    if (complete && !reported.current) onAvailable?.(job);
-    reported.current = complete;
-  }, [complete, job, onAvailable, read.error, read.pending]);
+    onAvailability?.(job, complete && !read.pending && !read.error);
+  }, [complete, job, onAvailability, read.error, read.pending]);
 
   useEffect(() => {
     if (!action.pending && accepted.current) {
@@ -125,7 +122,19 @@ function Collection({ api, job, onAvailable, onRemoved }: CollectionProps) {
     }
   }, [action.pending, status]);
 
-  if (read.error) return <Failure error={read.error} retry={read.reload} />;
+  if (read.error)
+    return (
+      <>
+        <Failure error={read.error} retry={read.reload} />
+        {onAvailability && onRemoved && (
+          <div className="actions">
+            <Button size="sm" variant="outline" onClick={onRemoved}>
+              Return to package collection
+            </Button>
+          </div>
+        )}
+      </>
+    );
   if (!status) return <Pending>Checking collected files…</Pending>;
 
   const verified = status.items.filter((item) => item.status === 'available').length;
