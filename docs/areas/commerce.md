@@ -1,10 +1,9 @@
 # Commerce
 
-**Closed and inactive by default.** [Public scope](../scope.md) excludes Commerce
-from the first release. The [system boundary](../commerce.md#system-boundary-and-release-status)
-covers every offer, order, entitlement, payment, statement, payout, page and
-provider entry point. This brief keeps the evidence needed to interpret work
-already in the repository. It grants no access and schedules no checks.
+**Closed and inactive by default.** [Public scope](../scope.md) excludes Commerce.
+The [release boundary](../commerce.md#system-boundary-and-release-status) covers
+purchase entry, protected use, financial operations and provider ingress.
+These criteria apply only to the private contract.
 
 For personal records, labels, progress, copies, Collections or following, start
 with [Library and Collections](library.md) and its [capability record](library.capabilities.md).
@@ -13,17 +12,11 @@ links to external shops remain independent of a REZICS purchase.
 
 ## Outcome
 
-The retained purchase contract asks whether a buyer could identify the exact
-benefit, accept the terms once, recover the order after interruption and use only
-what current authority permits. A creator must be able to distinguish an offer,
-a historical sale, attributed earnings and an attested payment. The
-[capability record](commerce.capabilities.md) separates those questions from
-historical test results.
+A buyer can identify the exact benefit, accept terms once and recover an order
+after interruption. Protected use requires current authority. A creator can
+distinguish an offer, a sale, attributed earnings and an attested payment.
 
 ## Done when
-
-These are the original decision points for interpreting a purchase claim.
-They have no standing as first-public release gates.
 
 1. **Selection and use.** Connect a readable Subject to the exact offer,
    benefit and revision. Follow hosted Checkout to the buyer’s private order
@@ -45,13 +38,10 @@ They have no standing as first-public release gates.
    revoked, suspended, terminal and repair paths. Check current authority
    before receipt access. Keep original inputs, key and credential together
    on exact retry. Include native cost, currentness, deletion and custody.
-6. **Evidence.** Distinguish a specified case, implementation, exposure,
-   native result, reviewed served page and promotion. Only evidence bound
-   to that revision can support a claim about delivery on `main`.
 
 ## Scope
 
-The [retained sale](../../services/kernel/src/commerce/README.md#what-is-bought)
+The [sale contract](../../services/kernel/src/commerce/README.md#what-is-bought)
 uses a direct license, one US Stripe account and hosted Checkout with Managed
 Payments. There is no processor catalogue. Creator payments remain outside
 Stripe. Bundles, gifts, consumables, transferable items, markets and a new
@@ -92,20 +82,15 @@ authorities and release gates.
 
 ## Dependencies and acceptance
 
-The [evidence guide](commerce.capabilities.md#evidence-and-stages) explains
-which claims the retained sources can support. [Historical suite names](commerce/scenarios.md)
-are useful when tracing an earlier report. For current Library evidence use
-[Library’s verification boundary](library.md#dependencies-and-acceptance).
-The mixed walk cannot certify either area as a whole.
+Use the [private checks](commerce.capabilities.md#native-binding-register) for buyer,
+creator and provider evidence. [Library verification](library.md#dependencies-and-acceptance)
+has a separate scope, including when the same driver visits both areas.
 
 ### Private consumer capability verification
 
-For interpreting an explicitly authorized backend check, look for the actual
-Kernel API or owning worker, isolated migrated PostgreSQL, native Auth and
-Access, and the deterministic Stripe boundary. No live account, real charge,
-browser or screenshot is needed to prove that backend observation. Served
-pages require separate evidence. These are distinctions in the existing
-[private contract](../commerce.md#private-consumer-commerce).
+A fixed edition check cannot establish a Work purchase, upgrade, support term,
+subscription or saved payment account. Verify each [private promise](../commerce.md#private-consumer-commerce)
+through the owning API or worker.
 
 | Question | Evidence boundary |
 | --- | --- |
@@ -118,5 +103,4 @@ pages require separate evidence. These are distinctions in the existing
 The [buyer method fixture](../../services/kernel/test/commerce/buyer-payment-methods.test.ts)
 covers admitted Settings, another buyer, interrupted setup and removal, and
 provider-confirmed recovery in a fresh Kernel. Its scope ends before broader
-saved-method Checkout. The [retained baseline](commerce.capabilities.md#native-binding-register)
-likewise cannot certify a Work purchase, support term or saved payment account.
+saved-method Checkout.

@@ -12,7 +12,7 @@ must never publish that history.
 
 Use the [released fixtures](../../../services/kernel/test/support/released-discovery.ts)
 and [catalogue release](../../../packages/definitions/release/rezics.json). The
-[fixture names](../../research/api-acceptance-gaps.md#definitions-and-fixtures-the-missing-cases-require)
+[fixture groups](../../../packages/definitions/src/released-discovery-fixtures.md)
 are `words`, `classification`, `books`, `diet`, `recipes`, `personal`, `sources` and
 `privacy`. Resolve each logical name to the actual created ID. Use the Book and
 Recipe Types, Concepts, `schema:wordCount` and `schema:suitableForDiet`.

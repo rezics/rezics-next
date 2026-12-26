@@ -449,17 +449,17 @@ effects. A successful response alone cannot establish those outcomes.
 | `persona-matrix` | Contrast active, suspended, banned, protected and anonymous outcomes. |
 
 Use actual Auth, issuer-bound verification keys, Search, Kernel and the default worker.
-Wait for the identity bootstrap before creating the catalogue population. One past launch
-omitted the worker and left 4,096 homes outstanding. That observation describes setup.
-It supplies no diagnosis of the Semantic worker or result for any of the 18 journeys.
+Wait for identity bootstrap with the native worker before creating the catalogue population.
+
 Record blocked steps as unreached, preserve completed observations, distinguish setup time
 from measured row duration and retain the first failing step and slowest measured failure
 in private evidence. Keep account identifiers, session data and raw traces out of articles.
 
 The served sample includes a guest Thread in English at widths of 1,440 pixels in light mode
 and 390 in dark mode. Check Traditional Chinese at 1,280 in light mode and Japanese at 1,440
-in dark mode, plus a signed-in Subject composer and the author’s Inbox. Wait for issuer and page hydration and verify actual destinations. A visit to the
-discussion composer cannot certify a review submission. The [mounted review](../../apps/web/tests/native/book-review-journey.host.test.ts)
+in dark mode, plus a signed-in Subject composer and the author’s Inbox. Wait for the issuer and page
+hydration. Verify actual destinations. Visiting the discussion composer cannot certify
+a review submission. The [mounted review](../../apps/web/tests/native/book-review-journey.host.test.ts)
 and [Book reader](content/books.md) require independent observations.
 
 ## Evidence and receiving

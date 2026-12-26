@@ -64,9 +64,8 @@ Start with [the Book release](content/books.md).
 Native acceptance requires the real author, reader and moderator APIs, including a large serial,
 exact revision selection, controlled interruption, restoration boundaries and measured work.
 [Web acceptance](web.md#acceptance) independently covers discovery, Library, Studio and
-the reader on the same candidate. Record parity with the read-only `../rezics` baseline at
-`95167ceab` and at least one visible improvement, such as stable chapter links through moves
-with atomic selection of the released text.
+the reader on the same candidate. Check that a chapter link still opens the intended
+chapter after a move and that readers receive one complete released revision.
 
 For a community change, use the [connected journeys](content.capabilities.md#connected-journeys)
 with a second reader and actual access changes. Compare [ratings and reviews](content.capabilities.md#ratings-and-reviews)

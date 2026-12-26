@@ -35,9 +35,6 @@ workflow. Shared Studio serves books and columns. First-public Book acceptance d
 paid publishing, unrelated articles, Notion, Concept or broader Search. Commerce remains closed.
 Verify gated paths only under their declared grants.
 
-<a id="mixed-home-delivery"></a>
-<a id="home-content-item-presentation"></a>
-
 ### Mixed Home
 
 [Home](../../apps/web/src/features/feed/home.md) mixes public discovery, Following and Continue.
@@ -56,8 +53,7 @@ and [ContentItem](../../packages/ui/src/components/content-item.md#public-api) a
 The [later journeys](web.capabilities.md#second-scope-interfaces) cover saved queries, advanced
 Collection facets, resource scopes, Realm rating order, publication pins and opening, slow mode,
 watch controls, Following targets, public Collection, review and Realm discovery, Home return
-and the moderator workbench. Keep the original requirements and extend existing routes.
-The [study](../research/web-second-scope-plan.md) describes the proposed sequence.
+and the moderator workbench.
 
 ## Ownership
 
@@ -83,18 +79,12 @@ Use [Subject pages](../subject-pages.md), [catalogue editing](../catalogue-editi
 [SEO](../seo.md) for the applicable publication rules. Shared components belong to
 [UI](../../packages/ui/README.md) and [Document](../../packages/document/README.md).
 
-<a id="adopted-quality-round-three-requirements"></a>
-<a id="adopted-core-page-experience-requirements"></a>
+### Experience requirements
 
-### Adopted experience requirements
-
-Keep the [91-class crosswalk](../research/quality-round3-backlog.md),
-[family migrations](../research/home-and-list-items.md#ordered-complete-implementation-slices)
-and [core-page audit](../research/page-needs-api-render-audit.md) with their respective feature
-owners. Apply [identity and disclosure](../../packages/ui/README.md#identity-and-disclosure)
+Apply [identity and disclosure](../../packages/ui/README.md#identity-and-disclosure)
 and [bounded page experience](../../apps/web/src/features/pages/README.md#bounded-page-experience)
 across families. Distinguish missing producer support, a dropped admitted field and intentional
-withholding. Correct the cause once while preserving domain differences and original acceptance.
+withholding. Correct the cause while preserving domain-specific behavior.
 
 ## Interface design
 
@@ -123,8 +113,7 @@ the defect prevented by an additional refusal and its cost in attempts per hour.
 A consumer can work against a settled contract while the producer is still being installed.
 Until the generated client provides a method, show the missing action as unavailable. Never invent
 browser endpoints, hand-written declarations or a positive result. Refresh recorded fixtures with
-their producer. Use [historical evidence](web/walk-evidence.md#limits-of-earlier-evidence) only
-within the inspected revision, privacy conditions and viewport.
+their producer. Check the [limits of walk evidence](web/walk-evidence.md#what-the-walk-cannot-show).
 
 ## Delivery constraints
 
@@ -137,9 +126,9 @@ before reporting live links. Publishing a review records no native result or pro
 ## Acceptance
 
 Require mounted [catalogue, Library, Studio and reader journeys](web/walk-evidence.md#book-and-knowledge-journeys)
-through actual owner APIs. Record parity with the read-only `../rezics` reference at `95167ceab`
-and a demonstrated improvement, such as atomic revision selection and exact links surviving moves.
-Neither a flat chapter list nor [Content's native gate](content.md#acceptance) qualifies the mounted path.
+through actual owner APIs. Check atomic selection of the released text and exact
+chapter links after a move. [Content’s native checks](content.md#acceptance) and
+the mounted author and reader paths require independent observations.
 
 Follow [Web release qualification](../development/verification.md#web-release-qualification).
 Keep browser scripts and Storybook in development review and preserve the applicable evidence.

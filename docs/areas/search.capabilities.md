@@ -82,11 +82,6 @@ next one. If a shared prerequisite fails, identify the blocked steps and continu
 cases. Record revision, UTC, audience, operands, duration, first failure and safe evidence
 privately. A successful request covers only the step observed.
 
-For example, the walk on `2aa83f1adb21` (2026-11-07) entered the stack. The cross-media seed
-returned 503 without an identified endpoint and the frontend setup hit its memory limit.
-No Search request or browser visit survived in evidence. Zero of six journeys had a passing
-observation and no product duration was measured.
-
 ## Refine and recover
 
 Use the [current Search request](../../services/kernel/src/search/http/search-request.ts) and
@@ -215,7 +210,7 @@ platform claims. A fixture descriptor or a saved query alone cannot satisfy a mo
 [Tagged work plans](../../services/kernel/test/search/tagged-work-plan.test.ts) ·
 [Native paging](../../services/kernel/test/search/tagged-work-native.test.ts) ·
 [Mounted Concept](../../apps/web/tests/concept-tagged-works.test.ts) ·
-[Relation cases](#original-suite-ledger)
+[Relation cases](#native-search-and-page-checks)
 
 ## Query privacy
 
@@ -447,7 +442,7 @@ canonical Subject.
   the surviving enabled Inspect control. Target, address, Realm, read or locale replacement
   cancels the handoff.
 
-## Original suite ledger
+## Native Search and page checks
 
 Use the [real-worker harness](../../services/kernel/test/search/README.md). Each wrapper must
 run every current declaration in its linked specification with zero skips, todos or failures.
@@ -456,9 +451,9 @@ Record a demonstrated failure, registration, exposed implementation, native resu
 revision and promotion separately. The [verification rules](../development/verification.md)
 and [runtime checks](search/runtime.md) apply alongside the served visits.
 
-### Search originals
+### Search
 
-[13 cases](../../specs/search-outcomes.test.ts) ·
+[Search outcomes](../../specs/search-outcomes.test.ts) ·
 [Wrapper](../../services/kernel/test/search/outcomes.test.ts) ·
 [Driver](../../services/kernel/test/search/outcome-driver.ts)
 
@@ -469,9 +464,9 @@ guest parity, suspension, new-Subject freshness, adopted Global filters, paused 
 name ties and confidential cursors, rebuild, prefix suggestions, text and filter admission,
 and outage recovery. Public responses omit totals.
 
-### Relation originals
+### Relation facets
 
-[6 cases](../../specs/search-relation-facets.test.ts) ·
+[Relation outcomes](../../specs/search-relation-facets.test.ts) ·
 [Wrapper](../../services/kernel/test/search/relation-facet-outcomes.test.ts) ·
 [Driver](../../services/kernel/test/search/outcome-driver.ts)
 
@@ -481,9 +476,9 @@ Check positive and negative membership beyond the preview, disclosed overflow id
 and labels, source loss while paused, updates, hidden targets and a refused qualified
 control that preserves unqualified author matching.
 
-### Pages originals
+### Public pages
 
-[6 cases](../../specs/pages-outcomes.test.ts) ·
+[Page outcomes](../../specs/pages-outcomes.test.ts) ·
 [Wrapper](../../services/kernel/test/presentation/outcomes.test.ts) ·
 [Driver](../../services/kernel/test/presentation/outcome-driver.ts)
 

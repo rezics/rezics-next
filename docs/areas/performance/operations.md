@@ -73,15 +73,9 @@ and [publication controls](../../../services/kernel/test/content/publication-pla
 for the result and authority. Require native growth evidence for the actual
 producer and caller.
 
-### Board evidence at the earlier revision
-
-The [historical Board source map](https://github.com/rezics/rezics-next/blob/1e1c663655e7855e89f40045567721808024bddf/services/kernel/performance-contract.md#content-board-source-map)
-at `1e1c663655e7855e89f40045567721808024bddf` identified projection source
-effects, candidate upsert, both creation-time directions, newest, oldest,
-active and hot order, rank refresh, deep, empty and withheld pages, public
-and Realm reads and listings, and Realm and Global creation. Retain those
-questions when evaluating a new source. The earlier mapping alone cannot
-qualify current publication-place behavior.
+Exercise newest, oldest, active and hot orders, both directions of the
+creation-time index, rank refresh and deep, empty and withheld pages.
+Verify projection updates and authorization separately.
 
 ## Follow costs across module boundaries
 

@@ -3,17 +3,43 @@
 [Economy](economy.md) owns the complete acceptance boundary. These private scenarios use deterministic test assets
 and disposable migrated PostgreSQL. They do not activate public discovery, a live instrument or an external provider.
 
-| Job                                                                                         | Persona and fixture                                                                                                                                                                                 | Native scenario                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Served or external surface                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Earn and redeem one credit (20A/24D)                                                        | An enrolled contributor, a second admitted account and a revoked grant. The source is one committed Incentive action and event identity.                                                            | [Reward credit issue](../../services/kernel/test/economy/reward-credit-issue.test.ts) issues and redeems once. It covers a missing receipt, duplicate and conflicting deliveries, trusted recovery after revocation, and owner-only readback.                                                                                                                                                                                                                                          | [Wallet and statement](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx). The Incentive producer binds the real committed Content witness in its own fixture.                                                                                                                                                                                                                                                                |
-| Send test units to another admitted account and reopen both wallet receipts (20B)           | Two directly admitted accounts, a third admitted nonparticipant and an ordinary signed-in account. An issued transferable test asset supplies exact units beyond the JavaScript safe-integer range. | [Mounted wallet access](../../services/kernel/test/economy/access.test.ts) covers exact-recipient discovery, review operands, replay, conflicting operands, both exact statement receipts and denial after revocation. [Ledger transfers](../../services/kernel/test/economy/ledger.test.ts) cover concurrent spend and retained outcomes.                                                                                                                                             | [Wallet transfer route stories](../../apps/web/src/stories/commerce/economy/wallet-transfer.stories.tsx) cover send with a lost response and exact retry, and recipient readback.                                                                                                                                                                                                                                          |
-| Deposit and withdraw on the development test rail, follow progress and open a receipt (20B) | An explicitly admitted account with the funding client action and configured test asset, a second admitted account and production without a test lane.                                              | [Mounted test funding](../../services/kernel/test/economy/test-funding-access.test.ts) covers binding, pending credit, held withdrawals, replay, owner-only status and exact journal receipts. [Scheduled test worker](../../services/kernel/test/economy/test-funding-worker.test.ts) exercises the deterministic rail and production exclusion.                                                                                                                                      | [Wallet funding stories](../../apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx) cover deposit review and retry, withdrawal review and reopening an exact receipt.                                                                                                                                                                                                                                         |
-| Review, place and recover a partly filled Spot buy and sell (20B/20C, 21B/21C)              | An admitted buyer with earned test credit, an admitted seller with test base units and an ordinary signed-in account.                                                                               | [Spot access](../../services/kernel/test/economy/spot-access.test.ts) includes “an admitted tester trades earned credit once after a partial fill, cancellation and worker exit”. It verifies both statement operations, exact fees and independent conservation.                                                                                                                                                                                                                      | The [hosted wallet and Spot scenario](../../apps/web/tests/native/economy-wallet-spot.host.test.ts) uses native Auth and private Kernel routes to review both sides, submit in the browser, cancel each unfilled remainder, settle the protected fills and reopen exact Wallet receipts. The [Spot stories](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx) cover review and exact-command retry. |
-| Read one five-level Spot book (21B/21C)                                                     | Admitted traders, a revoked account and a deterministic instrument with multiple price levels and concentrated resting orders.                                                                      | [Spot access](../../services/kernel/test/economy/spot-access.test.ts) covers the admitted quote and the depth transition while fills remain pending. The growth probe checks indexed quote work as depth and same-price orders grow.                                                                                                                                                                                                                                                   | The [hosted Spot scenario](../../apps/web/tests/native/economy-wallet-spot.host.test.ts) covers the mounted depth at desktop and phone widths. The [Spot stories](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx) cover larger exact values and both sides.                                                                                                                                       |
-| Place and resolve a private binary test order (21A/P01–P03)                                 | Two collocated admitted accounts, an unfunded or unadmitted viewer, a configured source and a versioned test asset.                                                                                 | [Mounted prediction access](../../services/kernel/test/economy/prediction-access.test.ts) exercises both participant submissions and own receipt visibility. [Prediction orders](../../services/kernel/test/economy/prediction-orders.test.ts) covers reciprocal consent, cutoff, retry and atomic match failure. [Prediction settlement](../../services/kernel/test/economy/prediction-settlement.test.ts) covers winner, void, interrupted and repeated settlement and conservation. | The private development market reviews exact terms, submits orders and shows each participant's status and journal receipt. [Prediction Storybook states](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx) cover review, retry and settlement readback. The [owner command](../economy/trading.md#private-binary-test-market) provisions, observes, finalizes and settles.                                 |
-| Explain one funding adjustment (20B)                                                        | A wallet with a pending synthetic deposit or a confirmed synthetic withdrawal.                                                                                                                      | [Native funding](../../services/kernel/test/economy/native-funding.test.ts) distinguishes pending from spendable credit and links a return or chargeback to the original statement entry while proving replay and conservation.                                                                                                                                                                                                                                                        | [Wallet and statement](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx). Test rails supply deterministic observations.                                                                                                                                                                                                                                                                                                      |
-| List, cancel or sell one explicitly eligible released item and read the receipt (22D/O04)   | A release-only fixture, an independently eligible item held by an admitted seller, an admitted buyer with test credit, and actors with missing admission, scope or ownership.                       | [Market access](../../services/kernel/test/economy/market-access.test.ts) covers owner-only custody, grant revocation, cancellation and replay, a committed sale and generation delivery after lost acknowledgement, participant-only receipts, buyer cost, seller proceeds and conservation. [Release item intake](../../services/kernel/test/economy/release-item-intake.test.ts) exercises the native Launcher source and independent eligibility decisions.                        | [Mounted seller stories](../../apps/web/src/stories/commerce/economy/item-seller.stories.tsx) use private test fixtures for listing, cancellation, receipt, denied and missing states. [Web contract test](../../apps/web/tests/economy-item-seller.test.ts) exercises the installed client. Launcher handles free installation separately.                                                                                |
-| Bid on a private timed item auction and recover its result                                  | An admitted seller and bidders, an unfunded account, and an ordinary viewer. The exact item generation and two test assets use scales zero and two.                                                 | [Native auction](../../services/kernel/test/economy/auction-native.test.ts) covers sealed order, hard cutoff, revalidation, delivery, refunds, interruption and per-asset conservation. It pairs a zero fee with a nonzero fee whose terms stay frozen when the current policy changes.                                                                                                                                                                                                | [Mounted access](../../services/kernel/test/economy/auction-access.test.ts) checks the existing Economy gates and viewer-specific sealed receipts. [Web contract](../../apps/web/tests/economy-auctions.test.ts) checks the installed client. [Auction stories](../../apps/web/src/stories/commerce/economy/item-auctions.stories.tsx) cover the zero-fee points seller journey, the first-bid cancellation conflict and interrupted bid receipt recovery in the 250 basis point example.          |
+Use the [wallet and trading stories](../../apps/web/src/stories/commerce/economy/private-economy.stories.tsx)
+to inspect review, retry and receipt states. Confirm actual effects through the native
+owner and served clients. Compare a participant, an admitted nonparticipant, an ordinary
+signed-in account and a revoked grant.
+
+## Wallet and test funding
+
+- [Issue and redeem](../../services/kernel/test/economy/reward-credit-issue.test.ts) one credit
+  from a committed Incentive action. Check missing, duplicate and conflicting receipts,
+  trusted recovery after revocation and owner-only readback. Verify the Content witness
+  separately with the Incentive producer.
+- [Transfer](../../services/kernel/test/economy/access.test.ts) exact units above the JavaScript
+  safe-integer range. Match the recipient, review operands and both statement receipts.
+  [Race another spend](../../services/kernel/test/economy/ledger.test.ts), retry a lost response
+  and reject changed operands. Inspect [sender and recipient states](../../apps/web/src/stories/commerce/economy/wallet-transfer.stories.tsx).
+- [Fund a wallet](../../services/kernel/test/economy/test-funding-access.test.ts) with a configured
+  test asset. Separate pending deposits, held withdrawals and spendable credit. Check owner-only
+  [progress and receipt recovery](../../apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx).
+  Verify the [worker](../../services/kernel/test/economy/test-funding-worker.test.ts) excludes
+  production. [Trace a return or chargeback](../../services/kernel/test/economy/native-funding.test.ts)
+  to the original entry. Replay and check conservation.
+
+## Spot and binary markets
+
+- [Trade earned credit](../../services/kernel/test/economy/spot-access.test.ts) against test base units.
+  Interrupt a worker after a partial fill. Cancel both remainders and settle protected fills.
+  Match exact fees, both statement operations and conservation per asset. For the five-level book,
+  observe depth while fills are pending. Vary total depth and same-price orders independently.
+  The [served wallet and Spot case](../../apps/web/tests/native/economy-wallet-spot.host.test.ts)
+  covers desktop and phone widths, native Auth, review, submission, cancellation and reopening receipts.
+- [Provision a test market](../economy/trading.md#private-binary-test-market) with a versioned asset,
+  a configured source and two admitted accounts. Inspect [each participant’s receipt](../../services/kernel/test/economy/prediction-access.test.ts)
+  and reject unfunded or unauthorized orders. Check [reciprocal consent](../../services/kernel/test/economy/prediction-orders.test.ts),
+  cutoff, retry and atomic failure. [Settle](../../services/kernel/test/economy/prediction-settlement.test.ts)
+  a winner and a void outcome. Interrupt, repeat and verify conservation.
+
+## Inventory and Market
 
 The [Inventory handoff](../inventory.md#try-the-handoff-in-development) starts with three copies, materials
 and separate payment credit. [Account access](../../services/kernel/test/economy/access.test.ts) covers classified
@@ -23,12 +49,26 @@ for sale. The [Web visit](../../apps/web/src/stories/commerce/economy/inventory.
 without Market or Wallet, missing access and a failed directory. [Web admission](../../apps/web/tests/economy.test.ts)
 covers account discovery and loss of access during a read.
 
-The [retained Market handoff](../economy/trading.md#timed-item-auction) uses one exact item generation, a test book and a
+Check [custody and grant loss](../../services/kernel/test/economy/market-access.test.ts) for a
+seller listing an eligible released item. Cancel and replay. On a sale, recover after lost
+acknowledgement. Verify delivery of the exact generation, both participants’ receipts,
+buyer cost, proceeds and conservation. Check [seller states](../../apps/web/src/stories/commerce/economy/item-seller.stories.tsx)
+against the [installed client](../../apps/web/tests/economy-item-seller.test.ts).
+Free Launcher installation is independent.
+
+The [Market handoff](../economy/trading.md#timed-item-auction) uses one exact item generation, a test book and a
 buyer whose entire test points balance is already held. [Item custody](../../services/kernel/test/economy/item-custody.test.ts)
 proves the owner reservation across the offer deadline and repeats authenticated release against a later reservation.
 [Native Market](../../services/kernel/test/economy/market-native.test.ts) proves settlement from the original allocation
 after lost acknowledgment, exact fees and conservation, and release of both protections after an early fenced abort.
 The timed auction uses this internal owner path after it retains a winner.
+
+For a [timed auction](../../services/kernel/test/economy/auction-native.test.ts), use assets with
+scales zero and two, with and without fees. Freeze fee terms across a policy change.
+Verify [participant-only sealed receipts](../../services/kernel/test/economy/auction-access.test.ts),
+bid order, first-bid cancellation conflict, hard cutoff, revalidation, delivery, refunds
+and recovery. Compare [client behavior](../../apps/web/tests/economy-auctions.test.ts) with
+[interrupted receipt states](../../apps/web/src/stories/commerce/economy/item-auctions.stories.tsx).
 
 The [managed closed-auction readback](../../apps/web/tests/native/economy-auction-readback.host.test.ts) binds one
 zero-fee points lot and exact custody generation to separate seller, winning bidder and losing bidder sessions.
@@ -36,15 +76,16 @@ It checks native settlement replay and opens the delivered item, winner capture 
 Web. An unrelated viewer cannot open the closed lot. The [managed selector](../../apps/web/tests/native/README.md#settled-timed-auction-participant-readback)
 is independent of the fixed-price fixture. The native cutoff case continues to cover no-sale custody release.
 
-The selected native command is:
+## Select a check
+
+From the repository root, choose the files for the affected operation. For example, to
+compare native Spot behavior with the served wallet, use
 
 ```sh
-go-task test:kernel -- --tests-only test/economy/reward-credit-issue.test.ts test/economy/spot-access.test.ts test/economy/spot-store.test.ts test/economy/prediction-settlement.test.ts test/economy/prediction-orders.test.ts test/economy/prediction-access.test.ts test/economy/market-access.test.ts test/economy/release-item-intake.test.ts test/economy/native-funding.test.ts
-go-task test:kernel -- --tests-only test/economy/auction-native.test.ts test/economy/auction-access.test.ts
-go-task test:kernel -- --tests-only test/economy/access.test.ts test/economy/access-fence.test.ts test/economy/ledger.test.ts test/economy/test-funding-access.test.ts test/economy/test-funding-worker.test.ts
+go-task test:kernel -- --tests-only test/economy/spot-access.test.ts test/economy/spot-store.test.ts
 bun apps/web/scripts/check.ts --host tests/native/economy-wallet-spot.host.test.ts
 ```
 
-The complete journey still requires integrated and pinned acceptance, including served user journeys, wallet and statement
-growth, hot-book load, restore of the pending obligations and synthetic external funding qualification. The owner
-queue retains the current source revision and check receipts for these opening scenarios.
+Tie results to the candidate under review. Verify the [access fence](../../services/kernel/test/economy/access-fence.test.ts)
+separately. Serving the complete journey, wallet and statement growth, hot-book load,
+restoration of pending obligations and synthetic external funding each need their own evidence.

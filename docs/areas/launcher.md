@@ -11,8 +11,8 @@ test, share and improve that support. Another player can use it without an agent
 
 The [Launcher owner contract](../launcher.md) defines shared UI, plugins, game support, data custody and
 distribution. [The six stages](../launcher/workbench.md#delivery-stages) connect local use to community
-distribution. [Visual novels](../research/launcher-visual-novels.md) and [Minecraft Java](../research/launcher-minecraft-capabilities.md)
-exercise the first two game families.
+distribution. [Game qualification](launcher.capabilities.md#stock-game-qualification) covers visual novels
+and Minecraft Java.
 
 ## Done when
 

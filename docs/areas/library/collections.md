@@ -72,7 +72,7 @@ bun run --cwd services/kernel check test/library/collection-bulk-capture.test.ts
   against the native store across pages.
 - Exercise the same [filters](../../filtered-lists.md) over public, private and unlisted sources.
   Include a hidden candidate, unsupported and private predicates, revoked public source,
-  unavailable source, another owner, anonymous visitor, suspended bearer and terminal account.
+  unavailable source, another owner, anonymous visitor, token issued before suspension and terminal account.
   A changed source invalidates its old cursor. Check owner, caller, expiry and tampering.
 - Verify sparse matching and finite preparation with the [Source contract](../../library/collection-source.md).
   Preserve the Members bounds of 16 body statements, 464 History registrations and 429 receive
@@ -149,7 +149,7 @@ a changed Realm address and caller-current actions. A follow cannot grant member
 An explicit unfollow survives later automatic transitions.
 
 - Check the follower's own outgoing count, current target manager and delegated manager.
-  Try a stranger, revoked manager, concealed target, anonymous visitor, suspended bearer and
+  Try a stranger, revoked manager, concealed target, anonymous visitor, token issued before suspension and
   caller without scope. Check 401 for anonymous, 401 `invalid_credentials` for suspension,
   403 for missing scope, concealed 404 and unavailable 503.
 - Unready projection or unavailable Access cannot report zero. Check signed owner cursors,

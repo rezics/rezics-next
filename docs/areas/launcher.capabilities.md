@@ -1,6 +1,6 @@
 # Launcher capability acceptance inventory
 
-The [goal](launcher.md) and [workbench](../launcher/workbench.md) define the player journeys. Record
+The [Launcher brief](launcher.md) and [workbench](../launcher/workbench.md) define the player journeys. Record
 the commit, package digest, OS and runtime for every release check. Local fixtures never prove a service
 or game vendor accepted a real account.
 
@@ -88,9 +88,8 @@ replace [installed Windows checks](../../apps/launcher/README.md).
 
 ## Interruption and recovery
 
-Use the [installation evidence](../research/launcher-installation-integrity.md) to decide which
-guarantee a case can establish. These are cases to qualify. A fixture cannot demonstrate filesystem
-durability under power loss or a real store's behavior.
+Simulated interruptions cannot establish filesystem durability under power loss or the
+behavior of a real store. Qualify these separately on the target platform.
 
 | Failure to introduce | Required observation | Source or remaining evidence |
 | --- | --- | --- |

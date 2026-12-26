@@ -61,16 +61,6 @@ Staff applying erasure and reply-notice fixtures need the corresponding ordinary
   `workerTestEnv` on its actual pool before enqueue. Bind the same ring on the erasure work pool.
   Parent-process preloads and pool bindings cannot configure a separate child.
 
-### Limits of earlier evidence
-
-At `eddee3c801`, the preference erasure, general preference and notification page cases passed
-4, 12 and 3 checks respectively. Ten notification preference cases passed. A client declaration
-case stopped in Library typing. The 10 delivery cases stopped at the former Space creation route.
-Notice finalization and the publication driver were also blocked, one of three erasure notice
-cases passed, and Kernel typing reported 11 errors in nine files. On the revised fixture
-`d1e939d9a4`, transport failures and a container timeout ended four attempts before a native result.
-These observations cannot qualify the current Realm fixture or a mounted Settings visit.
-
 ## Terminal erasure
 
 Exercise the [eight terminal outcomes](../../../specs/terminal-erasure-outcomes.test.ts) through
