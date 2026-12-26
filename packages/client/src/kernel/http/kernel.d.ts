@@ -6450,7 +6450,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 query: unknown;
                 response: {
                   200: { catalogueId: string; stageId: string; stage: { locator: { catalogueId: string; stageId: string; }; state: 'building' | 'cancelled' | 'closing' | 'collecting' | 'expired' | 'failed' | 'ready' | 'sealed'; mode: 'selection' | 'whole'; gamebookEntryId?: string; sourceRevisionId?: string; expectedHeadRevisionId?: string; expectedPublicationId?: string | null; inputVersion: string; inputCount: string; settledInputCount: string; candidateCount: string; sourceFrontier: string; sourceExhausted: boolean; closureFrontier: string; closureCheckedCount: string; closureMissingCount: string; failure: string | null; }; batch?: { replayed: boolean; inputVersion: string; firstInputPosition: string; itemCount: number; }; candidate: { candidateId: string; generationId: string; afterSourceOrder: string | null; placementCount: string; rootCount: string; chapterCount: string; coverageComplete: boolean; sealed: boolean; } | null; candidateReady: boolean; };
-                  400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; language?: string; }; });
+                  400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
                   404: ProblemDocument<'not_found'>;
@@ -6694,7 +6694,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               202: { catalogueId: string; stageId: string; stage: { locator: { catalogueId: string; stageId: string; }; state: 'building' | 'cancelled' | 'closing' | 'collecting' | 'expired' | 'failed' | 'ready' | 'sealed'; mode: 'selection' | 'whole'; gamebookEntryId?: string; sourceRevisionId?: string; expectedHeadRevisionId?: string; expectedPublicationId?: string | null; inputVersion: string; inputCount: string; settledInputCount: string; candidateCount: string; sourceFrontier: string; sourceExhausted: boolean; closureFrontier: string; closureCheckedCount: string; closureMissingCount: string; failure: string | null; }; batch?: { replayed: boolean; inputVersion: string; firstInputPosition: string; itemCount: number; }; candidate: { candidateId: string; generationId: string; afterSourceOrder: string | null; placementCount: string; rootCount: string; chapterCount: string; coverageComplete: boolean; sealed: boolean; } | null; candidateReady: boolean; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6716,7 +6716,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6738,7 +6738,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6782,7 +6782,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
