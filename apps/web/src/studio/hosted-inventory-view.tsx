@@ -20,6 +20,7 @@ import {
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { titleCopy } from './manuscript-title-copy';
 import {
   type HostedInventoryVisit,
   hostedBookAnchor,
@@ -203,6 +204,14 @@ function BookRow({
               </a>
               <a className={bookActionClass} href={editorHref + '&chapter=new'} onClick={preserveReturn}>
                 {manuscriptCopy[locale].newChapter}
+              </a>
+              <a
+                className={bookActionClass}
+                href={localizeHref('/studio?titleEditor=' + book.catalogueId, options)}
+                onClick={preserveReturn}
+              >
+                {titleCopy[locale].manage}
+                <span className="sr-only"> — {label}</span>
               </a>
               <NativeDisclosure label={m.studio_book_organize({}, options)}>
                 <div className="grid gap-1">
