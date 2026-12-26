@@ -1,3 +1,6 @@
+import { developerOrganizationTarget, isDeveloperOrganizationId } from '@rezics/auth-contract';
+import { authFocusClass } from './auth-task-view';
+import { developerMessages } from './developer-messages';
 import { OrganizationIdentity } from './organization-identity';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountIdentifier } from './private-account';
@@ -80,6 +83,18 @@ export function OrganizationMembershipRoster({
             (page.viewer.role === 'owner' ? m.auth_members_owner() : m.auth_members_member())
           }
         />
+        {page.viewer.role === 'owner' && !busy && !pending && isDeveloperOrganizationId(page.organizationId) ? (
+          <a
+            href={developerOrganizationTarget(page.organizationId)}
+            className={
+              authFocusClass +
+              ' inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4'
+            }
+          >
+            {developerMessages().organization}
+            {page.organization?.handle ? <span className="sr-only"> · @{page.organization.handle}</span> : null}
+          </a>
+        ) : null}
       </div>
       {page.viewer.role === 'member' ? (
         page.viewer.leave === 'allowed' ? (

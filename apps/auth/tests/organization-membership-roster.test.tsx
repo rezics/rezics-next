@@ -252,6 +252,8 @@ test('backward rows select through the native point read; Stay makes zero reads 
 test('replacement and synchronous retirement remove private rows, cursor controls and late callbacks', async () => {
   await mount();
   await click(m.auth_inventory_next());
+  const consoleLink = () => host.querySelector('a[href^="/developers?organization_id="]');
+  expect(consoleLink()?.getAttribute('href')).toBe('/developers?organization_id=' + org);
   const detached = button(m.auth_inventory_next());
   const pending = deferred();
   list.mockImplementationOnce(() => pending.promise);
@@ -267,16 +269,28 @@ test('replacement and synchronous retirement remove private rows, cursor control
   expect(list.mock.calls).toHaveLength(count);
   expect(host.textContent).not.toContain('@north-pier');
   expect(host.textContent).toContain('@west-pier');
+  expect(consoleLink()?.getAttribute('href')).toBe('/developers?organization_id=' + other);
+  expect(consoleLink()?.textContent).toContain('@west-pier');
   await flush(() => {
     window.dispatchEvent(new dom.Event('pagehide'));
     expect(host.textContent).not.toContain('@reader');
     expect(host.textContent).not.toContain('@owner');
     expect(host.textContent).not.toContain('@west-pier');
+    expect(consoleLink()).toBeNull();
     expect(host.querySelector('nav')).toBeNull();
     detached.click();
   });
   expect(list.mock.calls).toHaveLength(count);
+  list.mockResolvedValueOnce({
+    kind: 'ready',
+    organizationId: other,
+    organization: { handle: 'west-pier', displayName: null },
+    viewer: { accountId: account, handle: 'reader', role: 'member', leave: 'allowed' },
+    members: { state: 'ready', next: null, holders: [] },
+  });
   await click(m.auth_members_recovery_retry());
+  expect(host.textContent).toContain('@west-pier');
+  expect(consoleLink()).toBeNull();
   expect(list.mock.calls.at(-1)?.slice(0, 3)).toEqual([other, account, undefined]);
   expect(list.mock.calls.at(-1)![3]!.aborted).toBe(false);
   expect(button(m.auth_members_previous_page()).disabled).toBe(true);

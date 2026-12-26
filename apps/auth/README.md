@@ -733,7 +733,8 @@ The Account home and [developer console](developers.md) link to `/apps`. Anyone 
 one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
 with a representative platform, the service origin, homepage, privacy policy and support. A team listing
-also links to the publishing organization’s public handle. The same attribution appears on sign-in review.
+also links to the publishing organization’s public handle. When a name, host and publisher repeat on a page,
+the listing and its links share a short distinguishing code. The same publisher attribution appears on sign-in review.
 Current organization members can try a team client before publication. Personal testing is owner-only.
 
 Choose an app’s name or open its public listing from a Realm. `/apps?app_id=<id>` accepts exactly
@@ -1421,7 +1422,9 @@ Automated creation asks Stay/Leave for meaningful input or unresolved review; Le
 
 `/organizations/members` reads a dedicated native page bound to the current viewer and organization. Each page shows
 at most 20 rows from a bounded candidate seek. The organization name, handle and viewer handle come from the
-admitted page, including on later pages where the viewer has no row. Keep the handle beside the member name through
+admitted page, including on later pages where the viewer has no row. Current owners can open
+[organization apps](developers.md#choose-a-publisher) from this page. The link carries the exact organization
+into the developer console, which checks access independently. Keep the handle beside the member name through
 review. Use a short copyable reference for unavailable or ambiguous members without a handle. The viewer's current role and the
 page's native per-action advice control which choices are shown. Members never see the owner editor; self-leave appears only when its native advice
 allows it, otherwise its absence is explained. A last-owner observation disables the affected owner action with an
