@@ -157,8 +157,8 @@ original qualification, completed-day windows, source generations and expiry gat
 Ranked continuation uses the authenticated, encrypted cursor bound to sort, normalized limit, definition version, completed UTC
 cutoff, current partition/publication epoch and the last examined count/Realm ID. A day or epoch change uses
 `stale_cursor`; invalid signatures and query changes use `invalid_cursor`. An omitted limit and explicit 20 bind
-identically. The old signed format remains readable within its original lifetime. Counts stay exact bigint decimal
-strings internally and are confidential along with suppressed identities in newly issued cursors.
+identically. An invalid or expired cursor requires a first-page restart. Counts stay exact bigint decimal
+strings internally and remain confidential along with suppressed identities.
 
 Derived storage belongs on one explicit routed discovery anchor: Realm/public-epoch totals, at most 31 current day
 buckets per board, native source-version deduplication, guarded pending generation, two indexed rank orders and an
