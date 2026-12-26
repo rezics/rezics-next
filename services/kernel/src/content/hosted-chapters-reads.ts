@@ -25,7 +25,7 @@ import {
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedRevisionSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
-import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
+import type { HostedPublicationPointReads } from './hosted-publication-point.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
@@ -105,15 +105,16 @@ async function prepareCatalogue(
       kind: revision.revisionKind,
       sourceRevisionId: revision.sourceRevisionId,
     };
+    const gamebookEntryId = revision.gamebookEntryId;
     // A published Post is already disclosed. Select its immutable release and exact point together.
     // Drafts and non-public Posts still require the separate authority round before a placement probe.
-    if (!published || view.kind !== 'publication' || typeof purpose === 'string') return { view };
+    if (!published || view.kind !== 'publication' || typeof purpose === 'string') return { view, gamebookEntryId };
     if (routeOf(purpose.occurrenceId) !== route) throw new InvalidHostedStructureError('Invalid occurrence');
     const { generationId, generationKind, sequence } = revision.snapshot;
     const versioned = await snapshotForDescriptor(client, catalogueId, generationId, generationKind, sequence);
     const point = await readVersionedHostedPlacement(client, versioned, purpose.occurrenceId);
     if (!point) throw new ContentNotFoundError();
-    return { view, point };
+    return { view, point, gamebookEntryId };
   });
   if (selected.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   const { view, point } = selected.value;
@@ -198,6 +199,7 @@ async function prepareCatalogue(
   return {
     route,
     epoch: initial.anchor.epoch,
+    gamebookEntryId: selected.value.gamebookEntryId,
     view,
     finish,
     consents,
@@ -299,7 +301,11 @@ export async function readHostedCatalogue(
       : null;
   const currentReleaseAt = title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
   return {
-    value: { ...selected.view, ...(title === null ? {} : { title }) },
+    value: {
+      ...selected.view,
+      ...(title === null ? {} : { title }),
+      ...(selected.gamebookEntryId ? { gamebookEntryId: selected.gamebookEntryId } : {}),
+    },
     anchors: [final.anchor],
     ...(title !== null && !('documentKind' in final.opening) ? { openingRevisionId: final.opening.revisionId } : {}),
     ...(currentReleaseAt ? { currentReleaseAt } : {}),
@@ -372,8 +378,8 @@ export function hostedPublicationPointSelectionReads(
   deps: HostedDependencies,
   catalogueId: string,
   context: ReadContext,
-): HostedPointSelectionReads {
-  const snapshots = new Map<string, Promise<HostedVersionSnapshot>>();
+): HostedPublicationPointReads {
+  const snapshots = new Map<string, Promise<HostedVersionSnapshot & { gamebookEntryId: string | null }>>();
   const version = (revisionId: string, kind: 'structure' | 'publication') => {
     const key = `${kind}:${revisionId}`;
     let found = snapshots.get(key);
@@ -388,7 +394,7 @@ export function hostedPublicationPointSelectionReads(
           resolved.snapshot.sequence,
         );
         if (!selected) throw new ContentNotFoundError();
-        return selected;
+        return { ...selected, gamebookEntryId: resolved.gamebookEntryId };
       }).then((result) => result.value);
       snapshots.set(key, found);
     }
@@ -403,6 +409,7 @@ export function hostedPublicationPointSelectionReads(
     ).value;
   };
   return {
+    publicationSnapshot: (id) => version(id, 'publication'),
     draftPoint: (revisionId, occurrenceId) => point(revisionId, occurrenceId, 'structure'),
     publicationPoint: (publicationId, occurrenceId) => point(publicationId, occurrenceId, 'publication'),
   };

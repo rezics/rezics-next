@@ -18,7 +18,40 @@ import {
   InvalidHostedCursorError,
   HostedOwnerInventoryUnavailableError,
 } from './hosted-chapters-model.ts';
-import { HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { HostedIdSchema, HostedLanguageKeySchema } from './hosted-chapters-schemas.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
+
+export function gamebookFailure() {
+  return memoizedValue(gamebookFailure, () =>
+    problemSchema('invalid_request', {
+      gamebook: t.Optional(
+        t.Object(
+          {
+            reason: t.Union([
+              t.Literal('missing_entry'),
+              t.Literal('empty_entry'),
+              t.Literal('invalid_choice'),
+              t.Literal('missing_destination'),
+              t.Literal('translation_mismatch'),
+            ]),
+            occurrenceId: HostedIdSchema,
+            destinationId: t.Optional(HostedIdSchema),
+            language: t.Optional(HostedLanguageKeySchema),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+    }),
+  );
+}
+
+export function rethrowInvalidGamebook(error: unknown) {
+  if (error instanceof InvalidGamebookError)
+    throw new ProblemError('invalid_request', {
+      effectStatus: 'not_applied',
+      extensions: { gamebook: error.problem },
+    });
+}
 
 export function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, { additionalProperties: false }));
@@ -99,6 +132,7 @@ export async function operation<T>(run: () => Promise<T>): Promise<T> {
       throw new ProblemError('forbidden');
     if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
     if (error instanceof InvalidHostedCursorError) throw new ProblemError('invalid_cursor');
+    rethrowInvalidGamebook(error);
     if (error instanceof InvalidHostedStructureError) throw new ProblemError('invalid_request');
     if (error instanceof HostedOwnerInventoryUnavailableError)
       throw new ProblemError('dependency_unavailable', { detail: error.message });
