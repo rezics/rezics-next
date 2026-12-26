@@ -69,12 +69,7 @@ function ReviewContextStory({ state }: { state: 'available' | 'withheld' | 'unav
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-6">
       <h1 className="text-2xl font-semibold">{thread.title}</h1>
-      <ThreadReviewContext
-        context={context(state)}
-        thread={thread}
-        posts={[post]}
-        locale={locale}
-      />
+      <ThreadReviewContext context={context(state)} thread={thread} posts={[post]} locale={locale} />
     </main>
   );
 }
@@ -93,7 +88,7 @@ export const AvailableCitation: Story = {
   args: { state: 'available' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.discussion_provenance_details_rating_units({ units: '0' }))).toBeVisible();
+    await expect(canvas.getByText(m.review_rating_recorded_units({ units: '0' }))).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Reviewed work' })).toHaveAttribute(
       'href',
       `/${getLocale()}/subjects/${subjectId}/reviewed-work`,
