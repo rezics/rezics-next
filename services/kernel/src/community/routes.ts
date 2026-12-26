@@ -689,18 +689,15 @@ function memberPageForbidden() {
 }
 function memberPageUnavailable() {
   return memoizedValue(memberPageUnavailable, () =>
-    t.Object(
+    t.Union(
+      problemSchema(
+        'overloaded',
+        'deadline_exceeded',
+        'partition_unavailable',
+        'transaction_retry_exhausted',
+        'dependency_unavailable',
+      ).anyOf,
       {
-        ...problemSchema(
-          'overloaded',
-          'deadline_exceeded',
-          'partition_unavailable',
-          'transaction_retry_exhausted',
-          'dependency_unavailable',
-        ).properties,
-      },
-      {
-        additionalProperties: false,
         examples: [
           {
             type: 'https://rezics.com/problems/dependency_unavailable',

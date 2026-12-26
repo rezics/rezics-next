@@ -4,7 +4,8 @@ import type { AnyElysia } from 'elysia/base';
 import { customMethodPath } from './custom-method.ts';
 import { createHash } from 'node:crypto';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
-import { problemSchema, PROBLEMS, type ProblemCode } from './problem.ts';
+import { PROBLEMS, type ProblemCode } from '@rezics/operations/problem';
+import { problemSchema } from './problem-schema.ts';
 
 const SECURITY_SCHEMES = {
   bearerAuth: { type: 'http', scheme: 'bearer' },
@@ -24,7 +25,7 @@ type Operation = RecordValue & {
   responses?: Record<string, Response>;
   security?: Record<string, unknown>[];
 };
-type OpenApiDocument = {
+export type OpenApiDocument = {
   openapi: string;
   info: { title: string; version: string };
   paths: Record<string, Record<string, Operation>>;
@@ -84,35 +85,37 @@ function codeValues(
   return values.every((codes): codes is string[] => codes !== undefined) ? values.flat() : undefined;
 }
 
-function problemCodes(
-  value: unknown,
-  schemas: Record<string, unknown>,
-  seen: Set<unknown> = new Set(),
-): string[] | undefined {
-  if (!isRecord(value) || seen.has(value)) return undefined;
-  seen.add(value);
-
-  if (typeof value.$ref === 'string') {
-    const referenced = schemaReference(value, schemas);
-    return referenced === undefined ? undefined : problemCodes(referenced, schemas, seen);
-  }
-
-  const variants = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
-  if (variants) {
-    if (variants.length === 0) return undefined;
-    const codes = variants.map((variant) => problemCodes(variant, schemas, new Set(seen)));
-    return codes.every((items): items is string[] => items !== undefined) ? codes.flat() : undefined;
-  }
-
-  const properties = value.properties;
-  if (!isRecord(properties) || !PROBLEM_MEMBERS.every((name) => Object.hasOwn(properties, name))) return undefined;
-  return codeValues(properties.code, schemas);
+export interface ProblemVariant {
+  code: ProblemCode;
+  properties: RecordValue;
+  required: readonly string[];
 }
 
-/** Checks that a schema has the fixed Problem members and only catalogued codes. */
+/** Resolve the same closed variants for publication and for Eden's per-method error types. */
+export function problemVariants(
+  value: unknown,
+  schemas: Record<string, unknown> = {},
+  seen: Set<unknown> = new Set(),
+): ProblemVariant[] | undefined {
+  if (!isRecord(value) || seen.has(value)) return undefined;
+  seen.add(value);
+  if (typeof value.$ref === 'string') return problemVariants(schemaReference(value, schemas), schemas, seen);
+  const alternatives = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
+  if (alternatives) {
+    if (!alternatives.length) return undefined;
+    const variants = alternatives.map((child) => problemVariants(child, schemas, new Set(seen)));
+    return variants.every((v): v is ProblemVariant[] => v !== undefined) ? variants.flat() : undefined;
+  }
+  const properties = value.properties;
+  if (!isRecord(properties) || !PROBLEM_MEMBERS.every((name) => Object.hasOwn(properties, name))) return undefined;
+  const codes = codeValues(properties.code, schemas);
+  if (!codes?.length || !codes.every((code): code is ProblemCode => Object.hasOwn(PROBLEMS, code))) return undefined;
+  const required = Array.isArray(value.required) ? value.required : [];
+  return codes.map((code) => ({ code, properties, required }));
+}
+
 export function isProblemSchema(value: unknown, schemas: Record<string, unknown> = {}): boolean {
-  const codes = problemCodes(value, schemas);
-  return codes !== undefined && codes.length > 0 && codes.every((code) => Object.hasOwn(PROBLEMS, code));
+  return problemVariants(value, schemas) !== undefined;
 }
 
 function titleForCode(code: ProblemCode): string {
@@ -167,6 +170,7 @@ function overlayAuthoredResponses(operation: Operation, detail: RouteDetail | un
   if (!isRecord(authored)) return;
 
   const responses = (operation.responses ??= {});
+  const declared = new Set(Object.keys(responses));
   for (const [status, value] of Object.entries(authored)) {
     if (!isRecord(value)) continue;
     responses[status] = { ...responses[status], ...value };
@@ -218,43 +222,106 @@ function restoreJsonRequestBody(operation: Operation, route: Route): void {
   requestBody.content = { ...(requestBody.content ?? {}), 'application/json': { schema: openApiSchema } };
 }
 
-// Admission runs outside the handler. Compose these problems with all owner-specific variants and headers.
-function publishRateResponses(operation: Operation) {
-  const responses = (operation.responses ??= {});
-  for (const code of ['rate_limited', 'rate_limit_unavailable'] as const) {
-    const status = PROBLEMS[code].status;
-    const response = (responses[status] ??= { description: `Response for status ${status}` });
-    const content = (response.content ??= {});
-    const media = content['application/json'] ?? content['application/problem+json'] ?? {};
-    const schema = unwrapSchema(problemSchema(code));
-    const combined = media.schema ? { anyOf: [media.schema, schema] } : schema;
-    response.content = { 'application/problem+json': { ...media, schema: combined } };
-    const headers = isRecord(response.headers) ? response.headers : {};
-    if (!Object.keys(headers).some((key) => key.toLowerCase() === 'retry-after'))
-      response.headers = {
-        ...headers,
-        'Retry-After': {
-          description: 'Seconds until the next attempt when the request budget is exhausted or unavailable.',
-          schema: { type: 'integer', minimum: 1 },
-        },
-      };
+// These failures occur before or outside the owner handler. Optional bearer routes
+// also authenticate supplied credentials. The mounted write budget includes defaults.
+function commonProblems(operation: Operation, method: string): ProblemCode[] {
+  const codes: ProblemCode[] = [];
+  const exposure = operation['x-exposure'];
+  if (typeof exposure === 'string') {
+    codes.push(
+      'invalid_request',
+      'authentication_required',
+      'invalid_credentials',
+      'internal_error',
+      'overloaded',
+      'deadline_exceeded',
+    );
+    if (exposure.startsWith('gate:')) codes.push('platform_closed');
+    if (operation['x-authority-anchor'] === 'own-account') codes.push('forbidden');
+    if (operation.requestBody || !['get', 'head', 'options'].includes(method)) codes.push('content_too_large');
   }
+  if (operation['x-rate-limit']) codes.push('rate_limited', 'rate_limit_unavailable');
+  return codes;
 }
 
-function validateErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
-  for (const [status, response] of Object.entries(operation.responses ?? {})) {
-    const statusCode = Number(status);
-    if (!Number.isInteger(statusCode) || statusCode < 400 || statusCode >= 600) continue;
+function publishProblemHeaders(response: Response, codes: readonly ProblemCode[]) {
+  const headers = isRecord(response.headers) ? response.headers : {};
+  const has = (name: string) => Object.keys(headers).some((key) => key.toLowerCase() === name);
+  if (
+    codes.some(
+      (code) =>
+        code === 'invalid_request' ||
+        code === 'invalid_credentials' ||
+        code === 'authentication_required' ||
+        code === 'forbidden',
+    ) &&
+    !has('www-authenticate')
+  )
+    headers['WWW-Authenticate'] = {
+      description: 'Authentication challenge when credentials are absent, invalid or insufficient.',
+      schema: { type: 'string' },
+    };
+  if (
+    codes.some((code) =>
+      [
+        'rate_limited',
+        'rate_limit_unavailable',
+        'board_slow_mode',
+        'overloaded',
+        'partition_unavailable',
+        'transaction_retry_exhausted',
+        'atomic_guard_unavailable',
+        'semantic_not_ready',
+      ].includes(code),
+    ) &&
+    !has('retry-after')
+  ) {
+    const seconds = { type: 'integer', minimum: 1 };
+    const date = { type: 'string', description: 'HTTP-date' };
+    headers['Retry-After'] = {
+      description: 'Earliest retry when the server provides a delay.',
+      schema: codes.includes('board_slow_mode') ? { anyOf: [seconds, date] } : seconds,
+    };
+  }
+  if (Object.keys(headers).length) response.headers = headers;
+}
 
-    const content = response.content;
-    const media = content?.['application/json'] ?? content?.['application/problem+json'];
-    if (!media || !isProblemSchema(media.schema, schemas))
-      throw new Error(`${method.toUpperCase()} ${path} ${status}: error responses are problem documents`);
+function publishErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
+  const responses = (operation.responses ??= {});
+  const common = new Map<number, ProblemCode[]>();
+  for (const code of commonProblems(operation, method)) {
+    const { status } = PROBLEMS[code];
+    const codes = common.get(status) ?? [];
+    codes.push(code);
+    common.set(status, codes);
+    responses[status] ??= { description: `Response for status ${status}` };
+  }
+  for (const [status, response] of Object.entries(responses)) {
+    if (!/^[45]\d\d$/.test(status)) continue;
+    const media = response.content?.['application/problem+json'] ?? response.content?.['application/json'];
+    const authored = media ? problemVariants(media.schema, schemas) : [];
+    const missing = common.get(Number(status)) ?? [];
+    if (
+      !authored ||
+      (!media && declared.has(status)) ||
+      authored.some(({ code }) => PROBLEMS[code].status !== Number(status))
+    )
+      throw new Error(
+        `${method.toUpperCase()} ${path} ${status}: error responses are problem documents for that status`,
+      );
 
-    const codes = problemCodes(media.schema, schemas) as string[];
-    response.content = { 'application/problem+json': media };
+    const codes = new Set(authored.map(({ code }) => code));
+    const variants: unknown[] = media ? [media.schema] : [];
+    for (const code of missing) {
+      if (codes.has(code)) continue;
+      codes.add(code);
+      variants.push(unwrapSchema(problemSchema(code)));
+    }
+    const schema = variants.length === 1 ? variants[0] : { anyOf: variants };
+    response.content = { 'application/problem+json': { ...media, schema } };
+    publishProblemHeaders(response, [...codes]);
     if (response.description === `Response for status ${status}`)
-      response.description = codes.map((code) => titleForCode(code as ProblemCode)).join('; ');
+      response.description = [...codes].map(titleForCode).join('; ');
   }
 }
 
@@ -352,11 +419,8 @@ export function openApiDocument(app: AnyElysia): OpenApiDocument {
       restoreJsonRequestBody(operation, route);
       if (route.hooks?.detail?.['x-body-mode'] !== 'raw') validateRequestBody(operation, method, route.path);
       const rate = kernelWriteRateFor(app, route) ?? route.hooks?.detail?.['x-rate-limit'];
-      if (rate) {
-        operation['x-rate-limit'] = rate;
-        publishRateResponses(operation);
-      }
-      validateErrorResponses(operation, method, route.path, schemas);
+      if (rate) operation['x-rate-limit'] = rate;
+      publishErrorResponses(operation, method, route.path, schemas);
     }
   }
 

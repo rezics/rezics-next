@@ -32,13 +32,14 @@ import {
   TooManyEventsError,
 } from '../command/command.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
-import { RealmLastOwnerError } from '../access/resource-access-errors.ts';
+import { PlatformClosedError, RealmLastOwnerError } from '../access/contract/errors.ts';
 import {
   SubjectProjectionPreparingError,
   SubjectSourceDisclosureChangedError,
 } from '../semantic/contract/subject-errors.ts';
 
-import { extensionMembers, fieldErrorCodes } from './problem-schema.ts';
+import { FIELD_ERROR_CODES } from '@rezics/operations/problem';
+import { extensionMembers } from './problem-schema.ts';
 export { problemSchema } from './problem-schema.ts';
 
 /** Enter only after the command returned its committed outcome. A failed response
@@ -78,7 +79,7 @@ function safeFieldErrors(errors: readonly FieldError[] | undefined): FieldError[
   const result: FieldError[] = [];
   const seen = new Set<string>();
   for (const error of errors) {
-    if (!isSafePointer(error.pointer) || !fieldErrorCodes().includes(error.code) || seen.has(error.pointer)) continue;
+    if (!isSafePointer(error.pointer) || !FIELD_ERROR_CODES.includes(error.code) || seen.has(error.pointer)) continue;
     seen.add(error.pointer);
     result.push({ pointer: error.pointer, code: error.code });
     if (result.length === 16) break;
@@ -174,7 +175,9 @@ export function problemResponse(
   let errors: readonly FieldError[] | undefined;
   const headers = new Headers();
 
-  if (error instanceof RealmLastOwnerError) {
+  if (error instanceof PlatformClosedError) {
+    code = 'platform_closed';
+  } else if (error instanceof RealmLastOwnerError) {
     code = 'realm_last_owner';
   } else if (error instanceof SubjectProjectionPreparingError || error instanceof SubjectSourceDisclosureChangedError) {
     code = 'semantic_not_ready';

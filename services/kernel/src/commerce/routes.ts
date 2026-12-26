@@ -365,15 +365,7 @@ function benefitAlreadyOwnedProblem() {
   );
 }
 function offerConflictProblem() {
-  return memoizedValue(offerConflictProblem, () =>
-    t.Object(
-      {
-        ...problemSchema('offer_unavailable', 'offer_revision_conflict').properties,
-        code: t.Union([t.Literal('offer_unavailable'), t.Literal('offer_revision_conflict')]),
-      },
-      object,
-    ),
-  );
+  return memoizedValue(offerConflictProblem, () => problemSchema('offer_unavailable', 'offer_revision_conflict'));
 }
 const bearer = [{ bearerAuth: [] }];
 function detail(operationId: string, action: string, exposure: 'gate:purchases' | 'gate:selling', anonymous = false) {

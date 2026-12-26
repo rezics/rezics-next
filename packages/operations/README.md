@@ -10,12 +10,13 @@ The adapter reads the remaining operations from the native mounts directly.
 
 ## Entries
 
-| Entry | Use |
-| --- | --- |
-| `@rezics/operations` | Immutable descriptors, catalogue, rate declarations and protocol headers |
-| `@rezics/operations/protocol` | Session and idempotency header names |
-| `@rezics/operations/paths` | Shared path helpers |
-| `@rezics/operations/resource` | Resource keys, Collection targets, summaries and membership |
+| Entry                         | Use                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `@rezics/operations`          | Immutable descriptors, catalogue, rate declarations and protocol headers |
+| `@rezics/operations/protocol` | Session and idempotency header names                                     |
+| `@rezics/operations/problem`  | Problem codes, wire documents and possible command effects               |
+| `@rezics/operations/paths`    | Shared path helpers                                                      |
+| `@rezics/operations/resource` | Resource keys, Collection targets, summaries and membership              |
 
 ## Composition
 

@@ -1,22 +1,28 @@
 /** Problem response vocabulary and schemas, independent of request error handling. */
 import { t } from 'elysia';
-import type { TSchema } from 'typebox';
-import { PROBLEM_TYPE_BASE, PROBLEMS, type ProblemCode, type FieldErrorCode } from './problem-error.ts';
+import type { TSchema, TLiteral, TUnion } from 'typebox';
+import {
+  FIELD_ERROR_CODES,
+  PROBLEM_TYPE_BASE,
+  PROBLEMS,
+  problemEffects,
+  type ProblemCode,
+} from '@rezics/operations/problem';
 
-export function fieldErrorCodes(): readonly FieldErrorCode[] {
-  return ['required', 'unknown_field', 'invalid_type', 'invalid_format', 'out_of_range', 'unsupported'];
-}
-
-function schemaUnion(schemas: TSchema[]): TSchema {
-  return schemas.length === 1 ? schemas[0]! : t.Union(schemas as [TSchema, ...TSchema[]]);
+function literals<const Values extends readonly string[]>(
+  values: Values,
+): TUnion<{
+  -readonly [K in keyof Values]: TLiteral<Values[K]>;
+}>;
+function literals(values: readonly string[]): TSchema {
+  return t.Union(values.map((value) => t.Literal(value)));
 }
 
 function fieldErrorSchema() {
-  const codes = fieldErrorCodes();
   return t.Object(
     {
       pointer: t.String({ pattern: '^(?:\\/(?:[^~/]|~[01])*)*$' }),
-      code: t.Union(codes.map((fieldCode) => t.Literal(fieldCode))),
+      code: literals(FIELD_ERROR_CODES),
     },
     { additionalProperties: false },
   );
@@ -43,94 +49,50 @@ export function extensionMembers<T extends Readonly<Record<string, unknown>>>(
   ) as Omit<T, keyof typeof reservedMembers>;
 }
 
-function retryableSchema(codes: readonly ProblemCode[]): TSchema {
-  // OpenAPI turns a union of boolean literals into a string enum. Emit the exact boolean domain directly.
-  const values = new Set(codes.map((code) => PROBLEMS[code].retryable));
-  return values.size === 1 ? t.Literal(values.has(true)) : t.Boolean();
-}
-
-function schemaFor(codes: readonly ProblemCode[], status: number) {
-  const lastOwner = codes.length === 1 && codes[0] === 'realm_last_owner';
+// A code fixes its title, retry policy and possible effects. Keep those fields together
+// even when one status has several outcomes with different extension members.
+function variant<C extends ProblemCode, Extensions extends Record<string, TSchema>>(code: C, extensions: Extensions) {
+  const definition = PROBLEMS[code];
+  const effects = problemEffects(code);
   return t.Object(
     {
-      type: schemaUnion(codes.map((code) => t.Literal(`${PROBLEM_TYPE_BASE}${code}`))),
-      title: schemaUnion(codes.map((code) => t.Literal(PROBLEMS[code].title))),
-      status: t.Literal(status),
-      code: schemaUnion(codes.map((code) => t.Literal(code))),
-      retryable: retryableSchema(codes),
-      effect_status: lastOwner
-        ? t.Literal('not_applied')
-        : codes.includes('deadline_exceeded') || codes.includes('internal_error')
-          ? t.Union([t.Literal('not_applicable'), t.Literal('not_applied'), t.Literal('applied'), t.Literal('unknown')])
-          : t.Union([t.Literal('not_applicable'), t.Literal('not_applied'), t.Literal('applied')]),
+      type: t.Literal(`${PROBLEM_TYPE_BASE}${code}` as const),
+      title: t.Literal(definition.title),
+      status: t.Literal(definition.status),
+      code: t.Literal(code),
+      retryable: t.Literal(definition.retryable),
+      effect_status: effects.length === 1 ? t.Literal(effects[0]!) : literals(effects),
       request_id: t.String(),
-      ...(lastOwner
+      ...(code === 'realm_last_owner'
         ? {}
         : {
             detail: t.Optional(t.String({ maxLength: 512 })),
             errors: t.Optional(t.Array(fieldErrorSchema(), { maxItems: 16 })),
+            ...extensionMembers(extensions),
           }),
     },
     { additionalProperties: false },
   );
 }
 
-function extendedSchema<Extensions extends Record<string, TSchema>>(
-  codes: readonly ProblemCode[],
-  status: number,
-  extensions: Extensions,
-) {
-  return t.Object(
-    { ...schemaFor(codes, status).properties, ...extensionMembers(extensions) },
-    { additionalProperties: false },
-  );
-}
+type Codes = readonly [ProblemCode, ...ProblemCode[]];
+type ProblemSchema<Keys extends Codes, Extensions extends Record<string, TSchema>> = Keys extends readonly [
+  infer C extends ProblemCode,
+]
+  ? ReturnType<typeof variant<C, Extensions>>
+  : TUnion<{ -readonly [K in keyof Keys]: ReturnType<typeof variant<Keys[K], Extensions>> }>;
 
-function internalErrorSchema() {
-  const base = schemaFor(['internal_error'], 500);
-  return t.Object(
-    {
-      ...base.properties,
-      effect_status: t.Union([
-        t.Literal('not_applicable'),
-        t.Literal('not_applied'),
-        t.Literal('applied'),
-        t.Literal('unknown'),
-      ]),
-    },
-    { additionalProperties: false },
-  );
-}
-
-function erasedResultSchema() {
-  const base = schemaFor(['command_result_erased'], 410);
-  return t.Object({ ...base.properties, effect_status: t.Literal('applied') }, { additionalProperties: false });
-}
-
-export function problemSchema(code: 'internal_error'): ReturnType<typeof internalErrorSchema>;
-export function problemSchema(code: 'command_result_erased'): ReturnType<typeof erasedResultSchema>;
-export function problemSchema<const Codes extends readonly [ProblemCode, ...ProblemCode[]]>(
-  ...codes: Codes
-): ReturnType<typeof schemaFor>;
-export function problemSchema<
-  const Codes extends readonly [ProblemCode, ...ProblemCode[]],
-  const Extensions extends Record<string, TSchema>,
->(...codesAndExtensions: [...Codes, Extensions]): ReturnType<typeof extendedSchema<Extensions>>;
-export function problemSchema(...codesAndExtensions: (ProblemCode | Record<string, TSchema>)[]) {
-  const last = codesAndExtensions.at(-1);
-  const codes = (typeof last === 'object' ? codesAndExtensions.slice(0, -1) : codesAndExtensions) as ProblemCode[];
-  if (codes.length === 0) throw new TypeError('At least one problem code is required');
-  const statuses = new Set(codes.map((code) => PROBLEMS[code].status));
-  if (statuses.size !== 1) throw new TypeError('Problem response alternatives must share one status');
-  const status = statuses.values().next().value!;
-  if (codes.length === 1 && codes[0] === 'internal_error') {
-    const schema = internalErrorSchema();
-    return typeof last === 'object'
-      ? t.Object({ ...schema.properties, ...extensionMembers(last) }, { additionalProperties: false })
-      : schema;
-  }
-  if (codes.length === 1 && codes[0] === 'command_result_erased' && typeof last !== 'object')
-    return erasedResultSchema();
-  if (codes.length === 1 && codes[0] === 'realm_last_owner') return schemaFor(codes, status);
-  return typeof last === 'object' ? extendedSchema(codes, status, last) : schemaFor(codes, status);
+export function problemSchema<const Keys extends Codes>(...codes: Keys): ProblemSchema<Keys, {}>;
+export function problemSchema<const Keys extends Codes, const Extensions extends Record<string, TSchema>>(
+  ...codesAndExtensions: [...Keys, Extensions]
+): ProblemSchema<Keys, Extensions>;
+export function problemSchema(...args: (ProblemCode | Record<string, TSchema>)[]): TSchema {
+  const last = args.at(-1);
+  const extensions = typeof last === 'object' ? last : {};
+  const codes = (typeof last === 'object' ? args.slice(0, -1) : args) as ProblemCode[];
+  if (!codes.length) throw new TypeError('Problem response requires a code');
+  if (new Set(codes.map((code) => PROBLEMS[code].status)).size !== 1)
+    throw new TypeError('Problem response alternatives must share one status');
+  const schemas = codes.map((code) => variant(code, extensions));
+  return schemas.length === 1 ? schemas[0]! : t.Union(schemas);
 }
