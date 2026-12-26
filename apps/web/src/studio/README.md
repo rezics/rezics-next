@@ -462,29 +462,64 @@ Write each option in the chapter language. Open the next step under the option t
 - **Return or finish** resumes the previous visit immediately, or finishes if there is none.
   **End the story** finishes immediately, including during a visit.
 
-Find a chapter by title or number in the loaded outline. Use **Load more chapters** for later entries.
-The number and part path distinguish two placements of the same source. A destination stores the occurrence
-in the draft outline. Opening the picker reads outline metadata only. An unloaded destination keeps its
-identity when editing the wording.
+### Pick a destination
 
-Open **Reply and rules** to write a response, hide or disable an option until its conditions hold, or change
-named integer counters. Counters begin at zero. Every condition in a group must hold. Changes run in the
-order of the chosen options in the text, then in the order the author added them to each option.
-To reveal a place or event after a decision, copy the option's read-only **Narrata choice key** here
-and paste it into the matching field in [Atlas Studio](../atlas/studio.md). Renaming or translating
-the option keeps that key.
+Find a chapter by title or number. **Load more chapters** reads the next page. After typing a
+title, **Search later chapters** continues through up to 25 more pages, stopping at the first
+matching page. Chapter numbers and part names distinguish placements of the same source.
+The picker reads titles on demand. Editing a caption preserves a target that is still outside
+the loaded pages.
 
-Use **Edit choice** in the text to revise, move or remove a choice. **Place after** offers the chapter start
-and the other top-level blocks. Applying a change adds one step to the editor history. Save the chapter
-draft, review the saved version in the outline, then prepare the Book release. A draft preview shows the
-option wording. The interactive reading session belongs to the Gamebook release.
+In the chapter editor for an original Book, choose **Create a chapter** to write a title and opening
+text, or **Use an existing draft** to place a saved manuscript again. **Add to Book** appends the
+private chapter to the outline immediately and selects it as the destination. Cancelling the choice
+leaves the new placement in place. Retry an uncertain result with the same request. If the outline
+changed after the document was saved, reopen the Book and find the saved text in **Chapter drafts**.
 
-Each native Blocks [choice](../../../../packages/narrata/src/choice.ts) contains its full set of options.
-To create another body language, copy the source passage into the translated draft with rich text paste.
-Translate the labels, replies and explanations for disabled options. Keep choice and option identities,
-order, selection limits, destinations, conditions and effects aligned across languages. Ordinary block IDs
-and the amount of prose between choices can differ. Insert a fresh choice for a new decision in the same
-chapter, since pasting an existing one there would duplicate its identity.
+### Remember a decision
+
+Under **Reply and rules**, add a reply or choose when to show or enable an option. All conditions in
+a group must hold. Effects run in the order of the chosen options, then in their listed order within
+each option. Flags and counters share names throughout the story and start at zero.
+
+- Choose **Flag** under **After selection**. Name it “Has the lamp” and choose **Remember**. A later
+  option can require “Has the lamp” to be **Yes**. Choose **Forget** when the lamp is lost.
+- Choose **Counter** to add a number to “Trust” or set it directly. Reuse a name from the chapter or
+  use **Find in a chapter** to look up a flag or counter elsewhere in the Book.
+- Turn on **Remember this option** to check the exact decision later. In a later condition choose
+  **Previous choice**, the numbered chapter and the option. **Chosen** and **Not chosen** apply to
+  that placement. In [Atlas Studio](../atlas/studio.md) the picker can link any option and also
+  offers a deliberate choice to include every placement.
+
+### Write a conditional passage
+
+Choose **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
+uses them as the default text. Write each alternative and its conditions. Leave a blank line
+between paragraphs. Put the most specific alternative first. The first alternative that meets
+all its conditions wins, and the default text applies when none match.
+
+Use **Edit passage** or **Edit choice** to revise, move or remove the block. **Place after** offers the
+chapter start and the other top-level blocks. **Copy as new** inserts an independent decision or
+passage below the original. Each option or alternative gets a fresh identity. To place the same
+source at a second point in the Book, use **Use an existing draft** in the destination picker.
+
+### Translate decisions and passages
+
+Open the target language’s working draft, or start a new chapter draft. Choose **Translate**, then the
+source chapter and language. Studio reads the saved manuscript head or the exact authorized Post.
+Review each [story block](../../../../packages/narrata/src/choice.ts) alongside its source. Studio
+marks changed rules, reordered options and missing text. Write the new translations or explicitly use
+the source wording. A change that removes translated lines needs confirmation.
+
+**Apply** brings the choice order, destinations, limits, memories, conditions and effects into this
+draft. Stable option and alternative identities keep existing translations with the right decisions.
+Ordinary paragraphs and media keep their order. Check where new blocks landed and move them as needed.
+Keep conditional passages in the same order and between the same decisions in each language. Use
+**Undo** to restore the working draft in one step.
+
+Save the draft, then [associate its saved version with the chapter language](#chapter-body-language-associations).
+Each language retains its own title, prose, replies and reasons for unavailable options.
+A wording change keeps the decision identities.
 
 ## Working preview
 
