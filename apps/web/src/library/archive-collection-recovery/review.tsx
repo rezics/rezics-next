@@ -1,9 +1,10 @@
 import { archivedResourceLabel } from './resource';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { useState, type MouseEvent } from 'react';
+import { entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { CopyEditionPicker } from '../copy-edition-picker';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { actionClass } from '../private-export/controls';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { EvidenceDetails } from '../archive-progress-recovery/review';
@@ -18,7 +19,7 @@ import {
   type RecoveryPresentationEvidence,
 } from './contract';
 import { RecoveryPresentationChoices, RecoverySealedPresentation } from './presentation';
-import { subjectSources, canSelectOccurrence, selectionLimitReached, type OccurrenceSelection } from './selection';
+import { reviewOccurrences, canSelectOccurrence, selectionLimitReached, type OccurrenceSelection } from './selection';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -171,6 +172,13 @@ function noteLabel(row: RecoveryOccurrence): string {
   return m.library_archive_recovery_note_value();
 }
 
+function selectionCount(selected: OccurrenceSelection) {
+  return m.library_archive_recovery_selection_count({
+    count: selected.size.toLocaleString(getLocale()),
+    maximum: RECOVERY_SELECTED_OCCURRENCES.toLocaleString(getLocale()),
+  });
+}
+
 function OccurrenceRow({
   row,
   selected,
@@ -253,9 +261,7 @@ export function ArchiveOccurrenceChooser({
         <h2 id="recovery-occurrences-title" tabIndex={-1} className="text-lg font-semibold">
           {m.library_archive_recovery_occurrences_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {m.library_archive_recovery_selection_count({ count: selected.size, maximum: RECOVERY_SELECTED_OCCURRENCES })}
-        </p>
+        <p className="text-sm text-muted-foreground">{selectionCount(selected)}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onCollections}>
@@ -324,6 +330,56 @@ export function ArchiveOccurrenceChooser({
   );
 }
 
+type MatchGroup = ReturnType<typeof reviewOccurrences>['ordered'];
+
+function groupLabel(rows: MatchGroup) {
+  if (rows.length === 1) return m.library_archive_recovery_occurrence_number({ occurrence: rows[0]!.number });
+  if (rows.length > 4) return m.library_archive_recovery_mapping_count({ count: rows.length });
+  return m.library_archive_recovery_mapping_positions({
+    positions: new Intl.ListFormat(getLocale()).format(rows.map(({ number }) => String(number))),
+  });
+}
+
+function NoteExcerpts({ rows, current }: { rows: MatchGroup; current: number }) {
+  const visible = rows.filter(({ number }, index) => index < 2 || number === current);
+  const more = rows.filter(({ number }, index) => index >= 2 && number !== current);
+  function excerpt({ row, number }: MatchGroup[number]) {
+    return (
+      <li key={number} className="line-clamp-2 text-sm wrap-anywhere">
+        {rows.length > 1 && <span className="font-medium tabular-nums">{number} · </span>}
+        <bdi>{row.note?.trim() || noteLabel(row)}</bdi>
+      </li>
+    );
+  }
+  return (
+    <>
+      <ul className="space-y-1">{visible.map(excerpt)}</ul>
+      {more.length > 0 && (
+        <details>
+          <LibraryDisclosureSummary>{m.library_subject_chooser_more({ count: more.length })}</LibraryDisclosureSummary>
+          <ul className="space-y-1">{more.map(excerpt)}</ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+function matchText(
+  target: EntityPickerSubject | undefined,
+  mapping: RecoveryReview['mappings'][number] | undefined,
+  sealed: boolean,
+) {
+  if (mapping || sealed) {
+    if (mapping?.state === 'canonical-changed') return m.library_archive_recovery_mapping_changed();
+    if (mapping?.state !== 'mapped') return m.library_archive_recovery_mapping_unresolved();
+    if (!target || mapping.currentSubjectId !== target.id) return m.library_archive_present_title_unavailable();
+  }
+  if (!target) return null;
+  const reference = entityPickerDistinction(target)?.preview?.text;
+  const label = [target.title, target.typeLabel, target.year, reference].filter(Boolean).join(' · ');
+  return sealed ? m.library_archive_recovery_mapping_current({ id: label }) : label;
+}
+
 export function ArchiveRecoveryReview({
   collection,
   selected,
@@ -332,6 +388,7 @@ export function ArchiveRecoveryReview({
   presentationEvidence,
   review,
   busy,
+  onEdit,
   onTarget,
   onPresentationKind,
   onSubmit,
@@ -344,26 +401,54 @@ export function ArchiveRecoveryReview({
   presentationEvidence: RecoveryPresentationEvidence | null;
   review: RecoveryReview | null;
   busy: boolean;
+  onEdit: (sourceSubjectId: string) => void;
   onTarget: (sourceSubjectId: string, target: EntityPickerSubject | null) => void;
   onPresentationKind: (kind: string | null) => void;
   onSubmit: () => void;
   onApply: () => void;
 }) {
-  const sources = subjectSources(selected);
-  const ordered = [...selected.values()].sort((a, b) => {
-    if (a.orderKey !== b.orderKey) return a.orderKey < b.orderKey ? -1 : 1;
-    return a.sourceOccurrenceId.localeCompare(b.sourceOccurrenceId);
-  });
+  const { ordered, groups } = reviewOccurrences(selected);
   const [approval, setApproval] = useState<RecoveryReview['review']>(null);
   const seal = review?.review ?? null;
   const unavailable = new Set(seal?.unavailableOccurrenceIds);
   const confirmed = seal !== null && approval === seal;
+  const mappings = new Map(
+    (seal?.mappings ?? review?.mappings ?? []).map((mapping) => [mapping.sourceSubjectId, mapping]),
+  );
+  const [editing, setEditing] = useState<{ source: string; number: number } | null>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  const submitted = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  function submit(event: MouseEvent<HTMLButtonElement>) {
+    submitted.current = event.currentTarget;
+    onSubmit();
+  }
+  useLayoutEffect(() => {
+    if (!review && editing) {
+      picker.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+      picker.current?.scrollIntoView?.({ block: 'center' });
+      return;
+    }
+    const button = submitted.current;
+    if (!review || !button) return;
+    submitted.current = null;
+    const doc = button.ownerDocument;
+    if (doc.activeElement === button || doc.activeElement === doc.body) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [review, editing]);
   return (
     <section className="grid gap-6" aria-labelledby="recovery-review-title">
       <div className="grid gap-3">
-        <h2 id="recovery-review-title" className="text-lg font-semibold">
+        <h2 id="recovery-review-title" ref={heading} tabIndex={-1} className="scroll-mt-20 text-lg font-semibold">
           {m.library_archive_recovery_review_title()}
         </h2>
+        {review && !seal && (
+          <p className="font-medium" role="status">
+            {m.rw_portability_preview_only()}
+          </p>
+        )}
         <p>{m.library_archive_recovery_review_help()}</p>
         <dl className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1">
@@ -382,16 +467,22 @@ export function ArchiveRecoveryReview({
           ) : null}
           <div className="grid gap-1">
             <dt className="font-medium">{m.library_archive_recovery_selected_label()}</dt>
-            <dd>
-              {m.library_archive_recovery_selection_count({
-                count: selected.size,
-                maximum: RECOVERY_SELECTED_OCCURRENCES,
-              })}
+            <dd>{selectionCount(selected)}</dd>
+            <dd className="text-sm text-muted-foreground">
+              {m.library_archive_recovery_collection_members({ count: collection.memberCount })}
             </dd>
           </div>
           <div className="grid gap-1">
             <dt className="font-medium">{m.library_archive_recovery_order_label()}</dt>
-            <dd>{m.library_archive_recovery_order_native_review()}</dd>
+            <dd>
+              {review
+                ? review.completeOrder
+                  ? m.library_archive_recovery_order_complete()
+                  : m.library_archive_recovery_order_partial()
+                : collection.orderComplete
+                  ? m.library_archive_recovery_order_native_review()
+                  : m.library_archive_recovery_order_incomplete()}
+            </dd>
           </div>
         </dl>
       </div>
@@ -405,62 +496,111 @@ export function ArchiveRecoveryReview({
         />
       ) : null}
 
-      <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="recovery-mappings-title">
-        <h3 id="recovery-mappings-title" className="font-semibold">
-          {m.library_archive_recovery_mappings_title()}
-        </h3>
-        {sources.length ? (
+      {!review && groups.size > 0 && (
+        <section className="grid gap-3 border-t pt-4" aria-labelledby="recovery-mappings-title">
+          <h3 id="recovery-mappings-title" className="font-semibold">
+            {m.library_archive_recovery_mappings_title()}
+          </h3>
           <p className="text-sm text-muted-foreground">{m.library_archive_recovery_mappings_help()}</p>
-        ) : null}
-        {sources.length ? (
-          sources.map((sourceSubjectId, index) => (
-            <div key={sourceSubjectId} className="grid min-w-0 gap-2">
-              <p className="font-medium">{m.library_archive_present_item({ number: index + 1 })}</p>
-              <EvidenceDetails value={{ sourceSubjectId }} />
-              <CopyEditionPicker
-                value={targets.get(sourceSubjectId) ?? null}
-                disabled={busy || Boolean(review)}
-                onChange={(target) => onTarget(sourceSubjectId, target)}
-              />
-            </div>
-          ))
-        ) : (
-          <p role="status">{m.library_archive_recovery_no_mappings()}</p>
-        )}
-      </section>
+          <div className="divide-y">
+            {[...groups].map(([source, rows]) => {
+              const label = groupLabel(rows);
+              const active = editing?.source === source;
+              const current = active ? editing.number : rows[0]!.number;
+              const searchLabel =
+                rows.length > 4 ? m.library_archive_recovery_occurrence_number({ occurrence: current }) : label;
+              return (
+                <div
+                  key={source}
+                  className="grid min-w-0 items-start gap-2 py-3 sm:grid-cols-2 sm:gap-6"
+                  ref={active ? picker : null}
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-medium">{label}</h4>
+                      <EvidenceDetails value={{ sourceSubjectId: source }} />
+                    </div>
+                    <NoteExcerpts rows={rows} current={current} />
+                  </div>
+                  <CopyEditionPicker
+                    label={m.library_copy_edition() + ' · ' + searchLabel}
+                    value={targets.get(source) ?? null}
+                    disabled={busy}
+                    onChange={(target) => onTarget(source, target)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
-      <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="recovery-selected-occurrences-title">
+      <section className="grid gap-3" aria-labelledby="recovery-selected-occurrences-title">
         <h3 id="recovery-selected-occurrences-title" className="font-semibold">
           {m.library_archive_recovery_notes_title()}
         </h3>
-        <ImportBatchList ordered className="max-h-[30rem] overflow-auto">
-          {ordered.map((row, index) => (
-            <ImportBatchItem
-              key={row.sourceOccurrenceId}
-              headingLevel={4}
-              title={
-                <>
-                  {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
-                  {(row.sourceSubjectId && targets.get(row.sourceSubjectId)?.title) ||
-                    archivedResourceLabel(row.sourceTarget)}
-                </>
-              }
-            >
-              <p className="h-auto whitespace-pre-wrap break-words text-sm">
-                <span className="font-medium">{noteLabel(row)}: </span>
-                {row.note ?? m.library_archive_recovery_note_none()}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {row.orderState === 'supported'
-                  ? m.library_archive_recovery_native_order()
-                  : m.library_archive_recovery_order_unsupported()}
-              </p>
-              {unavailable.has(row.sourceOccurrenceId) ? (
-                <p className="text-sm font-medium">{m.library_subject_unavailable()}</p>
-              ) : null}
-              <EvidenceDetails value={row} />
-            </ImportBatchItem>
-          ))}
+        {!groups.size && <p role="status">{m.library_archive_recovery_no_mappings()}</p>}
+        <ImportBatchList ordered className={ordered.length > 4 ? 'max-h-[70dvh] overflow-auto' : undefined}>
+          {ordered.map(({ row, number, source }) => {
+            const position = m.library_archive_recovery_occurrence_number({ occurrence: number });
+            const target = source ? targets.get(source) : undefined;
+            const group = source ? groups.get(source) : undefined;
+            const mapping = source ? mappings.get(source) : undefined;
+            const match = source ? matchText(target, mapping, !!seal) : null;
+            const action = target
+              ? m.library_archive_recovery_mapping_edit()
+              : m.library_archive_recovery_mapping_choose();
+            return (
+              <ImportBatchItem
+                key={row.sourceOccurrenceId}
+                headingLevel={4}
+                title={position + ' · ' + archivedResourceLabel(row.sourceTarget)}
+              >
+                <div className="grid min-w-0 items-start gap-x-6 gap-y-1 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <p id={'recovery-note-' + number} className="whitespace-pre-wrap text-sm">
+                      <span className="font-medium">{noteLabel(row)}: </span>
+                      {row.note ?? m.library_archive_recovery_note_none()}
+                    </p>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      {row.orderState === 'supported'
+                        ? m.library_archive_recovery_native_order()
+                        : m.library_archive_recovery_order_unsupported()}
+                      <EvidenceDetails value={row} />
+                    </div>
+                  </div>
+                  {unavailable.has(row.sourceOccurrenceId) && (
+                    <p className="text-sm font-medium">{m.library_subject_unavailable()}</p>
+                  )}
+                  {source && group && (review || match) && (
+                    <div className="grid min-w-0 gap-1">
+                      <div id={'recovery-match-' + number}>
+                        {match && <p className="font-medium">{match}</p>}
+                        {group.length > 1 && <p className="text-sm text-muted-foreground">{groupLabel(group)}</p>}
+                      </div>
+                      {review && (
+                        <Button
+                          type="button"
+                          className={actionClass + ' justify-self-start'}
+                          variant="outline"
+                          disabled={busy}
+                          aria-label={action + ' · ' + position}
+                          aria-describedby={`recovery-note-${number} recovery-match-${number}`}
+                          onClick={() => {
+                            setEditing({ source, number });
+                            setApproval(null);
+                            onEdit(source);
+                          }}
+                        >
+                          {action}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </ImportBatchItem>
+            );
+          })}
         </ImportBatchList>
       </section>
 
@@ -473,25 +613,6 @@ export function ArchiveRecoveryReview({
               ? m.library_archive_recovery_membership_complete()
               : m.library_archive_recovery_membership_partial()}
           </p>
-          <p>
-            {review.completeOrder
-              ? m.library_archive_recovery_order_complete()
-              : m.library_archive_recovery_order_partial()}
-          </p>
-          {review.mappings.map((mapping) => (
-            <p key={mapping.sourceSubjectId} className="break-all text-sm">
-              {mapping.state === 'mapped'
-                ? m.library_archive_recovery_mapping_current({
-                    id:
-                      targets.get(mapping.sourceSubjectId)?.id === mapping.currentSubjectId
-                        ? targets.get(mapping.sourceSubjectId)!.title
-                        : m.library_archive_present_title_unavailable(),
-                  })
-                : mapping.state === 'canonical-changed'
-                  ? m.library_archive_recovery_mapping_changed()
-                  : m.library_archive_recovery_mapping_unresolved()}
-            </p>
-          ))}
           <p>
             {review.pin.state === 'unsupported'
               ? m.library_archive_recovery_pin_unsupported()
@@ -509,7 +630,7 @@ export function ArchiveRecoveryReview({
           <p>{m.library_archive_recovery_destination_private()}</p>
           <p>{m.library_archive_recovery_note_choice_help()}</p>
           <EvidenceDetails value={review} title={m.library_archive_progress_exact()} />
-          {seal ? (
+          {seal && (
             <>
               <label className="flex min-h-11 items-start gap-3 py-2">
                 <NativeCheckbox
@@ -533,28 +654,16 @@ export function ArchiveRecoveryReview({
                 {busy ? m.library_archive_recovery_applying() : m.library_archive_recovery_apply_action()}
               </Button>
             </>
-          ) : (
-            <div className="space-y-2">
-              <p role="status">{m.rw_portability_preview_only()}</p>
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                disabled={busy || !selected.size}
-                onClick={onSubmit}
-              >
-                {m.library_archive_recovery_review_action()}
-              </Button>
-            </div>
           )}
         </div>
-      ) : (
+      ) : null}
+      {!seal && (
         <Button
           type="button"
           variant="outline"
           className={actionClass}
           disabled={busy || !selected.size}
-          onClick={onSubmit}
+          onClick={submit}
         >
           {m.library_archive_recovery_review_action()}
         </Button>
