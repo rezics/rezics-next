@@ -1,817 +1,382 @@
-# Semantic capability acceptance inventory
-
-[Scope](../scope.md) and the [Semantic area](semantic.md) own inclusion. This inventory links observable user jobs
-to released data, personas, every list surface and native acceptance. It is not a new policy, release or completion
-claim. [Filtered lists](../filtered-lists.md), [definitions](../../packages/definitions/README.md),
-[semantic](../../services/kernel/src/semantic/README.md), [Zones](../zones.md), [membership](../zone-membership.md),
-[deletion](../deletion.md) and the collaborating owners retain their contracts. The full original core/API obligation
-remains: immutable definitions, third vertical, referenced candidates, Context acceptance/adoption, ranks, competing
-claims and disputes, one partition/revision per command, current Access, batched related labels, asynchronous incoming
-links with declared freshness, one-hop redirects, all required personas, main and root-gate evidence.
-
-## First-public-scope dev journeys
-
-The [public scope](../scope.md) determines the Semantic and Zone paths. Execute each path on current dev and
-record the revision, UTC time, native/browser evidence and first failure with its owner. Mark a shared setup
-failure against each dependent row; it supplies no downstream success.
-
-| Journey                         | User-visible path                                                                                                                                          | Dev result                                                                                                                                                           |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Released definitions            | `/{locale}/catalogue/definitions` → choose released Type → inspect its actual fields, targets and accepting profile                                        | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Catalogue browsing              | `/{locale}/catalogue/{profile}` → page actual released subjects → open the selected canonical reader                                                       | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Generic creation                | `/{locale}/catalogue/new` → choose released Type/data language → discover existing matches → create → independent returned-subject read                    | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Book and series editing         | `/{locale}/catalogue/literary` → create/correct Book or series → cite a work/edition relation → review → current reader                                    | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Recipe editing                  | `/{locale}/catalogue/recipe` → original ingredients/method/licence and diet/time facts → propose → separate editorial selection → public recipe            | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Game and visual-novel editing   | `/{locale}/catalogue/game` → choose released work/release grain → enter supported facts → submit → current distinct identity                               | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Add-on editing                  | `/{locale}/catalogue/addon` → choose exact base work → create/correct add-on → current add-on and base relationship                                        | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Manga editing                   | `/{locale}/catalogue/manga` → create/correct series or volume at its own grain → submit → current reader                                                   | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Screen editing                  | `/{locale}/catalogue/screen` → choose film/series/episode and classification → submit → current reader with correct work relations                         | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Album editing                   | `/{locale}/catalogue/album` → released album facts and credits → review → submit → current reader                                                          | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Publication editing             | `/{locale}/catalogue/publication` → independently identified publication → review → submit → current publication reader                                    | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Music-context editing           | `/{locale}/catalogue/music-context` → current released context and exact related work → submit → current reader                                            | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| File and release-group editing  | `/{locale}/catalogue/file` → catalogue identity and supported relations → submit → current reader without hosted-file publication                          | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Work-part editing               | Subject → work-parts editor → create/correct exact story arc or part → submit → current ordered work relationship                                          | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Character identity and credit   | `/{locale}/catalogue/character?work={id}` → distinct fictional character → qualified work credit → submit → current Character and work readback            | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Person and organization editing | `/{locale}/catalogue/people` → choose person/organization grain → names and qualified credits → submit → current catalogue identity                        | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Concept and scheme editing      | `/{locale}/catalogue/concept` → choose existing released classification meaning → create/correct Concept or scheme → current reader                        | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Multilingual terms              | Subject → Contribute → names/descriptions → edit explicit language fields → resolve a stale comparison → confirm → current canonical reader                | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Cited fact correction           | Subject → Contribute → fact editor → cite exact value/qualifiers/references → propose → compare exact candidate and current public selection               | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Original authored text          | Subject → authored editor → compose original licensed text → preview → propose → read exact candidate independently from selected public text              | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Relationship correction         | Subject → relation editor → choose exact related identity and qualified statement → propose → review → current relationship                                | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Missing related work            | Subject relationship editor → missing-work handoff → create actual released identity → return → propose intended relationship                              | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Identifier evidence             | Subject → identifiers → propose cited identifier → exact candidate comparison → separate current selected identifier read                                  | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Why this value and history      | Subject selected value → Why this value → exact candidate/provenance → Sources/Changes → current reader with captured return                               | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Context creation                | `/{locale}/my/contexts/new` → choose current released settings → review → create → independent exact Context/defaults read                                 | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Context editorial decisions     | Subject → context-review for exact Context → competing cited candidates → accept/reject/abstain → separately adopt/rank → compare Context and Global       | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Statement consent               | Subject → statement-consent → review exact affected statement and current authority → disclose/withdraw → independent current public read                  | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Subject lifecycle               | Owned Subject → available delete/restore controls → confirmed native transition → progress/current reader with owner and public disclosure                 | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Zone creation and configuration | `/{locale}/my/zones/new` → create → `/my/zones/{id}/edit` → configure static routes/documents without source reads → save → native saved preview           | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Zone publication and navigation | Configured static Zone → publish → anonymous `/zones/{id}/{route}` → configured navigation → same-tab return with current Access                           | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-| Zone lifecycle and moderation   | Owned static Zone → delete → unavailable public route → restore → current route; authorized exact-pointer takedown/release → current owner/public readback | Failing e08bc9a534c3 2026-11-07T10:02:26.796Z setup (not provisioned); controller admission: EACCES: permission denied, open '/tmp/rezics-walk-stacks/sequence.next' |
-
-Catalogue rows use existing released profiles and common editors. Walk anonymous reader, editor, Context acceptor,
-owner, outsider and suspended personas where applicable, through actual Auth/Access, native writes and independent
-readback. Canonical one-hop reading and exact original references apply throughout; advanced merge mutations are
-not a public creation step. Exercise en/zh-Hant/ja, touched labels across eight locales, phone/desktop and both themes.
-Web owns rendering/navigation; Imports owns connected provider-review UI; Semantic owns native meaning and decisions.
-
-The finishing denominator excludes custom definition publication, advanced identity mutations, reviewed vocabulary
-seeds, measured-input expansion, advanced Search/facets and personal dynamic queries. Zones count configured static
-routes without source reads; saved-scope/mounted-Collection unions, direct catalogue targets and retained preparation
-remain grant-closed. These scope boundaries do not erase the broader area’s retained acceptance obligations below.
-
-Decision: fewest tests pin the 31 user-visible first-public paths: one kernel native suite over bundled Types, proposals,
-Contexts and static Zones, plus one admitted walk that executes every row with independent native readback and
-mounted pages. Use `bun services/auth/scripts/dev-stack.ts walk --first-public-web -- bun apps/web/scripts/semantic-first-public-walk.ts`
-on the worker host with native and browser acceptance. The scoped walk authors a Book for ordinary catalogue browsing
-and retains its inventory under `.temp/semantic-first-public-walk/`.
-Native JSON sign-in uses a dedicated first-party development client with exact catalogue and static Zone scopes;
-the confidential website client remains OAuth-only. The native transport sends the issuer Origin, and editor tokens
-refresh between journeys before their five-minute lifetime ends. Every result binds revision, UTC, persona, request
-keys, credential fingerprints, operands and independent native responses; served-page evidence includes screenshots.
-Multiline failures remain one table row and HTTP page failures cannot count as success. Consent acceptance uses the
-account's discovered agent and an uncited private assertion, then checks public absence, disclosure and retraction.
-Walk Kernel GET `/v1/definitions` is the supported active-release producer, equivalent to `/v1/definitions/active`;
-a missing-route 404 is not readiness. The native Auth host binds the isolated Work process to Auth through private
-IPC before serving the walk's Kernel HTTP endpoint. The stack restores generated bindings
-and releases its slot even if another cleanup fails. Fixtures and typing are not native or browser passes.
-The native fixture runs the standard link relay and supplies dedicated receipt keys. The walk HTTP client retains
-causal sessions per credential and records failed requests before throwing, without storing bearer secrets.
-Receiving the installed Access and publication bindings preserves existing actor, deadline, Pool, grants and current
-read assertions; source review does not establish receiving acceptance.
-Receiving fixtures follow the installed six-step membership protocol, charged account-state dispatch and explicit
-definition-publication gate, including anonymous `platform_closed` refusal. Advanced merge gate checks read the
-accepted operation and independently confirm the original and revision remain unchanged until worker publication;
-redirect completion belongs to the Identity worker receiving suites outside the first-public denominator.
-Proposal retry and sealed-journal recovery retain original assertions and dedicated receipt keys; only
-the seeded native proposal, separate adoption and current fact readback establish convergence.
-Receipt fixture queries resolve the configured keyed receipt identity for both finalization and replay. Installed
-Library public-output custody is received through its application export and composed Semantic observations; its
-owning native suites must establish publication, transfer, cancellation, rollback and ordinary-scope behavior.
-Native profile fixtures install the full Library application with their current Pool, Access, route key and clock,
-matching the server's Access-ready composition before Collection creation. A presentation-only preload cannot
-satisfy those native producers. Installed Members preparation retains its original authorization, duplicate intent,
-retired-owner and 64/512/4096 growth assertions; fixture or composition checks do not establish a first-public pass.
-Members reservation and touch reuse the mounted reader's current native eligibility evidence and retain concealed
-private denials. Public-output fixtures follow the owning dynamic-only publication contract and exact expanded
-owner-family grants; the COMPLETE-versus-pending assertion checks activated output, while ordinal custody remains
-curated. Empty SQL projections cost zero result bytes without changing declared work or transaction funding.
-Native rule creation requests include the read scopes required by the released expanded rule as well as the list
-scopes required by execution; curated creation omits the dynamic-only wire fields. Producer reconciliation remains
-with the sole Members owner. The bounded bootstrap continuation and safe phase diagnostics are received through
-the existing native journeys; integration alone establishes no first-public or Content rerun pass.
-Worker lifecycle fixtures decorate the worker's installed module list after History composition and supply the same
-dedicated worker environment to direct registration. Registration counts, native link convergence and shutdown
-drain assertions remain unchanged; these fixture checks do not establish an admitted first-public pass.
-Direct registration uses the mounted worker authorization. Lifecycle readiness failures retain streamed child
-diagnostics and startup phases; failed fixture cleanup kills only its own child so a stalled graceful stop cannot
-hide the first failure. The tested successful shutdown still drains the native projector under its original lock.
-
-## Evidence stages
-
-| Stage      | Required evidence                                                                                                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Declared   | Named user job, personas, released population, six explicit surface cells and owner scenario.                                                                                                         |
-| Bound      | Actual native suite invokes the production boundary with real Auth/Access. A pending suite name is not bound.                                                                                         |
-| Exposed    | Actual mounted API and production default composition admit the job and its meaningful data. A DTO/helper/schema does not establish exposure.                                                         |
-| API-passed | Recorded native command returns useful expected outcomes with every named scenario executed; missing-driver verification, unsupported required requests, fake readiness and absent data do not count. |
-| Promoted   | Evidence covers the promoted main commit and required root gate, with collaborators complete. A local pass alone does not promote a capability.                                                       |
-
-All capabilities below are declared. “Partial” in a stage names evidence for a slice, never promotion of the full
-capability. No full user job is marked API-passed or promoted by this inventory. Existing native cases are retained;
-the absence of recorded execution evidence here does not assert they failed. Commands below are acceptance bindings,
-not a log of commands executed for this document. Each starts the actual kernel check runner. Pending native
-scenarios have no executable binding yet and must not be replaced by a green missing-driver verifier.
-
-## Shared released population and matrix rules
-
-Use version **1** of [the one native fixture contract](../../packages/definitions/src/released-discovery-fixtures.md),
-export `createReleasedDiscoveryFixture` from `services/kernel/test/support/released-discovery.ts`. Actual created IDs,
-acceptance/adoption heads and the HTTP/bundled release pin are authoritative. Controlled titles/numbers are test cases,
-not claims about source coverage. Missing producer/schema groups remain exact prerequisites in that contract.
-
-Every applicable cell includes anonymous public reader, editor with the same public projection, owner Alice,
-other owner Bob, acceptor/steward as needed, outsider, unscoped, delegated, suspended with a pre-suspension bearer, revoked/invalid and
-hidden-resource controls. Public output cannot borrow a curator/editor's private authority. Bans beat independent
-read grants. Native suspension advances the authentication floor before Auth session revocation: the bearer held
-from before suspension receives HTTP401, JSON `invalid_credentials` and exactly
-`WWW-Authenticate: Bearer error="invalid_token"` on every authenticated surface, including unknown operation polling.
-Required missing credentials remain distinct from invalid/revoked401. Correct-password sign-in is Accounts' own
-native403 `ACCOUNT_SUSPENDED` with no session, cookie or token; wrong password remains ordinary401.
-The kernel's verified-suspended403 `account_suspended` is a defensive branch, not a native persona.
-Existing frozen suites with older expectations require their owner's reconciliation.
-
-Each applicable list cell additionally needs unknown evidence (including NOT), hidden source/target/withheld harem,
-source revocation/consent withdrawal, original plus terminal eligibility, duplicates/aliases, deep and sparse paging,
-current cursor reauthorization and useful full/final pages or explicit preparation. Two statements may not combine
-qualifiers to create a match. Public aggregate omission must not conceal membership/exclusion/order leaks.
-Native start/final privacy observation includes reductions repaired and ACKed during the request. Foreign dependency
-repair and source/index incarnation coverage remain actual producer prerequisites; current index data is never a grant.
-
-The six cells are always catalogue, curated, Everything **without state**, own state, mounted Zone and configured
-TypeList. Subject detail means factual projection, not arbitrary filtering of a detail object. A TypeList is the list
-consumer. No cell silently defers the whole capability. User-saved personal dynamic queries and holding-derived
-platform joins remain out of first scope. Profiles do not assume a universal in_progress state.
-
-The current Zone transport is POST /v1/zones/{id}:readPage with the actual target DTO and optional query cursor:
-200 commonPage plus zone; 202 retained progress with next and private,no-store; existing 503 problem when progress
-cannot be established. No proposed pages:read route or fake response normalization. The technical unfiltered
-GET /v1/subject-pages crawler separately permits short/empty200 until next-null.
-
-## Definitions, extension and bounded expansion
-
-Job: Contributor introduces a third configured vertical and readers/editors use it without a backend branch; ten and one hundred manifests remain bounded.
-
-Personas: Anonymous, editor, acceptor, steward, Alice, suspended, unscoped and outsider.
-
-Released fixture: Actual bundled release plus a separately compiled board-game extension; authored Recipe and no-profile Person. The extension cannot replace launch Book/Recipe assertions.
-
-| Surface                  | Required outcome or explicit boundary                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| Catalogue                | Admit released type/property/facet/value constraints and return real created subjects. |
-| Curated Collection       | The same new vertical is filterable within curated membership.                         |
-| Everything without state | Supported new-type subjects appear without manufacturing state.                        |
-| Own state                | Only definition-selected accepting choices; Person rejects fresh state.                |
-| Mounted Zone             | Configured new vertical works through the saved scope and mounted common Collection.   |
-| Configured TypeList      | Portable manifests and editor/template metadata work in all eight launch locales.      |
-
-Scenarios and binding: Existing original semantic outcomes; TO-FREEZE vertical-release and expansion-10-and-100. Fixture admission titles are listed below.
-
-Decision: imported-document inspection stays off the release barrel; the author workspace uses the existing definition-guide session port and web-semantic public entries. The definition guide does not import kernel exposure; grant control remains on `/catalogue/definitions/publish`.
-
-Stages: Declared: yes. Partial bound/exposed: original semantic extension API; launch release and expansion composition remain open. API-passed: unrecorded; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/outcomes.test.ts test/semantic/expansion.test.ts test/semantic/definition-publication-workspace.test.ts
-```
-
-## Released verticals and identity grain
-
-Job: Reader distinguishes Book work/edition, Recipe, VN/game work/release/add-on, anime/manga, character, series and credits instead of losing distinct identities.
-
-Personas: Anonymous, editor, acceptor, importer, Alice, suspended and hidden-resource reader.
-
-Released fixture: Released Book/Recipe groups; actual bundled anime/manga/VN/game/character/series/credit types and locale presentations; platform and personal extensions await native owner producers.
-
-| Surface                  | Required outcome or explicit boundary                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Catalogue                | Query each actual released type with its admitted facets.                                             |
-| Curated Collection       | Canonical browsing preserves distinct editions/releases and occurrence editor multiplicity.           |
-| Everything without state | Support union retains the stored original and correct accepting type.                                 |
-| Own state                | Tracking is offered only for types with actual profiles, at their own grain.                          |
-| Mounted Zone             | Saved scopes and mounts expose eligible subject types with current Access.                            |
-| Configured TypeList      | Work/release/edition pages and lists preserve credit qualifiers, series and representative relations. |
-
-Scenarios and binding: Existing original semantic work/edition/recipe and target tests; TO-FREEZE vertical-release and subject-traversal composed journey.
-
-Stages: Declared: yes. Partial bound/exposed: subject creation/relations; complete released vertical journeys open. API-passed: unrecorded; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/outcomes.test.ts test/semantic/targets.test.ts test/semantic/recipe-structure.test.ts
-```
-
-[AI model](../../packages/definitions/docs/software.md#ai-models) editors record a family, model and
-dated snapshot with cited links. An acceptor adopts each relationship. An anonymous reader can then open
-the exact snapshot through the family and model. A same-named application fails as a model target. The
-[native fixture](../../services/kernel/test/semantic/software-release.test.ts) exercises those paths.
-The [creation matrix](../catalogue/create.md#creation-regression-matrix) owns the localized shortcuts
-and exact-target review. [Conversation](../conversations.md) owns how a message identifies its model.
-
-[Benchmark](../../packages/definitions/docs/software.md#benchmarks) readers can follow the exact
-edition in a suite to its original protocol and see the sourced method. A same-named software release
-cannot replace that edition. The [native fixture](../../services/kernel/test/semantic/software-release.test.ts)
-covers both directions and the rejected substitution. [Benchmark publication](../benchmarks.md) owns
-the separate runnable version and its evidence.
-
-## Editorial adoption, Contexts and provenance
-
-Job: Editor proposes cited competing claims; acceptor accepts/rejects and adopts with ranks, disputes, suppression and revision preconditions; readers see selected public facts.
-
-Personas: Editor, Context acceptor/moderator, steward, anonymous, outsider, suspended and delegated actor.
-
-Released fixture: Public created Concepts/schemes and fact receipts; competing/rejected count/form candidates and full measurement provenance remain explicit producer extensions.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                     |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Only current selected public adoption establishes a match; pending/rejected claims do not.                                                |
-| Curated Collection       | Selected facts have the same meaning in member browsing; editor notes remain occurrences.                                                 |
-| Everything without state | Private support never selects a public candidate or adds editorial authority.                                                             |
-| Own state                | State is independent of acceptance/adoption and cannot override a fact.                                                                   |
-| Mounted Zone             | Source Context and subject eligibility apply independently of Zone grants.                                                                |
-| Configured TypeList      | Related labels, rank/pin/reference and Context suppression are visible with current authority; one command writes one partition revision. |
-
-Scenarios and binding: Existing original semantic proposal/acceptance/adoption/Context/replay/no-effect scenarios plus the installed sourced fact and summary journey in `specs/semantic-outcomes.test.ts`, which distinguishes pending, accepted, rejected and adopted claims, replays receipts, resolves a stale adoption from current readback, reads the imported Content document, and verifies Context-local public selection and inverse freshness.
-
-Source-only boundary: this repair preserves those journey assertions and adds release-backed fixtures; it does not establish current-Dev acceptance or promotion. Current-Dev and promoted-revision native, browser and growth evidence remain required.
-
-Stages: Declared: yes. Partial bound/exposed: native editorial APIs; full released claims/history traversal open. API-passed: unrecorded; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/outcomes.test.ts test/semantic/decisions.test.ts test/semantic/context-relations.test.ts
-```
-
-## Relations, references and history traversal
-
-Job: Reader traverses all editions, credits and inverse relations, including competing history; related labels and references retain meaning without leaking hidden targets.
-
-Personas: Anonymous, editor, acceptor, hidden-target reader, suspended and outsider.
-
-Released fixture: Real adopted Concept/scheme and edition relations; more-than-preview relation populations, original citations, ranks, spoiler/credit qualifiers and Content references.
-
-| Surface                  | Required outcome or explicit boundary                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Complete relation facets, beyond preview samples, agree with public relation reads.                                              |
-| Curated Collection       | Canonical subject cards agree with retained occurrence originals.                                                                |
-| Everything without state | Owner support references are authorized independently and retain original IDs.                                                   |
-| Own state                | State reads use accepting pins and current original/terminal authority.                                                          |
-| Mounted Zone             | Direct targets and union lists reauthorize every source/target.                                                                  |
-| Configured TypeList      | Every eligible relation is reachable through page continuation; batched related labels and asynchronous links declare freshness. |
-
-Scenarios and binding: Existing relation/reference suites; TO-FREEZE subject-traversal composed page plus Details/history journey, reusing existing route coverage.
-
-Extend the [native comparative fixture](../../services/kernel/test/semantic/comparative-work-native.test.ts)
-through [Work identity](../../services/kernel/src/semantic/identity-epoch-contract.md). Adopt a cited Book to
-VideoGame comparison, merge and unmerge an eligible same-type Work, and observe real Search and Library receiving.
-The citation remains auditable, forward and inverse pages agree on one canonical edge without redirected-holder
-duplicates, and both endpoints resolve correctly after unmerge.
-
-A failed Work relation group retries the same node, property, direction and cursor, and restores its heading.
-Concept edits and Work retries retain current catalogue selection and the outer return.
-
-Relation and reference APIs are bound; composed traversal and comparative identity acceptance remain open.
-Native acceptance for the bound slice:
-
-```sh
-bun run --cwd services/kernel check test/semantic/relations-uncapped.test.ts test/semantic/subject-reference-access.test.ts test/semantic/context-relations.test.ts
-```
-
-## Identity and personal original semantics
-
-Job: Reader sees one canonical card while owners keep original references, duplicate notes and independent sessions/copies through merge/unmerge and repair.
-
-Personas: Acceptor, Alice, Bob, anonymous, hidden-original/readable-terminal reader, outsider and suspended.
-
-Released fixture: Real native subjects/redirects and owner original IDs; future shared personal/sources groups must add current alias controls through owner APIs.
-
-| Surface                  | Required outcome or explicit boundary                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | One indexed terminal document; pending identity epoch prepares; distinct editions never merge by convenience. |
-| Curated Collection       | Browsing deduplicates canonical IDs, editing preserves every original occurrence and note.                    |
-| Everything without state | Union groups supported originals without rewriting stored personal references.                                |
-| Own state                | Latest own effective state is resolved while both originals and conflicts remain.                             |
-| Mounted Zone             | Overlapping scope/mount deduplicates canonically, checks original and terminal.                               |
-| Configured TypeList      | Redirects are one hop; configured lists follow the current identity epoch and cursor basis.                   |
-
-Scenarios and binding: Existing original semantic merge scenario and native identity contract; TO-FREEZE original-and-terminal-discovery and foreign-original-repair.
-
-Stages: Declared: yes. Partial bound/exposed: native identity contracts and merge APIs; complete maintained canonical lists open. API-passed: unrecorded; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/outcomes.test.ts test/semantic/identity-contract.test.ts test/semantic/terminal-identity-contract.test.ts
-```
-
-## Catalogue job: books strictly over one million words
-
-Job: Reader finds exactly B-long, excluding equality, unknown words, characters and edition pages.
-
-Personas: Anonymous, editor, Alice, Bob, acceptor, suspended and source-withheld reader.
-
-Released fixture: words/books: long1200001, edge1000000, short999999, unknown absent, characters1400000 with no words; edition pages. Separate character and complete measurement grammar remain prerequisites.
-
-| Surface                  | Required outcome or explicit boundary                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE catalogue-jobs-words: exact {B-long}, gte1000001 unit1, paged.                    |
-| Curated Collection       | TO-FREEZE collection-jobs-words: same set inside the public curated population.             |
-| Everything without state | TO-FREEZE everything-words: supported B-long included by label/holding without entry.       |
-| Own state                | TO-FREEZE own-state-words: only Alice selected state; Bob state is irrelevant.              |
-| Mounted Zone             | TO-FREEZE mounted-zone-words: exact {B-long} over overlapping sources.                      |
-| Configured TypeList      | TO-FREEZE type-list-words: same set; subject fact has correct unit/measurement association. |
-
-Scenarios and binding: Bound first released fixture word admission/public-fact cases; six consumer scenarios TO-FREEZE after native producers. Search owns catalogue, Commerce common members, Semantic Zone, Search/Web configured page.
-
-Stages: Declared: yes. Bound: first data acceptance. Exposed: missing released word property at the inspected bundle. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/released-discovery-fixtures.test.ts
-```
-
-## Catalogue job: light-novel form AND source-scoped harem
-
-Job: Reader finds exactly B-long, B-edge and B-characters using public adopted Concepts, without a private-label or title join.
-
-Personas: Anonymous, editor, acceptor, Alice, Bob, suspended and withheld-harem reader.
-
-Released fixture: classification/books: actual returned lightNovel/harem IDs, form/source schemes and citations; tag-only has different form, form-only/short have no harem, unknown has absent form.
-
-| Surface                  | Required outcome or explicit boundary                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE catalogue-jobs-form-harem: exact three-book set.                                                      |
-| Curated Collection       | TO-FREEZE collection-jobs-form-harem: exact set; duplicate occurrence notes retained in editor.                 |
-| Everything without state | TO-FREEZE everything-form-harem: exact set intersect Alice support union without state.                         |
-| Own state                | TO-FREEZE own-state-form-harem: exact set intersect Alice accepted state.                                       |
-| Mounted Zone             | TO-FREEZE mounted-zone-form-harem: canonical union, no duplicates, two-row first page then exhausted remainder. |
-| Configured TypeList      | TO-FREEZE type-list-form-harem: same IDs; correct facts, scheme and inverse relation on detail.                 |
-
-Scenarios and binding: Bound native Concept/adoption case and actual form admission red. Six consumer scenarios TO-FREEZE; existing Search outcomes remain binding.
-
-Stages: Declared: yes. Bound: first data acceptance. Exposed: Concepts/keywords exist; Book form facet missing at inspected bundle. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/released-discovery-fixtures.test.ts test/search/outcomes.test.ts
-```
-
-## Catalogue job: combined book predicates
-
-Job: Reader combines words, form and harem using the same released meaning and gets exactly B-long.
-
-Personas: Anonymous, editor, Alice, Bob, acceptor, suspended and hidden-source reader.
-
-Released fixture: Same words/classification/books populations and returned IDs; no alternate custom release or independently relabelled properties.
-
-| Surface                  | Required outcome or explicit boundary                                              |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE catalogue-jobs-combined: exact {B-long}.                                 |
-| Curated Collection       | TO-FREEZE collection-jobs-combined: exact {B-long} within membership.              |
-| Everything without state | TO-FREEZE everything-combined: exact supported {B-long}, no fabricated state.      |
-| Own state                | TO-FREEZE own-state-combined: exact intersection with own selected state.          |
-| Mounted Zone             | TO-FREEZE mounted-zone-combined: exact {B-long}, current source/subject authority. |
-| Configured TypeList      | TO-FREEZE type-list-combined: exact same ID and supporting detail facts.           |
-
-Scenarios and binding: First fixture binds definitions/facts only; six combined consumer scenarios TO-FREEZE with Search/Commerce/Zone/presentation producers.
-
-Stages: Declared: yes. Bound: data acceptance only. Exposed: required released predicates incomplete. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/released-discovery-fixtures.test.ts
-```
-
-## Catalogue job: vegetarian AND quick cooking
-
-Job: Reader finds exactly R-quick, R-edge, R-cooked and R-other-cooked with diet known and cookTime at most30 minutes.
-
-Personas: Anonymous, editor/recipe author, acceptor, Alice, Bob, suspended and hidden-document reader.
-
-Released fixture: diet/recipes: quick25, edge30, slow31, meat20, unknown20, cooked20, other-cooked20; native VegetarianDiet Concept, authored ingredients/instructions and separately scoped document licence.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE catalogue-jobs-diet-time: exact four-recipe set.                                                                             |
-| Curated Collection       | TO-FREEZE collection-jobs-diet-time: same set inside public curated membership.                                                        |
-| Everything without state | TO-FREEZE everything-diet-time: four-recipe set intersect support union, no entry required.                                            |
-| Own state                | TO-FREEZE own-state-diet-time: same public predicate plus admitted Alice state.                                                        |
-| Mounted Zone             | TO-FREEZE mounted-zone-diet-time: same set from eligible public sources.                                                               |
-| Configured TypeList      | TO-FREEZE type-list-diet-time: same IDs and readable ingredients/instructions/diet/cookTime; Web publication separately exports PT25M. |
-
-Scenarios and binding: Bound first native diet/time/Content cases; six consumers TO-FREEZE. Content owns authored storage/read; Web owns served Recipe JSON-LD.
-
-Stages: Declared: yes. Bound: data acceptance. Exposed: cookTime/Content exist; released diet missing at inspected bundle. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/released-discovery-fixtures.test.ts test/semantic/recipe-structure.test.ts
-```
-
-## Owner job: vegetarian quick recipes not cooked by me
-
-Job: Alice finds quick/edge/other-cooked while own completed history excludes cooked; clearing state does not erase completion.
-
-Personas: Alice, Bob, anonymous, delegated actor, outsider, suspended, revoked and unscoped.
-
-Released fixture: Same four eligible recipes all supported by Alice; R-cooked has actual Alice completion, R-other-cooked actual Bob-only completion. Commerce completed-session predicate and wire are pending, not seeded.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Catalogue                | No unauthenticated private predicate: deliberate unsupported/unauthorized control only; public diet/time remains separate.                                         |
-| Curated Collection       | TO-FREEZE curated-not-cooked: Alice-only personalized projection only where owner contract admits it.                                                              |
-| Everything without state | TO-FREEZE everything-not-cooked: exact {R-quick,R-edge,R-other-cooked}, including supported no-entry subjects.                                                     |
-| Own state                | TO-FREEZE own-not-cooked: equivalent admitted owner predicate; state!=cooked is forbidden.                                                                         |
-| Mounted Zone             | Public Zone cannot read Alice history; private personalization requires explicit owner admission before freeze.                                                    |
-| Configured TypeList      | Detail privately hydrates Alice history only; public configured TypeList never borrows it. Owner-personalized TypeList requires actual owner schema before freeze. |
-
-Scenarios and binding: TO-FREEZE collection-jobs-not-cooked after Commerce adoption; existing profile/session command coverage is reused, not called completion evidence.
-
-Stages: Declared: yes. Bound: no complete user case. Exposed: owner predicate wire not adopted. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/library/profile-session-command.test.ts
-```
-
-## Platform and same-statement release qualifiers
-
-Job: Reader finds Switch/Japanese and rejects a false Switch/English tuple assembled from Switch/Japanese plus PC/English statements.
-
-Personas: Anonymous, editor, importer, Alice, Bob, acceptor, suspended and withheld-qualifier reader.
-
-Released fixture: platform extension requires native platform Concepts and actual release subjects. Current inLanguage is string; exact released qualifier grammar must be adopted before freeze, with compact/expanded variants.
-
-| Surface                  | Required outcome or explicit boundary                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE platform-qualifiers-catalogue: same-statement match, no Cartesian product.                          |
-| Curated Collection       | TO-FREEZE platform-qualifiers-curated: identical semantics within membership.                                 |
-| Everything without state | TO-FREEZE platform-qualifiers-everything: identical semantics over supported games, without state.            |
-| Own state                | TO-FREEZE platform-qualifiers-state: same predicate plus accepted own state.                                  |
-| Mounted Zone             | TO-FREEZE platform-qualifiers-zone: same predicates and canonical union.                                      |
-| Configured TypeList      | TO-FREEZE platform-qualifiers-type-list: work aggregate platforms remain distinct from actual release tuples. |
-
-Scenarios and binding: TO-FREEZE platform-qualifiers after actual language/qualifier adoption; reuse original search relation facet binding, no speculative item-in-string fixture.
-
-Stages: Declared: yes. Bound: existing relation-facet slice only. Exposed: complete platform tuple schema pending. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/search/outcomes.test.ts
-```
-
-## Released profiles and independent personal support
-
-Job: Owner uses definition-selected state/progress/holdings, preserves accepting meanings after rename/retire, and has a library without manufacturing state.
-
-Personas: Alice, Bob, no-profile Person owner, anonymous, outsider, suspended, revoked and unscoped.
-
-Released fixture: Actual bundled Book/game/Recipe choices, two immutable releases and personal state-only/label-only/session/history/holding controls; empty shell, follow-only and Bob-only exclusions. Missing native groups remain prerequisites.
-
-| Surface                  | Required outcome or explicit boundary                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Public catalogue never contains owner state, labels, progress or holdings.                                                    |
-| Curated Collection       | Saving an occurrence creates no state; public curated output does not disclose owner facts.                                   |
-| Everything without state | TO-FREEZE everything-population and label-only-library: complete independent support union.                                   |
-| Own state                | TO-FREEZE released-profile-journey: immutable accepting pins, rename/retire history, unsupported Person denial.               |
-| Mounted Zone             | Public mounted output uses completely published public generation; private owner predicates require actual source admission.  |
-| Configured TypeList      | Private hydration/Continue uses actual active role or session; no literal in_progress fallback. Public TypeList stays public. |
-
-Scenarios and binding: Existing native profile commands; unbound specs/library-profiles-outcomes.test.ts, library-labels-outcomes.test.ts and dynamic-collections-outcomes.test.ts remain required. TO-FREEZE released-profile-journey, everything-population, progress-and-continue, holdings-are-independent.
-
-Stages: Declared: yes. Bound: native command slices; full profile/dynamic/labels consumer binding open. Exposed: launch profile choices incomplete. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/library/profile-entry-command.test.ts test/library/profile-session-command.test.ts test/library/profile-copy-command.test.ts
-```
-
-## Zones as routed sites, scopes, union and direct targets
-
-Job: Owner publishes a routed site over saved catalogue scope and mounted common Collections; reader browses route or direct subject with one shared capability.
-
-Personas: Zone owner, anonymous, source curator, editor, Alice, Bob, outsider, suspended and delegated actor.
-
-Released fixture: sources extension: actual public/unlisted/private curated Collections, duplicate occurrences/notes, published dynamic output and overlapping Zone mounts; no fake membership source.
-
-| Surface                  | Required outcome or explicit boundary                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | A saved Zone scope consumes the admitted catalogue plan; no separate Zone filter engine.                                   |
-| Curated Collection       | Mounted common Collection respects source visibility and canonical browsing.                                               |
-| Everything without state | Private Everything is not exposed by sharing a Zone DTO; explicit native owner source admission required.                  |
-| Own state                | State Collection stays private; no implicit follow/export capability from DTO family.                                      |
-| Mounted Zone             | TO-FREEZE zone-user-site: route and subject targets, overlapping union, current Access, retained continuation/preparation. |
-| Configured TypeList      | Configured route templates and TypeLists share layout/locale/target semantics; served routing is Web obligation.           |
-
-Scenarios and binding: Existing native Zone resource/typed/membership contracts; TO-FREEZE zone-user-site and full native default readPage composition. Original page outcomes remain bound.
-
-Stages: Declared: yes. Bound/exposed: resource, membership, mounted GET subjects, TypeList observed-key, served Zone routes, TypeList list-query identity and reader stale-cursor restart. API-passed: no; promoted: no. Full persona/growth/browser acceptance remains deferred.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/zones/resource-core.test.ts test/zones/membership-contract.test.ts test/zones/page-continuation-contract.test.ts test/presentation/zone-reads.test.ts test/presentation/outcomes.test.ts
-```
-
-## Zone and source lifecycle
-
-Job: Owner publishes, withdraws, deletes and restores a site without exposing unavailable sources; terminal deletion preserves only eligible completed public output.
-
-Personas: Zone/source owner, anonymous, Alice, Bob, moderator, suspended, erased account and outsider.
-
-Released fixture: Native Zone resource lifecycle; sources/privacy extensions for public/unlisted/private/published dynamic generations, source loss and terminal freeze.
-
-| Surface                  | Required outcome or explicit boundary                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Catalogue                | Catalogue eligibility remains independent of source/site lifecycle.                                                      |
-| Curated Collection       | TO-FREEZE published-output-lifecycle: public output only complete generations; visibility change takes immediate effect. |
-| Everything without state | Owner private pool remains fenced after deletion; ordinary undo and terminal erasure differ.                             |
-| Own state                | State/personal sources cannot be resurrected by a Zone restore or old cursor.                                            |
-| Mounted Zone             | TO-FREEZE zone-lifecycle: delete/restore, source revoke, takedown, current cursor reauthorization and finite repair.     |
-| Configured TypeList      | Public pages stop exposing removed sources; configured TypeList reauthorizes both source and subject.                    |
-
-Scenarios and binding: Existing native Zone lifecycle/resource tests; unbound collection-source-outcomes and library-listing-freshness-outcomes retain owner obligations; TO-FREEZE published-output-lifecycle.
-
-Stages: Declared: yes. Bound/exposed: resource lifecycle slice. Full source publication/lifecycle composition open. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/zones/resource-core.test.ts test/semantic/lifecycle-state.test.ts
-```
-
-## Current disclosure and query privacy
-
-Job: Reader cannot infer withheld facts through membership, NOT, order, counts, source metadata or cursors even while projections pause or repair.
-
-Personas: Anonymous, privileged editor on public output, owner, Bob, hidden-target reader, suspended, revoked, unscoped and delegated actor.
-
-Released fixture: privacy extension: withheld harem, hidden targets/originals, readable terminal, foreign fence, withdrawn consent and real native moderation commands; public/owner predicates remain separate.
-
-| Surface                  | Required outcome or explicit boundary                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | TO-FREEZE query-privacy-catalogue: positive/NOT/order/facets protect excluded subjects too.                           |
-| Curated Collection       | TO-FREEZE query-privacy-curated: private curator authority never reaches public output.                               |
-| Everything without state | TO-FREEZE query-privacy-everything: own support checks owner source and original/terminal.                            |
-| Own state                | TO-FREEZE query-privacy-state: current state authority and owner-only filtering.                                      |
-| Mounted Zone             | TO-FREEZE query-privacy-zone: source grants never grant subject access; current final safety observation.             |
-| Configured TypeList      | TO-FREEZE query-privacy-type-list: public configured pages contain no private hydration or unsafe aggregate fallback. |
-
-Scenarios and binding: Existing native projection/privacy source contracts; TO-FREEZE query-privacy, foreign-repair and two-statement privacy scenarios with actual worker repair/ACK. Accounts/Content own authority producers; Search owns query-level safety.
-
-Stages: Declared: yes. Bound: source/privacy slices. Exposed: complete query-safe default composition open. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/public-filter-projection.test.ts test/semantic/privacy-reduction-log.test.ts test/semantic/statement-visibility.test.ts
-```
-
-## Freshness, finite sparse preparation and cost
-
-Job: Reader gets a useful filled/final page or explicit preparation; healthy edits become filterable within60 seconds, excessive lag prepares, and sparse finite input eventually completes.
-
-Personas: Anonymous, editor, Alice, Bob, suspended, revoked, source owner and recovery operator.
-
-Released fixture: Released Book/Recipe predicates with deep sparse populations, aliases, duplicate sources and native source/index/owner workers; missing producers cannot be declared caught up.
-
-| Surface                  | Required outcome or explicit boundary                                                                |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Catalogue                | Direct catalogue/prepared public plans satisfy native budget and healthy/excessive-lag tests.        |
-| Curated Collection       | Curated membership/filter/order admitted together; no raw-window empty-success chain.                |
-| Everything without state | Owner writes appear on next read; prepared owner result cannot hide state/label/holding edits.       |
-| Own state                | Own-state sparse/deep pages make retained finite progress without restart-from-zero.                 |
-| Mounted Zone             | TO-FREEZE composed-discovery: 16 reads/128 slots, actual readPage preparation, all per-plan budgets. |
-| Configured TypeList      | Configured TypeList has identical useful-page semantics, layout order and current cursor binding.    |
-
-Scenarios and binding: TO-FREEZE freshness-and-recovery, sparse-discovery and composed-discovery-user-cases; native growth suites retained. Performance owns numeric cost, measured rows/blocks/bytes/engine iterator work and served-share evidence.
-
-Stages: Declared: yes. Bound: existing growth/source slices. Exposed: complete default native plans open. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/semantic/growth-search-source.test.ts test/semantic/growth-relation-facet-source.test.ts test/zones/growth-membership.test.ts
-```
-
-## SourceRecord attribution, imports and public subject crawler
-
-Job: Reader sees actual adopted provider facts with correct attribution and lifecycle; publication crawler lists eligible subjects without claiming filtered membership.
-
-Personas: Importer, editor, acceptor, anonymous, source owner, suspended and source-withheld reader.
-
-Released fixture: Actual Bangumi/VNDB/Open Library/Wikidata offline fixtures and native returned bindings; controlled word assertions remain separate. Source licences do not license recipe method text.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Catalogue                | TO-FREEZE import-to-discovery: native input, accept/adopt, selected public facets; no page/character-to-word substitution.                                                           |
-| Curated Collection       | Same adopted facts filter public curated members; duplicate source occurrences retain citations.                                                                                     |
-| Everything without state | Personal-library import deferred by scope; existing supported owner facts may filter, no inferred imported support.                                                                  |
-| Own state                | Provider observations never invent native owner state or completion.                                                                                                                 |
-| Mounted Zone             | Mounted source attribution and foreign fences reauthorize current native facts.                                                                                                      |
-| Configured TypeList      | Subject pages/TypeList expose source attribution; separate technical GET /v1/subject-pages may return short/empty200 until next-null and requires actual default publication wiring. |
-
-Scenarios and binding: Existing native imports API/growth and subject-page HTTP/relay/default suites; TO-FREEZE import-to-discovery across consumers. Imports owns converter/bindings, Content rights/fences, Semantic projection/publication, Search indexing.
-
-Stages: Declared: yes. Bound: native import/publication slices; full released producer-to-consumer chain open. Exposed: required word/form/tag producers incomplete. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/imports/api-outcomes.test.ts test/semantic/subject-page-http.test.ts test/semantic/subject-page-default-composition.test.ts
-```
-
-## Erasure, deletion and durable custody
-
-Job: Contributor can delete/undo ordinary owned material under its policy; account erasure immediately fences private reads/writes and cannot be undone by replay or late workers.
-
-Personas: Owner Alice, Bob, anonymous, moderator, erased/suspended account, delegated actor and recovery worker.
-
-Released fixture: Actual contribution/Context/Zone lifecycle and account erasure producer; shared personal/source/privacy groups need native cleanup participants and payload locators.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Public surviving contributions de-identify; hidden/erased facts cannot affect membership/order/NOT.                                          |
-| Curated Collection       | Private/unlisted occurrences and exports disappear; only eligible completed public generations survive.                                      |
-| Everything without state | Private labels/sessions/copies/support disappear at account fence; no ordinary restore resurrects them.                                      |
-| Own state                | Historical accepting pins cannot bypass current owner fence; retained private payloads are actually cleaned.                                 |
-| Mounted Zone             | Owned Zone/source lifecycle obeys current policy; durable publication/import work checks fence before effects.                               |
-| Configured TypeList      | Pages/history preserve only eligible public skeletons and de-identified citations; private Content documents and caches follow owner policy. |
-
-Accounts coordinates the terminal erasure graph; each store owns its cleanup. Exercise the actual
-[Zone owner operation and continuation](../zones.md#deletion-restoration-withholding-and-durable-cleanup) under
-held consumer release, replay, late registration or effects, failed or archived copies, stale CAS, protection
-changes, and unrelated survivors. Independently read selected grant keys, original source custody, disclosure
-fences, physical copies and durable completion without writing the effects or acknowledgements being observed.
-
-Native acceptance for the bound owner slices; the full graph remains open:
-
-```sh
-bun run --cwd services/kernel check test/semantic/account-agent-erasure.test.ts test/semantic/deletion-contract.test.ts test/content/erasure-operation-outcomes.test.ts
-```
-
-## Realm subject context and public publication
-
-Job: Reader chooses explicit Global/Realm context with local facts, reviews/ratings and globally resolved agents; served public output agrees with native disclosed data.
-
-Personas: Anonymous, Realm member/editor, outsider, author, suspended, Alice and Bob.
-
-Released fixture: Released subjects plus actual Realm publication/local Context facts and Content rating/review producers. Concrete owner Context page schema is required before freezing the composed request.
-
-| Surface                  | Required outcome or explicit boundary                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Global public catalogue stays Global; private Realm rating never affects Global sorting.                                                       |
-| Curated Collection       | Curated public projection never borrows a private Realm population.                                                                            |
-| Everything without state | Private owner hydration remains private; explicit context cannot disclose support.                                                             |
-| Own state                | Own state remains independent of local fact/rating/review populations.                                                                         |
-| Mounted Zone             | Realm-context routed Zone/page composition requires actual adopted target schema; unpublished fallback is tested.                              |
-| Configured TypeList      | TO-FREEZE realm-subject-context, subject-rating-context and published-vertical-metadata: native page population and served HTML/JSON-LD agree. |
-
-Scenarios and binding: Existing native community publication, rating, search rating and page outcomes; TO-FREEZE realm-subject-context after owner schema adoption. Web must add served HTTP publication/cache evidence, not a fake client render.
-
-Stages: Declared: yes. Bound: existing constituent APIs. Exposed: concrete composed Realm-context schema pending. API-passed: no; promoted: no.
-
-Native acceptance for the existing bound slice (full pending job is not claimed by this command):
-
-```sh
-bun run --cwd services/kernel check test/presentation/outcomes.test.ts test/search/native-rating-outcomes.test.ts test/rating/aggregate-http.test.ts
-```
-
-## First released fixture scenarios awaiting acceptance freeze
-
-The actual native suite is `test/semantic/released-discovery-fixtures.test.ts`. These titles bind directly through
-its imported builder, not through an environment-variable missing-driver verifier:
-
-1. `versioned shared native discovery fixtures use the actual released Book Recipe classification and profile data and real created IDs`
-2. `public classification Concepts retain real scheme membership, reviewed source scope, acceptance pins and citations`
-3. `meaningful API outcomes expose missing words form harem diet cooking time without a testonly release or fake binding`
-4. `released word count admits nonnegative integer unit one and Book facet while form reuses P7937`
-5. `Book public facts distinguish strict million threshold, unknown evidence, characters and edition pages`
-6. `diet uses a public adopted VegetarianDiet Concept and released Recipe facet rather than a label heuristic`
-7. `authored Recipe instructions and ingredients use Content hooks and cookTime preserves integer minute storage`
-8. `Recipe public diet and cooking populations admit the same released filter units and exact boundary values`
-9. `revoked suspension bearers remain distinct from required valid suspended403 and outsider private writes have no unintended effects`
-10. `compact and expanded Book facts preserve qualifier support and release pins while competing candidates stay unselected`
-
-They are **TO-FREEZE**, never described as already frozen or release-implemented. Word/form/diet/profile admission
-is intentionally required of the actual bundle. Character measurement association and completed cooking remain
-explicit producer prerequisites; the partial fact tests do not certify those unproduced assertions. Consumer
-scenario names above are proposed acceptance names, not claims that files or mounted APIs already exist.
-The existing native suspension command fences and advances the authentication floor: its driver's old bearer is
-a revoked401 control with JSON `invalid_credentials` and the exact `Bearer error="invalid_token"` challenge.
-The ninth title above records the existing suite's stale expectation; it does not establish a valid suspended403
-native persona. Its executable reconciliation remains with its owner. Accounts' native suspended-sign-in suite owns
-correct-password refusal/no-session and wrong-password ordinary401 evidence. The defensive kernel403 branch does
-not require Accounts to supply a new persona. These corrections do not freeze the missing cross-surface scenarios.
-
-Original bound suites are reused: `test/semantic/outcomes.test.ts` imports the original semantic driver through its
-native wrapper; `test/search/outcomes.test.ts` and `test/presentation/outcomes.test.ts` bind their original suites.
-The existing dynamic, profile, label, collection-source and freshness outcome specifications remain open where no
-complete native wrapper is bound. The frozen dynamic empty-success/candidate-multiplier conflict belongs to its
-owner; do not change its assertions or use them to bless new raw-window behavior.
-
-## Collaborating owner closure
-
-| Owner       | Required evidence retained                                                                                                                                                                                                                                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search      | Catalogue/facets, same-statement/unknown grammar, complete selected-public projection, actual default indexing, current query-level privacy, canonical ordered lists and retained preparation. Existing Global rating cases are reused; private Realm isolation needs the native private producer.                                      |
-| Commerce    | Common Collection members over curated/dynamic/Everything/state, support union, profile accepting pins, completed cooking wire, occurrence notes, public output publication/freeze and personal erasure. Bind original profile/label/dynamic/source/freshness suites.                                                                   |
-| Accounts    | Real Auth/Access, bans over independent grants, pre-suspension bearer401 invalid_credentials with exact invalid_token challenge, native suspended sign-in403/no-session, missing/invalid/revoked401, delegated actor/principal/consent reauthorization and terminal account fence. Helpers do not substitute for actual account routes. |
-| Content     | Authored Recipe documents/rights, real fences/consent/moderation, reviews from actual vote, Realm local population, SourceRecord attribution and document erasure/custody.                                                                                                                                                              |
-| Imports     | Actual four-provider native input-to-adopted-fact-to-discovery, reviewed source bindings and preserved/rejected measurement qualifiers; no invented coverage, personal tag promotion or recipe method scraping.                                                                                                                         |
-| Web         | Served routed pages, configured TypeList, eight locales, canonical identity, JSON-LD/diet/cookTime PT25M, public cache isolation and current private hydration. Native crawler feeds alone do not prove publication.                                                                                                                    |
-| Performance | Actual direct catalogue/owner and prepared public/owner plans; three-scale rows/blocks/statements/bytes/engine work, sparse finite liveness and 16-read/128-slot composition. Rising privacy-reduction rate must not reduce served share. Two-statement start/final safety and foreign repair coverage remain required.                 |
-
-## Cost
-
-### Maintain the capability evidence inventory
-
-- Touches: this static inventory and named native owner suites; no runtime reads, new engine or permission state.
-- Bound: six explicit cells per capability and one shared released-data fixture; scenario binding and execution are
-  separate from declaration. Each focused acceptance command names at most twelve nearby files.
-- Growth check: native consumer checks must implement the current numeric Cost contract in filtered-lists at
-  64/512/4096. A schema/helper/red-specifier pass or a permanent preparing response cannot satisfy that evidence.
-
-Every missing full user case remains open until actual native default/API evidence on main and the required root
-gate cover it. This inventory does not waive original core/API/persona obligations or external launch conditions.
-
-
-## Native fixture and lifecycle acceptance constraints
-
-Kernel typecheck repairs update fixtures and call forms to current contracts while preserving assertions;
-Production changes are limited to code that violates those contracts.
-
-Materialize pinned historical publication modules under `.temp/` and route only historical publication to
-That graph; current Definitions imports retain their live module identities.
-
-Semantic cold publication children receive the exact serialized native test receipt ring from the parent
-Runtime snapshot, preserving required production key validation and pinned historical module identities.
-
-The installed Character read contract admits includeDocuments and reuses Content's public document type;
-Preserve native preview bounds and exact bindings, with typed anonymous and signed-in readback coverage.
-
-Character API fixtures compile routes at startup, drain the native link consumer before timed reads and
-Erase authored documents through Content's command under an exact document grant. Authored bodies remain immutable;
-HTTP fallback retains its actual language and mounted exact-binding cases cover unreadable previews without rewriting
-Stored bodies.
-
-Zone lifecycle through custody is pinned by native kernel journeys (delete/hide/restore, pointer takedown,
-Hold/purge) and two web mapping tests; no Storybook stories.
-
-Semantic issues Zone cleanup admission after the parent lock, then Access grant pages and the existing
-Content, Library, Auth and Search participant reads share that command; a missing owner stays incomplete. Editor
-Delete/restore uses the catalogue mapping client. No Storybook stories.
-
-Zone owner mutations keep compiled page authorization; derived Access forwards preparePage.
-Platform inverse records identity_epoch_native_commit or erasure_source_commit, not fabricated write_basis.
-Source-commit validation accepts that native commit. Account-agent tests use the request deadline, not
-Authenticate's short identity expiry. Page coverage rebinds by identity while routes stay in canonical
-Order. The rebind journey publishes first so anonymous 404 is withholding, not an unpublished private Zone.
-Native kernel journeys and two web mapping tests pin lifecycle; no Storybook stories or expanded
-Served walks. Catalogue commands live in lifecycle-zone-commands.ts; lifecycle-zone.tsx re-exports them
-So bun --no-bundle landing transpile does not map a .ts/.tsx pair onto one .js path.
-Collection-source.ts keeps the current Library contract; Collection restore stays Commerce's HTTP.
-
-Live takedown keys are JSON pointers; `custody` is the retained-original bag and is excluded from
-Pointer-key assertions. Internal Zone purge pages bind mechanical history evidence from the owner, the same
-Way library entry due-purge does, because they never enter Access admission.
-
-Cross-module Zone cleanup, history evidence and web session edges use declared public entries.
-New deletion helpers and the account-erasure Zone writer are import-acyclic leaves so they do not join the
-Command/history value cycle. Content lifecycle resolution falls back to the native adapter like hashing
-And routing, so HTTP tests that skip worker composition still project covers. Zone configure keeps the
-Current locale map when renaming one label. Platform hold/purge bind operator history evidence before
-Enrollment. Internal Zone purge pages use a unique `zone.purge` receipt and idle history on no-effect
-Paths. Account-agent tests use a wall-clock request budget and prepare Access evidence at authorize time.
-Subject source pages compose mapping source/control collects and Source fence children, including
-Hidden write_basis and outbox writes, before effects, and persist continuation so an affordable call finishes
-The native all-home walk. Empty sealed homes charge a page/seek read then one hold and one transfer command;
-The independent terminal proof is walked after the page cursor.
-
-Fewest tests pin the 31 first-public catalogue and Zone paths: one kernel native suite over the bundled
-Release plus one admitted seeded walk that marks each row from execution. Fixtures and typing are not native or
-Browser passes. Web owns rendering and navigation; Semantic owns native meaning, decisions and static Zone pages.
-Walk Kernel GET `/v1/definitions` is the public active-release producer (same digest as `/v1/definitions/active`);
-Start waits for HTTP 200, then starts the worker so discovery reads the bootstrapped release. Seed 503 names the
-Problem code. Canonical Auth/JWKS stays with Accounts.
+# Acceptance for catalogue contributions and Zones
+
+The [Semantic brief](semantic.md) identifies the owners. For a first contribution, follow
+[one correction](#follow-a-correction) and its [reading evidence](#check-what-the-citations-support).
+Use [public journeys](#public-journeys) for the released editors and static sites.
+[Shared list cases](#use-the-same-facts-across-lists) and [extensions](#extend-the-catalogue)
+include capabilities that require separate grants.
+
+## Follow a correction
+
+Start with two editions, two people who share a name and two cited candidates for the same
+credit. Include a qualifier particular to one edition. Give the editor standing to propose
+and a different reader authority to decide in one Context.
+
+1. Find the existing work through a name in another language. Compare the possible people and
+   publications before choosing an exact ID. Check the released property, accepting Type and
+   reference parts. Reject a plausible label with the wrong target Type. Creating a missing work
+   returns to the same relation with the new ID.
+2. Record the proposal. Read its author, target, qualifiers, citation, accepting release and
+   revision independently. Lose the response and retry with the same key. Find one candidate and
+   one change to its partition. A competing edit fails its stale precondition without replacing
+   either candidate. A candidate may still have no decision.
+3. In the chosen Context, accept one answer and reject or abstain on the other. Check the
+   decision separately from adoption. Compare rank, pinned version, dispute and suppression
+   before and after selection. Each command changes one partition at one revision. The other
+   edition and other Context remain intact. A delegate needs current principal and actor authority.
+4. As a guest open **Why this value?**, Sources and Changes. Compare the exact selected candidate
+   and its evidence with the editor’s receipt. Switch between Global and the local Context.
+   Neither pending nor rejected claims can create a public match. A private choice cannot change
+   Global ordering. With an admitted Realm, check its local facts, reviews and ratings with
+   globally resolved Agents. Include an unpublished or unavailable local page.
+5. Correct the attribution and repeat from a saved address. Preserve the earlier evidence where
+   authorized. A replaced reading must retire the old comparison. Check ordinary delete, restore
+   and the current public result independently of the owner's progress view.
+
+For consent, use the signed-in account’s actual Agent and an uncited private assertion. Confirm
+absence publicly, authorize disclosure, verify the affected statement as a guest, then retract
+consent and retry the public read. Test loss of principal, scope or consent between steps.
+A hidden fact cannot be inferred from a label, related count or continuation.
+
+[Native decisions](../../services/kernel/test/semantic/decisions.test.ts) ·
+[Context relations](../../services/kernel/test/semantic/context-relations.test.ts) ·
+[Statement disclosure](../../services/kernel/test/semantic/statement-visibility.test.ts) ·
+[Source update reports](imports.capabilities.md#on-demand-contribution-acceptance)
+
+## Check what the citations support
+
+Use a booklet cited twice for the same credit, the same booklet and another source for a
+second value, and a third value with no visible citation. Include a general external link and
+a provider credit. Compare the general [Sources reading](../catalogue/sources.md#citation-coverage)
+in its current language, Context, rank and spoiler selection.
+
+- **Coverage** counts three displayed values. The booklet covers two and is the only reference
+  for one. The second entry covers one. One value has no citations shown. The repeated pages
+  remain inspectable. A field with one cited and one uncited value shows one of two in **By fact**.
+  Changing only the provider credit leaves those counts unchanged.
+- **View fact** opens the corresponding statement, even when two values share a property or label.
+  Returning restores the expanded group and the correct value. Distinct editions with identical
+  titles stay separate. Compare ordered source parts before grouping locator variants. Preserve
+  withheld parts without exposing them. Two bibliography entries alone cannot prove independence.
+- Exercise exactly 100 values and 200 displayed citation parts. If the next value crosses either
+  bound, stop before it, label the partial sample and keep the full reading available.
+  A first value that cannot fit produces an unavailable comparison. No new requests are needed.
+- Withhold a target or switch reading. No count, focus target or return link can recover the prior
+  evidence. A focused synopsis keeps its own binding. **Cited by** follows explicit work citations
+  only. A reference attached to an ordinary statement creates no such relationship.
+
+Use the same distinction for [models and methods](../../packages/definitions/docs/software.md).
+A family → model → dated snapshot chain must reach exactly the cited snapshot. A benchmark suite
+must lead to its intended edition and protocol. Adopt each relationship independently and follow
+both directions anonymously. Reject a same-named application as a model and a software release as
+a benchmark edition. [Benchmarks](benchmarks.md) owns the separately reported score, comparison
+and runnable version. A reported aggregate requires no executable task or hosted model.
+
+[Software and protocol identities](../../services/kernel/test/semantic/software-release.test.ts) ·
+[Analysis scope](../entity-analysis.md#scope-and-evidence)
+
+## Public journeys
+
+Each row describes the result to observe on a released profile. The [walk inventory](../../apps/web/scripts/semantic-first-public-inventory.ts)
+matches the names below and replaces the expected observation with the actual outcome in its
+private copy. On 2026-11-07 at 10:02 UTC, revision `e08bc9a534c3` hit a permission denial during
+stack admission. No persona reached an action. Treat that as one setup failure.
+
+| Journey | Action | Observation |
+| --- | --- | --- |
+| Released definitions | `/{locale}/catalogue/definitions` → choose released Type → inspect its actual fields, targets and accepting profile | Active and versioned definitions agree on the accepting release. |
+| Catalogue browsing | `/{locale}/catalogue/{profile}` → page actual released subjects → open the selected canonical reader | The reader has the exact identity and Type selected. |
+| Generic creation | `/{locale}/catalogue/new` → choose released Type/data language → discover existing matches → create → independent returned-subject read | One new identity survives an exact retry. |
+| Book and series editing | `/{locale}/catalogue/literary` → create/correct Book or series → cite a work/edition relation → review → current reader | The edition keeps its own identifiers and evidence. |
+| Recipe editing | `/{locale}/catalogue/recipe` → original ingredients/method/licence and diet/time facts → propose → separate editorial selection → public recipe | Original instructions retain their licence and units. |
+| Game and visual-novel editing | `/{locale}/catalogue/game` → choose released work/release grain → enter supported facts → submit → current distinct identity | A work is distinguishable from each publication. |
+| Add-on editing | `/{locale}/catalogue/addon` → choose exact base work → create/correct add-on → current add-on and base relationship | A similarly named base work remains unrelated. |
+| Manga editing | `/{locale}/catalogue/manga` → create/correct series or volume at its own grain → submit → current reader | Volume order survives the correction. |
+| Screen editing | `/{locale}/catalogue/screen` → choose film/series/episode and classification → submit → current reader with correct work relations | A classification change preserves the work identity. |
+| Album editing | `/{locale}/catalogue/album` → released album facts and credits → review → submit → current reader | Credits retain roles and exact participants. |
+| Publication editing | `/{locale}/catalogue/publication` → independently identified publication → review → submit → current publication reader | The printing still points to the intended work. |
+| Music-context editing | `/{locale}/catalogue/music-context` → current released context and exact related work → submit → current reader | A venue cannot be substituted for the work. |
+| File and release-group editing | `/{locale}/catalogue/file` → catalogue identity and supported relations → submit → current reader without hosted-file publication | No file has been uploaded by creating the catalogue record. |
+| Work-part editing | Subject → work-parts editor → create/correct exact story arc or part → submit → current ordered work relationship | The surrounding parts retain their order. |
+| Character identity and credit | `/{locale}/catalogue/character?work={id}` → distinct fictional character → qualified work credit → submit → current Character and work readback | The Character and performer remain separate identities. |
+| Person and organization editing | `/{locale}/catalogue/people` → choose person/organization grain → names and qualified credits → submit → current catalogue identity | A namesake acquires no credit. |
+| Concept and scheme editing | `/{locale}/catalogue/concept` → choose existing released classification meaning → create/correct Concept or scheme → current reader | Membership resolves to the selected scheme. |
+| Multilingual terms | Subject → Contribute → names/descriptions → edit explicit language fields → resolve a stale comparison → confirm → current canonical reader | Untouched languages and newer edits survive. |
+| Cited fact correction | Subject → Contribute → fact editor → cite exact value/qualifiers/references → propose → compare exact candidate and current public selection | The pending candidate has its own receipt. |
+| Original authored text | Subject → authored editor → compose original licensed text → preview → propose → read exact candidate independently from selected public text | Only the selected version can supply public text. |
+| Relationship correction | Subject → relation editor → choose exact related identity and qualified statement → propose → review → current relationship | Qualifiers stay on their own edge. |
+| Missing related work | Subject relationship editor → missing-work handoff → create actual released identity → return → propose intended relationship | The editor returns to the original relation. |
+| Identifier evidence | Subject → identifiers → propose cited identifier → exact candidate comparison → separate current selected identifier read | A citation for another printing cannot satisfy this one. |
+| Why this value and history | Subject selected value → Why this value → exact candidate/provenance → Sources/Changes → current reader with captured return | The return opens the exact value. |
+| Context creation | `/{locale}/my/contexts/new` → choose current released settings → review → create → independent exact Context/defaults read | A different Context keeps its defaults. |
+| Context editorial decisions | Subject → context-review for exact Context → competing cited candidates → accept/reject/abstain → separately adopt/rank → compare Context and Global | A local selection leaves the Global answer intact. |
+| Statement consent | Subject → statement-consent → review exact affected statement and current authority → disclose/withdraw → independent current public read | The affected statement disappears after withdrawal. |
+| Subject lifecycle | Owned Subject → available delete/restore controls → confirmed native transition → progress/current reader with owner and public disclosure | An old address cannot bypass the current decision. |
+| Zone creation and configuration | `/{locale}/my/zones/new` → create → `/my/zones/{id}/edit` → configure static routes/documents without source reads → save → native saved preview | A preview grants no public readership. |
+| Zone publication and navigation | Configured static Zone → publish → anonymous `/zones/{id}/{route}` → configured navigation → same-tab return with current Access | The visitor remains on the same Zone. |
+| Zone lifecycle and moderation | Owned static Zone → delete → unavailable public route → restore → current route → authorized exact-pointer takedown/release → current owner/public readback | Restoring a Zone cannot release a takedown. |
+
+Use the [native journeys](../../services/kernel/test/semantic/first-public-journeys.test.ts)
+and [served walk](../../apps/web/scripts/semantic-first-public-walk.ts) together. Check the
+created Book in ordinary browsing. An API check of one field or a visit to an editor shell
+leaves the rest of that row unverified. Confirm the proposal, decision, adoption and current
+reader wherever the path requires them. Exercise English, Traditional Chinese and Japanese on
+phone and desktop in both themes. Inspect touched labels in `en`, `zh-Hant`, `zh-Hans`, `ja`,
+`ko`, `de`, `fr` and `es`.
+
+## Traverse an identity and its history
+
+- Author enough editions, qualified credits, inverse relations, references and competing revisions
+  to exceed every preview. Follow each continuation to exhaustion, including a final short page.
+  After a failed group, retry the same node, property, direction and cursor. Return to its heading,
+  selected catalogue item and outer page. Check Concept editing and Work reading separately.
+  Use disclosed counts only. Unknown totals stay unknown.
+- Compare a single visit with the full authorized population and its order. Batched related labels,
+  rank, role, spoiler qualifiers, original references and language fallback must agree. A newly
+  adopted forward edge can precede its inverse. Record actual freshness, let the relay catch up
+  and confirm the same edge exactly once. Hiding an endpoint takes effect immediately.
+- Open a Character with and without document previews, anonymously and signed in. Keep the bounded
+  preview tied to the exact licensed body. Fallback discloses its actual language. An unreadable
+  preview cannot select a different body. Erase the document through Content with its exact grant
+  and recheck the Character. The stored authored body stays immutable.
+- Follow a cited Book → VideoGame comparison. Under an identity grant, merge eligible same-type
+  Works and undo it. An accepted operation alone leaves the original and revision unchanged
+  until worker publication. Check the pending identity epoch, then one-hop redirection, one
+  canonical card, matching forward and inverse endpoints and an auditable citation. After undo,
+  check both original routes and repair at foreign holders. Never collapse distinct editions
+  merely because labels or evidence agree.
+- Check Search and Library independently. Occurrence IDs, notes, references, sessions, copies and
+  conflicting state retain their originals through merge and undo. Show the latest effective own
+  state while the underlying conflicts remain. A hidden original and a readable terminal cannot
+  make the original eligible. A prepared view needs the current identity basis on every page.
+
+[Relation traversal](../../services/kernel/test/semantic/relations-uncapped.test.ts) ·
+[Reference access](../../services/kernel/test/semantic/subject-reference-access.test.ts) ·
+[Character reading](../../services/kernel/test/semantic/m1-character-public-reading.test.ts) ·
+[Comparative Works](../../services/kernel/test/semantic/comparative-work-native.test.ts) ·
+[Identity publication](../../services/kernel/src/semantic/identity-epoch-contract.md) ·
+[Imported franchise](imports.capabilities.md#operator-and-showcase-qualification)
+
+## Publish and withdraw a Zone
+
+Publish a static site with two documents under one Zone ID. Start once on an index and once
+on an authored analysis. Open a configured link, use an alias and return in the same tab.
+Check one navigation item per disclosed page, primary route order and the original locale map
+after renaming a single label. Verify a saved preview separately from anonymous publication.
+No source permission or source read is needed for these documents.
+
+1. Publish before testing withholding. Record a successful anonymous visit first. Delete the
+   Zone and check that an old link has the same concealed response as an unknown or private site.
+   Verify restoration under fresh Access. A draft or private route alone cannot prove withdrawal.
+2. Have an authorized moderator take down one exact JSON pointer. Preserve unaffected content
+   and the original under custody. Remap routes and verify the protection follows page identity
+   in canonical order. Release it and recheck current owner and public views. A custody record
+   is never itself a page pointer.
+3. With a readable Zone, try a saved scope, direct catalogue target or mounted Collection.
+   Anonymous and ungranted owners receive `403 platform_closed`. An explicit `zone_sources`
+   grant alone supplies no membership or private source access. An admitted but unready owner
+   responds with `503 semantic_not_ready` and `Retry-After: 1`.
+4. With real admitted sources, overlap a saved catalogue scope and two mounts. Browse the union
+   and open a direct Subject. Authorize Zone, current source generation, original, terminal,
+   target and source Context independently. Revoke a source after the first page, withdraw a
+   generation and restore the Zone. Old continuations cannot republish the missing source.
+5. Inspect `POST /v1/zones/{id}:readPage` with its real target and optional cursor. Require a
+   complete common page and safe Zone shell on 200. On 202 require retained progress, an opaque
+   next step and `private, no-store`. After at most four progress steps per render keep a usable
+   continuation. A 503 without progress has a retry instruction and no invented cursor.
+   Test recovery after interruption and current grant loss.
+
+[Static runtime](../../services/kernel/test/zones/static-page-runtime.test.ts) ·
+[Visibility](../../services/kernel/test/zones/public-slice-exposure.test.ts) ·
+[Lifecycle](../../services/kernel/test/zones/lifecycle-journey.test.ts) ·
+[Page identity](../../services/kernel/test/zones/lifecycle-rebinding.test.ts) ·
+[Membership](../zone-membership.md) · [Transport](../filtered-lists.md#zone-transport-and-cursors)
+
+## Use the same facts across lists
+
+Use version 1 of the [released fixture](../../packages/definitions/src/released-discovery-fixtures.md)
+and its [native builder](../../services/kernel/test/support/released-discovery.ts). Record actual
+created IDs, accepting and adopting revisions and the active release digest. The
+[Search cases](search.capabilities.md#released-fixture-definitions-and-logical-records) specify
+the logical records and expected sets. Repeat each supported question through all six consumers
+below. A gated or absent producer stays an explicit boundary for that cell.
+
+| Consumer | Check the population before applying the predicate | Control |
+| --- | --- | --- |
+| Catalogue | Currently selected, disclosed public facts with their complete authorized facets | No influence from private labels, states, Realm votes, pending candidates or rejected claims |
+| Curated Collection | The same predicate intersected with actual eligible members | One canonical browse card despite duplicate occurrences, notes intact in editing, no state created by saving |
+| Everything without state | Union of Alice’s independently supported originals, including label or holding without an entry | State-only, label-only, history, session, holding and overlaps count where admitted. Empty shells, follows alone and Bob’s facts cannot add a member. |
+| Own state | Alice’s live state by accepted profile and identity, independent of Bob | Renamed and retired choices retain accepting pins. No fresh state on an unsupported Person. Missing a state is different from missing a catalogue fact. |
+| Mounted Zone | Eligible union of saved scope and authorized mounts in canonical order | No union total or leaked source names. Only a complete active public generation may supply published dynamic output. |
+| Configured TypeList | Admitted list through the selected configuration, preserving layout order and continuation | A Subject detail page explains the facts. Arbitrary filtering belongs to the list. Public pages cannot borrow private hydration. |
+
+### Compare real values
+
+- **Words and classification.** Use released integer `schema:wordCount` in unit `1` and actual
+  adopted form (`wdt:P7937`) and source-scoped tag Concepts. Compare strictly over a million,
+  light novel with harem, and both together. A title, personal label, character count, edition
+  pages or inferred reading time cannot supply the missing predicate. Verify actual scheme
+  membership, attribution, public citations and inverse facts. Page the three matches two then one.
+- **Recipe.** Use the adopted vegetarian Concept with its public correspondence and an inclusive
+  30-minute cook time. Check integer minutes, independently authored ingredients, instructions
+  and the document licence. Compare the served 25-minute value with `PT25M` in structured output.
+  A source licence alone gives no rights to method text. Missing diet cannot satisfy negation.
+- **Personal history.** Give Alice support for all four eligible recipes and a completed cooking
+  session on one. Give only Bob a completion on another. The owner-only “not cooked by me”
+  result excludes Alice’s completion even after clearing current state. A state inequality
+  cannot answer this question. Require a real completed-session predicate before claiming it.
+  Reject public access to the private question. An admitted owner filter for absence of a live
+  state includes otherwise supported subjects with no entry. A private Continue row needs a
+  real active role or session, independent of the spelling of the state.
+- **Release tuples.** Compare Switch/Japanese and PC/English on separate statements, in compact
+  and expanded form. Reject Switch/English assembled from both. Verify dates and qualifiers on
+  the right release. A work-level platform list cannot create a release. Bind the actual language
+  value grammar and platform Concepts. A holding-derived platform join needs separate admission.
+- **Imports.** Follow a real proposal for each of Bangumi, VNDB, Open Library and Wikidata to
+  independent acceptance, adoption and current attribution. Only selected facts can affect lists.
+  A provider observation cannot create personal support or completion. The separate technical
+  `GET /v1/subject-pages` publication feed may yield short or empty 200 pages until `next` is
+  null. Never infer filtered membership, site publication or rendered metadata from that feed.
+
+The [native fixture cases](../../services/kernel/test/semantic/released-discovery-fixtures.test.ts)
+cover the released wire, facts and controls. A prerequisite descriptor for personal data,
+sources, privacy, profiles or platforms supplies no observation. Bind actual producer output
+for each missing measure, complete session or governed source. The same applies to
+[Realm setup](../../services/kernel/test/semantic/released-realm-creation-capabilities.test.ts)
+and [Library setup](../../services/kernel/test/semantic/released-discovery-capabilities.test.ts).
+A grant or generated filter proves only its own step.
+
+## Extend the catalogue
+
+Use the actual immutable release for Book and Recipe, then a separately compiled board-game
+extension. Keep all existing results. Introduce the new vertical through configuration alone.
+Require the same Type, property, value, target and facet constraints in authoring, proposal,
+selection, public reading and each admitted list. Confirm editor and template metadata in all
+eight locales. Reject executable configuration and changes to a published release. Check that
+ten Types and one hundred manifests keep expansion bounded without a new table or backend
+branch for the vertical.
+
+- Look up the guide and inspect imported documents without acquiring publication authority.
+  Keep publication separate at `/catalogue/definitions/publish`. Verify the native gate with
+  anonymous `platform_closed` refusal and an authorized steward. No partial activation.
+- Read a newly published release and a previously accepted record across a cold start.
+  Bind the historical graph only to historical publication. Confirm both pinned meanings
+  and the live release identity. Verify acceptance pins through profile renaming, retirement
+  and a fresh unsupported choice.
+- Reuse the actual configured editors and accepting choices across books, recipes, games,
+  visual novels, anime, manga, releases, series, credits and Characters. Keep a work, edition,
+  release, add-on, part and representative relation independently addressable.
+
+[Expansion](../../services/kernel/test/semantic/expansion.test.ts) ·
+[Publication workspace](../../services/kernel/test/semantic/definition-publication-workspace.test.ts) ·
+[Targets](../../services/kernel/test/semantic/targets.test.ts) ·
+[Recipe structure](../../services/kernel/test/semantic/recipe-structure.test.ts)
+
+## Recheck disclosure and progress
+
+Run each applicable case as a guest, editor using the same public projection, Context acceptor,
+steward, owner, independent second owner, outsider, unscoped or delegated actor. An outsider
+may have ordinary contribution rights but cannot adopt without authority. Check bans against
+independent grants. Compare authorized and concealed views, including a hidden target behind a
+readable fact. Inspect unchanged state after refusal.
+
+- Keep missing required credentials separate from invalid and revoked bearers. A bearer issued
+  before native suspension gets HTTP 401, `invalid_credentials` and the exact
+  `WWW-Authenticate: Bearer error="invalid_token"` challenge on authenticated checks, including
+  an unknown operation poll. Record any route that normalizes the response separately. Correct
+  credentials at suspended sign-in produce HTTP 403 `ACCOUNT_SUSPENDED` and no session, token or
+  cookie. Wrong credentials still produce 401. The defensive verified-suspended Kernel branch
+  supplies no native persona.
+- Pause indexing. Withhold a tag on an otherwise readable Subject, hide a related Concept, remove
+  consent or revoke a foreign source. Observe positive and negative membership, order, counts,
+  previews and continuation before and during repair. No private editor or owner facts may
+  affect public answers. Include a reduction repaired and acknowledged entirely within the read.
+  Recheck the relevant safety history before disclosure. Ordinary index freshness cannot certify
+  that all local and dependent foreign repairs reached the current incarnation.
+- Under [normal freshness](../filtered-lists.md#freshness), an ordinary edit becomes filterable
+  within 60 seconds. At more than five minutes of lag, withhold stale success. Private owner
+  writes must affect the next read. Include duplicates, deep sparse matches and interruption
+  after durable progress. Expect full or final pages, or finite visible preparation. Repeating
+  empty windows or restarting a sparse scan on every attempt fails.
+- Apply the [work budgets](../filtered-lists.md#cost) at 64, 512 and 4,096 with unrelated and
+  selected populations varied independently. Measure rows, blocks, statements, bytes and engine
+  work for direct and prepared public and owner plans, plus shared 16-read and 128-slot limits
+  on composition. Include empty projections, which cost zero returned bytes but still consume
+  work. Increasing the rate of unrelated privacy changes must preserve the served share.
+
+[Public filter projection](../../services/kernel/test/semantic/public-filter-projection.test.ts) ·
+[Reduction log](../../services/kernel/test/semantic/privacy-reduction-log.test.ts) ·
+[Search recovery](search.capabilities.md#freshness-and-recovery) ·
+[Membership growth](../../services/kernel/test/zones/growth-membership.test.ts)
+
+## Distinguish restoration from erasure
+
+Use a contribution, a Context and a Zone with an unrelated surviving resource. Check owner
+undo, protected material, takedown and account erasure independently under each
+[resource policy](../deletion.md).
+
+1. For a Zone require the current owner with restore authority strictly before the original
+   30-day deadline. At the deadline expect 409 even if cleanup is late. Holds do not extend the
+   clock. A successful restore preserves withholding. Verify both schedules where restoration
+   races the first destructive change. Neither delete nor restore changes a mounted Collection.
+2. Apply the committed account barrier before cleanup. Deny private reads, writes, retries and
+   restoration, including an individual deletion still in its undo period. Recheck saved
+   continuations and work already accepted for publication or import. A surviving public
+   contribution loses personal attribution. A page, history or citation can retain only the
+   permitted public skeleton. A private export, label, session or copy cannot survive by virtue
+   of its old release pin.
+3. Inspect the [Zone cleanup branches](../zones.md#deletion-restoration-withholding-and-durable-cleanup)
+   separately. Lock the exact parent before admitting cleanup. Recheck grant pages, protected
+   originals, retained copies, current authorization and each receiving owner. Include a held
+   release, late effect, late registration, failed or archived copy, stale revision, concurrent
+   protection change, rollback and replay. Preserve the current source until native release.
+   No event alone authorizes a destructive action.
+4. Observe each participant’s durable result independently. Check the account fence, selected
+   grant keys, physical copies, source custody and remaining unrelated payloads without writing
+   the acknowledgement under observation. A missing participant, expired receipt or empty
+   cursor cannot establish completion. Check the nonpersonal tombstone for a public or unlisted
+   Zone and eventual removal of an always-private one after protection settles.
+
+[Deletion cases](../../services/kernel/test/semantic/deletion-contract.test.ts) ·
+[Agent erasure](../../services/kernel/test/semantic/account-agent-erasure.test.ts) ·
+[Zone erasure](../../services/kernel/test/zones/account-erasure-user-cases.test.ts) ·
+[Content participant](../../services/kernel/test/content/erasure-operation-outcomes.test.ts)
+
+## Evidence and receiving
+
+Distinguish a defined case, an executable native check, an exposed route in the default
+installation, a recorded successful observation and evidence on the promoted revision.
+[Verification](../development/verification.md) governs acceptance. A test name, a schema,
+a fixture or a missing-driver check proves no user result. A partial native observation
+does not cover the served visit. Keep failures and unobserved cases visible.
+
+- **Identity and installation.** Check actual Auth, Access, History and publication bindings,
+  grants, actor, deadline and pool. The native walk uses the scoped first-party development client
+  for JSON sign-in. The confidential website client stays on OAuth. Send the issuer Origin, use
+  the actual issuer keys and renew editor credentials before five-minute expiry. Keep causal
+  sessions separate per credential. Require `GET /v1/definitions` to return 200 and the same
+  digest as `/v1/definitions/active` before worker discovery. A missing route cannot establish
+  readiness.
+- **Receipts and workers.** Use the dedicated receipt ring in the parent and cold publication
+  child. Resolve the same keyed receipt identity for finalization, retry and sealed-journal
+  recovery. Check proposal, separate adoption and current fact after recovery. Run the installed
+  worker with its real authorization and standard link relay. Verify registration, convergence
+  and lock-preserving shutdown drain. Preserve the first failing phase and release the isolated
+  stack even if cleanup also fails.
+- **Membership and output.** Install the full Library application with its current Access, pool,
+  clock and route key. Exercise all six membership steps including reservation and touch with
+  current eligibility, concealed private refusals, duplicate intent, retired custody and bounded
+  bootstrap continuation. Bind dynamic rule creation to expanded read and execution scopes.
+  Curated requests omit dynamic-only fields and preserve occurrence order. Check pending versus
+  activated complete public output, transfer, cancellation, rollback, ordinary visibility and
+  freeze through the [Library owner](../library/dynamic-collections.md).
+- **Lifecycle participants.** Verify each installed owner's preparation before effects, including
+  resource grant pages, history, source fences, writes and outbox effects. Check actual identity
+  and erasure source commits. Resume interrupted home traversal with the stored cursor and an
+  independent terminal proof. Charge empty seeks and hold/transfer work. A no-effect replay must
+  preserve the original outcome without creating fresh history or new cleanup authority.
+- **Record the observation.** Bind revision, UTC, persona, credential fingerprint, request keys,
+  operands, independent readback and served screenshots in private run evidence. Preserve actual
+  HTTP failures without credentials. A shared setup failure leaves dependent actions unobserved.
+  Current native, browser, growth and installation observations need the applicable release
+  checks on the promoted revision before they establish coverage.

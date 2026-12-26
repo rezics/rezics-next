@@ -2,76 +2,60 @@
 
 ## Outcome
 
-Readers can discover permitted subjects, refine lists and render configured pages across verticals. Editors can
-publish safe page compositions without adding a page implementation for each vertical.
+A reader finds a title in its original language, distinguishes a series from a particular
+printing and compares the works on the page. After checking a credit they can return to the
+same ranked result. They can tell which values are missing, when results are still being
+prepared and what they can retry.
+
+[Reader guide](../products/knowledge/search.md) · [Acceptance cases](search.capabilities.md) ·
+[Runtime evidence](search/runtime.md)
 
 ## Done when
 
-- A documented development OpenSearch setup supplies the required analyzer and regression cases.
-- Real relays index semantic public projections, publish observable checkpoints and recover/rebuild into a new
-  generation with reconciled coverage before switching it into use.
-- Search, facets, typeahead, ordering and cursors have typed invalid, preparing, unavailable and restart outcomes.
-  Filled pages or explicit readiness replace unproductive chains of empty successful pages.
-- Current native disclosure protects results, exclusion, order and displayed fields after privacy changes, even while
-  indexing is delayed. Public totals and facets require their own safe aggregate proof.
-- Admitted plans cover filter, source and order together, with bounded direct execution or bounded preparation.
-- Shared compositions validate against the registry, reject executable input and render each launch vertical from
-  configuration. Aggregate page reads keep standalone authorization and declared budgets.
-- Unavailable components are skipped and malformed declared slots render empty; supported siblings keep document order.
-  Configured-list lookup uses those same slots and structural nodes, without crashing or exposing lists elsewhere.
-  TypeList admits only native Search pages at or below its planned `body.limit`; oversized or non-search pages are wholly unavailable.
-  Collection directory capability, recency/popularity order and catalogue publication of selected public A over live working B are Search-owned; omitted-source HTTP stays owner.
-- The real default worker proves convergence, freshness, generation recovery and public rating-sort consumption.
-
-Completion requires the scoped outcomes on main with recorded checks covering the promoted commit. Specified,
-implemented, exposed, tested and promoted are separate states; a passing local check alone does not complete an area.
+1. Starting from Books, the same title leads to distinct Book, Book series and Edition results.
+   Search finds an admitted original name or alias. The result explains the match. A wrong
+   printing, similarly named account or unrelated work cannot replace the intended identity.
+2. Applying a change starts a new traversal. Continuing uses the same request and reader.
+   The reader gets a useful page, genuine exhaustion, explicit preparation or a recoverable
+   problem. A failed request cannot silently clear the scope or widen the audience.
+3. **Analyze this page** describes the distinct catalogue entries here. A shared credit needs
+   the same role and target. Repeated appearances, namesakes and unrelated kinds cannot inflate
+   the answer. The reader can open an entry, check its source and return to the right row.
+4. After a permission change or takedown, the public result, its position, omissions,
+   suggestions, counts and displayed evidence remain safe through a delayed index and rebuild.
+   No amount of index freshness replaces current authorization.
+5. An editor publishes a valid profile and can recover a lost confirmation. The public page
+   uses the selected revision, honors each component’s ordinary permissions and keeps working
+   siblings in order when a component fails. The same configuration model serves each released
+   vertical.
 
 ## Scope
 
-Includes the public index tier, admitted catalogue plans and bounded preparation, shared presentation profiles,
-compositions and page-read aggregation. [Public scope](../scope.md) owns discovery boundaries; private Library
-facts stay in their owner's partition. The index is never an authorization authority.
+[Public scope](../scope.md#public-systems) includes Book, Book series and Edition discovery.
+Other Search requires separate grants. The [broader cases](search.capabilities.md#check-other-discovery-surfaces)
+retain acceptance for advanced facets, selected sources, mixed resources, profile contributions
+and rating order. Presenting a page or supplying a fixture does not open those systems.
 
-Second-scope discovery includes public Collections from Commerce and reviews/Realms from Content through their
-complete native projection and current disclosure contracts. Search owns query compilation, ordered consumption,
-continuation and response execution; owners retain eligibility and hydration. Missing evidence remains readiness.
-The query contract is [discovery-query](../../services/kernel/src/search/discovery-query.md), under
-[universal search conditions](../search/conditions.md).
-
-The [capability manifest](search.capabilities.md#scoped-execution-and-reader-acceptance-constraints) owns the detailed
-analyzer, privacy, default-worker, receiving, fixture and reader-recovery acceptance constraints. Read only the
-sections relevant to the outcome being briefed. Web owns rendering, navigation and browser execution.
+Public comparisons use the already disclosed rows. A [citation count](semantic.capabilities.md#check-what-the-citations-support)
+belongs to a Subject reading. A [reported score](benchmarks.md) belongs to its particular method,
+measurement and conditions. Neither is a Search result count. Private Library facts stay with
+their owner.
 
 ## Ownership
 
-Owns `services/kernel/{src,db,test}/search/**`, OpenSearch development setup,
-`services/kernel/{src,db,test}/presentation/**` and `packages/composition/**`.
-[Search](../../services/kernel/src/search/README.md),
-[presentation](../../services/kernel/src/presentation/README.md) and
-[composition](../../packages/composition/README.md) own behavior.
-Coordinate `apps/web/src/features/pages/**` with web as a shared surface; sequence writers. Semantic owns source
-projections, definitions and Zone resources; content owns the safe public rating aggregate.
-
-## Dependencies
-
-Requires semantic public projections and current native disclosure, content's rating projection, kernel relays and
-checkpoints, Access and the web shell/client. Access resource-role compilation and Commerce offer anchors must finish
-module initialization without importing HTTP request catalogues or Semantic definitions, so the Search supervisor can
-start. Semantic first adopts shared filtered-list owner contracts; search
-then implements admitted plans, preparation and freshness. Performance derives per-plan work budgets. Composition
-slots and read descriptors are agreed with web before interface consumption.
+| Decision | Owner and dependency |
+| --- | --- |
+| Which entries match, in what order, and can this reader continue? | [Search](../../services/kernel/src/search/README.md) owns public indexing, admitted plans, preparation, current disclosure and continuation under [shared list rules](../filtered-lists.md) and [Search conditions](../search/conditions.md). |
+| Which fact or identity supports a match? | [Semantic](semantic.md) owns released meanings, public facts, identities, relation projections and Zones. [Imports](imports.md) owns provider bindings. [Accounts](accounts.md) owns credentials, grants, consent and account state. |
+| What can a selected source expose? | [Library](library.md) owns personal facts, Collection eligibility and public output. [Content](content.md) owns readable reviews, Spaces and public rating figures. The source supplies its complete eligible population and current summary. |
+| Which profile and reads make this page? | Search owns [presentation](../../services/kernel/src/presentation/README.md) and [composition](../../packages/composition/README.md). [Web](../../apps/web/src/search/README.md) owns interaction, page analysis, navigation, rendering and public metadata. |
+| Can a real installation keep serving this result? | Search owns the analyzer, default worker, checkpoints, rebuilds and physical copies. Kernel supplies relays and storage. [Performance](performance.md) owns budgets and capture. |
 
 ## Acceptance
 
-Use the [capability acceptance manifest](search.capabilities.md), [search outcomes](../../specs/search-outcomes.test.ts),
-[page outcomes](../../specs/pages-outcomes.test.ts), analyzer and native search/presentation tests, and composition
-package checks. The [real-worker harness](../../services/kernel/test/search/README.md) defines process ownership
-and default-worker proof; adopting that harness is not evidence that it passed. Cover anonymous, editor, suspended,
-hidden and taken-down subjects, privacy reduction during lag, rebuilds and generation changes. Carry the filtering
-examples from [feature design](../development/feature-design.md) through native plans. Follow
-[verification](../development/verification.md) and the owning check runners for focused checks and growth evidence.
-
-## External conditions
-
-Production search capacity and deployment configuration must satisfy the measured budgets. Native acceptance uses
-isolated development services rather than depending on production access.
+Follow [the public Book visit](search.capabilities.md#find-the-right-book) and
+[page comparison](search.capabilities.md#compare-the-visible-page). Use a real changed source and
+a second reader when checking [recovery](search.capabilities.md#freshness-and-recovery).
+Link native and served evidence to the same revision. Keep setup, authorized experiments,
+independent observations and release checks distinct. A local analyzer, fixture or story
+alone cannot establish coverage. Production capacity and deployment remain separate conditions.
