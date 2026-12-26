@@ -242,7 +242,11 @@ export function catalogueFileProfileFixture(scenario: CatalogueFileScenario = 'r
             const occurrence = (episodeLinks ? 0xa400 : 0xa500) + start + index;
             const assertion = `00000000-0000-4000-8000-${occurrence.toString(16).padStart(12, '0')}`;
             const label =
-              id === catalogueRelease ? 'Episode 1 Blu-ray' : id === catalogueFileTwo ? 'Episode 1 file B' : 'Episode 1 file A';
+              id === catalogueRelease
+                ? 'Episode 1 Blu-ray'
+                : id === catalogueFileTwo
+                  ? 'Episode 1 file B'
+                  : 'Episode 1 file A';
             const summary = {
               id,
               type,
@@ -330,6 +334,29 @@ export function catalogueFileProfileFixture(scenario: CatalogueFileScenario = 'r
       }),
     propose: (command: Parameters<typeof proposeFact>[2]) => proposeFact(client, 'Bearer contributor', command),
   };
+}
+
+// Both locations report the 15 UTF-8 bytes of "lantern archive".
+export function withFileLocations(source: SubjectRead) {
+  const read = structuredClone(source);
+  const rows = read.subject.statements;
+  const hash = rows['wdt:P4092']![0]!;
+  hash.value = { type: 'value', content: '8cdaba1e34b95d7406baca803e600776e5858f59552d45945ce03ef31f9d4de3' };
+  rows['wdt:P3575']![0]!.value = {
+    type: 'value',
+    content: { amount: '+15', unit: 'http://www.wikidata.org/entity/Q8799' },
+  };
+  rows['schema:contentUrl'] = [
+    'https://github.com/example/harbour/releases/download/v1/lantern.glb',
+    'https://files.example/lantern.glb',
+  ].map((url, index) => ({
+    ...hash,
+    id: '00000000-0000-4000-8000-00000000a24' + index,
+    qualifiers: [],
+    property: { id: 'schema:contentUrl', data_type: 'url' as const },
+    value: { type: 'value' as const, content: url },
+  }));
+  return read;
 }
 
 export const routes: FakeRoute[] = [];
