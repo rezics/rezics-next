@@ -231,7 +231,7 @@ export function DiscoveryResults({
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
   const subjects = state.page.hits.filter(isCatalogueHit).map(subjectRow);
-  const titles = resultTitles(subjects, locale, yearProperties);
+  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
   const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;

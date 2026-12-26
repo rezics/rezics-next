@@ -36,6 +36,7 @@ import {
   literaryHolder,
   type LiteraryReuseState,
 } from './literary-create-review';
+import { returnLiteraryReceipt } from './literary-return';
 import { LiteraryCreateReview } from './literary-create-review-view';
 import { EditorFailure, StatementFields, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
 import { controlId, presentStatementViolations } from './statement-validation-presentation';
@@ -653,6 +654,7 @@ function LiteraryProfileLive({
   const [drafts, setDrafts] = useState<Record<string, InitialRow[]>>({});
   const [reuse, setReuse] = useState<LiteraryReuseState | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number }>();
+  const [returnToStudio, setReturnToStudio] = useState(false);
   const expectedCreateType = useRef<string | undefined>(undefined);
   // Keep independently entered facts when switching Types; only the currently chosen Type is submitted.
   const latest = useRef(drafts);
@@ -721,6 +723,7 @@ function LiteraryProfileLive({
           locale={locale}
           session={session}
           onNavigate={null}
+          onAcknowledged={(subjectId) => setReturnToStudio(returnLiteraryReceipt(lifetime.reader, subjectId))}
           transport={{
             ...transport,
             definitions: async (refresh) => {
@@ -805,8 +808,12 @@ function LiteraryProfileLive({
                   </a>
                 ) : null,
             },
-            afterCreation: (id, item) =>
-              item.type === 'schema:Book' && <PublicationEditorEntry work={id} locale={locale} />,
+            afterCreation: (id, item) => (
+              <>
+                {returnToStudio ? <p className="basis-full text-sm">{m.studio_opening_subject_return({}, o)}</p> : null}
+                {item.type === 'schema:Book' && <PublicationEditorEntry work={id} locale={locale} />}
+              </>
+            ),
             metadata: {
               ready: !query.isError && query.data?.ok === true && !query.isFetching,
               pending: query.isFetching,
