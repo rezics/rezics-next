@@ -25,6 +25,23 @@ or metadata never means empty; lost observations or log gaps invalidate the buil
 work rather than indefinitely extending the captured window. Search separately exhausts each subject's complete
 projection; sampled Source statements and named membership probes cannot discover unseen values.
 
+### Statement contributors
+
+For a registered statement property, [seek one original](../facet-contributors.sql) in
+`(property,route,subject_id)` order. The strict next pair skips every slot on that original.
+The final empty seek proves exhaustion only for the same selection generation. Hidden,
+redirected and undisclosed originals still enter the ordinary projection and disclosure checks.
+
+Subject creation installs the selection state. A deferred foreign key requires it at commit
+and allows erasure of both rows together. One indexed pending-state probe blocks the whole
+seek while a selection is rebuilding. The same statement reads 64 revision counters and a
+store reset counter. Each insert, update or deletion touching an active selection advances
+the affected property and 64-home range in the same transaction, including both old and new
+keys for a move. Their sum advances only for committed changes. A changed generation before
+completion invalidates the traversal, including a new original behind its cursor. A seek costs
+at most 67 keyed inputs. This bounds one step, while a complete traversal visits each distinct
+contributor and the terminal position.
+
 ## Cost
 
 - Touches: native Source/definition/consumer/capture metadata, bounded native keys and captured change windows, retained frontier/seal records, including failed/replayed work.
