@@ -39,18 +39,36 @@ or curly apostrophes as `word_count_v1`. When script boundaries require locale s
 unknown for that revision. A blank chapter has two observed zeros. No opening contributes to either
 count. An unpublished save never changes the selected revision.
 
-[Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted canonical
-selection by document and revision. Keep a reuse count and selection ID per pinned revision and one
-summary for the current publication. Replacing the selection makes unused pins inert without walking
-the previous release. A point publication advances only the exact predecessor and changes at most two
-pin multiplicities on one document. A translation-only change advances the publication ID alone.
+[Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted
+canonical selection by document and revision. [Prepared publication](hosted-preparation.md#build-and-seal)
+uses the same grouping on each page of up to 20 placements. Each full selection owns its pins
+by Book and generation. Two candidates and the live Book can reuse the same revision independently.
+Each pin stores the number of canonical uses. The lowest eligible revision UUID contributes
+once per document.
 
-A document takedown, exact restriction, head hold, restoration or logical erasure reselects one
-document under the summary lock. Indexed lookups find its previous contribution and the first
-eligible canonical revision. Update the chapter count and each measurement’s total and missing count
-in the same transaction. Physical cleanup removes pins and stored observations with the existing
-25-revision page. The [public read](hosted-reading.md#current-original-estimates) looks up one current
-summary, with no chapter fetch, draft traversal or per-reader recount.
+The [candidate calculation](hosted-manuscript-estimate-prepare.sql) starts with the first tree
+write. It updates the sequence, use count, chapter count, two totals and two missing counts in
+the page transaction. For each distinct document on that page, indexed probes find the previous
+winner and the lowest remaining revision. A change reads at most two saved measurement pairs.
+An earlier UUID can replace a winner from another page. A canonical Post breaks coverage for
+the rest of that build. A page replay returns its original receipt before changing any counts.
+
+Candidate pins assume every selected target will pass the independent activation proof. A
+temporary restriction on a live pin therefore cannot poison another generation after restoration.
+Only [activation](hosted-preparation.md#activate-a-candidate) moves complete figures into the
+one current summary. The switch needs no chapter reads. Old full selections can retain one
+inert pin per distinct exact revision alongside retained history. A point publication advances
+the exact predecessor in the same generation and changes at most two multiplicities on one
+document. It drops the last unused pin after reselection. A translation-only update advances
+the publication ID alone.
+
+A document takedown, exact restriction, head hold, restoration or logical erasure reselects
+one document under the current summary lock. Update the active pin, chapter count and both
+measurements in the same transaction. [Physical cleanup](manuscript-redact-page.sql) handles
+up to 25 pins across generations and 25 available revisions per step. It invalidates at most
+25 private summaries touched by those pins. Continue while either page is full. The
+[public read](hosted-reading.md#current-original-estimates) looks up one current summary,
+with no chapter fetch, draft traversal or per-reader recount.
 
 ## Transaction and retry
 
