@@ -54480,86 +54480,6 @@
     "/v1/assetWorkspace": {
       "get": {
         "operationId": "asset_workspace.page",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "ownerId",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "after",
-            "required": false,
-            "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "entryId",
-            "required": false,
-            "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "query",
-            "required": false,
-            "schema": {
-              "maxLength": 96,
-              "minLength": 1,
-              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "project",
-            "required": false,
-            "schema": {
-              "maxLength": 96,
-              "minLength": 1,
-              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tag",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
-              "minLength": 1,
-              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "subjectId",
-            "required": false,
-            "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sha256",
-            "required": false,
-            "schema": {
-              "pattern": "^[0-9a-f]{64}$",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -54830,6 +54750,74 @@
                       },
                       "maxItems": 12,
                       "type": "array"
+                    },
+                    "licenses": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "next": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "orders": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "maxLength": 40,
+                                "minLength": 1,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                                "type": "string"
+                              },
+                              "orderId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "seats": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "title": {
+                                "maxLength": 144,
+                                "minLength": 1,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                                "type": "string"
+                              },
+                              "version": {
+                                "maxLength": 144,
+                                "minLength": 1,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "orderId",
+                              "title",
+                              "kind",
+                              "version",
+                              "seats",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 12,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "orders",
+                        "next"
+                      ],
+                      "type": "object"
                     },
                     "next": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",

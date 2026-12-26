@@ -52,6 +52,11 @@ export declare function workspaceRoutes(app: ReturnType<typeof createApp>, deps:
                     tag?: string;
                     subjectId?: string;
                     sha256?: string;
+                } | {
+                    ownerId: string;
+                    view: "licenses";
+                    before?: string;
+                    orderId?: string;
                 };
                 headers: unknown;
                 response: {
@@ -60,6 +65,17 @@ export declare function workspaceRoutes(app: ReturnType<typeof createApp>, deps:
                         role: "curator" | "member" | "owner";
                         organization: boolean;
                         curators: string[];
+                        licenses?: {
+                            orders: {
+                                orderId: string;
+                                title: string;
+                                kind: string;
+                                version: string;
+                                seats: number;
+                                createdAt: string;
+                            }[];
+                            next: string | null;
+                        };
                         items: {
                             entryId: string;
                             revision: number;
