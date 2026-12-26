@@ -1,4 +1,4 @@
-import { VaultOptions } from './references';
+import { VaultOptions, choiceLabels, folderNames } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock3, Eye, EyeOff, FolderPlus, GitMerge, Plus, ArrowLeft, ShieldCheck } from 'lucide-react';
 import type { Content, Entry, Scope, View } from '@rezics/vault';
@@ -9,7 +9,7 @@ import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { AuthenticatorCode } from './authenticator-code';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderChoices, folderPath, itemFolder, organization } from '@rezics/vault/view';
+import { folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { hasCode, inFolder } from './folders';
 import { LabelEditor } from './organization';
 import { searchIndex, useItemList } from './item-list';
@@ -28,12 +28,17 @@ function focusAccount(button: HTMLButtonElement) {
 
 function folderFilters(vaults: View[], scope: string) {
   const folders = new Map<string, { label: string; vault: string; id: string; mode: Scope }>();
+  const names = choiceLabels(
+    vaults,
+    (view) => view.directory.id,
+    (view) => view.name,
+  );
   for (const view of vaults) {
     const vault = view.directory.id;
     if (scope && scope !== vault) continue;
-    const prefix = !scope && vaults.length > 1 ? view.name + ' / ' : '';
+    const prefix = !scope && vaults.length > 1 ? names.get(vault) + ' / ' : '';
     for (const mode of ['personal', 'shared'] as const)
-      for (const [id, path] of folderChoices(organization(view, mode))) {
+      for (const [id, path] of folderNames(organization(view, mode))) {
         folders.set(vault + '/' + mode + '/' + id, {
           label: prefix + (mode === 'shared' ? 'Shared / ' : '') + path,
           vault,

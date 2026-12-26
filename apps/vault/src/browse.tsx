@@ -1,5 +1,5 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
-import { ChoiceHint, searchPrefixes } from './references';
+import { ChoiceHint, Reference, searchPrefixes, tagNames } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -112,6 +112,7 @@ export function Browse({
   const { groups, personal } = lib;
   const { scope, index, label } = location(lib, filter);
   const org = lib[scope];
+  const tags = useMemo(() => tagNames(org), [org]);
   const folder = label?.type === 'folder' ? label.item : undefined;
   const codeCount = useMemo(
     () => (folder ? view.heads.filter((row) => hasCode(row) && inFolder(org, row, folder)).length : 0),
@@ -141,13 +142,13 @@ export function Browse({
     const peers = identityPeers(
       results,
       (row) => row.item,
-      ({ item, title, entry, label, scope, count }) => {
+      ({ item, title, entry, label, scope }) => {
         if (!repeated.has(title)) return [title];
         const where = label ? lib[scope] : personal;
         const path = folderPath(where, where.places.get(item)?.folder)
           .map((p) => p.title)
           .join(' / ');
-        if (label) return [title, label.type, scope, count, path];
+        if (label) return [title, label.type, scope, path];
         const value = entry!.value;
         return [
           title,
@@ -235,6 +236,12 @@ export function Browse({
           <p className="text-sm font-semibold text-muted-foreground">
             <bdi>{view.name}</bdi>
             {label && (scope === 'personal' ? ' · Personal' : ' · Shared')}
+            {label && lib.labels[scope].has(label.item) && (
+              <>
+                {' '}
+                · <Reference label={items.id} value={label.item} peers={[...lib[scope].labels.keys()]} />
+              </>
+            )}
           </p>
           {label && (
             <Trail
@@ -281,7 +288,7 @@ export function Browse({
               </div>
             )}
           </div>
-          {label?.filter && <p className="text-sm text-muted-foreground">{describeFilter(label.filter, org)}</p>}
+          {label?.filter && <p className="text-sm text-muted-foreground">{describeFilter(label.filter, tags)}</p>}
           {label && labelConflict && (
             <p role="alert" className="text-sm font-semibold">
               {label.versions ? 'Conflicting edits' : 'Location conflict'}
@@ -373,7 +380,14 @@ export function Browse({
                       </span>
                       <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
                         <bdi className="font-semibold">{title}</bdi>{' '}
-                        {hints.has(item) && <ChoiceHint item={hints.get(item)} />}
+                        {label && lib.labels[scope].has(item) ? (
+                          <bdi className="font-mono text-xs text-muted-foreground">
+                            {' '}
+                            · {lib.labels[scope].get(item)}
+                          </bdi>
+                        ) : (
+                          hints.has(item) && <ChoiceHint item={hints.get(item)} />
+                        )}
                         <span className="block text-xs text-muted-foreground">
                           {conflict && (
                             <strong>
@@ -391,7 +405,7 @@ export function Browse({
                                 ? 'Shared'
                                 : 'Personal'
                               : label.filter
-                                ? describeFilter(label.filter, org)
+                                ? describeFilter(label.filter, tags)
                                 : [items.count(count ?? 0), path].filter(Boolean).join(' · '))}
                           {entry && (
                             <>

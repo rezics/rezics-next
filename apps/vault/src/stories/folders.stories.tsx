@@ -17,6 +17,10 @@ export const LocationConflict: Story = {
   args: { page: 'conflicts', scenario: 'folderCycle' },
 };
 export const SharedLogin: Story = { name: 'Organize a read-only item', args: { page: 'all', scenario: 'reader' } };
+export const RepeatedLabels: Story = {
+  name: 'Same folder and tag names after offline edits',
+  args: { page: 'all', scenario: 'repeatedLabels' },
+};
 export const SavedFilters: Story = {
   name: 'Work logins without visible passkeys',
   args: { page: 'filters', scenario: 'studio' },

@@ -1,4 +1,4 @@
-import { VaultOptions, Reference, choiceLabels } from './references';
+import { VaultOptions, Reference, choiceLabels, folderNames } from './references';
 import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
@@ -17,7 +17,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
 import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { ReadStatus, useEntries } from './entries';
-import { folderChoices, liveItem, matchesAccount, organization, passwordItem } from '@rezics/vault/view';
+import { liveItem, matchesAccount, organization, passwordItem } from '@rezics/vault/view';
 import { Fields } from './details';
 import { itemAudience, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
@@ -221,7 +221,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const options = view.heads.filter((row) => !row.deleted && !row.value.organization && row.item !== draft.item);
   const [location, setLocation] = useState(draft.initialFolder?.id ?? '');
   const scope = draft.initialFolder?.scope ?? 'personal';
-  const folders = useMemo(() => folderChoices(organization(view, scope)), [view, scope]);
+  const folders = useMemo(() => folderNames(organization(view, scope)), [view, scope]);
   const simple = ['attachment', 'note'].includes(kind);
   const multiline = ['recovery', 'ssh', 'key'].includes(kind);
   const secretLabel = kind === 'recovery' ? items.multi : items.secret;

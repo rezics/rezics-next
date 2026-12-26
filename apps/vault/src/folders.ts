@@ -2,6 +2,7 @@ import type { Entry, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault
 import { folderPath, itemFolder, liveItem, organization, type Label, type OrganizationView } from '@rezics/vault/view';
 import { group } from './model';
 import { searchIndex } from './item-list';
+import { labelHints } from './references';
 
 export type Filter =
   | 'all'
@@ -51,7 +52,8 @@ export function library(view: View) {
   }
   let search: ReturnType<typeof searchIndex> | undefined;
   const words = (row: Entry) => (search ??= searchIndex(groups, personal, shared))(row);
-  return { personal, shared, groups, children, conflicts, repairs, passkeys, words };
+  const labels = { personal: labelHints(personal), shared: labelHints(shared) };
+  return { personal, shared, groups, children, conflicts, repairs, passkeys, words, labels };
 }
 export type Library = ReturnType<typeof library>;
 
@@ -112,13 +114,13 @@ export function browse(lib: Library, filter: Filter, category: LibraryFilter['ca
   }
   if (filter === 'conflicts')
     for (const { label, scope } of lib.repairs)
-      if (label.title.toLocaleLowerCase().includes(query))
+      if (label.title.toLocaleLowerCase().includes(query) || (query.length >= 8 && label.item.startsWith(query)))
         results.push({ label, scope, item: label.item, title: label.title });
   if (index || label?.type === 'folder') {
     for (const candidate of org.labels.values()) {
       const { type, item, title } = candidate;
       if (index ? type !== index : type !== 'folder' || org.places.get(item)?.folder !== label?.item) continue;
-      if (!title.toLocaleLowerCase().includes(query)) continue;
+      if (!title.toLocaleLowerCase().includes(query) && !(query.length >= 8 && item.startsWith(query))) continue;
       results.push({ item, title, label: candidate, scope, count: counts.get(item) ?? 0 });
     }
   }

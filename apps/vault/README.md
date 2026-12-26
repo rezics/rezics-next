@@ -97,6 +97,8 @@ folder or apply several tags. This works with read-only shares and offline. **Fo
 **Tags** open your personal lists first. To change a label for the team, choose **Shared**.
 Choose **Organize for everyone** on an item to change its shared folder or tags. Only
 vault-wide editors can publish these changes. A label never grants access.
+If two tags or folder paths have the same name, compare the short IDs in the list and
+the chooser. Paste the ID into **Search tags** or **Search folders** to find it again.
 
 Each profile keeps its personal organization in a separate, owner-only encrypted log. Personal
 changes sync with that profile and remain outside the shared vault’s history. Adding a tag

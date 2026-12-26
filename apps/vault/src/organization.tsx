@@ -1,13 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { FolderOpen, Star, Tags, Users } from 'lucide-react';
 import type { Entry, LabelKind, LibraryFilter, OrganizationChange, Scope, View } from '@rezics/vault';
-import {
-  folderChoices,
-  folderPath,
-  organization,
-  type Label as SavedLabel,
-  type OrganizationView,
-} from '@rezics/vault/view';
+import { organization, type Label as SavedLabel, type OrganizationView } from '@rezics/vault/view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -17,7 +11,7 @@ import { items, text } from './messages';
 import { writable } from './model';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useProfileDestination } from './vault-profile';
-import { Reference } from './references';
+import { folderNames, labelHints, Reference, tagNames } from './references';
 
 const categories = {
   all: 'All types',
@@ -53,11 +47,11 @@ export function Category({
   );
 }
 
-export function describeFilter(f: LibraryFilter, org: OrganizationView) {
+export function describeFilter(f: LibraryFilter, tags: Map<string, string>) {
   return [
     categories[f.category],
     f.query && '“' + f.query + '”',
-    f.tag && (org.labels.get(f.tag)?.title ?? 'Missing tag'),
+    f.tag && (tags.get(f.tag) ?? 'Missing tag'),
     f.favorite && 'Favorites',
     f.withoutPasskey && 'No saved passkey',
   ]
@@ -166,13 +160,16 @@ function Location({
   parent?: boolean;
 }) {
   const conflict = org.places.get(item)?.conflict;
+  const folders = folderNames(org, item);
   return (
     <div className="grid min-w-0 gap-2">
       {conflict && (
         <p role="alert" className="text-sm">
           Location conflict ·{' '}
-          {conflict.map((id) => (id ? (org.labels.get(id)?.title ?? 'Missing folder') : items.noFolder)).join(' / ')}.
-          Choose a location to repair it.
+          {conflict
+            .map((id) => (id ? (folders.get(id) ?? org.labels.get(id)?.title ?? 'Missing folder') : items.noFolder))
+            .join(' / ')}
+          . Choose a location to repair it.
         </p>
       )}
       <Label className="grid gap-2">
@@ -180,7 +177,7 @@ function Location({
         <NativeSelect className="w-full" value={folder} onChange={(e) => setFolder(e.target.value)}>
           <option value="">{items.noFolder}</option>
           {!parent && <option value="new">New folder…</option>}
-          {[...folderChoices(org, item)].map(([id, title]) => (
+          {[...folders].map(([id, title]) => (
             <option key={id} value={id}>
               {title}
             </option>
@@ -225,10 +222,21 @@ export function LabelEditor({
     kind === 'folder' && [...org.places.values()].some((p) => p.folder === item || p.conflict?.includes(item));
   const name = kind === 'filter' ? 'saved filter' : kind;
   const invalid = !!filter.tag && org.labels.get(filter.tag)?.type !== 'tag';
+  const hint = label && labelHints(org).get(label.item);
   return (
     <Prompt
       title={remove ? 'Delete ' + name + '?' : (label ? 'Edit ' : 'New ') + name}
-      description={<ScopeNote view={view} scope={scope} />}
+      description={
+        <>
+          <ScopeNote view={view} scope={scope} />
+          {hint && (
+            <>
+              {' '}
+              · <bdi className="font-mono">{hint}</bdi>
+            </>
+          )}
+        </>
+      }
       close={close}
     >
       <form
@@ -307,13 +315,11 @@ export function LabelEditor({
                   >
                     <option value="">Any tag</option>
                     {invalid && <option value={filter.tag}>Missing tag</option>}
-                    {[...org.labels.values()]
-                      .filter((t) => t.type === 'tag')
-                      .map((t) => (
-                        <option value={t.item} key={t.item}>
-                          {t.title}
-                        </option>
-                      ))}
+                    {[...tagNames(org)].map(([id, title]) => (
+                      <option value={id} key={id}>
+                        {title}
+                      </option>
+                    ))}
                   </NativeSelect>
                 </Label>
                 <Check checked={!!filter.favorite} change={(favorite) => setFilter({ ...filter, favorite })}>
@@ -418,22 +424,20 @@ export function Organize({ view, row, scope, close }: { view: View; row: Entry; 
         <fieldset className="grid min-w-0 gap-2">
           <legend className="sr-only">{items.tags}</legend>
           <div className="grid max-h-44 min-w-0 overflow-y-auto">
-            {[...org.labels.values()]
-              .filter((t) => t.type === 'tag')
-              .map(({ item, title }) => (
-                <Check
-                  key={item}
-                  checked={tags.has(item)}
-                  change={(checked) => {
-                    const next = new Set(tags);
-                    if (checked) next.add(item);
-                    else next.delete(item);
-                    setTags(next);
-                  }}
-                >
-                  <bdi>{title}</bdi>
-                </Check>
-              ))}
+            {[...tagNames(org)].map(([item, title]) => (
+              <Check
+                key={item}
+                checked={tags.has(item)}
+                change={(checked) => {
+                  const next = new Set(tags);
+                  if (checked) next.add(item);
+                  else next.delete(item);
+                  setTags(next);
+                }}
+              >
+                <bdi>{title}</bdi>
+              </Check>
+            ))}
           </div>
           <Field label="New tag" value={tag} onChange={(e) => setTag(e.target.value)} />
         </fieldset>
@@ -458,10 +462,9 @@ export function ItemOrganization({ view, row, open }: { view: View; row: Entry; 
         const org = organization(view, mode);
         const place = org.places.get(row.item);
         const mine = mode === 'personal';
-        const path = folderPath(org, place?.folder)
-          .map((f) => f.title)
-          .join(' / ');
-        const tags = [...(place?.tags ?? [])].map((id) => org.labels.get(id)?.title);
+        const path = place?.folder && folderNames(org).get(place.folder);
+        const names = tagNames(org);
+        const tags = [...(place?.tags ?? [])].map((id) => names.get(id));
         const canChange = mine || shared;
         if (!mine && !place && (!shared || (view.directory.members.length === 1 && !org.labels.size))) return null;
         return (

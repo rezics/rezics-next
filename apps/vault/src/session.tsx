@@ -433,12 +433,19 @@ function Manager({
                           <Button
                             key={entry.item}
                             variant={entry.item === label?.item ? 'secondary' : 'ghost'}
-                            className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
+                            className="ui-control h-auto min-w-0 justify-start gap-3 rounded-lg text-left"
                             aria-current={entry.item === label?.item ? 'page' : undefined}
                             onClick={() => setPage(`folder:${entry.item}`)}
                           >
                             <Folder className="text-muted-foreground" />
-                            <span className="truncate">{entry.title}</span>
+                            <span className="grid min-w-0">
+                              <span className="truncate">{entry.title}</span>
+                              {lib?.labels.personal.has(entry.item) && (
+                                <bdi className="font-mono text-xs text-muted-foreground">
+                                  {lib.labels.personal.get(entry.item)}
+                                </bdi>
+                              )}
+                            </span>
                           </Button>
                         ),
                     )}

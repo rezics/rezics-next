@@ -22,6 +22,7 @@ type State = Omit<Snapshot, 'vaults'> & { vaults: View[] };
 export type Scenario =
   | 'codes'
   | 'folderCycle'
+  | 'repeatedLabels'
   | 'largeLibrary'
   | 'codeConflict'
   | 'manyCodes'
@@ -713,6 +714,14 @@ function initial(scenario: Scenario): State {
       false,
     );
     return { ...initial('studio'), vaults: [library] };
+  }
+  if (scenario === 'repeatedLabels') {
+    const state = initial('studio');
+    const personal = state.vaults[0]!.personal!;
+    for (const [index, row] of personal.slice(0, 2).entries()) {
+      personal.push(revision(22000 + index, row.item.replace('-15ce-', '-15cf-'), row.value));
+    }
+    return state;
   }
   if (scenario === 'folderCycle') {
     const state = initial('codes');
