@@ -88,7 +88,8 @@ In **Image properties**, edit a particular crop or choose **Propose another valu
 image from the same Subject, choose a role, set the frame and move the horizontal focus, vertical focus
 and zoom controls. **Original** keeps the file proportions. **Custom** accepts a width and height such
 as `3:2`, with each side between 1 and 64. Cite the source and review the proposal. To keep several
-crops, accept and select their individual statements together. A new file needs a sourced Content import.
+crops, accept and select their individual statements together. A [new file](../services/importer/README.md#propose-a-sourced-image)
+can carry its role, frame and focus in the first proposal.
 
 For example, *Harbour Lights* uses a 640 × 896 jacket for its ordinary Cover. A 16:9 Cover uses the
 wide title art with horizontal focus at 24%, and a second Cover uses the same file at 1:1 with horizontal
@@ -105,7 +106,7 @@ cite their sources. A video can have a catalogue page, discussion and collection
 a watch link. See [gallery delivery](../apps/web/src/features/catalogue/subject-gallery/README.md).
 
 For an ordinary attachment, use the gallery image field.
-A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-cover-or-gallery-image).
+A new image needs an existing Subject and a [sourced image import](../services/importer/README.md#propose-a-sourced-image).
 Once selected, disclosed images can be picked again in the same Subject's facts editor as cover or gallery
 artwork. The bounded Subject preview reserves a slot for the gallery statement being corrected. A proposal
 rechecks the selected media against current disclosed artwork on that Subject, including later images.
