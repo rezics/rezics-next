@@ -66,18 +66,21 @@ async function timetable(stack: NativeWebStack, catalogueId: string) {
   });
   let current: string | null = null;
   async function publish(size: 16 | 1000) {
-    const batch = size === 16 ? [...ids.slice(0, 15), last] : ids.slice(0, 512);
+    // Root inserts require a fresh occurrence. Keep South pier in both outlines and grow before it.
+    const batch = [...ids.slice(0, Math.min(size, 512) - 1), last];
     draft = await post<Head>(path + ':revise', {
       expectedRevisionId: draft.revisionId,
       placements: batch.map(chapter),
     });
-    for (let index = batch.length; index < size; index++) {
+    for (let index = batch.length - 1; index < size - 1; index++) {
       const { occurrenceId, title, target } = chapter(ids[index]!, index);
-      draft = await post<Head>(path + ':appendRootChapter', {
+      draft = await post<Head>(path + ':insertDraftPoint', {
         expectedRevisionId: draft.revisionId,
         occurrenceId,
+        parentId: null,
+        beforeOccurrenceId: last,
         title,
-        target,
+        placement: { kind: 'chapter', target },
       });
     }
     const stageId = await id();
