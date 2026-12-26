@@ -19792,7 +19792,7 @@ CREATE INDEX search_fact_rebuild ON semantic.fact USING btree (route, subject_id
 -- Name: search_selected_concept_broader; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING btree (property, (((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", route, subject_id, slot_id, candidate_id) WHERE (active AND relation AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
+CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING btree ((((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", route, subject_id, slot_id, candidate_id) WHERE (active AND (property = ('skos:broader'::text COLLATE "C")) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
 
 
 --
