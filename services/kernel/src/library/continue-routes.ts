@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import type { OperationCatalogue } from '@rezics/operations';
+import { LIBRARY_CONTINUE_PROGRESS, type OperationCatalogue } from '@rezics/operations';
 import { admitGroup } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -73,6 +73,12 @@ export function continueRoutes(
       detail,
     }),
   );
+  const requiredActions = operation.options.detail['x-required-actions'];
+  if (
+    !requiredActions?.includes(LIBRARY_CONTINUE_PROGRESS.clientAction) ||
+    !operation.options.detail['x-required-exposures']?.includes(`gate:${LIBRARY_CONTINUE_PROGRESS.group}`)
+  )
+    throw new Error('library_continue.list requires progress admission');
   const routePath = '/v1/libraryContinue';
   return app.get(
     routePath,
@@ -90,7 +96,7 @@ export function continueRoutes(
     },
     async ({ actor, query, admission, job, request }) => {
       if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-      if (!actor.scopes.includes('library_entry:list') || !actor.scopes.includes('progress_session:list'))
+      if (!requiredActions.every((action) => actor.scopes.includes(action)))
         throw new ProblemError('forbidden', {
           headers: { 'www-authenticate': 'Bearer error="insufficient_scope"' },
         });
@@ -98,8 +104,7 @@ export function continueRoutes(
         await admitGroup({
           ...runtimeDependencies,
           actor,
-          group: 'reading_progress',
-          clientAction: 'progress_session:list',
+          ...LIBRARY_CONTINUE_PROGRESS,
           deadline: job.deadline,
         });
         reads ??= createContinuePageAdapter({ ...runtimeDependencies, access: runtimeDependencies.access() });

@@ -1,6 +1,5 @@
 import { expectTypeOf } from 'bun:test';
 import type { KernelClient } from '../../src/index.ts';
-import type { ViewerFactsPage, MAX_VIEWER_FACTS_ROWS } from '../../src/kernel/library/viewer-facts.ts';
 type LibraryPage = NonNullable<Awaited<ReturnType<KernelClient['libraryEntries']['get']>>['data']>;
 type CollectionPage = Extract<
   NonNullable<Awaited<ReturnType<ReturnType<KernelClient['collections']>['members']['get']>>['data']>,
@@ -17,10 +16,8 @@ expectTypeOf<CollectionCurrent['rows'][number]['entry']>().toMatchTypeOf<Current
 expectTypeOf<CurrentFacts['rows'][number]['vote']>().toMatchTypeOf<CollectionCurrent['rows'][number]['vote']>();
 expectTypeOf<CollectionCurrent['rows'][number]['vote']>().toMatchTypeOf<CurrentFacts['rows'][number]['vote']>();
 expectTypeOf<Facts['state']>().toEqualTypeOf<'current' | 'unavailable'>();
-expectTypeOf<CurrentFacts>().toMatchTypeOf<Extract<ViewerFactsPage, { state: 'current' }>>();
 expectTypeOf<CurrentFacts['rows'][number]['entry']['state']>().toEqualTypeOf<'present' | 'absent' | 'unavailable'>();
 expectTypeOf<CurrentFacts['rows'][number]['vote']['state']>().toEqualTypeOf<'present' | 'absent' | 'unavailable'>();
-expectTypeOf<Extract<ViewerFactsPage, { state: 'unavailable' }>['reason']>().toEqualTypeOf<
+expectTypeOf<Extract<Facts, { state: 'unavailable' }>['reason']>().toEqualTypeOf<
   'identity' | 'currentness' | 'response_limit'
 >();
-expectTypeOf<typeof MAX_VIEWER_FACTS_ROWS>().toEqualTypeOf<100>();

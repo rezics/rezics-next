@@ -203,20 +203,6 @@ type VndbProgressReadback = {
   measures: { unit: string; amount: string | null }[];
 };
 
-type NativeScoreReviewResult =
-  | {
-      reviewId: string;
-      status: ScoreDecision['status'];
-      targetId: string;
-      action: ScoreDecision['action'];
-      units: number | null;
-      question: NativeQuestion;
-      currentVote: NativeVoteObservation;
-      consent: ScoreDecision['consent'];
-      sourceReason: string;
-      nativeAdmission: 'conditional';
-    }
-  | { status: 'unavailable'; reason: 'native-question-unavailable' | 'native-current-vote-unavailable' };
 type NativeScorePreview = {
   question: NativeQuestion | null;
   currentVote: NativeVoteObservation;
@@ -839,7 +825,7 @@ export function createVndbImport(config: Config) {
     consent,
     sourceReason,
     nativeAdmission,
-  }: ScoreDecision): NativeScoreReviewResult {
+  }: ScoreDecision) {
     return { reviewId, status, targetId, action, units, question, currentVote, consent, sourceReason, nativeAdmission };
   }
   async function reviewScore(actor: Actor, id: string, choice: Extract<VndbChoice, { action: 'score' }>, key: string) {
@@ -1858,7 +1844,12 @@ export function createVndbImport(config: Config) {
     initial: Decision | undefined,
     record: (outcome: CommandOutcome<unknown>) => void,
   ) {
-    const staleOutcome = { ordinal: choice.ordinal, reviewId: choice.reviewId, status: 'stale' };
+    const staleOutcome = {
+      ordinal: choice.ordinal,
+      reviewId: choice.reviewId,
+      status: 'stale' as const,
+      progress: null,
+    };
     if (!initial || initial.reviewId !== choice.reviewId || stateActionOf(initial) === null) return staleOutcome;
     let decision = initial;
     const action = stateActionOf(decision)!;
@@ -2099,6 +2090,10 @@ export function createVndbImport(config: Config) {
       progress = await progressResponse(actor, decision.progress!);
     }
 
+    // A changed source can prevent a progress-only review from being attempted.
+    // Keep a pending native dispatch intact for receipt reconciliation.
+    if (status === 'reviewed') return staleOutcome;
+    if (status === 'applying') return { ...staleOutcome, status: 'failed' as const, progress };
     const nextDecision = { ...decision, status };
     await mutation(
       actor,
@@ -2255,14 +2250,17 @@ export function createVndbImport(config: Config) {
     record: (component: SessionComponent) => void,
   ) {
     let score = decision?.score;
-    const outcome = (status: string, currentVote?: NativeVoteObservation) => ({
+    const outcome = (
+      status: Exclude<ScoreDecision['status'], 'applying' | 'reviewed'>,
+      currentVote?: NativeVoteObservation,
+    ) => ({
       ordinal: choice.ordinal,
       scoreReviewId: choice.scoreReviewId,
       status,
       ...(currentVote ? { currentVote } : {}),
     });
     if (!score || score.reviewId !== choice.scoreReviewId || !score.nativeGuard) return outcome('stale');
-    if (['applied', 'skipped', 'stale'].includes(score.status)) {
+    if (score.status === 'applied' || score.status === 'skipped' || score.status === 'stale') {
       const review =
         score.status === 'applied' ? await votes.readVoteReview(actor, score.question.id, score.targetId) : null;
       return outcome(score.status, review ? nativeVoteFromReview(review.currentVote) : undefined);
@@ -2300,7 +2298,7 @@ export function createVndbImport(config: Config) {
       score = started.value;
       record(started);
     }
-    let status = 'applied';
+    let status: 'applied' | 'stale' = 'applied';
     try {
       // Pending dispatches may settle their exact receipt without re-admitting a fresh effect.
       // Historical dispatches predate producer-prepared receipt retention.
@@ -2336,7 +2334,7 @@ export function createVndbImport(config: Config) {
         if (!stored || stored.score?.reviewId !== choice.scoreReviewId) throw new LibraryConflictError();
         await save(tx, account, id, choice.ordinal, {
           ...stored,
-          score: { ...stored.score, status: status as 'applied' | 'stale' },
+          score: { ...stored.score, status },
         });
         return outcome(status);
       },
@@ -2353,13 +2351,7 @@ export function createVndbImport(config: Config) {
     signal?: AbortSignal,
   ) {
     const deadline = Date.now() + VNDB_LIMITS.applyMs,
-      outcomes: Array<{
-        ordinal: number;
-        reviewId?: string;
-        scoreReviewId?: string;
-        status: string;
-        currentVote?: NativeVoteObservation;
-      }> = [];
+      outcomes: Array<Awaited<ReturnType<typeof applyEntry>> | Awaited<ReturnType<typeof applyScore>>> = [];
     if (
       !selected.length ||
       selected.length > VNDB_LIMITS.page ||

@@ -7,6 +7,7 @@ import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import type { UploadedImage } from '@rezics/editor';
 import type { Media, ReservationInput } from '../media/kernel';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
+import { retryAfterSeconds } from '../kernel/retry-after.ts';
 import { UploadRefusal } from './upload-vocabulary';
 import type {
   FutureThreadMediaTarget,
@@ -79,15 +80,6 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-function parseRetryAfter(value: string | null): number | undefined {
-  if (value === null || value === '') return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(3600, Math.ceil(seconds));
-  const date = Date.parse(value);
-  if (!Number.isFinite(date)) return undefined;
-  return Math.min(3600, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
-}
-
 function attachRefusalMetadata(
   refusal: UploadRefusal,
   retryAfterHeader: string | undefined,
@@ -117,7 +109,7 @@ async function refusalFrom(response: Response, onResponseWait?: UploadResponseWa
   if (response.status === 413)
     return attachRefusalMetadata(new UploadRefusal('too-large'), retryAfterHeader, responseTime);
   if (response.status === 429) {
-    const retryAfter = parseRetryAfter(retryAfterHeader ?? null);
+    const retryAfter = retryAfterSeconds(retryAfterHeader ?? null, 3600, responseTime);
     return attachRefusalMetadata(
       retryAfter === undefined ? new UploadRefusal('rate-limited') : new UploadRefusal('rate-limited', retryAfter),
       retryAfterHeader,

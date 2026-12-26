@@ -156,7 +156,8 @@ test('production route replaces three windows, retries exact reads independently
   const session = { state: 'signed-in', subject: 'viewer', csrfToken: 'csrf' };
   client.setQueryData(sessionQuery.queryKey, session);
   const lifetime = viewerExposureLifetime(client);
-  const observe = (admitted = ['personal_library']) => {
+  const readOnly = ['personal_library', 'library_operation.get', 'library_operation.outcomes'];
+  const observe = (admitted = [...readOnly, 'library_operation.cancel']) => {
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('missing viewer');
     client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
@@ -165,7 +166,7 @@ test('production route replaces three windows, retries exact reads independently
     });
   };
   const stop = lifetime.subscribe(() => {});
-  observe();
+  observe(readOnly);
   const parent = createRootRouteWithContext<{ queryClient: QueryClient }>()();
   const route = Route.update({ getParentRoute: () => parent, path: '/library/operations/$id', id: undefined } as never);
   const router = createRouter({
@@ -207,7 +208,15 @@ test('production route replaces three windows, retries exact reads independently
       await settle();
     });
     expect(host.querySelectorAll('ol li')).toHaveLength(20);
+    const hasControl = (label: string) =>
+      Array.from(host.querySelectorAll('button')).some((button) => button.textContent === label);
+    expect(hasControl(m.library_bulk_recovery_cancel())).toBe(false);
+    await act(async () => observe());
     await click(m.library_bulk_recovery_cancel());
+    await act(async () => observe(readOnly));
+    expect(hasControl(m.library_bulk_recovery_cancel_retry())).toBe(false);
+    expect(host.querySelectorAll('ol li')).toHaveLength(20);
+    await act(async () => observe());
     const beforeJumps = reads.length;
     await click(m.rwmultiresult_controls());
     expect(window.document.activeElement?.textContent).toBe(m.library_bulk_recovery_heading());
@@ -280,7 +289,7 @@ test('production route replaces three windows, retries exact reads independently
 
     const finishDeniedRead = await delayNext();
     await act(async () => {
-      observe([]);
+      observe(['personal_library', 'library_operation.get', 'library_operation.cancel']);
       finishDeniedRead();
       await settle();
     });

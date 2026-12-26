@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createShelfTitlePreparation } from './shelf-title-maintenance.ts';
@@ -5,7 +6,7 @@ import type { ShelfTitleSource } from './shelf-title-source.ts';
 import { createShelfScorePreparation } from './shelf-score.ts';
 import { createFollowCountReads } from './follow-count-reads.ts';
 import { t } from 'elysia';
-import type { Static, TSchema } from 'typebox';
+import type { Static } from 'typebox';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import type { Pool } from 'pg';
@@ -43,7 +44,7 @@ import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
 import { AvatarSummarySchema } from '../content/schemas.ts';
 import { readWorkAudience } from './work-audience.ts';
-import { readFollowedLibraryRecords } from './followed-library-records.ts';
+import { followedRecordRequirements, readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
   LibraryEntryInvalidError,
@@ -52,13 +53,16 @@ import {
 } from './entry-lifecycle-errors.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import type { Copy, Entry } from './entry-model.ts';
+import { MAX_PERSONAL_NOTE_BYTES, MAX_PERSONAL_PRIORITY } from './entry-personal-model.ts';
 import {
-  MAX_PERSONAL_NOTE_BYTES,
-  MAX_PERSONAL_PRIORITY,
-  MAX_SOURCE_OBSERVATIONS,
-  MAX_SOURCE_PRIVACY_VALUE_BYTES,
-  MAX_SOURCE_TIMESTAMP_LENGTH,
-} from './entry-personal-model.ts';
+  personalEntrySchema,
+  personalChange,
+  personalObservationSchema,
+  personalPrivacyValue,
+  personalTimestampValue,
+  personalRevision,
+  profilePinSchema,
+} from './entry-personal-schema.ts';
 import type { Follow, FollowPageCursor } from './follow-model.ts';
 import { listFollowRecords } from './follow-records.ts';
 import { createFollowCommands } from './follows.ts';
@@ -133,7 +137,6 @@ const nullable = t.Union([id, t.Null()]);
 // incarnations enforce the guard inside the authorized command after receipt lookup.
 const incarnationId = t.String({ format: 'uuid' });
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-const personalRevision = t.Integer({ minimum: 0, maximum: 2_147_483_646 });
 function stateInput() {
   return memoizedValue(stateInput, () => libraryVocabularyIdSchema);
 }
@@ -247,9 +250,9 @@ function entryStateChangeSchema() {
         revision,
         priorRevision: t.Union([revision, t.Null()]),
         beforeState: t.Union([libraryStoredVocabularySchema, t.Null()]),
-        beforeProfilePin: t.Union([entryStateProfilePinSchema(), t.Null()]),
+        beforeProfilePin: t.Union([profilePinSchema(), t.Null()]),
         afterState: libraryStoredVocabularySchema,
-        afterProfilePin: entryStateProfilePinSchema(),
+        afterProfilePin: profilePinSchema(),
         commandId: t.String({ format: 'uuid' }),
         commandKind: t.Union([t.Literal('library.entry.put'), t.Literal('library.entry.state.restore')]),
         changedAt: id,
@@ -257,16 +260,6 @@ function entryStateChangeSchema() {
       closed,
     ),
   );
-}
-function entryStateProfilePinSchema() {
-  return memoizedValue(entryStateProfilePinSchema, () => {
-    const releaseDigest = t.String({ pattern: '^sha256:[0-9a-f]{64}$' });
-    const nonempty = t.String({ minLength: 1 });
-    return t.Object(
-      { provenance: t.Literal('profile'), releaseDigest, acceptingType: nonempty, profileId: nonempty },
-      closed,
-    );
-  });
 }
 function entryStateHistorySchema() {
   return memoizedValue(entryStateHistorySchema, () =>
@@ -486,140 +479,6 @@ const followSchema = t.Object(
 );
 function entryResponse() {
   return memoizedValue(entryResponse, () => t.Object({ libraryEntry: entrySchema() }, closed));
-}
-function personalPrivacyValue() {
-  return memoizedValue(personalPrivacyValue, () =>
-    t.Union([
-      t.Object({ status: t.Literal('absent') }, closed),
-      t.Object(
-        {
-          status: t.Literal('unknown'),
-          sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_PRIVACY_VALUE_BYTES })),
-        },
-        closed,
-      ),
-      t.Object(
-        { status: t.Literal('known'), meaning: t.Union([t.Literal('private'), t.Literal('source_visible')]) },
-        closed,
-      ),
-    ]),
-  );
-}
-const personalTimestampPrecision = t.Union([
-  t.Literal('year'),
-  t.Literal('month'),
-  t.Literal('day'),
-  t.Literal('minute'),
-  t.Literal('second'),
-  t.Literal('fraction'),
-]);
-function personalTimestampValue() {
-  return memoizedValue(personalTimestampValue, () =>
-    t.Union([
-      t.Object({ status: t.Literal('absent') }, closed),
-      t.Object(
-        {
-          status: t.Literal('unknown'),
-          sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-        },
-        closed,
-      ),
-      t.Object(
-        { status: t.Literal('known'), value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }) },
-        closed,
-      ),
-    ]),
-  );
-}
-function personalChange(value: TSchema) {
-  return t.Union([
-    t.Object({ op: t.Literal('unchanged') }, closed),
-    t.Object({ op: t.Literal('clear') }, closed),
-    t.Object({ op: t.Literal('set'), value }, closed),
-  ]);
-}
-function personalObservationSchema() {
-  return memoizedValue(personalObservationSchema, () =>
-    t.Object(
-      {
-        provider: t.String({ minLength: 1, maxLength: 64 }),
-        recordId: t.String({ minLength: 1, maxLength: 192 }),
-        revision,
-        privacy: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_PRIVACY_VALUE_BYTES })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            { status: t.Literal('known'), meaning: t.Union([t.Literal('private'), t.Literal('source_visible')]) },
-            closed,
-          ),
-        ]),
-        sourceCreated: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            {
-              status: t.Literal('known'),
-              value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }),
-              precision: personalTimestampPrecision,
-              zone: t.Union([t.Literal('utc'), t.Literal('offset'), t.Literal('unknown')]),
-            },
-            closed,
-          ),
-        ]),
-        sourceUpdated: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            {
-              status: t.Literal('known'),
-              value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }),
-              precision: personalTimestampPrecision,
-              zone: t.Union([t.Literal('utc'), t.Literal('offset'), t.Literal('unknown')]),
-            },
-            closed,
-          ),
-        ]),
-        recordedAt: id,
-      },
-      closed,
-    ),
-  );
-}
-function personalEntrySchema() {
-  return memoizedValue(personalEntrySchema, () =>
-    t.Object(
-      {
-        subjectId: id,
-        annotationRevision: personalRevision,
-        note: t.Union([t.String({ maxLength: MAX_PERSONAL_NOTE_BYTES }), t.Null()]),
-        priority: t.Union([t.Integer({ minimum: 1, maximum: MAX_PERSONAL_PRIORITY }), t.Null()]),
-        annotationUpdatedAt: nullable,
-        sourceObservations: t.Array(personalObservationSchema(), { maxItems: MAX_SOURCE_OBSERVATIONS }),
-      },
-      closed,
-    ),
-  );
 }
 function personalEntryResponse() {
   return memoizedValue(personalEntryResponse, () => t.Object({ personalEntry: personalEntrySchema() }, closed));
@@ -923,6 +782,9 @@ function personalDetail(operationId: string, action: string) {
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': Object.keys(bundledRelease.types),
   };
+}
+function correctionDetail(operationId: string) {
+  return { ...personalDetail(operationId, 'library_entry:update'), 'x-required-actions': ENTRY_REVIEW_ACTIONS };
 }
 async function personalCommand<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -1276,7 +1138,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           ...failures(),
           409: problemSchema('library_entry_annotation_correction_limit'),
         },
-        detail: personalDetail('library_entry_annotation_correction.create', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.create'),
       },
       async ({ actor, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1325,7 +1187,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.confirm_item', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.confirm_item'),
       },
       async ({ actor, params, body, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1361,7 +1223,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.cancel', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.cancel'),
       },
       async ({ actor, params, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1507,7 +1369,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           ),
           ...shelfFailures(),
         },
-        detail: { ...detail('library_record.followed', 'follow:list'), 'x-private-response': true },
+        detail: {
+          ...detail('library_record.followed', 'follow:list'),
+          ...followedRecordRequirements,
+          'x-private-response': true,
+        },
       },
       async ({ actor, admission, job, query, request, set }) => {
         const owner = account(actor);

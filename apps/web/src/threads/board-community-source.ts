@@ -1,9 +1,5 @@
 import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import type { CommunityPresentation } from '../../../../packages/client/src/kernel/content/community-presentation-model';
-import type {
-  RealmPresentationImage,
-  RealmPresentationOptional,
-} from '../../../../packages/client/src/kernel/content/realm-media';
+import type { CommunityPresentation, RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 import * as v from 'valibot';
 
 export type { CommunityPresentation, RealmPresentationImage, RealmPresentationOptional };

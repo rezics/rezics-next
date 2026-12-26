@@ -67,7 +67,7 @@ export type ArchivedProgressSession = {
   episode_completed_count?: number;
   state: string;
   revision: number;
-  library_profile_pin: unknown;
+  library_profile_pin: Record<string, unknown> | null;
   started_at: string;
   completed_at: string | null;
   last_changed_at: string;

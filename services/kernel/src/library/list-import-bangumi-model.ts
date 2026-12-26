@@ -1,5 +1,4 @@
 import { ProblemError } from '../http/problem-error.ts';
-import type { EntryImportMetadataReview } from './list-import-entry-metadata.ts';
 
 export const BANGUMI_LIMITS = {
   bytes: 262144,
@@ -86,7 +85,6 @@ export type BangumiReview = {
   current: { state: string; revision: number; incarnationId?: string | null } | null;
   conflict: boolean;
   score?: BangumiScoreReview;
-  metadata?: EntryImportMetadataReview[];
 };
 export type BangumiScoreChoice =
   | { action: 'preserve' }

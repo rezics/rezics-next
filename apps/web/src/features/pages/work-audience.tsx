@@ -26,7 +26,7 @@ type AudienceWindow = {
   trail: PageTrail;
 };
 type Person = Pick<AudiencePerson, 'accountId' | 'handle' | 'displayName' | 'label'> & Partial<AudiencePerson>;
-const operations = ['follow.list', 'account.collections'] as const;
+const operations = ['follow.list', 'account.collections', 'library_record.followed'] as const;
 const first = (role: AudienceWindow['role'], following = false): AudienceWindow => ({
   role,
   following,
@@ -38,7 +38,8 @@ const returns = new WeakMap<AnyRouter, { page: AudienceWindow; accountId: string
 
 function useAudienceReader({ subjectId, locale }: Props) {
   const { store, value } = useWorkspaceAdmission(operations);
-  const viewer = value.allowed.every(Boolean) ? value.subject : null;
+  const [follows, collections, followedRecords] = value.allowed;
+  const viewer = follows && collections ? value.subject : null;
   const data = { subjectId, locale, viewer };
   const key = ['work-audience', value.subject, subjectId, locale, value.observation?.id, ...value.dispatch];
   const settings = { gcTime: 0, retry: false, enabled: typeof window !== 'undefined' };
@@ -72,11 +73,12 @@ function useAudienceReader({ subjectId, locale }: Props) {
     guest: !value.subject,
     identity: JSON.stringify(key),
     options,
+    canReadFollowedRecords: !!viewer && !!followedRecords,
     other: {
       ...settings,
       queryKey: [...key, 'other'],
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        if (!viewer) return [];
+        if (!viewer || !followedRecords) return [];
         const rows = await readWorkAudience({ data: { subjectId, locale, viewer }, headers: headers(), signal });
         signal.throwIfAborted();
         return store.read() === value ? rows : [];
@@ -119,7 +121,7 @@ function AudienceStrip({
   const [page, setPage] = useState<AudienceWindow>();
   const returning = useRef<string | null>(null);
   const empty = groups.every((group) => group.count === 0) && !page;
-  const preview = useQuery({ ...reader.other, enabled: empty && !!reader.viewer });
+  const preview = useQuery({ ...reader.other, enabled: empty && reader.canReadFollowedRecords });
   const selection = groups.find((group) => group.role === page?.role);
   const heading = selection ? audienceLabel(profile, selection, locale) : '';
   useEffect(() => {

@@ -12,7 +12,15 @@ import type { BookChapterAddress } from '../../../books/reader/source';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 
-type Scenario = 'saved' | 'unknown-save' | 'unknown-clear' | 'failed-read' | 'replaced-visit';
+type Scenario =
+  | 'saved'
+  | 'unknown-save'
+  | 'unknown-clear'
+  | 'delayed-retry'
+  | 'applied'
+  | 'denied'
+  | 'failed-read'
+  | 'replaced-visit';
 type Runtime = {
   book: ReturnType<typeof createIllustrativeHostedBook>;
   address: BookChapterAddress;
@@ -65,7 +73,10 @@ function recoveryTransport(
       }
       const result = { state: 'ready', value: next } as const;
       const first = writes++ === 0;
-      if ((scenario === 'unknown-save' || scenario === 'unknown-clear') && first) {
+      if (scenario === 'denied') return { state: 'denied', access: 'denied' };
+      if (scenario === 'applied') return { state: 'applied' };
+      if (scenario === 'delayed-retry' && writes === 2) return { state: 'retry', retryAfterSeconds: 2 };
+      if ((scenario === 'unknown-save' || scenario === 'unknown-clear' || scenario === 'delayed-retry') && first) {
         // Native may have applied it; only replaying the original command can settle its outcome.
         value = result.value;
         return { state: 'uncertain' };
@@ -204,6 +215,10 @@ export const Saved: Story = {
     await expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeEnabled();
   },
 };
+export const DelayedRetry: Story = { args: { scenario: 'delayed-retry' } };
+export const Applied: Story = { args: { scenario: 'applied' } };
+export const Denied: Story = { args: { scenario: 'denied' } };
+
 export const UnknownSave: Story = {
   args: { scenario: 'unknown-save' },
   play: async ({ canvasElement }) => {

@@ -1,3 +1,4 @@
+import { requireEntryReviewer } from './entry-review-admission.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { KernelClock } from '../clock.ts';
@@ -13,17 +14,18 @@ import { createPersonalLabelCommands } from './label-commands.ts';
 import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
 import { normalizePersonalLabelName, readPersonalLabel } from './label-store.ts';
 import { AniListInputError } from './list-import-anilist-parser.ts';
-import { aniListLabelEvidence, ANILIST_LABEL_LIMITS } from './list-import-anilist-label-evidence.ts';
+import {
+  aniListLabelEvidence,
+  ANILIST_LABEL_LIMITS,
+  type AniListLabelValue,
+} from './list-import-anilist-label-evidence.ts';
 import { aniListDigest, type AniListLabelGuard } from './list-import-anilist-label-guard.ts';
 import type { AniListStored, AniListMatch, AniListObservation } from './list-import-anilist.ts';
 
 export type AniListLabelSelection = { key: string; target: { labelId: string } | { name: string } };
 export type AniListLabelReviewInput = { subjectId?: string; selections: AniListLabelSelection[] };
 type Label = { id: string; revision: number };
-type Item = {
-  key: string;
-  value: string;
-  origin: 'customLists' | 'customContainer';
+type Item = AniListLabelValue & {
   target: { label: Label } | { name: string; primary: number };
   createKey: string;
   assignKey: string;
@@ -61,15 +63,6 @@ type Dependencies = {
   match: (actor: Actor, source: AniListStored['source']) => Promise<AniListMatch>;
   observe: (actor: Actor, subjectId: string) => Promise<AniListObservation | null>;
 };
-function owner(actor: Actor): AccountActor {
-  if (
-    actor.kind !== 'account' ||
-    !actor.scopes.includes('library_entry:read') ||
-    !actor.scopes.includes('library_entry:update')
-  )
-    throw new GrantDeniedError();
-  return actor;
-}
 /** This is a composition on the installed source, not another upload or native fact store. */
 export function createAniListLabelAdoption(deps: Dependencies) {
   const runner = createLibraryCommandRunner(deps);
@@ -84,7 +77,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     input: unknown,
     transform: (row: AniListStored) => AniListStored,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       route = requireRoute(account.accountId);
     const result = await runner.ownAccount(
       actor,
@@ -127,7 +120,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     return result.value;
   }
   async function reviewLabels(actor: Actor, id: string, ordinal: number, input: AniListLabelReviewInput, key: string) {
-    const account = owner(actor);
+    const account = requireEntryReviewer(actor);
     if (
       input.selections.some((v) => typeof v.key !== 'string' || v.key.length > 4096) ||
       !Number.isInteger(ordinal) ||
@@ -213,7 +206,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
     confirmations: { ordinal: number; reviewId: string }[],
     signal?: AbortSignal,
   ) {
-    const account = owner(actor),
+    const account = requireEntryReviewer(actor),
       deadline = deadlineFor(20_000);
     if (
       !confirmations.length ||

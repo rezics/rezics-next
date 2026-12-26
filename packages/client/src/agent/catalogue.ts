@@ -32,8 +32,16 @@ async function current(context: AgentContext, operationId?: string) {
   return { operations, schemas };
 }
 
-function summary({ operationId, method, path }: Operation) {
-  return { operationId, method, path };
+function summary({ operationId, method, path, definition }: Operation) {
+  return {
+    operationId,
+    method,
+    path,
+    action: definition['x-action'],
+    exposure: definition['x-exposure'],
+    ...(definition['x-required-actions'] && { requiredActions: definition['x-required-actions'] }),
+    ...(definition['x-required-exposures'] && { requiredExposures: definition['x-required-exposures'] }),
+  };
 }
 
 // Traverse only a selected operation and local schema references reachable from that operation.
@@ -75,7 +83,7 @@ export function catalogueTools(context: AgentContext) {
   return [
     tool(
       'rezics_operations',
-      'Find installed Kernel operations visible to this viewer by words in the path or operation ID. Discovery never runs an operation.',
+      'Find installed Kernel operations visible to this viewer by words in the path or operation ID. Requirements include all unconditional scopes and gates. Discovery never runs an operation.',
       t.Object(
         {
           query: t.Optional(t.String({ maxLength: 160 })),
@@ -126,7 +134,6 @@ export function catalogueTools(context: AgentContext) {
         return {
           ...summary(selected),
           sections: Object.keys(definition),
-          action: definition['x-action'],
           authentication: definition.security,
           parameters: Array.isArray(definition.parameters)
             ? definition.parameters

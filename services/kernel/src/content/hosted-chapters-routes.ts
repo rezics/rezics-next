@@ -1,8 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { AuthenticationError } from '../access/contract/authentication.ts';
-import { customMethod } from '../http/route-metadata.ts';
-import type { contentRoutes } from './routes.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import {
   params,
@@ -93,7 +92,7 @@ import {
 } from './hosted-chapters-schemas.ts';
 
 /** Mounted once by the ordinary Content HTTP composition; publication and client generation stay in their owners. */
-export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps: HostedCommandDependencies) {
+export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: HostedCommandDependencies) {
   const moveDependencies = Object.assign(Object.create(deps) as HostedVersionDraftMoveCommandDependencies, {
     versionAdapter: createHostedVersionDraftMoveNativeAdapter(),
   });

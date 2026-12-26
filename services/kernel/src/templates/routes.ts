@@ -156,6 +156,7 @@ export function templateRoutes(app: ReturnType<typeof createApp>, config: Config
           ...detail('change'),
           ...bounded,
           'x-action': 'template:write',
+          'x-required-actions': ['template:write', 'template:read'],
           'x-authority-anchor': 'own-account',
           'x-authority-resource-types': ['access.account'],
           security: [{ bearerAuth: [] }],

@@ -1,3 +1,4 @@
+import { problemVariants } from '../../src/http/openapi.ts';
 import { afterAll, mock } from 'bun:test';
 import { Pool } from 'pg';
 import sharp, { type SharpInput, type SharpOptions } from 'sharp';
@@ -29,14 +30,10 @@ import { digest, embeddedMetadata, imageSource, provisionMediaContainers } from 
 import { createMediaStorage, StorageDeleteFailure } from './support/storage.ts';
 
 const realSharp = sharp;
-type OpenApiResponse = {
-  content?: Record<string, { schema?: { properties?: { code?: { const?: unknown; enum?: unknown[] } } } }>;
-};
-type OpenApiOperation = { responses?: Record<string, OpenApiResponse> };
 const documentedOutcomeRoutes = Object.entries(committedOpenApi().paths).flatMap(([path, operations]) =>
   Object.entries(operations).flatMap(([method, candidate]) => {
     if (!candidate || typeof candidate !== 'object' || !('responses' in candidate)) return [];
-    const responses = candidate.responses as OpenApiOperation['responses'];
+    const responses = candidate.responses;
     if (!responses || typeof responses !== 'object') return [];
     const routePattern = new RegExp(
       `^${path
@@ -49,8 +46,9 @@ const documentedOutcomeRoutes = Object.entries(committedOpenApi().paths).flatMap
     const refusalCodes = new Map<string, Set<string>>();
     for (const [status, response] of Object.entries(responses)) {
       if (!['401', '403', '404', '409'].includes(status)) continue;
-      const code = response.content?.['application/problem+json']?.schema?.properties?.code;
-      const documentedCodes = [code?.const, ...(code?.enum ?? [])].map(String);
+      const schema = response.content?.['application/problem+json']?.schema;
+      const documentedCodes =
+        problemVariants(schema, committedOpenApi().components.schemas)?.map(({ code }) => code) ?? [];
       const refusals = new Set(
         documentedCodes.filter((value) =>
           ['authentication_required', 'invalid_credentials', 'forbidden', 'not_found', 'media_unavailable'].includes(

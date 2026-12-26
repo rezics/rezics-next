@@ -151,7 +151,8 @@ export function describeProgressSources(
   return sources.map((source) => {
     const descriptor = progressMeasureUnit(profile, source.unit);
     const amount = source.amount ?? null;
-    const numeric = source.state === 'zero' || source.state === 'value';
+    const { state } = source;
+    const numeric = state === 'zero' || state === 'value';
     const parsed =
       numeric && amount !== null && descriptor
         ? parseRecord('scalar_amount', { amount }, { unit: source.unit!, state: 'active' }, descriptor)
@@ -160,10 +161,10 @@ export function describeProgressSources(
     return {
       field: source.field,
       unit: source.unit,
-      state: source.state,
+      state,
       unitSupported: descriptor !== null,
       ...(amount === null ? {} : { amount }),
-      eligibility: !numeric ? source.state : !supported ? 'unsupported' : 'ready',
+      eligibility: !numeric ? state : !supported ? 'unsupported' : 'ready',
       reason:
         source.unit === null
           ? 'source-field-has-no-unit-mapping'

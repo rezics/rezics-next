@@ -81,12 +81,13 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
   session(null);
   const lifetime = viewerExposureLifetime(client);
   const stop = lifetime.subscribe(() => {});
+  const readsAllowed = ['personal_library', 'library_operation.get', 'library_operation.outcomes'];
   const expose = (admitted: string[]) => {
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state === 'signed-in')
       client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, { subject: 'alice', admitted });
   };
-  expose(['personal_library', 'library_entry.restore']);
+  expose([...readsAllowed, 'library_entry.restore']);
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -111,7 +112,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(buttons(m.editor_undo()).every((button) => button.disabled)).toBe(true);
     expect(preparations).toHaveLength(0);
     await act(async () => session('original-csrf'));
-    await act(async () => expose(['personal_library', 'library_entry.restore']));
+    await act(async () => expose([...readsAllowed, 'library_entry.restore']));
     await act(async () => buttons(m.managed_refresh())[0]!.click());
     await act(async () => reads.at(-1)!.resolve({ ...ready, page: { outcomes: rows, next: 'second' } }));
     const move = async (label: string, result: BulkUndoRead) => {
@@ -188,16 +189,17 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(reads.at(-1)!.data).not.toHaveProperty('cursor');
     expect(buttons(m.library_window_previous())[0]!.disabled).toBe(true);
     // An equal native admission replacement retires evidence coordinates, not command receipts.
-    await act(async () => expose(['personal_library', 'library_entry.restore']));
+    await act(async () => expose([...readsAllowed, 'library_entry.restore']));
     expect(host.textContent).not.toContain('no-evidence');
     expect(host.textContent).toContain(m.library_bulk_undo_restored());
     await move(m.managed_refresh(), ready);
     expect(reads.at(-1)!.data).not.toHaveProperty('cursor');
-    await act(async () => expose(['personal_library']));
+    await act(async () => expose(readsAllowed));
     expect(host.textContent).toContain('one');
     expect(buttons(m.editor_undo())).toHaveLength(0);
     expect(host.querySelector('form')).toBeNull();
-    await act(async () => expose([]));
+    await act(async () => expose(['personal_library', 'library_operation.outcomes', 'library_entry.restore']));
+    expect(host.textContent).not.toContain('one');
     expect(host.textContent).not.toContain('no-evidence');
   } finally {
     await act(async () => root.unmount());

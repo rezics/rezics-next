@@ -9,6 +9,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
+import { retryAfterSeconds } from '../kernel/retry-after.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, viewerCredential } from '../session/request.ts';
 import type { DraftMediaState } from './media-state';
@@ -233,15 +234,6 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   };
 }
 
-function parseRetryAfter(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(86400, Math.ceil(seconds));
-  const date = Date.parse(value);
-  if (!Number.isFinite(date)) return undefined;
-  return Math.min(86400, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
-}
-
 function refusal(status: number, headers: HeadersInit | undefined, body?: unknown): WriteFailure {
   if (isPlatformClosedProblem(status, body)) return { ok: false, reason: 'closed' };
   if (status === 403 || status === 401) return { ok: false, reason: 'forbidden' };
@@ -255,7 +247,7 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
   }
   if (status === 400 || status === 413 || status === 422) return { ok: false, reason: 'invalid' };
   if (status === 429) {
-    const retryAfter = parseRetryAfter(new Headers(headers).get('retry-after'));
+    const retryAfter = retryAfterSeconds(new Headers(headers).get('retry-after'), 86400);
     return { ok: false, reason: 'rate-limited', ...(retryAfter === undefined ? {} : { retryAfter }) };
   }
   return { ok: false, reason: 'unavailable' };

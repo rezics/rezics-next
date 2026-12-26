@@ -53,7 +53,7 @@ export async function readOwnReaction(
     if (!authorization || !reader || reader !== expectedReader) return null;
     // Capture the identity from the same preparation that supplied this request's credential.
     const preparedReader = reader;
-    const own = await (client.subjects({ id }) as unknown as OwnReactionRoute).reaction.get({
+    const own = await client.subjects({ id }).reaction.get({
       headers: { authorization },
       fetch: { signal },
     });
@@ -69,16 +69,6 @@ export async function readOwnReaction(
     return null;
   }
 }
-
-/** `GET /v1/subjects/{id}/reaction`, which the generated client declarations do not carry yet. */
-type OwnReactionRoute = {
-  reaction: {
-    get(options: {
-      headers: { authorization: string };
-      fetch: { signal: AbortSignal };
-    }): Promise<{ status: number; data?: unknown }>;
-  };
-};
 
 function isOwnReactionResponse(value: unknown): value is { kind: string | null } {
   return (

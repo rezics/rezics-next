@@ -11,7 +11,7 @@ import type { TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import { deriveAccess } from '../access/derived-access.ts';
 import { createAccess } from '../access/factory.ts';
-import { admitExposure, PlatformClosedError } from '../access/gates/admission.ts';
+import { admitExposure } from '../access/gates/admission.ts';
 import { withConnection } from '../database/pool.ts';
 import { httpPoolRequests } from '../database/http-pool.ts';
 import {
@@ -29,7 +29,7 @@ import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts
 import { AdmissionRefusal } from './problem-error.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
-import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
+import { logInternalError, ProblemError, problemResponse } from './problem.ts';
 import {
   actionCatalogue,
   actionLabelOfMountedRoute,
@@ -192,23 +192,6 @@ export function createApp({
       const mounted = mountedFor(request, typeof route === 'string' ? route : undefined);
       const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
       const readOnly = isReadOnlyOperation(request.method, detail);
-      if (error instanceof PlatformClosedError) {
-        const effectStatus = readOnly ? 'not_applicable' : 'not_applied';
-        const headers = new Headers({ 'content-type': 'application/problem+json' });
-        if (detail?.['x-private-response'] === true) headers.set('cache-control', 'private, no-store');
-        return new Response(
-          JSON.stringify({
-            type: `${PROBLEM_TYPE_BASE}platform_closed`,
-            title: 'Platform Closed',
-            status: 403,
-            code: 'platform_closed',
-            retryable: false,
-            effect_status: effectStatus,
-            request_id: idFor(request),
-          }),
-          { status: 403, headers },
-        );
-      }
       // Native validation can fail before beforeHandle; retain the original body pointers.
       const bodyError = error instanceof ValidationError ? invalidJsonBodies.get(request) : undefined;
       // Elysia can replace an owner parser's overload with a generic ParseError.

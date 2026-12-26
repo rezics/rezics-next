@@ -534,6 +534,14 @@ function CollectionPageLifetime({
     return mounted.current && current(operation);
   }
 
+  const occurrenceAdmission = {
+    context: () => admission.retained() && admission.observed() && current(),
+    read: () =>
+      isCurrent() && admission.current('library_operation.get') && admission.current('library_operation.outcomes'),
+    preview: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview'),
+    confirm: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm'),
+  };
+
   useEffect(
     () => () => {
       bulkOccurrenceRemoveRef.current?.retire();
@@ -559,6 +567,7 @@ function CollectionPageLifetime({
     if (
       !journey ||
       journey !== bulkOccurrenceRemove ||
+      !occurrenceAdmission.read() ||
       !capture ||
       result?.state !== 'ready' ||
       result.operation.action !== 'remove_from_collection' ||
@@ -1416,8 +1425,7 @@ function CollectionPageLifetime({
   function previewFilteredOccurrenceRemoval() {
     if (
       !owner ||
-      !isCurrent('collection_member.batch_remove') ||
-      !admission.current('library_operation.preview') ||
+      !occurrenceAdmission.preview() ||
       pending ||
       draftFrozen ||
       conflict ||
@@ -1449,15 +1457,7 @@ function CollectionPageLifetime({
       );
       const journey = new FilteredOccurrenceRemoval(
         manifest,
-        {
-          context: () => admission.retained() && admission.observed() && current(),
-          read: () =>
-            isCurrent() &&
-            admission.current('library_operation.get') &&
-            admission.current('library_operation.outcomes'),
-          preview: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview'),
-          confirm: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm'),
-        },
+        occurrenceAdmission,
         (address) => readBulkOperation({ data: address }),
         () => refreshFilteredRemoval((value) => value + 1),
       );
@@ -1473,7 +1473,7 @@ function CollectionPageLifetime({
 
   function previewSelectedOccurrenceRemoval() {
     if (
-      !isCurrent('collection_member.batch_remove') ||
+      !occurrenceAdmission.preview() ||
       pending ||
       draftFrozen ||
       conflict ||
@@ -1498,11 +1498,7 @@ function CollectionPageLifetime({
       captured,
       manifest,
       viewer,
-      {
-        context: () => admission.retained() && admission.observed() && current(),
-        read: () => isCurrent(),
-        write: () => isCurrent('collection_member.batch_remove'),
-      },
+      occurrenceAdmission,
       async (address) => receiveUndoEvidence(await readBulkOperation({ data: address })),
       () => setBulkOccurrenceRemoveRevision((revision) => revision + 1),
     );
@@ -1734,7 +1730,7 @@ function CollectionPageLifetime({
   );
   const filteredOccurrenceActions = (
     <>
-      {ownerCurrent && isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview') ? (
+      {ownerCurrent && occurrenceAdmission.preview() ? (
         <Button
           type="button"
           variant="outline"
@@ -1759,8 +1755,9 @@ function CollectionPageLifetime({
       {filteredRemoval && isCurrent() ? (
         <FilteredOccurrenceRemovalReview
           journey={filteredRemoval}
-          canPreview={isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview')}
-          canConfirm={isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm')}
+          canPreview={occurrenceAdmission.preview()}
+          canConfirm={occurrenceAdmission.confirm()}
+          canRead={occurrenceAdmission.read()}
         />
       ) : null}
     </>
@@ -2442,25 +2439,26 @@ function CollectionPageLifetime({
                       >
                         {m.library_collection_remove_selected()}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ui-control text-start"
-                        disabled={
-                          pending ||
-                          draftFrozen ||
-                          conflict ||
-                          bulkUnavailable ||
-                          memberDraftChanged ||
-                          transfer !== null ||
-                          selectedIds.size === 0 ||
-                          !isCurrent('collection_member.batch_remove') ||
-                          !!bulkOccurrenceRemove
-                        }
-                        onClick={previewSelectedOccurrenceRemoval}
-                      >
-                        {m.library_bulk_occurrence_remove_preview()}
-                      </Button>
+                      {occurrenceAdmission.preview() ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control text-start"
+                          disabled={
+                            pending ||
+                            draftFrozen ||
+                            conflict ||
+                            bulkUnavailable ||
+                            memberDraftChanged ||
+                            transfer !== null ||
+                            selectedIds.size === 0 ||
+                            !!bulkOccurrenceRemove
+                          }
+                          onClick={previewSelectedOccurrenceRemoval}
+                        >
+                          {m.library_bulk_occurrence_remove_preview()}
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   {canTransferSelected || transfer ? (
@@ -2586,7 +2584,9 @@ function CollectionPageLifetime({
                       <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} members={members} />
                       <BulkOccurrenceRemoveJourneyControls
                         state={bulkOccurrenceRemove.state}
-                        canWrite={isCurrent('collection_member.batch_remove')}
+                        canPreview={occurrenceAdmission.preview()}
+                        canConfirm={occurrenceAdmission.confirm()}
+                        canRead={occurrenceAdmission.read()}
                         onPreview={() => void bulkOccurrenceRemove.preview()}
                         onRetryPreview={() => void bulkOccurrenceRemove.preview(true)}
                         onConfirm={() =>

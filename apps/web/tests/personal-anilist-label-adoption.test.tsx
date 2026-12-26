@@ -128,6 +128,7 @@ function fixture(unknown = false) {
           key: item.key,
           value: row.labelEvidence!.selectable.find((value) => value.key === item.key)!.value,
           origin: index ? 'customContainer' : 'customLists',
+          member: true,
           createKey: 'create-' + index,
           assignKey: 'assign-' + index,
           target:
