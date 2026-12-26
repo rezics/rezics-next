@@ -1,4 +1,5 @@
 import { createKernelClient } from '@rezics/client';
+import { revisedDesk } from './narrata-author-fixture';
 import { signalDesk, trialChapters } from './narrata-trial-fixture';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { choiceBlock } from '@rezics/narrata';
@@ -65,6 +66,7 @@ type Scenario =
   | 'first-save-changed'
   | 'many'
   | 'trial'
+  | 'translation'
   | 'branching'
   | 'empty'
   | 'placed'
@@ -141,15 +143,17 @@ async function manuscriptResponses(scenario: Scenario) {
     });
   }
 
-  if (scenario === 'trial') {
-    for (const { document, occurrence, input } of trialChapters(id)) {
+  if (scenario === 'trial' || scenario === 'translation') {
+    for (const { document, occurrence, input: original } of trialChapters(id)) {
+      const french = scenario === 'translation' && document === 73;
+      const input = french ? signalDesk(id, true) : original;
       await save(id(document), input);
       items.push({
         kind: 'chapter', availability: 'available', occurrenceId: id(occurrence), parentId: null,
-        position: items.length, title: input.title, target: target(versions.get(id(document))![0]!), selectedLanguage: 'en',
+        position: items.length, title: input.title, target: target(versions.get(id(document))![0]!), selectedLanguage: french ? 'fr' : 'en',
       });
     }
-    await save(id(80), signalDesk(id, true));
+    await save(id(80), scenario === 'translation' ? revisedDesk(id) : signalDesk(id, true));
   }
 
   if (scenario === 'branching') {
@@ -390,17 +394,18 @@ async function manuscriptResponses(scenario: Scenario) {
       const row = structures.get(revisionId)?.find((item) => item.occurrenceId === occurrenceId);
       if (row?.availability !== 'available' || row.kind !== 'chapter' || !('documentId' in row.target)) return missing();
       const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
-      const translations = scenario === 'trial' && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
+      const alternate = scenario === 'translation' ? 'en' : 'fr';
+      const translations = (scenario === 'trial' || scenario === 'translation') && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
       const language = searchParams.get('language');
-      const occurrence = translations && language === 'fr'
-        ? { ...row, target: target(translations), title: translations.title, selectedLanguage: 'fr' }
+      const occurrence = translations && language === alternate
+        ? { ...row, target: target(translations), title: translations.title, selectedLanguage: alternate }
         : row;
       if (endpoint === 'metadata') return Response.json({ ...revision, occurrence });
       if (endpoint === 'languages') return Response.json({
         ...revision, occurrenceId, nextCursor: null,
         items: [
           ...(row.selectedLanguage ? [{ language: row.selectedLanguage, title: row.title, target: row.target, isDefault: true }] : []),
-          ...(translations ? [{ language: 'fr', title: translations.title, target: target(translations), isDefault: false }] : []),
+          ...(translations ? [{ language: alternate, title: translations.title, target: target(translations), isDefault: false }] : []),
         ],
       });
       const pin = occurrence.target;
