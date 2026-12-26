@@ -93,6 +93,13 @@ ALTER TABLE ONLY application_data.record
 
 
 --
+-- Name: gamebook_selected_options; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE INDEX gamebook_selected_options ON application_data.record USING gin (jsonb_path_query_array(value, '$."visits"[*]."selected"[*]'::jsonpath)) WHERE ((app = 'gamebook'::text) AND (kind = 'page'::text));
+
+
+--
 -- Name: record record_route_account_id_app_fkey; Type: FK CONSTRAINT; Schema: application_data; Owner: -
 --
 
