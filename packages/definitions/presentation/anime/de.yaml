@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte ansehen'
+      in_progress: 'Sehe gerade'
+      completed: 'Gesehen'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:
@@ -56,9 +56,9 @@ libraryProfiles:
         owned: 'Im Besitz'
   anime.season:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte ansehen'
+      in_progress: 'Sehe gerade'
+      completed: 'Gesehen'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:
@@ -79,9 +79,9 @@ libraryProfiles:
         owned: 'Im Besitz'
   anime.episode:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte ansehen'
+      in_progress: 'Sehe gerade'
+      completed: 'Gesehen'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:
@@ -102,9 +102,9 @@ libraryProfiles:
         owned: 'Im Besitz'
   anime.film:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte ansehen'
+      in_progress: 'Sehe gerade'
+      completed: 'Gesehen'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:

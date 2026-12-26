@@ -6841,6 +6841,9 @@ CREATE INDEX entry_profile_audience_state_page ON library.entry (route, account_
 
 CREATE INDEX entry_profile_state_page ON library.entry (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, subject_id);
 
+CREATE INDEX entry_public_work ON library.entry (subject_id, (library_profile_pin->>'acceptingType'), account_id)
+  WHERE audience = 'public' AND library_profile_pin->>'provenance' = 'profile';
+
 CREATE INDEX entry_shelf_activity ON library.entry (route, account_id, activity_at DESC, subject_id);
 
 CREATE INDEX entry_shelf_activity_state ON library.entry (route, account_id, state, activity_at DESC, subject_id);

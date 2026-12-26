@@ -23,7 +23,7 @@ export type LibraryUnitPresentation = {
   dimension?: string;
 };
 export type LibraryStateRole = NonNullable<ProfileState['role']>;
-export type LibraryStateChoice = { id: string; label: LibraryLabel };
+export type LibraryStateChoice = { id: string; label: LibraryLabel; sharedLabel?: LibraryLabel };
 
 export type LibraryChoices = {
   states: { id: string; role?: LibraryStateRole }[];
@@ -84,15 +84,34 @@ export function libraryChoices(release: Release, type: string): LibraryChoices |
   };
 }
 
+// A mixed filter uses generic UI copy only for the matching standard state and role.
+// Custom state IDs and activity-specific labels stay with the accepting profile.
+function sharedStateLabel({ id, role }: ProfileState, locale: string): LibraryLabel | undefined {
+  if (!role || id !== (role === 'active' ? 'in_progress' : role)) return;
+  const message = {
+    planned: m.library_state_planned,
+    active: m.library_state_in_progress,
+    completed: m.library_state_completed,
+    paused: m.library_state_paused,
+    dropped: m.library_state_dropped,
+  }[role];
+  return { text: message({}, { locale: locale as Locale }), lang: locale };
+}
+
 /** The accepting type's writable entry states, in the order declared by its current profile. */
 export function libraryStateOptions(release: Release, type: string, locale: string): LibraryStateChoice[] {
   const states = libraryProfile(release, type)?.entryStateSet?.states ?? [];
-  return states.map((state) => ({
-    id: state.id,
-    label:
-      localizedLibraryLabel(state.labels, locale) ??
-      ({ text: m.library_other({}, { locale: locale as Locale }), lang: locale } satisfies LibraryLabel),
-  }));
+  return states.map((state) => {
+    const sharedLabel = sharedStateLabel(state, locale);
+    return {
+      id: state.id,
+      label: localizedLibraryLabel(state.labels, locale) ?? {
+        text: m.library_other({}, { locale: locale as Locale }),
+        lang: locale,
+      },
+      ...(sharedLabel && { sharedLabel }),
+    };
+  });
 }
 
 // A filtered command may span types and pages. Presentation type and visible rows
@@ -107,7 +126,10 @@ export function collectionStatusChoices(release: Release, locale: string): Libra
     for (const choice of libraryStateOptions(release, type, locale)) {
       const existing = choices.get(choice.id);
       if (!existing) choices.set(choice.id, choice);
-      else if (existing.label.text !== choice.label.text) existing.label = { text: choice.id, lang: locale };
+      else if (existing.label.text !== choice.label.text) {
+        if (existing.sharedLabel && choice.sharedLabel) existing.label = existing.sharedLabel;
+        else choices.set(choice.id, { id: choice.id, label: { text: choice.id, lang: locale } });
+      }
     }
   }
   const labels = new Set<string>();
@@ -178,13 +200,28 @@ export function libraryStateLabel(
   return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
-/** Untyped filters can name states from any configured type. */
-export function libraryAnyStateLabel(release: Release, stateId: string, locale: string): LibraryLabel | undefined {
-  for (const type of Object.keys(release.types)) {
-    const label = libraryStateLabel(release, type, stateId, locale);
-    if (label) return label;
+/** Shelf filters belong to the selected type even if no results are visible. */
+export function shelfFilterLabels(release: Release, type: string | undefined, locale: string): Record<string, string> {
+  const choices = type ? libraryStateOptions(release, type, locale) : collectionStatusChoices(release, locale);
+  return Object.fromEntries(
+    choices.map(({ id, label, sharedLabel }) => [id, (!type && sharedLabel ? sharedLabel : label).text]),
+  );
+}
+
+export function libraryAnyStateLabel(
+  release: Release,
+  stateId: string,
+  locale: string,
+  profileId?: string,
+): LibraryLabel | undefined {
+  if (profileId !== undefined) {
+    const profiles = release.libraryProfiles;
+    if (!profiles || !Object.hasOwn(profiles, profileId)) return;
+    const state = index(profiles[profileId]!).states.get(stateId);
+    return state ? localizedLibraryLabel(state.labels, locale) : undefined;
   }
-  return undefined;
+  const choice = collectionStatusChoices(release, locale).find(({ id }) => id === stateId);
+  return choice?.sharedLabel ?? choice?.label;
 }
 
 /** Return the declared semantic role for a stored state ID; IDs without a role remain roleless. */

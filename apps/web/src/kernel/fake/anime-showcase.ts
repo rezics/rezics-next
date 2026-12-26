@@ -80,7 +80,7 @@ export type AnimeScenario =
 let scenario: AnimeScenario | undefined;
 let failureShown = false;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
-const entries = new Map<string, { state: string; revision: number }>();
+const entries = new Map<string, { state: string; revision: number; audience: 'private' | 'public' }>();
 const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
 type ProgressState = {
   amount: string | null;
@@ -143,7 +143,7 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   markReceipts.clear();
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
-    entries.set(id, { state: activeState(id)!, revision: 1 });
+    entries.set(id, { state: activeState(id)!, audience: 'private', revision: 1 });
     votes.set(id, { units: 17, audience: 'private', revision: 1 });
     if (id !== animeSpecial.id) progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
   }
@@ -435,6 +435,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     }),
   };
 };
+export function animeStoryEntry(id: string) {
+  return entries.get(id);
+}
+
 function libraryEntry(id: string) {
   return {
     subjectId: id,
@@ -452,8 +456,8 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
     return entries.has(id) ? { status: 200, libraryEntry: libraryEntry(id) } : { status: 404, code: 'not_found' };
   const revision = (entries.get(id)?.revision ?? 0) + 1;
   if (request.method === 'PUT') {
-    const body = (await request.json()) as { state: string };
-    entries.set(id, { state: body.state, revision });
+    const { state, audience } = (await request.json()) as { state: string; audience?: 'private' | 'public' };
+    entries.set(id, { state, revision, audience: audience ?? entries.get(id)?.audience ?? 'private' });
     return { status: 200, libraryEntry: libraryEntry(id) };
   }
   entries.delete(id);

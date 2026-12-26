@@ -89,6 +89,23 @@ never contributes a public count or a public page boundary. Returning to a previ
 post or log is a separate action. An explicit publication keeps its selected titles until the curator changes
 or withdraws that publication.
 
+### Public statuses on a work
+
+A visitor can open the number of people reading a book or planning to read it. Games use playing and
+want to play. The same two groups use the active and planned roles on other supported works.
+Only explicit **public** Library states on that exact Subject qualify. A person contributes once, in
+the group for their current state. An active status describes the person's choice. It says nothing
+about whether they are online. A private wish, a Like, a session and a review never add someone.
+
+The count and list share the same population. The Subject must be accessible and the record must
+still have a known meaning on its original release. Only active human accounts with a current public
+handle and Collections open qualify. Setting the entry to private, clearing it or closing Collections
+removes that person from subsequent reads. An edition, game release or add-on keeps its own audience.
+
+The preview shows up to three people per group. Signed-in visitors can see people they follow first,
+filter the list to them or open a public profile. A Follow can remain private. The filter narrows the
+list while the work's count continues to describe the whole public group.
+
 ### Public statuses from people you follow
 
 A signed-in visitor can see a small sample of people they follow who have a public state on this exact

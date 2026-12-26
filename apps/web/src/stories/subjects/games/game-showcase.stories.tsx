@@ -170,8 +170,10 @@ export const Main: Story = {
     const header = heading.closest<HTMLElement>('[data-game-lead]')!;
     const lead = within(header);
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
-    const statuses = await lead.findByRole('list', { name: m.work_audience_following() });
-    await expect(within(statuses).getByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
+    const statuses = await lead.findByRole('list', { name: m.work_audience_public() });
+    await expect(
+      within(statuses).getByRole('button', { name: m.work_audience_playing({ count: '25' }) }),
+    ).toBeVisible();
     await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
     await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;

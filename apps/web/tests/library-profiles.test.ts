@@ -4,6 +4,8 @@ import { expect, mock, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { Release } from '../src/subject/definitions.ts';
 import {
+  collectionStatusChoices,
+  libraryAnyStateLabel,
   libraryChoices,
   libraryCopyKindLabel,
   libraryCopyStatusLabel,
@@ -288,6 +290,14 @@ test('Home completed counts retain the label language, plural forms and dimensio
       }
     }
   }
+});
+
+test('a mixed Library filter stays neutral while a profile link names the activity', () => {
+  expect(libraryAnyStateLabel(bundledRelease, 'planned', 'en')?.text).toBe('Planned');
+  expect(libraryAnyStateLabel(bundledRelease, 'planned', 'en', 'game.playing')?.text).toBe('Want to play');
+  expect(collectionStatusChoices(bundledRelease, 'en').find(({ id }) => id === 'in_progress')?.label.text).toBe(
+    'In progress',
+  );
 });
 
 test('Home state labels preserve the full catalogue across types, language fallbacks and unknown states', () => {

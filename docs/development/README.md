@@ -15,6 +15,41 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
   Follow [Goal coordination](supermanager.md) for fresh native registrations.
 - For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).
 
+## Static Worker releases
+
+Use the workspace-pinned Cloudflare CLI (`cf`) with Node.js for deployment. Install the locked dependencies
+with Bun. Use [Cloudflare profiles](https://developers.cloudflare.com/cf/get-started/) for interactive work.
+Keep credentials in the primary checkout's private vault. Bind the operations profile to the checkout and
+select the token issuer explicitly only for provisioning. An exported `CLOUDFLARE_API_TOKEN` overrides profiles.
+Check the active identity with `cf auth whoami` and the requested scope with `cf auth scopes`.
+
+| GitHub environment | Worker | Project directory | Built assets relative to project | Publication |
+| --- | --- | --- | --- | --- |
+| `handbook` | `rezics-docs` | [apps/handbook](../../apps/handbook/cloudflare.config.ts) | `dist` | [Manual](../../apps/handbook/README.md#publish-manually) |
+| `storybook` | `rezics-storybook` | [apps/web/.storybook](../../apps/web/.storybook/cloudflare.config.ts) | `../storybook-static` | [Push to dev or manual](storybook.md#publication-transport) |
+
+Create each Worker once with an operator credential. Review the domain and the account first. Run
+`cf deploy <assets> --dry-run` and then `cf deploy <assets>` in the project directory for initial setup or
+an intentional routing change. Creating a Worker requires Workers Admin. Changing a custom domain also
+requires Workers Routes Write for its zone. Check for conflicting records and retain the existing target
+until the new deployment serves the intended site.
+
+Restrict each GitHub environment to the `dev` branch. Store `CLOUDFLARE_ACCOUNT_ID` and a separate
+`CLOUDFLARE_WORKER_TOKEN` in that environment. Grant [Individual Workers Editor](https://developers.cloudflare.com/workers/authorization/workers/)
+on exactly the selected Worker. If the issuer's permission catalogue marks that role unavailable, use
+**Account API tokens → Start from scratch → Specified Workers** in the dashboard. Verify the Worker
+and Editor role before saving. Keep DNS, route management and token issuance outside CI.
+
+The [publisher](../../scripts/publish-static-worker.ts) uploads the built directory with
+`cf workers versions create` and activates the returned ID with `cf workers deployments create`.
+It leaves triggers and domains in place. For rollback, use `cf workers deployments list --worker <name>`
+to find the last known good version. Set `WORKER` to the Worker name and replace `<version-id>`. Review the following request with `--dry-run` before applying it.
+Verify the live site using its publication procedure afterwards.
+
+```sh
+cf workers deployments create --worker "$WORKER" --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]' --dry-run
+```
+
 ## Commands
 
 Follow [local stack setup](local-stack.md), then run `task --list` at the repository root with `node_modules/.bin`

@@ -5,7 +5,7 @@ import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { nameSubjectTypes, readRelease } from '../subject/definitions';
-import { libraryAnyStateLabel, libraryStateLabel, localizedLibraryLabel } from './profiles';
+import { libraryAnyStateLabel, libraryStateLabel, shelfFilterLabels } from './profiles';
 import { libraryEntryStateWrite } from './shelf-params';
 import type { AudienceSelection } from './record-links';
 import type { RecordAudience } from './record-audience';
@@ -57,7 +57,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     const authorization = viewerCredential(request);
     if ((sessionSubject(request) ?? null) !== data.viewer || (!data.accountId && (!authorization || !data.viewer)))
       throw new Error('Library reader changed');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale(request) ?? 'en';
     const client = kernelClient(locale);
     const query = {
       scope: data.scope,
@@ -103,18 +103,14 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
       records.map((row) => row.subject),
       locale,
     );
-    const states = new Map<string, string>();
-    for (const profile of Object.values(release?.libraryProfiles ?? {})) {
-      for (const state of profile.entryStateSet?.states ?? []) {
-        const label = localizedLibraryLabel(state.labels, locale)?.text;
-        if (label && !states.has(state.id)) states.set(state.id, label);
-      }
-    }
     return {
-      states: [...states],
+      states: release ? Object.entries(shelfFilterLabels(release, undefined, locale)) : [],
       records,
       next: result.data.next,
-      stateLabel: data.state && release ? (libraryAnyStateLabel(release, data.state, locale)?.text ?? null) : null,
+      stateLabel:
+        data.state && release
+          ? (libraryAnyStateLabel(release, data.state, locale, data.profileId)?.text ?? null)
+          : null,
     };
   });
 

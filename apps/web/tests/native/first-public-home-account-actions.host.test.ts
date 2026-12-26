@@ -195,10 +195,10 @@ nativeTest(
     await openHomeBook(page, aliceBook);
     const original = await readEntry(aliceBook, 'alice');
     expect(original).toMatchObject({ subjectId: aliceBook.id, state: 'in_progress' });
-    await changeEntry(page, 'In progress', 'Paused');
+    await changeEntry(page, 'Currently reading', 'Paused');
     const paused = await readEntry(aliceBook, 'alice');
     expect(paused).toMatchObject({ subjectId: aliceBook.id, state: 'paused', revision: original.revision + 1 });
-    await changeEntry(page, 'Paused', 'In progress');
+    await changeEntry(page, 'Paused', 'Currently reading');
     expect(await readEntry(aliceBook, 'alice')).toMatchObject({
       subjectId: aliceBook.id,
       state: 'in_progress',
@@ -256,7 +256,7 @@ nativeTest(
     await waitForHomeBook(page, aliceBook);
     await check(continueCard(page, bobBook)).toHaveCount(0);
     await openHomeBook(page, aliceBook);
-    await entryTrigger(page, 'In progress');
+    await entryTrigger(page, 'Currently reading');
     await check(ownRating).toBeVisible();
 
     await signOutOnPage(page);

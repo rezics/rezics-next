@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de jouer'
+      in_progress: 'Jeu en cours'
+      completed: 'Joué'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -64,9 +64,9 @@ libraryProfiles:
         owned: 'Possédé'
   game.release:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de jouer'
+      in_progress: 'Jeu en cours'
+      completed: 'Joué'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -88,9 +88,9 @@ libraryProfiles:
         owned: 'Possédé'
   game.addon:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de jouer'
+      in_progress: 'Jeu en cours'
+      completed: 'Joué'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:

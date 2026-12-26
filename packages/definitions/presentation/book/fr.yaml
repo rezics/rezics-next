@@ -23,9 +23,9 @@ typeDescriptions:
 libraryProfiles:
   book.reading:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de lire'
+      in_progress: 'Lecture en cours'
+      completed: 'Lu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -47,9 +47,9 @@ libraryProfiles:
         owned: 'Possédé'
   book.edition:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de lire'
+      in_progress: 'Lecture en cours'
+      completed: 'Lu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:

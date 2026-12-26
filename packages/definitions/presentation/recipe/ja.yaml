@@ -11,9 +11,9 @@ inverseProperties:
 libraryProfiles:
   recipe.cooking:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '作りたい'
+      in_progress: '調理中'
+      completed: '作った'
       paused: '中断'
       dropped: '断念'
     units:

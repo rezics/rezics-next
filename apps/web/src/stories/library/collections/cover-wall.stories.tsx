@@ -13,6 +13,7 @@ import { classicSummary, isClassicBookSubject } from '../../../kernel/fixtures/c
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
+import { readerStateText } from '../../../shell/reader-facts';
 import { subjectHref } from '../../../subject/subject-href';
 import { PatternStory } from '../../page';
 
@@ -42,7 +43,7 @@ function Wall({ density }: { density?: CoverDensity }) {
         ? classicSummary(entry.creator.id, locale).label.value
         : entry.creator?.label;
     const subject = { id: entry.id, title, types: summary.types ?? [entry.type], ...(byline ? { byline } : {}) };
-    return { subject, cover: summary.cover ?? null, secondary: byline ?? entry.year?.toString() };
+    return { subject, type: summary.type, cover: summary.cover ?? null, secondary: byline ?? entry.year?.toString() };
   });
   const ratio = sharedRatio(tiles.map(({ subject }) => subject));
   return (
@@ -56,7 +57,7 @@ function Wall({ density }: { density?: CoverDensity }) {
         </div>
       )}
       <CoverGrid ratio={ratio} {...(density ? { density } : {})}>
-        {tiles.map(({ subject, cover, secondary }) => {
+        {tiles.map(({ subject, type, cover, secondary }) => {
           const { id, title } = subject;
           const fraction = progress.get(id);
           return (
@@ -67,7 +68,7 @@ function Wall({ density }: { density?: CoverDensity }) {
               cover={{ subject, cover, src: coverSrc }}
               secondary={secondary}
               {...(fraction === undefined
-                ? { state: m.library_state_planned() }
+                ? { state: readerStateText(type, 'planned', locale)! }
                 : {
                     progress: {
                       value: fraction,

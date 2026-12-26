@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:1513cb2c9ebe595a14a5dc6514ac286e1bdbbca47cb1effb553b23185c0df8ac",
+  "digest": "sha256:5a7beee923c627ea672a28d9e91305b7035ac1952086d89a5ee1d9d5680462bf",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -5622,7 +5622,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.36" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.37" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
     "properties": {
       "wdt:P31": {
@@ -17389,42 +17389,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte ansehen",
+                "en": "Want to watch",
+                "es": "Quiero ver",
+                "fr": "Envie de voir",
+                "ja": "観たい",
+                "ko": "보고 싶음",
+                "zh-Hans": "想看",
+                "zh-Hant": "想看"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Sehe gerade",
+                "en": "Currently watching",
+                "es": "Estoy viendo",
+                "fr": "Visionnage en cours",
+                "ja": "視聴中",
+                "ko": "보는 중",
+                "zh-Hans": "正在看",
+                "zh-Hant": "正在看"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gesehen",
+                "en": "Watched",
+                "es": "Visto",
+                "fr": "Vu",
+                "ja": "視聴済み",
+                "ko": "봤음",
+                "zh-Hans": "看过",
+                "zh-Hant": "看過"
               }
             },
             {
@@ -17577,42 +17577,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte spielen",
+                "en": "Want to play",
+                "es": "Quiero jugar",
+                "fr": "Envie de jouer",
+                "ja": "遊びたい",
+                "ko": "플레이하고 싶음",
+                "zh-Hans": "想玩",
+                "zh-Hant": "想玩"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Spiele gerade",
+                "en": "Currently playing",
+                "es": "Estoy jugando",
+                "fr": "Jeu en cours",
+                "ja": "プレイ中",
+                "ko": "플레이 중",
+                "zh-Hans": "正在玩",
+                "zh-Hant": "正在玩"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gespielt",
+                "en": "Played",
+                "es": "Jugado",
+                "fr": "Joué",
+                "ja": "プレイ済み",
+                "ko": "플레이함",
+                "zh-Hans": "玩过",
+                "zh-Hant": "玩過"
               }
             },
             {
@@ -17765,42 +17765,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte ansehen",
+                "en": "Want to watch",
+                "es": "Quiero ver",
+                "fr": "Envie de voir",
+                "ja": "観たい",
+                "ko": "보고 싶음",
+                "zh-Hans": "想看",
+                "zh-Hant": "想看"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Sehe gerade",
+                "en": "Currently watching",
+                "es": "Estoy viendo",
+                "fr": "Visionnage en cours",
+                "ja": "視聴中",
+                "ko": "보는 중",
+                "zh-Hans": "正在看",
+                "zh-Hant": "正在看"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gesehen",
+                "en": "Watched",
+                "es": "Visto",
+                "fr": "Vu",
+                "ja": "視聴済み",
+                "ko": "봤음",
+                "zh-Hans": "看过",
+                "zh-Hant": "看過"
               }
             },
             {
@@ -17953,42 +17953,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte ansehen",
+                "en": "Want to watch",
+                "es": "Quiero ver",
+                "fr": "Envie de voir",
+                "ja": "観たい",
+                "ko": "보고 싶음",
+                "zh-Hans": "想看",
+                "zh-Hant": "想看"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Sehe gerade",
+                "en": "Currently watching",
+                "es": "Estoy viendo",
+                "fr": "Visionnage en cours",
+                "ja": "視聴中",
+                "ko": "보는 중",
+                "zh-Hans": "正在看",
+                "zh-Hant": "正在看"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gesehen",
+                "en": "Watched",
+                "es": "Visto",
+                "fr": "Vu",
+                "ja": "視聴済み",
+                "ko": "봤음",
+                "zh-Hans": "看过",
+                "zh-Hant": "看過"
               }
             },
             {
@@ -18141,42 +18141,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte lesen",
+                "en": "Want to read",
+                "es": "Quiero leer",
+                "fr": "Envie de lire",
+                "ja": "読みたい",
+                "ko": "읽고 싶음",
+                "zh-Hans": "想读",
+                "zh-Hant": "想讀"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Lese gerade",
+                "en": "Currently reading",
+                "es": "Estoy leyendo",
+                "fr": "Lecture en cours",
+                "ja": "読書中",
+                "ko": "읽는 중",
+                "zh-Hans": "正在读",
+                "zh-Hant": "正在讀"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gelesen",
+                "en": "Read",
+                "es": "Leído",
+                "fr": "Lu",
+                "ja": "読了",
+                "ko": "읽음",
+                "zh-Hans": "已读",
+                "zh-Hant": "已讀"
               }
             },
             {
@@ -18329,42 +18329,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte lesen",
+                "en": "Want to read",
+                "es": "Quiero leer",
+                "fr": "Envie de lire",
+                "ja": "読みたい",
+                "ko": "읽고 싶음",
+                "zh-Hans": "想读",
+                "zh-Hant": "想讀"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Lese gerade",
+                "en": "Currently reading",
+                "es": "Estoy leyendo",
+                "fr": "Lecture en cours",
+                "ja": "読書中",
+                "ko": "읽는 중",
+                "zh-Hans": "正在读",
+                "zh-Hant": "正在讀"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gelesen",
+                "en": "Read",
+                "es": "Leído",
+                "fr": "Lu",
+                "ja": "読了",
+                "ko": "읽음",
+                "zh-Hans": "已读",
+                "zh-Hant": "已讀"
               }
             },
             {
@@ -18517,42 +18517,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte spielen",
+                "en": "Want to play",
+                "es": "Quiero jugar",
+                "fr": "Envie de jouer",
+                "ja": "遊びたい",
+                "ko": "플레이하고 싶음",
+                "zh-Hans": "想玩",
+                "zh-Hant": "想玩"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Spiele gerade",
+                "en": "Currently playing",
+                "es": "Estoy jugando",
+                "fr": "Jeu en cours",
+                "ja": "プレイ中",
+                "ko": "플레이 중",
+                "zh-Hans": "正在玩",
+                "zh-Hant": "正在玩"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gespielt",
+                "en": "Played",
+                "es": "Jugado",
+                "fr": "Joué",
+                "ja": "プレイ済み",
+                "ko": "플레이함",
+                "zh-Hans": "玩过",
+                "zh-Hant": "玩過"
               }
             },
             {
@@ -18705,42 +18705,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte spielen",
+                "en": "Want to play",
+                "es": "Quiero jugar",
+                "fr": "Envie de jouer",
+                "ja": "遊びたい",
+                "ko": "플레이하고 싶음",
+                "zh-Hans": "想玩",
+                "zh-Hant": "想玩"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Spiele gerade",
+                "en": "Currently playing",
+                "es": "Estoy jugando",
+                "fr": "Jeu en cours",
+                "ja": "プレイ中",
+                "ko": "플레이 중",
+                "zh-Hans": "正在玩",
+                "zh-Hant": "正在玩"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gespielt",
+                "en": "Played",
+                "es": "Jugado",
+                "fr": "Joué",
+                "ja": "プレイ済み",
+                "ko": "플레이함",
+                "zh-Hans": "玩过",
+                "zh-Hant": "玩過"
               }
             },
             {
@@ -18893,42 +18893,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte ansehen",
+                "en": "Want to watch",
+                "es": "Quiero ver",
+                "fr": "Envie de voir",
+                "ja": "観たい",
+                "ko": "보고 싶음",
+                "zh-Hans": "想看",
+                "zh-Hant": "想看"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Sehe gerade",
+                "en": "Currently watching",
+                "es": "Estoy viendo",
+                "fr": "Visionnage en cours",
+                "ja": "視聴中",
+                "ko": "보는 중",
+                "zh-Hans": "正在看",
+                "zh-Hant": "正在看"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gesehen",
+                "en": "Watched",
+                "es": "Visto",
+                "fr": "Vu",
+                "ja": "視聴済み",
+                "ko": "봤음",
+                "zh-Hans": "看过",
+                "zh-Hant": "看過"
               }
             },
             {
@@ -19081,42 +19081,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte nachkochen",
+                "en": "Want to make",
+                "es": "Quiero preparar",
+                "fr": "Envie de cuisiner",
+                "ja": "作りたい",
+                "ko": "만들고 싶음",
+                "zh-Hans": "想做",
+                "zh-Hant": "想做"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Koche gerade",
+                "en": "Currently cooking",
+                "es": "Estoy preparando",
+                "fr": "Préparation en cours",
+                "ja": "調理中",
+                "ko": "만드는 중",
+                "zh-Hans": "正在做",
+                "zh-Hant": "正在做"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Nachgekocht",
+                "en": "Made",
+                "es": "Preparada",
+                "fr": "Préparée",
+                "ja": "作った",
+                "ko": "만들어 봄",
+                "zh-Hans": "做过",
+                "zh-Hant": "做過"
               }
             },
             {
@@ -19261,42 +19261,42 @@
               "id": "planned",
               "role": "planned",
               "labels": {
-                "de": "Geplant",
-                "en": "Planned",
-                "es": "Planeado",
-                "fr": "Prévu",
-                "ja": "予定",
-                "ko": "예정",
-                "zh-Hans": "计划",
-                "zh-Hant": "計劃"
+                "de": "Möchte lesen",
+                "en": "Want to read",
+                "es": "Quiero leer",
+                "fr": "Envie de lire",
+                "ja": "読みたい",
+                "ko": "읽고 싶음",
+                "zh-Hans": "想读",
+                "zh-Hant": "想讀"
               }
             },
             {
               "id": "in_progress",
               "role": "active",
               "labels": {
-                "de": "In Arbeit",
-                "en": "In progress",
-                "es": "En curso",
-                "fr": "En cours",
-                "ja": "進行中",
-                "ko": "진행 중",
-                "zh-Hans": "进行中",
-                "zh-Hant": "進行中"
+                "de": "Lese gerade",
+                "en": "Currently reading",
+                "es": "Estoy leyendo",
+                "fr": "Lecture en cours",
+                "ja": "読書中",
+                "ko": "읽는 중",
+                "zh-Hans": "正在读",
+                "zh-Hant": "正在讀"
               }
             },
             {
               "id": "completed",
               "role": "completed",
               "labels": {
-                "de": "Abgeschlossen",
-                "en": "Completed",
-                "es": "Completado",
-                "fr": "Terminé",
-                "ja": "完了",
-                "ko": "완료",
-                "zh-Hans": "已完成",
-                "zh-Hant": "已完成"
+                "de": "Gelesen",
+                "en": "Read",
+                "es": "Leído",
+                "fr": "Lu",
+                "ja": "読了",
+                "ko": "읽음",
+                "zh-Hans": "已读",
+                "zh-Hant": "已讀"
               }
             },
             {

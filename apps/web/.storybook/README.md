@@ -420,23 +420,21 @@ bun run --cwd apps/web storybook:deploy
 ```
 
 The independent smoke test opens a page deep link, a composed UI story, a Japanese dark-theme page and a page with
-its recorded cover image. It checks for browser errors and failed story images. Before Wrangler runs, deployment
-removes any leftover `apps/web/.cloudflare/output` directory.
+its recorded cover image. It checks for browser errors and failed story images.
 
 ## Publication and routing
 
-Each publication uploads a Worker version, assigns it 100 percent of traffic and checks that
-`https://storybook.rezics.com/build.json` reports the deployed commit. Manual publication applies the custom domain
-with `wrangler triggers deploy`. CI uses `--keep-routing` to publish to the existing domain. The Worker has version
-URLs disabled. Share review links on the custom domain.
+Each publication uploads `storybook-static` from the [catalogue Worker project](cloudflare.config.ts).
+It assigns the uploaded version 100 percent of traffic and checks that
+`https://storybook.rezics.com/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
+the catalogue independent of the Web server configuration. Local and CI releases preserve the existing domain.
+Share review links on the custom domain. Version preview URLs are disabled.
 
-To validate the local build and Wrangler config without publishing or changing the domain, run:
+To build and preview the upload without changing the active version or domain, run:
 
 ```sh
 bun run --cwd apps/web storybook:deploy --dry-run
 ```
-
-This runs Wrangler's local `deploy --dry-run` validation and prints that no version or domain changes will be made.
 
 ## Publishing after dev advances
 

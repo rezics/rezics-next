@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
@@ -8,6 +8,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { syncSubjectListing } from '../../src/library/listing.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import fullSubjectRead from '../../src/semantic/read-subject.sql';
 import { capture, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 
@@ -150,6 +151,11 @@ beforeAll(async () => {
       (route, account_id, kind, state, transaction_id, authn_fenced, minimum_authn_epoch, membership_inverse_complete, handle, display_name)
       VALUES ($1,$2,'actor','active',$2,false,1,true,$3,$4)`,
       [routeOf(id), id, `full-${persona}`, persona === 'owner' ? 'Full Owner' : 'Full Other'],
+    );
+    const handle = 'full-' + persona;
+    await db.admin.query(
+      "INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id) VALUES ($1,$2,$3,'active',$3)",
+      [createHash('sha256').update(handle).digest().readUInt16BE(0), handle, id],
     );
     credentials.set(
       persona as Persona,
@@ -663,4 +669,140 @@ test('live state collections independently disclose records and withdraw without
   expect((await json(await request('PUT', uri, change, 'owner', headers))).libraryEntry).toEqual(withdrawn);
   expect((await request('PUT', uri, { ...change, audience: 'public' })).status).toBe(409);
   expect((await json(await request('GET', profile + '?scope=everything', undefined, 'anonymous'))).records).toEqual([]);
+});
+
+test('work audience counts only public, visible statuses and keeps Follow selection private', async () => {
+  const agent = await ensureAccountAgent(db.pool, {
+    account: accounts.owner,
+    kind: 'person',
+    name: account.displayName,
+  });
+  await json(await request('PUT', '/v1/follows/' + agent.subject.id, undefined, 'other'));
+  const book = await subject('Audience');
+  const entry = '/v1/libraryEntries/' + book;
+  const path = '/v1/workAudience?subjectId=' + book;
+  const guest = async () => {
+    const response = await request('GET', path, undefined, 'anonymous');
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    return (await json(response)).groups;
+  };
+  const planned = (await json(await request('PUT', entry, { state: 'planned', audience: 'public' }), 201)).libraryEntry;
+  await json(await request('PUT', entry, { state: 'planned' }, 'other'), 201);
+  expect(await guest()).toMatchObject([
+    { role: 'active', count: 0, records: [] },
+    { role: 'planned', count: 1, records: [{ accountId: accounts.owner, following: null }] },
+  ]);
+  const followed = path + '&role=planned&following=true';
+  expect((await request('GET', followed, undefined, 'anonymous')).status).toBe(403);
+  expect((await json(await request('GET', followed, undefined, 'other'))).groups).toMatchObject([
+    { count: 1, records: [{ accountId: accounts.owner, following: true, targetId: agent.subject.id }], next: null },
+  ]);
+  const active = (
+    await json(
+      await request('PUT', entry, {
+        state: 'in_progress',
+        revision: planned.revision,
+        incarnationId: planned.incarnationId,
+      }),
+    )
+  ).libraryEntry;
+  expect(await guest()).toMatchObject([
+    { role: 'active', count: 1, records: [{ accountId: accounts.owner, state: 'in_progress' }] },
+    { role: 'planned', count: 0, records: [] },
+  ]);
+  const empty = [
+    { role: 'active', count: 0, records: [], next: null },
+    { role: 'planned', count: 0, records: [], next: null },
+  ];
+  await db.admin.query(
+    `UPDATE access.account SET public_views=public_views || '{"collections":false}'::jsonb WHERE account_id=$1`,
+    [accounts.owner],
+  );
+  try {
+    expect(await guest()).toEqual(empty);
+  } finally {
+    await db.admin.query(
+      `UPDATE access.account SET public_views=public_views || '{"collections":true}'::jsonb WHERE account_id=$1`,
+      [accounts.owner],
+    );
+  }
+  await json(
+    await request('PUT', entry, {
+      state: active.state,
+      revision: active.revision,
+      incarnationId: active.incarnationId,
+      audience: 'private',
+    }),
+  );
+  expect(await guest()).toEqual(empty);
+});
+
+test('a private record cannot create another audience page and a public cursor cannot change roles', async () => {
+  const book = await subject('A full page');
+  const path = '/v1/workAudience?role=planned&subjectId=' + book;
+  const read = async (suffix = '') =>
+    (await json(await request('GET', path + suffix, undefined, 'anonymous'))).groups[0];
+  const visible: string[] = [];
+  const add = (from: number, to: number) =>
+    seed(
+      db,
+      {
+        name: 'audience-page',
+        hotPartition: routeOf(accounts.owner)! >>> 4,
+        rows: ({ route }) => {
+          const id = newId(route);
+          const handle = 'reader_' + id;
+          const now = new Date().toISOString();
+          visible.push(id);
+          return {
+            'access.account': [{ route, account_id: id, kind: 'actor', state: 'active', transaction_id: id, handle }],
+            'access.handle_claim': [
+              {
+                route: createHash('sha256').update(handle).digest().readUInt16BE(0),
+                normalized_handle: handle,
+                account_id: id,
+                state: 'active',
+                transaction_id: id,
+              },
+            ],
+            'library.entry': [
+              {
+                route,
+                account_id: id,
+                subject_id: book,
+                state: 'planned',
+                audience: 'public',
+                revision: 1,
+                transaction_id: id,
+                incarnation_id: newId(route),
+                created_at: now,
+                updated_at: now,
+                activity_at: now,
+                library_profile_pin: {
+                  provenance: 'profile',
+                  releaseDigest: bundledDigest,
+                  acceptingType: 'schema:Book',
+                  profileId: 'book.reading',
+                },
+              },
+            ],
+          };
+        },
+      },
+      { from, to },
+      { maintenance: false },
+    );
+  await json(await request('PUT', '/v1/libraryEntries/' + book, { state: 'planned' }), 201);
+  await add(0, 20);
+  expect(await read()).toMatchObject({ count: 20, next: null });
+  await add(20, 21);
+  const first = await read();
+  expect(first.count).toBe(21);
+  expect(first.records).toHaveLength(20);
+  expect(first.next).toBeString();
+  const cursor = '&cursor=' + encodeURIComponent(first.next);
+  const last = await read(cursor);
+  expect(last.next).toBeNull();
+  expect([...first.records, ...last.records].map((person) => person.accountId)).toEqual(visible.sort());
+  expect((await request('GET', path.replace('planned', 'active') + cursor, undefined, 'anonymous')).status).toBe(400);
 });

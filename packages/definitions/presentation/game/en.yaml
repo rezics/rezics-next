@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to play'
+      in_progress: 'Currently playing'
+      completed: 'Played'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -63,9 +63,9 @@ libraryProfiles:
         owned: 'Owned'
   game.release:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to play'
+      in_progress: 'Currently playing'
+      completed: 'Played'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -86,9 +86,9 @@ libraryProfiles:
         owned: 'Owned'
   game.addon:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to play'
+      in_progress: 'Currently playing'
+      completed: 'Played'
       paused: 'Paused'
       dropped: 'Dropped'
     units:

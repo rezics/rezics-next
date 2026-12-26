@@ -273,6 +273,18 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     entries = page.entries;
     const initial = entries;
     expect(commonShelfStates(entries.slice(0, 2))).toEqual(options);
+    const game = {
+      subjectId: id(8),
+      subject: { id: id(8), type: 'schema:VideoGame' },
+      stateOptions: libraryStateOptions(definitions.release as unknown as Release, 'schema:VideoGame', 'en'),
+    };
+    expect(commonShelfStates([initial[0]!, game]).map(({ label }) => label.text)).toEqual([
+      'Planned',
+      'In progress',
+      'Completed',
+      'Paused',
+      'Dropped',
+    ]);
     expect(
       commonShelfStates([
         initial[0]!,

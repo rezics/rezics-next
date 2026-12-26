@@ -176,7 +176,7 @@ The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) pu
 out the triggering commit, runs publication on the GitHub runner and verifies the live commit and all six public
 catalogue indexes. Publication retries the live revision read while the new Worker version propagates. Runs publish
 one at a time. If several pushes arrive, a newer pending run can replace an older
-one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
+one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and static Worker packaging with `cf`.
 
 The full build retains the native Storybook output, including extraction diagnostics and each catalogue's
 `manifests/components.html`, in the local or CI cache under `.temp/storybook-artifacts/<identity>/site`.
@@ -250,11 +250,9 @@ and `bun run --cwd packages/vault wasm` before building the full catalogue. The 
 in the artifact identity, checks that identity before reuse and records the triggering commit in the published
 `build.json`.
 
-Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.
-Allow deployments to that environment from `dev`. Grant the account token **Individual Workers Editor** on
-`rezics-storybook`. CI deploys new versions with `--keep-routing` and verifies the existing custom domain.
-Wrangler reads the account ID from [`storybook.wrangler.jsonc`](../../apps/web/storybook.wrangler.jsonc).
-[Cloudflare Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/)
+Use the [static Worker release procedure](README.md#static-worker-releases) for credentials and routing.
+The [catalogue configuration](../../apps/web/.storybook/cloudflare.config.ts) targets `rezics-storybook`.
+The workflow publishes the version and verifies the existing domain.
 
 For a manual publication, run `bun run --cwd apps/web storybook:deploy` from the selected clean snapshot. The
 program builds, returns the archive, deploys and checks the live revision. Keep one publication process at a time

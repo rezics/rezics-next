@@ -8,6 +8,22 @@ a fresh source observation before returning. Membership grants no Subject access
 entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
 under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
 
+[`GET /v1/workAudience?subjectId=…`](../../../../docs/library-and-collections.md#public-statuses-on-a-work)
+uses the Collections read gate and returns a private, non-cacheable response even for an anonymous request.
+Omit `role` for both totals with up to three people each. Select `active` or `planned` for pages of twenty.
+A signed-in reader with personal Library access and `follow:list` can add `following=true` to a selected
+role. An explicit unfollow at the current target overrides a Follow at the original account agent. Only a
+current disclosed account binding supplies a Follow target. The cursor binds the work, type, role, filter,
+viewer and admission epoch. Full pages order by account ID, independent of preview priority.
+
+The partial `entry_public_work` index restricts reads to the exact Subject and accepting type. Resolve original
+state roles from verified release bodies in batches of four. Count and select from the same live entries,
+account eligibility, handle claims and Collections settings on the serving database. Each observation reads
+the distinct release digests and computes exact totals over that work's public entries. Only the page and
+one continuation witness supply account IDs to the caller. Hydrate at most twenty identities and recheck
+the population, Subject and private Follow admission
+before returning. The two-person preview below has a separate purpose and never supplies a total.
+
 `GET /v1/followedLibraryRecords?subjectId=…` returns a private, non-cacheable preview of
 [public states on one exact Subject](../../../../docs/library-and-collections.md#public-statuses-from-people-you-follow).
 It requires `personal_library` with `follow:list` and `collections` with `collection:read`. Take at most twenty

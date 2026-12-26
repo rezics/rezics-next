@@ -34,7 +34,7 @@ jobs:
           package-manager-cache: false
       - uses: ./.github/actions/setup-rezics-bun
       - name: Install locked handbook and deployment dependencies
-        run: bun install --frozen-lockfile --filter @rezics/handbook --filter @rezics/web
+        run: bun install --frozen-lockfile --filter @rezics/handbook
       - name: Build the product guide and search index
         working-directory: apps/handbook
         run: |
@@ -42,28 +42,31 @@ jobs:
           test -s dist/index.html
           test -s dist/pagefind/pagefind.js
           test -s dist/sitemap-index.xml
-      - name: Publish the handbook to Cloudflare Pages
+          test -s dist/404.html
+          test -s dist/_redirects
+      - name: Validate the static Worker without credentials
+        if: inputs.dry_run == true
+        run: bun scripts/publish-static-worker.ts handbook --dry-run
+      - name: Publish a version of the handbook Worker
         if: inputs.dry_run != true
-        working-directory: apps/handbook
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PROJECT: rezics-docs
-        shell: bash
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_TOKEN }}
         run: |
-          : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in the handbook environment}"
-          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in the handbook environment}"
-
-          # A different production branch would turn this release into a preview.
-          curl --fail --silent --show-error --max-time 30 \
-            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT" |
-            jq --exit-status --arg branch "$GITHUB_REF_NAME" '
-              if .success and .result.production_branch == $branch then true
-              else error("Expected a Pages project with production branch " + $branch)
-              end
-            ' >/dev/null
-
-          # Reuse the locked CLI without loading the website's Worker configuration.
-          ../web/node_modules/.bin/wrangler pages deploy dist \
-            --project-name "$PROJECT" --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing handbook account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing handbook Worker token}"
+          bun scripts/publish-static-worker.ts handbook --publish
+      - name: Verify the published handbook and search index
+        if: inputs.dry_run != true
+        working-directory: apps/handbook/dist
+        run: |
+          for attempt in {1..15}; do
+            if curl -fsS --max-time 15 https://docs.rezics.com/ | cmp -s index.html - &&
+               curl -fsS --max-time 15 https://docs.rezics.com/pagefind/pagefind-entry.json | cmp -s pagefind/pagefind-entry.json - &&
+               curl -fsS --max-time 15 https://docs.rezics.com/sitemap-index.xml | cmp -s sitemap-index.xml -; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The live handbook does not match the built files."
+          exit 1

@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '플레이하고 싶음'
+      in_progress: '플레이 중'
+      completed: '플레이함'
       paused: '일시 중지'
       dropped: '중단'
     units:
@@ -62,9 +62,9 @@ libraryProfiles:
         owned: '소장'
   game.release:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '플레이하고 싶음'
+      in_progress: '플레이 중'
+      completed: '플레이함'
       paused: '일시 중지'
       dropped: '중단'
     units:
@@ -84,9 +84,9 @@ libraryProfiles:
         owned: '소장'
   game.addon:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '플레이하고 싶음'
+      in_progress: '플레이 중'
+      completed: '플레이함'
       paused: '일시 중지'
       dropped: '중단'
     units:

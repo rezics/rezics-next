@@ -564,10 +564,22 @@ test('presentation homes are closed, mode-specific, English-required and bounded
 
 test('book anime game visual novel and recipe library profiles are configuration only', () => {
   const release = bundledRelease;
-  for (const [, , type, id, unit] of launchProfiles) {
+  const reading = ['Want to read', 'Currently reading', 'Read'];
+  const labelsByGroup = {
+    book: reading,
+    'visual-novel': reading,
+    game: ['Want to play', 'Currently playing', 'Played'],
+    anime: ['Want to watch', 'Currently watching', 'Watched'],
+    recipe: ['Want to make', 'Currently cooking', 'Made'],
+  };
+  for (const [group, , type, id, unit] of launchProfiles) {
     expect(referenceOf(release, type)).toEqual({ profileId: id });
     const p = profileOf(release, type)!;
-    expect(p).toEqual(compiledProfile(libraryProfile(id, unit)));
+    const expected = compiledProfile(libraryProfile(id, unit));
+    labelsByGroup[group].forEach((en, index) => {
+      expected.entryStateSet.states[index].labels = expect.objectContaining({ en });
+    });
+    expect(p).toEqual(expected);
     for (const labels of [
       ...p.entryStateSet.states.map((s: ProfileData) => s.labels),
       ...p.progress.allowed.flatMap((m: ProfileData) => m.units.map((u: ProfileData) => u.labels)),
