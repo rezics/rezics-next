@@ -3,12 +3,49 @@ import type { Instance, OpenSourceInstallation } from './index.ts';
 
 export const localGamePlugin = {
   id: 'local-game',
-  hostCommands: {},
-  desktopCommands: ['readLocalGameSettings', 'updateLocalGameSettings'],
+  hostCommands: {
+    'list-thunderstore-profiles': { input: 'none', description: 'List prepared local profiles by community and name.' },
+    'read-thunderstore-profile': {
+      input: 'json',
+      description: 'Inspect installed files and exact dependencies for a community and profile.',
+    },
+    'preview-thunderstore-play': {
+      input: 'json',
+      description: 'Review one installed game and selected mods, or return to the original game.',
+    },
+    'select-thunderstore-profile': {
+      input: 'json',
+      description: 'Approve the reviewed BepInEx setup for Play with its exact revision.',
+    },
+    'recover-thunderstore': {
+      input: 'text',
+      argument: 'instance-id',
+      description: 'Return verified BepInEx files after an interrupted session.',
+    },
+  },
+  desktopCommands: [
+    'readLocalGameSettings',
+    'updateLocalGameSettings',
+    'listThunderstoreProfiles',
+    'readThunderstoreProfile',
+    'checkThunderstoreProfile',
+    'chooseThunderstorePackages',
+    'chooseThunderstoreShare',
+    'readThunderstoreConfig',
+    'openThunderstorePackage',
+    'collectThunderstorePackages',
+    'previewThunderstoreProfile',
+    'saveThunderstoreProfile',
+    'exportThunderstoreProfile',
+    'previewThunderstorePlay',
+    'selectThunderstoreProfile',
+    'recoverThunderstore',
+    'discardThunderstoreDraft',
+  ],
   instanceKind: 'local',
   createsInstance: false,
   contributesLocalImport: false,
-  gamePanels: { overview: 'overview', settings: 'game' },
+  gamePanels: { overview: 'overview', thunderstore: 'game', settings: 'game' },
   libraryPanels: [],
   observesGameSessions: false,
 } as const;

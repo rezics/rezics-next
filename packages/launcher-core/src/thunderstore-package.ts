@@ -1,7 +1,7 @@
 import { isPortableFilename } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
-import { relative, resolve } from 'node:path';
+import { basename, relative, resolve } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { parse } from 'semver';
 import * as v from 'valibot';
@@ -11,9 +11,10 @@ import { readBounded } from './extensions/registry.ts';
 import { readZipEntry } from './zip-read.ts';
 
 const MiB = 1024 ** 2;
+export const packageBudget = () => ({ bytes: 512 * MiB, expanded: 512 * MiB, entries: 20_000 });
 const metadata = /^(?:manifest\.json|icon\.png|readme\.md|changelog\.md|license(?:\.md|\.txt)?)$/iu;
 const manifest = v.object({
-  name: v.string(),
+  name: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_]{1,128}$/u, 'Invalid Thunderstore package name.')),
   version_number: v.string(),
   website_url: v.string(),
   description: v.string(),
@@ -80,8 +81,9 @@ export class ThunderstorePaths {
 
 function targetPath(source: string, id: string, loaderRoot?: string) {
   if (loaderRoot !== undefined) {
-    if (!source.startsWith(loaderRoot + '/')) throw new Error(`${source} is outside the selected loader root.`);
-    const target = source.slice(loaderRoot.length + 1);
+    if (loaderRoot !== '.' && !source.startsWith(loaderRoot + '/'))
+      throw new Error(`${source} is outside the selected loader root.`);
+    const target = loaderRoot === '.' ? source : source.slice(loaderRoot.length + 1);
     if (target.toLowerCase() === 'doorstop_config.ini') return 'doorstop_config.ini';
     return target.replace(/^BepInEx\/config\//iu, 'BepInEx/config/');
   }
@@ -152,23 +154,49 @@ export async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBud
   }
 }
 
+function packageManifest(entries: Map<string, Buffer>, label: string) {
+  const data = entries.get('manifest.json');
+  if (!data || !entries.has('README.md') || !entries.has('icon.png')) {
+    throw new Error(`${label} needs manifest.json, README.md and icon.png at the ZIP root.`);
+  }
+  const info = v.parse(manifest, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)));
+  parsePin('Author-' + info.name + '-' + info.version_number);
+  for (const dependency of info.dependencies) parsePin(dependency);
+  return info;
+}
+
+// Namespace is not part of manifest.json. Never silently assign a publisher to a renamed download.
+export async function inspectPackage(file: string, budget: ReturnType<typeof packageBudget>, signal?: AbortSignal) {
+  const filename = basename(file);
+  const bytes = await readArchiveFile(file, Math.min(256 * MiB, budget.bytes));
+  budget.bytes -= bytes.length;
+  const entries = await readArchive(bytes, filename, budget, signal);
+  const { name, version_number: version, dependencies } = packageManifest(entries, filename);
+  const stem = filename.replace(/\.zip$/iu, '');
+  const suffix = '-' + name + '-' + version;
+  const candidate = stem.endsWith(suffix) ? stem.slice(0, -suffix.length) : '';
+  const namespace = /^[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,126}[A-Za-z0-9_])?$/u.test(candidate) ? candidate : '';
+  const loaderRoots = new Set<string>();
+  for (const path of entries.keys()) {
+    const match = /^(?:(.+)\/)?BepInEx\/core\/[^/]+\.dll$/iu.exec(path);
+    if (match) loaderRoots.add(match[1] ?? '.');
+  }
+  return { filename, name, version, dependencies, namespace, loaderRoots: [...loaderRoots], ...digest(bytes) };
+}
+
 export async function readThunderstorePackage(
   { pin, file, sha256, loaderRoot }: v.InferOutput<typeof packageSource>,
   budget: ArchiveBudget & { bytes: number },
   signal?: AbortSignal,
 ) {
   const { id, name, version } = parsePin(pin);
-  if (loaderRoot !== undefined) safeParts(loaderRoot);
+  if (loaderRoot !== undefined && loaderRoot !== '.') safeParts(loaderRoot);
   const bytes = await readArchiveFile(file, Math.min(256 * MiB, budget.bytes));
   budget.bytes -= bytes.length;
   const archive = digest(bytes);
   if (sha256 && sha256 !== archive.sha256) throw new Error(`SHA-256 mismatch for ${pin}.`);
   const entries = await readArchive(bytes, pin, budget, signal);
-  const data = entries.get('manifest.json');
-  if (!data || !entries.has('README.md') || !entries.has('icon.png')) {
-    throw new Error(`${pin} needs manifest.json, README.md and icon.png at the ZIP root.`);
-  }
-  const info = v.parse(manifest, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)));
+  const info = packageManifest(entries, pin);
   if (name !== info.name || version !== info.version_number) throw new Error(`Manifest identity differs from ${pin}.`);
   const files = [];
   for (const [source, data] of entries) {

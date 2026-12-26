@@ -36,6 +36,7 @@ import type { VisualNovelPresetsApi } from './visual-novel-presets.ts';
 export * from './visual-novel-presets.ts';
 import type { MinecraftOfflineApi, MinecraftSavedAccount, MinecraftPlayingAccount } from './minecraft-accounts.ts';
 export * from './local-game.ts';
+export * from './thunderstore.ts';
 export * from './library-import.ts';
 import type { LocalGameApi } from './local-game.ts';
 
@@ -282,6 +283,7 @@ export type ModrinthPackPreview = {
 };
 
 export type Instance = {
+  modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
   name: string;
@@ -564,12 +566,23 @@ export type LaunchIssue = {
     | 'installation'
     | 'mods'
     | 'modpack'
+    | 'thunderstore'
     | 'saves'
     | 'executable'
     | 'open-source-game'
     | 'crash'
     | 'unknown';
-  action: 'account' | 'settings' | 'presets' | 'mods' | 'packs' | 'repair' | 'open-source-repair' | 'saves' | 'none';
+  action:
+    | 'account'
+    | 'settings'
+    | 'presets'
+    | 'mods'
+    | 'packs'
+    | 'thunderstore'
+    | 'repair'
+    | 'open-source-repair'
+    | 'saves'
+    | 'none';
   summary: string;
 };
 
@@ -705,7 +718,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string): Promise<Session>;
+  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;

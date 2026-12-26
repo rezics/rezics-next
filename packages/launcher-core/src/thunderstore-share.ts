@@ -75,7 +75,7 @@ export async function readPortable(file: string, signal?: AbortSignal) {
   const packages = mods.map(({ name, version, bytes, sha256, dependencies, loaderRoot }) => {
     const pin = `${name}-${version.major}.${version.minor}.${version.patch}`;
     parsePin(pin);
-    if (loaderRoot !== undefined) new ThunderstorePaths().add(loaderRoot, pin, true);
+    if (loaderRoot !== undefined && loaderRoot !== '.') new ThunderstorePaths().add(loaderRoot, pin, true);
     return { pin, bytes, sha256, dependencies, loaderRoot };
   });
   if (new Set(mods.map((mod) => mod.name.toLowerCase())).size !== mods.length) {
@@ -114,10 +114,15 @@ export async function readPortable(file: string, signal?: AbortSignal) {
   return { info: { profileName, community, pins, packages, config, ...rezics, ...digest(bytes) }, files };
 }
 
+export function thunderstorePage(community: string, pin?: string) {
+  const url = 'https://thunderstore.io/c/' + v.parse(slug, community) + '/';
+  if (!pin) return url;
+  const { id, name } = parsePin(pin);
+  return url + 'p/' + id.slice(0, -(name.length + 1)) + '/' + name + '/';
+}
+
 export function requirements({ info }: Portable): ManualModRequirement[] {
   return info.packages.map(({ pin, bytes, sha256 }) => {
-    const { id, name } = parsePin(pin);
-    const namespace = id.slice(0, -(name.length + 1));
     const filename = pin + '.zip';
     return {
       id: pin,
@@ -125,7 +130,7 @@ export function requirements({ info }: Portable): ManualModRequirement[] {
       digest: sha256,
       size: bytes,
       ...(isPortableFilename(filename) && { filename }),
-      page: `https://thunderstore.io/c/${info.community}/p/${namespace}/${name}/`,
+      page: thunderstorePage(info.community, pin),
     };
   });
 }

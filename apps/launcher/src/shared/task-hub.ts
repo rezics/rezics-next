@@ -9,6 +9,9 @@ export const taskNames = {
   'game-install': 'Install open-source game',
   package: 'Install package',
   'mod-install': 'Install Minecraft mod',
+  'mod-verify': 'Check Thunderstore files',
+  'mod-profile': 'Create BepInEx profile',
+  'mod-setup': 'Change BepInEx setup',
 } as const;
 
 export type TaskKind = keyof typeof taskNames;

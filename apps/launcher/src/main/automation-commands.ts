@@ -20,6 +20,7 @@ import { workbenchCommands } from './workbench-automation';
 import type { OverlayBridge } from './overlay-bridge';
 import { gameFootprintsCommands } from './plugins/game-footprints';
 import { launchDiagnosticsCommands } from './plugins/launch-diagnostics-automation';
+import { thunderstoreCommands } from './plugins/thunderstore-automation';
 import { minecraftCommands } from './plugins/minecraft-automation';
 import { visualNovelCommands } from './plugins/visual-novel-automation';
 import {
@@ -80,7 +81,7 @@ const pluginCommands = {
   'visual-novel': visualNovelCommands,
   'launch-diagnostics': launchDiagnosticsCommands,
   'game-footprints': gameFootprintsCommands,
-  'local-game': {},
+  'local-game': thunderstoreCommands,
 } satisfies { [Id in BundledPluginId]: PluginAutomationHandlers<Id> };
 
 type PluginCommand = { [Id in BundledPluginId]: BundledHostCommand<Id> }[BundledPluginId];

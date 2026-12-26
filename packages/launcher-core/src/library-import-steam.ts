@@ -28,7 +28,7 @@ export function parseSteamManifest(contents: string, appId: string) {
     while (skip() !== '}') {
       const key = value().toLowerCase();
       const nested = skip() === '{';
-      if (depth === 0 && ['appid', 'name', 'installdir', 'stateflags'].includes(key)) {
+      if (depth === 0 && ['appid', 'name', 'installdir', 'stateflags', 'buildid'].includes(key)) {
         if (nested || fields.has(key)) throw new Error('Invalid Steam manifest.');
         fields.set(key, value());
       } else if (nested) object(depth + 1);
@@ -48,5 +48,5 @@ export function parseSteamManifest(contents: string, appId: string) {
   const flags = fields.get('stateflags');
   if (!flags || !/^\d{1,10}$/u.test(flags) || Number(flags) > 0xffffffff)
     throw new Error('Invalid Steam installation state.');
-  return { name, directory, installed: (Number(flags) & 4) !== 0 };
+  return { name, directory, buildId: fields.get('buildid'), installed: (Number(flags) & 4) !== 0 };
 }

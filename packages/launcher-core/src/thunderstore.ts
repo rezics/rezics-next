@@ -1,15 +1,32 @@
-import { lstat, mkdir, mkdtemp, opendir, realpath, writeFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { link, mkdir, mkdtemp, opendir, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import * as v from 'valibot';
-import { hashArtifactFile } from './artifact.ts';
+import {
+  directoryId,
+  listProfiles,
+  profileReceipt,
+  readProfile,
+  treeFiles,
+  type ProfileKey,
+} from './thunderstore-storage.ts';
+import { randomUUID } from 'node:crypto';
+import { pathOverlaps } from './instances.ts';
 import { ManualModAcquisition } from './manual-mod-acquisition.ts';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
-import { identityOf, importInfo } from './extensions/mod-files.ts';
+import { importInfo } from './extensions/mod-files.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
 import { fileInfo, reclaimLocalTree } from './storage.ts';
-import { digest, packageSource, parsePin, readThunderstorePackage, ThunderstorePaths } from './thunderstore-package.ts';
 import {
-  type FileDigest,
+  digest,
+  inspectPackage,
+  packageBudget,
+  packageSource,
+  parsePin,
+  readArchiveFile,
+  readThunderstorePackage,
+  ThunderstorePaths,
+} from './thunderstore-package.ts';
+import {
   type Portable,
   portableProfile,
   readPortable,
@@ -51,14 +68,6 @@ type OverlayFile = {
 };
 const stale = 'The Thunderstore request, inputs or profile folder changed. Review the profile again.';
 
-async function directoryId(folder: string) {
-  const info = await lstat(folder, { bigint: true });
-  if (!info.isDirectory() || relative(folder, await realpath(folder))) {
-    throw new Error('Choose a Thunderstore profile folder without links.');
-  }
-  return identityOf(info);
-}
-
 async function location(root: string, { community, profile }: ThunderstoreRequest) {
   const parent = join(root, 'thunderstore');
   const folder = join(parent, community);
@@ -81,7 +90,7 @@ async function resolvePackages(
 ) {
   const sources = new Map(archives.map((source) => [source.pin, source]));
   if (sources.size !== archives.length) throw new Error('Provide each Thunderstore archive pin once.');
-  const budget = { bytes: 512 * 1024 ** 2, expanded: 512 * 1024 ** 2, entries: 20_000 };
+  const budget = packageBudget();
   const paths = new ThunderstorePaths();
   const files = new Map<string, OverlayFile>();
   const records: Awaited<ReturnType<typeof readThunderstorePackage>>['record'][] = [];
@@ -233,42 +242,11 @@ async function plan(root: string, queue: ManualModAcquisition, request: Thunders
 }
 
 const checkRequest = v.strictObject({ community: slug, profile: slug, packages: v.optional(packages) });
-const saved = v.object({
-  community: slug,
-  profile: slug,
-  overlaySha256: sha256,
-  portable: v.object({ sha256 }),
-});
-
-async function installedDigest(directory: string, signal?: AbortSignal) {
-  const files: FileDigest[] = [];
-  const paths = new ThunderstorePaths();
-  let remaining = 544 * 1024 ** 2;
-  let entries = 0;
-  async function visit(folder: string, prefix: string) {
-    await directoryId(folder);
-    for await (const entry of await opendir(folder)) {
-      signal?.throwIfAborted();
-      if (++entries > 22_048 * 16) throw new Error('The installed tree exceeds the profile entry limit.');
-      const path = prefix + entry.name;
-      const source = join(folder, entry.name);
-      paths.add(path, 'installed profile', entry.isDirectory());
-      if (entry.isDirectory()) {
-        await visit(source, path + '/');
-        continue;
-      }
-      const info = await importInfo(source);
-      if (info?.links !== 1 || files.length >= 22_048 || info.bytes > remaining)
-        throw new Error('An installed file is linked or exceeds the size limit.');
-      remaining -= info.bytes;
-      const sha256 = await hashArtifactFile(source, info.bytes, 'sha256', signal);
-      if (!sha256) throw new Error('A profile file changed while reading it.');
-      files.push({ path, bytes: info.bytes, sha256 });
-    }
-  }
-  await visit(join(directory, 'overlay'), '');
-  return treeDigest(files);
-}
+export type ProfileOperation = {
+  signal: AbortSignal;
+  progress(completed: number, total: number): void;
+  commit(): void;
+};
 
 export class ThunderstoreProfiles {
   constructor(
@@ -276,6 +254,25 @@ export class ThunderstoreProfiles {
     private readonly linuxRename?: LinuxDirectoryRename,
     private readonly queue = new ManualModAcquisition(root),
   ) {}
+
+  list() {
+    return listProfiles(this.root);
+  }
+
+  read(key: ProfileKey, signal?: AbortSignal) {
+    return readProfile(this.root, key, signal);
+  }
+
+  async inspectPackages(paths: string[], signal?: AbortSignal) {
+    if (!paths.length || paths.length > 256) throw new Error('Choose between 1 and 256 Thunderstore archives.');
+    const budget = packageBudget();
+    const archives = [];
+    for (const path of paths) {
+      signal?.throwIfAborted();
+      archives.push(await inspectPackage(path, budget, signal));
+    }
+    return archives;
+  }
 
   async inspect(file: string, showConfig?: string, signal?: AbortSignal) {
     const { info, files } = await readPortable(file, signal);
@@ -286,27 +283,39 @@ export class ThunderstoreProfiles {
     return { ...info, text };
   }
 
-  async acquire(file: string, signal?: AbortSignal) {
+  async export(key: ProfileKey, expected: string, destination: string, signal?: AbortSignal) {
+    if (destination !== resolve(destination) || !/\.r2z$/iu.test(destination) || pathOverlaps(this.root, destination))
+      throw new Error('Choose a new .r2z file outside Launcher data.');
+    const parent = dirname(destination);
+    const folder = await directoryId(parent);
+    const { directory, portable } = await this.read(key, signal);
+    const archive = await readArchiveFile(join(directory, 'profile.r2z'), 16 * 1024 ** 2);
+    if (portable.sha256 !== expected || digest(archive).sha256 !== expected)
+      throw new Error('The shared profile changed. Review the export again.');
+    const stage = join(parent, '.rezics-' + randomUUID() + '.tmp');
+    try {
+      await writeFile(stage, archive, { flag: 'wx', mode: 0o600, flush: true, signal });
+      if ((await directoryId(parent)) !== folder || (await fileInfo(destination)))
+        throw new Error('Choose a new file. The destination changed or already exists.');
+      signal?.throwIfAborted();
+      await link(stage, destination);
+    } finally {
+      if ((await directoryId(parent)) === folder) await unlink(stage).catch(() => {});
+    }
+  }
+
+  async acquire(file: string, signal?: AbortSignal, expected?: string) {
     const incoming = await readPortable(file, signal);
+    if (expected && incoming.info.sha256 !== expected) throw new Error('The shared profile changed. Choose it again.');
     return this.queue.begin(requirements(incoming), signal);
   }
 
   async check(request: v.InferOutput<typeof checkRequest>, signal?: AbortSignal) {
     const { community, profile, packages } = v.parse(checkRequest, request);
-    let directory = this.root;
-    for (const name of ['thunderstore', community, profile]) {
-      directory = join(directory, name);
-      await directoryId(directory);
-    }
-    const lock = v.parse(
-      saved,
-      JSON.parse((await readBounded(join(directory, 'lock.json'), 64 * 1024 ** 2)).toString()),
-    );
-    if (lock.profile !== profile || lock.community !== community)
-      throw new Error('The profile receipt belongs elsewhere.');
+    const { directory, lock } = await profileReceipt(this.root, { community, profile });
     const unavailable: { scope: 'overlay' | 'rebuild'; reason: string }[] = [];
     try {
-      if ((await installedDigest(directory, signal)) !== lock.overlaySha256)
+      if (treeDigest(await treeFiles(join(directory, 'overlay'), signal)) !== lock.overlaySha256)
         throw new Error('The installed tree differs from the reviewed profile.');
     } catch (error) {
       signal?.throwIfAborted();
@@ -346,7 +355,7 @@ export class ThunderstoreProfiles {
     return (await plan(this.root, this.queue, request, signal)).review;
   }
 
-  async apply(request: ThunderstoreRequest, revision: string, signal?: AbortSignal) {
+  async apply(request: ThunderstoreRequest, revision: string, signal?: AbortSignal, operation?: ProfileOperation) {
     const { target, input, review, lock, output, portable } = await plan(this.root, this.queue, request, signal);
     if (revision !== review.revision) throw new Error(stale);
     signal?.throwIfAborted();
@@ -362,11 +371,13 @@ export class ThunderstoreProfiles {
     const stageId = await directoryId(stage);
     const options = { flag: 'wx', mode: 0o600, flush: true, signal };
     try {
+      let count = 0;
       for (const file of output) {
         signal?.throwIfAborted();
         const destination = join(stage, 'overlay', file.path);
         await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
         await writeFile(destination, file.data, options);
+        operation?.progress(++count, output.length);
       }
       await writeFile(join(stage, 'profile.r2z'), portable, options);
       await writeFile(join(stage, 'lock.json'), JSON.stringify(lock, null, 2), options);
@@ -374,6 +385,7 @@ export class ThunderstoreProfiles {
       if (identities.join() !== current.identities.join() || stageId !== (await directoryId(stage)))
         throw new Error(stale);
       signal?.throwIfAborted();
+      operation?.commit();
       await moveDirectoryIfVacant(stage, target.directory, this.linuxRename);
       return review;
     } catch (error) {

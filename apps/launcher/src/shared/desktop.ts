@@ -95,7 +95,10 @@ import type { MinecraftJarDesktopApi } from '@rezics/launcher-contract';
 import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from '@rezics/launcher-contract';
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
+import type { ThunderstoreApi } from './thunderstore';
+
 export type DesktopApi = CreativeToolsApi &
+  ThunderstoreApi &
   WorkbenchDesktopApi &
   ProtectedGameDesktopApi &
   CloudBridge &

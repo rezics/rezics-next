@@ -8,6 +8,7 @@ import * as v from 'valibot';
 import { pendingModChanges } from './extensions/mod-files.ts';
 import type { StoredInstance } from './instances.ts';
 import { LaunchFailure, launchIssues } from './launch-issues.ts';
+import { sessionFile } from './thunderstore-deployment.ts';
 import { steamBuild, steamLocation } from './steam-installation.ts';
 import { checkLocalDirectory, fileInfo, isMissing, storagePath, writeJson } from './storage.ts';
 
@@ -140,6 +141,7 @@ export class InstallationLocks {
     const restore = join(this.profile, 'instances', claim.id, 'restore-journal.json');
     const pending =
       (await fileInfo(restore).then(Boolean, () => true)) ||
+      (await fileInfo(sessionFile(dirname(restore))).then(Boolean, () => true)) ||
       (await pendingModChanges(this.profile).then(
         (changes) => changes.has(claim.id),
         () => true,

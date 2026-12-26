@@ -24,6 +24,7 @@ import { createRezicsDevice, type DeviceOptions } from './rezics-device';
 import { createRezicsShelf } from './rezics-shelf';
 import { protectedGameDesktop } from './protected-game';
 import { localGameDesktop } from './plugins/local-game';
+import { thunderstoreDesktop } from './plugins/thunderstore';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
 import { createPackageInstallations } from './package-installations';
@@ -72,11 +73,15 @@ export function createDesktopRpc(
     if (contents && !contents.isDestroyed()) contents.send(packageInstallProgressChannel, attemptId, progress);
   });
 
-  async function pick(options: Electron.OpenDialogOptions) {
+  async function choose(options: Electron.OpenDialogOptions) {
     const window = getWindow();
-    if (!window) return null;
+    if (!window) return [];
     const result = await dialog.showOpenDialog(window, options);
-    return result.canceled ? null : (result.filePaths[0] ?? null);
+    return result.canceled || window !== getWindow() || window.isDestroyed() ? [] : result.filePaths;
+  }
+
+  async function pick(options: Electron.OpenDialogOptions) {
+    return (await choose(options))[0] ?? null;
   }
 
   const savePath: PickSavePath = async (options) => {
@@ -151,7 +156,7 @@ export function createDesktopRpc(
     authorize: device.authorize,
     changed: publishInstalled,
   });
-  const protectedGame = protectedGameDesktop(core, async (message, detail, accept) => {
+  async function approve(message: string, detail: string, accept: string) {
     const window = getWindow();
     if (!window || window.isDestroyed() || !window.isVisible()) return false;
     const { response } = await dialog.showMessageBox(window, {
@@ -163,7 +168,16 @@ export function createDesktopRpc(
       detail,
     });
     return response === 1 && window === getWindow() && !window.isDestroyed() && window.isVisible();
-  });
+  }
+  const protectedGame = protectedGameDesktop(core, approve);
+  const profiles = thunderstoreDesktop(
+    { core, tasks },
+    choose,
+    savePath,
+    approve,
+    (url) => shell.openExternal(url),
+    publishInstalled,
+  );
   let toolRequest = 0;
   let platformSearch: AbortController | undefined;
   const host: HostRpcHandlers = {
@@ -226,7 +240,9 @@ export function createDesktopRpc(
       return core.launch(
         text(id),
         mode,
-        setupRevision === undefined ? undefined : reviewRevision(setupRevision, 'launch setup'),
+        setupRevision === undefined || setupRevision === null
+          ? setupRevision
+          : reviewRevision(setupRevision, 'launch setup'),
       );
     },
     stopGame: (id) => core.stopGame(text(id)),
@@ -382,7 +398,13 @@ export function createDesktopRpc(
     },
   };
   const plugins: DesktopPluginEntries = {
-    'local-game': localGameDesktop(core, chosen, () => selected.clear(), publishInstalled),
+    'local-game': {
+      handlers: {
+        ...localGameDesktop(core, chosen, () => selected.clear(), publishInstalled).handlers,
+        ...profiles.handlers,
+      },
+      abandonRendererRequests: profiles.abandonRendererRequests,
+    },
     minecraft: {
       handlers: minecraftDesktop(
         core,

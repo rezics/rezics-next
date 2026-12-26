@@ -1,6 +1,6 @@
 import { localGameSettingsPatch, type LocalGameApi } from '@rezics/launcher-contract';
 import type { Picker } from '../../shared/desktop';
-import type { DesktopPluginEntries } from '../rpc-types';
+import type { DesktopRpcHandlers } from '../rpc-types';
 import { text } from '../rpc-values';
 
 export function localGameDesktop(
@@ -8,7 +8,7 @@ export function localGameDesktop(
   chosen: (value: unknown, field: Picker) => string,
   clearPaths: () => void,
   publishInstalled: () => void,
-): DesktopPluginEntries['local-game'] {
+): { handlers: Pick<DesktopRpcHandlers, keyof LocalGameApi> } {
   return {
     handlers: {
       readLocalGameSettings: (id) => core.readLocalGameSettings(text(id)),
