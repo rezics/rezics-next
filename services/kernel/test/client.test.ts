@@ -153,6 +153,18 @@ test('client generation refuses declarations importing a service workspace and n
         'Client declaration access/fixture.d.ts imports service package @fixture/service',
       );
     }
+    expect(() =>
+      assertNoServiceImports(
+        new Map([['http/route.d.ts', "export type Body = import('@fixture/orm/types').Body;"]]),
+        root,
+      ),
+    ).toThrow('undeclared client dependency @fixture/orm');
+    expect(() =>
+      assertNoServiceImports(
+        new Map([['http/route.d.ts', "export type Body = import('../../external.ts').Body;"]]),
+        root,
+      ),
+    ).toThrow('outside the SDK model tree');
     for (const specifier of ['pg', 'reylo', '@dbos-inc/dbos-sdk', './read.sql.d.ts', '/tmp/node_modules/pg']) {
       expect(() =>
         assertNoServiceImports(

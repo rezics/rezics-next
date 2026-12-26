@@ -58,6 +58,7 @@ function declarationSpecifiers(content: string): string[] {
 
 /** Service source must never become a client's transitive compiler input. */
 export function assertNoServiceImports(declarations: Map<string, string>, root = ROOT): void {
+  const client = JSON.parse(readFileSync(resolve(ROOT, 'packages/client/package.json'), 'utf8'));
   const services = new Set<string>();
   for (const entry of readdirSync(resolve(root, 'services'), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -77,6 +78,13 @@ export function assertNoServiceImports(declarations: Map<string, string>, root =
         throw new Error(`Client declaration ${file} imports server dependency ${bare}`);
       if (services.has(packageName))
         throw new Error(`Client declaration ${file} imports service package ${packageName}`);
+      if (bare.startsWith('.')) {
+        const target = relative(CLIENT_DECLARATIONS, resolve(CLIENT_DECLARATIONS, dirname(file), bare));
+        if (target === '..' || target.startsWith('..' + sep))
+          throw new Error(`Client declaration ${file} imports outside the SDK model tree: ${bare}`);
+      } else if (!Object.hasOwn(client.dependencies, packageName)) {
+        throw new Error(`Client declaration ${file} imports undeclared client dependency ${packageName}`);
+      }
     }
   }
 }

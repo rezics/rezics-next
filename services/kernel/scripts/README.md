@@ -37,8 +37,9 @@ inodes, symlink refusal, source binding and digests remain required independentl
 It reads request fields and successful response types from Eden, pairs each numeric error status with the
 operation's published problem codes and resolves extension types from their owning response. Named data
 types are followed by symbol. Add further public type exports in [models.ts](../../../packages/client/src/models.ts).
-A missing mount, model or extension stops generation. SQL, database clients, workflow engines and service
-packages stay outside the installed client. A source module can contain a data type and a database function
+Generation rejects missing mounts, models or extensions, paths outside the model tree and external imports
+absent from the client's dependencies. SQL, database clients, workflow engines and service packages stay
+outside the installed client. A source module can contain a data type and a database function
 without publishing the function. Keep portable model definitions as type aliases.
 
 The runtime entries are separate. `CLIENT_RUNTIME_ENTRIES` copies each listed schema or validator and
