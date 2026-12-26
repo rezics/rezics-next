@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "載入前面的內容",
   "feeds_reading_refresh": "重新整理動態",
   "feeds_reading_return": "回到上次閱讀位置",
+  "feeds_reading_saved_places": "已儲存 {count} 個閱讀位置",
+  "feeds_reading_skip_place": "關閉這個閱讀位置",
   "feeds_releases": "新發行",
   "feeds_required": "請為每種來源至少選擇一類動態。",
   "feeds_reset": "還原預設",

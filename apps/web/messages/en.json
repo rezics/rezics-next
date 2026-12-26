@@ -4929,6 +4929,8 @@
   "feeds_reading_previous": "Load previous items",
   "feeds_reading_refresh": "Refresh feed",
   "feeds_reading_return": "Back to my place",
+  "feeds_reading_saved_places": "{count} saved places",
+  "feeds_reading_skip_place": "Dismiss this place",
   "feeds_releases": "Releases",
   "feeds_required": "Choose at least one activity for each source.",
   "feeds_reset": "Restore preset",
