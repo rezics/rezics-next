@@ -26,6 +26,7 @@ import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts';
+import { prepareFeedRecommendations } from './feed-recommendations.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
@@ -850,6 +851,17 @@ export function createNativeFeedPorts(
           finish: async (current) =>
             (await advice.finish(current as Parameters<typeof advice.finish>[0])) as FeedItem[],
         };
+      },
+      prepareRecommendations(items, actor, languages, deadline) {
+        return prepareFeedRecommendations(
+          deps,
+          capabilities,
+          items,
+          asPlatformActor(actor, liveActor()),
+          languages,
+          deadline,
+          (error) => sourceState(error, capabilities),
+        );
       },
       async subjectReactions(items, actor, deadline) {
         const subjectLanes = new Set(

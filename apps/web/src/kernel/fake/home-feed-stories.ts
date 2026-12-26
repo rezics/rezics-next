@@ -7,7 +7,18 @@ import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-f
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-interface';
 import { bookStoryEntry } from './book-showcase';
-import { book, bookLong, bookShort, bookCover, bookSubjects, bookSummary } from '../fixtures/book-showcase';
+import {
+  atlasIntroductionFor,
+  book,
+  bookAuthor,
+  bookCoauthor,
+  bookLong,
+  bookShort,
+  bookCover,
+  bookSubjects,
+  bookSummary,
+} from '../fixtures/book-showcase';
+import { atlasAboutBody, atlasAboutChinese, atlasLandscapeCover } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
@@ -29,6 +40,7 @@ export type HomeFeedStory =
   | 'mixed'
   | 'continuous'
   | 'reading'
+  | 'portrait-reading'
   | 'long-reading'
   | 'reading-repeated'
   | 'reading-group'
@@ -74,6 +86,7 @@ function readingFixture(story: HomeFeedStory) {
   return (
     story === 'continuous' ||
     story === 'reading' ||
+    story === 'portrait-reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
     story === 'reading-group' ||
@@ -222,7 +235,23 @@ function readingPage(
     };
   };
   function work(id: string): FeedItem {
-    const { cover, ...summary } = bookSummary(id, locale);
+    const { cover: portrait, ...summary } = bookSummary(id, locale);
+    const cover = id === book.id && state !== 'portrait-reading' ? atlasLandscapeCover : portrait;
+    const authors = (id === bookShort.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(({ id }) => ({
+      id,
+      label: bookSummary(id, locale).label,
+    }));
+    const about =
+      id === book.id
+        ? {
+            language: locale.startsWith('zh') ? 'zh-Hans' : 'en',
+            text: documentText(locale.startsWith('zh') ? atlasAboutChinese : atlasAboutBody)
+              .trim()
+              .split('\n')[0]!
+              .slice(0, 160),
+            revision: atlasIntroductionFor(locale),
+          }
+        : undefined;
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
@@ -230,6 +259,8 @@ function readingPage(
       key: { owner: 'semantic', kind: summary.type, route: Number.parseInt(id.slice(24, 28), 16), id },
       summary: {
         ...summary,
+        authors,
+        ...(about ? { about } : {}),
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
       },

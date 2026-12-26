@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT, pickLanguage } from '@rezics/composition';
-import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
+import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import type { SubjectPageData } from '../features/pages/page-model';
 import { subjectCatalogueTagDefinitions } from '../features/pages/subject-catalogue-metadata';
 import { originalLanguage } from './language';
@@ -30,22 +30,13 @@ export function subjectIntroduction(
     !property.multivalued
   )
     return;
-  const translations = new Map<string, NonNullable<ReturnType<typeof aboutPostStatement>> & { candidate: string }>();
-  for (const row of rows) {
-    if (row?.rank === 'deprecated') continue;
-    const target = aboutPostStatement(row);
-    if (
-      !target ||
-      !row.id ||
-      (row.rank !== 'preferred' && row.rank !== 'normal') ||
-      row.property?.id !== slot ||
-      row.property.data_type !== 'monolingualtext' ||
-      translations.size >= 32 ||
-      translations.has(target.language)
-    )
-      return;
-    translations.set(target.language, { ...target, candidate: row.id });
-  }
+  const translations = aboutTranslations(
+    rows.map((row) => ({
+      candidate: row?.property?.id === slot && row.property.data_type === 'monolingualtext' ? row.id : null,
+      statement: row,
+    })),
+  );
+  if (!translations) return;
   const language = requestedLanguage ?? pickLanguage(translations.keys(), locale, originalLanguage(subject));
   const target = language && translations.get(language);
   if (!target) return;

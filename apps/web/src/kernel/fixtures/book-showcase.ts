@@ -558,12 +558,17 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
 }
 export const atlasEditorial = { postId: bookId(2150), revisionId: bookId(2151) };
 export const atlasIntroduction = { postId: bookId(2120), revisionId: bookId(2140) };
-primary.statements['rezics:aboutPost'] = [
-  bookStatement('rezics:aboutPost', {
-    language: 'en',
-    text: `/posts/${atlasIntroduction.postId}/revisions/${atlasIntroduction.revisionId}`,
-  }),
-];
+export const atlasIntroductionChinese = { postId: bookId(2121), revisionId: bookId(2142) };
+export function atlasIntroductionFor(locale: string) {
+  return locale.startsWith('zh') ? atlasIntroductionChinese : atlasIntroduction;
+}
+primary.statements['rezics:aboutPost'] = ['en', 'zh-Hans'].map((language) => {
+  const { postId, revisionId } = atlasIntroductionFor(language);
+  return bookStatement('rezics:aboutPost', {
+    language,
+    text: `/posts/${postId}/revisions/${revisionId}`,
+  });
+});
 
 export function bookSubjectRead(
   id: string,

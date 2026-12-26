@@ -5,7 +5,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { ReadingHome } from './reading-home';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
+import { book, bookAuthor, bookCoauthor, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
@@ -342,6 +342,46 @@ export const SignedOut: Story = {
     await expect(within(row).queryByRole('link', { name: credit.via.name })).toBeNull();
     await expect(canvas.queryByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
+  },
+};
+
+export const PortraitRecommendation: Story = {
+  name: 'Work recommendation with a portrait cover',
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="portrait-reading" />,
+};
+
+export const ReadRecommendation: Story = {
+  name: 'Interaction · read the selected introduction before the cover',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
+  play: async (context) => {
+    await pageReady(context);
+    const locale = getLocale();
+    const heading = await within(context.canvasElement).findByRole('heading', {
+      name: bookSummary(book.id, locale).label.value,
+    });
+    const row = heading.closest('li')!;
+    const scope = within(row);
+    for (const author of [bookAuthor, bookCoauthor]) {
+      const link = scope.getByRole('link', { name: bookSummary(author.id, locale).label.value });
+      await expect(link).toHaveAttribute('href', expect.stringContaining(author.id));
+    }
+    const toggle = row.querySelector<HTMLElement>('[data-slot="content-preview-disclosure"] summary')!;
+    const image = row.querySelector('[data-content-item-slot="preview"] [data-ratio]')!;
+    await expect(toggle.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const preview = row.querySelector('[data-feed-card-preview]')!;
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      await scope.findByText(locale.startsWith('zh') ? '最后一道折痕' : 'The last fold', {}, { timeout: 15000 }),
+    ).toBeVisible();
+    await expect(preview).not.toBeVisible();
+    await expect(row).not.toHaveTextContent('A guide to the harbour');
+    await expect(row).not.toHaveTextContent('A new map of the east quay');
+    await expect(toggle).toHaveFocus();
+    await userEvent.keyboard(' ');
+    await expect(preview).toBeVisible();
+    await expect(toggle).toHaveFocus();
   },
 };
 

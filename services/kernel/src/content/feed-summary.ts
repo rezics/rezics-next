@@ -25,6 +25,27 @@ export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): st
   return boundedText(documentTextWithoutSpoilers(entry.body));
 }
 
+/** The same spoiler-free Post text powers the collapsed state. Only a plain paragraph can be complete here. */
+export function feedIntroduction(
+  body: DocumentSnapshot,
+  pin: { language: string; postId: string; revisionId: string },
+) {
+  const source = documentTextWithoutSpoilers(body);
+  const text = boundedText(source.trim().split('\n', 1)[0] ?? '');
+  if (!text) return;
+  const first = body.doc.content?.[0];
+  const complete =
+    body.doc.content?.length === 1 &&
+    first?.type === 'paragraph' &&
+    first.content?.every((node) => node.type === 'text' && !node.marks?.length) &&
+    source.trim() === text;
+  return {
+    language: pin.language,
+    text,
+    ...(complete ? {} : { revision: { postId: pin.postId, revisionId: pin.revisionId } }),
+  };
+}
+
 /** A card's language and disclosure apply to the whole native document, even beyond the excerpt. */
 export function feedPresentation(body: DocumentSnapshot) {
   const pending: DocumentNode[] = [body.doc];

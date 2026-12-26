@@ -99,6 +99,8 @@ export type ContentItemProps = ContentItemElement & {
   /** Facts that describe this item or the reader's relationship to it, such as progress or a personal score. */
   metadata?: ReactNode;
   preview?: ReactNode;
+  /** A portrait can introduce the title alone, leaving the full row for reading below it. */
+  previewPlacement?: 'body' | 'below';
   /** Feedback and state associated with the controls in the rail. */
   state?: ReactNode;
   actions?: ReactNode;
@@ -128,6 +130,7 @@ export function ContentItem({
   context,
   metadata,
   preview,
+  previewPlacement,
   state,
   actions,
   railPlacement = 'responsive',
@@ -139,7 +142,20 @@ export function ContentItem({
 }: ContentItemProps) {
   const titleId = useId();
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
-  const fullWidthRail = hasRail && railPlacement === 'below' && hasSlot(visual);
+  const widePreview = previewPlacement === 'below' && hasSlot(visual);
+  const fullWidthRail = (widePreview || (hasRail && railPlacement === 'below')) && hasSlot(visual);
+  const previewSlot = hasSlot(preview) && (
+    <div
+      data-content-item-slot="preview"
+      className={cn(
+        'min-w-0 text-sm leading-relaxed empty:hidden',
+        widePreview ? 'col-span-full' : 'mt-2',
+        independentControlsClassName,
+      )}
+    >
+      {preview}
+    </div>
+  );
   const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
 
   // Keep the preview trigger over positioned artwork but below independent controls.
@@ -184,7 +200,7 @@ export function ContentItem({
             'grid grid-cols-[minmax(0,1fr)_fit-content(40%)] items-start gap-x-3 sm:gap-x-4',
         )}
       >
-        <div className="min-w-0 wrap-anywhere">
+        <div className={cn('min-w-0 wrap-anywhere', widePreview && 'self-center')}>
           {hasSlot(context) && (
             <div
               data-content-item-slot="context"
@@ -219,15 +235,9 @@ export function ContentItem({
               {metadata}
             </div>
           )}
-          {hasSlot(preview) && (
-            <div
-              data-content-item-slot="preview"
-              className={cn('mt-2 min-w-0 text-sm leading-relaxed empty:hidden', independentControlsClassName)}
-            >
-              {preview}
-            </div>
-          )}
+          {!widePreview && previewSlot}
         </div>
+        {widePreview && previewSlot}
         {hasRail && (
           <div
             className={cn(

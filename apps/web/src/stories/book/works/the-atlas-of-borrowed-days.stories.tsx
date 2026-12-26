@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
-  atlasIntroduction,
+  atlasIntroductionFor,
   book,
   bookAuthor,
   bookCoauthor,
@@ -82,7 +82,9 @@ async function pinnedArticle({ canvasElement }: Context) {
   await waitFor(
     () => {
       const article = canvasElement.querySelector('[data-slot="about-post"]');
-      expect(article).toHaveTextContent('the harbour clock strikes thirteen');
+      expect(article).toHaveTextContent(
+        getLocale().startsWith('zh') ? '港口的钟都会敲十三下' : 'the harbour clock strikes thirteen',
+      );
       expect(article).not.toHaveTextContent('A new map of the east quay');
     },
     { timeout: 15000 },
@@ -140,6 +142,8 @@ export const IntroductionSections: Story = {
   play: async (context) => {
     await bookReady(context);
     const article = await pinnedArticle(context);
+    const atlasIntroduction = atlasIntroductionFor(getLocale());
+    const lastSection = getLocale().startsWith('zh') ? '最后一道折痕' : 'The last fold';
     const details = article.getByRole('button', { name: m.conversation_post_details() });
     await userEvent.click(details);
     await expect(article.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
@@ -150,11 +154,11 @@ export const IntroductionSections: Story = {
     await expect(details).toHaveFocus();
     const title = m.book_reader_outline();
     const outline = within(article.getByRole('navigation', { name: title }));
-    await expect(outline.queryByRole('button', { name: 'The last fold' })).toBeNull();
+    await expect(outline.queryByRole('button', { name: lastSection })).toBeNull();
     await userEvent.click(outline.getByRole('button', { name: m.book_reader_expand_outline() }));
-    const last = outline.getByRole('button', { name: 'The last fold' });
+    const last = outline.getByRole('button', { name: lastSection });
     await userEvent.click(last);
-    await expect(article.getByRole('heading', { name: /The last fold/ })).toHaveFocus();
+    await expect(article.getByRole('heading', { name: new RegExp(lastSection) })).toHaveFocus();
     await userEvent.tab();
     await expect(article.getByRole('button', { name: m.post_sections_return() })).toHaveFocus();
     await userEvent.keyboard('{Enter}');

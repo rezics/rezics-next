@@ -24,6 +24,7 @@ import {
 } from '../library/adapters/index.ts';
 import { librarySemanticObservations } from '../library/semantic-observation.ts';
 import { readFollowDiscovery } from '../library/follow-discovery.ts';
+import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import { createPublicSummaryAdapter } from '../semantic/adapters/public-summary.ts';
 import { readAccountDiscoverySummaries } from '../access/account-discovery-source.ts';
 import { admitGroup, PlatformClosedError } from '../access/gates/admission.ts';
@@ -58,6 +59,7 @@ export function composeContentFeed(): FeedProducerCapabilities {
   };
   return bindFeedCapabilities({
     enrichment,
+    prepareListPresentationFacts,
     prepareContentContext(dependencies, references, context, languages, options) {
       return prepareFeedContentContext(dependencies, enrichment, references, context, languages, options);
     },

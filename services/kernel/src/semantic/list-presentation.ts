@@ -34,12 +34,14 @@ import type {
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
   CopyWorkSearchEvidencePort,
+  WorkIntroduction,
 } from './copy-work-reader-port.ts';
 import {
   createListWorkPlanner,
   prepareListWorkContext,
   listWorkTargets,
   finishListWorkContext,
+  workIntroduction,
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
@@ -403,7 +405,7 @@ async function observeSubjects(
           const plan = workPlan?.(header.type);
           return [
             ...new Set([
-              ...(type.listPresentation?.keyFacts ?? []),
+              ...(plan?.introduction ?? type.listPresentation?.keyFacts ?? []),
               ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
             ]),
           ].map((property) => ({
@@ -777,7 +779,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
 async function readListOpening(
   deps: Dependencies,
   valid: string[],
-  workContextRequested: boolean,
+  workContextRequested: boolean | 'recommendation',
   evidence: CopyWorkSearchEvidencePort,
   summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
 ) {
@@ -796,7 +798,9 @@ async function readListOpening(
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
-  const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
+  const workPlan = workContextRequested
+    ? createListWorkPlanner(active.release, active.digest, evidence, workContextRequested === 'recommendation')
+    : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
   let guard: MappingGuard | undefined;
   let openingLineage: string | null = null;
@@ -1565,7 +1569,9 @@ async function prepareListPresentation(
       openingLineage,
       admittedTerminals,
       sources,
-    } = preparedOpening ?? (await readListOpening(deps, valid, workContextRequested, evidence));
+    } =
+      preparedOpening ??
+      (await readListOpening(deps, valid, options.recommendation ? 'recommendation' : workContextRequested, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
     const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
@@ -1588,6 +1594,7 @@ async function prepareListPresentation(
         : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
+    const introductions = new Map<string, WorkIntroduction>();
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
     const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
     const projected = new Map(
@@ -1609,10 +1616,15 @@ async function prepareListPresentation(
             return [];
           }
           allowed.push(fact);
+          if (options.recommendation) return [];
           const value = representable(fact, active.release);
           return value ? [value] : [];
         });
         if (workPlan) {
+          if (options.recommendation && sources.has(id) && !subject.header.redirect) {
+            const pin = workIntroduction(allowed, withheld, languages);
+            if (pin) introductions.set(id, pin);
+          }
           if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,
@@ -1791,7 +1803,8 @@ async function prepareListPresentation(
       input.every((id) => result.get(id)?.id === id)
     )
       retain(active, languages ?? [], workContextRequested, observation, render);
-    return visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
+    const visit = visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
+    return introductions.size ? { ...visit, introductions } : visit;
   });
 }
 
@@ -1805,6 +1818,7 @@ export async function openBookListPresentationOnSummary(
   const summary = currentBookSummaryListOpening(deps);
   if (
     !summary ||
+    options.recommendation ||
     !deps.coLocatedHomes ||
     deps.actor.kind !== 'anonymous' ||
     !originals.length ||
