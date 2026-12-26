@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AuthIdentifier } from './auth-identifier';
 import { directoryAppTarget, type DirectoryApp } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -126,6 +127,11 @@ function DirectoryResults({
       </AuthNotice>
     );
   }
+  const peers = identityPeers(
+    current?.apps ?? [],
+    (app) => app.app_id,
+    (app) => [app.name, new URL(app.homepage).host, app.organization?.handle],
+  );
   const paged = !!current && (current.number > 1 || !!next);
   return (
     <div className="grid gap-4" aria-busy={pending}>
@@ -155,18 +161,7 @@ function DirectoryResults({
           {current.apps.length ? (
             <ItemGroup className="gap-0 border-t" aria-label={t.heading}>
               {current.apps.map((app) => (
-                <AppListing
-                  key={app.app_id}
-                  app={app}
-                  locale={locale}
-                  peers={current.apps.map((row) => row.app_id)}
-                  ambiguous={current.apps.some(
-                    (other) =>
-                      other !== app &&
-                      other.name === app.name &&
-                      new URL(other.homepage).host === new URL(app.homepage).host,
-                  )}
-                />
+                <AppListing key={app.app_id} app={app} locale={locale} peers={peers.get(app.app_id)} />
               ))}
             </ItemGroup>
           ) : (
@@ -205,23 +200,21 @@ function DirectoryResults({
 function AppListing({
   app,
   locale,
-  ambiguous,
   peers,
 }: {
-  peers: string[];
+  peers: readonly string[] | undefined;
   app: DirectoryApp;
   locale: Locale;
-  ambiguous: boolean;
 }) {
   const t = appDirectoryMessages(locale);
   const host = new URL(app.homepage).host;
   const context = (
     <>
       <bdi dir="ltr">{host}</bdi> · {app.organization ? <bdi>@{app.organization.handle}</bdi> : t.personal}
-      {ambiguous ? (
+      {peers ? (
         <>
           {' '}
-          · <bdi dir="ltr">{app.app_id}</bdi>
+          · <bdi dir="ltr">{shortenIdentifier(app.app_id, peers)}</bdi>
         </>
       ) : null}
     </>
@@ -254,7 +247,7 @@ function AppListing({
           {host}
         </bdi>
         <AppPublisher organization={app.organization} locale={locale} />
-        {ambiguous ? <AuthIdentifier value={app.app_id} label={developerMessages(locale).appId} peers={peers} /> : null}
+        {peers ? <AuthIdentifier value={app.app_id} label={developerMessages(locale).appId} peers={peers} /> : null}
       </ItemContent>
       <div className="flex flex-wrap gap-x-4 lg:justify-end">
         {(['homepage', 'privacy', 'support'] as const).map((key) => (
