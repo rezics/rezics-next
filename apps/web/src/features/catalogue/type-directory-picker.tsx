@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Check, Search } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -203,6 +205,14 @@ export function TypeDirectoryPicker({
 
   const { types: results, next, history } = page;
   const continued = history.at(-1) !== null;
+  const namesakes = (rows: readonly CreateType[]) =>
+    identityPeers(
+      rows,
+      (type) => type.id,
+      (type) => [type.label, type.description],
+    );
+  const resultPeers = namesakes(results);
+  const offeredPeers = namesakes(offered ?? []);
   return (
     <div className="min-w-0 space-y-3">
       {selected && (
@@ -285,9 +295,16 @@ export function TypeDirectoryPicker({
                     disabled={disabled || selectionPending}
                     onClick={(event) => void readDescriptor(type.id, event.currentTarget)}
                   >
-                    <span lang={type.labelLanguage ?? locale}>{type.label || type.id}</span>
+                    <span lang={type.labelLanguage ?? locale}>
+                      {type.label || m.catalogue_creation_type_unlabelled({}, options)}
+                      {offeredPeers.has(type.id) && (
+                        <span className="sr-only"> · {shortenIdentifier(type.id, offeredPeers.get(type.id))}</span>
+                      )}
+                    </span>
                   </Button>
-                  <code className="mt-1 block break-all text-xs text-muted-foreground">{type.id}</code>
+                  {(!type.label || offeredPeers.has(type.id)) && (
+                    <ResourceIdentifier value={type.id} peers={offeredPeers.get(type.id)} locale={locale} />
+                  )}
                   {type.description && (
                     <DefinitionMeaning text={type.description} language={type.descriptionLanguage} locale={locale} />
                   )}
@@ -447,7 +464,14 @@ export function TypeDirectoryPicker({
                           locale={locale}
                         />
                       )}
-                      <code className="block break-all text-xs">{result.id}</code>
+                      {(activeSearch?.typeId || !result.label || resultPeers.has(result.id)) && (
+                        <ResourceIdentifier
+                          full={!!activeSearch?.typeId}
+                          value={result.id}
+                          peers={resultPeers.get(result.id)}
+                          locale={locale}
+                        />
+                      )}
                     </div>
                     <Button
                       type="button"
@@ -455,7 +479,7 @@ export function TypeDirectoryPicker({
                       className="ui-control-sm"
                       variant="outline"
                       disabled={disabled || selectionPending}
-                      aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}`}
+                      aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}${result.label && resultPeers.has(result.id) ? ' · ' + shortenIdentifier(result.id, resultPeers.get(result.id)) : ''}`}
                       onClick={(event) => void readDescriptor(result.id, event.currentTarget)}
                     >
                       {selected?.id === result.id && <Check aria-hidden />}

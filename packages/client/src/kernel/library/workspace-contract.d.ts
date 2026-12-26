@@ -29,12 +29,26 @@ export declare const workspaceFilter: t.TObject<{
     tag: t.TOptional<t.TString>;
     subjectId: t.TOptional<t.TString>;
     sha256: t.TOptional<t.TString>;
+    view: t.TOptional<t.TLiteral<"licenses">>;
+    before: t.TOptional<t.TString>;
+    orderId: t.TOptional<t.TString>;
 }>;
 export declare const workspacePage: t.TObject<{
     ownerId: t.TString;
     role: t.TUnion<[t.TLiteral<"owner">, t.TLiteral<"curator">, t.TLiteral<"member">]>;
     organization: t.TBoolean;
     curators: t.TArray<t.TString>;
+    licenses: t.TOptional<t.TObject<{
+        orders: t.TArray<t.TObject<{
+            orderId: t.TString;
+            title: t.TString;
+            kind: t.TString;
+            version: t.TString;
+            seats: t.TInteger;
+            createdAt: t.TString;
+        }>>;
+        next: t.TUnion<[t.TString, t.TNull]>;
+    }>>;
     items: t.TArray<t.TObject<{
         entryId: t.TString;
         revision: t.TInteger;

@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -6,7 +8,7 @@ import { previewTool } from '../features/asset-tools/catalogue';
 import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
 import { walletStatementEntryHref } from './address';
-import { formatEconomyAmount } from './amount';
+import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
 import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder } from './asset-shop';
 import { Terms, type SubmitShop } from './asset-shop-offers';
 import { EconomyFacts, EconomyLink, EconomyTime } from './frame';
@@ -17,6 +19,7 @@ export function ShopReceipt({
   order,
   locale,
   asset,
+  scale,
   seller,
   admission,
   submit,
@@ -26,17 +29,19 @@ export function ShopReceipt({
   order: ShopOrder;
   locale: string;
   asset: string;
+  scale: number;
   seller: boolean;
   admission: ShopAdmission;
   submit: SubmitShop;
   download: (orderId: string, file: ShopFile, open?: (file: File) => void) => void;
   opening: boolean;
 }) {
-  const [credit, setCredit] = useState('');
+  const [draft, setDraft] = useState('');
+  const credit = parseEconomyAmount(locale, draft, scale);
   const [decision, setDecision] = useState<'refund' | 'settle' | null>(null);
   const id = useId();
   const { offer, orderId, revision } = order;
-  const units = (value: string) => formatEconomyAmount(locale, value);
+  const units = (value: string) => formatEconomyAmount(locale, value, scale);
   const remaining = BigInt(order.paid) - BigInt(order.refunded);
   const canDownload = !seller && admission.file && order.downloadable;
   const [preview, setPreview] = useState<File>();
@@ -58,19 +63,21 @@ export function ShopReceipt({
       <div className="grid gap-4 @3xl:grid-cols-2">
         <div className="space-y-2 text-sm">
           <p>
-            <EconomyTime locale={locale} time={order.createdAt} /> · <code>{orderId}</code>
+            <EconomyTime locale={locale} time={order.createdAt} /> ·{' '}
+            <ResourceIdentifier value={orderId} locale={locale} />
           </p>
           {order.transactions.map((transaction) => (
             <div key={transaction}>
               <EconomyLink href={walletStatementEntryHref(locale, asset, transaction)}>
-                {m.economy_wallet_view_receipt()} · {transaction}
+                {m.economy_wallet_view_receipt()}
+                {order.transactions.length > 1 && ' · ' + shortenIdentifier(transaction, order.transactions)}
               </EconomyLink>
             </div>
           ))}
         </div>
         <EconomyFacts
           entries={[
-            [m.economy_listing_price(), units(offer.price)],
+            [m.economy_market_price(), units(offer.price)],
             ...(order.promotion
               ? ([
                   [m.economy_shop_promotion(), order.promotion],
@@ -79,8 +86,8 @@ export function ShopReceipt({
               : []),
             [m.economy_shop_paid(), units(order.paid)],
             [m.economy_shop_refunded(), units(order.refunded)],
-            [m.economy_fee_units({ asset }), units(order.fee)],
-            [m.economy_seller_net(), units(order.proceeds)],
+            [m.economy_market_fee(), units(order.fee)],
+            [m.economy_auction_seller_proceeds(), units(order.proceeds)],
             ...(order.ownShare === null ? [] : ([[m.economy_shop_share(), units(order.ownShare)]] as const)),
           ]}
         />
@@ -175,17 +182,19 @@ export function ShopReceipt({
           <Input
             id={id}
             className="w-44"
-            inputMode="numeric"
-            maxLength={15}
-            value={credit}
-            onChange={(event) => setCredit(event.currentTarget.value)}
+            inputMode={scale ? 'decimal' : 'numeric'}
+            placeholder={economyAmountInput(locale, '1', scale)}
+            value={draft}
+            onChange={(event) => setDraft(event.currentTarget.value)}
           />
           <Button
             className="ui-control-sm"
             size="sm"
             variant="outline"
-            disabled={!/^[1-9][0-9]{0,14}$/.test(credit) || BigInt(credit) > remaining}
-            onClick={() => submit({ kind: 'credit', orderId, revision, key: crypto.randomUUID(), units: credit })}
+            disabled={!credit || credit.length > 15 || BigInt(credit) > remaining}
+            onClick={() =>
+              credit && submit({ kind: 'credit', orderId, revision, key: crypto.randomUUID(), units: credit })
+            }
           >
             {m.economy_shop_issue()}
           </Button>

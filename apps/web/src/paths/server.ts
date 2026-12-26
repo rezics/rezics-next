@@ -12,6 +12,9 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { kernelClient, type SessionEnv } from '../kernel/client';
+import { readPageAuthors } from '../identity/read';
+import { readWithin } from '../accounts/management/read-deadline';
+import type { AccountChoice } from '../accounts/account-choice';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { prepareExpectedReader } from '../session/expected-reader';
 import { selectedTarget, type PathSearch } from './address';
@@ -53,6 +56,23 @@ async function reader() {
 
 const status = (error: unknown) => (error instanceof PathError ? error.status : 503);
 
+// Public names are optional. Never drop an existing grant because its label could not be read.
+async function pathAccounts(client: ReturnType<typeof kernelClient>, ids: string[], signal: AbortSignal) {
+  const accounts: Record<string, AccountChoice> = {};
+  if (ids.length) {
+    const rows = await readWithin((current) => readPageAuthors(client, ids, current), signal, 2000).catch(() => null);
+    signal.throwIfAborted();
+    for (const id of ids) {
+      const account = rows?.[id];
+      if (account?.state === 'active') {
+        const { kind, displayName, handle } = account;
+        accounts[id] = { id, kind, displayName, handle };
+      }
+    }
+  }
+  return accounts;
+}
+
 export const readPaths = createServerFn({ method: 'GET' })
   .validator((value: PathSearch) => readPathSearch(value))
   .handler(async ({ data }) => {
@@ -88,17 +108,21 @@ export const readPaths = createServerFn({ method: 'GET' })
           .catch(() => null);
       if (namespaceId) {
         const namespace = await api.get(namespaceId, signal);
-        const [bindings, entrances] = await Promise.all([
+        const ids = namespace.ownerId === viewer ? [] : [namespace.ownerId];
+        if (namespace.role === 'owner') ids.push(...namespace.grants.map((grant) => grant.accountId));
+        const [bindings, entrances, accounts] = await Promise.all([
           api.list({ namespaceId, ...(prefix ? { prefix } : {}), ...(target ? { target } : {}), ...next }, signal),
           roots({ family: 'namespace', id: namespaceId }),
+          pathAccounts(client, ids, signal),
         ]);
-        return { kind: 'namespace' as const, viewer, csrfToken, namespace, bindings, entrances };
+        return { kind: 'namespace' as const, viewer, csrfToken, namespace, bindings, entrances, accounts };
       }
       const [namespaces, entrances] = await Promise.all([
         api.namespaces({ ...(ownerId ? { ownerId } : {}), ...next }, signal),
         target?.family === 'zone' ? roots(target) : null,
       ]);
-      return { kind: 'inventory' as const, viewer, csrfToken, namespaces, entrances };
+      const accounts = await pathAccounts(client, ownerId ? [ownerId] : [], signal);
+      return { kind: 'inventory' as const, viewer, csrfToken, namespaces, entrances, accounts };
     } catch (error) {
       return { kind: 'failed' as const, status: status(error) };
     }

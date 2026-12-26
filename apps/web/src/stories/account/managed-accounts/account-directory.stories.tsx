@@ -132,8 +132,9 @@ export const IdentifyById: Story = {
     await waitFor(() => expect(target()).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await main.findByRole('link', { name: m.managed_back() });
-    await userEvent.click(main.getByTitle(m.resource_id_inspect()));
-    await expect(main.getByText(handlelessGroup.id)).toBeVisible();
+    await expect(
+      main.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) && label.endsWith(short) }),
+    ).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
     await main.findByRole('link', { name: new RegExp(short) });
     await expect(target()).toHaveFocus();
@@ -298,7 +299,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
   await userEvent.click(
     await main.findByRole('link', {
-      name: `${human.displayName} ${m.acctdirectory_details({ handle: '@' + human.handle })}`,
+      name: `${human.displayName} · ${m.acctdirectory_details({ handle: '@' + human.handle })}`,
     }),
   );
   await expect(await main.findByRole('link', { name: m.managed_delete_self() })).toBeVisible();

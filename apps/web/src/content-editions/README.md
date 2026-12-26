@@ -12,8 +12,8 @@ shell. Same-tab purchase return and its viewer checks belong to Checkout.
 The fixed reader owns one sticky exit to the current order or access record, including its admitted list
 positions. Direct and pending visits can always leave for purchases. Keep the title, byline and document
 on the same reading measure. The subject title is the backlink. Edition details hold the source licence,
-the scope of this revision and its technical references. Readers and creators can expand a short reference
-or copy the complete value. Only creators see the separate target subject reference.
+the scope of this revision and its technical references. Opening details shows each exact reference
+ready to copy. Only creators see the separate target subject reference.
 
 The document, creator, subject link and edition details require a matching published read. Loading,
 refusal, withdrawal and mismatch conceal the previous text, images and attribution. Use a fresh
@@ -25,8 +25,9 @@ excerpts and dates help identify candidates. Only selecting a candidate starts e
 Keep the same-site revision link for older versions and posts outside public lists.
 
 Draft titles resume the exact draft. Published titles open the edition. Withdrawn titles have no destination.
-Inventory rows identify the original subject, state, known revision date and licence. Version numbers and
-copyable references belong in the disclosure. Explain a missing publication prerequisite at the blocked
+Inventory rows identify the original subject, state, known revision date and licence. Show a compact
+edition reference only for matching rows. Publication distinguishes identically named, available subjects
+in both the choice and confirmation. Withheld choices stay disabled. Explain a missing publication prerequisite at the blocked
 choice. A refresh that needs review replaces the publish controls until the creator accepts the current
 version. The confirmation names the fixed subject, licence and revision before the separate publish action.
 

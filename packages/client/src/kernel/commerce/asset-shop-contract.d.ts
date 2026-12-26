@@ -590,6 +590,20 @@ export type ShopRequest = {
     deadline: number;
 };
 export interface AssetShopPort {
+    licenseChoices?(tx: import('pg').PoolClient, buyerId: string, selection: {
+        before?: string;
+        orderId?: string;
+    }): Promise<{
+        orders: {
+            orderId: string;
+            title: string;
+            kind: string;
+            version: string;
+            seats: number;
+            createdAt: string;
+        }[];
+        next: string | null;
+    }>;
     settledLicense?(tx: import('pg').PoolClient, buyerId: string, orderId: string): Promise<ShopPage['orders'][number]['offer'] | null>;
     page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
     subscriptions(request: ShopRequest, before?: string): Promise<SubscriptionPage>;

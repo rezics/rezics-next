@@ -1,15 +1,17 @@
+import { AuthIdentifier } from './auth-identifier';
 import { AccountIdentifier, PrivateAccount } from './private-account';
 import { m } from './paraglide/messages.js';
 
-export function ClientIdentifier({ id }: { id: string }) {
-  return (
-    <>
-      <span className="me-1 text-sm font-normal text-muted-foreground">{m.auth_owned_identifier()}</span>{' '}
-      <bdi dir="ltr" className="select-text font-mono">
-        {id}
-      </bdi>
-    </>
-  );
+export function ClientIdentifier({
+  id,
+  peers,
+  full,
+}: {
+  id: string;
+  peers?: readonly string[] | undefined;
+  full?: boolean;
+}) {
+  return <AuthIdentifier value={id} label={m.auth_owned_identifier()} peers={peers} full={full} />;
 }
 
 export type PermissionActor = { email: string | null; accountId: string };

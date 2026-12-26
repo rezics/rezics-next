@@ -924,8 +924,9 @@ reads offer Reload, ended sessions offer sign-in, and return never replays a cre
 
 Owned applications use the existing bounded native clients inventory, independently of granted consents.
 The owned-app section links to `/developers` outside the deletion preflight.
-Each row shows its exact client identifier, admitted public name or localized unnamed fallback, and native
-enabled/disabled state. Local details show all returned configured scope tokens with the existing permission
+Each row shows the admitted public name or localized unnamed fallback and native enabled/disabled state.
+Duplicate or missing names include a distinct short reference. Local details show the exact copyable client
+identifier and all returned configured scope tokens with the existing permission
 presentation, including unknown-token wording. These capabilities and ownership are not consent to act as the
 viewer or a current native permission decision. Disabled does not assert consent removal, completed erasure or
 cancellation. An empty scope list describes only that returned row.
@@ -1377,7 +1378,7 @@ The private signing key stays with the deployment. Posting authority belongs to 
 
 Decision: derive the closed advice ceiling as 24,969 UTF-8 bytes from ASCII UUID/handle contracts plus worst-case display-name escaping, and derive retained command storage as 51,168 UTF-16 units from the closed marker variants plus worst-case escaping of keys, names and references.
 
-`/automated/new` keeps the existing native operator selection, normalized handle review, confirmation, management-profile sign-in and exact retry flow. Typed operator IDs and returned selected-operator advice are the only operator inputs; the page performs no directory scan or per-row authorization. Each explicit retry and persisted return rechecks the initiating human and rereads current page advice before showing work. Read Retry and restoration never approve or submit a command. Signed-out and unavailable states keep read Retry and fixed Security and Account exits.
+`/automated/new` keeps the existing native operator selection, normalized handle review, confirmation, management-profile sign-in and exact retry flow. The current signed-in account is an explicit operator choice. From organization management, Web can supply a single public `#operator=<uuid>` fragment. Auth treats this as a suggestion and reads the operator name and handle only through current native advice for the exact target. A stored attempt always takes priority. Choosing a listed operator clears typed input and selecting a different account by exact ID clears the listed choice. Auth verifies the selected operator again on review. Entry never selects or approves a command automatically and performs no directory scan. Each explicit retry and persisted return rechecks the initiating human and rereads current page advice before showing work. Read Retry and restoration never approve or submit a command. Signed-out and unavailable states keep read Retry and fixed Security and Account exits.
 
 The advice page uses UUID IDs (36 ASCII characters), nullable native handles (up to 64 ASCII characters) and nullable display names (up to 4,096 UTF-16 code units). The native handle source permits 1–64 ASCII characters matching `^[a-z0-9][a-z0-9_-]{0,63}$`, including historical punctuation endings; the page's fixed creation rules remain 3–64 characters ending alphanumeric. The Auth projector returns unavailable for over-bound native labels and never truncates. `AUTOMATED_CREATION_PAGE_MAX_RESPONSE_BYTES` is 24,969 UTF-8 bytes: the maximum, over authentication-needed/authenticate, select-operator/select-operator, review/confirm and refused/none, of each closed ASCII JSON skeleton plus 36 ASCII viewer-ID bytes, and for review another 36 ASCII operator-ID bytes, 64 ASCII handle bytes, and six bytes per display-name UTF-16 unit (4,096 maximum). The skeleton includes every key, quote, punctuation mark and fixed rule string. Six bytes per name unit covers JSON escaping and UTF-8, including lone surrogates; nullable values and null operators are no larger than the included maxima.
 
@@ -1418,8 +1419,9 @@ Automated creation asks Stay/Leave for meaningful input or unresolved review; Le
 ## Organization membership
 
 `/organizations/members` reads a dedicated native page bound to the current viewer and organization. Each page shows
-at most 20 rows from a bounded candidate seek. Each row shows a disclosed public display name or handle with an
-explicit identity fallback, and keeps the account ID behind an explicit disclosure. The viewer's current role and the
+at most 20 rows from a bounded candidate seek. The organization name, handle and viewer handle come from the
+admitted page, including on later pages where the viewer has no row. Keep the handle beside the member name through
+review. Use a short copyable reference for unavailable or ambiguous members without a handle. The viewer's current role and the
 page's native per-action advice control which choices are shown. Members never see the owner editor; self-leave appears only when its native advice
 allows it, otherwise its absence is explained. A last-owner observation disables the affected owner action with an
 explanation. Roster unavailability is displayed separately from a ready empty page, including an empty page with
@@ -1429,8 +1431,8 @@ are preserved. Only successful reads move navigation: Next pushes the former tar
 keeps history, and First page clears history only on acceptance. Failed reads retain the exact requested target
 for Retry and offer explicit First page. History retains at most 32 targets, never row DTOs; at its oldest retained
 target Previous is unavailable and First page remains deliberate. No cursors or rows enter storage, URLs or generic
-return history. Private retirement clears rows, disclosure and cursor history synchronously; navigation uses the
-existing lifetime to reject delayed replies. Disclosure is local and adds zero reads.
+return history. Private retirement clears identities, rows and cursor history synchronously; navigation uses the
+existing lifetime to reject delayed replies. Showing the identities adds no reads.
 
 Decision: the exported browser membership read uses `privateAuthRead` with one five-second allowance through
 BFF completion, forwarding its effective signal through the installed server-function options. An already-aborted
@@ -1441,9 +1443,9 @@ abort. Timeout retains the exact organization, initiating account and failed opa
 only an accepted replacement commits cursor history. This adds no requests, commands or automatic retry and
 makes no claim that a dispatched command was cancelled.
 
-Decision: receiving uses the shared fixed closed JSON bounds: roster 97,089 UTF-8 bytes
-(`4,929 + 6 × (1,024 + 20 × 512 + 4,096)`) and selected member 200 bytes. The constant
-includes JSON punctuation, keys, longest closed variants and ASCII UUIDs. Each row has two
+The [response bounds](../../packages/auth-contract/src/membership-response-bounds.ts) include JSON punctuation,
+keys, the largest permitted variants and ASCII UUIDs. The two organization labels and viewer handle each allow
+up to 256 UTF-16 units. An overlong header label is unavailable. Each row has two
 36-character UUID fields and two nullable 256-UTF-16-unit labels; the cursor is 4,096 units.
 Native viewer proof identity remains opaque up to the established 1,024-unit session ceiling;
 browser selection still requires UUID identity and exact viewer matching. Six bytes per unit

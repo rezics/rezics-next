@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -551,7 +552,7 @@ test('the Settings header identifies only its current viewer and keeps the exact
     expect(personal.querySelector('h1')?.textContent).toBe(m.settings_heading());
     expect(identity.querySelector('bdi')?.textContent).toBe('@avery');
     expect(identity.querySelector('[data-details-label]')?.getAttribute('data-details-label')).toBe(
-      m.lifecycle_account_id(),
+      m.lifecycle_identity_details(),
     );
     expect(identity.textContent).not.toContain(accountId);
     expect(identity.querySelector('a')).toBeNull();
@@ -561,7 +562,7 @@ test('the Settings header identifies only its current viewer and keeps the exact
     for (const context of [null, { ...renameAccount, handle: null }, { ...renameAccount, accountId: target }]) {
       const result = parsed(await pageMarkup(client, session, path, { ...page, renameAccount: context }));
       const fallback = result.querySelector('[data-slot="settings-viewer"]')!;
-      expect(fallback.querySelector('bdi')?.textContent).toBe('…1234abcd');
+      expect(fallback.querySelector('bdi button')?.textContent).toBe(shortenIdentifier(accountId));
       expect(fallback.textContent).not.toContain('@avery');
       expect(fallback.querySelector('textarea')).toBeNull();
     }

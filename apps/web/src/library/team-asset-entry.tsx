@@ -1,3 +1,8 @@
+import { AccountPicker } from '../accounts/account-picker';
+import { CatalogueField, CatalogueName, PublicAccountName } from './library-identity-fields';
+import { TeamMemberList, TeamPurchasePicker } from './team-asset-choices';
+import { ResourceIdentifier } from '../resource-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState, useId, useEffect, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -117,12 +122,17 @@ function PrivateDrafts({ user, ownerId, row }: { user: Props; ownerId: string; r
       if (records.length !== row.draftCount) throw new Error();
       return records.map(({ id, item }) => ({
         id,
-        title: item.labels?.[user.locale] ?? item.labels?.en ?? id,
+        title: item.labels?.[user.locale] ?? item.labels?.en ?? m.subject_value_unlabelled(),
         type: item.type,
         facts: JSON.stringify(item.statements ?? {}, null, 2),
       }));
     },
   });
+  const peers = identityPeers(
+    data.data ?? [],
+    (record) => record.id,
+    (record) => [record.title, record.type],
+  );
   return (
     <details open={expanded} onToggle={(e) => open(e.currentTarget.open)} className="space-y-2">
       <summary className={summary}>
@@ -147,8 +157,13 @@ function PrivateDrafts({ user, ownerId, row }: { user: Props; ownerId: string; r
                   <details>
                     <summary className="cursor-pointer">
                       {r.title} · {r.type}
+                      {(peers.has(r.id) || r.title === m.subject_value_unlabelled()) && (
+                        <bdi className="ms-1 font-mono text-xs text-muted-foreground">
+                          {shortenIdentifier(r.id, peers.get(r.id))}
+                        </bdi>
+                      )}
                     </summary>
-                    <code>{r.id}</code>
+                    <ResourceIdentifier value={r.id} full />
                     <pre className="whitespace-pre-wrap text-xs">{r.facts}</pre>
                   </details>
                 </li>
@@ -159,6 +174,67 @@ function PrivateDrafts({ user, ownerId, row }: { user: Props; ownerId: string; r
         <p>{data.isPending ? m.library_collections_preparing() : m.library_team_error()}</p>
       ) : null}
     </details>
+  );
+}
+
+function WorkspaceDisclosure({ label, children }: { label: ReactNode; children: ReactNode }) {
+  const [opened, open] = useState(false);
+  return (
+    <details
+      onToggle={(event) => {
+        if (event.currentTarget.open) open(true);
+      }}
+    >
+      <summary className={summary}>{label}</summary>
+      {opened && children}
+    </details>
+  );
+}
+
+function LinkPurchase({
+  user,
+  ownerId,
+  send,
+}: {
+  user: Props;
+  ownerId: string;
+  send: (command: TeamCommand) => Promise<void>;
+}) {
+  const [chosen, choose] = useState<string | null>(null);
+  return (
+    <WorkspaceDisclosure label={m.library_team_link()}>
+      <form
+        className={formStyle + ' mt-3'}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!chosen) return;
+          void send({
+            op: 'link',
+            ownerId,
+            entryId: crypto.randomUUID(),
+            orderId: chosen,
+            ...fields(new FormData(event.currentTarget)),
+          });
+        }}
+      >
+        <div className={full}>
+          <TeamPurchasePicker
+            locale={user.locale}
+            onChange={choose}
+            read={async (input, signal) => {
+              const result = await request(user, { kind: 'licenses', ownerId, ...input }, signal);
+              if (result.kind !== 'licenses' || result.ownerId !== ownerId)
+                throw new Error('Unavailable workspace purchase');
+              return result.licenses;
+            }}
+          />
+        </div>
+        <Metadata />
+        <Button type="submit" disabled={!chosen}>
+          {m.library_team_link()}
+        </Button>
+      </form>
+    </WorkspaceDisclosure>
   );
 }
 
@@ -279,9 +355,22 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
   }
   const ownerId = filter.ownerId;
   const inputMember = (
-    <Field name="member" label={m.library_team_member()}>
-      <Input name="member" required />
-    </Field>
+    <AccountPicker
+      name="member"
+      label={m.library_team_member()}
+      viewer={viewer}
+      kind="actor"
+      disabled={busy || !!pending}
+    />
+  );
+  const readMembers = async (ids: string[], signal: AbortSignal) => {
+    const result = await request(props, { kind: 'members', ids }, signal);
+    return result.kind === 'members' ? result.accounts : [];
+  };
+  const peers = identityPeers(
+    page?.items ?? [],
+    (row) => row.entryId,
+    (row) => [row.item.title, row.item.kind, row.item.version, row.item.projects.join(', '), row.item.tags.join(', ')],
   );
   return (
     <div className="min-w-0 space-y-4 text-sm">
@@ -300,9 +389,14 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
             });
           }}
         >
-          <Field name="ownerId" label={m.library_team_org()}>
-            <Input autoComplete="off" name="ownerId" placeholder={viewer} />
-          </Field>
+          <AccountPicker
+            name="ownerId"
+            label={m.library_team_org()}
+            viewer={viewer}
+            kind="organization"
+            required={false}
+            disabled={busy || !!pending}
+          />
           <Field name="query" label={m.nav_search()}>
             <Input type="search" name="query" maxLength={96} />
           </Field>
@@ -318,14 +412,14 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
         </form>
         {page ? (
           <div className="space-y-4" key={JSON.stringify([filter, generation])}>
-            <p className="break-all text-muted-foreground">
-              {page.organization ? m.home_card_organization() : m.library_team_personal()} · {ownerId} ·{' '}
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              {page.organization ? <PublicAccountName id={ownerId} /> : m.library_team_personal()} ·{' '}
               {page.role === 'owner'
                 ? m.managed_owner()
                 : page.role === 'curator'
                   ? m.library_team_curator()
                   : m.managed_member()}
-            </p>
+            </div>
             {manager && (
               <details>
                 <summary className={summary}>{m.library_team_create()}</summary>
@@ -349,9 +443,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                   <Field name="seats" label={m.library_team_seats()}>
                     <Input name="seats" type="number" min={1} max={256} defaultValue={1} required />
                   </Field>
-                  <Field name="subjectId" label={m.library_team_subject()}>
-                    <Input name="subjectId" />
-                  </Field>
+                  <CatalogueField name="subjectId" label={m.library_team_subject()} />
                   {access.upload && (
                     <Field name="file" label={m.library_team_file()}>
                       <Input name="file" type="file" />
@@ -372,36 +464,9 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                 </form>
               </details>
             )}
-            {manager && (
-              <details>
-                <summary className={summary}>{m.library_team_link()}</summary>
-                <form
-                  className={formStyle + ' mt-3'}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    void send({
-                      op: 'link',
-                      ownerId,
-                      entryId: crypto.randomUUID(),
-                      orderId: value(f, 'order'),
-                      ...fields(f),
-                    });
-                  }}
-                >
-                  <Field name="order" label={m.library_team_order()}>
-                    <Input name="order" required />
-                  </Field>
-                  <Metadata />
-                  <Button size="sm" type="submit">
-                    {m.library_subject_save()}
-                  </Button>
-                </form>
-              </details>
-            )}
+            {manager && <LinkPurchase user={props} ownerId={ownerId} send={send} />}
             {manager && page.organization && (
-              <details>
-                <summary className={summary}>{m.library_team_curator()}</summary>
+              <WorkspaceDisclosure label={m.library_team_curator()}>
                 <form
                   className="mt-3 flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
@@ -419,9 +484,8 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                     {m.library_team_allow()}
                   </Button>
                 </form>
-                {page.curators.map((memberId) => (
-                  <div className="break-all" key={memberId}>
-                    {memberId}{' '}
+                <TeamMemberList members={page.curators} memberId={(id) => id} read={readMembers}>
+                  {(memberId) => (
                     <Button
                       size="sm"
                       variant="outline"
@@ -429,9 +493,9 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                     >
                       {m.library_team_revoke()}
                     </Button>
-                  </div>
-                ))}
-              </details>
+                  )}
+                </TeamMemberList>
+              </WorkspaceDisclosure>
             )}
             {!page.items.length && <p>{m.library_team_empty()}</p>}
             {page.items.map((row) => {
@@ -443,7 +507,8 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                   className="min-w-0 space-y-2 border-t pt-3 [overflow-wrap:anywhere]"
                 >
                   <h4 className="font-semibold">
-                    {item.title} · {item.version}
+                    {item.title} · {item.version}{' '}
+                    {peers.has(entryId) && <ResourceIdentifier value={entryId} peers={peers.get(entryId)!} />}
                   </h4>
                   <p>
                     {item.kind} · {item.tags.join(' · ')}{' '}
@@ -461,14 +526,8 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                   )}
                   <details>
                     <summary className={summary}>{m.economy_shop_terms()}</summary>
-                    <p className="font-mono text-xs">
-                      {entryId} · {revision}
-                    </p>
-                    {item.subjectId && (
-                      <p>
-                        {m.library_team_subject()} · {item.subjectId}
-                      </p>
-                    )}
+                    <ResourceIdentifier value={entryId} full />
+                    {item.subjectId && <CatalogueName id={item.subjectId} />}
                     {item.files.map((pin) => {
                       const received = row.copies.find((copy) => copy.sha256 === pin.sha256)?.received ?? 0;
                       const ready = received === pin.size;
@@ -555,23 +614,28 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                     </details>
                   )}
                   {manager && page.organization && (
-                    <details>
-                      <summary className={summary}>
-                        {m.library_team_seats()} · {row.assigned.length}/{row.seatLimit}
-                      </summary>
-                      {row.assigned.map((seat) => (
-                        <p key={seat.memberId}>
-                          {seat.memberId} · {seat.project} {seat.expiresAt}{' '}
-                          <Button
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                            onClick={() => void send({ op: 'revoke', ...fixed, memberId: seat.memberId })}
-                          >
-                            {m.library_team_revoke()}
-                          </Button>
-                        </p>
-                      ))}
+                    <WorkspaceDisclosure
+                      label={
+                        <>
+                          {m.library_team_seats()} · {row.assigned.length}/{row.seatLimit}
+                        </>
+                      }
+                    >
+                      <TeamMemberList members={row.assigned} memberId={(seat) => seat.memberId} read={readMembers}>
+                        {(seat) => (
+                          <>
+                            {seat.project} {seat.expiresAt && new Date(seat.expiresAt).toLocaleString(locale)}
+                            <Button
+                              size="sm"
+                              type="button"
+                              variant="outline"
+                              onClick={() => void send({ op: 'revoke', ...fixed, memberId: seat.memberId })}
+                            >
+                              {m.library_team_revoke()}
+                            </Button>
+                          </>
+                        )}
+                      </TeamMemberList>
                       {item.projects.length ? (
                         <form
                           className="flex flex-wrap items-end gap-2"
@@ -608,7 +672,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                       ) : (
                         <p>{m.library_team_project_first()}</p>
                       )}
-                    </details>
+                    </WorkspaceDisclosure>
                   )}
                   {manager && (
                     <details>

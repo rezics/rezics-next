@@ -274,7 +274,7 @@ export function RelatedWorkCreate({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <bdi>{visibleHandoff.sourceLabel || visibleHandoff.workId}</bdi>
+                <bdi>{visibleHandoff.sourceLabel || m.subject_value_unlabelled({}, options)}</bdi>
               </a>
             )}
             <span>

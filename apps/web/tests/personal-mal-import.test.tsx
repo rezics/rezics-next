@@ -1168,7 +1168,10 @@ test('retained upload reopens private native evidence and results without a seco
     },
     assignments: async (subjectId) => {
       assignmentReads++;
-      return { kind: 'assignments', assignments: [{ id, subjectId, labelId: subject, revision: 4 }] };
+      return {
+        kind: 'assignments',
+        assignments: [{ id, name: 'Winter reading', subjectId, labelId: subject, revision: 4 }],
+      };
     },
     source: async () => ({ kind: 'source', xml: '<myanimelist><my_tags>A &amp; B</my_tags></myanimelist>' }),
   });

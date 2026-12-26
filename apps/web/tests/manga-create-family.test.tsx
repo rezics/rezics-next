@@ -236,7 +236,11 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       expect(scope.querySelector('a button, a input, button a')).toBeNull();
     }
     await show(pair());
-    expect(addControls().map((control) => control.id).sort()).toEqual(controls.map((control) => control.id).sort());
+    expect(
+      addControls()
+        .map((control) => control.id)
+        .sort(),
+    ).toEqual(controls.map((control) => control.id).sort());
     await replace(input(a, m.catalogue_create_label()), longName);
     await replace(input(a, m.catalogue_create_description()), 'An original quiet astronomical mystery.');
     await replace(input(a, m.catalogue_create_aliases()), `${longAlias}\nNight atlas`);
@@ -480,7 +484,8 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       expect(review.textContent).toContain(m.manga_independent());
       expect(review.textContent).toContain('✓');
       expect(review.textContent).toContain('9781234567897');
-      expect(review.textContent).toContain(mangaSeriesId);
+      expect(review.textContent).toContain('The Paper Observatory');
+      expect(review.textContent).not.toContain(mangaSeriesId);
       expect(review.textContent).toContain(mangaVolumeCitation);
     });
     await until(() => b.textContent!.includes(m.manga_created()));

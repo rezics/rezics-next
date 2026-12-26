@@ -1,3 +1,7 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { OutcomeTitle } from './bulk-operation-item';
+import { OperationReference } from './bulk-operation-presentation';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -111,20 +115,17 @@ export function FilteredOccurrenceRemovalReview({
       <h3 id={`${id}-heading`} className="font-medium">
         {m.library_filtered_occurrence_remove_title()}
       </h3>
-      <p>{m.library_filtered_occurrence_remove_source({ title: source.title, id: source.id })}</p>
+      <p>{m.library_bulk_occurrence_remove_source({ title: source.title })}</p>
       <p className="text-sm text-muted-foreground">{m.library_filtered_occurrence_remove_scope()}</p>
       {operation ? (
         <>
           <p>{m.library_filtered_occurrence_remove_count({ count: operation.counts.targets })}</p>
-          <p className="break-all text-sm">
-            {m.library_filtered_occurrence_remove_capture({
-              revision: operation.selectionSource!.revision,
-              id: operation.id,
-            })}
-          </p>
-          {operation.selectionSource?.filter ? (
-            <pre className="whitespace-pre-wrap break-all text-xs">{operation.selectionSource.filter}</pre>
-          ) : null}
+          <OperationReference id={operation.id}>
+            <p>{m.collection_save_native_revision({ revision: operation.selectionSource!.revision })}</p>
+            {operation.selectionSource?.filter && (
+              <pre className="whitespace-pre-wrap break-all text-xs">{operation.selectionSource.filter}</pre>
+            )}
+          </OperationReference>
           {operation.counts.targets === 0 ? <p role="status">{m.library_filtered_occurrence_remove_empty()}</p> : null}
         </>
       ) : null}
@@ -211,26 +212,35 @@ export function FilteredOccurrenceRemovalReview({
       ) : null}
       {result ? (
         <>
-          <ol className="space-y-2" data-filtered-occurrence-remove-results>
-            {result.page.outcomes.map((outcome) => (
-              <li key={outcome.ordinal} className="break-all text-sm">
-                <code className="break-all">{outcome.memberId}</code>
-                {' · '}
-                <code className="break-all">{outcome.subjectId}</code>
-                {' · '}
-                {label(outcome)}
-                {outcome.state === 'applied' && outcome.memberDeletion ? (
-                  <p>
-                    {m.library_filtered_occurrence_remove_receipt({
-                      id: outcome.memberDeletion.deletionId,
-                      revision: outcome.memberDeletion.revision,
-                      deadline: outcome.memberDeletion.purgeAfter,
-                    })}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ol>
+          <PreviewScope>
+            <ol className="space-y-2" data-filtered-occurrence-remove-results>
+              {result.page.outcomes.map((outcome) => (
+                <li key={outcome.ordinal} className="break-all text-sm">
+                  <OutcomeTitle outcome={outcome} /> · {label(outcome)}
+                  {outcome.state === 'applied' && outcome.memberDeletion ? (
+                    <p>
+                      {m.library_filtered_entry_remove_deadline()}{' '}
+                      <time dateTime={outcome.memberDeletion.purgeAfter}>{outcome.memberDeletion.purgeAfter}</time>
+                    </p>
+                  ) : null}
+                  <details className="text-muted-foreground">
+                    <summary className="ui-control-sm cursor-pointer">{m.catalogue_technical_details()}</summary>
+                    {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
+                    {outcome.subjectId && <ResourceIdentifier value={outcome.subjectId} full />}
+                    {outcome.memberDeletion && (
+                      <p>
+                        {m.library_filtered_occurrence_remove_receipt({
+                          id: outcome.memberDeletion.deletionId,
+                          revision: outcome.memberDeletion.revision,
+                          deadline: outcome.memberDeletion.purgeAfter,
+                        })}
+                      </p>
+                    )}
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </PreviewScope>
           {result.page.next ? (
             <Button
               className="ui-control-sm"

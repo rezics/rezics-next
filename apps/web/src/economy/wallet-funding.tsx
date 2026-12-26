@@ -5,9 +5,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
-import { isPositiveUnits, walletFundingSectionId, walletStatementEntryHref } from './address';
-import { formatEconomyAmount } from './amount';
+import { walletFundingSectionId, walletStatementEntryHref } from './address';
+import { economyAmountInput, formatEconomyAmount, parseEconomyAmount } from './amount';
 import { pendingCommand, type CommandOutcome, type FundingCommand } from './commands';
 import { EconomyFacts, EconomyLink, EconomyNotice } from './frame';
 import type { FundingReadOutcome } from './wallet-actions';
@@ -52,6 +53,7 @@ function settled(phase: FundingPhase) {
 }
 
 function FundingProgress({
+  asset,
   subject,
   locale,
   intentId,
@@ -59,7 +61,7 @@ function FundingProgress({
   readIntent,
   newIntentHref,
   onSettled,
-}: Omit<WalletFundingProps, 'asset' | 'submit' | 'openIntent' | 'intentId'> & { intentId: string }) {
+}: Omit<WalletFundingProps, 'submit' | 'openIntent' | 'intentId'> & { intentId: string }) {
   const visit = useId();
   const previousPhase = useRef<FundingPhase | null>(null);
   const { data, isError, isPending, isFetching, refetch } = useQuery({
@@ -90,25 +92,26 @@ function FundingProgress({
   }
 
   const { intent } = data;
+  if (intent.assetId !== asset.id) return <EconomyNotice kind="unavailable" />;
   return (
     <>
       <EconomyFacts
         entries={[
           [m.economy_status(), <span role="status">{phaseLabels[intent.phase]()}</span>],
           [m.economy_funding_direction(), directionLabels[intent.direction]()],
-          [m.economy_asset_minor_units({ asset: intent.assetId }), formatEconomyAmount(locale, intent.amount)],
+          [
+            m.economy_wallet_transfer_amount({ asset: intent.assetId }),
+            formatEconomyAmount(locale, intent.amount, asset.scale),
+          ],
           ...(intent.reversedAmount === '0'
             ? []
             : ([
                 [
                   m.economy_funding_reversed_amount(),
-                  m.economy_amount_and_asset({
-                    asset: intent.assetId,
-                    amount: formatEconomyAmount(locale, intent.reversedAmount),
-                  }),
+                  `${formatEconomyAmount(locale, intent.reversedAmount, asset.scale)} ${asset.id}`,
                 ],
               ] as const)),
-          [m.economy_funding_reference(), <code>{intent.intentId}</code>],
+          [m.economy_funding_reference(), <ResourceIdentifier value={intent.intentId} locale={locale} />],
         ]}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -138,14 +141,16 @@ function FundingForm({
   asset,
   submit,
   openIntent,
-}: Pick<WalletFundingProps, 'subject' | 'locale' | 'asset' | 'submit' | 'openIntent'>) {
+}: Pick<WalletFundingProps, 'subject' | 'locale' | 'submit' | 'openIntent'>) {
   const storageSubject = `${subject}:${asset.id}`;
   const [retained, setRetained] = useState<FundingCommand | null>(() => {
     const saved = pendingCommand(storageSubject, 'test-funding').read();
     return saved?.assetId === asset.id ? saved : null;
   });
   const [direction, setDirection] = useState<FundingDirection>(retained?.direction ?? 'deposit');
-  const [amount, setAmount] = useState(retained?.amount ?? '');
+  const [draft, setDraft] = useState(retained ? economyAmountInput(locale, retained.amount, asset.scale) : '');
+  const amount = retained?.amount ?? parseEconomyAmount(locale, draft, asset.scale);
+  const example = economyAmountInput(locale, '1', asset.scale);
   const [reviewing, setReviewing] = useState(false);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<keyof typeof requestMessages | null>(retained ? 'uncertain' : null);
@@ -154,11 +159,11 @@ function FundingForm({
   const amountInput = useRef<HTMLInputElement>(null);
   const focusAmount = useRef(false);
   const inFlight = useRef(false);
-  const validAmount = isPositiveUnits(amount);
+  const validAmount = amount !== null;
   const withinBalance = direction === 'deposit' || !validAmount || BigInt(amount) <= BigInt(asset.available);
   const issue =
-    amount && !validAmount
-      ? m.economy_funding_amount_invalid()
+    draft && !validAmount
+      ? m.economy_amount_invalid({ example })
       : !withinBalance
         ? m.economy_funding_insufficient()
         : null;
@@ -180,7 +185,7 @@ function FundingForm({
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || (!retained && (!reviewing || !validAmount || !withinBalance))) return;
+    if (inFlight.current || !amount || (!retained && (!reviewing || !validAmount || !withinBalance))) return;
     const command: FundingCommand = retained ?? {
       kind: 'test-funding',
       assetId: asset.id,
@@ -204,7 +209,7 @@ function FundingForm({
       storage.accept(command);
       setRetained(null);
       setReviewing(false);
-      setAmount('');
+      setDraft('');
       setStatus(null);
       openIntent(result.id);
       return;
@@ -229,7 +234,7 @@ function FundingForm({
         <EconomyFacts
           entries={[
             [m.economy_funding_direction(), directionLabels[direction]()],
-            [m.economy_asset_minor_units({ asset: asset.id }), formatEconomyAmount(locale, amount)],
+            [m.economy_wallet_transfer_amount({ asset: asset.id }), formatEconomyAmount(locale, amount!, asset.scale)],
             ...(direction === 'withdrawal'
               ? ([
                   [m.economy_available(), `${formatEconomyAmount(locale, asset.available, asset.scale)} ${asset.id}`],
@@ -294,16 +299,16 @@ function FundingForm({
           </Select>
         </Field>
         <Field data-invalid={!!issue}>
-          <FieldLabel htmlFor={`${id}-amount`}>{m.economy_asset_minor_units({ asset: asset.id })}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-amount`}>{m.economy_wallet_transfer_amount({ asset: asset.id })}</FieldLabel>
           <Input
             ref={amountInput}
             id={`${id}-amount`}
             name="amount"
-            inputMode="numeric"
+            inputMode={asset.scale ? 'decimal' : 'numeric'}
+            placeholder={example}
             required
-            maxLength={20}
-            value={amount}
-            onChange={(event) => setAmount(event.currentTarget.value)}
+            value={draft}
+            onChange={(event) => setDraft(event.currentTarget.value)}
             aria-invalid={!!issue}
             aria-describedby={issue ? `${id}-issue` : undefined}
           />

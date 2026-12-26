@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -200,14 +201,12 @@ export function WorkPartsOrderingBoard({
                   </p>
                   <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                     <dl className="space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-                      <div>
-                        <dt>{m.work_parts_holder({}, o)}</dt>
-                        <dd dir="ltr">{draft.holder}</dd>
-                      </div>
-                      <div>
-                        <dt>{m.catalogue_statement_id({}, o)}</dt>
-                        <dd dir="ltr">{draft.statementId}</dd>
-                      </div>
+                      <IdentifierDetail label={m.work_parts_holder({}, o)} value={draft.holder} locale={locale} />
+                      <IdentifierDetail
+                        label={m.catalogue_statement_id({}, o)}
+                        value={draft.statementId}
+                        locale={locale}
+                      />
                     </dl>
                   </ResourceDetails>
                   <p className="text-sm">

@@ -327,7 +327,7 @@ export const SparseContinuation: Story = {
     await expect(occurrences.getByText(m.library_progress_mode_amount() + ' · 0 / 300')).toBeVisible();
     await userEvent.click(select);
     await expect(await canvas.findByRole('region', { name: m.library_archive_progress_mapping() })).toHaveFocus();
-    const subject = canvas.getByRole('textbox', { name: m.library_archive_progress_subject() });
+    const subject = canvas.getByRole('combobox', { name: m.library_copy_edition() });
     await userEvent.type(subject, subjectId);
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_progress_profile() }));
     await userEvent.click(await canvas.findByRole('combobox', { name: m.library_archive_progress_pair() }));
