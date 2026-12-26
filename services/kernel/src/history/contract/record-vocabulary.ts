@@ -49,6 +49,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'subject.report_source_update': 3028,
   'subject.update_identity': 3029,
   'subject.edit_count': 3030,
+  'subject.maintain_word_count': 3031,
   'library.collection.publication.begin': 4001,
   'library.collection.publish-selected': 4002,
   'library.collection.publication.activate': 4003,
