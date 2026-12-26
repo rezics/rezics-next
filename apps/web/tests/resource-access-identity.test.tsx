@@ -363,9 +363,12 @@ test('actual page confirmation and uncertain retry send byte-identical original 
   const canvas = within(host);
   expect(canvas.getByRole('status').textContent).toBe(m.access_uncertain());
   expect(canvas.getByRole('status').closest('details')).toBeNull();
-  const retained = host.querySelector('pre')!;
+  const pending = canvas.getByRole('region', { name: m.access_transfer_owner() });
+  const panel = await openResourceDetails(pending, m.access_identity_details());
+  const retained = panel.querySelector('pre')!;
   expect(JSON.parse(retained.textContent!)).toEqual(commands[0]!.input);
   expect(retained.textContent).not.toContain('Bearer original');
+  await closeResourceDetails(panel);
   expect(canvas.getByRole('heading', { level: 3 }).textContent).toBe('Aki');
   expect(read.mock.calls).toHaveLength(2);
   await details(canvas.getByRole('heading', { level: 3 }).closest('li')!, [

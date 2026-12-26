@@ -107,8 +107,8 @@ Decision: current-page admission refresh preserves one in-memory grant or transf
 caller and source grant. Preserve text and selections through loading, preparation and unavailable reads; require
 fresh recipient lookup and review after remount. A definitive denial, changed caller/resource, replaced source grant,
 confirmed submission or deliberate editor/window replacement retires the draft. Hidden drafts still protect departure.
-A pending write is separately retained by the command owner: its inspectable original operands and key sit beside
-Retry, and a current read never rewrites them. A successful native grant response must acknowledge the submitted
+The command owner retains pending writes separately. Show the original short references by Retry, with the
+exact command and request key in technical details. A current read never relabels or rewrites them. A successful native grant response must acknowledge the submitted
 resource, subject, interval and role/actions; an empty or unrelated 2xx body remains uncertain.
 
 When a supplied identity identifies the resource itself, its recognizable label leads the resource and transfer

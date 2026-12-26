@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { AccountReference, InterventionIdentity } from '../intervention-identity';
 import { accountStatus } from './status';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -563,13 +563,12 @@ function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
             <div className="mt-2 flex flex-col gap-3 text-sm">
               {outcome?.status !== 'recorded' && <p>{m.lifecycle_operation_help()}</p>}
               <dl className="flex flex-col gap-1">
-                <dt>{m.lifecycle_request_key()}</dt>
-                <dd className="select-all break-all font-mono">{confirmation.intent.key}</dd>
+                <div>
+                  <dt>{m.lifecycle_request_key()}</dt>
+                  <dd className="select-all break-all font-mono">{confirmation.intent.key}</dd>
+                </div>
                 {outcome?.status === 'recorded' && (
-                  <>
-                    <dt>{m.lifecycle_receipt_id()}</dt>
-                    <dd className="select-all break-all font-mono">{outcome.receiptId}</dd>
-                  </>
+                  <IdentifierDetail label={m.lifecycle_receipt_id()} value={outcome.receiptId} />
                 )}
               </dl>
             </div>

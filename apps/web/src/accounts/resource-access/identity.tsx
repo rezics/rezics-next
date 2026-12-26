@@ -1,7 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { routedId, type AccessSnapshot, type Identity, type Subject } from './data';
 export function resourceLabel(type: string) {
@@ -14,17 +14,21 @@ export function resourceLabel(type: string) {
 export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
   return (
     <dl className="grid min-w-0 gap-3 text-sm">
-      {entries.map(([name, value]) => (
-        <div key={name} className="min-w-0">
-          <dt className="text-muted-foreground">{name}</dt>
-          <dd
-            tabIndex={routedId(value) ? undefined : 0}
-            className="min-w-0 select-all break-all whitespace-normal font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {routedId(value) ? <ResourceIdentifier full value={value} label={name} /> : value}
-          </dd>
-        </div>
-      ))}
+      {entries.map(([name, value]) =>
+        routedId(value) ? (
+          <IdentifierDetail key={name} label={name} value={value} />
+        ) : (
+          <div key={name} className="min-w-0">
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd
+              tabIndex={0}
+              className="min-w-0 select-all break-all whitespace-normal font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {value}
+            </dd>
+          </div>
+        ),
+      )}
     </dl>
   );
 }

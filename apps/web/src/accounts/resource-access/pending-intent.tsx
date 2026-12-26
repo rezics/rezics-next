@@ -2,42 +2,48 @@ import { ResourceDetails } from '../../resource-details';
 import type { Change } from './data';
 import type { OwnerTransfer } from './owner-transfer';
 import { GrantContents } from './grant-review';
-import { IdentityFacts } from './identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 
 /** Inspection reads the retained command itself. Current grants cannot rewrite an unresolved intent. */
 export function PendingAccessIntent({ intent }: { intent: Change | OwnerTransfer }) {
+  const transfer = intent.kind === 'realm-owner-transfer';
+  const resource = transfer ? intent.resource.id : intent.resourceId;
+  const peers = transfer
+    ? [resource, intent.fromAccountId, intent.toAccountId]
+    : intent.subject.kind === 'active_accounts'
+      ? [resource]
+      : [resource, intent.subject.id];
   return (
     <section className="min-w-0 space-y-3">
-      {intent.kind !== 'realm-owner-transfer' && (
-        <GrantContents kind={intent.kind} role={intent.role} actions={intent.actions} />
+      <p>
+        {m.access_resource()} <ResourceIdentifier label={m.access_resource()} peers={peers} value={resource} />
+      </p>
+      {transfer ? (
+        <p dir="ltr">
+          <ResourceIdentifier label={m.access_identity_from_id()} peers={peers} value={intent.fromAccountId} />
+          {' → '}
+          <ResourceIdentifier label={m.access_identity_to_id()} peers={peers} value={intent.toAccountId} />
+        </p>
+      ) : (
+        <>
+          <p>
+            {intent.subject.kind === 'active_accounts' ? (
+              m.access_active_accounts()
+            ) : (
+              <>
+                {intent.subject.kind === 'organization'
+                  ? intent.subject.role === 'owner'
+                    ? m.access_org_owners()
+                    : m.access_org_members()
+                  : m.access_recipient()}{' '}
+                <ResourceIdentifier label={m.access_recipient()} peers={peers} value={intent.subject.id} />
+              </>
+            )}
+          </p>
+          <GrantContents exact={false} kind={intent.kind} role={intent.role} actions={intent.actions} />
+        </>
       )}
-      <IdentityFacts
-        entries={
-          intent.kind === 'realm-owner-transfer'
-            ? [
-                [m.access_identity_resource_id(), intent.resource.id],
-                [m.access_identity_from_id(), intent.fromAccountId],
-                [m.access_identity_to_id(), intent.toAccountId],
-                [m.access_identity_valid(), intent.previousValid],
-              ]
-            : [
-                [m.access_identity_resource_id(), intent.resourceId],
-                intent.subject.kind === 'active_accounts'
-                  ? [m.access_recipient(), m.access_active_accounts()]
-                  : [m.access_identity_subject_id(), intent.subject.id],
-                ...(intent.subject.kind === 'organization'
-                  ? [
-                      [
-                        m.access_group_membership(),
-                        intent.subject.role === 'owner' ? m.access_org_owners() : m.access_org_members(),
-                      ] as const,
-                    ]
-                  : []),
-                [m.access_identity_valid(), intent.valid],
-              ]
-        }
-      />
       <ResourceDetails label={m.access_identity_details()}>
         <pre
           tabIndex={0}
