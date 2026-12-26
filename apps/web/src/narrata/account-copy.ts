@@ -54,6 +54,16 @@ export function storyAccountCopy(locale: Locale) {
       'Ajouter cet essai au compte et le reprendre ici ? Les autres parcours restent dans votre historique.',
       '¿Añadir la prueba a tu cuenta y continuar desde aquí? Tus otras rutas se conservan en el historial.',
     ),
+    keepOpening: t(
+      'The opening will keep the bookmark name saved in your account.',
+      '开篇书签会保留账户里原有的名称。',
+      '開篇書籤會保留帳戶裡原有的名稱。',
+      '冒頭のしおりには、アカウントに保存した名前が残ります。',
+      '첫 장의 책갈피는 계정에 저장된 이름을 유지합니다.',
+      'Das Lesezeichen am Anfang behält den Namen aus deinem Konto.',
+      'Le marque-page du début gardera le nom enregistré dans votre compte.',
+      'El marcador del inicio conservará el nombre guardado en tu cuenta.',
+    ),
     trialPosition: t('Trial', '试玩', '試玩', 'お試し', '체험', 'Leseprobe', 'Essai', 'Prueba'),
     account: t('Account', '账户', '帳戶', 'アカウント', '계정', 'Konto', 'Compte', 'Cuenta'),
     device: t(

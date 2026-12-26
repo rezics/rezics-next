@@ -50,7 +50,7 @@ export function ContentsRoute({
   );
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
-      <StoryAccountActions session={session} onDiscard={() => play.current?.focus()} />
+      <StoryAccountActions session={session} onClose={() => play.current?.focus()} />
       <Recovery session={session} onSaved={enter} />
       {reading && !reading.timeline.page.writable && reading.timeline.page.count > 0 && (
         <p className="text-sm text-muted-foreground">{copy.readOnly}</p>

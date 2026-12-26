@@ -46,7 +46,7 @@ function harbor(locale: Locale) {
   return { drawing, detail };
 }
 
-type Scenario = 'account' | 'trial' | 'handoff' | 'revised';
+type Scenario = 'account' | 'trial' | 'handoff' | 'bookmarks' | 'revised';
 const load = (scenario: Scenario) => async (locale: Locale) => {
   const book = await openIllustratedStory(locale, (language) =>
     stormScenes.map((scene) => ({
@@ -67,6 +67,18 @@ const load = (scenario: Scenario) => async (locale: Locale) => {
   };
   const guest = withTrial(book.source, book.scope, undefined, storage);
   if (scenario === 'trial') return { ...book, source: guest };
+  if (scenario === 'bookmarks') {
+    for (const [source, name] of [
+      [guest, locale.startsWith('zh') ? '雨衣上的号码' : 'The number on the coat'],
+      [book.source, locale.startsWith('zh') ? '失踪的乘客' : 'A missing passenger'],
+    ] as const) {
+      const session = new GamebookSession(book.scope, source);
+      await session.open();
+      if (!(await session.rename(0, name))) throw new Error('Could not name the opening');
+      session.dispose();
+    }
+    return { ...book, source: withTrial(book.source, book.scope, 'pilot', storage) };
+  }
   // Sign-in has already succeeded. The two independent histories are real interpreter inputs.
   for (const [source, path] of [
     [guest, stormPaths.arrival],
@@ -98,7 +110,8 @@ const meta = {
   play: async ({ canvasElement, args }) => {
     const book = within(canvasElement);
     await book.findByRole('heading', { level: 1 }, { timeout: 20_000 });
-    if (args.scenario === 'handoff') await book.findByRole('complementary', {}, { timeout: 20_000 });
+    if (args.scenario === 'handoff' || args.scenario === 'bookmarks')
+      await book.findByRole('complementary', {}, { timeout: 20_000 });
   },
 } satisfies Meta<typeof Pilot>;
 export default meta;
@@ -106,4 +119,5 @@ type Story = StoryObj<typeof meta>;
 export const FirstEdition: Story = { args: { scenario: 'account' } };
 export const Trial: Story = { args: { scenario: 'trial' } };
 export const SignedInWithTwoPaths: Story = { args: { scenario: 'handoff' } };
+export const TwoOpeningBookmarks: Story = { args: { scenario: 'bookmarks' } };
 export const CorrectedEdition: Story = { args: { scenario: 'revised' } };

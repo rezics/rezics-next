@@ -63,6 +63,8 @@ export function VisitMarker({
   }
   if (!reading.timeline.page.writable) return null;
   const label = marker ? copy.editMark : ending ? copy.nameEnding : copy.bookmark;
+  const action = compact ? label + ' · ' + copy.visit + ' ' + (step + 1) : label;
+  const namedAction = marker?.name ? action + ' · ' + marker.name : action;
   return (
     <>
       <Button
@@ -75,14 +77,8 @@ export function VisitMarker({
           marker && 'text-teal-700 dark:text-teal-300',
         )}
         disabled={disabled}
-        title={label}
-        aria-label={
-          compact
-            ? label + ' · ' + copy.visit + ' ' + (step + 1)
-            : marker?.name
-              ? label + ' · ' + marker.name
-              : undefined
-        }
+        title={namedAction}
+        aria-label={namedAction}
         aria-expanded={open}
         aria-controls={open ? form : undefined}
         onClick={() => {

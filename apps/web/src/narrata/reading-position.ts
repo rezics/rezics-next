@@ -104,11 +104,14 @@ type Props = {
 /** A device-local block position has no authority over the recorded story cursor. Only the
  * active passage tracks scrolling. Browsing a previous page cannot change the restore point. */
 export function useReadingPosition({ session, reading, display, active, heading, end, ready }: Props) {
-  const previous = useRef<{ visit: string; end: number; anchor?: Anchor | undefined } | undefined>(undefined);
+  const previous = useRef<
+    { visit: string; end: number; anchor?: Anchor | undefined; offerId: string | undefined } | undefined
+  >(undefined);
   const { chapter, timeline, step } = reading;
   const visit = JSON.stringify([timeline.page.generation, step, chapter.occurrenceId, chapter.language]);
   const key = session.anchorKey;
   const trial = session.source.trial;
+  const offerId = session.source.offer?.id;
   const inline = precedingStep(reading) !== undefined;
   useLayoutEffect(() => {
     const root = active.current;
@@ -131,6 +134,7 @@ export function useReadingPosition({ session, reading, display, active, heading,
     const position = {
       visit,
       end,
+      offerId,
       anchor: !changed
         ? last?.anchor
         : store && key && current && (!last || step > 0 || last.visit === visit)
@@ -141,7 +145,7 @@ export function useReadingPosition({ session, reading, display, active, heading,
     const appearance = root
       .closest('.book-reading-display')
       ?.parentElement?.querySelector<HTMLDetailsElement>('[data-slot="book-display-settings"]');
-    const presentingTrial = !last && !!session.source.offer;
+    const presentingTrial = !!offerId && offerId !== last?.offerId;
     const restored = !presentingTrial && !appearance?.open && position.anchor && restore(blocks, position.anchor);
     if (changed && !presentingTrial) {
       if (restored) announce(restored);
@@ -214,5 +218,5 @@ export function useReadingPosition({ session, reading, display, active, heading,
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, [key, trial, visit, end, ready, step, display, active, heading, inline]);
+  }, [key, trial, offerId, visit, end, ready, step, display, active, heading, inline]);
 }

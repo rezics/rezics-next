@@ -50,7 +50,7 @@ export function NarrataReaderView({
         <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} select={selectLanguage} />
         <BookDisplaySettings {...display} locale={locale} />
       </div>
-      <StoryAccountActions session={session} onDiscard={() => heading.current?.focus()} />
+      <StoryAccountActions session={session} onClose={() => heading.current?.focus()} />
       <div
         className={cn(
           'book-reading-display mx-auto grid w-full min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',

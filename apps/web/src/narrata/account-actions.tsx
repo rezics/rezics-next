@@ -8,7 +8,7 @@ import { storyAccountCopy } from './account-copy';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
 
-export function StoryAccountActions({ session, onDiscard }: { session: GamebookSession; onDiscard?: () => void }) {
+export function StoryAccountActions({ session, onClose }: { session: GamebookSession; onClose: () => void }) {
   const [discard, setDiscard] = useState(false);
   const { reading, busy, problem, refresh } = useReading(session);
   const { trial, offer } = session.source;
@@ -22,6 +22,13 @@ export function StoryAccountActions({ session, onDiscard }: { session: GamebookS
     panel.current.focus({ preventScroll: true });
     panel.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [reading, offer]);
+  useEffect(() => {
+    if (offer || !presented.current || busy) return;
+    presented.current = null;
+    // A new passage manages its own focus. Saving an opening bookmark or
+    // closing the offer in Contents can remove the only focused control.
+    if (reading && !problem && document.activeElement === document.body) onClose();
+  }, [offer, busy, reading, problem, onClose]);
   useEffect(() => {
     if (!offer) return;
     let active = true;
@@ -62,6 +69,9 @@ export function StoryAccountActions({ session, onDiscard }: { session: GamebookS
     );
   }
   if (!offer || problem === 'uncertain') return null;
+  const trialOpening = offer.route.markers?.find((item) => !item.step);
+  const savedOpening = page.markers?.find((item) => !item.step);
+  const differentNames = trialOpening && savedOpening && trialOpening.name !== savedOpening.name;
   return (
     <aside
       ref={panel}
@@ -75,17 +85,19 @@ export function StoryAccountActions({ session, onDiscard }: { session: GamebookS
           {trialTitle && (
             <>
               {' '}
-              · <bdi>{trialTitle}</bdi>
+              · <bdi>{(!offer.route.cursor && trialOpening?.name) || trialTitle}</bdi>
             </>
           )}
         </span>
         {(page.count > 0 || !!page.markers?.length) && (
           <span>
-            {copy.account} · {reader.visit} {page.cursor + 1} · <bdi>{reading.chapter.title}</bdi>
+            {copy.account} · {reader.visit} {page.cursor + 1} ·{' '}
+            <bdi>{(!page.cursor && savedOpening?.name) || reading.chapter.title}</bdi>
           </span>
         )}
       </div>
       <p>{offer.pending ? reader.uncertain : discard ? copy.confirmDiscard : copy.transfer}</p>
+      {!offer.pending && !discard && differentNames && <p>{copy.keepOpening}</p>}
       <div className="flex flex-wrap gap-2">
         {!discard && (
           <Button
@@ -105,7 +117,6 @@ export function StoryAccountActions({ session, onDiscard }: { session: GamebookS
               if (!discard) return setDiscard(true);
               offer.dismiss();
               setDiscard(false);
-              if (!session.source.offer) onDiscard?.();
             }}
           >
             {copy.discard}
