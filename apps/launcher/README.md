@@ -219,7 +219,11 @@ instance ID and backup history remain available when repairing paths after movin
 
 ### Game sessions without a window
 
-Open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
+For a [Steam shortcut](../../docs/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
+running host when available. With a free profile it owns one direct session through shutdown and
+after-exit work. Keep a signed-in host open for Minecraft.
+
+For `start-game`, open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
 the Overlay and work after game exit. Terminal launches use direct play.
 
@@ -295,6 +299,9 @@ Disable or remove any enabled dependents before disabling or removing their requ
 Extensions list and the active Overlay update after a successful change.
 
 ### Minecraft without a window
+
+For [optional BMCLAPI downloads](../../docs/launcher/minecraft.md#use-bmclapi-for-minecraft-downloads),
+set `REZICS_MINECRAFT_MIRROR=bmclapi` before starting the host. The default uses the original sources.
 
 Start `serve` to keep authorization, preparation and launch in the same host. These commands also work
 against the running desktop. For selection, use the exact game and loader releases returned by the catalogue.
