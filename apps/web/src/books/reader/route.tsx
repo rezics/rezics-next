@@ -57,6 +57,7 @@ import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
+import type { HostedEstimates } from './native-api';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import { sameBookAddress, type BookChapterPage, type BookPage } from './source';
 import type { ChapterTurn } from './continuous-reading';
@@ -80,6 +81,18 @@ export {
 export { HostedBookReaderLink, HostedBookSubjectReaderLink } from './link';
 export type { HostedBookSearch } from './address';
 export type { HostedBookVisit } from './visit';
+
+function contentsEstimate({ chapterCount, characterCount }: HostedEstimates, locale: Locale) {
+  const numbers = new Intl.NumberFormat(locale);
+  const plural = new Intl.PluralRules(locale);
+  const chapters =
+    plural.select(chapterCount) === 'one' ? m.studio_release_chapters_one : m.studio_release_chapters_other;
+  const label = chapters({ count: numbers.format(chapterCount) }, { locale });
+  if (characterCount === undefined) return label;
+  const characters =
+    plural.select(characterCount) === 'one' ? m.book_reader_characters_one : m.book_reader_characters_other;
+  return `${label} · ${characters({ count: numbers.format(characterCount) }, { locale })}`;
+}
 
 /** A single in-flight scroll crossing. No body in search, history, router data or retained outline. */
 function chapterCrossing() {
@@ -937,6 +950,7 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        contentsNote={visit.estimates && contentsEstimate(visit.estimates, locale)}
         interactiveReading={
           visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined
         }

@@ -1473,6 +1473,8 @@
   "book_reader_checkpoint_uncertain": "No se pudo confirmar el guardado o el borrado. Reintenta la misma solicitud.",
   "book_reader_checkpoint_whole": "Solo se guardará el capítulo. No había ningún pasaje visible.",
   "book_reader_checkpoint_withheld": "El capítulo guardado no está disponible actualmente. Se conserva el marcador.",
+  "book_reader_characters_one": "aprox. {count} carácter",
+  "book_reader_characters_other": "aprox. {count} caracteres",
   "book_reader_contents": "Contenido",
   "book_reader_contents_recovery": "Se conserva esta posición del índice. Reintentar vuelve a leer la misma posición; Primera página reinicia este nivel de forma explícita.",
   "book_reader_collapse_outline": "Plegar índice",

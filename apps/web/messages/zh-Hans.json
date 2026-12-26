@@ -1473,6 +1473,8 @@
   "book_reader_checkpoint_uncertain": "无法确认保存或清除结果。请重试相同请求。",
   "book_reader_checkpoint_whole": "没有可见段落，只会保存章节。",
   "book_reader_checkpoint_withheld": "目前无法阅读已保存的章节。阅读位置仍会保留。",
+  "book_reader_characters_one": "约 {count} 字",
+  "book_reader_characters_other": "约 {count} 字",
   "book_reader_contents": "目录",
   "book_reader_contents_recovery": "已保留此目录位置。重试会重新读取同一位置；选择第一页才会重新开始此层级。",
   "book_reader_collapse_outline": "收起目录",
