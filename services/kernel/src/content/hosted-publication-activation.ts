@@ -1,6 +1,6 @@
 import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { QueryResultRow } from 'pg';
-import { clearManuscriptEstimate } from './hosted-manuscript-estimate.ts';
+import { activateManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { publishHostedLanguageNamespace } from './hosted-chapter-language-namespace.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
@@ -1050,9 +1050,13 @@ export function activateHostedPublicationCandidate(
         expectedDraftRevisionId: row.expected_head_revision_id,
         expectedPublicationId: row.expected_publication_id,
       });
-      // Prepared releases have no per-document estimate frontier. Never carry
-      // an earlier selection across activation or scan the candidate here.
-      if (current.thread_id === null) await clearManuscriptEstimate(tx, catalogueId);
+      if (current.thread_id === null)
+        await activateManuscriptEstimate(
+          tx,
+          activationSnapshot,
+          row.candidate_chapter_count,
+          row.activation_revision_id,
+        );
       if (BigInt(candidate.language_occurrence_count) > 0n)
         await publishHostedLanguageNamespace(tx as AccessClient, catalogueId, stageId, row.activation_revision_id);
       await tx.query(
