@@ -3,17 +3,32 @@
 `@rezics/client` is the typed Eden client for the REZICS kernel API.
 
 ```ts
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, decodeKernelFailure } from '@rezics/client';
 
 const client = createKernelClient('https://kernel.example');
-const { data, error } = await client.subjects({ id: 'subject-id' }).get();
+const result = await client.subjects({ id: 'subject-id' }).get();
 
-if (error) {
-  console.error(error.value);
+if (result.error) {
+  const failure = decodeKernelFailure(result);
+  if (failure.kind === 'problem') console.error(failure.problem.code, failure.problem.request_id);
+  else console.error(failure.kind, failure.status);
 } else {
-  console.log(data.subject);
+  console.log(result.data.subject);
 }
 ```
+
+Pass the entire failed call or caught request error to `decodeKernelFailure`. A `problem` has a verified
+`application/problem+json` envelope matching the HTTP status and Kernel catalogue. The original document retains
+its operation-specific extension members. Validate those before use. A different media type yields `http`, a
+broken Problem or rejected JSON parse yields `malformed`, and a missing response yields `transport`. Eden can
+synthesize 503 for a rejected fetch. Only a real response supplies HTTP status and the raw `retryAfter` header.
+Use `parseRetryAfterDeadline(failure.retryAfter, Date.now())` to honor a minimum delay.
+
+For a write, `effect_status: applied` requires reading current state without resubmitting. For `unknown` or a
+missing valid reply, keep the original payload and idempotency key. A later `not_applied` refusal describes only
+that attempt. For a retryable refusal use the same input and key after the delay. A `platform_closed` response
+indicates platform availability. A `forbidden` response concerns authorization. The Agent exposes the typed
+failure in `AgentError.cause` while CLI and MCP messages omit private details and extensions.
 
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
