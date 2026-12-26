@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { AnyRouter } from '@tanstack/react-router';
+import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 import type { Locale } from '../paraglide/runtime.js';
 import type { CheckpointReturnPage } from './hosted-checkpoint-window';
 
@@ -36,7 +36,7 @@ export function rememberSavedChapter(
   origin: Origin & Pick<Visit, 'preview' | 'subjectId'>,
 ) {
   visits.get(router)?.retire();
-  const history = router.history;
+  const history: RouterHistory = router.history;
   const { href, state } = history.location;
   const index = state.__TSR_index;
   if (!Number.isSafeInteger(index) || state.__TSR_key !== origin.key) return;
