@@ -181,7 +181,6 @@ export async function readGamebookHints(
     edition: key.head.id,
     active: record.value.active,
     keys: requested,
-    options: [...new Set(requested.map((key) => key.slice(-39)))],
   });
   return { chosen: chosen.map(({ key }) => key) };
 }

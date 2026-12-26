@@ -1,8 +1,7 @@
 WITH removed AS (
   DELETE FROM application_data.record
   WHERE route=:route AND account_id=:account_id AND app='gamebook'
-    AND ((kind='head' AND record_id=:edition::text)
-      OR (kind='page' AND starts_with(record_id, :edition::text || '/')))
+    AND kind IN ('head','page') AND application_data.gamebook_edition(record_id)=:edition::text
   RETURNING bytes
 )
 UPDATE application_data.namespace
