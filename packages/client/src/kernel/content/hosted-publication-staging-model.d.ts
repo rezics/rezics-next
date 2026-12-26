@@ -8,6 +8,7 @@ export type HostedPublicationStagingLocator = Readonly<{
     stageId: string;
 }>;
 export type BeginHostedPublicationStaging = HostedPublicationStagingLocator & Readonly<{
+    gamebookEntryId?: string;
     expectedHeadRevisionId: string;
     expectedPublicationId: string | null;
     mode: HostedPublicationStagingMode;
@@ -20,6 +21,7 @@ export type AppendHostedPublicationSelection = HostedPublicationStagingLocator &
 export type HostedPublicationStagingCheckpoint = Readonly<{
     locator: HostedPublicationStagingLocator;
     state: HostedPublicationStagingState;
+    gamebookEntryId?: string;
     mode: HostedPublicationStagingMode;
     /** Optional only for checkpoints persisted before the binding fields were added. */
     sourceRevisionId?: string;
