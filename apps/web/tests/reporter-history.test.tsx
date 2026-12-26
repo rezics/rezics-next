@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { reporterHistoryPage } from '../src/moderation/reporter-history/model';
 import { loadReporterHistory } from '../src/moderation/reporter-history/read';
+import { ruleRef } from '../src/stories/moderation/reports/rule';
 
 const id = '11111111-1111-8111-8111-123411111111';
 const targetId = '22222222-2222-7222-8222-234522222222';
@@ -47,6 +48,10 @@ test('exact selection and concealed targets remain independent from sparse conti
     ).state,
   ).toBe('preparing');
   for (const invalid of [
+    { ...page, entries: [{ ...entry, reason: 'realm_rule' }] },
+    { ...page, entries: [{ ...entry, ruleRef }] },
+    { ...page, entries: [{ ...entry, reason: 'realm_rule', ruleRef: { ...ruleRef, title: 'Untrusted' } }] },
+    { ...page, entries: [{ ...entry, target: { kind: 'realm', id: targetId }, reason: 'realm_rule', ruleRef }] },
     { ...page, retry: { cursor: 'advanced' } },
     { ...page, entries: [entry, entry] },
     { ...page, viewer: { kind: 'moderator' } },
@@ -91,8 +96,9 @@ test('account report history links only the current canonical public profile dis
 
 test('the generated own-history callable preserves exact operands, no-store reads and opaque native provenance', async () => {
   const calls: Array<{ query: unknown; fetch?: unknown }> = [];
+  const cited = { ...entry, reason: 'realm_rule', ruleRef };
   const success = {
-    data: page,
+    data: { ...page, entries: [cited] },
     error: null,
     response: new Response(null, { headers: { 'rezics-session-token': 'opaque-anchor' } }),
     status: 200,
@@ -110,6 +116,7 @@ test('the generated own-history callable preserves exact operands, no-store read
   };
   const result = await loadReporterHistory(ownHistoryClient(success), { cursor: 'original', reportId: id });
   expect(result.state).toBe('loaded');
+  expect(result.state === 'loaded' && result.page.entries[0]).toEqual(cited);
   expect(calls).toHaveLength(1);
   expect(calls[0]!.query).toEqual({ cursor: 'original', reportId: id });
   expect(calls[0]!.fetch).toMatchObject({ cache: 'no-store' });

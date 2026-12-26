@@ -2443,7 +2443,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: { cursor?: string; status?: 'all' | 'pending' | 'resolved'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; targetKind?: 'account' | 'all' | 'board' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; limit?: string | number; };
           response: {
-            200: { next: string | null; reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; };
+            200: { next: string | null; reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             404: ProblemDocument<'not_found'>;
@@ -12800,7 +12800,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; limit?: string | number; status?: 'all' | 'pending' | 'resolved'; targetKind?: 'all' | 'board' | 'post' | 'realm' | 'subject' | 'thread'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; };
             response: {
-              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
+              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -13626,7 +13626,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { placeId: string; };
             query: { cursor?: string; limit?: string | number; status?: 'all' | 'pending' | 'resolved'; targetKind?: 'all' | 'board' | 'post' | 'realm' | 'subject' | 'thread'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; kind: 'discussion' | 'review'; };
             response: {
-              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
+              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -14752,7 +14752,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { realmId: string; };
             query: { cursor?: string; limit?: string | number; status?: 'all' | 'pending' | 'resolved'; targetKind?: 'all' | 'board' | 'post' | 'realm' | 'subject' | 'thread'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; };
             response: {
-              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
+              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -14947,7 +14947,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
     };
     "reports": {
       "post": { // report.create
-        body: { revisionId?: string; manuscript?: { catalogueId: string; sha256: string; publicationId?: string; occurrenceId?: string; language?: string; }; profileVersion?: string; botToken?: string; target: { id: string; kind: 'account' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; }; reason: 'illegal' | 'inappropriate' | 'off_topic' | 'other' | 'spam'; evidence?: string; };
+        body: { ruleRef?: { postId: string; revisionId: string; blockId: string; }; revisionId?: string; manuscript?: { catalogueId: string; sha256: string; publicationId?: string; occurrenceId?: string; language?: string; }; profileVersion?: string; botToken?: string; target: { id: string; kind: 'account' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; }; reason: 'illegal' | 'inappropriate' | 'off_topic' | 'other' | 'realm_rule' | 'spam'; evidence?: string; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
@@ -14973,7 +14973,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: { cursor?: string; reportId?: string; };
           response: {
-            200: { state: 'preparing' | 'ready'; entries: { id: string; target: { id: string; kind: 'account' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; }; revisionId: string | null; reason: string; evidence: string | null; createdAt: string; outcome: 'actioned' | 'dismissed' | 'withdrawn' | null; resolvedAt: string | null; targetSummary: { state: 'available'; label: string | null; href: string; } | { state: 'unavailable'; }; viewer: { ownsReport: true; }; actions: { open: { method: 'GET'; href: string; }; follow: { method: 'GET'; href: string; }; target: { method: 'GET'; href: string; } | null; }; }[]; selectedReportId: string | null; nextCursor: string | null; retry: { cursor: string | null; }; viewer: { kind: 'reporter'; }; };
+            200: { state: 'preparing' | 'ready'; entries: { id: string; target: { id: string; kind: 'account' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; }; revisionId: string | null; ruleRef?: { postId: string; revisionId: string; blockId: string; }; reason: string; evidence: string | null; createdAt: string; outcome: 'actioned' | 'dismissed' | 'withdrawn' | null; resolvedAt: string | null; targetSummary: { state: 'available'; label: string | null; href: string; } | { state: 'unavailable'; }; viewer: { ownsReport: true; }; actions: { open: { method: 'GET'; href: string; }; follow: { method: 'GET'; href: string; }; target: { method: 'GET'; href: string; } | null; }; }[]; selectedReportId: string | null; nextCursor: string | null; retry: { cursor: string | null; }; viewer: { kind: 'reporter'; }; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             404: ProblemDocument<'not_found'>;
@@ -16274,7 +16274,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; status?: 'all' | 'pending' | 'resolved'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; targetKind?: 'account' | 'all' | 'board' | 'manuscript' | 'post' | 'realm' | 'subject' | 'thread'; limit?: string | number; };
             response: {
-              200: { next: string | null; reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; };
+              200: { next: string | null; reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -17255,7 +17255,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; limit?: string | number; status?: 'all' | 'pending' | 'resolved'; targetKind?: 'all' | 'board' | 'post' | 'realm' | 'subject' | 'thread'; triage?: 'mine' | 'unassigned' | 'urgent'; order?: 'newest' | 'oldest'; };
             response: {
-              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
+              200: { reports: Readonly<{ id: import('../content/model.ts').ReportId; partition: number; target: import('../content/reports.ts').ReportTarget; revisionId: import('../content/model.ts').RevisionId | null; ruleRef?: import('../content/reports.ts').ReportRuleRef; reason: string; evidence: string | null; createdAt: string; outcome: import('../content/reports.ts').ReportOutcome | null; resolvedAt: string | null; transactionId: string; triage?: import('../content/report-triage-schemas.ts').ReportTriage; reporterId: string | null; }>[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;

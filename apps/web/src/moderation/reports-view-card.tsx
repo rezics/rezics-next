@@ -10,6 +10,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { reportTargetKind, submittedReason } from '../report/submission';
 import { reportDecisionReason } from './actions';
+import { CitedRule, ruleReferences } from './cited-rule';
 import { RevisionScope } from './revision-scope';
 import { createReportReviewAction, type ReportQueueAction, type ReportReviewResult } from './reports-view-action';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
@@ -409,6 +410,7 @@ export function ReportReviewCard({
           </Badge>
         ) : null}
       </header>
+      {inspection && !takenDown && confirmed?.action !== 'restrict-revision' ? <CitedRule report={report} /> : null}
       {!contentTarget && currentContext ? (
         <section aria-labelledby={`${id}-current-context`} className="min-w-0 space-y-3 border-t pt-5">
           <ContentItemHeading id={`${id}-current-context`} level={3} className="text-sm font-semibold">
@@ -686,6 +688,7 @@ export function ReportReviewCard({
           { label: m.moderation_queue_details_report_id(), value: report.id },
           { label: m.moderation_case_details_target_id(), value: report.target.id },
           ...(report.revisionId ? [{ label: m.moderation_reported_revision_label(), value: report.revisionId }] : []),
+          ...ruleReferences(report.ruleRef),
         ]}
       />
     </ContentItemFrame>

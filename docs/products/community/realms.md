@@ -29,6 +29,17 @@ encyclopedia, enable it in **Settings** and select Subjects for Characters, Work
 A discussion can still reference a Concept outside that selection. Removing a character
 from the Realm's encyclopedia leaves its [Catalogue entry](../knowledge/catalogue.md) intact.
 
+## Write rules readers can report
+
+In **Manage Realm**, choose **Write a rules post** or edit the attached Post. Give each rule
+a top-level **Heading 2** and put its explanation below it. The explanation runs up to
+the next Heading 1 or Heading 2. You can put an introduction before the first rule.
+Review the list of choices readers will see when they [report a Post or discussion](moderation.md).
+
+Publish the Post, then choose **Attach this exact revision**. Publishing an edit leaves
+the current rules in place until you attach the new version. Earlier reports keep the
+version each reader cited.
+
 The first public release targets Realm participation, management and
 [moderation](moderation.md). A [Zone](../knowledge/zones.md) can direct visitors to a
 Realm while the Realm keeps control of membership.

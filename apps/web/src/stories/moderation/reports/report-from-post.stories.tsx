@@ -1,3 +1,6 @@
+import { realmRuleSections } from '@rezics/document/realm-rules';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
+import type { CommunityPresentation } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
@@ -14,8 +17,35 @@ import { ResourceMoreActions } from '../../../report/content-actions';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 import { postFiling } from './fixtures';
+import { ruleRef, rulesRevision } from './rule';
 
 const { targetId, revisionId, reportId, reporterId } = postFiling;
+const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000703';
+const nextRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000704';
+function community(replaced: boolean): CommunityPresentation {
+  const { body } = rulesRevision.post;
+  return {
+    realmId,
+    name: 'Monthly reading group',
+    contextId: null,
+    description: '',
+    avatar: { state: 'none', value: null },
+    banner: { state: 'none', value: null },
+    join: { membership: 'member', action: 'leave' },
+    members: { state: 'unknown', count: null, version: null },
+    rules: {
+      state: 'available',
+      value: {
+        postId: ruleRef.postId,
+        revisionId: replaced ? nextRevisionId : ruleRef.revisionId,
+        licence: 'LicenseRef-rezics-terms',
+        sha256: (replaced ? '2' : '1').repeat(64),
+        body: replaced ? { ...body, doc: { ...body.doc, content: body.doc.content!.slice(0, 2) } } : body,
+      },
+    },
+  };
+}
+
 const verificationSource = `
   let next = 0;
   const widgets = new Map();
@@ -53,7 +83,13 @@ type HeldReport = {
 type StoryTransport = { scriptUrl: string; requests: HeldReport[] };
 let transport: StoryTransport | undefined;
 
-function ConnectedReportEntry({ recorded = false }: { recorded?: boolean }) {
+function ConnectedReportEntry({
+  recorded = false,
+  rules,
+}: {
+  recorded?: boolean;
+  rules?: 'adopted' | 'changed' | 'unavailable';
+}) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(sessionQuery.queryKey, {
@@ -68,33 +104,36 @@ function ConnectedReportEntry({ recorded = false }: { recorded?: boolean }) {
 
   return (
     <QueryClientProvider client={client}>
-      {recorded ? (
-        <ExactRevisionView
-          identity={{ postId: targetId, revisionId }}
-          page={{
-            ...ready,
-            revision: { ...ready.revision, id: targetId, revisionId },
-            thread: { ...ready.thread, differentHead: true },
-            verification: { sitekey: 'story-report-key', scriptUrl: transport.scriptUrl },
-          }}
-        />
-      ) : (
-        <article className="mx-auto flex max-w-2xl flex-col gap-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="font-heading text-xl">A shared reading</h1>
-              <p className="text-muted-foreground text-sm">Mira · 12 min ago</p>
+      <main>
+        {recorded ? (
+          <ExactRevisionView
+            identity={{ postId: targetId, revisionId }}
+            page={{
+              ...ready,
+              revision: { ...ready.revision, id: targetId, revisionId },
+              thread: { ...ready.thread, differentHead: true, placeId: rules ? realmId : PAGE_GLOBAL_CONTEXT },
+              verification: { sitekey: 'story-report-key', scriptUrl: transport.scriptUrl },
+            }}
+          />
+        ) : (
+          <article className="mx-auto flex max-w-2xl flex-col gap-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h1 className="font-heading text-xl">A shared reading</h1>
+                <p className="text-muted-foreground text-sm">Mira · 12 min ago</p>
+              </div>
+              <ResourceMoreActions
+                target={{ kind: 'post', id: targetId }}
+                ruleSource={{ kind: 'place', id: PAGE_GLOBAL_CONTEXT }}
+                shareTitle="A shared reading"
+                revisionId={revisionId}
+                verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}
+              />
             </div>
-            <ResourceMoreActions
-              target={{ kind: 'post', id: targetId }}
-              shareTitle="A shared reading"
-              revisionId={revisionId}
-              verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}
-            />
-          </div>
-          <p>Does anyone have the reading list for next month? I missed the last meeting.</p>
-        </article>
-      )}
+            <p>Does anyone have the reading list for next month? I missed the last meeting.</p>
+          </article>
+        )}
+      </main>
     </QueryClientProvider>
   );
 }
@@ -117,12 +156,35 @@ const meta = {
       url: new URL('/en/threads/one/reading', window.location.href).href,
     });
 
+    let replaced = false;
     const intercepted = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
+      if (url.origin === 'http://kernel.local' && url.pathname === `/v1/realms/${realmId}/presentation`) {
+        if (request.method !== 'GET' || !request.headers.has('authorization'))
+          return new Response(null, { status: 403 });
+        if (args.rules === 'unavailable') return new Response(null, { status: 503 });
+        return Response.json({ community: community(replaced) });
+      }
       if (url.origin === 'http://kernel.local' && url.pathname === '/v1/reports' && request.method === 'POST') {
         if (args.recorded) {
-          const body = (await request.json()) as Pick<ReportDraft, 'target' | 'revisionId'>;
+          const body = (await request.json()) as Omit<ReportDraft, 'idempotencyKey'>;
+          if (body.reason === 'realm_rule') {
+            const ref = body.ruleRef;
+            const pin = community(replaced).rules.value;
+            if (
+              !args.rules ||
+              !pin ||
+              ref?.postId !== pin.postId ||
+              ref.revisionId !== pin.revisionId ||
+              !realmRuleSections(pin.body).some((section) => section.blockId === ref.blockId)
+            )
+              return new Response(null, { status: 422 });
+            if (args.rules === 'changed' && !replaced) {
+              replaced = true;
+              return new Response(null, { status: 404 });
+            }
+          } else if (body.ruleRef) return new Response(null, { status: 422 });
           if (body.target.kind !== 'post' || body.target.id !== targetId || body.revisionId !== revisionId)
             return new Response(null, { status: 422 });
           return Response.json({ reportId }, { status: 201 });
@@ -151,6 +213,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const RecordedRevision: Story = { args: { recorded: true } };
+
+export const CommunityRules: Story = { args: { recorded: true, rules: 'adopted' } };
+export const RulesChangedBeforeSubmit: Story = { args: { recorded: true, rules: 'changed' } };
+export const RulesUnavailable: Story = { args: { recorded: true, rules: 'unavailable' } };
 
 export const DeferredSubmission: Story = {
   tags: ['interaction'],
