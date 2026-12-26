@@ -65,44 +65,22 @@ the generation and new revision. Keep a conflicting local save while reading the
 can leave delivery unknown. Retry the same input and key and read again for current state. The installed
 package ships the same closed value validators as Kernel.
 
-Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
-paths while declarations are pending and prefers the generated methods after publication.
+Use the mounted methods for Knowledge collaboration and restoration, Zone subject lists, Launcher publishing,
+payment methods, Realm polls and tags, and personal VNDB imports. The generated `libraryImports.vndb` review
+method includes Progress selection and conditional vote results. `ImportedPreview` is the 200 response of
+`definitions.imports.post`. When a mounted method is missing, fix its Kernel declaration and regenerate the client.
 
-Decision: `POST /v1/definitions/imports` (`definitions.import`) is admitted by the generated
-`definitions.imports` route. Callers keep authenticated transport and do not hand-edit declarations.
-ClientApp SharedRoutes yields to that generated method when emission includes it and otherwise
-keeps the mounted import request and the producer ImportedPreview (kind, identity, diagnostics,
-comparison, types, current, reconciliation, operations, document). Fewest tests pin that installed
-route and typed readback of those admitted fields. Runtime schemas and SQL declarations stay on
-the generated kernel client; this package does not re-declare them.
-
-The Zone subject-list route type is the emitted `kernel/zones/subjects` declaration, including the
-installed subject summary (English label language, types, cover). The publisher records the importing
-public declaration and specifier when that file is absent from emit output. A SubjectRoutes alias is
-not a substitute for that emission.
-
-Decision: until whole-Kernel declaration emission succeeds, the personal VNDB binding mirrors the mounted
-Progress selection/result and conditional-vote additions in `services/kernel/src/library/list-import-vndb-routes.ts`.
-It preserves the generated methods and authenticated transport and yields to the generated Progress review union
-when that union is present on the installed `libraryImports.vndb` method.
+The client narrows the generic JSON message bodies on Conversation routes to the document type validated by
+Content. Request headers, statuses and other fields come from the mounted method.
 
 Decision: merge admission and poll types derive from the generated `subjects.$merge` 202 body and
 `subjectIdentityOperations` read route. Callers keep authenticated transport; a synchronous 200 merge is not admission.
 
-Decision: until declaration emission succeeds, the Copy list compatibility seam mirrors the mounted native
-kind/status query and filterOptions schema; Web derives its wire types only from this official client.
-The seam automatically yields to the generated method when its filterOptions envelope is published.
-
-The Copy binding also publishes private `platformId`, `externalItemId` and `platformAccount` on create, update and
-read. `copies.get` accepts a platform UUID with the usual filters and supplies a readable `platformLabel` when
-available in FULL. Continue through empty windows while `next` is present. The binding yields to generated
-declarations when the platform query is emitted.
-
-Decision: the Copy write and condition display types derive from the generated copy-condition declarations. The FULL
-presentation editing choices and inventory options remain a mirror until a generated declaration publishes them.
-Decision: the Copy-loan types (`Loan`, `LoanPage`, `LoanMutation`, `LoanWrite`, `LoanFilter`) derive from the published
-generated `copy-loans` route, so Web shares its union. No loan mirror remains. Callers keep authenticated transport
-and the mounted list, create, extend and return paths. Loan product semantics stay with Commerce; this package only publishes the installed contract.
+The mounted Copy routes carry the owner's private `platformId`, `externalItemId` and `platformAccount` on create,
+update and read. `copies.get` accepts a platform UUID with the other filters and supplies a readable
+`platformLabel` when available in FULL. Continue through empty windows while `next` is present.
+The list supplies inventory options and the FULL detail supplies condition editing choices. The Copy-loan
+types (`Loan`, `LoanPage`, `LoanMutation`, `LoanWrite`, `LoanFilter`) derive from the generated `copy-loans` route.
 
 Decision: `GET /v1/accounts/{accountId}/verification` (`account.read_verification_request`) closes
 `{ verificationRequest, viewerActions }`. e9314e51 publishes that generated closure; this Settings consumer
@@ -112,11 +90,8 @@ Decision: `RealmPublicationPreparation` and `PublicationCommand` alias the gener
 from the Kernel owner. The installed `realms({realmId}).publications({subjectId}).preparation.get` method is present
 in the generated route tree, and Web derives its reader contract from that callable directly.
 
-Decision: `HostedPublicationActivationProgress` aliases Content's emitted
-`HostedPublicationActivationProgressSchema`. The hosted catalogue group fills missing preparation/activation
-methods from the emitted `hostedPublicationActivationRoutes` factory; every existing mounted method takes
-precedence through `SharedRoutes`. The ordinary Client transport supplies authentication, session rotation and
-custom-method suffixes:
+Use `HostedPublicationActivationProgress` for Content's activation result. The mounted catalogue methods
+use the same authenticated transport and session rotation as other commands.
 
 ```ts
 const stage = client.hostedCatalogues({ id: catalogueId }).publicationPreparations({ stageId });
@@ -129,11 +104,6 @@ Each options object carries the command's `idempotency-key` header. An unknown o
 method, catalogue/stage IDs, body and key; a new logical command uses a new key. Preserve the returned progress,
 error/status unions and private/no-store response headers. `ready` still requires activation; only `activated`
 confirms completion. Decimal counts remain strings and `publicationId` can be null.
-
-These imports require `src/kernel/content/hosted-publication-preparation-routes.d.ts` and
-`src/kernel/content/hosted-publication-preparation-schemas.d.ts` plus their emitted declaration closure. The normal
-generator follows both type-only imports from this public entry; no additional runtime module is needed. Editing
-this source does not emit or install those declarations. Publication remains with the managed generator above.
 
 Decision: client assertions follow [Content's authoring contract](../../services/kernel/src/content/README.md):
 post creation accepts protected visibility; revisions accept only published or draft visibility.
@@ -162,7 +132,5 @@ Decision: exact post point responses publish `ContributedPostEntry` and the Acco
 through the official Kernel declaration emitter. The public response may omit `authorId` for explicit deletion;
 native Content authorization types retain their required author. A null attribution carries no deletion assertion.
 
-Decision: the public feed client keeps Search's `id`/`title`/`description` Collection summary and fills only an
-unknown nested `card` with Library's `PublicCollectionDiscoverySummary` card type. It fills an unknown
-`viewerPersonalActions` field with Library's `ViewerPersonalActionsPage`. Concrete mounted Content declarations
-take precedence in both cases; these are type-only owner aliases, not parallel DTOs or transport methods.
+Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
+Collection discovery card and optional viewer actions.

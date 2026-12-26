@@ -1,6 +1,5 @@
 import type { ConversationAccounts, ConversationRoutes } from './conversations.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
-import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 export type {
   AssetWorkspacePage,
   AssetWorkspaceRecord,
@@ -10,39 +9,15 @@ export type {
   AssetWorkspaceUpload,
   AssetWorkspaceReceipt,
 } from './asset-workspace.ts';
-import { treaty, type Treaty } from '@elysia/eden';
+import { treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
-import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
-import type { RealmThreadTagRoutes } from './realm-thread-tags.ts';
-import type {
-  ActivationReconciliation,
-  EditorialHead,
-  ExtensionComparison,
-  PublicationDiagnostic,
-  PublicationDocumentKind,
-  PublicationIdentity,
-  PublicationOperations,
-  Release,
-  ReleaseComparison,
-} from '@rezics/definitions';
-import type { Extension } from '@rezics/definitions/extension';
 import type { PublicationPreparationSchema } from './kernel/community/publication-preparation.ts';
 import type { DecisionPageSchema } from './kernel/content/decision-page.ts';
-import type { hostedPublicationActivationRoutes } from './kernel/content/hosted-publication-preparation-routes.ts';
 import type { HostedPublicationActivationProgressSchema } from './kernel/content/hosted-publication-preparation-schemas.ts';
 import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
-import type { BuyerPaymentMethodRoutes } from './buyer-payment-methods.ts';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
-import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from './knowledge-collaboration.ts';
-import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
-import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
-import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
-import type {
-  PublicCollectionDiscoverySummary as LibraryCollectionDiscoveryCard,
-  ViewerPersonalActionsPage,
-} from './kernel/library/contract/index.ts';
 
 export {
   verifiedShopFile,
@@ -112,7 +87,9 @@ export {
   type FavoriteSort,
   type FavoriteStates,
 } from './content-favorites.ts';
-export type { RealmThreadTagPage, RealmThreadTagQuery } from './realm-thread-tags.ts';
+type RealmThreadTagRead = Routes['realms'][':realmId']['threadTags']['get'];
+export type RealmThreadTagQuery = RealmThreadTagRead['query'];
+export type RealmThreadTagPage = RealmThreadTagRead['response'][200];
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
@@ -248,12 +225,10 @@ export type {
 
 type NativePostHistoryPage = Routes['posts'][':id']['revisions']['get']['response'][200]['page'];
 type Routes = KernelType['~Routes']['v1'];
-type InstalledBuyerPaymentMethodRoutes = Routes extends { paymentMethods: infer Methods }
-  ? Methods
-  : BuyerPaymentMethodRoutes;
-export type BuyerPaymentMethodList = InstalledBuyerPaymentMethodRoutes['get']['response'][200];
-export type BuyerPaymentMethodSetup = InstalledBuyerPaymentMethodRoutes['setups']['post']['response'][200];
-export type BuyerPaymentMethodRemoval = InstalledBuyerPaymentMethodRoutes[':id']['delete']['response'][200];
+type PaymentMethods = Routes['paymentMethods'];
+export type BuyerPaymentMethodList = PaymentMethods['get']['response'][200];
+export type BuyerPaymentMethodSetup = PaymentMethods['setups']['post']['response'][200];
+export type BuyerPaymentMethodRemoval = PaymentMethods[':id']['delete']['response'][200];
 export type RealmClaimReviewOperation = Routes['realms'][':realmId']['claimRequests']['get'];
 export type RealmClaimReviewQuery = RealmClaimReviewOperation['query'];
 export type RatingQuestionDirectoryQuery = Routes['rating-questions']['get']['query'];
@@ -282,137 +257,11 @@ export type QuestionManagementPage = QuestionManagementRoute['response'][200];
 export type QuestionCreateResult = Routes['realms'][':realmId']['rating-questions']['post']['response'][201];
 export type QuestionLifecycleResult = Routes['rating-questions'][':questionId']['$retire']['post']['response'][200];
 
-/** Reuse each shared method's original declaration; retain every other mounted path and method. */
-type SharedRoutes<Mounted, Original> = Original extends { body: unknown; response: unknown }
-  ? Original
-  : {
-      [Path in keyof Mounted]: Path extends keyof Original
-        ? SharedRoutes<Mounted[Path], Original[Path]>
-        : Mounted[Path];
-    };
-
-// Many modules inherit subjectRoutes. Intersecting their repeated anonymous 422 unions grows exponentially.
-type SubjectRoutes = SharedRoutes<Routes['subjects'], ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']>;
-type InstalledRealmRoutes = SharedRoutes<
-  Routes['realms'] & CommunityPollDirectoryRoutes & RealmThreadTagRoutes,
-  Routes['realms']
->;
-type InstalledZoneRoutes = SharedRoutes<Routes['zones'] & ZoneSubjectListRoutes, Routes['zones']>;
-// Fill only missing hosted methods from the emitted owner factory; mounted declarations always take precedence.
-type HostedActivationRoutes = ReturnType<typeof hostedPublicationActivationRoutes>['~Routes']['v1']['hostedCatalogues'];
-type InstalledHostedCatalogueRoutes = SharedRoutes<
-  Routes['hostedCatalogues'] & HostedActivationRoutes,
-  Routes['hostedCatalogues']
->;
-type ProfileContributionSearchBinding = {
-  ':accountId': {
-    $searchContributions: {
-      post: {
-        body: {
-          handle: string;
-          view: 'posts' | 'comments' | 'discussion';
-          text?: string;
-          realmId?: string;
-          limit?: number;
-          cursor?: string;
-        };
-        params: { accountId: string };
-        query: unknown;
-        headers: unknown;
-        response: {
-          200: {
-            hits: {
-              id: string;
-              threadId: string;
-              postId: string;
-              revisionId: string;
-              kind: 'post' | 'comment' | 'discussion';
-              title: string | null;
-              createdAt: string;
-              placeId: string;
-            }[];
-            next: string | null;
-          };
-          400: unknown;
-          401: unknown;
-          403: unknown;
-          404: unknown;
-          409: unknown;
-          503: unknown;
-        };
-        error: never;
-      };
-    };
-  };
-};
-// Prefer the native declaration after the Kernel client producer publishes this operation.
-type InstalledAccountRoutes = '$searchContributions' extends keyof KnowledgeCollaboratorRoutes[':accountId']
-  ? KnowledgeCollaboratorRoutes
-  : KnowledgeCollaboratorRoutes & ProfileContributionSearchBinding;
-// Use the shipped Kernel schema on the installed account methods until their next declaration emission.
-type SidebarField = { sidebar: import('./kernel/access/sidebar-settings.ts').SidebarSettings | null };
-type SidebarResponse = { response: { 200: SidebarField } };
-type InstalledPreferenceRoutes =
-  'sidebar' extends keyof InstalledAccountRoutes[':accountId']['preferences']['patch']['body']
-    ? InstalledAccountRoutes
-    : InstalledAccountRoutes & {
-        ':accountId': {
-          preferences: { get: SidebarResponse; patch: SidebarResponse & { body: Partial<SidebarField> } };
-        };
-      };
-type ProfileContributionSearchCall = InstalledAccountRoutes[':accountId']['$searchContributions']['post'];
+type SubjectRoutes = Routes['subjects'];
+type ProfileContributionSearchCall = Routes['accounts'][':accountId']['$searchContributions']['post'];
 export type ProfileContributionSearchPage = ProfileContributionSearchCall['response'][200];
 export type ProfileContributionSearchHit = ProfileContributionSearchPage['hits'][number];
-/** Producer `ImportedPreview` from kernel definition-import; SharedRoutes yields to generated emission. */
-export type ImportedPreview = {
-  kind: PublicationDocumentKind;
-  identity: PublicationIdentity | null;
-  diagnostics: PublicationDiagnostic[];
-  comparison: ReleaseComparison | ExtensionComparison | null;
-  types: { id: string }[];
-  current: EditorialHead | null;
-  reconciliation: ActivationReconciliation | null;
-  operations: PublicationOperations;
-  document: Release | Extension | null;
-};
-type DefinitionImportRequest = {
-  document: unknown;
-  context?: string;
-  expected_head?: number | null;
-};
-type DefinitionImportRoutes = {
-  imports: {
-    post: {
-      body: DefinitionImportRequest;
-      params: {};
-      query: unknown;
-      headers: unknown;
-      response: {
-        200: ImportedPreview;
-        400: unknown;
-        401: unknown;
-        403: unknown;
-        404: unknown;
-        503: unknown;
-      };
-      error: never;
-    };
-  };
-};
-type InstalledDefinitionRoutes = SharedRoutes<Routes['definitions'] & DefinitionImportRoutes, Routes['definitions']>;
-
-/** The two Follow reads share their FULL edge schema. Account filters use the live attribution kind. */
-type FollowList = Routes['follows']['get'];
-type FollowEdge = Routes['follows'][':targetId']['get']['response'][200]['follow'];
-type FollowAccountKind = Extract<FollowEdge['target'], { kind: string }>['kind'];
-type FollowRoutes = Omit<Routes['follows'], 'get'> & {
-  get: Omit<FollowList, 'query' | 'response'> & {
-    query: FollowList['query'] & { accountKind?: FollowAccountKind };
-    response: Omit<FollowList['response'], 200> & {
-      200: Omit<FollowList['response'][200], 'follows'> & { follows: FollowEdge[] };
-    };
-  };
-};
+export type ImportedPreview = Routes['definitions']['imports']['post']['response'][200];
 
 // Eden derives the wire client from `~Routes`; the remaining Elysia generics
 // describe server composition and are not part of the client's type surface.
@@ -422,49 +271,20 @@ type ClientApp = Elysia<
   DefaultSingleton,
   { typebox: {}; error: [] },
   DefaultMetadata,
-  {
-    [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
-      ? Omit<
-          Routes,
-          | 'copies'
-          | 'follows'
-          | 'conversations'
-          | 'launcher'
-          | 'subjects'
-          | 'zones'
-          | 'definitions'
-          | 'feedItems'
-          | 'hostedCatalogues'
-          | 'knowledge'
-          | 'accounts'
-          | 'paymentMethods'
-          | 'realms'
-        > & {
-          copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
-          follows: FollowRoutes;
-          launcher: LauncherRegistryRoutes<Routes['launcher']>;
-          subjects: SubjectRoutes;
-          conversations: ConversationRoutes;
-          realms: InstalledRealmRoutes;
-          zones: InstalledZoneRoutes;
-          definitions: InstalledDefinitionRoutes;
-          feedItems: InstalledFeedRoutes;
-          hostedCatalogues: InstalledHostedCatalogueRoutes;
-          knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: ConversationAccounts<KnowledgePortabilityAccounts<InstalledPreferenceRoutes>>;
-          paymentMethods: InstalledBuyerPaymentMethodRoutes;
-        }
-      : KernelType['~Routes'][Prefix];
+  Omit<KernelType['~Routes'], 'v1'> & {
+    v1: Omit<Routes, 'conversations' | 'accounts'> & {
+      conversations: ConversationRoutes;
+      accounts: ConversationAccounts<Routes['accounts']>;
+    };
   }
 >;
 
-/** Each group is derived from the complete mounted kernel, including routes contributed by other modules. */
-type GeneratedKernelClient = ReturnType<typeof treaty<ClientApp>>['v1'];
-type ReadingPageCall = ReturnType<ReturnType<GeneratedKernelClient['threads']>['reading-page']['get']>;
+export type KernelClient = ReturnType<typeof treaty<ClientApp>>['v1'];
+type ReadingPageCall = ReturnType<ReturnType<KernelClient['threads']>['reading-page']['get']>;
 /** Response declared by the mounted thread reading route. */
 export type ReadingPageResponse = NonNullable<Awaited<ReadingPageCall>['data']>;
 
-type PublicationThreadsCall = ReturnType<ReturnType<GeneratedKernelClient['publication-places']>['threads']['get']>;
+type PublicationThreadsCall = ReturnType<ReturnType<KernelClient['publication-places']>['threads']['get']>;
 export type PublicationThreadsResponse = NonNullable<Awaited<PublicationThreadsCall>['data']>;
 
 export type {
@@ -489,28 +309,17 @@ export type LibraryExportStatus = LibraryExportRoute['get']['response'][200];
 export type LibraryExportState = LibraryExportStatus['state'];
 export type LibraryExportPage = LibraryExportRoute['pages']['get']['response'][200];
 
-type SubjectsClient = Treaty.Sign<{ subjects: SubjectRoutes }>['subjects'];
+type SubjectsClient = KernelClient['subjects'];
 type SubjectPath = ReturnType<SubjectsClient>;
-// These aliases become usable only when the mounted declaration publisher installs the actual methods.
-// No hand-maintained transport supplies a missing mounted route.
-type ClassificationMethod<Verb extends string> = SubjectRoutes extends {
-  ':id': { 'source-classifications': infer Methods };
-}
-  ? Methods extends Record<Verb, { post: infer Method }>
-    ? Method
-    : never
-  : never;
-type MethodBody<Method> = Method extends { body: infer Body } ? Body : never;
-type MethodResult<Method> = Method extends { response: { 200: infer Result } } ? Result : never;
-export type SourceClassificationBatchInput = MethodBody<ClassificationMethod<'$read'>>;
-export type SourceClassificationBatch = MethodResult<ClassificationMethod<'$read'>>;
-export type SourceClassificationPutInput = MethodBody<ClassificationMethod<'$put'>>;
-export type SourceClassificationPutResult = MethodResult<ClassificationMethod<'$put'>>;
-export type SourceClassificationClearInput = MethodBody<ClassificationMethod<'$clear'>>;
-export type SourceClassificationClearResult = MethodResult<ClassificationMethod<'$clear'>>;
+type Classifications = SubjectRoutes[':id']['source-classifications'];
+export type SourceClassificationBatchInput = Classifications['$read']['post']['body'];
+export type SourceClassificationBatch = Classifications['$read']['post']['response'][200];
+export type SourceClassificationPutInput = Classifications['$put']['post']['body'];
+export type SourceClassificationPutResult = Classifications['$put']['post']['response'][200];
+export type SourceClassificationClearInput = Classifications['$clear']['post']['body'];
+export type SourceClassificationClearResult = Classifications['$clear']['post']['response'][200];
 
-export type KernelClient = GeneratedKernelClient;
-type StaffAuditGet = ClientApp['~Routes']['v1']['platform']['staff']['audit']['get'];
+type StaffAuditGet = Routes['platform']['staff']['audit']['get'];
 export type StaffAuditPage = StaffAuditGet['response'][200];
 export type StaffAuditQuery = StaffAuditGet['query'];
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
@@ -526,7 +335,7 @@ export type {
 } from './copy-contracts.ts';
 
 /** Loan contracts read the generated copy-loans route, so Web and package consumers share one union. */
-type CopyLoansRoute = GeneratedKernelClient['copy-loans'];
+type CopyLoansRoute = KernelClient['copy-loans'];
 export type LoanPage = NonNullable<Awaited<ReturnType<CopyLoansRoute['get']>>['data']>;
 export type Loan = LoanPage['items'][number]['loan'];
 export type LoanFilter = NonNullable<NonNullable<NonNullable<Parameters<CopyLoansRoute['get']>[0]>['query']>['filter']>;
@@ -550,7 +359,7 @@ export type KernelSubjectsClient = Omit<SubjectsClient, keyof Function> &
 type MountedSubjectRead = SubjectRoutes[':id']['get']['response'][200];
 export type SubjectReadQuery = SubjectRoutes[':id']['get']['query'];
 export type SubjectRead = MountedSubjectRead;
-type PagesReadCall = ReturnType<GeneratedKernelClient['pages']['$read']['post']>;
+type PagesReadCall = ReturnType<KernelClient['pages']['$read']['post']>;
 export type SubjectPageResponse = NonNullable<Awaited<PagesReadCall>['data']>;
 type MountedSubjectLinksResponse = SubjectRoutes[':id']['links']['get']['response'][200];
 export type SubjectLinksQuery = SubjectRoutes[':id']['links']['get']['query'];
@@ -569,35 +378,11 @@ export type SourceStatisticClearInput = SubjectSourceStatisticsRoute[':source'][
 export type SourceStatisticClearResult = SubjectSourceStatisticsRoute[':source']['$clear']['post']['response'][204];
 export type SourceStatisticFigures = NonNullable<SourceStatistic['figures']>;
 
-type MountedFeedPage = Routes['feedItems']['get']['response'][200];
-// Content's portable feed contract can leave owner-composed fields unknown. Reuse their public owner
-// contracts only while the mounted response is unknown; concrete mounted declarations take precedence.
-type FeedOwnerSummary<Row> = Row extends { summary: infer Summary extends { card: unknown } }
-  ? Omit<Row, 'summary'> & {
-      summary: Omit<Summary, 'card'> & {
-        card: unknown extends Summary['card'] ? LibraryCollectionDiscoveryCard : Summary['card'];
-      };
-    }
-  : Row;
-/** Home and Following share mounted feed rows and their owner-composed serializable facts. */
-export type FeedPage = Omit<MountedFeedPage, 'feedItems' | 'viewerPersonalActions'> &
-  Readonly<{
-    feedItems: readonly FeedOwnerSummary<MountedFeedPage['feedItems'][number]>[];
-    viewerPersonalActions?: unknown extends MountedFeedPage['viewerPersonalActions']
-      ? ViewerPersonalActionsPage
-      : MountedFeedPage['viewerPersonalActions'];
-  }>;
-type MountedFeedRead = Routes['feedItems']['get'];
-type InstalledFeedRoutes = Omit<Routes['feedItems'], 'get'> & {
-  get: Omit<MountedFeedRead, 'response'> & {
-    response: Omit<MountedFeedRead['response'], 200> & { 200: FeedPage };
-  };
-};
-/** Home and Following share the installed feedItems response declaration. */
+export type FeedPage = Routes['feedItems']['get']['response'][200];
 export type FeedItem = FeedPage['feedItems'][number];
 export type FeedContentItem = Extract<FeedItem, { source: 'following'; key: { owner: 'content' } }>;
 
-type RealmHomeCall = ReturnType<ReturnType<GeneratedKernelClient['realms']>['home']['get']>;
+type RealmHomeCall = ReturnType<ReturnType<KernelClient['realms']>['home']['get']>;
 export type RealmHomePage = NonNullable<Awaited<RealmHomeCall>['data']>;
 export type RealmHomeViewer = RealmHomePage['viewer'];
 export type RealmHomeActions = RealmHomePage['actions'];
@@ -689,7 +474,7 @@ export type SubjectIdentityOperationRoutes = Routes['subjectIdentityOperations']
 export type SubjectIdentityOperationRead = SubjectIdentityOperationRoutes[':id']['get']['response'][200];
 export type SubjectIdentityOperation = SubjectIdentityOperationRead['operation'];
 export type SubjectIdentityOperationAdmission = SubjectRoutes['$merge']['post']['response'][202];
-export type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
+export type ZoneSubjectListRoutes = { ':id': Pick<Routes['zones'][':id'], 'subjects'> };
 
 export type OwnVotesPage = Routes['me']['rating-votes']['get']['response'][200];
 export type OwnVoteEntry = OwnVotesPage['votes'][number];
