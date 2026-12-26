@@ -19,7 +19,7 @@ import {
   manuscriptCreateAuthorization,
 } from './manuscript-authority.ts';
 import { claimManuscriptMedia, collectManuscriptMediaIds } from './manuscript-media.ts';
-import type { ManuscriptInput, ManuscriptVisibility } from './manuscript-model.ts';
+import type { ManuscriptInput, ManuscriptRevisionInput, ManuscriptVisibility } from './manuscript-model.ts';
 import {
   copyManuscriptOpening,
   lockManuscript,
@@ -37,7 +37,7 @@ type Operation =
       catalogueId: string;
       documentId: string;
       expectedRevisionId: string;
-      input: ManuscriptInput;
+      input: ManuscriptRevisionInput;
     }
   | { kind: 'set_visibility'; catalogueId: string; expectedRevisionId: string; visibility: ManuscriptVisibility };
 
@@ -66,7 +66,7 @@ export function reviseManuscriptDocument(
   catalogueId: string,
   documentId: string,
   expectedRevisionId: string,
-  input: ManuscriptInput,
+  input: ManuscriptRevisionInput,
   context: HostedCommandContext,
 ) {
   return mutate(deps, actor, { kind: 'revise_document', catalogueId, documentId, expectedRevisionId, input }, context);
@@ -153,7 +153,26 @@ async function mutate(
     // Canonical JSON rejects lone surrogates before the document validator runs.
     throw new InvalidDocumentError();
   }
+  let origin: Pick<ManuscriptWrite, 'titleFromRevisionId' | 'replaceErasedTitle'> = {};
+  if (change.kind === 'revise_document') {
+    if (!change.input || typeof change.input !== 'object' || Array.isArray(change.input))
+      throw new InvalidDocumentError();
+    const { titleFromRevisionId, replaceErasedTitle, ...draft } = change.input;
+    if (
+      (titleFromRevisionId !== undefined &&
+        (typeof titleFromRevisionId !== 'string' || routeOf(titleFromRevisionId) !== route)) ||
+      (replaceErasedTitle !== undefined && replaceErasedTitle !== true) ||
+      (documentId !== catalogueId && (titleFromRevisionId !== undefined || replaceErasedTitle !== undefined))
+    )
+      throw new InvalidDocumentError();
+    origin = {
+      ...(titleFromRevisionId ? { titleFromRevisionId } : {}),
+      ...(replaceErasedTitle ? { replaceErasedTitle } : {}),
+    };
+    change.input = draft;
+  }
   const write: ManuscriptWrite = {
+    ...origin,
     route,
     authorId,
     catalogueId,

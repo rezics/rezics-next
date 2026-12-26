@@ -9,6 +9,8 @@ import type { Pool } from 'pg';
 import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { purgeManuscriptEditor } from './access-port.ts';
+import { disposeManuscriptTitleLocators } from './manuscript-title-erasure.ts';
 import { disposeHostedTitles } from './account-erasure-authored-hosted.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
 import { eraseManuscriptMediaPage } from './manuscript-media-erasure.ts';
@@ -86,6 +88,7 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
         return noEffect(null);
       }
       const { catalogue_id: catalogueId, document_id: documentId } = doc;
+      if (catalogueId === documentId) await purgeManuscriptEditor(tx, { route, id: catalogueId });
       const { more } = await redactPage(tx, route, catalogueId, documentId);
       await markAccountErasureFound(tx, accountId, 'content');
       return {
@@ -97,8 +100,10 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
     },
   );
   if (!value) return { found: 0, next: null };
-  if (!value.more && value.catalogueId === value.documentId)
+  if (!value.more && value.catalogueId === value.documentId) {
     await disposeHostedTitles(pool, { catalogueId: value.catalogueId, authorAccountId: accountId }, deadline);
+    await disposeManuscriptTitleLocators(pool, value.catalogueId, deadline);
+  }
   return { found: 1, next: value.more ? value.documentId : null };
 }
 
@@ -202,8 +207,10 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
         );
         selected = page.value;
       }
-      if (catalogueId === documentId)
+      if (catalogueId === documentId) {
         await disposeHostedTitles(pool, { catalogueId, authorAccountId: author }, deadline);
+        await disposeManuscriptTitleLocators(pool, catalogueId, deadline);
+      }
     },
   };
 }
