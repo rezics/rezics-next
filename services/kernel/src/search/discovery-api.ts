@@ -223,7 +223,14 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
   /** Only the owner of an authenticated Feed position supplies a live keyset. */
-  feedWindow?: Readonly<{ after?: string; onFirst?: (address: string) => void }>;
+  feedWindow?: Readonly<{
+    after?: string;
+    onFirst?: (address: string) => void;
+    onPositions?: (addresses: readonly string[]) => void;
+    candidateLimit?: number;
+    recentObjects?: ReadonlySet<string>;
+    outsideFocus?: true;
+  }>;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
     session?: import('./public-book-session.ts').BookSessionCapture;

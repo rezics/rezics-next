@@ -11,6 +11,7 @@ import {
   FEED_REALM_BOARD_KEYS_PER_CANDIDATE,
   FEED_REALM_FIXED_KEYS,
   FeedBoundExceededError,
+  FeedRefusedError,
   type FeedItem,
   type FeedLane,
   type FeedLaneCandidate,
@@ -19,12 +20,17 @@ import {
   type FeedStream,
 } from '../contract/index.ts';
 
+/** Reserve native raw work before any lane starts. A Continue page leaves two
+ * full 2D+1 windows. Two focused reads divide the variable cost equally. */
+export function feedDiscoveryBudget(discovery: number, continued: boolean, focused = false): number {
+  if (!discovery) return 0;
+  if (continued) return 2 * (2 * discovery + 1);
+  const variable = FEED_DISCOVERY_CANDIDATES_PER_RESULT * discovery;
+  return (focused ? variable / 2 : variable) + FEED_DISCOVERY_FIXED_CANDIDATES;
+}
+
 export function feedCandidateBound(discovery: number, following: number, continued: boolean): number {
-  return (
-    (discovery ? FEED_DISCOVERY_CANDIDATES_PER_RESULT * discovery + FEED_DISCOVERY_FIXED_CANDIDATES : 0) +
-    following +
-    (continued ? FEED_CONTINUE_CANDIDATES : 0)
-  );
+  return feedDiscoveryBudget(discovery, continued) + following + (continued ? FEED_CONTINUE_CANDIDATES : 0);
 }
 
 export function feedLaneWidths(
@@ -36,11 +42,10 @@ export function feedLaneWidths(
 }> {
   if (input.explore)
     return { discovery: input.limit, following: Math.min(4, Math.floor(input.limit / 3)), continued: false };
-  const discovery = !input.personal ? input.limit : Math.max(1, Math.floor((input.limit - FEED_CONTINUE_WIDTH) / 2));
   const following =
-    input.stream === 'following' ? input.limit : Math.max(1, input.limit - FEED_CONTINUE_WIDTH - discovery);
+    input.stream === 'following' ? input.limit : Math.max(1, Math.ceil((input.limit - FEED_CONTINUE_WIDTH) / 2));
   return {
-    discovery: input.stream === 'home' ? discovery : 0,
+    discovery: input.stream === 'home' ? input.limit : 0,
     following: input.personal ? following : 0,
     continued: input.personal && input.stream === 'home',
   };
@@ -127,11 +132,16 @@ export function mergeFeedLanes(
   const offsets: Record<FeedLane, number> = { continue: 0, following: 0, discovery: 0 };
   const seen = new Set<string>();
   const items: FeedItem[] = [];
+  // Reserve every eligible private row before using spare places. Keep the
+  // ordinary round-robin opportunity for Discovery even on very small pages.
+  const privateCount = [...preferred.values()].filter((lane) => lane !== 'discovery').length;
+  let discoverySlots = Math.max(1, input.limit - privateCount);
   let turn = input.turn;
   let remaining = FEED_LANES.reduce((sum, lane) => sum + input.lanes[lane].length, 0);
   while (remaining && items.length < input.limit) {
     const lane = FEED_LANES[turn]!;
     turn = (turn + 1) % 3;
+    if (lane === 'discovery' && !discoverySlots) continue;
     const candidate = input.lanes[lane][offsets[lane]];
     if (!candidate) continue;
     offsets[lane]++;
@@ -140,6 +150,7 @@ export function mergeFeedLanes(
     if (item && preferred.get(canonicalFeedObject(item)) === lane && !seen.has(canonicalFeedObject(item))) {
       seen.add(canonicalFeedObject(item));
       items.push(item);
+      if (lane === 'discovery' && --discoverySlots === 0) remaining -= input.lanes.discovery.length - offsets.discovery;
     }
   }
   return { items, offsets, turn };
@@ -161,6 +172,11 @@ export function advanceFeedFrontier(
   for (const lane of FEED_LANES) {
     if (input.offsets[lane] === input.lanes[lane].length) continue;
     next[lane] = input.position[lane];
+    if (lane === 'discovery' && input.offsets.discovery > 0) {
+      const after = input.lanes.discovery[input.offsets.discovery - 1]!.after;
+      if (!after) throw new FeedRefusedError('dependency_unavailable');
+      next.discovery = after;
+    }
     if (lane === 'continue') next.resume = input.position.resume;
     if (lane === 'continue' && input.offsets.continue > 0)
       next.resume = {

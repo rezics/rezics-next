@@ -224,6 +224,19 @@ export function feedCardText(item: FeedItem) {
   if ('description' in summary) return summary.description;
   if ('address' in summary) return summary.summary;
 }
+
+/** An official opening takes visual priority, but a disclosed synopsis still
+ * supplies the reader's topic phrases. No extra Subject read is necessary. */
+export function feedTuningText(item: FeedItem) {
+  const text = feedCardText(item);
+  const summary = item.summary;
+  if (item.source !== 'continue' && 'label' in summary && summary.about?.text && admittedFeedWorkId(item)) {
+    const synopsis = summary.description?.value.trim();
+    if (synopsis && synopsis !== text && synopsis !== summary.label?.value.trim()) return [synopsis, text].join('\n');
+  }
+  return text;
+}
+
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const text = feedCardText(item);
   const className = 'max-w-prose text-pretty whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';

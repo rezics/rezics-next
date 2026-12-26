@@ -33,8 +33,8 @@ async function settle<T>(work: Promise<T>[]) {
   });
 }
 
-/** Focus is a positive preference. Use a second, independently paged catalogue selection
- * for exploration. Both reads share the exact native population and disclosure obligations. */
+/** Two disjoint parts of one admitted population. Each can supply a whole
+ * page when the other is quiet. Only the consumed prefix advances. */
 export async function discoveryWindow(port: FeedDiscoveryPort, input: Input): Promise<FeedLaneLoad> {
   if (!input.focus) return port.page(input);
   const { focus, cursor, limit, ...query } = input;
@@ -44,48 +44,44 @@ export async function discoveryWindow(port: FeedDiscoveryPort, input: Input): Pr
     await settle(pages.map(async (page) => page.retainedDiscovery?.close()));
   };
   try {
-    // Even an empty page may have consumed its entire native scan allowance.
-    // Divide the budget before submitting either query. Only an exhausted cursor
-    // gives the other selection its entire share on a subsequent request.
-    const preferredSize = preferred === false ? 0 : general === false ? limit : Math.ceil(limit / 2);
-    async function read(after: Position, size: number, phrase?: string) {
-      if (!size || after === false) return;
+    async function read(after: Position, outside: boolean) {
+      if (after === false) return;
       return port.page({
         ...query,
-        limit: size,
-        ...(phrase && { focus: phrase }),
+        limit,
+        ...(outside ? { outsideFocus: focus } : { focus }),
         ...(after && { cursor: after }),
       });
     }
-    const results = await Promise.allSettled([
-      read(preferred, preferredSize, focus),
-      read(general, limit - preferredSize),
-    ]);
+    const results = await Promise.allSettled([read(preferred, false), read(general, true)]);
     for (const result of results) if (result.status === 'fulfilled' && result.value) pages.push(result.value);
-    const [focused, broad] = results.map((result) => {
+    const selections = results.map((result) => {
       if (result.status === 'rejected') throw result.reason;
       return result.value;
     });
-    const after = [focused ? focused.next : preferred, broad ? broad.next : general];
-    const next = after.every((value) => value === false) ? false : JSON.stringify(after);
+    const nextPositions = selections.map((page) => (page ? page.next : false));
+    const next = nextPositions.every((value) => value === false) ? false : JSON.stringify(nextPositions);
+    const start = [preferred, general].map((position, index) => selections[index]?.replay ?? position);
+    const after = start.map((position, index) =>
+      selections[index]?.candidates.length ? position : nextPositions[index],
+    );
     const owners = new Map<string, FeedLaneLoad>();
     const candidates: FeedLaneCandidate[] = [];
     for (let i = 0; i < limit; i++) {
-      for (const page of pages) {
-        const candidate = page.candidates[i];
-        if (!candidate?.item || owners.has(candidate.item.id)) continue;
+      for (const [index, page] of selections.entries()) {
+        const candidate = page?.candidates[i];
+        if (!page || !candidate) continue;
+        const last = i + 1 === page.candidates.length;
+        if (!last && !candidate.after) throw new FeedRefusedError('dependency_unavailable');
+        after[index] = last ? page.next : candidate.after;
+        if (!candidate.item || owners.has(candidate.item.id)) continue;
         owners.set(candidate.item.id, page);
-        candidates.push(candidate);
+        candidates.push({ ...candidate, after: JSON.stringify(after) });
       }
     }
     const asOf = pages[0]?.asOf;
-    const replay =
-      !cursor && (focused?.replay || broad?.replay)
-        ? JSON.stringify([
-            focused?.replay ?? (focused?.next === false ? false : null),
-            broad?.replay ?? (broad?.next === false ? false : null),
-          ])
-        : undefined;
+    // An empty first window must reopen at its start, before exhaustion.
+    const replay = !cursor && start.some(Boolean) ? JSON.stringify(start) : undefined;
     const result = { candidates, next, ...(asOf && { asOf }), ...(replay && { replay }) } satisfies FeedLaneLoad;
     if (!pages.some((page) => page.retainedDiscovery)) return result;
     if (!pages.every((page) => page.retainedDiscovery)) throw new FeedRefusedError('dependency_unavailable');

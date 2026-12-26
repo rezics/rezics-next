@@ -68,8 +68,12 @@ export function words(title: string) {
 }
 
 export type Interests = Map<string, number>;
+function learningTerms(row: Candidate, title = words(row.title)) {
+  return new Set([...title, ...words(row.detail).slice(0, 4)]);
+}
+
 export function learn(interests: Interests, row: Candidate) {
-  for (const key of ['group:' + row.group, ...words(row.title)]) {
+  for (const key of ['group:' + row.group, ...learningTerms(row)]) {
     const weight = interests.get(key) ?? 0;
     interests.delete(key);
     interests.set(key, Math.min(3, weight + 1));
@@ -215,11 +219,14 @@ export function rankPage<T extends { id: string }>(
     const down = less.filter(hit);
     const more = positive.filter(hit);
     const topics = rule.variety || signals ? words(row.title) : [];
-    const affinity =
-      Math.min(
-        4,
-        (signals?.get('group:' + row.group) ?? 0) + topics.reduce((sum, term) => sum + (signals?.get(term) ?? 0), 0),
-      ) / 4;
+    // A common source should not saturate the signal on a single incidental
+    // title match. Reserve three quarters for title and synopsis overlap.
+    let affinity = 0;
+    if (signals) {
+      let overlap = 0;
+      for (const term of learningTerms(row, topics)) overlap += signals.get(term) ?? 0;
+      affinity = ((signals.get('group:' + row.group) ?? 0) + Math.min(9, overlap)) / 12;
+    }
     let repeat = 0;
     if (rule.variety) {
       const count = groups.get(row.group) ?? 0;
