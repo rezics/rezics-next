@@ -2,8 +2,9 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { ReactNode } from 'react';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
-import { PartValue, statementPartLabel } from './statement-reading';
+import { PartValue, statementPartLabel, useStatementReading } from './statement-reading';
 import type { SnakInput, StatementFieldsRead, StatementInput } from './statement-editor-contract';
 
 type ReviewedStatement = Omit<StatementInput, 'rank'> & { rank?: StatementInput['rank'] | 'deprecated' };
@@ -31,6 +32,7 @@ export function StatementSummary({
 }) {
   const o = { locale: locale as never };
   const property = statementPartLabel(statement, read.release, locale);
+  const reading = useStatementReading();
   return (
     <div className={groupedDetails ? 'min-w-0 space-y-1 text-sm' : 'min-w-0 space-y-3 text-sm'}>
       {labelled ? (
@@ -47,9 +49,6 @@ export function StatementSummary({
               {property.text}
             </dt>
             <dd>
-              {property.text !== statement.property.id && (
-                <code className="block break-all text-xs text-muted-foreground">{statement.property.id}</code>
-              )}
               <PartValue part={statement} read={read} locale={locale} />
             </dd>
           </div>
@@ -67,9 +66,6 @@ export function StatementSummary({
                 )}
               </dt>
               <dd>
-                {!primary && !labelled && label.text !== part.property.id && (
-                  <code className="block break-all text-xs text-muted-foreground">{part.property.id}</code>
-                )}
                 <PartValue part={part} read={read} locale={locale} />
               </dd>
             </div>
@@ -79,65 +75,80 @@ export function StatementSummary({
       {notice}
       <StatementReferenceGroups
         references={statement.references}
-        showPropertyIds={!primary && !labelled}
+        showPropertyIds={false}
         locale={locale}
         label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
         value={(part) => <PartValue part={part} read={read} locale={locale} />}
       />
-      {!groupedDetails &&
-        (labelled ||
-          (primary &&
-            (!!statement.qualifiers?.length || statement.references.some((group) => group.parts.length > 0)))) && (
-          <NativeDisclosure
-            className="text-xs text-muted-foreground"
-            label={m.catalogue_creation_technical_details({}, o)}
-          >
-            <StatementTechnicalDetails
-              statement={statement}
-              labelled={labelled}
-              release={read.release}
-              locale={locale}
-            />
-          </NativeDisclosure>
-        )}
-      {((!primary && !labelled) || (statement.rank && statement.rank !== 'normal')) && (
-        <p>
-          {statement.rank === 'preferred'
-            ? m.candidate_rank_preferred({}, o)
-            : statement.rank === 'deprecated'
-              ? m.changes_rank_deprecated({}, o)
-              : m.candidate_rank_normal({}, o)}
-        </p>
+      {!groupedDetails && (
+        <NativeDisclosure
+          className="text-xs text-muted-foreground"
+          label={m.catalogue_creation_technical_details({}, o)}
+        >
+          <StatementTechnicalDetails
+            statement={statement}
+            release={read.release}
+            locale={locale}
+            detail={(part) => {
+              const id = part.value.type === 'value' ? part.value.content : null;
+              if (
+                read.release.properties[part.property.id]?.datatype !== 'wikibase-item' ||
+                typeof id !== 'string' ||
+                !(Object.hasOwn(read.public.related, id) || reading.hasChosenTarget?.(id))
+              )
+                return;
+              const label = m.specialist_identity_subject_id({}, o);
+              return (
+                <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  {label}
+                  <ResourceIdentifier full label={label} value={id} locale={locale} />
+                </span>
+              );
+            }}
+          />
+        </NativeDisclosure>
+      )}
+      {statement.rank && statement.rank !== 'normal' && (
+        <p>{statement.rank === 'preferred' ? m.candidate_rank_preferred({}, o) : m.changes_rank_deprecated({}, o)}</p>
       )}
     </div>
   );
 }
 
 export function StatementTechnicalDetails({
+  detail,
   statement,
   release,
   locale,
-  labelled = true,
 }: {
   statement: ReviewedStatement;
+  detail?: (part: SnakInput) => ReactNode;
   release: StatementFieldsRead['release'];
   locale: string;
-  labelled?: boolean;
 }) {
   const o = { locale: locale as never };
   const technical = [
-    ...(labelled ? [statement] : []),
+    statement,
     ...(statement.qualifiers ?? []),
     ...statement.references.flatMap((group) => group.parts),
   ];
   return (
     <ul className="space-y-1 py-2">
-      {labelled && statement.rank === 'normal' && <li>{m.candidate_rank_normal({}, o)}</li>}
-      {technical.map((part, index) => (
-        <li key={index}>
-          {statementPartLabel(part, release, locale).text} · <code>{part.property.id}</code>
+      {statement.rank === 'normal' && (
+        <li>
+          {m.candidate_rank({}, o)} · {m.candidate_rank_normal({}, o)}
         </li>
-      ))}
+      )}
+      {technical.map((part, index) => {
+        const label = statementPartLabel(part, release, locale);
+        return (
+          <li key={index} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {label.text !== part.property.id && <span lang={label.language ?? undefined}>{label.text}</span>}
+            <ResourceIdentifier full value={part.property.id} label={label.text} locale={locale} />
+            {detail?.(part)}
+          </li>
+        );
+      })}
     </ul>
   );
 }

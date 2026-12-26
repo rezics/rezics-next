@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type ReactNode } from 'react';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 
 type Label = { text: string; lang?: string | null | undefined };
@@ -95,7 +96,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                   return (
                     <p key={i}>
                       <span lang={display.lang ?? undefined}>{display.text}</span>{' '}
-                      <code dir="ltr">{part.property.id}</code>
+                      <ResourceIdentifier full value={part.property.id} label={display.text} locale={locale} />
                     </p>
                   );
                 })}

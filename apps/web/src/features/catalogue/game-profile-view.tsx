@@ -26,6 +26,8 @@ import { ViewHeading } from '../pages/view-heading';
 import { CreateSubjectForm } from './create-subject-form';
 import type { CreatedReader, CreateResult } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
+import { useDraftTargetReading } from './draft-target-reading';
+import { StatementReadingProvider } from './statement-reading';
 import { GameCreateReview } from './game-create-review';
 import { gameAdmitCreatedReader } from './game-create-review-model';
 import { PublicationEditorEntry } from './publication-editor-entry';
@@ -147,6 +149,7 @@ function GameProfileLive({
   // Reuse the editor's retirement boundary; session observations also retire local retry intent.
   const recovery = useMemo(() => ({ pending: false, dispose: () => {} }), [lifetime.generation, id, locale, session]);
   const currentRecovery = useRef(recovery);
+  const targets = useDraftTargetReading(recovery, locale);
   currentRecovery.current = recovery;
   const [creationAttempt, setCreationAttempt] = useState<{ owner: typeof recovery; pending: boolean }>();
   const creationPending = creationAttempt?.owner === recovery && creationAttempt.pending;
@@ -406,18 +409,21 @@ function GameProfileLive({
                 (drafts[initial.type] ?? []).map((row) => row.statement),
               ),
             review: ({ item, stale, editTerm }) => (
-              <GameCreateReview
-                item={item as GameItem}
-                rows={drafts[item.type] ?? []}
-                read={read}
-                locale={locale}
-                stale={stale}
-                editTerm={editTerm}
-                onJump={jump}
-              />
+              <StatementReadingProvider port={targets.reading}>
+                <GameCreateReview
+                  item={item as GameItem}
+                  rows={drafts[item.type] ?? []}
+                  read={read}
+                  locale={locale}
+                  stale={stale}
+                  editTerm={editTerm}
+                  onJump={jump}
+                />
+              </StatementReadingProvider>
             ),
             fields: (type, disabled, editAllowed, invalidate) => (
               <GameInitialFacts
+                onPick={targets.pick}
                 key={type}
                 type={type}
                 release={read.release}

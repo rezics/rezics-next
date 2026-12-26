@@ -12,6 +12,7 @@ import {
   type ReuseSource,
 } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';
+import type { StatementReadingPort } from './statement-reading';
 import { FactsChangedReview, FactsResultBoard } from './subject-facts-review';
 import {
   factHolder,
@@ -68,6 +69,7 @@ export function bindGameClassificationReview(
 }
 
 export function GameClassificationReviewControls({
+  proposedReading,
   drafts,
   admitted,
   read,
@@ -80,6 +82,7 @@ export function GameClassificationReviewControls({
   onSubmit,
   onJump,
 }: {
+  proposedReading?: StatementReadingPort;
   drafts: FactDraft[];
   admitted: readonly string[];
   read: FactsCurrent;
@@ -101,6 +104,7 @@ export function GameClassificationReviewControls({
     <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
       {review.status !== 'closed' && (
         <FactsChangedReview
+          proposedReading={proposedReading}
           items={projectChangedSet(pending)}
           read={read}
           locale={locale}

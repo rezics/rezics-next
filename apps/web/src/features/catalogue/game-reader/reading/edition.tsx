@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../../resource-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -101,18 +102,8 @@ export function EditionInspection({
         </nav>
       ) : null}
       <dl className="grid min-w-0 gap-x-5 gap-y-3 border-y border-border py-3 text-sm sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="font-medium">{m.game_reader_holder({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.subject}</code>
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">{m.game_reader_statement({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.statement}</code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.game_reader_holder({}, o)} value={row.subject} locale={locale} />
+        <IdentifierDetail label={m.game_reader_statement({}, o)} value={row.statement} locale={locale} />
         <div className="min-w-0">
           <dt className="font-medium">{m.statement_consent_relationship({}, o)}</dt>
           <dd className="min-w-0">
