@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, PinOff, Plus, Rss, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react';
 import { m } from '../paraglide/messages.js';
 import { topicName } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
@@ -217,12 +217,14 @@ export function TopicAction({
   edit,
   compact,
   signInHref,
+  onOpen,
 }: {
   topic: ListSelection;
   source: string;
   edit?: SavedList;
   compact?: boolean;
   signInHref?: string | undefined;
+  onOpen?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const { settings, busy, save } = useContext(SidebarContext);
   const saved = ('terms' in topic ? settings.topicFeeds : settings.zoneFeeds)?.find(
@@ -256,6 +258,7 @@ export function TopicAction({
     return (
       <span ref={opener}>
         <ShellPathLink
+          onClick={onOpen}
           path={path}
           href={'/' + getLocale() + path}
           className={action.className}

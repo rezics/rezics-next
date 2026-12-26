@@ -84,18 +84,29 @@ export function matchingInterests(interests: Interest[], available?: Interest[])
 
 export type TopicHost = { zone: TopicZone; revision: string; available: Interest[] };
 
+export type TextPlan = { key: string; kind: 'text'; query: string; language: string };
+
+export function textPlan(query: string, language: string): TextPlan {
+  return { kind: 'text', query, language, key: JSON.stringify(['text', language, query]) };
+}
+
 export type BookPlan = {
   pin?: { id: string; title: string; language?: string };
 } & (
   | { key: string; kind: 'interest' | 'explore'; topic: Topic }
+  | TextPlan
   | { key: string; kind: 'facet'; facet: BookFacet }
   | { key: string; kind: 'all' | 'rating' }
 );
 
 export type CataloguePlan = Exclude<BookPlan, { topic: Topic }>;
-export type CatalogueQuery = { kind: 'all' | 'rating' } | { kind: 'facet'; facet: Omit<BookFacet, 'label'> };
+export type CatalogueQuery =
+  | { kind: 'all' | 'rating' }
+  | { kind: 'text'; query: string }
+  | { kind: 'facet'; facet: Omit<BookFacet, 'label'> };
 
 export function catalogueQuery(plan: CataloguePlan): CatalogueQuery {
+  if (plan.kind === 'text') return { kind: 'text', query: plan.query };
   if (plan.kind !== 'facet') return { kind: plan.kind };
   const { property, concept } = plan.facet;
   return { kind: 'facet', facet: { property, concept } };
@@ -103,13 +114,17 @@ export function catalogueQuery(plan: CataloguePlan): CatalogueQuery {
 
 export function catalogueSearch(plan: CatalogueQuery, locale: string): SearchLoaderDeps {
   return {
-    query: '',
+    query: plan.kind === 'text' ? plan.query : '',
     type: 'schema:Book',
     facets: plan.kind === 'facet' ? { [plan.facet.property]: [plan.facet.concept] } : {},
     sort: plan.kind === 'rating' ? 'rating' : undefined,
     languages: [locale],
     cursor: undefined,
   };
+}
+
+export function planLanguage(plan: BookPlan, locale: string) {
+  return plan.kind === 'text' ? plan.language : (plan.pin?.language ?? locale);
 }
 
 export function visibleInterests<T extends DiscoveryTerm>(terms: T[], hidden: DiscoveryTerm[]) {
@@ -137,12 +152,14 @@ export function bookPlans({
   hidden,
   host,
   facets,
+  phrases,
   day,
 }: {
   interests: Interest[];
   hidden: DiscoveryTerm[];
   host?: TopicHost | undefined;
   facets: BookFacet[];
+  phrases?: readonly TextPlan[] | undefined;
   day: number;
 }): BookPlan[] {
   const exact = (terms: Interest[], kind: 'interest' | 'explore'): BookPlan => {
@@ -150,7 +167,7 @@ export function bookPlans({
     return { kind, topic, key: topicKey(topic) };
   };
   const chosen = visibleInterests(matchingInterests(interests, host?.available), hidden);
-  const singles = chosen.map((term) => exact([term], 'interest'));
+  const singles: BookPlan[] = [...(host ? [] : (phrases ?? [])), ...chosen.map((term) => exact([term], 'interest'))];
   const pairs = chosen.slice(1).map((term, index) => exact([chosen[index]!, term], 'interest'));
   const outside: BookPlan[] = host
     ? visibleInterests(host.available, hidden)
@@ -165,22 +182,22 @@ export function bookPlans({
   // Start with what the reader picked and keep one place for a different topic.
   const first = singles.slice(0, 2);
   const count = Math.max(1, 2 - first.length);
+  const showBrowse = first.length < 2 || !discovery.length;
   const browse: BookPlan = { kind: 'all', key: 'all' };
-  const rating: BookPlan = { kind: 'rating', key: 'rating' };
   return [
     ...first,
     ...discovery.slice(0, count),
-    ...(!host && first.length < 2 ? [browse] : []),
+    ...(!host && showBrowse ? [browse] : []),
     ...pairs.slice(0, 1),
     ...singles.slice(2),
     ...discovery.slice(count),
     ...pairs.slice(1),
-    ...(!host && first.length >= 2 ? [browse] : []),
-    ...(host ? [] : [rating]),
+    ...(!host && !showBrowse ? [browse] : []),
   ];
 }
 
 export const discoveryLimit = 3;
+export const shelfSize = 6;
 
 export function selectPlans(choices: BookPlan[], requested: string[] = []) {
   const index = new Map(choices.map((item) => [item.key, item]));
@@ -216,14 +233,15 @@ type Preview<T> = { plan: T; books: TopicBook[]; source: string | undefined; rep
 export function topicShelves<T>(
   results: { plan: T; page: TopicPage | undefined }[],
   fixed: (plan: T) => boolean = () => false,
+  keepEmpty: (plan: T) => boolean = () => false,
 ) {
   const shelves: Preview<T>[][] = [];
   const seen = new Set<string>();
   const pinned = new Set<string>();
   for (const { plan, page } of results) {
-    if (page?.state !== 'ready' || (!page.books.length && !page.next && !fixed(plan))) continue;
+    if (page?.state !== 'ready' || (!page.books.length && !page.next && !fixed(plan) && !keepEmpty(plan))) continue;
     const available = page.books.filter(({ id }) => !pinned.has(id));
-    const preview = available.slice(0, 6);
+    const preview = available.slice(0, shelfSize);
     if (!preview.length && page.books.length) {
       const peers = shelves.find(([first]) => first!.repeated && !fixed(first!.plan));
       const entry = { plan, books: [], source: page.source, repeated: true };
@@ -234,14 +252,14 @@ export function topicShelves<T>(
     const fresh = preview.filter(({ id }) => !seen.has(id));
     // A pinned choice always has its own controls, even when two predicates share their first titles.
     const groups = shelves.filter(([first]) => !fixed(first!.plan) && !first!.repeated);
-    if (!fixed(plan) && groups.length && fresh.length * 2 <= preview.length) {
+    if (preview.length && !fixed(plan) && groups.length && fresh.length * 2 <= preview.length) {
       const byOverlap = groups.map(
         (group) => group[0]!.books.filter((item) => preview.some(({ id }) => item.id === id)).length,
       );
       const index = byOverlap.indexOf(Math.max(...byOverlap));
       groups[index]!.push({ plan, books: preview, source: page.source });
     } else {
-      const books = available.filter(({ id }) => !seen.has(id)).slice(0, 6);
+      const books = available.filter(({ id }) => !seen.has(id)).slice(0, shelfSize);
       shelves.push([{ plan, books, source: page.source }]);
       for (const { id } of books) {
         seen.add(id);
