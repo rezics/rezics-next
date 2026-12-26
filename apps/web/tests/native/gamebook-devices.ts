@@ -268,20 +268,53 @@ export async function readAcrossDevices(
     await press(phone, 'Reload saved progress');
     await phone.getByText('Visit 01', { exact: true }).waitFor();
     proof('Erasing one edition rejects a late device and preserves the second edition');
+    // Leave a second tab at Bob's private position. A fresh Library alone cannot catch stale in-memory visits.
+    const reading = await desktop.context().newPage();
+    await reading.goto(url(next), { waitUntil: 'domcontentloaded' });
+    await reading.getByText('Visit 02', { exact: true }).waitFor();
+    const privateChoice = reading.getByRole('checkbox', { name: 'Copper wire' });
+    await privateChoice.waitFor();
+    await desktop.bringToFront();
     await desktop.locator('#account-menu-button').click();
     const logout = desktop.waitForResponse(
       (r) => new URL(r.url()).pathname === '/auth/sign-out' && r.request().method() === 'POST',
     );
     await press(desktop, 'Sign out');
-    expect((await logout).status()).toBeGreaterThanOrEqual(300);
-    const replacement = await auth.signIn('alice', { context: desktop.context(), returnTo: '/en/library/continue' });
-    const fresh = replacement.continueOnPage();
-    await fresh.locator('#interactive-reading[aria-busy="false"]').waitFor();
-    expect(await fresh.locator('#interactive-reading a[href*="' + next + '"]').count()).toBe(0);
-    await fresh.goto(url(next), { waitUntil: 'domcontentloaded' });
-    await heading(fresh, 'The seventeenth coat').waitFor();
-    await fresh.getByText('Visit 01', { exact: true }).waitFor();
-    proof('A different reader in the same browser sees none of the other account’s progress');
+    expect((await logout).status()).toBe(303);
+    const confirm = button(desktop, 'Confirm logout');
+    const anonymous = desktop.locator('[data-shell-sign-in]').first();
+    await confirm.or(anonymous).first().waitFor({ state: 'attached' });
+    if (await confirm.count()) await confirm.click();
+    await anonymous.waitFor({ state: 'attached' });
+    await reading.bringToFront();
+    const guest = reading.getByRole('link', { name: 'Sign in to save', exact: true });
+    await guest.waitFor();
+    expect(await privateChoice.count()).toBe(0);
+    const [resumed] = await Promise.all([
+      reading.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/narrata/' + catalogueId + '/' + next + '/progress' &&
+          response.request().method() === 'GET' &&
+          response.status() === 200,
+        { timeout: 60_000 },
+      ),
+      (async () => {
+        const replacement = await auth.signIn('alice', {
+          context: desktop.context(),
+          returnTo: '/en/library/continue',
+        });
+        const fresh = replacement.continueOnPage();
+        await fresh.locator('#interactive-reading').getByText('No story saves here.', { exact: true }).waitFor();
+        expect(await fresh.locator('#interactive-reading a[href*="' + next + '"]').count()).toBe(0);
+        await reading.bringToFront();
+      })(),
+    ]);
+    expect(await resumed.json()).toMatchObject({ cursor: 0, count: 0 });
+    await guest.waitFor({ state: 'detached' });
+    await heading(reading, 'The seventeenth coat').waitFor();
+    await reading.getByText('Visit 01', { exact: true }).waitFor();
+    expect(await privateChoice.count()).toBe(0);
+    proof('Both the original tab and a new Library showed only the replacement reader’s progress');
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
