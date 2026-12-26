@@ -532,3 +532,67 @@ test('a private Atlas journal is isolated from the Launcher and clearing fences 
   expect((await web.get()).data).toEqual({ value: null, generation: 1, revision: 0, writable: true });
   expect((await readApplicationData(launcher, accountId, settings)).value).toEqual(settingsValue);
 });
+
+test('Gamebook replay and rewind keep both branches private and separate by publication', async () => {
+  const accountId = await person(false);
+  const catalogueId = newId(0x7315);
+  const releaseId = newId(0x7315);
+  const occurrenceId = newId(0x7315);
+  const client = await website(accountId, 'progress_session:read progress_session:update');
+  const endpoint = client.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const first = options();
+  const entry = {
+    parent: 0,
+    selected: ['option:' + 'c'.repeat(32)],
+    position: { occurrenceId, point: 1 },
+    returns: [],
+    counters: [],
+    ended: false,
+  };
+  const input = { generation: 0, expectedRevision: 0, change: { kind: 'visit' as const, visit: entry } };
+  expect((await endpoint.put(input, first)).data).toEqual({ generation: 0, revision: 1 });
+  expect((await endpoint.put(input, options())).status).toBe(409);
+  const rewind = await endpoint.put(
+    { generation: 0, expectedRevision: 1, change: { kind: 'revisit', step: 0 } },
+    options(),
+  );
+  expect(rewind.data?.revision).toBe(2);
+  const alternative = { ...entry, selected: ['option:' + 'd'.repeat(32)], ended: true };
+  const fork = await endpoint.put(
+    { ...input, expectedRevision: 2, change: { kind: 'visit', visit: alternative } },
+    options(),
+  );
+  expect(fork.data?.revision).toBe(3);
+  expect((await endpoint.put(input, first)).data?.revision).toBe(1);
+  const saved = await endpoint.get({ query: { step: 1 } });
+  expect(saved.data).toEqual({
+    generation: 0,
+    revision: 3,
+    count: 2,
+    cursor: 2,
+    writable: true,
+    first: 1,
+    visits: [entry, alternative],
+    lastRelease: releaseId,
+  });
+  const later = client
+    .accounts({ accountId })
+    .gamebooks({ catalogueId })
+    .saves({ releaseId: newId(0x7315) });
+  expect((await later.get({ query: {} })).data).toMatchObject({
+    revision: 0,
+    count: 0,
+    visits: [],
+    lastRelease: releaseId,
+  });
+  expect((await later.put(input, first)).status).toBe(422);
+  const reader = await website(accountId, 'progress_session:read');
+  const read = reader.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId });
+  expect((await read.get({ query: {} })).data?.writable).toBe(false);
+  expect((await read.put(input, first)).status).toBe(403);
+  const other = await website(await person(false), 'progress_session:read');
+  expect(
+    (await other.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId }).get({ query: {} })).status,
+  ).toBe(403);
+});

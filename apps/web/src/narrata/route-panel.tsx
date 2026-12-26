@@ -19,10 +19,17 @@ export function GamebookRoutePanel({ playHref, ...scope }: PanelProps) {
   );
 }
 
-function ContentsRoute({ session, playHref }: { session: GamebookSession; playHref: string }) {
+export function ContentsRoute({
+  session,
+  playHref,
+  enter = () => window.location.assign(playHref),
+}: {
+  session: GamebookSession;
+  playHref: string;
+  enter?: () => void;
+}) {
   const { reading, busy, refresh } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
-  const enter = () => window.location.assign(playHref);
   const actions = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <a href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
@@ -35,6 +42,9 @@ function ContentsRoute({ session, playHref }: { session: GamebookSession; playHr
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
       <Recovery session={session} onSaved={enter} />
+      {reading && !reading.timeline.page.writable && reading.timeline.page.count > 0 && (
+        <p className="text-sm text-muted-foreground">{copy.readOnly}</p>
+      )}
       {reading ? (
         <ReadingRoute
           session={session}
@@ -139,6 +149,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
       locale={locale}
       steps={route.steps}
       currentStep={reading.step}
+      canRevisit={reading.timeline.page.writable}
       busy={busy || fetching > 0}
       revealed={revealed}
       revealedNodes={nodes}

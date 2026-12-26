@@ -1,8 +1,17 @@
-import type { DocumentNode } from '@rezics/document';
-import { createNativeContentAdapter } from '@rezics/narrata/content/native';
-import { createReader, type BookView, type HistoryView, type Interaction } from '@rezics/narrata/reader';
-import type { NarrataLanguage } from './book';
+import { fromPlainText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { choiceBlock, firstOnPage, saveLimits, type ChoiceOption, type SaveReceipt, type Visit } from '@rezics/narrata';
+import { hostedBookAddressHref } from '../books/reader/address';
+import {
+  createIllustrativeBookBody,
+  illustrativeBookIds as ids,
+  illustrativePublication as publication,
+} from '../books/reader/illustrative-source';
+import type { BookChapterAddress, BookContentsAddress, HostedBookSource, BookNavigation } from '../books/reader/source';
+import type { Locale } from '../paraglide/runtime';
+import { ReaderFailure, type GamebookSource } from './contract';
+import { GamebookSession } from './session';
 
+type NarrataLanguage = 'zh-Hans' | 'en';
 const scenes = {
   signal: {
     title: { en: 'The signal desk at high tide', 'zh-Hans': '涨潮时的信号台' },
@@ -42,13 +51,6 @@ const scenes = {
 };
 type Scene = keyof typeof scenes;
 type Localized = Readonly<Record<NarrataLanguage, string>>;
-type Save = { scene: Scene; readLedger: boolean };
-type Step = { id: string; parent: string | null; depth: number; save: Save };
-const ref = (key: string) => ({ provider: 'storm-ledger', key });
-const product = { id: 'harbor-lights', title: ref('book') };
-const graph = { package: 'harbor-lights', graph: 'storm-ledger' };
-const title = (scene: Scene) => ref(`title.${scene}`);
-const segment = (scene: Scene) => ({ unit: ref(`body.${scene}`), first: 'passage', last: 'passage' });
 const labels: Record<string, Localized> = {
   book: { en: 'Harbor Lights · The Storm Ledger', 'zh-Hans': '港湾灯火 · 风暴日志' },
   ledgers: { en: 'Read the storm ledger', 'zh-Hans': '阅读风暴日志' },
@@ -58,155 +60,240 @@ const labels: Record<string, Localized> = {
   close: { en: 'Close the causeway for the night', 'zh-Hans': '封闭堤道至天亮' },
   correction: { en: 'The correct channel is recorded in the storm ledger.', 'zh-Hans': '正确的航道记录在风暴日志里。' },
 };
-const ending = (scene: Scene) => scene === 'rescued' || scene === 'closed';
+const story = Object.keys(scenes) as Scene[];
+const id = (i: number) => '0192f3a0-6c1e-7b2a-9d4e-' + (5000 + i).toString(16).padStart(12, '0');
+const occurrence = (scene: Scene) => id(story.indexOf(scene));
+const token = (n: number) => n.toString(16).padStart(32, '0');
 
-function transitions(save: Save): { id: string; to: Scene; enabled: boolean }[] {
-  if (save.scene === 'signal')
-    return [
-      { id: 'ledgers', to: 'ledger', enabled: true },
-      { id: 'rails', to: 'rail', enabled: true },
-      { id: 'relay', to: 'rescued', enabled: save.readLedger },
-    ];
-  if (save.scene === 'ledger' || save.scene === 'rail')
-    return [
-      { id: 'return', to: 'signal', enabled: true },
-      { id: 'close', to: 'closed', enabled: true },
-    ];
-  return [];
+function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
+  const local = (en: string, zh: string) => (language === 'en' ? en : zh);
+  const text = (value: string) => fromPlainText(value, 'blocks').doc.content![0]!;
+  const option = (
+    index: number,
+    label: string,
+    outcome: ChoiceOption['outcome'],
+    fields: Partial<ChoiceOption> = {},
+  ): ChoiceOption => ({ id: 'option:' + token(index), label, outcome, ...fields });
+  const point = (index: number, options: ChoiceOption[], max = 1) =>
+    choiceBlock(
+      'marker-' + index,
+      { choicePointId: 'choice-point:' + token(index), options, max },
+      local('Choose a course.', '选择一条航线。'),
+    );
+  const jump = (scene: Scene) => ({ kind: 'goto', occurrenceId: occurrence(scene) }) as const;
+  const blocks: DocumentNode[] = [text(scenes[scene].body[language])];
+  if (scene === 'signal')
+    blocks.push(
+      point(1, [
+        option(1, labels.ledgers![language], { kind: 'call', occurrenceId: occurrence('ledger') }),
+        option(2, labels.rails![language], jump('rail')),
+        option(3, labels.relay![language], jump('rescued'), {
+          enabledIf: [{ key: 'course', op: 'eq', value: 1 }],
+          disabledReason: labels.correction![language],
+        }),
+      ]),
+      text(local('The beacon is ready. Beyond the jetty a horn sounds twice.', '信标已经就绪，防波堤外传来两声汽笛。')),
+      point(2, [
+        option(4, labels.relay![language], jump('rescued'), {
+          enabledIf: [{ key: 'course', op: 'eq', value: 1 }],
+          disabledReason: labels.correction![language],
+        }),
+        option(5, labels.rails![language], jump('rail')),
+        option(6, labels.close![language], jump('closed')),
+      ]),
+    );
+  if (scene === 'ledger')
+    blocks.push(
+      point(3, [
+        option(
+          7,
+          labels.return![language],
+          { kind: 'return' },
+          {
+            effects: [{ key: 'course', op: 'set', value: 1 }],
+            reply: local('You mark the deep channel in blue pencil.', '你用蓝铅笔标出了深水航道。'),
+          },
+        ),
+      ]),
+    );
+  if (scene === 'rail')
+    blocks.push(
+      point(
+        4,
+        [
+          option(
+            8,
+            local('Light the quay lamps', '点亮码头的灯'),
+            { kind: 'continue' },
+            { effects: [{ key: 'lamps', op: 'set', value: 1 }] },
+          ),
+          option(
+            9,
+            local('Warn the ferryman', '通知渡船船夫'),
+            { kind: 'continue' },
+            { effects: [{ key: 'warned', op: 'set', value: 1 }] },
+          ),
+        ],
+        2,
+      ),
+      text(local('The signalman waits on the other side of the track.', '信号员在铁轨对面等候。')),
+      point(5, [
+        option(10, labels.close![language], jump('closed')),
+        option(11, labels.return![language], jump('signal')),
+        option(12, local('Guide the boats by lamplight', '用灯光为船队引路'), jump('rescued'), {
+          visibleIf: [
+            { key: 'lamps', op: 'eq', value: 1 },
+            { key: 'warned', op: 'eq', value: 1 },
+          ],
+        }),
+      ]),
+    );
+  return { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: blocks } };
 }
 
-export function openStormLedger(interrupted = false) {
-  const steps: Step[] = [{ id: 'step-0', parent: null, depth: 0, save: { scene: 'signal', readLedger: false } }];
-  let current = steps[0]!;
-  let updated: Step | undefined;
-  const book = {
-    async inspect(): Promise<BookView> {
-      const { id, save } = current;
-      const { scene } = save;
-      const interaction: Interaction = ending(scene)
-        ? { kind: 'finished', outcome: scene, title: title(scene), body: segment(scene) }
-        : {
-            kind: 'choose',
-            choice_point: `choice.${scene}`,
-            graph,
-            node: scene,
-            min: 1,
-            max: 1,
-            args: {},
-            options: transitions(save).map(({ id, enabled }) => ({
-              id,
-              enabled,
-              outcome: 'branch',
-              label: ref(id),
-              ...(enabled ? {} : { reason: ref('correction') }),
-            })),
-          };
-      const history: HistoryView[] = steps.map(({ id: stepId, parent, save, depth }) => ({
-        id: stepId,
-        parent,
-        depth,
-        current: stepId === id,
-        finished: ending(save.scene),
-        graph,
-        node: save.scene,
-        instance: 0,
-        title: title(save.scene),
-      }));
-      const page: BookView['page'] = ending(scene)
-        ? []
-        : [
-            { args: {}, role: 'title', commit: id, content: title(scene), node: scene, occurrence: 0 },
-            { args: {}, role: 'body', commit: id, content: segment(scene), node: scene, occurrence: 1 },
-          ];
+type Interruption = 'conflict' | 'uncertain';
+export async function openStormLedger(locale: Locale, interruption?: Interruption) {
+  const initial: NarrataLanguage = locale.startsWith('zh-') ? 'zh-Hans' : 'en';
+  async function chapters(language: NarrataLanguage) {
+    return Promise.all(
+      story.map(async (scene, index) => {
+        const document = manuscript(scene, language);
+        const { exact } = await createIllustrativeBookBody(
+          document,
+          id(index + 10),
+          id(index + (language === 'en' ? 20 : 30)),
+        );
+        const occurrenceId = occurrence(scene);
+        const address: BookChapterAddress = {
+          kind: 'chapter',
+          publication,
+          selection: { occurrenceId, body: exact, bodyLanguage: language },
+        };
+        return {
+          occurrenceId,
+          address,
+          title: scenes[scene].title[language],
+          document,
+          language,
+          href: hostedBookAddressHref(address, locale),
+        };
+      }),
+    );
+  }
+  const translations = { en: await chapters('en'), 'zh-Hans': await chapters('zh-Hans') };
+  const languageOf = (preferred?: string | null) =>
+    preferred === 'zh-Hans' || preferred === 'en' ? preferred : initial;
+  let cursor = 0;
+  let revision = 0;
+  const visits: Visit[] = [];
+  const receipts = new Map<string, SaveReceipt>();
+  const source: GamebookSource = {
+    async chapter(occurrenceId, preference) {
+      const row = translations[languageOf(preference?.language)].find((row) => row.occurrenceId === occurrenceId);
+      if (!row) throw new ReaderFailure('denied');
+      return row;
+    },
+    async languages() {
+      return { items: ['en', 'zh-Hans'], nextCursor: null };
+    },
+    async read(step = cursor) {
+      const first = firstOnPage(step);
       return {
-        diagnostics: [],
-        graphs: [],
-        page,
-        view: {
-          artifact_id: 'storm-ledger-preview',
-          cursor: id,
-          execution: 'storm-ledger-preview',
-          depth: history.find((step) => step.current)!.depth,
-          frames: [],
-          shared: [],
-          product,
-          history,
-          interaction,
-          presentation: page,
+        count: visits.length,
+        cursor,
+        generation: 0,
+        revision,
+        writable: true,
+        lastRelease: revision ? ids.release : null,
+        first,
+        visits: first ? visits.slice(first - 1, first - 1 + saveLimits.page) : [],
+      };
+    },
+    async save({ key, input }) {
+      const duplicate = receipts.get(key);
+      if (duplicate) return duplicate;
+      if (interruption === 'conflict') {
+        interruption = undefined;
+        revision++;
+        throw new ReaderFailure('conflict');
+      }
+      if (input.expectedRevision !== revision) throw new ReaderFailure('conflict');
+      cursor = input.change.kind === 'visit' ? visits.push(input.change.visit) : input.change.step;
+      const receipt = { revision: ++revision, generation: 0 };
+      receipts.set(key, receipt);
+      if (interruption === 'uncertain') {
+        interruption = undefined;
+        throw new ReaderFailure('uncertain');
+      }
+      return receipt;
+    },
+  };
+  const session = new GamebookSession(
+    { catalogueId: ids.catalogue, release: ids.release, gamebookEntryId: occurrence('signal'), locale },
+    source,
+  );
+  await session.open();
+  const contents: BookContentsAddress = {
+    kind: 'contents',
+    publication,
+    selection: null,
+    parentOccurrenceId: null,
+    cursor: null,
+  };
+  const current = { state: 'current' } as const;
+  const base = {
+    publicationTitle: labels.book![initial],
+    ancestors: [],
+    currentStructureRevisionId: ids.structure,
+    currentReleaseRevisionId: ids.release,
+  };
+  const book: HostedBookSource = {
+    getSnapshot: () => current,
+    subscribe: () => () => {},
+    async read({ address }) {
+      const rows = translations[languageOf(address.selection?.bodyLanguage)];
+      if (address.kind === 'contents') {
+        const selected = rows.find((row) => row.occurrenceId === address.selection?.occurrenceId);
+        return {
+          state: 'ready',
+          page: {
+            ...base,
+            kind: 'contents',
+            address,
+            title: base.publicationTitle,
+            rows: rows.map((row) => ({
+              occurrenceId: row.occurrenceId,
+              parentOccurrenceId: null,
+              kind: 'chapter',
+              title: row.title,
+              chapter: row.address,
+            })),
+            continuation: { state: 'end' },
+            selected: selected ? { state: 'here', chapter: selected.address, contents: address } : null,
+          },
+        };
+      }
+      const index = rows.findIndex((row) => row.occurrenceId === address.selection.occurrenceId);
+      const chapter = rows[index];
+      if (!chapter) return { state: 'not-found' };
+      const next = (i: number): BookNavigation =>
+        rows[i] ? { state: 'available', title: rows[i].title, address: rows[i].address } : { state: 'end' };
+      return {
+        state: 'ready',
+        page: {
+          ...base,
+          kind: 'chapter',
+          address,
+          title: chapter.title,
+          language: chapter.language,
+          direction: 'auto',
+          body: { document: chapter.document },
+          contents: { ...contents, selection: address.selection },
+          previous: next(index - 1),
+          next: next(index + 1),
         },
       };
     },
-    async choose(expected: string, point: string, options: readonly string[]) {
-      const next = transitions(current.save).find(({ enabled, id }) => enabled && id === options[0]);
-      if (!next || options.length !== 1 || expected !== current.id || point !== `choice.${current.save.scene}`)
-        throw new Error('The preview selection no longer matches this chapter.');
-      if (interrupted) {
-        // Simulate another tab choosing its own path before this first decision was accepted.
-        interrupted = false;
-        const scene = next.to === 'rail' ? 'ledger' : 'rail';
-        updated = { id: 'step-1', parent: current.id, depth: 1, save: { scene, readLedger: scene === 'ledger' } };
-        throw new Error('stale_input: progress changed in another tab');
-      }
-      const id = `step-${steps.length}`;
-      current = {
-        id,
-        parent: current.id,
-        depth: current.depth + 1,
-        save: { scene: next.to, readLedger: current.save.readLedger || next.to === 'ledger' },
-      };
-      steps.push(current);
-      return id;
-    },
-    async checkout(commit: string) {
-      const step = steps.find(({ id }) => id === commit);
-      if (!step) throw new Error('Unknown visit');
-      current = step;
-    },
-    async reload() {
-      if (!updated) return;
-      steps.push(updated);
-      current = updated;
-      updated = undefined;
-    },
-    async nextContentUnits() {
-      return [];
-    },
   };
-  const native = createNativeContentAdapter<DocumentNode>({
-    async resolve({ items, context }) {
-      const language = context.languages?.[0] === 'zh-Hans' ? 'zh-Hans' : 'en';
-      return items.map(({ content }) => {
-        if ('unit' in content) {
-          const scene = scenes[content.unit.key.slice('body.'.length) as Scene];
-          if (!scene) return { status: 'unavailable' };
-          const text = scene.body[language];
-          return {
-            status: 'document',
-            document: {
-              revision: content.unit.key + '.' + language,
-              blocks: [
-                {
-                  id: 'passage',
-                  text,
-                  value: {
-                    type: 'paragraph',
-                    attrs: { id: 'passage' },
-                    content: [{ type: 'text', text }],
-                  },
-                },
-              ],
-            },
-          };
-        }
-        const label = content.key.startsWith('title.')
-          ? scenes[content.key.slice('title.'.length) as Scene]?.title
-          : labels[content.key];
-        return label
-          ? { status: 'ok', revision: content.key + '.' + language, payload: { text: label[language] } }
-          : { status: 'unavailable' };
-      });
-    },
-  });
-  const controller = createReader(book, native, { context: { languages: ['en'] } });
-  return { controller, native };
+  return { session, book, contents, origin: translations[initial][0]!.address };
 }
