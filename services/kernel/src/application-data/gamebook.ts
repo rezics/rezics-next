@@ -18,8 +18,10 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { createApplicationDataStore, type Owner } from './store.ts';
 
 type Edition = { catalogueId: string; releaseId: string };
-type RecordKind = 'head' | 'page' | 'last';
-type Stored = Head | Visit[] | string;
+// Every live application_data.record is a JSON object, including page and pointer records.
+type Records = { head: Head; page: { visits: Visit[] }; last: { releaseId: string } };
+type RecordKind = keyof Records;
+type Stored = Records[RecordKind];
 const uuid = new RegExp(occurrencePattern);
 export const gamebooks = createApplicationDataStore<RecordKind, Stored>({
   name: 'gamebook',
@@ -41,8 +43,11 @@ export const gamebooks = createApplicationDataStore<RecordKind, Stored>({
   },
   isValue(kind, input): input is Stored {
     if (kind === 'head') return Check(headSchema, input) && (input as Head).cursor <= (input as Head).count;
-    if (kind === 'last') return typeof input === 'string' && uuid.test(input);
-    return Array.isArray(input) && input.length > 0 && input.length <= saveLimits.page && input.every(isVisit);
+    if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1) return false;
+    if (kind === 'last')
+      return 'releaseId' in input && typeof input.releaseId === 'string' && uuid.test(input.releaseId);
+    if (!('visits' in input) || !Array.isArray(input.visits)) return false;
+    return input.visits.length > 0 && input.visits.length <= saveLimits.page && input.visits.every(isVisit);
   },
 });
 
@@ -56,14 +61,20 @@ const keys = ({ catalogueId, releaseId }: Edition) => {
 };
 const empty: Head = { count: 0, cursor: 0 };
 
+// readRecord validates the key and its corresponding product value before projecting it.
+async function stored<K extends RecordKind>(db: Pick<PoolClient, 'query'>, owner: Owner, key: { kind: K; id: string }) {
+  const { value, revision, generation } = await gamebooks.readRecord(db, owner, key);
+  return { value: value as Records[K] | null, revision, generation };
+}
+
 export async function readGamebook(db: Pick<PoolClient, 'query'>, owner: Owner, edition: Edition, step?: number) {
   const key = keys(edition);
-  const { generation, revision, value } = await gamebooks.readRecord(db, owner, key.head);
-  const head = (value ?? empty) as Head;
+  const { generation, revision, value } = await stored(db, owner, key.head);
+  const head = value ?? empty;
   if (step !== undefined && step > head.count) throw new ProblemError('conflict');
   const first = firstOnPage(step ?? head.cursor);
-  const visits = first ? ((await gamebooks.readRecord(db, owner, key.page(first))).value as Visit[]) : [];
-  const lastRelease = (await gamebooks.readRecord(db, owner, key.last)).value as string | null;
+  const visits = first ? ((await stored(db, owner, key.page(first))).value?.visits ?? []) : [];
+  const lastRelease = (await stored(db, owner, key.last)).value?.releaseId ?? null;
   const page = { generation, revision, ...head, first, visits, lastRelease };
   if (!isSavePage({ ...page, writable: false }, step)) throw new ProblemError('dependency_unavailable');
   return page;
@@ -81,9 +92,9 @@ export async function writeGamebook(
   if (!isSaveChange(input)) throw new ProblemError('invalid_request');
   const key = keys(edition);
   const { generation, expectedRevision, change } = input;
-  const record = await gamebooks.readRecord(tx, owner, key.head);
+  const record = await stored(tx, owner, key.head);
   if (record.revision !== expectedRevision || record.generation !== generation) throw new ProblemError('conflict');
-  const { count, cursor } = (record.value ?? empty) as Head;
+  const { count, cursor } = record.value ?? empty;
   if (change.kind === 'visit') {
     if (change.visit.parent !== cursor) throw new ProblemError('conflict');
     if (count >= saveLimits.visits) throw new ProblemError('content_too_large');
@@ -99,8 +110,8 @@ export async function writeGamebook(
   });
   if (change.kind === 'visit') {
     const first = firstOnPage(next.count);
-    const page = await gamebooks.readRecord(tx, owner, key.page(first));
-    const visits = (page.value ?? []) as Visit[];
+    const page = await stored(tx, owner, key.page(first));
+    const visits = page.value?.visits ?? [];
     if (visits.length !== next.count - first || visits.some((visit, i) => visit.parent >= first + i))
       throw new ProblemError('dependency_unavailable');
     await gamebooks.mutateRecords(tx, tokens, owner, {
@@ -108,17 +119,17 @@ export async function writeGamebook(
       key: key.page(first),
       generation,
       expectedRevision: page.revision,
-      value: [...visits, change.visit],
+      value: { visits: [...visits, change.visit] },
     });
   }
-  const last = await gamebooks.readRecord(tx, owner, key.last);
-  if (last.value !== edition.releaseId)
+  const last = await stored(tx, owner, key.last);
+  if (last.value?.releaseId !== edition.releaseId)
     await gamebooks.mutateRecords(tx, tokens, owner, {
       operation: 'write',
       key: key.last,
       generation,
       expectedRevision: last.revision,
-      value: edition.releaseId,
+      value: { releaseId: edition.releaseId },
     });
   return receipt;
 }
