@@ -937,6 +937,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
           404: notFound(),
           409: problemSchema('conflict'),
           413: problemSchema('content_too_large'),
+          422: idempotencyConflict(),
           503: unavailable(),
         },
         detail: {

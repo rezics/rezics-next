@@ -299,6 +299,23 @@ describe('mounted Kernel OpenAPI', () => {
     expect(variants.find(({ code }) => code === 'rate_limited')?.properties).not.toHaveProperty('retryAt');
   });
 
+  test('read-only routes retain business refusals without claiming command receipt or event errors', () => {
+    const codes = (
+      operation: { responses: Record<string, { content?: Record<string, { schema?: unknown }> }> },
+      status: number,
+    ) =>
+      problemVariants(operation.responses[status]?.content?.['application/problem+json']?.schema, schemas)
+        ?.map(({ code }) => code)
+        .sort();
+    const game = paths['/v1/accounts/{accountId}/application-data/game-saves/{gameKey}'];
+    expect(game.get.responses[410]).toBeUndefined();
+    expect(game.get.responses[422]).toBeUndefined();
+    expect(codes(game.put, 410)).toEqual(['command_result_erased']);
+    expect(codes(paths['/v1/progressSessions/{sessionId}/journal'].patch, 422)).toEqual(['idempotency_conflict']);
+    expect(codes(paths['/v1/zones/{id}:readPage'].post, 422)).toEqual(['geo_cohort_limit', 'unsupported_query']);
+    expect(paths['/v1/libraryArchiveMerges/{id}/preflight'].post.responses[422]).toBeUndefined();
+  });
+
   test('recursive message and document formats have reachable component definitions', () => {
     const schemas = JSON.parse(generated).components.schemas;
     for (const name of ['text_Document', 'blocks_Document', 'CoreDocument']) {

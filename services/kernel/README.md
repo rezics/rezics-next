@@ -847,8 +847,10 @@ A document includes only the schema dependencies of its selected operations.
 policy and possible command effects. The [HTTP mapper](src/http/problem.ts) supplies the effect of this attempt
 and a request ID. A domain declares its own refusal codes and typed extensions through `problemSchema`.
 Each alternative is a closed document. [Publication](src/http/openapi.ts) adds the failures from the common
-request pipeline, including gate closure, own-account scope rejection and composed write budgets. Keep the
-owner's business 422s. Request validation produces 400. Eden uses these same status and code alternatives.
+request pipeline, including gate closure, own-account scope rejection and composed write budgets.
+GET and other read-only operations omit command receipt and event failures from shared response families.
+A read can still return a domain-specific 422 such as `unsupported_query`. Request validation produces 400.
+Eden uses these same status and code alternatives.
 A rate delay is measured in seconds. A board slow-mode deadline uses an HTTP date.
 
 Register AIP-136 custom methods with `customMethod(resourcePath, verb)` from `src/http/route-metadata.ts`, then use

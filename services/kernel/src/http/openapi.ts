@@ -3,6 +3,7 @@ import { unwrapSchema } from '@elysia/openapi/openapi';
 import type { AnyElysia } from 'elysia/base';
 import { customMethodPath } from './custom-method.ts';
 import { createHash } from 'node:crypto';
+import { isReadOnlyOperation } from './route-metadata.ts';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
 import { PROBLEMS, PROBLEM_TYPE_BASE, problemEffects, type ProblemCode } from '@rezics/operations/problem';
 import { problemSchema } from './problem-schema.ts';
@@ -61,6 +62,7 @@ function schemaReference(value: RecordValue, schemas: Record<string, unknown>): 
 }
 
 export interface ProblemVariant {
+  schema: RecordValue;
   code: ProblemCode;
   properties: RecordValue;
   required: readonly string[];
@@ -118,7 +120,7 @@ export function problemVariants(
       : choices.length !== effects.length || !effects.every((entry) => choices.includes(entry)))
   )
     return undefined;
-  return [{ code, properties, required }];
+  return [{ schema: value, code, properties, required }];
 }
 
 export function isProblemSchema(value: unknown, schemas: Record<string, unknown> = {}): boolean {
@@ -295,7 +297,12 @@ function publishProblemHeaders(response: Response, codes: readonly ProblemCode[]
   if (Object.keys(headers).length) response.headers = headers;
 }
 
+// Route families can share refusal schemas. Reads have no command receipt or event
+// batch, including a POST explicitly mounted as a read. Keep other 410/422 variants.
+const commandProblems = new Set<ProblemCode>(['command_result_erased', 'idempotency_conflict', 'too_many_events']);
+
 function publishErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
+  const readOnly = isReadOnlyOperation(method, operation);
   const responses = (operation.responses ??= {});
   const declared = new Set(Object.keys(responses));
   const common = new Map<number, ProblemCode[]>();
@@ -320,12 +327,18 @@ function publishErrorResponses(operation: Operation, method: string, path: strin
         `${method.toUpperCase()} ${path} ${status}: error responses are problem documents for that status`,
       );
 
-    const codes = new Set(authored.map(({ code }) => code));
-    const variants: unknown[] = media ? [media.schema] : [];
+    const applicable = readOnly ? authored.filter(({ code }) => !commandProblems.has(code)) : authored;
+    const codes = new Set(applicable.map(({ code }) => code));
+    const variants: unknown[] =
+      media && applicable.length === authored.length ? [media.schema] : applicable.map(({ schema }) => schema);
     for (const code of missing) {
       if (codes.has(code)) continue;
       codes.add(code);
       variants.push(unwrapSchema(problemSchema(code)));
+    }
+    if (variants.length === 0) {
+      delete responses[status];
+      continue;
     }
     const schema = variants.length === 1 ? variants[0] : { anyOf: variants };
     response.content = { 'application/problem+json': { ...media, schema } };
