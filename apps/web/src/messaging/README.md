@@ -22,7 +22,7 @@ permission from the browser. The workspace suppresses alerts for replayed messag
 account preference across devices.
 
 The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
-message retention behavior. [Page stories](../../../../docs/development/page-stories.md#appswebsrcroutesmessagestsx) exercise
+message retention behavior. [Page stories](../../.storybook/coverage/community.md#messages) exercise
 illustrative contract responses through the routed workspace. The previous REZICS conversation flow is recorded
 in the Kernel contract.
 

@@ -7,7 +7,7 @@
 
 `POST /v1/subjects:search` accepts [distinct request shapes](../../services/kernel/src/search/http/search-request.ts).
 Omit `representation` for the Subject response. Use `representation: "discovery-v1"` for a single
-ordered sequence across admitted result kinds. For [release groups](../../apps/web/src/search/README.md#release-child-windows)
+ordered sequence across admitted result kinds. For [release groups](../../apps/web/src/search/results.md#release-child-windows)
 use `release-groups-v1` with separate child cursors. Select multiple kinds as alternatives inside
 one condition tree. Keep one hit continuation. The kind directory has its own cursor.
 
@@ -96,7 +96,7 @@ identity. Distinguish refusal, unsupported metadata and release restart.
 
 ### Change a criterion
 
-In the [condition editor](../../apps/web/src/search/README.md#filters-and-condition-authoring)
+In the [condition editor](../../apps/web/src/search/criteria.md#filters-and-condition-authoring)
 preserve unfinished numbers by occurrence through Boolean edits. Keep an item value only across
 properties with the same released target set. Confirm before clearing incompatible values or
 resetting inverse direction to direct. Compare both complete conditions. Cancel keeps the

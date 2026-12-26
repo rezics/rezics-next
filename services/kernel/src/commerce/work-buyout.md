@@ -49,7 +49,7 @@ still requires the exact current assignment and its separately provisioned publi
 those rights for real native source targets, then checks that the purchase covers a later assigned chapter and
 loses that coverage after refund.
 
-The protected reader now composes [Content's private placement and body disclosure](../content/hosted-chapters.md#private-work-placement-and-reading)
+The protected reader now composes [Content's private placement and body disclosure](../content/hosted-source-access.md#private-work-placement-and-reading)
 with the exact native buyer grant and Work assignment. The regression exercises the original and later canonical
 chapter bytes using the same settled order, rejects a different admitted account, and denies both chapters after
 provider refund. The ordinary Post route continues to conceal the source. Placement and publisher rights are

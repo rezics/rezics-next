@@ -117,7 +117,8 @@ test('Following delivers first-published discussions through current Subject and
     expect(has(await inventory('subject', concept), draft.id)).toBe(false);
 
     const direct = await open('Opening published directly', 'published', [character.id, concept]);
-    const makePublic = { visibility: 'published', subjectIds: [character.id], body: fromPlainText('Published draft') };
+    const publishedText = 'Published draft\n' + 'The train has left the harbour. '.repeat(8).trim();
+    const makePublic = { visibility: 'published', subjectIds: [character.id], body: fromPlainText(publishedText) };
     const path = `/v1/posts/${draft.firstPost.id}/revisions`;
     const publication = {
       key: randomUUID(),
@@ -137,6 +138,10 @@ test('Following delivers first-published discussions through current Subject and
       world.command<FeedPage>('GET', '/v1/feedItems?stream=following&kind=thread', undefined, viewer);
     const page = await until(following, ({ feedItems }) => feedItems.some(({ key }) => key.id === draft.id));
     expect(page.feedItems.map(({ key }) => key.id).sort()).toEqual([direct.id, draft.id].sort());
+    expect(page.feedItems.find(({ key }) => key.id === draft.id)?.summary).toMatchObject({
+      excerpt: publishedText,
+      revision: { postId: draft.firstPost.id, revisionId: published.post.revisionId },
+    });
 
     // Adding the Concept after first publication does not start a new Following activity.
     await world.command(

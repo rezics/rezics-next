@@ -319,7 +319,7 @@ function routeIndependentThreadKey(
 }
 
 export async function reserveAvailableImage(
-  system: ContentSystem,
+  system: Pick<ContentSystem, 'database'>,
   kernel: ReturnType<typeof createKernel>,
   uploader: ContentCredential,
   completer: ContentCredential,

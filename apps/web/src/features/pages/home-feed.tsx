@@ -29,7 +29,6 @@ import { startTrail, type PageMove, type PageTrail } from '../../search/visited-
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
-import { admittedFeedWorkId } from '../feed/home-work-library/contract';
 import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -44,6 +43,7 @@ import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
 import { positionKey } from '../../feeds/position-key';
 import { SidebarContext } from '../../shell/sidebar-controls';
 import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
+import { graphemePrefix } from '../../threads/prose-prefix';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -387,7 +387,7 @@ export function HomeFeed({
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
         '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
-        '[data-slot="post-image-gallery"] a, a[data-collection-return-key]',
+        'a[data-slot="feed-open-subject"], [data-feed-work-authors] a, .feed-passage a, a[data-collection-return-key]',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
@@ -403,7 +403,8 @@ export function HomeFeed({
       : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
-    if (link.dataset.contentItemLink === 'home-activity') tuning.learn(item);
+    if (link.dataset.contentItemLink === 'home-activity' || link.dataset.slot === 'feed-open-subject')
+      tuning.learn(item);
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
       returnReading.set(router, {
@@ -516,12 +517,7 @@ export function HomeFeed({
         'label' in summary
           ? (summary.authors?.map(({ label }) => label.value) ?? [])
           : [author?.displayName || (author?.handle ? '@' + author.handle : '')].filter(Boolean);
-      const source =
-        item.source === 'following'
-          ? m.home_card_source_following({}, options)
-          : item.source === 'continue'
-            ? m.home_card_source_continue({}, options)
-            : m.home_card_source_discovery({}, options);
+      const progress = item.source === 'continue' ? m.home_card_source_continue({}, options) : undefined;
       return {
         id: item.id,
         title: homeFeedTitle(item, locale),
@@ -529,8 +525,8 @@ export function HomeFeed({
         group: item.source + ':' + (bylines[0] || item.key.kind),
         bylines,
         ...(bylines[0] && { topic: bylines[0] }),
-        reason: [source, label, bylines[0]].filter(Boolean).join(' · '),
-        detail: (feedTuningText(item) ?? '').slice(0, 500),
+        reason: [progress, bylines[0]].filter(Boolean).join(' · ') || label,
+        detail: graphemePrefix(feedTuningText(item) ?? '', 500),
       };
     },
   });
@@ -716,7 +712,6 @@ export function HomeFeed({
     resultMessages.sparse = m.feeds_tune_filtered();
   }
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
     if (!displayed || !onPage || advancing.current || stale || appending || refreshing || retryBatch) return;
     advancing.current = { button, selection: requestKey, previous: new Set() };
@@ -908,7 +903,6 @@ export function HomeFeed({
               key={requestIdentity(batch.input)}
               batch={batch}
               items={group}
-              lead={lead}
               signedIn={signedIn}
               signedOut={signedOut}
               stale={

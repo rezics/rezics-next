@@ -1,5 +1,4 @@
 import type { Pool, PoolClient } from 'pg';
-import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -18,7 +17,6 @@ const homeViewLifetimeMs = 45_000;
 const minimumOpeningLifetimeMs = 20_000;
 const databaseNow = 'floor(extract(epoch from clock_timestamp())*1000)::bigint';
 const viewCursorPrefix = 'home-order.';
-const kinds: ReadonlySet<string> = new Set(BOOK_CATALOGUE_TYPES);
 
 type Activation = { digest: string; head: number };
 export type HomeViewScope = { target: DiscoveryTarget; release: Activation };
@@ -273,7 +271,13 @@ export function readHomeViewPage(input: {
         includeMatched: false,
         ...(after && { after }),
       });
-      if (hits.some(({ key }) => key.owner !== 'semantic' || !kinds.has(key.kind)))
+      if (
+        hits.some(
+          ({ key }) =>
+            key.owner !== 'semantic' ||
+            !registry.entries.some((entry) => entry.owner === 'semantic' && entry.kind === key.kind),
+        )
+      )
         throw new ProblemError('search_restart_required');
       return hits;
     } catch (error) {

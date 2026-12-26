@@ -70,7 +70,7 @@ the same actor receipts/history; fix K <= 1000. Authentication retains its one a
 commands add none.
 
 The normal path releases the account checkout before taking a resource connection. See
-[direct Book preparation](../src/command/README.md#ordinary-command-terminal-lifetime) for
+[direct Book preparation](../src/command/docs/execution.md#ordinary-command-terminal-lifetime) for
 the eligible same-backend exception. Each authenticated attempt adds one read, one application
 statement and zero writes or transaction-control statements for this observation. Indexed blocks
 are logarithmic in the account population. Authorization still costs `O((1 + K) log G + matches)`

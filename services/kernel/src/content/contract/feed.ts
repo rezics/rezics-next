@@ -12,6 +12,9 @@ import type {
 /** Mixed Home feed vocabulary and consumer-owned continuation, summary and presentation ports. */
 
 export const FEED_PAGE_LIMIT = 20;
+/** The browser measures lines. Bound only the text sent before exact revision disclosure. */
+export const FEED_PROSE_LIMIT = 2048;
+export const FEED_SUBJECT_MENTION_LIMIT = 8;
 export const FEED_CANDIDATE_LIMIT = 160;
 export const FEED_RECENT_PRIVATE_LIMIT = 64;
 export const FEED_CONTINUE_WIDTH = 6;
@@ -90,16 +93,23 @@ export type FeedSubjectReactions = {
   action: 'sign_in' | 'allowed' | 'denied' | 'unavailable';
 };
 
-/** The selected Post supplies only the body. The Subject remains the title, byline and action target. */
-export type FeedWorkIntroduction =
-  | Readonly<{ language: string; text: string; revision?: never }>
-  // A rich document can have no visible text before disclosure.
-  | Readonly<{ language: string; text?: string; revision: { postId: string; revisionId: string } }>;
+export type FeedPostRevision = Readonly<{ postId: string; revisionId: string }>;
+/** Exact visible text occurrence. The offset is in UTF-16 code units, matching a browser text range. */
+export type FeedSubjectMention = Readonly<{ subjectId: string; offset: number; label: string }>;
+/** Even a complete one-line introduction keeps the editorial selection and its exact credit destination. */
+export type FeedSubjectIntroduction = Readonly<{
+  language: string;
+  text?: string;
+  revision: FeedPostRevision;
+  truncated?: true;
+  subjectMentions?: readonly FeedSubjectMention[];
+  photos?: readonly FeedPostPhoto[];
+}>;
 export type FeedWorkAuthor = Readonly<{ id: string; label: { value: string; language: string } }>;
 export type FeedPublicSummary = SubjectSummary & {
   subjectReactions?: FeedSubjectReactions;
   authors?: FeedWorkAuthor[];
-  about?: FeedWorkIntroduction;
+  about?: FeedSubjectIntroduction;
 };
 export type FeedContinuationSubject = ContinueSubject<FeedPublicSummary>;
 export type FeedContinuationPage = ContinuePage<FeedPublicSummary>;
@@ -198,6 +208,10 @@ export type FeedContentSummary = {
   author?: FeedAuthor;
   publishedByDelegate?: true;
   excerpt?: string;
+  revision?: FeedPostRevision;
+  subjectMentions?: readonly FeedSubjectMention[];
+  /** Additional prose or inline spoilers require the authorized revision. */
+  truncated?: true;
   reviewContext?: FeedReviewContext;
   conversationActivity?: FeedConversationActivity;
   reactionTarget?: FeedReactionTarget;
@@ -260,8 +274,8 @@ type FeedRow<
   destination: Destination;
 };
 
-export type FeedItem =
-  | FeedRow<'discovery', FeedKey<'semantic', string>, FeedPublicSummary, FeedSubjectDestination>
+type FeedItemWithDiscovery<Subject extends FeedPublicSummary> =
+  | FeedRow<'discovery', FeedKey<'semantic', string>, Subject, FeedSubjectDestination>
   | FeedRow<
       'discovery',
       FeedKey<'accounts', 'account'>,
@@ -301,7 +315,13 @@ export type FeedItem =
   | FeedRow<
       'following',
       FeedKey<'content', 'thread'>,
-      FeedContentSummary & { id: string; kind: 'discussion' | 'review'; title: string | null; createdAt: string },
+      FeedContentSummary & {
+        id: string;
+        kind: 'discussion' | 'review';
+        question?: true;
+        title: string | null;
+        createdAt: string;
+      },
       FeedThreadDestination
     >
   | FeedRow<
@@ -317,6 +337,10 @@ export type FeedItem =
       FeedPostDestination
     >
   | FeedRow<'following', FeedKey<'library', 'collection'>, FeedFollowingCollectionSummary, FeedCollectionDestination>;
+
+/** Search and enrichment can hold provisional Subjects. Only the published row crosses the API boundary. */
+export type FeedItem = FeedItemWithDiscovery<FeedPublicSummary>;
+export type PublishedFeedItem = FeedItemWithDiscovery<FeedPublicSummary & { about: FeedSubjectIntroduction }>;
 
 export type FeedLaneCandidate = Readonly<{
   item: FeedItem | null;
@@ -353,7 +377,7 @@ export type FeedViewerFollows =
     }>;
 
 export type FeedPage = Readonly<{
-  feedItems: readonly FeedItem[];
+  feedItems: readonly PublishedFeedItem[];
   viewerPersonalActions?: ViewerPersonalActionsPage;
   viewerFollows?: FeedViewerFollows;
   next: string | null;
@@ -543,7 +567,7 @@ export type FeedFinishPort = Readonly<{
     actor: FeedActor,
     languages: readonly string[],
     deadline: number,
-  ): Promise<((admitted: FeedItem[]) => Promise<FeedItem[]>) | undefined>;
+  ): Promise<((admitted: FeedItem[]) => Promise<FeedFinishResult>) | undefined>;
   followSupport(items: FeedItem[], actor: FeedActor, deadline: number): Promise<FeedFinishResult>;
   viewerFollows?(
     items: readonly FeedItem[],

@@ -29,7 +29,7 @@ gallery splits both across lines. Keep one activation per row and put removal in
 Show distinct client IDs when names repeat, with full identifiers available in detail and at confirmation.
 An app with no current permissions needs no list of scopes. If descriptions are missing, preserve the exact
 identifiers together with one warning. Keep the selected app, intended removals and consequences visible at
-confirmation. Authority and recovery stay with [Auth](../../apps/auth/README.md#security).
+confirmation. Authority and recovery stay with [Auth](../../apps/auth/security.md#security).
 
 ## Reproduction
 

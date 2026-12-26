@@ -1,6 +1,6 @@
 # Developer console
 
-On [Account](README.md#account-home), open **Developer console** or visit `/developers` for **Personal apps**.
+On [Account](home.md#account-home), open **Developer console** or visit `/developers` for **Personal apps**.
 Open **Account details** to check the signed-in account before registering a client.
 The [developer guide](src/developer-guide.tsx) at
 `/developers#guide` stays available while signed out. Open **Try a local sign-in** to download the standalone
@@ -112,7 +112,7 @@ must change. Suspension permanently retires a published client and leaves the re
 **Remove listing** keeps the published client available for sign-in. Another listed client can keep the same app
 visible in the directory. **Retire client** permanently stops new sign-ins. Both actions require confirmation.
 Retired clients still count toward the publisher’s limit of 32. Registration grants no access to another account.
-Review personal grants in [Security](README.md#security). Manage organization membership on the website.
+Review personal grants in [Security](security.md#security). Manage organization membership on the website.
 
 ## Returning to a sign-in review
 

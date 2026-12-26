@@ -113,7 +113,7 @@ without an acting-account read.
 
 The ordinary path releases the account connection before resource checkout. An eligible direct
 Book original on the same pool can retain its backend after the account reads settle.
-See [command lifetime](../src/command/README.md#ordinary-command-terminal-lifetime) for the conditions,
+See [command lifetime](../src/command/docs/execution.md#ordinary-command-terminal-lifetime) for the conditions,
 lock transfer, failed responses and retry behavior.
 
 ## Deployment

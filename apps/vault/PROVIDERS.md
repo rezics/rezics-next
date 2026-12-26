@@ -93,7 +93,7 @@ ordinary item details and history previews.
 
 ## Build the system integrations
 
-Use the [native prerequisites](README.md). The Tauri prebuild creates the provider interface
+Use the [native prerequisites](development.md#run-a-client). The Tauri prebuild creates the provider interface
 in `dist-provider`. Its three signed resources are packaged separately from the manager.
 
 ### Android

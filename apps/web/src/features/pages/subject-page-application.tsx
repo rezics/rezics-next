@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type {
   AlbumCurrentVisitReturnProps,
   CataloguePartEditorProps,
+  HostedChapterEditorProps,
   WorkConnectionsProps,
   CharacterAssociationBridgeProps,
   GameClassificationReturn,
@@ -77,7 +78,7 @@ export function CataloguePartEditor(props: CataloguePartEditorProps): ReactNode 
   return semanticRenderPort().components.cataloguePartEditor(props);
 }
 
-export function HostedChapterEditor(props: CataloguePartEditorProps): ReactNode {
+export function HostedChapterEditor(props: HostedChapterEditorProps): ReactNode {
   return semanticRenderPort().components.hostedChapterEditor(props);
 }
 

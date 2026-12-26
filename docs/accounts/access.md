@@ -137,7 +137,7 @@ Revoking the grant stops future hosted use. Regranting or raising the authentica
 pairing. The gate has no effect on local unlock or offline use. See
 [hosted Vault administration](../../services/kernel/src/access/gates/README.md#hosted-vault).
 
-The [Platform administration page](../../apps/auth/README.md#platform-administration) on the Account origin
+The [Platform administration page](../../apps/auth/home.md#platform-administration) on the Account origin
 lets a human who currently holds the direct Global `platform.governance` role verify with a passkey, review
 one account, change product admission and inspect recorded operator activity. The role allows management.
 The governor still needs a direct grant to use each closed product. The page cannot install or transfer

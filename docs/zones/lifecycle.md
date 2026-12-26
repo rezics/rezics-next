@@ -118,7 +118,7 @@ backup expiry each require their own owner proof.
 the conditional head update. Lifecycle events carry only ID, revision and necessary decision
 metadata. Replay must not publish a second event, return erased payload or undo a fence.
 Access owns grants, Accounts owns the terminal barrier, Content owns order scope and
-[History](../../services/kernel/src/history/README.md#zone-receipts-outbox-events-and-current-closure-boundary)
+[History](../../services/kernel/src/history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary)
 owns receiving and shared copies.
 
 **Open work.** The standalone purge helper does not establish a scheduled end-to-end worker.

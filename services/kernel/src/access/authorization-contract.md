@@ -50,7 +50,7 @@ clock for the decision instant. SQL checks the deadline. [`permission-discussion
 retains identity denial, direct and active-account grants, role keys, policy and binding
 checks for direct points without membership operands, delegation, own-account or Global
 reach. Only the exact Post and buyer at the retained instant can supply a benefit.
-The [mounted Book opening](../command/README.md#ordinary-command-terminal-lifetime)
+The [mounted Book opening](../command/docs/execution.md#ordinary-command-terminal-lifetime)
 also uses this direct formula on the seeded Global parent with a complete empty inverse at
 its own T. Its target is Global itself, with no reach, floor, buyer or principal branch.
 It uses the full-key `resource_grant_point_lookup` range. Explicit advice, page authority,

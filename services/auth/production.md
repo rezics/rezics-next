@@ -14,7 +14,7 @@ dependencies for Reylo and dbmate. Retain both services' SQL files, migrations, 
 workspace dependencies. Ship `contracts/actions.json` alongside the matching server revision and use the pinned offline Reylo analysis. Run from the repository root with
 `NODE_ENV=production`. Inject secrets at runtime and keep them out of image layers and command logs.
 
-1. Provision empty, separate PostgreSQL 19 databases for [Auth](README.md#database-and-checks)
+1. Provision empty, separate PostgreSQL 19 databases for [Auth](configuration.md#database-and-checks)
    and [Platform](../platform/README.md#persistence). Supply canonical PostgreSQL
    URLs with explicit database names and appropriate TLS settings. Allow schema setup and use separate
    owner roles, with direct connections for DBOS and session advisory locks. Back up both stores and
@@ -85,7 +85,7 @@ Omit both values in either row to leave that client disabled. Partial configurat
 
 | Client | Settings |
 | --- | --- |
-| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](README.md#website-client). Scopes come from the default deployment action declarations. |
+| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the default deployment action declarations. |
 | Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
 
 Use a separate public JWKS JSON object per client, with one to three distinct key IDs in `keys`.
@@ -153,7 +153,7 @@ socket. Never publish it as the Auth origin.
   `CF_ACCESS_CLIENT_SECRET` to the corresponding secret. Set the public `AUTH_ISSUER`, `AUTH_AUDIENCE`
   and `AUTH_JWKS_URL` to match the Account issuer, API audience and issuer JWKS.
 
-The listener verifies the [Access service assertion](README.md#native-current-consent-usage-security-and-cost) before using an
+The listener verifies the [Access service assertion](consent.md#native-current-consent-usage-security-and-cost) before using an
 installed capability. It serves the existing consent read and Kind enrollment and accepts only the
 original `accountId` and `operationKey` at `POST /internal/v1/session-revocations:resume`. Work checks
 the committed suspension receipt before sending. Auth resumes the native continuation, then replies

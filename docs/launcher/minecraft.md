@@ -77,7 +77,7 @@ On Linux and Windows, duplication, version copies, pack imports and archive move
 instance directory. A directory created during staging stays in place, even when empty. Launcher clears
 its unpublished copy or import so the operation can be retried. Linux reuses the same exclusive directory
 operation as world import.
-[Minecraft instance commands](../../apps/launcher/README.md#minecraft-instance-management-without-a-window)
+[Minecraft instance commands](../../apps/launcher/minecraft.md#manage-instances)
 
 Open **Version** on the instance to change the release or loader. Mod compatibility links and interrupted upgrades open this page even when a custom view replaces it.
 After a failed, cancelled or interrupted version change, **Overview → View version change** shows
@@ -122,7 +122,7 @@ The Host CLI uses the same checks and preparation process. It previews the exact
 selections, selected worlds, Java policy and any blocker or version warning. Starting a reviewed change
 rechecks those choices and admits the attempt against the reviewed source selection. The existing preparation
 events keep the desktop current when an agent makes a change.
-[Minecraft version change commands](../../apps/launcher/README.md#minecraft-version-changes-without-a-window)
+[Minecraft version change commands](../../apps/launcher/minecraft.md#change-the-minecraft-version)
 
 Players can save several Microsoft Minecraft profiles when the host has protected storage. They choose a
 default profile and can select a different saved profile for an instance. The host keeps tokens encrypted,
@@ -136,7 +136,7 @@ before the profile is saved. Cancelling stops the authorization and leaves saved
 The Minecraft plugin exposes the same release selection, Java policy, account authorization, install, repair
 and progress through the profile's host CLI. Preparation cancellation uses the selected attempt ID. The account
 holder completes sign-in through Microsoft's verification page. A terminal-owned host retains authorized
-profiles in memory until it closes. [Minecraft commands](../../apps/launcher/README.md#minecraft-without-a-window)
+profiles in memory until it closes. [Minecraft commands](../../apps/launcher/minecraft.md)
 
 The game picker labels the latest stable release from Mojang's catalogue. Selecting it pins its exact version
 to the instance. Forge uses the exact Minecraft release group from its official catalogue starting with the
@@ -171,7 +171,7 @@ used for a local archive before it changes game files.
 The Host CLI can perform the same local or online pack operations. Its preview revision binds the archive
 digest, destination, requested world IDs and Java choice. Install rechecks those choices and the bytes.
 Interrupting the CLI before publication cancels staging, including when the desktop owns the profile.
-[Minecraft pack commands](../../apps/launcher/README.md#minecraft-packs-without-a-window)
+[Minecraft pack commands](../../apps/launcher/minecraft.md#install-and-update-packs)
 Import creates a new instance. Applying a different pack release to an existing instance requires the same
 exact Minecraft and loader versions. A new instance uses managed Java by default. The pack preview also accepts
 a local Java executable through the desktop picker. Before publishing, Launcher checks its major version and
@@ -220,7 +220,7 @@ tried [BMCLAPI](https://bmclapidoc.bangbang93.com/), rejected mirror files that 
 retried the original source. A cache-only repair can finish without a mirror request. A cancelled or failed
 attempt can include verified files, and an interrupted attempt shows the last saved counts.
 
-The [Host CLI](../../apps/launcher/README.md#minecraft-without-a-window) reads and changes the same setting
+The [Host CLI](../../apps/launcher/minecraft.md) reads and changes the same setting
 without a restart, including when the desktop owns the profile.
 
 ```sh
