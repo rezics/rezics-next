@@ -7,8 +7,9 @@ properties:
   rezics:chapterPlacement: '目录条目'
   rezics:chapter: '章节'
   rezics:hostedChapter: '已发布的正文'
+  rezics:characterCount: '字数'
   schema:wordCount: '词数'
-  rezics:chapterCount: '收录章数'
+  rezics:chapterCount: '章数'
   schema:exampleOfWork: 版本或翻译原作
   schema:isbn: ISBN-13
   schema:publisher: 出版者
@@ -73,8 +74,9 @@ propertyDescriptions:
   rezics:chapterPlacement: '与此已发布章节对应的具体目录条目。'
   rezics:chapter: '书籍或某个版本目录中的章节。'
   rezics:hostedChapter: '指向 REZICS 阅读器中该章确切发布版本的链接。'
-  schema:wordCount: '书籍作品的精确单词数，以无单位整数记录；不是字符数，也不是某版页数。'
-  rezics:chapterCount: '请注明来源，填写该来源明确列出的这部作品或这一版本已发表的总章数。各版本分开记录。'
+  rezics:characterCount: '填写这部作品或这个版本的字数，可以估算。'
+  schema:wordCount: '填写这部作品或这个版本的词数，可以估算。'
+  rezics:chapterCount: '填写这部作品或这个版本已发表的章数，可以估算。'
   schema:exampleOfWork: '此版本或发行版所体现的创作作品；链接作品本身，而非个人副本。'
   schema:isbn: '此版本的 ISBN-13，以 978 或 979 开头的 13 位数字记录，可带连字符，如 9780140328721 或 978-0-14-032872-1。'
   schema:publisher: '被署名为此版本或发行版出版者的个人或组织。'
