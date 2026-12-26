@@ -12,6 +12,7 @@ const turn = 'option:' + 'a'.repeat(32);
 const absent = 'option:' + 'e'.repeat(32);
 const outward = 'Take the night boat';
 const inward = 'Catch the first train';
+const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
 function crossing(destination: string, label: string) {
   const prose = fromPlainText('The water clock in the ticket hall turns over. The watch has changed.', 'blocks');
   const marker = choiceBlock(
@@ -120,8 +121,11 @@ async function timetable(stack: NativeWebStack, catalogueId: string) {
 async function charges(page: Page) {
   return page.evaluate(() => {
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
     const requests = resources.filter((row) => new URL(row.name).pathname.startsWith('/api/narrata/'));
     return {
+      documentBytes: navigation.decodedBodySize,
+      allTransferred: resources.reduce((n, x) => n + x.transferSize, navigation.transferSize),
       count: requests.length,
       bytes: requests.reduce((n, x) => n + x.decodedBodySize, 0),
       transferred: requests.reduce((n, x) => n + x.transferSize, 0),
@@ -131,25 +135,58 @@ async function charges(page: Page) {
   });
 }
 
-async function measure(page: Page, url: string, size: number, first: string, visits: Visit[]) {
+/** Check the server-side reader too. A small browser payload alone cannot bound a Worker that
+ * eagerly fetches the whole outline. Retain counts only, never the observed requests. */
+async function kernelReads(stack: NativeWebStack, from: number) {
+  const requests = (await stack.sampleKernelRequests())
+    .slice(from)
+    .filter((r) => !r.fixtureRequest && r.method === 'GET')
+    .map((r) => new URL(r.url, 'https://reader.invalid').pathname);
+  const book = requests.filter((path) => path.includes('/hostedCatalogues/'));
+  return {
+    catalogue: book.length,
+    outlines: book.filter((path) => path.endsWith('/outline')).length,
+    children: book.filter((path) => path.endsWith('/children')).length,
+    bodies: book.filter((path) => path.endsWith('/body')).length,
+    saves: requests.filter((path) => path.includes('/gamebooks/') && path.includes('/saves/')).length,
+  };
+}
+
+async function measure(stack: NativeWebStack, page: Page, url: string, size: number, first: string, visits: Visit[]) {
   const ready = (label: string) => page.getByRole('button', { name: label, exact: true });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.clearBrowserCache');
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', network);
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(4096));
+  const startRequests = (await stack.sampleKernelRequests()).length;
   const startAt = performance.now();
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await ready(outward).waitFor();
   const firstChoice = Math.round(performance.now() - startAt);
   const opening = await charges(page);
+  const opened = await kernelReads(stack, startRequests);
+  expect(opened.outlines).toBe(0);
+  expect(opened.bodies).toBe(1);
+  expect(opened.children).toBeLessThanOrEqual(2);
   expect(opening.chapters).toBe(1);
   expect(opening.bytes).toBeGreaterThan(0);
-  const request = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname.endsWith('/progress'));
+  const firstSave = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/progress'),
+  );
   await ready(outward).click();
-  const issued = await request;
+  const response = await firstSave;
+  expect(response.status()).toBe(200);
+  const receipt = (await response.json()) as SavePage;
+  expect(receipt).toMatchObject({ cursor: 1, count: 1, revision: 1 });
+  const issued = response.request();
   await ready(inward).waitFor();
   const headers = await issued.allHeaders();
   // The browser replays full playable guest routes through its own same-origin transfer endpoint.
   // Keep the browser's session inside this fixture and retain only counts in the receipt.
   const head = await page.evaluate(
-    async ({ path, visits, reader, csrf }) => {
-      let revision = 1;
+    async ({ path, visits, reader, csrf, generation, initialRevision }) => {
+      let revision = initialRevision;
       let saved: { cursor: number; count: number; revision: number; generation: number } | undefined;
       for (let n = 0; n < 8; n++) {
         const response = await fetch(path, {
@@ -158,7 +195,7 @@ async function measure(page: Page, url: string, size: number, first: string, vis
           body: JSON.stringify({
             key: crypto.randomUUID(),
             input: {
-              generation: 0,
+              generation,
               expectedRevision: revision,
               change: { kind: 'import', trial: { cursor: visits.length, visits } },
             },
@@ -171,14 +208,26 @@ async function measure(page: Page, url: string, size: number, first: string, vis
       }
       return saved!;
     },
-    { path: issued.url(), visits, reader: headers['x-rezics-reader']!, csrf: headers['x-csrf-token']! },
+    {
+      path: issued.url(),
+      visits,
+      reader: headers['x-rezics-reader']!,
+      csrf: headers['x-csrf-token']!,
+      generation: receipt.generation,
+      initialRevision: receipt.revision,
+    },
   );
   expect(head).toMatchObject({ cursor: 1025, count: 1025, revision: 9 });
+  const beforeResumeRequests = (await stack.sampleKernelRequests()).length;
   const beforeResume = performance.now();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(outward).waitFor();
   const resumeMs = Math.round(performance.now() - beforeResume);
   const resume = await charges(page);
+  const resumed = await kernelReads(stack, beforeResumeRequests);
+  expect(resumed.outlines).toBe(0);
+  expect(resumed.bodies).toBeLessThanOrEqual(2);
+  expect(resumed.saves).toBeLessThanOrEqual(2);
   expect(resume.pages).toBeLessThanOrEqual(2);
   expect(resume.chapters).toBeLessThanOrEqual(2);
   const hint = new URL(issued.url());
@@ -186,6 +235,7 @@ async function measure(page: Page, url: string, size: number, first: string, vis
   hint.searchParams.set('generation', String(head.generation));
   hint.searchParams.set('revision', String(head.revision));
   hint.searchParams.set('keys', 'picked:' + first + '/' + absent);
+  const beforeHint = (await stack.sampleKernelRequests()).length;
   const missing = await page.evaluate(
     async ({ url, reader }) => {
       const before = performance.now();
@@ -201,6 +251,9 @@ async function measure(page: Page, url: string, size: number, first: string, vis
     { url: hint.href, reader: headers['x-rezics-reader']! },
   );
   expect(missing.chosen).toEqual([]);
+  const hintReads = await kernelReads(stack, beforeHint);
+  expect(hintReads.saves).toBe(1);
+  expect(hintReads.bodies).toBe(0);
   const elapsed: number[] = [];
   for (let i = 0; i < 20; i++) {
     const from = ready(i % 2 ? inward : outward);
@@ -215,9 +268,13 @@ async function measure(page: Page, url: string, size: number, first: string, vis
   const contents = new URL(url);
   contents.pathname = contents.pathname.replace(/play$/, 'read');
   contents.searchParams.set('view', 'contents');
+  const beforeRoute = (await stack.sampleKernelRequests()).length;
   await page.goto(contents.href, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-slot="story-route"] [aria-current="step"]').waitFor();
   const route = await charges(page);
+  const routeReads = await kernelReads(stack, beforeRoute);
+  expect(routeReads.outlines).toBe(0);
+  expect(routeReads.saves).toBeLessThanOrEqual(2);
   expect(route.pages).toBeLessThanOrEqual(2);
   expect(route.chapters).toBe(0);
   expect(route.count).toBeLessThanOrEqual(8);
@@ -225,6 +282,8 @@ async function measure(page: Page, url: string, size: number, first: string, vis
     'Gamebook costs',
     JSON.stringify({
       size,
+      network,
+      kernel: { opened, resumed, hintReads, routeReads },
       firstChoice,
       opening,
       resumeMs,
@@ -248,13 +307,14 @@ export async function compareEditions({ auth, stack }: BookShelfBoundaryFixture,
     hasTouch: true,
   });
   try {
-    await auth.signIn('bob', { context, returnTo: '/en/library/continue' });
+    const signed = await auth.signIn('bob', { context, sessionOnly: true });
+    await signed.continueOnPage().close();
     for (const size of [16, 1000] as const) {
       const release = await book.publish(size);
       const page = await context.newPage();
       try {
         const url = new URL('/en/books/' + catalogueId + '/play?release=' + release, stack.web);
-        await measure(page, url.href, size, book.first, book.visits);
+        await measure(stack, page, url.href, size, book.first, book.visits);
       } finally {
         await page.close();
       }

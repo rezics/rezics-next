@@ -331,8 +331,10 @@ Post after closing the tab during an interrupted save.
 The [timetable](gamebook-scale.ts) publishes the same crossing with 16 and 1,000 chapters.
 Record browser navigation to the first choice and recovery with 1,025 visits in the edition,
 including 128 on the current path. A missing Atlas hint uses the same origin as play. The
-`Gamebook costs` receipt counts Gamebook requests and response bytes separately from shell and
-asset traffic. It also records wall time for 20 deliberate transitions in each edition, in
+`Gamebook costs` receipt counts Gamebook requests and response bytes separately from the document
+and total transfer. Compare those numbers with Kernel outline, body, save and hint requests from the
+same visits. Clear the browser cache before both editions. Use a 390 px phone viewport, 40 ms of
+latency, 10 Mbit/s down and 2 Mbit/s up. It also records wall time for 20 deliberate transitions in each edition, in
 milliseconds. Interpret these as observations on the chosen host, with its current contention.
 
 ## Book catalogue discovery and shelves
