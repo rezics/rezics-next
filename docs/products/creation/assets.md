@@ -49,5 +49,5 @@ that a file belongs to a published version. Previewing leaves the catalogue unch
 
 Add a wish or record a copy in [Library](../personal/library.md). A private team workspace,
 where enabled, can also keep restricted releases and seat assignments for an
-[organization](../platform/organizations.md). To check what a pack needs and record the
-exact files a project used, see [Package distribution](distribution.md).
+[organization](../platform/organizations.md). For a pack, open **Dependency plan** on its
+Overview to [check requirements and compare a saved project](distribution.md).

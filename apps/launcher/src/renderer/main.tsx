@@ -949,7 +949,7 @@ function Game(props: GameProps) {
   const Provider = bundledInstancePresentation(props.instance)?.LaunchSetup;
   if (!Provider) return <GameWorkspace {...props} />;
   return (
-    <Provider api={window.launcher} instance={props.instance}>
+    <Provider api={window.launcher} instance={props.instance} instanceUnavailable={!!props.library.error}>
       {(setup) => <GameWorkspace {...props} setup={setup} />}
     </Provider>
   );
@@ -995,6 +995,8 @@ function GameWorkspace({
     if (setup?.issue && launchError?.endsWith(setup.issue)) setResolvedLaunchRevision(launchRevision);
   }, [setup?.issue, launchError, launchRevision]);
   const activeSession = session?.instanceId === instance.id ? session : null;
+  const localGame = instance.kind === 'local' && !instance.openSource;
+  const checkingGame = localGame && (library.pending || !!library.error);
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
   const canLaunch = presentation?.canLaunch(instance) ?? true;
@@ -1185,7 +1187,7 @@ function GameWorkspace({
           </div>
           {setup?.control(selectPanel)}
         </div>
-        <div className="actions">
+        <div className="actions max-w-full">
           {!offline && instance.openSource && (
             <Button variant="outline" onClick={openCatalogue}>
               View release in catalogue
@@ -1209,12 +1211,12 @@ function GameWorkspace({
               <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
             </Button>
           )}
-          {canLaunch && !session && instance.kind === 'local' && !instance.openSource && !instance.modProfile && (
+          {canLaunch && !session && localGame && !instance.modProfile && (
             <ProtectedPlay
               key={instance.id}
               api={api}
               instanceId={instance.id}
-              disabled={action.pending || backingUp}
+              disabled={action.pending || backingUp || checkingGame}
             />
           )}
           {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
@@ -1222,7 +1224,7 @@ function GameWorkspace({
           )}
           {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
-              className="launch-game"
+              className="launch-game h-auto min-h-10 max-w-full py-2 wrap-anywhere whitespace-normal"
               size="lg"
               disabled={
                 action.pending ||
@@ -1230,6 +1232,7 @@ function GameWorkspace({
                 session !== null ||
                 backingUp ||
                 setup?.blocked ||
+                checkingGame ||
                 (instance.kind === 'minecraft' && preparingMinecraft)
               }
               onClick={() =>
@@ -1241,6 +1244,9 @@ function GameWorkspace({
                     else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);
                     onLaunched();
+                  } catch (error) {
+                    if (localGame) refresh();
+                    throw error;
                   } finally {
                     setup?.refresh();
                     const finishedAt = Date.now();
@@ -1256,7 +1262,7 @@ function GameWorkspace({
                   ? activeSession.pid
                     ? 'Playing'
                     : 'Check game'
-                  : 'Play'}
+                  : (setup?.playLabel ?? 'Play')}
             </Button>
           )}
           {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}

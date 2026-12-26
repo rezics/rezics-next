@@ -210,7 +210,8 @@ export const Review: Story = {
     await userEvent.click(visit.getByRole('button', { name: m.knowledge_history_heading() }));
     const history = visit.getByRole('region', { name: m.knowledge_history_heading() });
     await expect(history).toHaveFocus();
-    await expect(within(history).getByRole('button', { name: m.knowledge_history_open() })).toBeDisabled();
+    await expect(within(history).getByText(m.knowledge_history_unavailable())).toBeVisible();
+    await expect(within(history).queryByRole('button', { name: m.knowledge_history_open() })).toBeNull();
     await expect(visit.getByRole('button', { name: m.knowledge_publication_review() })).not.toBeVisible();
     await userEvent.click(visit.getByRole('button', { name: m.rwkbactions_return() }));
     await expect(title).toHaveFocus();

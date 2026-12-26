@@ -505,7 +505,7 @@ export function AssetOverview({
           )}
         />
       )}
-      {packageSubject && <PackagePlan {...reading} />}
+      {packageSubject && !reading.readerPreferencesPending && <PackagePlan {...reading} />}
       <AssetDiscovery {...reading} assetKind={kind} />
     </div>
   );

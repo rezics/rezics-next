@@ -178804,6 +178804,10 @@
                     ],
                     "type": "string"
                   },
+                  "exactSubject": {
+                    "const": true,
+                    "type": "boolean"
+                  },
                   "incarnationId": {
                     "format": "uuid",
                     "type": "string"

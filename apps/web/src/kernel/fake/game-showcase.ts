@@ -29,7 +29,7 @@ import {
   gameGallery,
   gameCovers,
   gameSource,
-  gameSubjects,
+  gameStorySubjects,
   gameSubjectMap,
   gameSubjectRead,
   gamePageSubjectRead,
@@ -303,7 +303,7 @@ function collections() {
 }
 const subjectCollections = (id: string) => (collectionMembers.includes(id) ? collections() : []);
 function relationRows(id: string, property: string, inverse: boolean, locale: string) {
-  return (inverse ? gameSubjects : [gameSubjectMap.get(id)!]).flatMap((owner) =>
+  return (inverse ? gameStorySubjects : [gameSubjectMap.get(id)!]).flatMap((owner) =>
     (owner.statements[property] ?? []).flatMap((assertion) => {
       if (assertion.value.type !== 'value' || typeof assertion.value.content !== 'string') return [];
       if (inverse && assertion.value.content !== id) return [];
