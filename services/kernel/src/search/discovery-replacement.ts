@@ -13,7 +13,6 @@ import {
   checkDiscoveryShardCheckpoint,
   observeDiscoveryShardCheckpoint,
   type CheckDiscoveryShardCheckpoint,
-  type OpenDiscoveryShardCheckpoint,
 } from './discovery-shard-custody.ts';
 import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
@@ -185,7 +184,7 @@ export async function publishDiscoveryBookView(
   client: PoolClient,
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
-  openCheckpoint: OpenDiscoveryShardCheckpoint,
+  openCheckpoint: (target: ReplacementCopy, captureRank: boolean) => Promise<CheckDiscoveryShardCheckpoint>,
   pin?: BookViewPublicationPin,
   confirmRank?: ReserveBookRank<void>,
   rankOnly = false,
@@ -229,8 +228,8 @@ export async function publishDiscoveryBookView(
     (previous.index_uuid !== target.uuid || previous.incarnation !== target.incarnation)
   )
     return obsolete;
-  const eligible = await client.query(
-    `SELECT 1 FROM search.discovery_generation g
+  const eligible = await client.query<{ state: string }>(
+    `SELECT g.state FROM search.discovery_generation g
      WHERE (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=(0,$1,$2,$3,$4::uuid)
        AND (g.state IN ('ready','active') OR (g.state='retiring' AND
          search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation))) FOR SHARE`,
@@ -254,7 +253,12 @@ export async function publishDiscoveryBookView(
     // A settlement may only renew it, preserving withdrawals while its proof is missing.
     if (selected && !original) return previous.original ? 'superseded' : 'waiting';
   }
-  const renewal = pin?.settledRegistration !== undefined && !selected ? undefined : pin;
+  // An open original can outlive the active copy's last verified engine checkpoint.
+  // Maintenance may renew or repair that exact bootstrap without a settlement delivery.
+  const refresh = original && !pin && !rankOnly;
+  if (refresh && eligible.rows[0]?.state !== 'active') return 'current';
+  const expected = refresh ? { releaseDigest: release.digest, bootstrap: previous.bootstrap } : pin;
+  const renewal = pin?.settledRegistration !== undefined && !selected ? undefined : expected;
   if (renewal) {
     if (
       !previous ||
@@ -264,11 +268,12 @@ export async function publishDiscoveryBookView(
       previous.bootstrap !== renewal.bootstrap
     )
       return obsolete;
-  } else if (original && !rankOnly) return 'current';
+  }
 
   const index = discoveryIndexName(target.prefix, target.generation);
   if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return rankOnly ? 'rank-writer-busy' : 'waiting';
-  const check = await openCheckpoint(target);
+  // A changed receipt wakes rank after commit. Quiet maintenance needs no rank capture.
+  const check = await openCheckpoint(target, !refresh);
   await lockDefinitionActivation(client, 'read');
   if (
     !(await lockDiscoveryPrivacySnapshot(client)) ||
@@ -292,7 +297,7 @@ export async function publishDiscoveryBookView(
   }
 
   const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
-  if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? 'waiting' : obsolete;
+  if (proof && expected && proof.bootstrap !== expected.bootstrap) return renewal ? 'waiting' : obsolete;
   if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
     return 'waiting';
   // The supplemental rank turn cannot replace or renew the ordinary pointer.
@@ -309,7 +314,7 @@ export async function publishDiscoveryBookView(
       (previous.privacy_head_lineage ?? null) === privacy[2] &&
       isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
     )
-      return finish('current', proof);
+      return refresh ? 'current' : finish('current', proof);
     const renewed = await client.query(
       `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
          withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
@@ -406,12 +411,12 @@ export function publishBookViewAtCheckpoint<Rank = never>(
           client,
           target,
           named,
-          async () => {
+          async (copy, captureRank) => {
             // Bound planning of the ordered coverage joins before taking the publication admission lock.
             await client.query('SET LOCAL join_collapse_limit = 1; SET LOCAL from_collapse_limit = 1');
-            const targetMatches = await discoveryPhysicalTargetMatches(search, target);
+            const targetMatches = await discoveryPhysicalTargetMatches(search, copy);
             // Capture can overlap the checkpoint read without holding up ordinary publication.
-            if (targetMatches && prepareRank)
+            if (targetMatches && captureRank && prepareRank)
               void Promise.resolve()
                 .then(prepareRank)
                 .then(
@@ -420,9 +425,9 @@ export function publishBookViewAtCheckpoint<Rank = never>(
                   },
                   () => {},
                 );
-            const observed = targetMatches ? await observeDiscoveryShardCheckpoint(search, target) : undefined;
+            const observed = targetMatches ? await observeDiscoveryShardCheckpoint(search, copy) : undefined;
             return (proof, registered) => {
-              const checked = checkDiscoveryShardCheckpoint(target, proof, registered, observed);
+              const checked = checkDiscoveryShardCheckpoint(copy, proof, registered, observed);
               repair = checked.repair;
               return checked.current;
             };
