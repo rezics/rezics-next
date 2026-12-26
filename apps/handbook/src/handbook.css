@@ -1,0 +1,23 @@
+:root {
+  --sl-line-height: 1.65;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-high: oklch(0.79 0.11 252);
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent: oklch(0.465 0.16 258);
+}
+
+.site-title {
+  color: var(--sl-color-white);
+}
+
+@media (max-width: 50rem) {
+  :root {
+    --sl-text-h1: var(--sl-text-3xl);
+    --sl-text-h2: var(--sl-text-2xl);
+    --sl-text-h3: var(--sl-text-xl);
+  }
+}
