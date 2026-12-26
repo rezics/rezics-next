@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { softwareOverviewReading } from '../src/features/catalogue/software-overview/model';
 import { SoftwareOverview, SoftwareProjectAction } from '../src/features/catalogue/software-overview/view';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
+import { fileStream, fileWindow, technicalFacts } from '../src/features/catalogue/software-releases/file-model';
 import {
   projectSoftwareFacts,
   projectSoftwareReleaseHistory,
@@ -23,6 +24,7 @@ import {
   fieldnotesPlatform,
   fieldnotesWebsite,
   paperClock,
+  prepareSoftwareShowcase,
   softwareShowcasePage,
 } from '../src/kernel/fake/software-showcase';
 import { spoilerLevel } from '../src/features/pages/shared';
@@ -118,6 +120,101 @@ test('release destinations require the admitted field, type and disclosed identi
     'rezics:releaseNotes',
     'rezics:distributedOn',
   ]);
+});
+
+test('a store keeps its market slots and each release association keeps its own references', () => {
+  const restore = prepareSoftwareShowcase({ fileChoices: true });
+  try {
+    const page = softwareShowcasePage(fieldnotesCurrent);
+    const read = subjectBody(page)!;
+    const project = () => projectSoftwareFacts(read, page.catalogue!.definitions!, 'en')!.links;
+    const stores = () => project().find((group) => group.property === 'rezics:distributedOn')!.targets;
+    expect(stores().map((row) => row.listing?.map((part) => part.value.text))).toEqual([
+      ['Canada', 'English', 'FN-240'],
+      ['France', 'French', 'FN-240-preview'],
+    ]);
+    const files = project().find((group) => group.property === 'rezics:hasFile')!.targets;
+    expect(files.filter((row) => row.label === fieldnotesFile.label).map((row) => row.evidence[0]?.id)).toEqual(
+      read.subject.statements['rezics:hasFile']!.slice(0, 2).map((row) => row.id),
+    );
+    const listing = read.subject.statements['rezics:distributedOn']![0]!;
+    listing.qualifiers.push(listing.qualifiers[2]!);
+    expect(stores().map((row) => row.listing?.map((part) => part.value.text))).toEqual([
+      ['Canada', 'English'],
+      ['France', 'French', 'FN-240-preview'],
+    ]);
+  } finally {
+    restore();
+  }
+});
+
+test('an unreadable first file window keeps the next page and never borrows a redirect survivor', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const { subject } = subjectBody(page)!;
+  const scope = {
+    id: subject.id,
+    revision: subject.revision,
+    release: subject.release,
+    reader: defaultReader,
+    requestedReader: null,
+    board: undefined,
+    context: page.context!,
+  };
+  const property = 'rezics:hasFile';
+  const row = {
+    statement: subject.statements[property]![0]!,
+    target: fieldnotesFile.id,
+    summary: { id: paperClock.id, type: fieldnotesFile.type, label: { value: fieldnotesFile.label, language: 'en' } },
+    related: { [fieldnotesFile.id]: { id: paperClock.id, redirect: paperClock.id } },
+  };
+  const stream = {
+    key: fileStream,
+    property,
+    direction: 'out',
+    group: 'relations',
+    label: 'Files',
+    forwardLabel: 'Files',
+    language: 'en',
+  } as const;
+  const read = { kind: 'relations', property, id: scope.id, context: scope.context.id, limit: 12 } as const;
+  const body = { relations: [row], next: 'more-files' };
+  expect(
+    fileWindow(scope, {
+      ok: true,
+      id: scope.id,
+      context: scope.context,
+      release: scope.release,
+      streams: [stream],
+      sections: { relations: { stream, section: { ok: true, body, read } } },
+    }),
+  ).toEqual({ targets: [], partial: true, next: true });
+});
+
+test('URL-free file measurements need the exact reader, subject, released vocabulary and byte unit', () => {
+  const page = softwareShowcasePage(fieldnotesFile);
+  const { subject } = subjectBody(page)!;
+  const scope = {
+    id: fieldnotesCurrent.id,
+    revision: 1,
+    release: subject.release,
+    reader: defaultReader,
+    requestedReader: null,
+    board: undefined,
+    context: page.context!,
+  };
+  const facts = () => technicalFacts(scope, fieldnotesFile.id, page, 'en');
+  expect(facts()?.facts.map((row) => row.values)).toEqual([['application/zip'], ['12,582,912 bytes']]);
+  expect(technicalFacts(scope, fieldnotesNotes.id, page, 'en')).toBeUndefined();
+  expect(technicalFacts({ ...scope, requestedReader: fieldnotes.id }, fieldnotesFile.id, page, 'en')).toBeUndefined();
+  expect(
+    technicalFacts({ ...scope, context: { ...scope.context, id: paperClock.id } }, fieldnotesFile.id, page, 'en'),
+  ).toBeUndefined();
+  const size = subject.statements['wdt:P3575']![0]!;
+  size.value = { type: 'value', content: { amount: '+12582912', unit: 'wd:Q8799' } };
+  expect(facts()?.ambiguous).toBe(true);
+  expect(facts()?.facts.flatMap((row) => row.values)).toEqual(['application/zip']);
+  page.catalogue!.digest = 'sha256:' + 'a'.repeat(64);
+  expect(facts()).toBeUndefined();
 });
 
 test('a sparse subject stays eligible without creating empty sections or a website action', () => {

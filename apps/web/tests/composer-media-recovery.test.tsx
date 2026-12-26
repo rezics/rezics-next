@@ -276,7 +276,7 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     ).toHaveLength(1);
     await page.attach('Removed description');
     await page.settle(() => reservations === 4);
-    await page.click(page.m.editor_dismiss_upload(), row('Removed description'));
+    await page.click(page.m.thread_attachment_remove(), row('Removed description'));
     const beforeLate = calls.length;
 
     expect(page.editor().textContent).toContain('Keep my writing.');
@@ -334,7 +334,7 @@ test('board and command-key replacements retire old attachment callbacks while t
     try {
       await page.attach('Old occurrence');
       await page.settle(() => posts === 1);
-      const oldRemove = page.button(page.m.editor_dismiss_upload());
+      const oldRemove = page.button(page.m.thread_attachment_remove());
       await page.rebind({
         initialKey: change === 'key' ? 'new-key' : 'draft-key',
         boardId: change === 'board' ? 'new-board' : 'board',

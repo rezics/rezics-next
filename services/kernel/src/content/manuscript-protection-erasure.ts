@@ -21,11 +21,12 @@ type Page = { catalogueId: string; documentId: string; more: boolean };
 const deadline = () => deadlineFor(120_000);
 
 async function redactPage(tx: CommandTransaction, route: number, catalogueId: string, documentId: string) {
-  const redacted = await tx.query(
+  const redacted = await tx.query<{ pins: number; revisions: number }>(
     redact.sql,
     nativeQueryValues(redact, { route, catalogue_id: catalogueId, document_id: documentId }),
   );
-  return { more: redacted.rowCount === 25, changed: !!redacted.rowCount };
+  const { pins, revisions } = redacted.rows[0]!;
+  return { more: pins === 25 || revisions === 25, changed: pins > 0 || revisions > 0 };
 }
 
 /** One durable participant step. A continuation identifies the same terminal

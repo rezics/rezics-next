@@ -152,7 +152,19 @@ test('A private Post reused twice in an original Book requires exact revocable c
     const original = manuscript('Only one boat remained at the dock.');
     const chapter = await book.chapter(original);
     const [first, second, third] = [f.id(), f.id(), f.id()] as const;
-    const own = await book.append(book.structure.revisionId, first, chapter);
+    // Complete a manuscript-only page before the mixed final page.
+    const prefix = await f.post(`${book.path}:revise`, {
+      expectedRevisionId: book.structure.revisionId,
+      placements: Array.from({ length: 19 }, (_, position) => ({
+        kind: 'chapter',
+        occurrenceId: f.id(),
+        parentId: null,
+        position,
+        title: 'An earlier crossing',
+        target: chapter,
+      })),
+    });
+    const own = await book.append(prefix.revisionId, first, chapter);
 
     const { letter, target, postPath } = await privateLetter(f);
     const attached = await book.append(own.revisionId, second, target);
@@ -167,13 +179,15 @@ test('A private Post reused twice in an original Book requires exact revocable c
     for (const placement of [second, third]) await book.read(placement, target, letter, publication);
     await f.get(postPath, { ...guest, status: 404 });
 
-    // An original with a Post in its canonical selection cannot advertise partial manuscript totals.
+    // A canonical Post excludes the whole estimate on both publication paths.
+    const description = `${book.path}?kind=publication&includeTitle=1&includeEstimates=1`;
+    expect(await f.get(description, guest)).not.toHaveProperty('estimates');
     await f.post(`${book.path}:publish`, {
       expectedRevisionId: both.revisionId,
       expectedPublicationId: publication,
       occurrenceIds: [first, second],
     });
-    const mixed = await f.get(`${book.path}?kind=publication&includeTitle=1&includeEstimates=1`, guest);
+    const mixed = await f.get(description, guest);
     expect(mixed).not.toHaveProperty('estimates');
 
     // The same writer and exact Post revision cannot transfer consent to another Book.
@@ -188,8 +202,8 @@ test('A private Post reused twice in an original Book requires exact revocable c
 
     // Revocation removes the Post's title, target and bytes from both old links while the original remains available.
     await f.post(`${postPath}:revokeRevisionDisclosure`, { ...grant, disclosureId });
-    await book.withheld(second, 1, publication);
-    await book.withheld(third, 2, publication);
+    await book.withheld(second, 20, publication);
+    await book.withheld(third, 21, publication);
     await book.read(first, chapter, original, publication);
     await f.get(postPath, { ...guest, status: 404 });
   });

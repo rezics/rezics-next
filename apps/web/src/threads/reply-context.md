@@ -82,6 +82,10 @@ The index uses O(N) time and space. Bounded paths and related-row lists use O(8N
 at most O(N log N). Branch counts cover related replies in the same window within that bound. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
+The ordered list has one item per supplied post. The opening's reply entry and discussion tools follow its
+content within that item. On a page without the opening they precede the list. The dock, sorting controls,
+receipts and editor never add posts to the count.
+
 On wide screens the reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
 same editor below it, ahead of any children. While a target is selected, the opening bar resumes
 that reply. Folding the target's ancestors moves the editor back to the opening without redirecting

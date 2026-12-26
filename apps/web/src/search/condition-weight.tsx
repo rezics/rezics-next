@@ -1,4 +1,5 @@
 import type { FilterQualifier } from '@rezics/filter';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -49,7 +50,7 @@ export function ConceptWeightRange({
   };
   return (
     <form
-      className="space-y-3 rounded-lg border border-border/60 p-3"
+      className="min-w-0"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -66,47 +67,51 @@ export function ConceptWeightRange({
         onChange(next);
       }}
     >
-      <p className="font-medium">{label}</p>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-        {(['gte', 'lte'] as const).map((bound) => (
-          <Field key={bound}>
-            <FieldLabel htmlFor={`${id}-${bound}`}>
-              {bound === 'gte' ? m.refinement_lower({}, options) : m.refinement_upper({}, options)}
-            </FieldLabel>
-            <Input
-              className="ui-touch-target"
-              id={`${id}-${bound}`}
-              name={bound}
-              type="text"
-              inputMode="decimal"
-              defaultValue={range?.[bound] ?? ''}
-            />
+      <details open={!!range} className="space-y-3">
+        <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium wrap-anywhere">
+          {label}
+        </NativeDisclosureSummary>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+          {(['gte', 'lte'] as const).map((bound) => (
+            <Field key={bound}>
+              <FieldLabel htmlFor={`${id}-${bound}`}>
+                {bound === 'gte' ? m.refinement_lower({}, options) : m.refinement_upper({}, options)}
+              </FieldLabel>
+              <Input
+                className="ui-touch-target"
+                id={`${id}-${bound}`}
+                name={bound}
+                type="text"
+                inputMode="decimal"
+                defaultValue={range?.[bound] ?? ''}
+              />
+            </Field>
+          ))}
+          <Field>
+            <FieldLabel htmlFor={`${id}-unit`}>{m.refinement_unit({}, options)}</FieldLabel>
+            <Select
+              name="unit"
+              defaultValue={(range?.unit ?? definition.units[0]) === '' ? null : (range?.unit ?? definition.units[0])}
+            >
+              <SelectTrigger id={`${id}-unit`} className="ui-touch-target h-auto min-h-9 w-full min-w-0 max-w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {definition.units.map((unit) => (
+                    <SelectItem key={unit} value={unit}>
+                      {searchQuantityUnitText(unit, definition.units ?? [], locale, unitMessages)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </Field>
-        ))}
-        <Field>
-          <FieldLabel htmlFor={`${id}-unit`}>{m.refinement_unit({}, options)}</FieldLabel>
-          <Select
-            name="unit"
-            defaultValue={(range?.unit ?? definition.units[0]) === '' ? null : (range?.unit ?? definition.units[0])}
-          >
-            <SelectTrigger id={`${id}-unit`} className="ui-touch-target h-auto min-h-9 w-full min-w-0 max-w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {definition.units.map((unit) => (
-                  <SelectItem key={unit} value={unit}>
-                    {searchQuantityUnitText(unit, definition.units ?? [], locale, unitMessages)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <Button type="submit" variant="outline" className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal">
-        {m.search_apply({}, options)}
-      </Button>
+        </div>
+        <Button type="submit" variant="outline" className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal">
+          {m.search_apply({}, options)}
+        </Button>
+      </details>
     </form>
   );
 }

@@ -50,6 +50,10 @@ export class ComposerAttachmentEpisode {
     for (const listener of this.listeners) listener();
   }
 
+  pending(): UploadAttachment[] {
+    return [...this.rows].filter(([, row]) => this.admitted(row)).map(([attachment]) => attachment);
+  }
+
   observation(attachment: UploadAttachment): AttachmentObservation | undefined {
     const row = this.rows.get(attachment);
     return row && this.admitted(row) ? row.observation : undefined;

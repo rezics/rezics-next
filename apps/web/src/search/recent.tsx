@@ -1,14 +1,15 @@
 import { Cover } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ChevronRight, Search, X } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
 import { PageHeading } from '../shell/page-heading';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { RecentHistory, RecentHistoryOwner, RecentEntry as HistoryEntry } from './recent-history';
 import { useRecentHistory, useRecentSearches } from './recent-history-hook';
 import { useHistoryRemovalFocus } from './history-removal-focus';
+import { HistoryRow } from './history-row';
 import { languageDisplayName } from './language-display-name';
 import { useHistoryRetryFocus } from './history-retry-focus';
 import { admitRecentRetryHeaders, type RecentRetryAdmission } from './recent-retry-admission';
@@ -211,10 +212,8 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
     clearButton.current?.focus();
   };
   const locale = getLocale();
-  const [announcement, setAnnouncement] = useState('');
-  const announce = useCallback((message: string) => setAnnouncement(message), []);
   const visibleEntries = entries.slice(0, history ? 100 : 5);
-  const focus = useHistoryRemovalFocus(entries, visibleEntries, announce, props.owner);
+  const focus = useHistoryRemovalFocus(entries, visibleEntries, props.owner);
   const retry = useHistoryRetryFocus(focus.regionRef, props.owner, status === 'loading', status);
   return (
     <section
@@ -330,9 +329,6 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
           )}
         </div>
       )}
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
       <ul ref={focus.listRef}>
         {visibleEntries.map((item, index) => {
           const name =
@@ -358,9 +354,16 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
                   .join(' · ')
               : '';
           return (
-            <li
+            <HistoryRow
               key={item.id}
-              className={`flex min-w-0 items-center gap-1 ${href ? 'rounded-xl hover:bg-accent' : 'text-muted-foreground'}`}
+              id={item.id}
+              name={name}
+              context={context}
+              unavailable={!href}
+              onRemove={(source, message) => {
+                focus.requestRemove(item.id, index, source, message);
+                onRemove(item.id);
+              }}
             >
               <Tag
                 href={href}
@@ -388,30 +391,17 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
                   {context && <span className="block text-xs text-muted-foreground wrap-anywhere">{context}</span>}
                 </span>
               </Tag>
-              <Button
-                type="button"
-                size="icon"
-                className="ui-touch-target"
-                variant="ghost"
-                aria-label={m.search_history_remove({ name: context ? `${name} · ${context}` : name })}
-                data-history-action=""
-                data-history-id={item.id}
-                onClick={(event) => {
-                  focus.requestRemove(
-                    item.id,
-                    index,
-                    event.currentTarget,
-                    m.search_history_management_removed({ name }),
-                  );
-                  onRemove(item.id);
-                }}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </li>
+            </HistoryRow>
           );
         })}
       </ul>
+      <p
+        className={history && focus.announcement ? 'text-sm text-muted-foreground wrap-anywhere' : 'sr-only'}
+        role="status"
+        aria-live="polite"
+      >
+        {focus.announcement}
+      </p>
       {history && next && (
         <Button type="button" variant="outline" className="ui-touch-target" onClick={onMore}>
           {m.search_more()}

@@ -1,6 +1,6 @@
 import { parseFactCitation } from './fact-citation';
 import { privateDocumentHref } from './private-knowledge';
-import { documentTextOutsideSpoilers } from '@rezics/document';
+import { documentTextOutsideSpoilers, type DocumentSnapshot, type DocumentNode } from '@rezics/document';
 import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
 import { knowledgeExactHref, knowledgeId, knowledgeLiveHref, parseKnowledgeExactCitation } from './public-read';
@@ -103,6 +103,12 @@ export function citationSource(value: unknown, subjectId?: unknown) {
   return parsed?.publicationId ? value : undefined;
 }
 
+export function inspectedPassage(body: DocumentSnapshot, block: DocumentNode | null) {
+  return block && ['paragraph', 'heading', 'codeBlock'].includes(block.type)
+    ? documentTextOutsideSpoilers({ ...body, doc: { type: 'doc', content: [block] } }).join(' … ')
+    : '';
+}
+
 export async function inspectPastedReference(
   address: string,
   origin: string,
@@ -140,10 +146,7 @@ export async function inspectPastedReference(
       (publicationId === undefined ||
         (result.mediaSelection?.representation === 'public' && result.mediaSelection.publicationId === publicationId))
     ) {
-      const excerpt =
-        block && ['paragraph', 'heading', 'codeBlock'].includes(block.type)
-          ? documentTextOutsideSpoilers({ ...result.body, doc: { type: 'doc', content: [block] } }).join(' … ')
-          : '';
+      const excerpt = inspectedPassage(result.body, block);
       return { state: 'ready', target, title: result.title, ...(excerpt ? { excerpt } : {}) } as const;
     }
   } catch {

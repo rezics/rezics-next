@@ -1,5 +1,6 @@
 import { pickText } from '@rezics/composition';
 import { fallbackListFactProperties, fallbackListPresentation, parseListPresentation } from '@rezics/ui/cover';
+import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
 import { bookLengthLabels, bookLengths } from '../../subject/book-length';
@@ -69,7 +70,11 @@ export function resultPreview(
             value.kind === 'item' &&
             value.id !== hit.id &&
             formatted.text === title,
-          propertyLabel: resultFactLabel(property, factDefinitions, locale),
+          propertyLabel:
+            property === 'rezics:licenseName' &&
+            (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
+              ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
+              : resultFactLabel(property, factDefinitions, locale),
           ...(value.kind === 'item' ? { id: value.id } : {}),
         })),
       ),

@@ -1,4 +1,5 @@
 import { validateHostedTarget } from './hosted-target.ts';
+import { prepareManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import type { QueryResultRow } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
@@ -765,6 +766,7 @@ export async function applyHostedVersionReleaseCandidatePage(
     chapterCount,
   });
   const snapshot = await commitHostedVersionWrite(tx, write);
+  await prepareManuscriptEstimate(tx, snapshot, sourcePage.items);
   await recordHostedChapterReleases(
     tx,
     row.catalogue_id,

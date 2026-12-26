@@ -998,8 +998,28 @@ const secondBeacon = beaconRelease(
 export const projectKitV1 = firstBeacon[0];
 export const projectKitV2 = secondBeacon[0];
 const beaconSubjects = [projectKit, beaconRuntime, housing, housingVersion, lens, ...firstBeacon, ...secondBeacon];
-const gameAssets = [...harbourAssets, ...beaconSubjects];
-export const gameStorySubjects = [...gameSubjects, ...beaconSubjects];
+// Both layouts would give 32 px cells on a tight grid. Only one is four columns wide.
+const tileSheets = [
+  { id: 424, name: 'Quay paving tiles', columns: 4, rows: 2, detail: 'Stone paths and corners for the ferry landing.' },
+  { id: 425, name: 'Breakwater tiles', columns: 8, rows: 4, detail: 'Foam, rocks and sea walls for a coastal map.' },
+].map(({ id, name, columns, rows, detail }) =>
+  subject(
+    id,
+    'rezics:CreativeAsset',
+    name,
+    [
+      gameStatement('rezics:assetKind', 'sprite'),
+      gameStatement('schema:encodingFormat', 'PNG'),
+      measurement('pixelWidth', 32 * columns),
+      measurement('pixelHeight', 32 * rows),
+      measurement('spriteColumns', columns),
+      measurement('spriteRows', rows),
+    ],
+    detail,
+  ),
+);
+const gameAssets = [...harbourAssets, ...beaconSubjects, ...tileSheets];
+export const gameStorySubjects = [...gameSubjects, ...beaconSubjects, ...tileSheets];
 export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
 export const isGameShowcase = (id: string | undefined): id is string => id !== undefined && gameSubjectMap.has(id);
 for (const item of gameStorySubjects)

@@ -150,36 +150,88 @@ function CountRange({
   );
 }
 
+type BookTagCriteriaProps = {
+  condition: FilterDocument | undefined;
+  lookup: ConditionConceptLookup;
+  labels: Labels;
+  options: Options;
+  onCondition(value: FilterDocument | undefined, names?: Labels): void;
+  preventImplicitSubmit(event: KeyboardEvent<HTMLElement>): void;
+};
+
+export function BookTagCriteria({
+  condition,
+  lookup,
+  labels,
+  options,
+  onCondition,
+  preventImplicitSubmit,
+}: BookTagCriteriaProps) {
+  const selection = bookConditions(condition);
+  const label = tagLabels(selection.tags, labels, options);
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <h3 className="text-sm font-medium">{m.search_book_tags({}, options)}</h3>
+      <p className="text-xs leading-relaxed text-muted-foreground">{m.search_book_tags_help({}, options)}</p>
+      {selection.tags.length > 0 && (
+        <ul className="flex min-w-0 flex-wrap gap-1.5">
+          {selection.tags.map((tag) => {
+            const value = label(tag);
+            return (
+              <li key={tag.index} className="min-w-0 max-w-full">
+                <Button
+                  type="button"
+                  variant={tag.excluded ? 'outline' : 'secondary'}
+                  size="sm"
+                  className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
+                  aria-label={m.refinement_remove({ value }, options)}
+                  onClick={() => onCondition(selection.without(tag.index))}
+                >
+                  <span className="min-w-0 wrap-anywhere">{value}</span>
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <ConditionConceptPicker
+        value={{ statement: { property: bookKeywords, in: [] } }}
+        disabled={false}
+        locale={options.locale}
+        lookup={lookup}
+        preventImplicitSubmit={preventImplicitSubmit}
+        onChange={onCondition}
+        onAddTag={(tag) => {
+          const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
+          const next = new Map([...labels].filter(([id]) => selected.has(id)));
+          next.set(tag.id, tag.label);
+          if (tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
+          onCondition(selection.add(tag), next);
+        }}
+      />
+    </div>
+  );
+}
+
 export function BookCriteria({
   counts,
   tags,
   ranges,
   drafts,
-  condition,
-  lookup,
-  labels,
-  options,
   onRange,
-  onCondition,
-  preventImplicitSubmit,
   accessHint,
-}: {
+  ...tagProps
+}: BookTagCriteriaProps & {
   counts: readonly BookCount[];
   tags: boolean;
   ranges: Record<string, FilterRange> | undefined;
   drafts: RangeDraftState;
-  condition: FilterDocument | undefined;
-  lookup: ConditionConceptLookup;
-  labels: Labels;
-  options: Options;
   onRange(property: BookCount, value: RangeDraft): void;
-  onCondition(value: FilterDocument | undefined, names?: Labels): void;
-  preventImplicitSubmit(event: KeyboardEvent<HTMLElement>): void;
   accessHint: boolean;
 }) {
-  const selection = bookConditions(condition);
-  const label = tagLabels(selection.tags, labels, options);
-
+  const { options } = tagProps;
   return (
     <section className="min-w-0 space-y-4" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
       {accessHint && <p className="text-sm text-muted-foreground">{m.search_book_access({}, options)}</p>}
@@ -221,49 +273,7 @@ export function BookCriteria({
           </div>
         </div>
       )}
-      {tags && (
-        <div className="min-w-0 space-y-2">
-          <h3 className="text-sm font-medium">{m.search_book_tags({}, options)}</h3>
-          <p className="text-xs leading-relaxed text-muted-foreground">{m.search_book_tags_help({}, options)}</p>
-          {selection.tags.length > 0 && (
-            <ul className="flex min-w-0 flex-wrap gap-1.5">
-              {selection.tags.map((tag) => {
-                const value = label(tag);
-                return (
-                  <li key={tag.index} className="min-w-0 max-w-full">
-                    <Button
-                      type="button"
-                      variant={tag.excluded ? 'outline' : 'secondary'}
-                      size="sm"
-                      className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
-                      aria-label={m.refinement_remove({ value }, options)}
-                      onClick={() => onCondition(selection.without(tag.index))}
-                    >
-                      <span className="min-w-0 wrap-anywhere">{value}</span>
-                      <XIcon aria-hidden="true" />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <ConditionConceptPicker
-            value={{ statement: { property: bookKeywords, in: [] } }}
-            disabled={false}
-            locale={options.locale}
-            lookup={lookup}
-            preventImplicitSubmit={preventImplicitSubmit}
-            onChange={onCondition}
-            onAddTag={(tag) => {
-              const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
-              const next = new Map([...labels].filter(([id]) => selected.has(id)));
-              next.set(tag.id, tag.label);
-              if (tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
-              onCondition(selection.add(tag), next);
-            }}
-          />
-        </div>
-      )}
+      {tags && <BookTagCriteria {...tagProps} />}
     </section>
   );
 }
