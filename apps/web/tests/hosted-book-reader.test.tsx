@@ -185,7 +185,7 @@ test('the story route protects previews and distinguishes two visits to the same
   const href = hostedBookAddressHref(await book.harborChapter(), 'en');
   const revisit = mock((_step: number) => {});
   const offer = { id: 'quay', label: 'Follow the tide', target: ids.harbor };
-  const scene = { id: ids.first, title: 'The signal desk' };
+  const scene = { id: ids.first, title: 'The signal desk', href: hostedBookAddressHref(await book.chapter(), 'en') };
   const renderContents =
     (revealed: boolean, canRevisit = true) =>
     (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (

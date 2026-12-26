@@ -40,12 +40,9 @@ latest three steps on the active path. **Earlier steps** expands this window to 
 earlier visit keeps the other paths and opens play there. A read-only save allows opening the current
 step. The ordinary chapter checkpoint and the [interactive save](../../narrata/README.md) are independent.
 
-**My visits** appears after the first choice or bookmark. Contents and play share one list of exact
-visits grouped by the last decision with multiple available answers. Readers can bookmark a visit,
-give a reached ending an optional name or filter the list to bookmarks or endings. The route icon
-centres the diagram on that visit without changing the saved position. Choosing a visit opens it for
-play. The ending screen also offers the nearest meaningful decision and **Start again**. Both retain
-the other paths.
+**My visits** appears after a choice or bookmark. Contents and play share the same
+[visits, bookmarks and reached endings](../../narrata/README.md#reading-and-returning). The route
+icon centres the diagram on a visit without changing the saved position.
 
 **Show spoilers** reveals up to two destinations from the current passage. Other destinations load on
 request. Extra choices open in batches of eight. Follow a branch to inspect the next choices or return
