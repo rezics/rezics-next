@@ -18,16 +18,16 @@ const COMPACT_KIND: Record<ModuleKind, string> = {
 };
 
 const MODULE_MAP_LEGEND =
-  'row module|kind|public entries|allowed dependencies; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; ' +
+  'row module|kind|public entries|allowed dependencies|owner; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; ' +
   'path k=kernel,w=web,p=package,@=rezics; - = none';
 
 const SELECTED_MODULE_MAP_LEGEND =
-  'row module|kind|public entries|allowed dependencies; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; ' +
+  'row module|kind|public entries|allowed dependencies|owner; kind t=contract,c=core,a=app,d=adapter,r=root,u=ui; ' +
   'path k=kernel,w=web,p=package,@=rezics; dir:{...}; - = none';
 
 const globCache = new Map<string, RegExp>();
 
-function globRegex(pattern: string): RegExp {
+export function globRegex(pattern: string): RegExp {
   const cached = globCache.get(pattern);
   if (cached) return cached;
   let source = '^';
@@ -56,7 +56,7 @@ function globRegex(pattern: string): RegExp {
   return result;
 }
 
-function matchesAny(path: string, patterns: string[] | undefined): boolean {
+export function matchesAny(path: string, patterns: string[] | undefined): boolean {
   return (patterns ?? []).some((pattern) => globRegex(pattern).test(path));
 }
 
@@ -80,22 +80,22 @@ function pathPrefix(pattern: string): string {
     .replace(/\/$/, '');
 }
 
-function normalizeBriefPath(path: string): string {
-  return path.replaceAll('\\', '/').replace(/^\.\//, '').trim();
+function normalizeSourcePath(path: string): string {
+  return path.trim().replaceAll('\\', '/').replace(/^\.\//, '');
 }
 
-function prefixesOverlap(briefPrefix: string, modulePrefix: string): boolean {
+function prefixesOverlap(sourcePrefix: string, modulePrefix: string): boolean {
   return (
-    briefPrefix === modulePrefix ||
-    briefPrefix.startsWith(`${modulePrefix}/`) ||
-    modulePrefix.startsWith(`${briefPrefix}/`)
+    sourcePrefix === modulePrefix ||
+    sourcePrefix.startsWith(`${modulePrefix}/`) ||
+    modulePrefix.startsWith(`${sourcePrefix}/`)
   );
 }
 
-function coveredByExclude(briefPrefix: string, excludes: string[] | undefined): boolean {
+function coveredByExclude(sourcePrefix: string, excludes: string[] | undefined): boolean {
   return (excludes ?? []).some((pattern) => {
     const excluded = pathPrefix(pattern);
-    return briefPrefix === excluded || briefPrefix.startsWith(`${excluded}/`);
+    return sourcePrefix === excluded || sourcePrefix.startsWith(`${excluded}/`);
   });
 }
 
@@ -110,10 +110,10 @@ function matchesPublicEntry(module: ArchitectureModule, path: string): boolean {
 
 function moduleOwnsPath(module: ArchitectureModule, path: string): boolean {
   if (matchesPublicEntry(module, path)) return true;
-  const briefPrefix = pathPrefix(path);
-  if (coveredByExclude(briefPrefix, module.excludes)) return false;
+  const sourcePrefix = pathPrefix(path);
+  if (coveredByExclude(sourcePrefix, module.excludes)) return false;
   if (matchesAny(path, module.paths)) return true;
-  return module.paths.some((pattern) => prefixesOverlap(briefPrefix, pathPrefix(pattern)));
+  return module.paths.some((pattern) => prefixesOverlap(sourcePrefix, pathPrefix(pattern)));
 }
 
 function groupPathEntries(entries: readonly string[]): string[] {
@@ -209,6 +209,7 @@ function moduleMapRow(module: ArchitectureModule, compactDirectories = false): s
     COMPACT_KIND[module.kind],
     moduleEntryLabel(module, compactDirectories) || '-',
     dependencies,
+    module.owner,
   ].join('|');
 }
 
@@ -240,10 +241,10 @@ function fitRows(legend: string, rows: readonly string[], suffix: string, trunca
   return kept + extra;
 }
 
-function ownedModulesForBriefPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
+export function ownedModulesForPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
   const owned = new Map<string, ArchitectureModule>();
   for (const raw of paths) {
-    const path = normalizeBriefPath(raw);
+    const path = normalizeSourcePath(raw);
     if (!path) continue;
     for (const module of manifest.modules) {
       if (moduleOwnsPath(module, path)) owned.set(module.id, module);
@@ -252,10 +253,10 @@ function ownedModulesForBriefPaths(manifest: ArchitectureManifest, paths: readon
   return [...owned.values()].sort(compareModuleId);
 }
 
-export function modulesForBriefPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
+export function modulesForPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
   const byId = new Map(manifest.modules.map((module) => [module.id, module]));
   const selected = new Map<string, ArchitectureModule>();
-  for (const module of ownedModulesForBriefPaths(manifest, paths)) {
+  for (const module of ownedModulesForPaths(manifest, paths)) {
     selected.set(module.id, module);
     for (const dependency of module.allowedDependencies) {
       const resolved = byId.get(dependency);
@@ -271,12 +272,12 @@ export function formatModuleMap(manifest: ArchitectureManifest, paths?: readonly
     if (text.length <= MAX_MODULE_MAP_CHARACTERS) return text;
     return fitRows(legend, rows, '', MODULE_MAP_TRUNCATION);
   }
-  const selected = modulesForBriefPaths(manifest, paths);
+  const selected = modulesForPaths(manifest, paths);
   const { text } = renderModuleMap(selected, true);
   const complete = `${text}\n${MODULE_MAP_POINTER}`;
   if (complete.length <= MAX_MODULE_MAP_CHARACTERS) return complete;
   // The owned rows already name every allowed dependency. Read those dependencies' entries on demand.
-  const owned = renderModuleMap(ownedModulesForBriefPaths(manifest, paths), true);
+  const owned = renderModuleMap(ownedModulesForPaths(manifest, paths), true);
   return `${owned.text}\n${MODULE_MAP_POINTER}`;
 }
 

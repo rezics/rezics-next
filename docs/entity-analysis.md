@@ -137,3 +137,24 @@ correction and after one source is concealed. Check a second domain with a diffe
 For a mixed Zone, check independently authorized Realm and catalogue panels, including overlapping
 IDs, unavailable summaries and exact drill-down. [Shared rendering examples](../apps/web/src/stories/content/analysis/entity-analysis.stories.tsx)
 demonstrate observation states. Production claims require the corresponding owner reads.
+
+## Worked example for a new field
+
+Suppose two sources describe the same model release. One reports 86% accuracy on a held-out set.
+The second repeats the published table. A third gives 84% on a different split. There are three
+reports. The copy adds a locator. The other split adds a measurement under different conditions.
+These records cannot establish a two-point improvement. If the split, method, metric and other
+conditions align, a difference in reported values can be meaningful. It still does not prove
+independence, statistical significance or causality.
+
+Apply the same reasoning to a translator credit. Count a person once to answer who translated a
+work. Count each supported placement to show where the translation appears. Count a source once to
+describe citation coverage even when it supports many placements. A missing credit means unknown
+coverage until a source establishes otherwise.
+
+These distinctions draw on the separation of observations, dimensions and measures in the
+[W3C Data Cube vocabulary](https://www.w3.org/TR/vocab-data-cube/) and of entities, agents and
+activities in [W3C PROV](https://www.w3.org/TR/prov-dm/). The [MLPerf submission guide](https://docs.mlcommons.org/inference/submission/)
+illustrates how scenario and division affect comparison. [Open Library search](https://openlibrary.org/dev/docs/api/search)
+illustrates the difference between finding a work and inspecting its editions. Each REZICS domain
+keeps its own storage and decides what the evidence warrants.

@@ -85,9 +85,16 @@ export {
   MODULE_MAP_TRUNCATION,
   formatModuleMap,
   loadManifest,
-  modulesForBriefPaths,
+  modulesForPaths,
 } from './architecture-map.ts';
-import { MANIFEST_PATH, MAX_MODULE_MAP_CHARACTERS, formatModuleMap, loadManifest } from './architecture-map.ts';
+import {
+  MANIFEST_PATH,
+  formatModuleMap,
+  globRegex,
+  loadManifest,
+  matchesAny,
+  ownedModulesForPaths,
+} from './architecture-map.ts';
 const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
 const CACHE_PATH = '.temp/architecture/graph.json';
 const KINDS = new Set<ModuleKind>([
@@ -131,7 +138,6 @@ const NODE_BUILTINS = new Set([
 const pathMappingsCache = new Map<string, { baseUrl: string; paths: Record<string, string[]> }>();
 const transpilerCache = new Map<string, Bun.Transpiler>();
 const jsonCache = new Map<string, Record<string, unknown> | undefined>();
-const globCache = new Map<string, RegExp>();
 const fileOverrides = new Map<string, string | null>();
 
 function slash(path: string): string {
@@ -154,39 +160,6 @@ function readText(path: string): string {
     return value!;
   }
   return readFileSync(absolute, 'utf8');
-}
-
-function globRegex(pattern: string): RegExp {
-  const cached = globCache.get(pattern);
-  if (cached) return cached;
-  let source = '^';
-  for (let index = 0; index < pattern.length; index += 1) {
-    const character = pattern[index]!;
-    if (character === '*') {
-      if (pattern[index + 1] === '*') {
-        index += 1;
-        if (pattern[index + 1] === '/') {
-          index += 1;
-          source += '(?:.*/)?';
-        } else {
-          source += '.*';
-        }
-      } else {
-        source += '[^/]*';
-      }
-    } else if ('\\.+?^${}()|[]'.includes(character)) {
-      source += `\\${character}`;
-    } else {
-      source += character;
-    }
-  }
-  const result = new RegExp(`${source}$`);
-  globCache.set(pattern, result);
-  return result;
-}
-
-function matchesAny(path: string, patterns: string[] | undefined): boolean {
-  return (patterns ?? []).some((pattern) => globRegex(pattern).test(path));
 }
 
 function workspaceForPath(path: string): string | undefined {
@@ -1529,11 +1502,9 @@ export function auditArchitecture(
         const publicTarget = isPublicTarget(edge.specifier, target, targetModule, exportTargets);
         if (!publicTarget)
           add(sourceModule.id, 'rule 2', source, stableEdge(edge, target), `${sourceModule.id} -> ${targetModule.id}`);
-        if (
-          !(
-            sourceModule.allowedDependencies.includes('*') || sourceModule.allowedDependencies.includes(targetModule.id)
-          )
-        ) {
+        if (!(
+          sourceModule.allowedDependencies.includes('*') || sourceModule.allowedDependencies.includes(targetModule.id)
+        )) {
           add(
             sourceModule.id,
             'rule 3',
@@ -1903,20 +1874,17 @@ function architectureDeltaErrors(
   };
 }
 
-function parseArguments(args: string[]): { changed: string[]; changedBase?: string; map: boolean } {
+export function parseArchitectureArguments(args: string[]) {
   const changed: string[] = [];
   let changedBase: string | undefined;
-  let map = false;
+  let map: string[] | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]!;
-    if (argument === '--map') {
-      map = true;
-    } else if (argument === '--changed') {
-      while (args[index + 1] && !args[index + 1]!.startsWith('--')) changed.push(args[++index]!);
-      if (!changed.length) throw new Error('--changed requires a base commit or one or more file paths.');
-    } else {
-      throw new Error(`Unknown option: ${argument}`);
-    }
+    if (argument !== '--map' && argument !== '--changed') throw new Error(`Unknown option: ${argument}`);
+    const paths = argument === '--map' ? (map ??= []) : changed;
+    while (args[index + 1] && !args[index + 1]!.startsWith('--')) paths.push(args[++index]!);
+    if (argument === '--changed' && !changed.length)
+      throw new Error('--changed requires a base commit or one or more file paths.');
   }
   if (changed.length === 1 && /^[0-9a-f]{7,64}$/i.test(changed[0]!)) {
     changedBase = changed.pop();
@@ -1928,9 +1896,9 @@ function parseArguments(args: string[]): { changed: string[]; changedBase?: stri
 
 async function main(): Promise<void> {
   const root = process.cwd();
-  let args: ReturnType<typeof parseArguments>;
+  let args: ReturnType<typeof parseArchitectureArguments>;
   try {
-    args = parseArguments(Bun.argv.slice(2));
+    args = parseArchitectureArguments(Bun.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;
@@ -1940,7 +1908,6 @@ async function main(): Promise<void> {
   let baseline: BoundaryBaseline;
   try {
     manifest = loadManifest(root);
-    baseline = loadBaseline(root);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;
@@ -1954,7 +1921,12 @@ async function main(): Promise<void> {
   }
   if (args.map) {
     try {
-      console.log(formatModuleMap(manifest));
+      for (const path of args.map) {
+        const owners = ownedModulesForPaths(manifest, [path]);
+        const names = owners.map(({ id, owner }) => `${id} (${owner})`);
+        console.log(`${path} => ${names.join(', ') || 'No matching module in ' + MANIFEST_PATH}`);
+      }
+      console.log(formatModuleMap(manifest, args.map.length ? args.map : undefined));
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;
@@ -1962,6 +1934,13 @@ async function main(): Promise<void> {
     return;
   }
 
+  try {
+    baseline = loadBaseline(root);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+    return;
+  }
   if (args.changedBase) {
     try {
       gitOutput(root, ['rev-parse', '--verify', `${args.changedBase}^{commit}`]);

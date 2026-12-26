@@ -80,6 +80,7 @@ export default defineConfig({
             'engineering/entity-analysis',
             'engineering/scope',
             'engineering/architecture',
+            'engineering/architecture/services',
             'engineering/architecture/modules',
             'engineering/areas',
           ],

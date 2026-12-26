@@ -89,7 +89,8 @@ Design dependencies per operation. A benchmark report needs an identified method
 outage must leave admitted reports readable. A runner needs an authorized request and a way to return
 a result to a still-live job. It has no authority to publish a report or decide what a reader can see.
 A separate service makes sense when execution needs its own scaling, isolation or operating policy.
-Keep the contract small even while both capabilities run in Kernel.
+[Where a module ends and a service begins](architecture/services.md) traces the live calls and
+identifies what a future split would have to preserve.
 
 ## Adding a field or product
 

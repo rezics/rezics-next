@@ -57,7 +57,8 @@ Check [release scope](scope.md) before treating an implemented capability as pub
 ## Engineering and evidence
 
 Choose a [product area](areas/README.md) for the acceptance criteria, then follow
-[architecture](architecture.md), [module enforcement](architecture/README.md) and the
+[architecture](architecture.md), [service boundaries](architecture/services.md),
+[module enforcement](architecture/README.md) and the
 [development workflow](development/README.md). [Local setup](development/local-stack.md),
 [interface design](development/feature-design.md), [shared UI](../packages/ui/README.md),
 [verification](development/verification.md) and [release](development/release.md) each have a separate owner.

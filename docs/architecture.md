@@ -9,18 +9,18 @@ delivery, client and deployment. Every field can derive useful answers from admi
 Follow [Index & Analytics](entity-analysis.md) for provenance, grouping and coverage. A published
 observation must be usable without reconstructing a private workflow or starting a runner.
 
+Use [service boundaries](architecture/services.md) to decide which operations depend on another module,
+and [module ownership](architecture/README.md) to locate the production entry point.
+
 Choose the simplest design that meets the requirement. Prefer mature engines, extensions, libraries and standards.
 A custom mechanism needs evidence of the gap it fills and a comparison with the existing alternatives.
 
-Repository-owned models, contracts, formats and protocols have one canonical v1 baseline while the product remains
-unreleased. Remove superseded readers, writers, version selectors, compatibility adapters and duplicate models
-instead of preserving compatibility with versions that never shipped. Update producers, consumers and owner documents
-together. A cleanup is a model repair, not a blind renaming of version constants or loss of current behavior.
+Keep one current model for each repository-owned format. During pre-production update callers,
+fixtures and local data together. Remove superseded versions, readers and writers. Do not add a
+migration for discarded pre-release data. Preserve independent evidence, operational history and
+the versions defined by external standards or providers. Keep the legacy reference read-only.
 
-When existing development state needs conversion or rebuilding, perform a bounded one-time operational migration,
-preserving records and evidence that remain useful. Do not make a permanent runtime compatibility path for that
-maintenance. Database migration history and operational evidence are not redundant model versions. Third-party
-protocols, provider APIs and standards retain their defined versions. The legacy reference stays read-only.
+## Bounded operations
 
 Every synchronous operation or resumable step addresses a bounded neighbourhood. State its anchors, examined keys,
 expansion limits and indexed cost. Bound reads, writes, authorization, validation, projections and cleanup. A response
@@ -53,10 +53,11 @@ explicit product reason and measured proof.
 Share coverage, progress and byte-limit contracts across owners. Each domain keeps authority over its state,
 transaction, completion and effects. Reuse execution machinery only when those invariants and lifecycle agree.
 
-Decision: adopt the distinction between step bounds and supported data size above from the
-[pinned universal scalability audit](research/universal-scalability-audit.md) and its
-[follow-up](research/universal-scalability-follow-up.md). Use them as an owner-review queue and evidence index;
-adoption does not establish implementation.
+The [scalability audit](research/universal-scalability-audit.md) and its
+[follow-up](research/universal-scalability-follow-up.md) distinguish per-step limits from supported
+data size. They identify work for owners to review. Check the relevant implementation for its current limits.
+
+## Shared capabilities
 
 Keep the same meaning and guarantees wherever a capability is used. Verify every path promised for
 [this release](scope.md#what-a-release-promises). Other kinds and interfaces can adopt the capability
@@ -218,6 +219,8 @@ Time [direct delivery](research/knowledge-serving-codex.md#providing-the-works)
 separately. Use the combined path from discovery to first usable content and a return to the
 same location to judge a release. A successful metadata response only measures one step.
 
+## Delivery and growth
+
 ### Where to generate files
 
 Remove work that produces no result for the caller first. A directory can check whether a file is
@@ -271,8 +274,8 @@ the existing deployment with the same durability, disclosure and operator worklo
 
 ### First-release growth
 
-Decision: the first release is designed for several billion logical records. Evaluate 1 billion and 3 billion as
-scenarios, not cardinality limits, production measurements, an assumed object mix or permission to seed production.
+Design for several billion logical records. Use 1 billion and 3 billion as planning scenarios.
+They establish no fixed object mix, population cap, production measurement or permission to seed production.
 
 Use each owner's existing Cost entry, with distinct variables: global population `N`; largest relevant partition or
 hot key `H`; actually selected or changed population `n`; page count `k_rows` and admitted bytes `k_bytes` (the two
@@ -381,30 +384,22 @@ own the corresponding operation and routing contracts.
 
 ## Modules and boundaries
 
-The integrating manager routes new boundary violations to the responsible area for immediate
-repair. The architecture baseline may only shrink. [Source integration](development/delivery.md#direct-source-integration)
-and [release qualification](development/release.md) remain separate.
+Each capability has one authority. The [module manifest](architecture/modules.json) records its
+owner, files, public entries and dependencies. A product can compose capabilities without acquiring
+their data. See [how to locate or change a boundary](architecture/README.md), [worked examples](architecture/bindings.md)
+and the engineering modularity studies by [Opus](research/engineering-modularity-opus-5-5.md)
+and [Astra](research/engineering-modularity-gpt-6-astra.md).
 
-Decision: Hosted Reading uses Semantic's type-only DefinitionRoutes contract and Platform's route-metadata entry;
-Kernel Platform resolves Zone labels through the Zones public entry; Hosted Subject schema factories memoize the
-shared UUID schema and the subject limit re-exports the literal leaf.
+| Kind | Responsibility |
+| --- | --- |
+| Contract | Vocabulary, schemas and portable values |
+| Core | Pure rules |
+| Application | Use cases expressed over ports |
+| Adapter | Effects and runtime bindings, including Elysia, Postgres, DBOS and Web |
+| Composition root | Selection and wiring of implementations for one process |
+| UI or transport library | Reusable presentation or client transport |
 
-Capabilities are modules with one owner and a declared public surface. Their structure is checked by tools, not by
-convention. The evidence is in [engineering modularity (Opus 5.5)](research/engineering-modularity-opus-5-5.md) and
-[(GPT-6 Astra)](research/engineering-modularity-gpt-6-astra.md).
-
-**The module manifest.** Every production file belongs to one module of one kind, recorded in a machine-readable
-manifest. The manifest gives each module's paths, owning area, public entries, allowed dependencies and the
-capabilities it registers. The kinds are:
-
-- **contract:** vocabulary, schemas and values;
-- **core:** pure rules;
-- **application:** use cases over ports;
-- **adapter:** Elysia, Postgres, DBOS or Web runtime code;
-- **composition root:** the code that wires a process together;
-- **UI or transport library.**
-
-**The rules.**
+### Dependency rules
 
 1. Each capability has exactly one registered mechanism and one owner. A second registry or ledger for the same
    concept is refused.
@@ -426,132 +421,26 @@ capabilities it registers. The kinds are:
    construction are eager. Third-party packages are outside this repository graph. Process entry points run only
    when explicitly launched. Composition roots collect declared registrations before starting their resources.
 
-Decision: Access consumers import request checks and app-local read/gate bindings from their defining leaves.
-Authentication errors belong to the Access contract; factory, deadline, delegation-read and credential-floor bindings
-have defining leaves. Search account-context reads use the publication binding without importing its constructor.
-Compatibility barrels preserve export identity. This import-only migration keeps behavior assertions unchanged and
-uses workspace typing as worker acceptance.
-
-Decision: Auth retention's contract, core and application modules form an inward-only graph.
-The application owns preparation/checkpoint and maintenance admission over ports; the Auth adapter
-binds SQL, supported SDK scan and the existing native retirement capability. The cursor store has
-no orchestration import. Dispatch pricing is pure Auth-owned vocabulary; SDK retirement APIs,
-permanent fences and independent signing/request stores keep their existing owners.
-
-Decision: Kernel computed values use memoized getters that retain value identity; literal-only leaves remain eager.
-The syntax-tree architecture check enforces this at file boundaries, including within an architecture module.
-Access account-fence SQL is the `agent-verification-identity-literals.ts` public entry; Community UUID and
-log-position strings are `community/contract/literals.ts`; Rating identity page size is
-`identity-work-frame-limits.ts`. Callers import those leaves. They do not evaluate identity work, the contract
-barrel or the native work-frame at load. Repair vectors keep local arithmetic from the page-size leaf.
-
-Decision: Semantic subject facts, item projection and canonical identity run through registered contract, core,
-application and adapter modules. Inward code uses Semantic-owned ports for Library custody, Search currentness,
-Rating review, Content lifecycle, hashing and routing; composition binds the native adapters. Subject, summaries
-and bulk HTTP resolve Content lifecycle through `adapters/ports.ts` and the composed registry; they do not
-value-import `adapters/content-lifecycle.ts`, so native cover-reference stays out of that inward value graph.
-A fake-port application loads without those implementations. Native authority and opaque proofs keep their owners.
-Compact landing tests pin a fake-port domain and ordinary native composition; rating-review numeric bounds live in
-the literal-only identity-core leaf `rating-review-bounds.ts`. After wiring, kernel-semantic baseline rule 2/3 is
-361/383 (from 521/384); Kernel files in value cycles 398; largest value SCC 381.
-Identity receiving publishes Library listing counts and Semantic read, subject source, receiving effects and the
-production declaration as public entries; Search and composition import those ports. Accounts resume/wait stay on
-`identity-epoch-coordinator.ts` so the Semantic barrel does not close a coordinator value cycle. Search and Library
-import Source maintenance from `identity-source-consumer-maintenance.ts`; identity-adapters does not re-export those
-values, because that edge closed a maintenance cycle.
-Access public account identity and native Access ports import Semantic mapping from `semantic/agents.ts`. Original
-recovery, read snapshots, Source custody and maintenance stay on those public entries; Semantic `access-capabilities.ts`
-re-exports only mapping, so Access reads do not close a value-import cycle through recovery or Source maintenance.
-Public identity subject overlay uses optional `IdentitySemanticPort.readPublicSubject`; native Access implements it from
-`semantic/public-subject-facts.ts`. A missing binding keeps that overlay null rather than granting a subject or inventing
-a history declaration. `public-identity.ts` does not value-import Semantic `subject.ts` or `link-keys.ts`. Grant denial
-and unavailability errors are the Access public entries `resource-access-errors.ts` and `unavailable.ts`.
-Identity Rating repair values stay on `identity-rating-repair-producer.ts`; Source custody imports Library
-`collection-native-work.ts`; composition binds Kind raw input so Access `access-capabilities.ts` is not a Kind/Source hub.
-
-Decision: Community readers, record projection and governance observations are leaves separate from container writes.
-Shared input errors, continuity vocabulary, discovery descriptions and platform-work identity live in Community's
-contract. Cross-domain behavior uses Community-owned typed bindings in `community/domain-ports.ts`; process
-composition, contract construction and the native test preload install the original owner values before use, preserving overloads,
-constructor identity and native evidence. Type queries do not load providers. Exact provider leaves are public entries
-for those type references and composition; Community never value-imports their implementation barrels.
-
-Decision: `config-check-runtime.ts` constructs check runners and reloads train settings from supplied dependencies; `createRuntime` keeps process, store and lifecycle ownership.
-
-Decision: Web routes compose concrete domain-owned page, navigation and reader adapters through their declared
-leaf entries. Register the defining leaf in `modules.json`; do not collect unrelated route APIs in a barrel or widen
-allowed dependencies. Existing Session observation/cache compatibility leaves remain Web adapter entries over the
-browser reader owner. Candidate context comes directly from the page visit port. Reaction command recovery vocabulary
-lives in the Threads contract; its session observer is a separate adapter shared by Home and Threads, so Home does not
-load the reaction widget to observe a session. Album identity syntax and summary property vocabulary live in domain
-contract leaves; release byte measurement is an independent leaf, keeping route intake out of editor/read models.
-
-Decision: Web Semantic, Search and Library readers import shared candidate advice from the subject contract leaf and
-page identity from the visit-host port. Page selectors and type inheritance are independent of page rendering and
-graph loading. Reusable read adapters expose their defining leaves explicitly; browser lifetime consumers use the
-public session adapter. These entries add no dependency allowances. This import-only migration uses workspace typing
-as acceptance; product behavior and existing assertions remain unchanged.
-
-Decision: Boundary repairs reuse existing public entries and extract shared CandidateValue and change explanation leaves;
-Semantic Source receives its identity store through the existing composition port. Native Character bindings keep concrete
-page adapters at composition, while transaction, actor, deadline, work and dependency allowances stay unchanged.
-
-Decision: Collection comparison owns its labels-only definition projection and keeps its structurally compatible type
-local, rather than importing Search's private fact metadata helper; no runtime behavior changes.
-
-Decision: configured Presentation pages and scoped Search consume Library runtime, Source and public-output contracts
-through declared entries; composition binds the existing producers, while Platform session and Kernel HTTP hosts are
-public entries. Existing authorization and nested page/source budgets stay unchanged.
-
-**Enforcement.** One fast, database-free check validates the manifest and dependency graph on every landing's final
-candidate. If assigned before handoff, run it with `--changed`. Follow the check timing in
-[phase ownership](development/delivery.md#implementation-and-acceptance). Use the manifest and actual public edges
-without adding a writer, alias edge or allowance. Worker prompts carry the path-selected map. Read missing dependency
-entries in `docs/architecture/modules.json`. [Architecture commands](architecture/README.md#commands-and-exit-codes)
+The integrating manager routes new violations to the responsible owner. Follow
+[source integration](development/delivery.md#direct-source-integration) and use the
+[architecture commands](architecture/README.md#commands-and-exit-codes) when investigating a boundary.
 
 The production Kernel has one `createKernel` composition for module, route, event and resource registrations. Queue
 registration completes before DBOS launch, and the composition injects one clock. Exposure, initializer and event
 commit checks use their owner manifests; governance stays closed, including `read_reports`.
 
-Library's contract, core and application modules are registered separately from the Source adapter. Contract
-entries own work dimensions, Source, membership, ordering, capability ports and application results. Core owns
-pure grant, page, ledger, identity-matching, publication-admission and catalogue/owner filter-leaf arithmetic.
-Applications run against Library-owned ports; `composition/library.ts` binds native SQL catalogs and Access/Search/Semantic/Content
-adapters during ordinary `createKernelRuntimeDefaults`, server and worker construction. Search filter-leaf
-classification is a composition port, so the Search preparation adapter does not value-import Search.
+### Access decisions
 
-Collection mutation contracts own metadata/history and cleanup ports. Pure core plans use measured SQL sizes;
-the application orders create, metadata/rule, publication-phase and retention effects. Native adapters preserve the
-original command transaction and existing SQL. Composition binds Access rule admission, publication begin and Source
-retirement, so episode readers and history storage do not import those native command implementations. Mechanical
-work/deadline helpers are a leaf shared with command support. Library imports error identities, response schemas,
-structured idempotency headers and evaluator-backed Access checks from their defining platform leaves; HTTP and
-request orchestration retain compatibility re-exports. Header names come directly from the operation contract.
-Export and archive merge commands use the existing Library command-authorization capability, with the native
-fallback retained for standalone consumers. This dependency-only migration preserves behaviour. The Library adapter
-declares its inward application dependency, and Access exposes its existing command-admission/error leaves for process composition.
+[Access](../packages/access/README.md) compiles the permission catalogue, plans the facts needed for
+a decision and explains each operand. For lists, partial evaluation produces a closed filter for SQL
+over a bounded neighbourhood. The core has no runtime dependencies. Conformance vectors specify its
+behavior across languages. Kernel adapters acquire facts and implement temporal storage, revocation
+fences and command admission. HTTP routing stays independent of the catalogue.
 
-Content's `community-projection/index.ts` is a registered pure core with no dependencies. Board and Realm adapters
-supply selected native activity values and actor identity through that public entry, including its contract types;
-`realm-board-home.ts` is the registered effectful Realm Board entry. DB reads, source selection/confirmation,
-Access and schema mounting stay in adapters. The native conversation activity producer remains the one authority.
-
-**Access.** The access model is a small pure policy core in `packages/access`. It compiles the permission catalogue
-and plans the facts a decision needs. It decides with a per-operand explanation, and it partially evaluates list
-requests into a closed filter that compiles to SQL over a bounded neighbourhood. Conformance vectors specify it
-across languages. The Kernel keeps fact acquisition, temporal storage, revocation fences and command admission as
-adapters. The catalogue is independent of HTTP routing. Cedar is the formal reference, not the engine; if the core
-ever needs general recursion, host functions or a solver, adoption is reopened. Evidence:
-[access model (Opus 5.5)](research/access-model-opus-5-5.md) and [(GPT-6 Astra)](research/access-model-gpt-6-astra.md).
-
-The public `packages/access` permission-core APIs remain zero-runtime-dependency contracts. Their admission result
-does not establish native, browser or finite-execution acceptance.
-
-The Collection directory binds its qualified owner full-view result or the existing public floor; per-Collection
-management grants do not widen another account's directory. The account's public face keeps public-floor semantics
-even when its owner is viewing it. Library owns the list-filter capability; Access adapters implement the residual
-and publish the collection-update authorization preparation bound. Shared Collection policy literals live in the
-Access and Library contract leaves so adapters do not evaluate membership-inverse or barrel re-exports at import.
+Cedar is the formal reference. Revisit the engine choice if general recursion, host functions or a
+solver become necessary. The [access studies](research/access-model-opus-5-5.md) and
+[alternative model](research/access-model-gpt-6-astra.md) explain the tradeoff. A policy decision alone
+cannot establish native execution cost or verify a browser journey.
 
 ## Data access
 
