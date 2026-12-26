@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { cn } from '@rezics/ui/utils';
 import type { Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -56,15 +57,12 @@ export function CollectionTransferReviewPanel({
         <div className="min-w-0 space-y-1" data-transfer-source>
           <dt className="text-xs font-medium text-muted-foreground">{m.library_collection_move_review_source()}</dt>
           <dd className="min-w-0">
-            <a
-              href={transfer.sourceHref}
-              className={cn(
-                buttonVariants({ variant: 'link' }),
-                'ui-control font-medium',
-              )}
-            >
+            <a href={transfer.sourceHref} className={cn(buttonVariants({ variant: 'link' }), 'ui-control font-medium')}>
               {transfer.sourceTitle}
             </a>
+            {transfer.sourceTitle === transfer.destination.title && (
+              <ResourceIdentifier value={transfer.sourceId} peers={[transfer.sourceId, transfer.destination.id]} />
+            )}
             <p className="text-sm text-muted-foreground">
               {m.library_collection_move_review_revision({ revision: transfer.sourceRevision })}
             </p>
@@ -77,13 +75,16 @@ export function CollectionTransferReviewPanel({
           <dd className="min-w-0">
             <a
               href={transfer.destinationHref}
-              className={cn(
-                buttonVariants({ variant: 'link' }),
-                'ui-control font-medium',
-              )}
+              className={cn(buttonVariants({ variant: 'link' }), 'ui-control font-medium')}
             >
               {transfer.destination.title}
             </a>
+            {transfer.sourceTitle === transfer.destination.title && (
+              <ResourceIdentifier
+                value={transfer.destination.id}
+                peers={[transfer.sourceId, transfer.destination.id]}
+              />
+            )}
             <p className="text-sm text-muted-foreground">
               {m.library_collection_move_review_revision({ revision: transfer.destination.revision })}
             </p>
@@ -105,8 +106,14 @@ export function CollectionTransferReviewPanel({
                 {new Intl.NumberFormat(getLocale()).format(index + 1)}
               </span>
               <div className="min-w-0 space-y-1">
-                <p className="font-medium">{occurrence.title}</p>
-                <code className="block break-all text-xs text-muted-foreground">{occurrence.id}</code>
+                <p className="font-medium">
+                  {occurrence.position
+                    ? m.library_member_occurrence({ title: occurrence.title, position: occurrence.position })
+                    : occurrence.title}
+                </p>
+                {occurrence.note && (
+                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{occurrence.note}</p>
+                )}
               </div>
             </li>
           ))}
@@ -124,7 +131,6 @@ export function CollectionTransferReviewPanel({
                   title: transfer.anchor.title,
                 })}
               </p>
-              <code className="block break-all text-xs text-muted-foreground">{transfer.anchor.id}</code>
             </>
           ) : (
             <p>{m.library_collection_move_first()}</p>

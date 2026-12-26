@@ -365,7 +365,7 @@ export const RemovalReport: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByText(m.catalogue_technical_details()));
     await expect(await canvas.findByText(operationId)).toBeVisible();
-    const source = canvas.getByRole('link', { name: m.library_filtered_add_source({ id: sourceId }) });
+    const source = canvas.getByRole('link', { name: m.library_filtered_add_source() });
     await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${sourceId}`);
     await expect(await canvas.findByRole('link', { name: m.library_filtered_entry_remove_restore() })).toHaveAttribute(
       'href',

@@ -85,11 +85,16 @@ function Outcome({
         <ul className="h-auto space-y-2 [overflow-wrap:anywhere]" aria-label={m.library_mal_label_results()}>
           {outcome.labels.map((label) => (
             <li key={label.value}>
-              #{label.value}: {malLabelOutcomeStatus(label.status)}
+              {row?.tagEvidence?.values.find((source) => source.index === label.value)?.value ?? '#' + label.value} ·{' '}
+              {malLabelOutcomeStatus(label.status)}
               {label.reason ? ` · ${label.reason}` : null}
-              <p>
-                {label.labelId} · {label.assignment?.id} · {label.assignment?.revision}
-              </p>
+              {label.labelId || label.assignment ? (
+                <ImportDetails>
+                  <p>
+                    {label.labelId} · {label.assignment?.id} · {label.assignment?.revision}
+                  </p>
+                </ImportDetails>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { copiesQuery, copiesAddress } from '../src/library/copies-query';
 import { CopiesFallback } from '../src/library/copies-fallback';
 import type { CopiesPageData } from '../src/library/copies-read';
 
@@ -84,8 +85,13 @@ test('single-kind submission sends the configured kind with a missing CSRF token
 
 test('a missing edition offers a required GET lookup and incomplete choices never offer a write', () => {
   const lookup = render({ ...page, subjectId: null });
-  const input = lookup.querySelector<HTMLInputElement>('form[method="get"] input[name="subjectId"]')!;
+  const input = lookup.querySelector<HTMLInputElement>('form[method="get"] input[name="work"]')!;
   expect(input.required).toBe(true);
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
+  const lookupQuery = (link: string) => copiesAddress(copiesQuery({ [input.name]: link }), 'en');
+  expect(lookupQuery('https://rezics.com/ja/subjects/' + id).subjectId).toBe(id);
+  expect(lookupQuery('https://example.com/ja/subjects/' + id).issue).toBe('subject');
+  expect(lookupQuery('/en/collections/' + id).issue).toBe('subject');
   expect(lookup.querySelector('label')?.htmlFor).toBe(input.id);
   expect(lookup.querySelector('form[method="post"]')).toBeNull();
   for (const profile of [undefined, { kinds: [] }, { kinds: [{ ...kinds[0]!, statuses: [] }] }]) {

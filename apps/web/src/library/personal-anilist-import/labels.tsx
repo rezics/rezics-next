@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -37,6 +39,7 @@ export function AniListLabelAdoption({
   const id = useId();
   const [query, setQuery] = useState('');
   const [targets, setTargets] = useState<Extract<AniListLabelTargetsResult, { kind: 'label-targets' }> | null>(null);
+  const [labelNames, remember] = useState(new Map<string, string>());
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [failedSearch, setFailedSearch] = useState<{ query: string; cursor?: string } | null>(null);
@@ -59,6 +62,8 @@ export function AniListLabelAdoption({
   }, [row, labels.subjectId]);
   useEffect(() => {
     if (visitIsCurrent) return;
+    remember(new Map());
+    setTargets(null);
     searchEpoch.current += 1;
     setSearching(false);
     setSearchFailed(false);
@@ -104,6 +109,11 @@ export function AniListLabelAdoption({
       if (!isCurrentRequest()) return;
       if (response.kind === 'label-targets') {
         setTargets(response);
+        remember((previous) => {
+          const names = new Map(previous);
+          for (const item of response.labels) names.set(item.id, item.name);
+          return names;
+        });
         setSearchFailed(false);
         setFailedSearch(null);
       } else {
@@ -221,11 +231,11 @@ export function AniListLabelAdoption({
               const labelTargetOptions = [
                 { value: 'new', label: m.library_anilist_labels_new() },
                 ...(targetLabelId && !targets?.labels.some((item) => item.id === targetLabelId)
-                  ? [{ value: targetLabelId, label: targetLabelId }]
+                  ? [{ value: targetLabelId, label: labelNames.get(targetLabelId) || shortenIdentifier(targetLabelId) }]
                   : []),
                 ...(targets?.labels ?? []).map((label) => ({
                   value: label.id,
-                  label: `${label.name} · ${label.id}`,
+                  label: label.name,
                 })),
               ];
               return (
@@ -320,11 +330,11 @@ export function AniListLabelAdoption({
             {reviewed.items.map((item) => (
               <li key={item.key}>
                 <p>
-                  {item.key} · {item.value} · {item.origin}
+                  {item.value} · {item.origin}
                 </p>
                 <p>
                   {'label' in item.target
-                    ? `${item.target.label.id} · ${item.target.label.revision}`
+                    ? labelNames.get(item.target.label.id) || <ResourceIdentifier value={item.target.label.id} />
                     : item.target.name}
                 </p>
               </li>

@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useRef, useState } from 'react';
@@ -597,7 +599,10 @@ export function BangumiLabelAdoption({
                       {target ? (
                         <p className="h-auto break-words" data-bangumi-label-target={tag.index}>
                           {m.library_bangumi_label_mapping_selected({
-                            target: 'labelId' in target ? target.labelId : target.name,
+                            target:
+                              'labelId' in target
+                                ? labelName(current, target.labelId) || shortenIdentifier(target.labelId)
+                                : target.name,
                           })}
                         </p>
                       ) : null}
@@ -697,7 +702,6 @@ export function BangumiLabelAdoption({
                                   >
                                     {m.library_bangumi_label_use_existing({
                                       name: label.name,
-                                      revision: label.revision,
                                     })}
                                   </ImportAction>
                                 </li>
@@ -765,10 +769,7 @@ export function BangumiLabelAdoption({
                   </p>
                   <p className="h-auto break-words">
                     {'labelId' in item.target
-                      ? m.library_bangumi_label_review_existing({
-                          id: item.target.labelId,
-                          revision: item.target.revision,
-                        })
+                      ? labelName(current, item.target.labelId) || <ResourceIdentifier value={item.target.labelId} />
                       : m.library_bangumi_label_review_new({ name: item.target.name })}
                   </p>
                   <p>{reviewItemLabel(item.status)}</p>
@@ -827,7 +828,7 @@ export function BangumiLabelAdoption({
                 <ul className="space-y-1">
                   {current.assignments.map((assignment) => (
                     <li key={assignment.id} className="break-all">
-                      {assignment.name} · {assignment.labelId} · {assignment.id} · {assignment.revision}
+                      {assignment.name}
                     </li>
                   ))}
                 </ul>
@@ -839,6 +840,15 @@ export function BangumiLabelAdoption({
         ) : null}
       </div>
     </details>
+  );
+}
+
+function labelName(panel: BangumiLabelPanelState, id: string) {
+  return (
+    panel.assignments?.find((row) => row.labelId === id)?.name ??
+    Object.values(panel.options)
+      .flat()
+      .find((option) => option?.id === id)?.name
   );
 }
 
@@ -859,18 +869,25 @@ export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState 
                 created: outcome.created ? m.library_bangumi_label_yes() : m.library_bangumi_label_no(),
               })}
             </p>
-            {outcome.label ? (
-              <p className="break-all">
-                {m.library_bangumi_label_identity({ id: outcome.label.id, revision: outcome.label.revision })}
-              </p>
-            ) : null}
-            {outcome.assignment ? (
-              <p className="break-all">
-                {m.library_bangumi_label_assignment_identity({
-                  id: outcome.assignment.id,
-                  revision: outcome.assignment.revision,
-                })}
-              </p>
+            {outcome.label && labelName(panel, outcome.label.id) && (
+              <p className="font-medium wrap-anywhere">{labelName(panel, outcome.label.id)}</p>
+            )}
+            {outcome.label || outcome.assignment ? (
+              <ImportDetails>
+                {outcome.label ? (
+                  <p className="break-all">
+                    {m.library_bangumi_label_identity({ id: outcome.label.id, revision: outcome.label.revision })}
+                  </p>
+                ) : null}
+                {outcome.assignment ? (
+                  <p className="break-all">
+                    {m.library_bangumi_label_assignment_identity({
+                      id: outcome.assignment.id,
+                      revision: outcome.assignment.revision,
+                    })}
+                  </p>
+                ) : null}
+              </ImportDetails>
             ) : null}
             {outcome.created && !outcome.assignment ? (
               <p role="status">{m.library_bangumi_label_incomplete_adoption()}</p>
