@@ -199,7 +199,7 @@ export function DraftPreviewPanel({
   const captureButton = useRef<HTMLButtonElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const restoreCaptureFocus = useRef(false);
-  const focusAfterOpen = useRef(false);
+  const focusCapture = useRef(false);
   const owner = { lease, read };
   const currentOwner = useRef(owner);
   const previousOwner = useRef(owner);
@@ -299,11 +299,11 @@ export function DraftPreviewPanel({
     };
   }, [focusHandoff, lease.reader]);
   useLayoutEffect(() => {
-    if (focusAfterOpen.current && reviewOpen) {
-      focusAfterOpen.current = false;
+    if (focusCapture.current && reviewOpen) {
+      focusCapture.current = false;
       captureButton.current?.focus();
     }
-  }, [reviewOpen]);
+  }, [reviewOpen, addresses]);
   useLayoutEffect(() => {
     if (!restoreCaptureFocus.current) return;
     restoreCaptureFocus.current = false;
@@ -454,7 +454,7 @@ export function DraftPreviewPanel({
   }
 
   function reopenReview() {
-    focusAfterOpen.current = true;
+    focusCapture.current = true;
     setReviewOpen(true);
   }
 
@@ -687,10 +687,11 @@ export function DraftPreviewPanel({
                     variant="outline"
                     className={control}
                     onClick={() => {
+                      focusCapture.current = true;
+                      setChoosing(false);
                       setKind('account');
                       setAddresses({ ...addresses, account: result.handle });
                       setAttempted(false);
-                      captureButton.current?.focus();
                     }}
                   >
                     {m.draft_preview_correct({ handle: result.handle }, options)}

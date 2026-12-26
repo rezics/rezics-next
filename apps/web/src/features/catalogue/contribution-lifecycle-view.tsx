@@ -390,7 +390,12 @@ function ContributionLifecycleLive({
             <div className="min-w-0 border-t pt-3 text-sm leading-relaxed">
               <p id={recoveryHintId}>{m.rwlifecyclepath_match({}, o)}</p>
               <div className="flex min-w-0 flex-wrap items-start gap-x-5">
-                <ResourceIdentifier label={m.catalogue_statement_id({}, o)} value={address.candidate} locale={locale} />
+                <ResourceIdentifier
+                  label={m.rwproposalback_id({}, o)}
+                  value={address.candidate}
+                  peers={candidatePeers}
+                  locale={locale}
+                />
                 <a
                   href={`/${locale}/my/withdrawn-proposals`}
                   aria-describedby={recoveryHintId}

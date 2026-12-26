@@ -274,12 +274,18 @@ export const IdentityCorrection: Story = {
   render: () => <Connected state="redirect" />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
-    await userEvent.click(
-      await controls.findByRole('button', { name: m.draft_preview_correct({ handle: 'current-account' }) }),
-    );
+    const correction = await controls.findByRole('button', {
+      name: m.draft_preview_correct({ handle: 'current-account' }),
+    });
+    await userEvent.click(controls.getByRole('button', { name: m.classification_search() }));
+    await userEvent.click(controls.getByRole('button', { name: m.realm_picker_choose() }));
+    const recapture = controls.getByRole('button', { name: m.draft_preview_recapture() });
+    await expect(recapture).toBeDisabled();
+    await userEvent.click(correction);
     const account = controls.getByRole('textbox', { name: m.draft_preview_account() });
     await expect(account).toHaveValue('current-account');
     await expect(account).toHaveAccessibleDescription(m.draft_preview_account_help());
-    await expect(controls.getByRole('button', { name: m.draft_preview_recapture() })).toHaveFocus();
+    await expect(recapture).toBeEnabled();
+    await expect(recapture).toHaveFocus();
   },
 };
