@@ -21,7 +21,7 @@ export const DUMP_PIN_MARKER = '.cross-media-dump-sha256';
 
 const DUMP_CACHE_SCRIPTS = new Set([
   'vndb-seeded-journey.ts',
-  'seeded-content-goal-walk.ts',
+  'seeded-content-walk.ts',
   'seeded-content-ratings-reviews-walk.ts',
   'first-public-scope-walk.ts',
   'semantic-first-public-walk.ts',

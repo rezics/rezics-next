@@ -7,9 +7,9 @@ import {
   summarizeWalk,
   walkStripeOrigin,
   type JourneyWalkRow,
-} from './support/goal-journey-walk.ts';
+} from './support/commerce-library-journeys.ts';
 
-test('walk evidence keeps all twenty-six first-public rows', () => {
+test('walk evidence keeps all twenty-six Commerce and Library scenarios', () => {
   const rows: JourneyWalkRow[] = FIRST_PUBLIC_JOURNEYS.map((journey) => ({
     journey: journey.id,
     title: journey.title,

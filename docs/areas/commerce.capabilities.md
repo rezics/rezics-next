@@ -1443,7 +1443,7 @@ Source correction starts each field at Preserve; setting or clearing a field req
 ## First-public journeys on dev
 
 The [seeded walk](../../apps/web/tests/native/commerce-library-journeys.walk.ts) exercises the 26 journeys in its
-[scenario inventory](../../services/kernel/test/commerce/support/goal-journey-walk.ts) through native commands
+[scenario inventory](../../services/kernel/test/commerce/support/commerce-library-journeys.ts) through native commands
 and served pages. Keep each journey's assertions, including current Access-backed actor inputs for Library
 follows and Collections. A setup failure does not enter a journey. The walk records the served revision, UTC,
 elapsed time, persona and first differing result in local evidence.

@@ -357,23 +357,6 @@ export function walkInventorySummary(inventory: WalkInventory): string {
   }; ${failing} failing${unreached ? `; ${unreached} unreached` : ''}${unselected ? `; ${unselected} unselected` : ''}${failedPrerequisites}`;
 }
 
-const OBSERVED_WALK_HEADING = '### Observed walk';
-
-export const WALK_ROW_REPAIR_OWNERS: Record<FirstPublicImportRowId, { goal: string; manager: string }> = {
-  I01: { goal: 'imports', manager: 'imports' },
-  I02: { goal: 'imports', manager: 'imports' },
-  I03: { goal: 'imports', manager: 'imports' },
-  I04: { goal: 'imports', manager: 'imports' },
-  I05: { goal: 'imports', manager: 'imports' },
-  I06: { goal: 'imports', manager: 'imports' },
-  I07: { goal: 'semantic', manager: 'semantic' },
-  I08: { goal: 'imports', manager: 'imports' },
-  I09: { goal: 'semantic', manager: 'semantic' },
-  I10: { goal: 'semantic', manager: 'semantic' },
-  I11: { goal: 'imports', manager: 'imports' },
-  I12: { goal: 'imports', manager: 'imports' },
-};
-
 function markdownTableCell(value: string): string {
   return value.replaceAll('|', '/').replaceAll('\n', ' ').slice(0, 220);
 }
@@ -397,78 +380,34 @@ export function capabilitiesResultCell(row: WalkRowResult): string {
   );
 }
 
-export function applyWalkInventoryToCapabilities(markdown: string, inventory: WalkInventory): string {
-  let text = markdown;
-  for (const row of inventory.rows) {
-    if (row.result === 'unselected') continue;
-    const pattern = new RegExp(`(\\| ${row.id}\\s+\\| [^|\\n]+\\| )[^|\\n]+`);
-    if (!pattern.test(text)) throw new Error(`capabilities table is missing ${row.id}`);
-    text = text.replace(pattern, (_match, prefix: string) => `${prefix}${capabilitiesResultCell(row)} `);
-  }
+export function renderImportWalk(inventory: WalkInventory): string {
   const slowest = slowestReachedFailure(inventory.rows);
-  const heading =
-    inventory.selection.scope === 'all'
-      ? OBSERVED_WALK_HEADING
-      : `${OBSERVED_WALK_HEADING} (${inventory.selection.scope})`;
-  const record = [
-    heading,
+  return [
+    `# Imports walk (${inventory.selection.scope})`,
     '',
     `Command: \`${inventory.command}\`. Revision \`${inventory.revision}\`. Started ${inventory.startedAt}; ended ${inventory.endedAt}. ${inventory.passing}/${inventory.total} passing.`,
     slowest ? `Slowest failing: ${slowest.id} ${slowest.elapsedMs}ms ${slowest.cause}.` : 'No measured row failure.',
-    ...inventory.prerequisites.map(
-      ({ stage, elapsedMs, cause, manifest }) =>
-        `Shared ${stage}: ${elapsedMs}ms. ${cause ?? (manifest ? `Published manifest \`${manifest}\`.` : 'Complete.')}`,
-    ),
+    ...inventory.prerequisites.map(({ stage, elapsedMs, cause, manifest, remainingRequest }) => {
+      const affected = inventory.rows.filter((row) => row.evidence.prerequisite === stage).map((row) => row.id);
+      const detail = cause ?? (manifest ? `Published manifest \`${manifest}\`.` : 'Complete.');
+      const request = remainingRequest ? ` ${remainingRequest.method} ${remainingRequest.path}` : '';
+      const blocked = affected.length ? ` Affected rows: ${affected.join(', ')}.` : '';
+      return `Shared ${stage}: ${elapsedMs}ms. ${detail}${request}${blocked}`;
+    }),
     ...(['unreached', 'unselected'] as const).flatMap((result) => {
       const ids = inventory.rows.filter((row) => row.result === result).map((row) => row.id);
       return ids.length ? [`${result === 'unreached' ? 'Unreached' : 'Unselected'}: ${ids.join(', ')}.`] : [];
     }),
     ...(inventory.browserStageFailure ? [`Mounted stage failure: ${inventory.browserStageFailure}.`] : []),
-    '\n',
+    '',
+    '| ID | Journey | Observed result |',
+    '| -- | ------- | --------------- |',
+    ...inventory.rows.map((row) => `| ${row.id} | ${markdownTableCell(row.path)} | ${capabilitiesResultCell(row)} |`),
+    '',
   ].join('\n');
-  const start = text.indexOf(`${heading}\n`);
-  if (start >= 0) {
-    const body = start + heading.length + 1;
-    const next = text.slice(body).search(/^(?:### |Books owner-grant)/m);
-    text = text.slice(0, start) + record + (next < 0 ? '' : text.slice(body + next));
-  } else {
-    text = text.replace('\nBooks owner-grant', `\n${record}Books owner-grant`);
-  }
-  return text;
 }
 
-export function walkRepairSkipReason(row: WalkRowResult): string | null {
-  if (row.result !== 'failing' || row.cause === null) return null;
-  if (row.id === 'I09' && /handle|continuation|erasur/i.test(row.cause))
-    return 'Tags has a same-handle continuation; this walk records the independent property reread and does not duplicate that repair.';
-  if (row.id === 'I10' && /erasur|contention|identity/i.test(row.cause))
-    return 'Semantic owns concurrent Sources erasure and identity contention; this walk does not duplicate that repair.';
-  return null;
-}
-
-export function walkRepairBrief(inventory: WalkInventory, row: WalkRowResult): string {
-  const owner = WALK_ROW_REPAIR_OWNERS[row.id];
-  return `# Repair: ${row.id} ${row.path}
-
-Goal: ${owner.goal}
-Manager: ${owner.manager}
-
-## Observed failure
-
-Command: \`${inventory.command}\`
-Revision: \`${inventory.revision}\`
-Elapsed: ${row.elapsedMs === null ? 'unknown' : `${row.elapsedMs}ms`}
-Cause: ${row.cause}
-
-Current public reads, rights and exact provenance decide success. Do not weaken the walk assertions or add a parallel driver.
-
-## Required repair
-
-Reproduce with the retained walk command on one admitted stack. Fix the owning module so this row's current-read evidence passes, then rerun the same driver.
-`;
-}
-
-/** Remote returns are outputs: never declare the owner document or shared continuation directory. */
+/** Walk data stays in local artifacts, separate from the published acceptance criteria. */
 export async function writeWalkInventoryArtifacts(inventory: WalkInventory, repository = root): Promise<void> {
   const ordered = orderedWalkRows(inventory.selection, inventory.rows);
   if (
@@ -486,79 +425,13 @@ export async function writeWalkInventoryArtifacts(inventory: WalkInventory, repo
     if (!blocked && !mounted) throw new Error(`No blocking prerequisite or incomplete visit for ${row.id}`);
   }
   const output = resolve(repository, '.temp/imports-walk');
-  const capabilitiesPath = resolve(repository, 'docs/areas/imports.capabilities.md');
-  const markdown = applyWalkInventoryToCapabilities(await readFile(capabilitiesPath, 'utf8'), inventory);
   await mkdir(output, { recursive: true, mode: 0o700 });
-  await writeFile(resolve(output, 'imports.capabilities.md'), markdown);
-  const drafts = resolve(output, 'continuation');
-  await mkdir(drafts, { recursive: true, mode: 0o700 });
-  const startup = inventory.prerequisites.find(({ stage }) => stage === 'setup');
-  if (startup?.cause) {
-    await writeFile(
-      resolve(drafts, 'imports-walk-shared-startup.md'),
-      `# Shared walk startup
-
-Goal: imports
-Manager: semantic
-
-Command: ${inventory.command}
-Revision: ${inventory.revision}
-Started: ${inventory.startedAt}; ended: ${inventory.endedAt}
-Elapsed: ${startup.elapsedMs}ms
-Affected rows: ${inventory.rows
-        .filter((row) => row.evidence.prerequisite === 'setup')
-        .map((row) => row.id)
-        .join(', ')}
-Cause: ${startup.cause}
-
-Reproduce with the retained walk command on one admitted stack. Restore ordinary Auth persona setup before claiming any path passed. Preserve the existing assertions and independently read the current facts.
-`,
-    );
-  }
-  for (const { stage, cause, elapsedMs, remainingRequest } of inventory.prerequisites) {
-    if (stage === 'setup' || cause === null) continue;
-    const operation = remainingRequest?.path ?? cause;
-    let attribution = 'Use the seed prerequisite evidence to identify the owner.';
-    if (cause.includes('Cross-media seed failed preparation{'))
-      attribution = 'Importer owns the seed preparation step.';
-    if (operation.includes('sourceFences')) attribution = 'Existing owner: Content d66.';
-    else if (operation.includes('/v1/subjects:batchWrite')) attribution = 'Existing owner: Semantic cf23.';
-    const first = stage === 'seed';
-    await writeFile(
-      resolve(drafts, `imports-walk-${stage}.md`),
-      `# ${first ? 'Resume catalogue paths after shared seed failure' : 'Repair whole-seed reopen'}
-
-Goal: imports
-
-Command: ${inventory.command}
-Revision: ${inventory.revision}
-Started: ${inventory.startedAt}; ended: ${inventory.endedAt}
-Elapsed seed work: ${elapsedMs}ms
-${
-  first
-    ? `Affected rows: ${inventory.rows
-        .filter((row) => row.evidence.prerequisite === 'seed')
-        .map((row) => row.id)
-        .join(', ')}`
-    : 'Catalogue observations used the first published result.'
-}
-Cause: ${cause}
-
-${attribution}${first ? ' No catalogue current read or browser path was exercised after the failed seed.' : ''}
-
-Use the returned ${stage}.log.${remainingRequest ? ` Inspect ${first ? 'remaining-request.json' : 'seed-reopen-remaining-request.json'} for the observed operation. Preserve the sealed command and its receipt when available.` : ''} Rerun the recorded walk with its original selection on a fresh admitted stack. Preserve exact id/type, public facts, provenance, separate acceptance/adoption and phone/desktop assertions.
-`,
-    );
-  }
-  for (const row of inventory.rows) {
-    if (row.result !== 'failing') continue;
-    const skip = walkRepairSkipReason(row);
-    if (skip) continue;
-    await writeFile(resolve(drafts, `imports-walk-${row.id.toLowerCase()}.md`), walkRepairBrief(inventory, row));
-  }
+  await writeFile(resolve(output, 'imports.capabilities.md'), renderImportWalk({ ...inventory, rows: ordered }), {
+    mode: 0o600,
+  });
 }
 
-/** Seal returned observations only after the controller confirms the owned run has ended.
+/** Seal returned observations once the check host confirms the run has ended.
  * An infrastructure termination has no row-local elapsed time. Keep it unknown rather than
  * subtracting clocks from different hosts or converting the entire run lifetime into row time.
  */
@@ -603,23 +476,6 @@ export function sealInterruptedWalkInventory(
     rows: ordered,
     slowestFailing: slowestReachedFailure(ordered),
   };
-}
-
-/** Apply returned output locally after the check settles; source inputs survive artifact cleanup. */
-export async function receiveWalkInventoryArtifacts(repository = root): Promise<WalkInventory> {
-  const output = resolve(repository, '.temp/imports-walk');
-  const inventory: WalkInventory = JSON.parse(await readFile(resolve(output, 'inventory.json'), 'utf8'));
-  await writeWalkInventoryArtifacts(inventory, repository);
-  await writeFile(
-    resolve(repository, 'docs/areas/imports.capabilities.md'),
-    await readFile(resolve(output, 'imports.capabilities.md')),
-  );
-  const { readdir } = await import('node:fs/promises');
-  const destination = resolve(repository, '.temp/continuation');
-  await mkdir(destination, { recursive: true, mode: 0o700 });
-  for (const name of await readdir(resolve(output, 'continuation')))
-    await writeFile(resolve(destination, name), await readFile(resolve(output, 'continuation', name)));
-  return inventory;
 }
 
 /** Current Character endpoints on a Work; only `wd:Q95074` identities count. */

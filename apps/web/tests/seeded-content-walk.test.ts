@@ -11,9 +11,9 @@ import {
   summarizeWalk,
   waitForNotices,
   walkWorkingDirectory,
-} from '../scripts/seeded-content-goal-walk.ts';
+} from '../scripts/seeded-content-walk.ts';
 
-test('the Content Goal walk names every first-scope row and summarises passing, total and slowest failure', () => {
+test('the Content walk names every first-scope row and summarises passing, total and slowest failure', () => {
   expect(walkWorkingDirectory()).toBe(resolve(import.meta.dir, '..'));
   expect(firstScopeRows()).toHaveLength(18);
   expect(firstScopeRows()).toEqual([

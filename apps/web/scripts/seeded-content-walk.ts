@@ -260,9 +260,9 @@ async function provisionCommunity(stack: Stack, developer: Persona, workId: stri
       body: {
         placeId: realmId,
         subjectId: workId,
-        title: 'Opening the Content Goal walk',
+        title: 'Opening the Content walk',
         kind: 'discussion',
-        body: fromPlainText('This original note opens the Content Goal walk in a public Realm.'),
+        body: fromPlainText('This original note opens the Content walk in a public Realm.'),
         licence: 'CC-BY-4.0',
         visibility: 'published',
       },
@@ -528,7 +528,7 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
         subjectId: showcase.workId,
         title: 'Author thread for the Content walk',
         kind: 'discussion',
-        body: fromPlainText('Canonical opening bytes for the Content Goal walk.'),
+        body: fromPlainText('Canonical opening bytes for the Content walk.'),
         licence: 'CC-BY-4.0',
         visibility: 'published',
       },
@@ -1636,32 +1636,6 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
   return { pages, workToReview: browserRow?.status ?? null };
 }
 
-async function writeRepairBrief(row: RowResult, revision: string): Promise<string | null> {
-  if (row.status !== 'failing' || !row.defect) return null;
-  const path = join(root, '.temp/continuation', `content-${row.row}.md`);
-  await mkdir(join(root, '.temp/continuation'), { recursive: true });
-  const owner = row.row === 'ratings-and-reviews' ? 'content/rating' : 'content';
-  await writeFile(
-    path,
-    `# Repair ${row.row}
-
-goal: content
-manager: content
-owner: ${owner}
-
-Trigger: Content Goal seeded walk on ${revision}, row \`${row.row}\`, duration ${row.durationMs} ms.
-
-Defect: ${row.defect}
-
-Correct result: the named first-scope journey in docs/areas/content.capabilities.md for ${row.row} succeeds on the current seeded stack for the frozen personas, with native HTTP/API and browser receiving on the same identities.
-
-Do not restart the walk until this repair lands. Implementation owners land on typing; this Goal walk rewalks the failing row after the repair.
-`,
-    { mode: 0o600 },
-  );
-  return path;
-}
-
 async function main(): Promise<void> {
   if (process.cwd() !== webRoot) {
     const child = Bun.spawn([process.execPath, import.meta.path, ...process.argv.slice(2)], {
@@ -1673,9 +1647,9 @@ async function main(): Promise<void> {
     });
     process.exit(await child.exited);
   }
-  const walkId = walkAcceptanceId(process.env);
-  if (!walkId)
-    throw new Error('The Content Goal walk runs on a walk stack whose brief lists native and browser acceptance');
+  const walkId = walkAcceptanceId(process.env, 'native');
+  if (!walkId || !walkAcceptanceId(process.env, 'browser'))
+    throw new Error('Use dev-stack.ts walk with native and browser acceptance');
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
   const bootstrapStarted = Date.now();
@@ -1715,7 +1689,7 @@ async function main(): Promise<void> {
     runCommand(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], seedEnv),
   );
   if (!(await Bun.file(seedResultPath).exists()))
-    throw new Error(`Content Goal walk has no seed result after exit ${seedCode}`);
+    throw new Error(`Content walk has no seed result after exit ${seedCode}`);
   const frontends = await startSeededFrontends();
   const stack = walkSiteOrigins();
   await waitUntilWalkReady({
@@ -1778,9 +1752,6 @@ async function main(): Promise<void> {
     const browser = await walkBrowser(context, rows);
     const summary = summarizeWalk(rows);
     const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
-    const briefs = (await Promise.all(rows.map((row) => writeRepairBrief(row, revision)))).filter(
-      (path): path is string => path !== null,
-    );
     const evidence = {
       sourceRevision: revision,
       seedExit: seedCode,
@@ -1802,11 +1773,10 @@ async function main(): Promise<void> {
       rows: rows.map((row) => ({ ...row, observed: publicFields(row.observed) })),
       summary,
       browser,
-      briefs,
     };
     await writeFile(join(evidenceDir, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 });
     console.log(
-      `content-goal-walk: ${summary.passing}/${summary.total} passing; slowest failure ${summary.slowestFailure ? `${summary.slowestFailure.row} ${summary.slowestFailure.durationMs}ms` : 'none'}`,
+      `seeded-content-walk: ${summary.passing}/${summary.total} passing; slowest failure ${summary.slowestFailure ? `${summary.slowestFailure.row} ${summary.slowestFailure.durationMs}ms` : 'none'}`,
     );
     if (summary.slowestFailure) process.exitCode = 1;
   } finally {

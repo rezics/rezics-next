@@ -1,5 +1,5 @@
 /**
- * Accounts Goal environment walk. Runs inside `dev-stack.ts walk` with native and browser
+ * Accounts journey walk. Runs inside `dev-stack.ts walk` with native and browser
  * acceptance. Extra personas use public signup. Catalogue seed is omitted: these journeys
  * do not consume catalogue identities except J11, which records that gap. Website Kernel
  * bearers use the zero-scope login client then OAuth. Auth page-operation and management
@@ -29,18 +29,16 @@ const AUTH_MANAGEMENT_SCOPES = {
 const WEBSITE_CLIENT_ID = 'rezics-website';
 const WEBSITE_AUDIENCE = 'https://api.rezics.test';
 const GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';
-const CAPABILITIES = 'docs/areas/accounts.capabilities.md';
-const JOURNEY_HEADING = '## First-public journeys';
 
 // Reuse the original native persona and request path in the focused acceptance probe.
 export { GLOBAL_CONTEXT, asId, kernel, originalJ04, origins, parseEnv, resolveFollowTarget, signup, websiteToken };
 
 export const JOURNEYS = [
-  { id: 'J01', journey: 'signup → callback → authenticated Home', owner: 'Auth c883' },
-  { id: 'J02', journey: 'sign in → refresh/session review → sign out', owner: 'Auth c883' },
-  { id: 'J03', journey: 'recover access → sign in → old credential/session loses authority', owner: 'Auth c883' },
-  { id: 'J04', journey: 'security → fresh step-up → manage and revoke credentials/tokens', owner: 'Auth c883' },
-  { id: 'J05', journey: 'own profile → edit/save → independent public readback', owner: 'Identity 4ff' },
+  { id: 'J01', journey: 'signup → callback → authenticated Home', owner: 'Auth' },
+  { id: 'J02', journey: 'sign in → refresh/session review → sign out', owner: 'Auth' },
+  { id: 'J03', journey: 'recover access → sign in → old credential/session loses authority', owner: 'Auth' },
+  { id: 'J04', journey: 'security → fresh step-up → manage and revoke credentials/tokens', owner: 'Auth' },
+  { id: 'J05', journey: 'own profile → edit/save → independent public readback', owner: 'Identity' },
   { id: 'J06', journey: 'accounts → create organization → manage memberships/roles', owner: 'Accounts' },
   { id: 'J07', journey: 'managed organization → transfer control → new owner manages it', owner: 'Accounts' },
   { id: 'J08', journey: 'managed account → rename → new address works/old address retires', owner: 'Accounts' },
@@ -52,17 +50,17 @@ export const JOURNEYS = [
   {
     id: 'J10',
     journey: 'consent → grant requested authority → revoke → next operation reflects it',
-    owner: 'Auth c883',
+    owner: 'Auth',
   },
   {
     id: 'J11',
     journey: 'account verification → verify/unverify address → independent publication readback',
-    owner: 'Identity 4ff',
+    owner: 'Identity',
   },
   {
     id: 'J12',
     journey: 'public person/organization/agent page → identity without private data',
-    owner: 'Identity 4ff',
+    owner: 'Identity',
   },
   {
     id: 'J13',
@@ -77,17 +75,17 @@ export const JOURNEYS = [
   {
     id: 'J15',
     journey: 'Realm/Space → join → protected read → leave → next read reflects authority',
-    owner: 'Authority 89',
+    owner: 'Authority',
   },
   {
     id: 'J16',
     journey: 'membership management → ban/revoke → affected reads change before cleanup; authorized readmission works',
-    owner: 'Authority 89',
+    owner: 'Authority',
   },
   {
     id: 'J17',
     journey: 'Settings → per-kind preference save/reopen → actual notice send-time eligibility',
-    owner: 'Preferences 4776',
+    owner: 'Preferences',
   },
   {
     id: 'J18',
@@ -97,7 +95,7 @@ export const JOURNEYS = [
   {
     id: 'J19',
     journey: 'operator grants → open/revoke product capability → viewer operation discovery and actual access agree',
-    owner: 'Authority 89',
+    owner: 'Authority',
   },
 ] as const;
 
@@ -161,40 +159,6 @@ function requestedWebsiteScopes(configured: string): string {
   return [...new Set(['openid', 'offline_access', ...configured.split(/\s+/).filter(Boolean)])].join(' ');
 }
 
-export function parseJourneyTable(markdown: string): JourneyRow[] {
-  const heading = markdown.indexOf(JOURNEY_HEADING);
-  if (heading < 0) throw new Error('First-public journeys heading is missing');
-  const next = markdown.indexOf('\n## ', heading + JOURNEY_HEADING.length);
-  const section = markdown.slice(heading, next < 0 ? markdown.length : next);
-  const rows: JourneyRow[] = [];
-  for (const line of section.split('\n')) {
-    if (!line.startsWith('| J')) continue;
-    const cells = line
-      .split('|')
-      .slice(1, -1)
-      .map((cell) => cell.trim());
-    if (cells.length < 11) throw new Error(`journey row is short: ${line}`);
-    const id = cells[0] as JourneyId;
-    if (!JOURNEYS.some((journey) => journey.id === id)) throw new Error(`unknown journey ${id}`);
-    const result = cells[2] as JourneyResult;
-    if (result !== 'PASS' && result !== 'FAIL' && result !== 'unobserved') throw new Error(`${id} result is ${result}`);
-    rows.push({
-      id,
-      journey: cells[1]!,
-      result,
-      reached: cells[3]!,
-      revision: cells[4]!,
-      observedAt: cells[5]!,
-      elapsed: cells[6]!,
-      cause: cells[7]!,
-      owner: cells[8]!,
-      persona: cells[9]!,
-      evidence: cells[10]!,
-    });
-  }
-  return rows;
-}
-
 function cell(value: string): string {
   return value.replaceAll('|', '/').replaceAll('\n', ' ').slice(0, 280);
 }
@@ -211,13 +175,10 @@ export function renderJourneyTable(rows: JourneyRow[]): string {
   return [...header, ...body].join('\n');
 }
 
-const CENSUS_MARKER = ' The table-shape check does not start Storybook.';
-
 export function renderWalkCensus(
   rows: JourneyRow[],
   sourceRevision: string,
   observedAt: string,
-  nextHourly: string,
   deferFrontends = process.env.REZICS_WALK_DEFER_FRONTENDS === '1',
 ): string {
   const passing = rows.filter((row) => row.result === 'PASS');
@@ -226,54 +187,18 @@ export function renderWalkCensus(
   const passList = passing.map((row) => row.id).join(', ') || 'none';
   const slowestText = slowest ? `${slowest.id} ${slowest.elapsed} ${cell(slowest.cause).slice(0, 120)}` : 'none';
   const observed = observedAt.replace(/\.\d+Z$/, 'Z');
-  return `Round ${observed} on \`${sourceRevision}\` with \`REZICS_WALK_DEFER_FRONTENDS=${deferFrontends ? '1' : '0'}\`: ${passing.length}/19 PASS (${passList}). Slowest FAIL ${slowestText}. Next hourly due ${nextHourly}.`;
+  return `Round ${observed} on \`${sourceRevision}\` with \`REZICS_WALK_DEFER_FRONTENDS=${deferFrontends ? '1' : '0'}\`: ${passing.length}/${JOURNEYS.length} PASS (${passList}). Slowest FAIL ${slowestText}.`;
 }
 
-export function replaceWalkCensus(markdown: string, sentence: string): string {
-  const heading = markdown.indexOf(JOURNEY_HEADING);
-  const from = heading < 0 ? 0 : heading;
-  const relative = markdown.slice(from).search(/Round \d{4}-\d{2}-\d{2}T/);
-  const roundAt = relative < 0 ? -1 : from + relative;
-  const markerAt = markdown.indexOf(CENSUS_MARKER, roundAt);
-  if (roundAt < 0 || markerAt < 0) throw new Error('Walk census sentence is missing');
-  return `${markdown.slice(0, roundAt)}${sentence}${markdown.slice(markerAt)}`;
-}
-
-export async function writeJourneyTable(
-  rows: JourneyRow[],
-  markdownPath = join(root, CAPABILITIES),
-  census?: { revision: string; observedAt: string; nextHourly: string },
-): Promise<void> {
-  const markdown = await readFile(markdownPath, 'utf8');
-  const heading = markdown.indexOf(JOURNEY_HEADING);
-  if (heading < 0) throw new Error('First-public journeys heading is missing');
-  const tableStart = markdown.indexOf('\n| ID |', heading);
-  const tableLine = markdown.indexOf('\n| J01 ', heading);
-  const start = tableStart >= 0 ? tableStart + 1 : tableLine + 1;
-  if (start <= 0) throw new Error('First-public journeys table is missing');
-  let end = start;
-  const lines = markdown.slice(start).split('\n');
-  let consumed = 0;
-  for (const line of lines) {
-    if (line.startsWith('|')) consumed += line.length + 1;
-    else break;
-  }
-  end = start + consumed;
-  if (markdown.slice(end - 1, end) === '\n') end -= 1;
-  const tableOutput = `${markdown.slice(0, start)}${renderJourneyTable(rows)}${markdown.slice(end)}`;
-  let output = tableOutput;
-  if (census) {
-    try {
-      output = replaceWalkCensus(
-        tableOutput,
-        renderWalkCensus(rows, census.revision, census.observedAt, census.nextHourly),
-      );
-    } catch (error) {
-      console.error(`accounts-goal-walk: ${error instanceof Error ? error.message : String(error)}`);
-      output = tableOutput;
-    }
-  }
-  await writeFile(markdownPath, output);
+async function writeJourneyTable(rows: JourneyRow[], revision: string, observedAt: string) {
+  const summary = renderWalkCensus(rows, revision, observedAt);
+  await writeFile(
+    join(evidenceDir, 'journeys.md'),
+    `# Accounts journeys\n\n${summary}\n\n${renderJourneyTable(rows)}\n`,
+    {
+      mode: 0o600,
+    },
+  );
 }
 
 /** A launcher failure has no seeded persona and must never reuse last round's product result. */
@@ -310,12 +235,11 @@ export function finishUnobservedJourneys(
 
 /** Own only the supported stack command; its existing signal/cleanup handling owns stack resources. */
 async function launchWalk(): Promise<number> {
-  if (!walkAcceptanceId(process.env))
+  if (!walkAcceptanceId(process.env, 'native') || !walkAcceptanceId(process.env, 'browser'))
     throw new Error('Use dev-stack.ts walk with native and browser acceptance');
   const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
   const started = Date.now();
   const observedAt = new Date(started).toISOString();
-  const nextHourly = new Date(started + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z');
   const rows: JourneyRow[] = JOURNEYS.map((journey) => ({
     ...journey,
     result: 'unobserved',
@@ -332,7 +256,7 @@ async function launchWalk(): Promise<number> {
   await writeFile(resultFile, `${JSON.stringify({ evidence: { revision, observedAt }, rows }, null, 2)}\n`, {
     mode: 0o600,
   });
-  await writeJourneyTable(rows, join(root, CAPABILITIES), { revision, observedAt, nextHourly });
+  await writeJourneyTable(rows, revision, observedAt);
   const log = await open(join(evidenceDir, 'launcher.log'), 'w', 0o600);
   let exitCode: number;
   try {
@@ -343,7 +267,7 @@ async function launchWalk(): Promise<number> {
         'walk',
         '--',
         process.execPath,
-        'apps/web/scripts/accounts-goal-walk.ts',
+        'apps/web/scripts/accounts-journey-walk.ts',
       ],
       { cwd: root, env: process.env, stdin: 'ignore', stdout: log.fd, stderr: log.fd },
     );
@@ -366,9 +290,9 @@ async function launchWalk(): Promise<number> {
   const finishedAt = new Date().toISOString();
   const finishedRows = finishUnobservedJourneys(recorded.rows, diagnostic, exitCode, finishedAt, Date.now() - started);
   await writeFile(resultFile, `${JSON.stringify({ ...recorded, rows: finishedRows }, null, 2)}\n`, { mode: 0o600 });
-  await writeJourneyTable(finishedRows, join(root, CAPABILITIES), { revision, observedAt: finishedAt, nextHourly });
-  console.log(renderWalkCensus(finishedRows, revision, finishedAt, nextHourly));
-  return exitCode;
+  await writeJourneyTable(finishedRows, revision, finishedAt);
+  console.log(renderWalkCensus(finishedRows, revision, finishedAt));
+  return exitCode || (finishedRows.some((row) => row.result !== 'PASS') ? 1 : 0);
 }
 
 function origin(variable: string, fallback: string): string {
@@ -869,7 +793,7 @@ export async function fillPasswordSignIn(page: import('playwright').Page, email:
 
 /** API-only evidence never updates the complete census or the visual owner's output. */
 export const API_CAPTURE_JOURNEYS = ['J03', 'J04', 'J10'] as const;
-export const API_CAPTURE_DIRECTORY = '.temp/goal/accounts/post-seed-api-capture';
+export const API_CAPTURE_DIRECTORY = '.temp/accounts/post-seed-api-capture';
 type CaptureId = (typeof API_CAPTURE_JOURNEYS)[number];
 
 export function selectApiCaptureJourneys(argv: readonly string[]): readonly CaptureId[] {
@@ -1304,7 +1228,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && process.argv.
 }
 
 if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv.includes('--launch')) {
-  if (!walkAcceptanceId(process.env))
+  if (!walkAcceptanceId(process.env, 'native') || !walkAcceptanceId(process.env, 'browser'))
     throw new Error('Use dev-stack.ts walk with native and browser acceptance');
 
   const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
@@ -1342,7 +1266,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
 
   function note(step: string) {
     (evidence.sequence as string[]).push(step);
-    console.log(`accounts-goal-walk: ${step}`);
+    console.log(`accounts-journey-walk: ${step}`);
   }
 
   function mark(
@@ -1386,11 +1310,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
         mode: 0o600,
       },
     );
-    await writeJourneyTable([...rows.values()], join(root, CAPABILITIES), {
-      revision: sourceRevision,
-      observedAt: new Date().toISOString(),
-      nextHourly: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
-    });
+    await writeJourneyTable([...rows.values()], sourceRevision, new Date().toISOString());
   }
 
   async function runJourney(id: JourneyId, reached: string, body: () => Promise<string | void>) {
@@ -1551,7 +1471,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
       const token = await websiteToken(stack, person, bindings, keys.website);
       const patched = await kernel(stack, 'PATCH', `/v1/accounts/${token.session.accountId}`, {
         bearer: token.bearer,
-        body: { displayName: 'Walk profile', biography: 'Goal walk biography' },
+        body: { displayName: 'Walk profile', biography: 'Accounts walk biography' },
       });
       requireStatus(patched, 'profile save', 200);
       const publicRead = requireStatus(
@@ -1775,7 +1695,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
         bearer: token.bearer,
         body: {
           subject: GLOBAL_CONTEXT,
-          statement: 'Goal walk verification of the Global Context address.',
+          statement: 'Accounts walk verification of the Global Context address.',
           links: [],
         },
       });
@@ -1861,7 +1781,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
         bearer: ownerToken.bearer,
         body: {
           title: 'Accounts walk Realm',
-          summary: 'Goal walk protected reads',
+          summary: 'Accounts walk protected reads',
           visibility: 'protected',
           contextId: GLOBAL_CONTEXT,
         },
@@ -1906,7 +1826,7 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
       );
       const ban = await kernel(stack, 'PUT', `/v1/realms/${realmId}/bans/${banned.accountId}`, {
         bearer: website.bearer,
-        body: { reason: 'Goal walk ban' },
+        body: { reason: 'Accounts walk ban' },
       });
       if (![200, 201, 202].includes(ban.status)) throw new Error(`ban HTTP ${ban.status}: ${summarize(ban.value)}`);
       const hidden = await kernel(stack, 'GET', `/v1/realms/${realmId}/members/me`, { bearer: memberToken.bearer });
@@ -2166,13 +2086,9 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
   } finally {
     if ([...rows.values()].some((row) => row.result === 'unobserved'))
       await failRemaining('walk ended before every journey ran', 'walk ended');
-    const passing = [...rows.values()].filter((row) => row.result === 'PASS').length;
-    const failing = [...rows.values()].filter((row) => row.result === 'FAIL');
-    const slowest = [...failing].sort((left, right) => parseInt(right.elapsed, 10) - parseInt(left.elapsed, 10))[0];
-    const nextHourly = new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z');
-    console.log(
-      `accounts-goal-walk: ${passing}/19 passing; slowest failing ${slowest ? `${slowest.id} ${slowest.elapsed} ${slowest.cause}` : 'none'}; next hourly due ${nextHourly}`,
-    );
+    const finalRows = [...rows.values()];
+    console.log(renderWalkCensus(finalRows, sourceRevision, new Date().toISOString()));
+    if (finalRows.some((row) => row.result !== 'PASS')) process.exitCode = 1;
     await persist();
   }
 }

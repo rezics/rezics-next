@@ -40,7 +40,7 @@ test('seeded walk and dump-fetch commands restore the host dump cache; ordinary 
       'walk',
       '--',
       'bun',
-      'apps/web/scripts/seeded-content-goal-walk.ts',
+      'apps/web/scripts/seeded-content-walk.ts',
     ]),
   ).toBe(true);
   expect(

@@ -25,7 +25,7 @@ type State = {
 
 const root = resolve(import.meta.dir, '../../..');
 const app = resolve(import.meta.dir, '..');
-const evidenceDirectory = resolve(root, '.temp/goal/performance/evidence/inbox-current-dev');
+const evidenceDirectory = resolve(root, '.temp/performance-walk/evidence/inbox-current-dev');
 const captureDirectory = join(evidenceDirectory, 'captures');
 const manifestPath = join(evidenceDirectory, 'manifest.json');
 const contractHash = '03ab88770d75965d46300530bd93e0012dc24d36c7749517888e0e4a1b431a65';

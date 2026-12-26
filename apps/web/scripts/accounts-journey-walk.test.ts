@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { exportJWK, generateKeyPair, jwtVerify } from 'jose';
-import { collectApiCapture, originalJ04, originalJ10, revokeWebsiteRefresh } from './accounts-goal-walk.ts';
+import { collectApiCapture, originalJ04, originalJ10, revokeWebsiteRefresh } from './accounts-journey-walk.ts';
 
 const stack = {
   issuer: 'https://issuer.example.test',
