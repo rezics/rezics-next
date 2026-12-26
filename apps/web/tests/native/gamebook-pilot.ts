@@ -15,18 +15,8 @@ import type { NativeWebStack } from './stack.ts';
 type Revision = { revisionId: string; gamebookEntryId?: string };
 type Selection = { scene: StormScene; language: StormLanguage; edition: 1 | 2 };
 
-/** Supply the manuscript through Studio's native author commands after creating the empty Book.
- * Every chapter body and placement belongs to this run's home route. No preloaded publication. */
-export async function writePilot(stack: NativeWebStack, catalogueId: string) {
-  const path = '/v1/hostedCatalogues/' + catalogueId;
-  const documents = '/v1/manuscripts/' + catalogueId + '/documents';
-  const addresses = new Map<StormScene, string>();
-  for (const scene of stormScenes) addresses.set(scene, await hostedOccurrenceId(catalogueId, crypto.randomUUID()));
-  const occurrence = (scene: StormScene) => addresses.get(scene)!;
-  const gamebookEntryId = occurrence('quay');
-  const occurrenceIds = stormScenes.map(occurrence);
-
-  async function command<T>(endpoint: string, input: unknown, status = 200, revision?: string): Promise<T> {
+export function authorCommand(stack: NativeWebStack) {
+  return async function command<T>(endpoint: string, input: unknown, status = 200, revision?: string): Promise<T> {
     const response = await stack.kernel(
       endpoint,
       {
@@ -43,7 +33,21 @@ export async function writePilot(stack: NativeWebStack, catalogueId: string) {
     const result = (await response.json()) as { code?: string };
     expect(response.status, endpoint + ' ' + (result.code ?? '')).toBe(status);
     return result as T;
-  }
+  };
+}
+
+/** Supply the manuscript through Studio's native author commands after creating the empty Book.
+ * Every chapter body and placement belongs to this run's home route. No preloaded publication. */
+export async function writePilot(stack: NativeWebStack, catalogueId: string) {
+  const path = '/v1/hostedCatalogues/' + catalogueId;
+  const documents = '/v1/manuscripts/' + catalogueId + '/documents';
+  const addresses = new Map<StormScene, string>();
+  for (const scene of stormScenes) addresses.set(scene, await hostedOccurrenceId(catalogueId, crypto.randomUUID()));
+  const occurrence = (scene: StormScene) => addresses.get(scene)!;
+  const gamebookEntryId = occurrence('quay');
+  const occurrenceIds = stormScenes.map(occurrence);
+
+  const command = authorCommand(stack);
   async function read(published: boolean) {
     const response = await stack.kernel(
       path + (published ? '' : '?kind=structure'),

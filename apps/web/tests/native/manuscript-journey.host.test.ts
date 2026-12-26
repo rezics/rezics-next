@@ -11,6 +11,7 @@ import { checkPublicLink, resumeChapter } from './manuscript-journey-reader.ts';
 import { bundledWebFixtureTimeoutMs } from './stack.ts';
 import { reviewPilot, writePilot } from './gamebook-pilot.ts';
 import { readAcrossDevices } from './gamebook-devices.ts';
+import { compareEditions } from './gamebook-scale.ts';
 
 // The manuscript journey keeps three distinct decisions observable in the mounted Studio.
 // Saving a document leaves the outline alone. Placing a version leaves the release alone.
@@ -325,6 +326,24 @@ nativeTest(
       const first = await pilot.read(true);
       expect(first.gamebookEntryId).toBe(pilot.gamebookEntryId);
       await readAcrossDevices(fixture, catalogueId, pilot, first.revisionId);
+    } finally {
+      await author.context.close();
+    }
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'Gamebook V1 opens a thousand chapters and a long story without downloading either collection',
+  720_000,
+  async () => {
+    const { auth } = fixture;
+    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+    const page = author.continueOnPage();
+    try {
+      const { opening } = await createBook(page, 'The night timetable');
+      await publishOpening(page, opening.catalogueId);
+      await compareEditions(fixture, opening.catalogueId);
     } finally {
       await author.context.close();
     }
