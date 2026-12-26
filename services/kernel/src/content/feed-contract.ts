@@ -189,6 +189,7 @@ function feedSubjectSummary() {
 export type FeedContentSummary = {
   photos?: readonly FeedPostPhoto[];
   author?: FeedAuthor;
+  publishedByDelegate?: true;
   excerpt?: string;
   reviewContext?: FeedReviewContext;
   conversationActivity?: FeedConversationActivity;
@@ -239,6 +240,7 @@ function contentSummaryFields() {
   return memoizedValue(contentSummaryFields, () => ({
     photos: feedPhotos(),
     author: t.Optional(FeedAuthorSchema),
+    publishedByDelegate: t.Optional(t.Literal(true)),
     excerpt: t.Optional(t.String({ maxLength: 160 })),
     reviewContext: t.Optional(FeedReviewContextSchema),
     conversationActivity: t.Optional(conversationActivity),

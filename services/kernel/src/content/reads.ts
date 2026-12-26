@@ -260,6 +260,7 @@ export type NativePostMetadata = Readonly<{
   threadId: string;
   revisionId: string;
   authorId: string;
+  publishedByDelegate?: true;
   createdAt: string;
   isReply: boolean;
   licence: string;
@@ -290,6 +291,7 @@ type Row = {
   board_id: string | null;
   parent_id: string | null;
   author_id: string | null;
+  published_by_delegate?: boolean;
   head_id: string | null;
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
@@ -298,8 +300,8 @@ type Row = {
   vote_citation: StoredReviewCitations;
   translations?: AvailablePayload['translations'] | null;
   translation_body?: Buffer | null;
-  review_tag_ids?: string[];
-  platform_review_tag_ids?: string[];
+  review_tag_ids?: string[] | null;
+  platform_review_tag_ids?: string[] | null;
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -1734,6 +1736,7 @@ async function discloseSelectedThreads(
           id: thread.id,
           route: route(thread.id),
           authorId: thread.author_id!,
+          ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
           kind: thread.thread_kind!,
           ...(thread.question ? { question: true } : {}),
           ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
@@ -2280,6 +2283,7 @@ async function disclose(
         threadId,
         revisionId: revision.id,
         authorId: post.author_id!,
+        ...(post.published_by_delegate ? { publishedByDelegate: true } : {}),
         createdAt: post.created_at.toISOString(),
         isReply: post.parent_id !== null,
         licence: revision.licence,
@@ -2368,6 +2372,7 @@ async function disclose(
       id: thread.id,
       route: route(thread.id),
       authorId: thread.author_id!,
+      ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
       kind: thread.thread_kind!,
       ...(thread.question ? { question: true } : {}),
       ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
@@ -2608,6 +2613,7 @@ function itemView(
     threadId: post.thread_id!,
     route: route(post.id),
     authorId: post.author_id!,
+    ...(post.published_by_delegate ? { publishedByDelegate: true as const } : {}),
     parentId: post.parent_id,
     licence: revision.licence,
     subjectIds: revision.subject_ids,
@@ -4769,6 +4775,7 @@ export type NoticePostReference = Readonly<{ threadId: string; postId: string | 
 export type NoticePostContext = Readonly<{
   threadId: string;
   postId: string | null;
+  publishedByDelegate?: true;
   boardId: string;
   threadTitle: string | null;
   boardTitle: string | null;
@@ -5004,6 +5011,7 @@ async function readPostReferenceContexts<T>(
             const value = {
               threadId: thread.id,
               postId: post?.id ?? null,
+              ...((post ?? thread).published_by_delegate ? { publishedByDelegate: true as const } : {}),
               boardId: thread.board_id!,
               threadTitle: thread.title,
               boardTitle: null,
