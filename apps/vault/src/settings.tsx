@@ -276,7 +276,7 @@ export function Settings({
       </div>
       <ProtectionSwitch state={state} />
       {state.managed && <ManagedProtection state={state} />}
-      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings />}
+      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings state={state} />}
       {siteControls && <SiteExceptions state={state} />}
       {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
       <FormSection

@@ -4,8 +4,10 @@ import type { Meta } from '@storybook/react-vite';
 import { ProviderReview } from '../provider-review';
 import { previewClient } from './fixture';
 
-function Request({ save, update }: { save: boolean; update?: boolean }) {
-  const [client] = useState(() => previewClient(save || update ? 'identicalAccounts' : 'similar'));
+function Request({ save, update, locked }: { save: boolean; update?: boolean; locked?: boolean }) {
+  const [client] = useState(() =>
+    previewClient(locked ? 'pickerLocked' : save || update ? 'identicalAccounts' : 'similar'),
+  );
   const [result, done] = useState('');
   const [registered, setRegistered] = useState(false);
   const origin = 'https://mail.example.invalid';
@@ -27,7 +29,7 @@ function Request({ save, update }: { save: boolean; update?: boolean }) {
     );
   return (
     <ProviderReview
-      system={update}
+      system={locked || update}
       request={
         update
           ? { kind: 'save', origin, username: 'mina@example.invalid', password: 'fictional-replacement' }
@@ -61,3 +63,4 @@ export default { title: 'Items/Credential provider', component: Request } satisf
 export const RegisterPasskey = { args: { save: true } };
 export const FillPassword = { args: { save: false } };
 export const UpdatePassword = { args: { save: false, update: true } };
+export const VerifyOnDevice = { args: { save: true, locked: true } };

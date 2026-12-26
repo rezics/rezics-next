@@ -27,6 +27,16 @@ export const syncEntry = browserClient && location.hash === '#sync';
 
 export const accountIssuer = 'https://auth.rezics.com';
 
+export async function browserVerifier() {
+  if (!browserClient) return;
+  const proxy = chrome.webAuthenticationProxy as typeof chrome.webAuthenticationProxy & {
+    verifyDevice?: () => Promise<boolean>;
+  };
+  if (!proxy?.verifyDevice) return;
+  const { os } = await chrome.runtime.getPlatformInfo();
+  if (os === 'mac' || os === 'win') return () => proxy.verifyDevice!();
+}
+
 // The issuer retains the account cookie. No account session is copied to the
 // workspace or used as a substitute for a device grant.
 export async function readBrowserAccount(signal?: AbortSignal): Promise<string | null> {

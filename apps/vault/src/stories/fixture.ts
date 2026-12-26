@@ -61,6 +61,7 @@ export type Scenario =
   | 'managed'
   | 'welcome'
   | 'managedDevice'
+  | 'pickerLocked'
   | 'staged'
   | 'empty'
   | 'new';
@@ -731,6 +732,7 @@ function initial(scenario: Scenario): State {
     return state;
   }
   if (scenario === 'welcome') return { ...initial('new'), managed: true, selection: 'managed' };
+  if (scenario === 'pickerLocked') return { ...initial('managedDevice'), locked: true, archivePassword: true };
   if (scenario === 'managedDevice')
     return { ...initial('managed'), deviceLock: true, sessionLock: true, supportsDeviceLock: true };
   if (scenario === 'managed') {

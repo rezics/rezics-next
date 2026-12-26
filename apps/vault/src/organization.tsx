@@ -17,6 +17,7 @@ import { items, text } from './messages';
 import { writable } from './model';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useProfileDestination } from './vault-profile';
+import { Reference } from './references';
 
 const categories = {
   all: 'All types',
@@ -401,7 +402,8 @@ export function Organize({ view, row, scope, close }: { view: View; row: Entry; 
         }}
       >
         <p className="text-sm font-semibold wrap-anywhere">
-          <bdi>{row.value.title}</bdi> · <bdi>{row.value.username || row.item.slice(0, 8)}</bdi>
+          <bdi>{row.value.title}</bdi> ·{' '}
+          {row.value.username ? <bdi>{row.value.username}</bdi> : <Reference label={items.id} value={row.item} />}
         </p>
         {scope === 'personal' && (
           <Check checked={favorite} change={setFavorite}>

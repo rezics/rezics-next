@@ -5,9 +5,11 @@ For account vaults, sign in to REZICS. On supported Android and Apple installati
 system picker uses your screen lock while you remain signed in. Disconnecting removes that
 temporary binding unless you explicitly enrolled offline device unlock. In REZICS Browser
 on Windows or macOS, **Verify on this device** checks your screen lock and matching Account
-session. An existing device binding takes priority. If neither is available, set up device
-unlock or a backup password in Vault. Independent profiles use their own device lock or
-master password. Every request needs fresh verification.
+session. An existing device binding takes priority. If the device check is unavailable,
+choose **Use backup password** or **Use master password** when one is configured.
+On Linux, set a backup password for account vaults under **Protection on this device**
+before opting in. Independent profiles use their own device lock or master password.
+Every request needs fresh verification.
 
 ## Choose a provider
 

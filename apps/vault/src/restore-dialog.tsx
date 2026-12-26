@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { RestorePreview, RestoreRequest, View } from '@rezics/vault';
 import { discloses, relatedMethods } from '@rezics/vault/view';
 import { FormActions } from '@rezics/ui/form-layout';
@@ -8,6 +8,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { CancelPrompt, Failure, Prompt, useClient, useTask } from './ui';
 import { items, timeline, kinds } from './messages';
+import { choiceLabels, Reference } from './references';
+import { itemAddress } from './item-list';
 
 export const fieldNames = {
   title: items.title,
@@ -18,7 +20,22 @@ export const fieldNames = {
   secret: 'Password',
 };
 
-function audience(preview: RestorePreview) {
+function restoreLabels(view: View, preview: RestorePreview | undefined) {
+  if (!preview) return new Map<string, string>();
+  const current = new Map(view.heads.map((row) => [row.item, row.value]));
+  return choiceLabels(
+    [...preview.changes, ...preview.skipped],
+    (row) => row.item,
+    (row) => {
+      const value = current.get(row.item);
+      const kind = 'kind' in row ? row.kind : value?.kind;
+      const site = value && ['login', 'password', 'passkey', 'website'].includes(value.kind) && itemAddress(value);
+      return [row.title, kind && kinds[kind], value?.username, site].filter(Boolean).join(' · ');
+    },
+  );
+}
+
+function audience(preview: RestorePreview, names: Map<string, string>) {
   const receiving = new Map<string, string[]>();
   const standby = new Map<string, string[]>();
   for (const row of preview.changes) {
@@ -28,7 +45,7 @@ function audience(preview: RestorePreview) {
     ] as const) {
       for (const profile of profiles) {
         const labels = map.get(profile) ?? [];
-        labels.push(row.title + ' · ' + kinds[row.kind]);
+        labels.push(names.get(row.item)!);
         map.set(profile, labels);
       }
     }
@@ -36,8 +53,9 @@ function audience(preview: RestorePreview) {
   return { receiving, standby };
 }
 
-function Readers({ preview }: { preview: RestorePreview }) {
-  const { receiving, standby } = audience(preview);
+function Readers({ preview, names }: { preview: RestorePreview; names: Map<string, string> }) {
+  const { receiving, standby } = audience(preview, names);
+  const profiles = [...receiving.keys(), ...standby.keys()];
   return (
     <section className="grid min-w-0 gap-2">
       <h3 className="font-semibold">Who can read the restored values</h3>
@@ -51,11 +69,14 @@ function Readers({ preview }: { preview: RestorePreview }) {
               </p>
               {group.map(([id, titles]) => (
                 <div key={id} className="min-w-0 rounded-lg bg-muted p-3 text-sm">
-                  <bdi className="font-mono text-xs wrap-anywhere">{id}</bdi>
-                  <p className="mt-1 wrap-anywhere">
-                    {titles.slice(0, 3).join(', ')}
-                    {titles.length > 3 && ' and ' + (titles.length - 3) + ' more'}
-                  </p>
+                  Profile <Reference label="Recipient profile" value={id} peers={profiles} />
+                  <ul className="mt-1 max-h-44 space-y-1 overflow-auto wrap-anywhere">
+                    {titles.map((title, i) => (
+                      <li key={i}>
+                        <bdi>{title}</bdi>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>
@@ -120,6 +141,7 @@ export function RestoreDialog({
   const choice = whole ? { ...request, removeLater } : root ? { ...request, includeMethods } : request;
   const key = JSON.stringify(choice);
   const preview = loaded && JSON.stringify(loaded.preview.request) === key ? loaded.preview : undefined;
+  const names = useMemo(() => restoreLabels(view, preview), [view, preview]);
   const stale = !!loaded && checkpoint !== loaded.checkpoint;
   const shared = preview && discloses(preview);
   useEffect(() => {
@@ -195,9 +217,7 @@ export function RestoreDialog({
               <ul className="max-h-44 divide-y overflow-auto">
                 {preview.changes.map((row) => (
                   <li key={row.item} className="flex items-baseline justify-between gap-3 py-2">
-                    <bdi className="min-w-0 wrap-anywhere">
-                      {row.title} · {kinds[row.kind]}
-                    </bdi>
+                    <bdi className="min-w-0 wrap-anywhere">{names.get(row.item)}</bdi>
                     <span className="shrink-0 text-xs text-muted-foreground">{actions[row.action]}</span>
                   </li>
                 ))}
@@ -208,7 +228,7 @@ export function RestoreDialog({
                 <ul className="grid max-h-44 gap-2 overflow-auto text-sm">
                   {skipped.map((row) => (
                     <li key={row.item} className="wrap-anywhere">
-                      <bdi>{row.title}</bdi> ·{' '}
+                      <bdi>{names.get(row.item)}</bdi> ·{' '}
                       {row.reason === 'later'
                         ? request.mode === 'undo'
                           ? 'Edited again later'
@@ -231,7 +251,7 @@ export function RestoreDialog({
             )}
             {shared && (
               <>
-                <Readers preview={preview} />
+                <Readers preview={preview} names={names} />
                 <Label className="min-h-10 items-start leading-snug">
                   <Checkbox checked={share} disabled={pending || stale} onCheckedChange={(v) => confirm(v === true)} />
                   Share the restored values with the listed profiles

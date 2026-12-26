@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, KeyRound, Plus } from 'lucide-react';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ChoiceHint, Reference, searchPrefixes } from './references';
 import type { Client } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Brand, Failure, Field, useTask } from './ui';
-import { approve, choices, excluded, requestUser, type Choice, type CredentialRequest } from './provider';
+import {
+  approve,
+  choices,
+  excluded,
+  requestUser,
+  verificationOptions,
+  type Choice,
+  type CredentialRequest,
+} from './provider';
 import { blocked } from './site-exceptions';
 
 const actions = {
@@ -13,22 +23,33 @@ const actions = {
   password: 'Fill password',
 };
 
+function references(options: Choice[]) {
+  const vaults = identityPeers(
+    options,
+    (o) => o.vault,
+    (o) => [o.vaultName],
+  );
+  const items = identityPeers(
+    options.filter((o) => !!o.item),
+    (o) => o.item!,
+    (o) => [o.vaultName, o.title, o.username, !!o.update, !!o.shared],
+  );
+  return { vaults: searchPrefixes([...vaults.keys()]), items: searchPrefixes([...items.keys()]) };
+}
+
 function Account({
   choice,
   request,
-  options,
+  hints,
   detail = false,
 }: {
   choice: Choice;
   request: CredentialRequest;
-  options: Choice[];
+  hints: ReturnType<typeof references>;
   detail?: boolean;
 }) {
-  const ambiguous = options.some((o) => o.vault !== choice.vault && o.vaultName === choice.vaultName);
-  const duplicate = options.some(
-    (o) =>
-      o.item !== choice.item && o.vault === choice.vault && o.title === choice.title && o.username === choice.username,
-  );
+  const vault = hints.vaults.get(choice.vault);
+  const item = choice.item && hints.items.get(choice.item);
   const otherSite = choice.site && choice.site !== request.origin && request.kind === 'create';
   return (
     <span className="grid min-w-0 flex-1 gap-1 text-left whitespace-normal wrap-anywhere">
@@ -39,25 +60,24 @@ function Account({
         <bdi>{choice.vaultName}</bdi>
         {choice.shared ? ' · Shared' : ''}
         {choice.update ? ' · Update password' : request.kind === 'save' && !choice.creating ? ' · Add password' : ''}
-        {!detail && ambiguous && (
-          <>
-            {' '}
-            · Vault <bdi>{choice.vault.slice(0, 8)}</bdi>
-          </>
-        )}
-        {!detail && duplicate && choice.item && (
-          <>
-            {' '}
-            · Item <bdi>{choice.item.slice(0, 8)}</bdi>
-          </>
-        )}
       </span>
-      {detail && (ambiguous || duplicate) && (
-        <span className="text-xs text-muted-foreground">
-          Vault ID · {choice.vault}
-          {choice.item && <span className="block">Item ID · {choice.item}</span>}
-        </span>
-      )}
+      {(vault || item) &&
+        (detail ? (
+          <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+            {item && choice.item && (
+              <span>
+                Item <Reference label="Item" value={choice.item} prefixLength={item.length} />
+              </span>
+            )}
+            {vault && (
+              <span>
+                Vault <Reference label="Vault" value={choice.vault} prefixLength={vault.length} />
+              </span>
+            )}
+          </span>
+        ) : (
+          <ChoiceHint item={item} vault={vault} />
+        ))}
     </span>
   );
 }
@@ -74,8 +94,10 @@ type Props = {
 export function ProviderReview({ client, request, active, finish, system, verifyAccount }: Props) {
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [selected, select] = useState<string>();
+  const [passwordMode, setPasswordMode] = useState(false);
   const { run, pending, error, clearError } = useTask();
   const options = choices(state, request);
+  const hints = references(options);
   const choice = options.find((item) => item.key === selected);
   const title = useRef<HTMLHeadingElement>(null);
   const name = requestUser(request);
@@ -85,8 +107,9 @@ export function ProviderReview({ client, request, active, finish, system, verify
     title.current?.focus();
   }, [selected, state.locked]);
   const locked = state.locked;
-  const systemCheck = state.deviceLock || (!!verifyAccount && state.managed);
-  const ready = systemCheck || state.passwordProtected || (state.managed && state.archivePassword);
+  const { system: systemAvailable, password: passwordAvailable } = verificationOptions(state, !!verifyAccount);
+  const systemCheck = systemAvailable && (!passwordMode || !passwordAvailable);
+  const ready = systemAvailable || passwordAvailable;
   function unavailable() {
     if (state.delegation) return 'Open your own profile in Vault.';
     if (!state.profileId && !systemCheck) return 'Open Vault on this device first.';
@@ -147,8 +170,8 @@ export function ProviderReview({ client, request, active, finish, system, verify
             e.currentTarget.reset();
             run(async () => {
               if (!active()) throw Error('This request has expired.');
-              if (state.deviceLock) await client.unlockDevice();
-              else if (state.managed && verifyAccount) await verifyAccount();
+              if (systemCheck && state.deviceLock) await client.unlockDevice();
+              else if (systemCheck && state.managed && verifyAccount) await verifyAccount();
               else await client.unlock(password);
               if (!active()) finish();
             });
@@ -168,6 +191,23 @@ export function ProviderReview({ client, request, active, finish, system, verify
           <Button type="submit" disabled={pending}>
             {systemCheck ? 'Verify on this device' : 'Unlock Vault'}
           </Button>
+          {systemAvailable && passwordAvailable && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                clearError();
+                setPasswordMode(systemCheck);
+              }}
+            >
+              {systemCheck
+                ? state.managed
+                  ? 'Use backup password'
+                  : 'Use master password'
+                : 'Use device verification'}
+            </Button>
+          )}
         </form>
       ) : !choice ? (
         <section className="grid gap-3">
@@ -186,7 +226,7 @@ export function ProviderReview({ client, request, active, finish, system, verify
                     }}
                   >
                     <Icon aria-hidden />
-                    <Account request={request} options={options} choice={item} />
+                    <Account request={request} hints={hints} choice={item} />
                     <ChevronRight aria-hidden />
                   </Button>
                 </li>
@@ -197,7 +237,7 @@ export function ProviderReview({ client, request, active, finish, system, verify
       ) : (
         <section className="grid gap-4">
           <div className="border-y py-4">
-            <Account request={request} options={options} choice={choice} detail />
+            <Account request={request} hints={hints} choice={choice} detail />
           </div>
           <p>
             {request.kind === 'get'

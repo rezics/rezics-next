@@ -161,12 +161,14 @@ await fixture(async ({ browser, workspace, url }) => {
   await click(page, 'History');
 
   // Select by item, then choose the older of the two local commits even if the timestamps coincide.
-  const filter = page.locator('select').filter({ has: page.locator('option', { hasText: title }) });
+  await click(page, 'Filter commits');
+  const filter = field(page, 'Changes to item');
   const id = await filter.locator('option', { hasText: title }).getAttribute('value');
   await filter.selectOption(id);
-  const commits = page.locator('select').filter({ has: page.locator('option', { hasText: /^Local ·/ }) });
-  assert.equal(await commits.locator('option').count(), 2);
-  await commits.selectOption({ index: 1 });
+  const commits = page.getByRole('navigation', { name: 'Saved changes' }).getByRole('button', { name: /Local ·/ });
+  await commits.nth(1).waitFor();
+  assert.equal(await commits.count(), 2);
+  await commits.nth(1).click();
   const past = heading(page, 'At this commit').locator('..');
   const current = heading(page, 'Now').locator('..');
   const archived = await inspectVersion(past, original, now);

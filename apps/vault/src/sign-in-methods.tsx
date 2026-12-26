@@ -11,6 +11,7 @@ import { ManagePassword, type PasswordAction } from './login-password';
 import { access, items, kinds } from './messages';
 import { itemAudience, writable, type Groups } from './model';
 import { date, useClient, Value } from './ui';
+import { searchPrefixes } from './references';
 
 const methods = ['password', 'totp', 'recovery', 'api', 'ssh', 'certificate', 'key'] as const;
 type Method = (typeof methods)[number];
@@ -123,6 +124,7 @@ export function SignInMethods({
       : undefined;
   if (!children.length && !allowed) return null;
   const others = children.filter((row) => row !== primary);
+  const hints = searchPrefixes(others.map((row) => row.item));
   return (
     <section className="grid min-w-0 gap-3">
       <h3 className="font-semibold">Sign-in methods</h3>
@@ -167,7 +169,7 @@ export function SignInMethods({
                         access.readers(audience.readers),
                         audience.standby > 0 && access.standby(audience.standby),
                         duplicate && row.moment && date(row.moment.recorded),
-                        duplicate && row.item.slice(0, 8),
+                        duplicate && hints.get(row.item),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

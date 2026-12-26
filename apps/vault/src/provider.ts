@@ -15,6 +15,13 @@ export function requestUser(request: CredentialRequest) {
   if (request.kind === 'create') return request.user?.name;
 }
 
+export function verificationOptions(state: State, browserCheck: boolean) {
+  return {
+    system: state.deviceLock || (browserCheck && state.managed),
+    password: state.managed ? !!state.archivePassword : state.passwordProtected,
+  };
+}
+
 export type Choice = {
   key: string;
   vault: string;
