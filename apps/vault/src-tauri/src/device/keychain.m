@@ -27,7 +27,7 @@ int vault_platform_key(uintptr_t window, int operation, const char *identifier,
                 OSStatus status = SecItemDelete((__bridge CFDictionaryRef)query);
                 return status == errSecSuccess || status == errSecItemNotFound;
             }
-            if (operation == 1) {
+            if (operation == 1 || operation == 4) {
                 SecAccessControlRef control = SecAccessControlCreateWithFlags(
                     NULL, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                     kSecAccessControlUserPresence, NULL);
@@ -38,8 +38,10 @@ int vault_platform_key(uintptr_t window, int operation, const char *identifier,
                 if (SecRandomCopyBytes(kSecRandomDefault, 32, key.mutableBytes) != errSecSuccess) return 0;
                 item[(__bridge id)kSecValueData] = key;
                 OSStatus status = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+                if (status == errSecSuccess && operation == 4) [key getBytes:output length:32];
                 [key resetBytesInRange:NSMakeRange(0, 32)];
                 if (status != errSecSuccess) return 0;
+                if (operation == 4) return 1;
             }
             context.localizedReason = approval ? @"Authorize Vault device approval" : @"Unlock Vault";
             query[(__bridge id)kSecUseAuthenticationContext] = context;

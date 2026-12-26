@@ -11,7 +11,14 @@ import { choosePassword, sameProfile } from './password';
 import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
 import { platform, selectedScope, selectScope, type ProviderCommand } from './platform';
-import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
+import {
+  discardDevice,
+  prepareAccountLock,
+  protectDevice,
+  supportsDeviceLock,
+  unlockLocalDevice,
+  verifyDevice,
+} from './device-lock';
 import { backup, backupIssue, checkCopy, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk, type LocalCodes, type Rows } from './storage';
 import { AccountChanged, checkAccount, endpoint, path, Refused, Remote, synchronize } from './sync';
@@ -213,6 +220,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       profileId: profile?.id,
       profileName: unlocked && nickname?.sealed === store.state.profileName ? nickname?.name : undefined,
       deviceLock: !!store.state.deviceLock,
+      sessionLock: store.state.deviceLock?.session,
       supportsDeviceLock: deviceSupported,
       passwordProtected: !!profile?.wrappedKey,
       publicKey: profile?.publicKey,
@@ -376,6 +384,8 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     await render();
   }
   async function write(before: Disk, next: Disk, synced = false, append?: Append | Append[], codes?: LocalCodes) {
+    if (next.deviceLock?.session && (!next.ticket || next.deviceLock.installation !== next.device))
+      delete next.deviceLock;
     try {
       await store.put(before, next, synced, append, codes);
     } catch (e) {
@@ -384,6 +394,10 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       throw e;
     }
     channel?.postMessage('update');
+    // Remove only after the replacement is durable. A failed CAS might
+    // otherwise invalidate a session still held by the containing app.
+    if (before.deviceLock?.session && before.deviceLock.id !== next.deviceLock?.id)
+      await discardDevice(before.deviceLock).catch(() => {});
   }
   async function persist(before: Disk, next: Disk, append?: Append, codes?: LocalCodes) {
     await write(before, next, false, append, codes);
@@ -836,6 +850,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     const { server, account } = attempt.approved!;
     const entered = ++generation;
     let staged = source;
+    let prepared: Disk['deviceLock'];
     const valid = () => entered === generation && staged === store.state && attempt === pairing;
     try {
       const profile = await openManaged(host, server, account, source.profile, valid);
@@ -854,7 +869,13 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       }
       if (server.account) await checkAccount(server.account, server.controller.signal);
       if (!valid() || checkLock()) throw Error('Start sign-in again.');
+      if (!provider && isTauri() && deviceSupported && (!source.deviceLock || source.deviceLock.session)) {
+        prepared = await prepareAccountLock(host, source.device);
+        if (!valid() || checkLock()) throw Error('Start sign-in again.');
+        initial.deviceLock = prepared;
+      }
       await write(staged, initial, staged !== source);
+      prepared = undefined;
       if (entered !== generation || attempt !== pairing || store.state !== initial) throw Error('Vault locked.');
       pairing = undefined;
       unlocked = true;
@@ -863,6 +884,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       if (entered !== generation) throw Error('Vault locked.');
       watch(server);
     } catch (e) {
+      if (prepared && store.state.deviceLock?.id !== prepared.id) await discardDevice(prepared).catch(() => {});
       if (attempt === pairing) client.cancelLogin();
       if (entered === generation) await client.lock();
       if (e instanceof Refused && e.status === 423 && source === store.state) {
@@ -1177,7 +1199,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       await persist(source, fresh());
       if (source.organizationKey) await forgetDestruction(source.organizationKey, source.device).catch(() => {});
       if (personal) await forgetDestruction(personal.directory.destroyKey, source.device).catch(() => {});
-      if (source.deviceLock) await discardDevice(source.deviceLock).catch(() => {});
+      if (source.deviceLock && !source.deviceLock.session) await discardDevice(source.deviceLock).catch(() => {});
       observedSync = undefined;
       status = 'local';
       error = undefined;

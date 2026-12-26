@@ -60,6 +60,7 @@ export type Scenario =
   | 'approved'
   | 'managed'
   | 'welcome'
+  | 'managedDevice'
   | 'staged'
   | 'empty'
   | 'new';
@@ -730,6 +731,8 @@ function initial(scenario: Scenario): State {
     return state;
   }
   if (scenario === 'welcome') return { ...initial('new'), managed: true, selection: 'managed' };
+  if (scenario === 'managedDevice')
+    return { ...initial('managed'), deviceLock: true, sessionLock: true, supportsDeviceLock: true };
   if (scenario === 'managed') {
     const item = codeVaults('codes')[1]!;
     const id = profile.replace('-4000-', '-8000-');
@@ -1003,7 +1006,8 @@ export function previewClient(scenario: Scenario): Client {
       publish({ locked: false });
     },
     async useDeviceLock() {
-      return unavailable();
+      if (!state.managed || !state.supportsDeviceLock) return unavailable();
+      publish({ deviceLock: true, sessionLock: false });
     },
     async unlock() {
       publish({ locked: false });
@@ -1167,6 +1171,8 @@ export function previewClient(scenario: Scenario): Client {
     async disconnect() {
       publish({
         locked: true,
+        sessionLock: false,
+        deviceLock: state.deviceLock && !state.sessionLock,
         lastSync: undefined,
         devices: [],
         server: undefined,

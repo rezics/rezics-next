@@ -60,4 +60,8 @@ export const ExpiredWebsiteLogin: Story = {
 };
 
 export const ManagedVault: Story = { name: 'Account recovery', args: { scenario: 'managed', page: 'settings' } };
+export const SignedInDevice: Story = {
+  name: 'Account on a phone',
+  args: { scenario: 'managedDevice', page: 'settings' },
+};
 export const IndependentVault: Story = { name: 'Set up independent vaults', args: { scenario: 'staged' } };

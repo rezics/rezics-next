@@ -145,6 +145,7 @@ export type State = {
   locked: boolean;
   profileLocks?: number;
   deviceLock: boolean;
+  sessionLock?: boolean;
   supportsDeviceLock: boolean;
   passwordProtected: boolean;
   profileId?: string;

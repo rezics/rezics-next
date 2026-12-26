@@ -51,16 +51,18 @@ export function ManagedProtection({ state }: { state: State }) {
   return (
     <FormSection title="Protection on this device">
       <p className="text-sm">
-        {state.deviceLock
-          ? 'Device unlock is available offline.'
-          : state.archivePassword
-            ? 'Your backup password also opens this local copy offline.'
-            : 'Use a backup password to open this local copy and exported backups offline.'}
+        {state.sessionLock
+          ? 'Your screen lock opens this copy and verifies website requests while this device is signed in. Disconnecting removes this access.'
+          : state.deviceLock
+            ? 'Device unlock is available offline.'
+            : state.archivePassword
+              ? 'Your backup password also opens this local copy offline.'
+              : 'Use a backup password to open this local copy and exported backups offline.'}
       </p>
       <div className="flex flex-wrap gap-2">
-        {!state.deviceLock && state.supportsDeviceLock && (
+        {(!state.deviceLock || state.sessionLock) && state.supportsDeviceLock && (
           <Button variant="outline" disabled={pending} onClick={() => run(() => client.useDeviceLock('', ''))}>
-            Enable device unlock
+            {state.sessionLock ? 'Keep device unlock after disconnecting' : 'Enable device unlock'}
           </Button>
         )}
         <Button variant="outline" onClick={() => choose('backup')}>
