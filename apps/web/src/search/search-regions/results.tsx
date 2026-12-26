@@ -7,7 +7,7 @@ import { ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
 import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort } from '../sort.tsx';
-import { type LegacySearchPage } from '../discovery';
+import { type CatalogueSearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
 import { BookFamilyAction, bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
@@ -47,7 +47,7 @@ type ResultData = Pick<
 >;
 export type SearchResultsRegionProps = {
   query: string;
-  result?: LegacySearchPage | undefined;
+  result?: CatalogueSearchPage | undefined;
   locale: string;
   type?: string | undefined;
   selectedFacets: Record<string, string[]>;

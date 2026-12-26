@@ -232,7 +232,15 @@ const release: ReleaseSearchCard = {
   id: releaseId,
   type: 'bf:Instance',
   kind: 'bf:Instance',
-  base: { kindLabel: { value: 'Edition', language: 'en' } },
+  base: {
+    id: releaseId,
+    kind: 'bf:Instance',
+    kindLabel: { value: 'Edition', language: 'en' },
+    title: null,
+    image: null,
+    url: { id: releaseId, label: null },
+  },
+  matchEvidence: { state: 'unavailable' },
   labels: { en: 'The Quiet Harbours Atlas, illustrated edition' },
   summary: {
     id: releaseId,

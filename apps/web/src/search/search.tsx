@@ -195,7 +195,6 @@ const readKindsWithLocale = createServerFn({ method: 'GET' })
             fetch: { signal: requestContext.signal, cache: 'no-store' },
           }),
         requestContext.signal,
-        'subjects',
       );
       if (outcome.result?.kinds) {
         const { values, omitted, next } = outcome.result.kinds;

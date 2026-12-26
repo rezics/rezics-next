@@ -11,7 +11,6 @@ import {
 import { searchContextSource, searchReviewContext, validReviewContextBinding } from './review-context';
 import { isCalendarDate } from '@rezics/filter';
 import type { KernelClient } from '@rezics/client';
-import type { PublicCollectionDirectorySelection } from './contracts/collection-directory';
 import { GLOBAL, PUBLIC_RATING_SCALE, QUESTION } from '../features/pages/subject-ratings';
 import { readSearchPage } from './search-request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -25,7 +24,6 @@ type NativeHit = NativePage['subjects'][number];
 type NativeDiscoveryHit = Extract<NativeSearchResponse, { hits: unknown }>['hits'][number];
 type NativeWorkContext = NonNullable<Extract<NativeDiscoveryHit, { summary: { kind: 'subject' } }>['workContext']>;
 
-// Keep the opt-in envelope separate from the generated Subject compatibility response.
 // Validate unknown wire data before allowing it to reach the page.
 const textMap = v.record(v.string(), v.string());
 const cover = v.object({
@@ -44,23 +42,36 @@ const cover = v.object({
     }),
   ),
 });
+const publicCover = v.object({
+  ...cover.entries,
+  credit: v.object({
+    rightsHolder: v.string(),
+    via: v.object({ name: v.string(), url: v.string() }),
+    license: v.string(),
+    obligations: v.array(v.string()),
+  }),
+});
+const label = v.object({ value: v.string(), language: v.string() });
+export const catalogueBase: v.GenericSchema<NativeHit['base']> = v.object({
+  id: v.string(),
+  kind: v.string(),
+  kindLabel: label,
+  title: v.nullable(label),
+  image: v.nullable(
+    v.object({
+      ...publicCover.entries,
+      aspect: v.object({ width: v.number(), height: v.number() }),
+    }),
+  ),
+  url: v.object({ id: v.string(), label: v.nullable(label) }),
+});
 const subjectSummary: v.GenericSchema<NonNullable<NativeHit['summary']>> = v.object({
   id: v.string(),
   type: v.string(),
   types: v.array(v.string()),
-  label: v.nullable(v.object({ value: v.string(), language: v.string() })),
+  label: v.nullable(label),
   creativeWork: v.boolean(),
-  cover: v.nullable(
-    v.object({
-      ...cover.entries,
-      credit: v.object({
-        rightsHolder: v.string(),
-        via: v.object({ name: v.string(), url: v.string() }),
-        license: v.string(),
-        obligations: v.array(v.string()),
-      }),
-    }),
-  ),
+  cover: v.nullable(publicCover),
 });
 const accountSummary = v.strictObject({
   context: v.exactOptional(accountContext),
@@ -133,13 +144,26 @@ const characterPersonContexts = v.strictObject({ credits: contextList, appearanc
 // The HTTP route owns full wire validation. Keep its released generated union here and
 // separately admit the optional capability against the matching Subject row.
 const workContext: v.GenericSchema<NativeWorkContext> = v.custom<NativeWorkContext>(isWorkContextShape);
-const legacyHit = v.object({
-  id: v.string(),
-  type: v.string(),
-  summary: v.nullable(subjectSummary),
-  ...catalogueFields,
-  labels: textMap,
-});
+const catalogueCard = v.pipe(
+  v.object({
+    id: v.string(),
+    type: v.string(),
+    summary: v.nullable(subjectSummary),
+    ...catalogueFields,
+    labels: textMap,
+    matchEvidence: v.optional(matchEvidenceSchema, { state: 'unavailable' }),
+  }),
+  v.check(
+    ({ id, type, summary, matchEvidence }) =>
+      (summary === null || (summary.id === id && summary.type === type)) && currentEvidenceMatches(matchEvidence, id),
+  ),
+);
+
+export function parseCatalogueCard(value: unknown) {
+  const parsed = v.safeParse(catalogueCard, value);
+  return parsed.success ? parsed.output : undefined;
+}
+
 const freshness = v.optional(
   v.fallback(
     v.strictObject({
@@ -172,8 +196,8 @@ const emptyRecovery = v.strictObject({
   ),
   actions: v.pipe(v.array(emptyRecoveryAction), v.maxLength(8)),
 });
-const legacyPage = v.object({
-  subjects: v.pipe(v.array(legacyHit), v.maxLength(100)),
+const cataloguePage = v.object({
+  subjects: v.pipe(v.array(catalogueCard), v.maxLength(100)),
   next: v.nullable(v.string()),
   as_of: v.string(),
   freshness,
@@ -444,7 +468,7 @@ const page = v.object({
 
 export type DiscoveryPage = v.InferOutput<typeof page>;
 export type EmptyRecovery = NonNullable<DiscoveryPage['emptyRecovery']>;
-export type LegacySearchPage = v.InferOutput<typeof legacyPage> & { kinds?: DiscoveryKinds };
+export type CatalogueSearchPage = v.InferOutput<typeof cataloguePage> & { kinds?: DiscoveryKinds };
 export type DiscoveryKinds = v.InferOutput<typeof kinds>;
 export type DiscoveryHit = DiscoveryPage['hits'][number];
 export type DiscoveryCreditMatch = v.InferOutput<typeof creditMatch>;
@@ -462,13 +486,6 @@ export type DiscoveryRequest = Parameters<KernelClient['subjects']['$search']['p
   representation: 'discovery-v1';
   languages: string[];
   spoilerThreshold?: 0 | 1 | 2;
-  descriptions?: boolean;
-  properties?: string[];
-  kindPage?: { limit: number; cursor?: string; metadataOnly?: true };
-  kindCountLeaf?: number;
-  textField?: 'credited_creator';
-  creditQualifiers?: { property: string; value: string }[];
-  collectionDirectory?: Omit<PublicCollectionDirectorySelection, 'order'> & { order: 'recent' | 'popular' };
 };
 export type DiscoveryState =
   | {
@@ -490,7 +507,7 @@ export function discoveryKey(hit: DiscoveryHit): string {
   return JSON.stringify([owner, kind, route, id]);
 }
 
-function normalizeMissingEvidence(value: unknown, legacySubjects = false): unknown {
+function normalizeMissingEvidence(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const pageValue = value as Record<string, unknown>;
   const normalizeHit = (raw: unknown) => {
@@ -498,11 +515,10 @@ function normalizeMissingEvidence(value: unknown, legacySubjects = false): unkno
     const hit = raw as Record<string, unknown>;
     if (hit.matchEvidence !== undefined) return hit;
     const summary = hit.summary as { kind?: unknown } | null | undefined;
-    const semantic = legacySubjects || summary?.kind === 'subject';
+    const semantic = summary?.kind === 'subject';
     return { ...hit, matchEvidence: semantic ? { state: 'unavailable' } : { state: 'unsupported' } };
   };
   if (Array.isArray(pageValue.hits)) return { ...pageValue, hits: pageValue.hits.map(normalizeHit) };
-  if (Array.isArray(pageValue.subjects)) return { ...pageValue, subjects: pageValue.subjects.map(normalizeHit) };
   return value;
 }
 
@@ -710,9 +726,9 @@ function validKinds(value: DiscoveryKinds): boolean {
 
 /**
  * Preserve native order and nullable summaries. Incoherent evidence or repeated rendered keys
- * make the whole legacy page unavailable without synthesizing or fetching replacement rows.
+ * make the whole catalogue page unavailable without synthesizing or fetching replacement rows.
  */
-export function parseLegacySearchPage(value: unknown): LegacySearchPage | undefined {
+export function parseCatalogueSearchPage(value: unknown): CatalogueSearchPage | undefined {
   let directory: DiscoveryKinds | undefined;
   if (value !== null && typeof value === 'object' && !Array.isArray(value) && 'kinds' in value) {
     const parsedKinds = v.safeParse(catalogueKinds, value.kinds);
@@ -728,7 +744,7 @@ export function parseLegacySearchPage(value: unknown): LegacySearchPage | undefi
     };
     if (!validKinds(directory)) return;
   }
-  const parsed = v.safeParse(legacyPage, normalizeMissingEvidence(value, true));
+  const parsed = v.safeParse(cataloguePage, value);
   if (!parsed.success) return;
   if (
     parsed.output.emptyRecovery &&
@@ -736,24 +752,9 @@ export function parseLegacySearchPage(value: unknown): LegacySearchPage | undefi
   )
     return;
 
-  const identities = new Set<string>();
-  if (!evidencePageWithinLimit(parsed.output.subjects.map((hit) => hit.matchEvidence ?? { state: 'unavailable' })))
-    return;
-  for (const { id, type, summary } of parsed.output.subjects) {
-    if (summary !== null && (summary.id !== id || summary.type !== type)) {
-      return;
-    }
-
-    const identity = `${type}:${id}`;
-    if (identities.has(identity)) {
-      return;
-    }
-    identities.add(identity);
-  }
-  if (
-    parsed.output.subjects.some((hit) => !currentEvidenceMatches(hit.matchEvidence ?? { state: 'unavailable' }, hit.id))
-  )
-    return;
+  const { subjects } = parsed.output;
+  if (!evidencePageWithinLimit(subjects.map((hit) => hit.matchEvidence))) return;
+  if (new Set(subjects.map(({ type, id }) => `${type}:${id}`)).size !== subjects.length) return;
   return { ...parsed.output, ...(directory ? { kinds: directory } : {}) };
 }
 
@@ -779,7 +780,7 @@ export function discoveryFailure(status: number, error: unknown): Failure {
 type Response = { status: number; data?: unknown; error?: unknown };
 export type DiscoverySender = (request: DiscoveryRequest) => Promise<Response>;
 
-/** One mixed query. Retain the explicit legacy rating restart without broadening other 409s. */
+/** Only ranked queries with a submitted cursor may restart here. */
 async function readDiscoveryPage(
   request: DiscoveryRequest,
   send: DiscoverySender,

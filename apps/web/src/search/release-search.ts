@@ -1,3 +1,4 @@
+import type { KernelClient } from '@rezics/client';
 import {
   admitFilter,
   admittedReleaseSearchControls,
@@ -11,19 +12,11 @@ import {
   type ReleaseSearchCriteria,
 } from '@rezics/filter';
 
-export type ReleaseSearchRequest = {
-  representation: 'release-groups-v1';
-  text?: string;
-  filter: FilterDocument;
-  sort: 'name' | 'relevance';
-  languages: string[];
-  spoilerThreshold: 0 | 1 | 2;
-  descriptions: true;
-  limit: number;
-  cursor?: string;
-  properties?: string[];
-  work?: string;
-  childCursor?: string;
+export type ReleaseSearchRequest = ReturnType<typeof releaseSearchRequest>;
+export type ReleaseChildrenRequest = Omit<ReleaseSearchRequest, 'cursor'> & {
+  work: string;
+  childCursor: string;
+  cursor?: never;
 };
 
 export type ReleaseSearchForm = {
@@ -254,7 +247,7 @@ function parseReleaseSearchInputs(
 }
 
 /** One grouped request. Display languages never become release-language operands. */
-export function releaseSearchRequest(search: ReleaseSearch, release: FilterRelease): ReleaseSearchRequest {
+export function releaseSearchRequest(search: ReleaseSearch, release: FilterRelease) {
   const operands = buildReleaseSearchFilter(release, search.subtype, search.criteria);
   const filter = admitFilter(search.condition ? { and: [operands, search.condition] } : operands, release);
   const controls = admittedReleaseSearchControls(release, search.subtype)!;
@@ -274,7 +267,7 @@ export function releaseSearchRequest(search: ReleaseSearch, release: FilterRelea
     ...(properties.length ? { properties } : {}),
     ...(search.text.trim() ? { text: search.text } : {}),
     ...(search.cursor ? { cursor: search.cursor } : {}),
-  };
+  } satisfies Parameters<KernelClient['subjects']['$search']['post']>[0];
 }
 
 /** Result continuations are explicit; applying form edits always starts a new traversal. */

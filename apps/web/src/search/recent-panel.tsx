@@ -13,13 +13,6 @@ import { SearchRealmDiscoverySection, type SearchRealmDiscoveryLoader } from './
 import { useHistoryRemovalFocus } from './history-removal-focus';
 import { useHistoryRetryFocus } from './history-retry-focus';
 
-export type SearchRealmDiscovery = { id: string; name: string; description: string; href: string; avatar?: string };
-/** Legacy caller shape retained for compatibility. Realm arrays cannot establish native discovery authority. */
-export type SearchDiscovery = {
-  popularRealms?: readonly SearchRealmDiscovery[];
-  trendingQueries?: readonly string[];
-  trendingRealms?: readonly SearchRealmDiscovery[];
-};
 const rowClass = cn(
   buttonVariants({ variant: 'ghost' }),
   'h-auto min-w-0 flex-1 justify-start gap-3 rounded-xl px-3 py-1 whitespace-normal text-start',
@@ -42,7 +35,6 @@ export function RecentPanel({
   history?: RecentHistory | undefined;
   recent?: React.ReactNode;
   onSelect?: ((entry: RecentEntry) => void) | undefined;
-  discovery?: SearchDiscovery | undefined;
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   onQuery?: ((query: string) => void) | undefined;
 }) {
