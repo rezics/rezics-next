@@ -1,17 +1,29 @@
 ---
 title: "Overlay"
-description: "Check session information and return control to a running game."
+description: "Check a game panel, open a related link or keep the shortcut visible while playing."
 ---
 
-The Windows development overlay opens over a supported windowed or borderless game
-started from [Launcher](launcher.md). Its interactive panel and pinned display serve
-different parts of a session.
+Overlay is the Windows x64 companion to [Launcher](launcher.md), currently in
+development. Start a supported windowed or borderless game from Launcher. The
+panel follows that game's window. You can use the local controls without finding
+the game in the Catalogue.
 
-## Keep the game in focus
+## Open the panel
 
-Use Ctrl+Shift+Space by default to show the panel. Press Escape or choose **Return to game**
-to hide it. To keep information visible while playing, choose **Pin compact view**.
-The compact display lets input pass through to the game. The same shortcut reopens the panel.
+Press **Ctrl+Shift+Space** by default. Check the game title and any panels supplied
+by enabled extensions. If the game offers a guide or community link, choose it
+under **Open in browser**. The destination checks access using your browser session.
 
-Switching away or minimizing suspends the pinned display. Return to the same game window
-to see it again. Closing that window clears the pin.
+Press **Escape** or choose **Return to game** to hide the panel. The interactive
+panel also closes when you switch away. If the shortcut is unavailable, choose
+a different one in Launcher’s active game panel or retry there while the game runs.
+
+## Keep the shortcut visible
+
+Choose **Pin compact view** to leave the title and shortcut on screen. Clicks pass
+through to the game. Use the same shortcut to reopen the full panel.
+
+Minimizing, switching windows or opening a game prompt suspends the pinned view.
+Return to the original game window to see it again. Closing that window clears
+the pin. A session that relies on manual confirmation because Launcher cannot
+track the running game has no Overlay.

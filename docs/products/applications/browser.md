@@ -1,22 +1,36 @@
 ---
 title: "REZICS Browser"
-description: "Keep tabs, files, research notes and remote sessions in a workspace."
+description: "Keep websites, files, remote sessions and local research notes together in a browser workspace."
 ---
 
-REZICS Browser is a Chromium distribution in development. A workspace brings live
-tabs together with files, servers and research notes. The browser extensions
-[Connect](connect.md) and [Scripts](scripts.md) also have independent installations.
+REZICS Browser is a Chromium browser in development. Its built-in Workspace works
+offline without an account or an AI model. You can organize a project that has
+no connection to the [REZICS website](web.md). For clipping a page or running a
+user script in an existing browser, [Connect](connect.md) and [Scripts](scripts.md)
+are independent extensions.
 
 ## Return to a comparison
 
-Open the sources in a workspace. Group related tabs and resources into folders.
-Choose a layout that keeps the original page beside your notes and save the layout
-for the next visit. A saved arrangement cannot restore access to a remote server
-whose credentials have changed.
+1. Create a workspace on a new tab. Save two reference sites, add a local file
+   or save a server address. Group links in folders without moving files on disk.
+2. Choose **Knowledge → New note**. Save your observations and use **Add links**
+   to reference the sources. **Split tabs** can put a source beside the note.
+3. Under **Layouts**, choose **New layout**. Select 2 to 16 saved links or notes
+   in opening order and save. Next time, review the destinations before opening.
+   Files wait for read access and servers wait for a connection.
 
-## Choose what a site can use
+Workspaces in one browser profile share site sign-ins. Anyone using the profile
+can read its notes. Removing a workspace deletes them. The shortcut to
+[REZICS Knowledge](../personal/knowledge.md) opens the website without sending the
+note or its references. See the [research guide](../guides/research.md) for ways
+to use a source in your writing.
 
-Review site controls for the bundled Workspace and [Vault](vault.md) tools.
-Disabling access keeps their managers available. Restoring site access leaves
-individual login and disclosure decisions to you. Check what a page assistant
-can see before sharing material from a private tab.
+## Choose what a page can share
+
+In **Ask REZICS**, select up to four loaded HTTPS pages and choose **Preview text**.
+Review the excerpts for personal information before sending them to a configured
+model. Check the answer against the original pages.
+
+On a regular site, open **Extensions** and turn off **Allow extensions** to block
+Workspace page reading and [Vault](vault.md) login filling. Their managers remain
+available. Restoring access leaves each disclosure and login choice to you.
